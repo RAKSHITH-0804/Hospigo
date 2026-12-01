@@ -22,7 +22,7 @@ Branch: `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`).
 | 7 OPD optional                                  | Done (2 Dec 2026): HQ may switch OPD off per hospital/branch; at least one module on; MODULE_OFF 403; menus/routes refused; dashboard/masters/admin keep working.                                                                                                           |
 | 8 DOB typing                                    | Done (2 Dec 2026): DatePicker typed mode accepts dd-mm-yyyy and dd/mm/yyyy; calendar optional; no future; copy in staff-copy.                                                                                                                                               |
 | 9 Patient bills tab                             | Done (2 Dec 2026): `GET /patients/:id/bills` lists consultation and tests bills; Bills tab shows Type/date/amount/status/Print; paginated (`bp`).                                                                                                                           |
-| 10 HQ walk-through                              | In progress / see handoff table (2 Dec 2026).                                                                                                                                                                                                                               |
+| 10 HQ walk-through                              | Partial (2 Dec 2026): HQ Admin/Staff API login + read smoke done; full UI every-button click not finished (see handoff).                                                                                                                                                     |
 
 ### Item 4 root causes (per document)
 
