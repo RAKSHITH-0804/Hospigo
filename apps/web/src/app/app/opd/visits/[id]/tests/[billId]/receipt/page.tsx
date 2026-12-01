@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { VisitReceipt } from '@/components/opd/visit-receipt';
+import { PrintStage } from '@/components/print/print-sheet';
 import { EmptyState } from '@/components/states/empty-state';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
@@ -9,11 +10,21 @@ import type { VisitTestsResponse } from '@/lib/opd/tests-types';
 import type { VisitView } from '@/lib/opd/types';
 import { errorMessageFor } from '@/lib/patients/client';
 import { slipPageRule } from '@/lib/patients/format';
+import { receiptItems, withExtraValues } from '@/lib/print/documents';
+import {
+  fetchLogoImageId,
+  fetchPrintValues,
+  fetchTemplate,
+  readTemplate,
+} from '@/lib/print/server';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 
 export const metadata: Metadata = { title: staffCopy.opd.receipt.pageTitle };
 
-/** Receipt of ONE investigations bill (the same print view as the visit receipt). */
+/**
+ * Receipt of ONE investigations bill. Uses the TESTS_RECEIPT design (and hospital logo) when the
+ * hospital has one; otherwise falls back to the simple VisitReceipt.
+ */
 export default async function TestsReceiptPage({
   params,
 }: {
@@ -23,9 +34,12 @@ export default async function TestsReceiptPage({
   const { id, billId } = await params;
   const hospitalName = session.hospitalName?.trim() || staffCopy.brand;
 
-  const [visit, tests] = await Promise.all([
+  const [visit, tests, templateResult, logoImageId, extraValues] = await Promise.all([
     fetchStaffOnServer<VisitView>(apiVisitPath(id)),
     fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id)),
+    fetchTemplate('TESTS_RECEIPT'),
+    fetchLogoImageId(),
+    fetchPrintValues(),
   ]);
 
   if (visit.status === 'notFound' || tests.status === 'notFound') {
@@ -59,12 +73,26 @@ export default async function TestsReceiptPage({
     );
   }
 
+  const visitForPrint: VisitView = { ...visit.data, bill, token: null };
+  const template = readTemplate(templateResult);
+  if (template?.enabled) {
+    return (
+      <PrintStage
+        template={template}
+        items={withExtraValues(receiptItems(visitForPrint, hospitalName), extraValues)}
+        images={{ LOGO: logoImageId }}
+        title={staffCopy.opd.receipt.title}
+        description={`${visit.data.patient.name} · ${visit.data.patient.uhid}`}
+        backHref={`/app/opd/visits/${encodeURIComponent(id)}`}
+        printLabel={staffCopy.opd.receipt.print}
+      />
+    );
+  }
+
   return (
     <>
-      {/* @page cannot use CSS variables reliably, so the size is injected from config. */}
       <style>{slipPageRule(opdWebConfig.receiptPaperSize, opdWebConfig.receiptPageMargin)}</style>
-      {/* The tests receipt prints this bill, without the consultation token. */}
-      <VisitReceipt visit={{ ...visit.data, bill, token: null }} hospitalName={hospitalName} />
+      <VisitReceipt visit={visitForPrint} hospitalName={hospitalName} />
     </>
   );
 }

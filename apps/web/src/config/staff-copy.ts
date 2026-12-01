@@ -1468,6 +1468,7 @@ const baseCopy = {
       PRESCRIPTION: 'Prescription',
       PATIENT_REPORT: 'Patient report',
       PATIENT_CARD: 'Patient card',
+      TESTS_RECEIPT: 'Tests receipt',
     } as Record<string, string>,
     sample: {
       text: 'Sample',
@@ -2177,6 +2178,7 @@ const baseCopy = {
       PRESCRIPTION: 'Prescription',
       PATIENT_REPORT: 'Patient report',
       PATIENT_CARD: 'Patient card',
+      TESTS_RECEIPT: 'Tests receipt',
     } as Record<string, string>,
     chooserTitle: 'Print designs',
     chooserHint:

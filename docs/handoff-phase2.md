@@ -7,12 +7,13 @@ Everything below this section is history. Where it disagrees with this section, 
 **RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). NOT pushed.**
 
 **Done on this branch (commits):**
-1. **Items 1–2:** HQ modules save + onboard create were dying as Next **409 BRANCH_CHANGED** with **no Nest request** (stale-tab guard fails closed on HQ JWTs with no `branchId`). Fixed: skip guard for unverified `tokenType` HQ. Field-level Indigo errors via copy. Per-branch module switches for every branch. Decisions: `docs/decisions/decisions-2-4.md`.
-2. **Item 3:** HQ Branches table + `POST/PATCH /indigo/hospitals/:id/branches` + permission `hq.branches` + audit; never delete; last-active refuse; inactive cannot sign in (existing lookup). No migration.
+1. **Items 1–2:** HQ modules/onboard 409 BRANCH_CHANGED (no Nest) — skip branch guard for HQ tokens; field errors; per-branch module UI.
+2. **Item 3:** HQ Branches table + `POST/PATCH` + `hq.branches`.
+3. **Items 4–5:** default layouts include LOGO; tests receipt uses `TESTS_RECEIPT`; migration `20261202090000_tests_receipt_doc_type` + 3 samples. Decisions: `docs/decisions/decisions-2-4.md`.
 
-**Root causes recorded:** (1) modules = branch guard; (2) onboard = same guard; (4) diagnosed not fixed yet — tests bill page never loads template/logo; defaults lack LOGO box; see decisions-2-4 when updated.
+**Root causes:** (1)(2) Next `checkBranchGuard` on HQ; (4) defaults lacked LOGO box; tests page never fetched template/logo.
 
-**NEXT on this branch:** items **4–10** (print logo/design for every type, TESTS_RECEIPT, access-code rule, OPD optional, DOB typing, patient bills tab, HQ walk-through). Latest migration name before any new one: `20261129099000_hq_superadmin_reset` → next `20261202090000_…`. Apply new migrations to **hospigo_test only**; Rakshith migrates `hospigo`.
+**NEXT on this branch:** items **6–10** (access-code rule, OPD optional, DOB typing, patient bills tab, HQ walk-through). Full API/web suites + lint/format/builds not yet run as the final gate. After pull: migrate, `npm run dev:reset` for new print samples, restart.
 
 **Untracked (leave alone unless asked):** `docs/guides/manual-test-guide-step9-to-2-3.md`.
 

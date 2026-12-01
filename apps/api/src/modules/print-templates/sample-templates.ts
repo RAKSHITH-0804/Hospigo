@@ -220,7 +220,14 @@ function slip(page: Page, kind: HeaderKind, serif: boolean, title: string): Prin
 
 // ------------------------------------------------------------------------------------- receipt
 
-function bill(page: Page, kind: HeaderKind, serif: boolean, title: string): PrintTemplateInput {
+function bill(
+  page: Page,
+  kind: HeaderKind,
+  serif: boolean,
+  title: string,
+  opts: { includeToken?: boolean } = {},
+): PrintTemplateInput {
+  const includeToken = opts.includeToken !== false;
   const h = header(page, kind, serif);
   const { w, m } = page;
   const inner = w - 2 * m;
@@ -237,7 +244,9 @@ function bill(page: Page, kind: HeaderKind, serif: boolean, title: string): Prin
     box('m1', m, y, half, 20, [
       para([t('Bill No: ', { bold: true }), f('billNumber', { bold: true })]),
       para([t('Reg No: ', { bold: true }), f('uhid')]),
-      para([t('Token: ', { bold: true }), f('token')]),
+      ...(includeToken
+        ? [para([t('Token: ', { bold: true }), f('token')])]
+        : [para([t('Branch: ', { bold: true }), f('branchName')])]),
     ]),
     box('m2', m + half + 4, y, half, 20, [
       para([t('Date: ', { bold: true }), f('visitDate')]),
@@ -504,6 +513,27 @@ const MAKERS: Maker[] = [
     name: 'Formal bill (A4, serif)',
     description: 'Serif type on A4.',
     make: () => bill(A4, 'BAND', true, 'OUT PATIENT CASH BILL'),
+  },
+  {
+    key: 'tests-classic',
+    docType: 'TESTS_RECEIPT',
+    name: 'Classic tests receipt (A5)',
+    description: 'Hospital header with logo, Sl No, test lines, paid and billed by.',
+    make: () => bill(A5, 'CENTRE', false, 'INVESTIGATION RECEIPT', { includeToken: false }),
+  },
+  {
+    key: 'tests-modern',
+    docType: 'TESTS_RECEIPT',
+    name: 'Modern tests receipt (A5)',
+    description: 'Logo left; same money fields.',
+    make: () => bill(A5, 'LEFT', false, 'INVESTIGATION RECEIPT', { includeToken: false }),
+  },
+  {
+    key: 'tests-formal',
+    docType: 'TESTS_RECEIPT',
+    name: 'Formal tests receipt (A4, serif)',
+    description: 'Serif type on A4 for a larger printout.',
+    make: () => bill(A4, 'BAND', true, 'INVESTIGATION RECEIPT', { includeToken: false }),
   },
   {
     key: 'rx-classic',

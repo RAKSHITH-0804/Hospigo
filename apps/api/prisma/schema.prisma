@@ -1904,6 +1904,8 @@ enum PrintDocType {
   PRESCRIPTION
   PATIENT_REPORT
   PATIENT_CARD
+  /// Investigations / tests bill receipt (Phase 2.4).
+  TESTS_RECEIPT
 
   @@map("print_doc_type")
 }

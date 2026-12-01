@@ -99,6 +99,23 @@ const API_FIELDS = {
     'phone',
     'receptionistName',
   ],
+  TESTS_RECEIPT: [
+    'hospitalName',
+    'billNumber',
+    'receiptNumber',
+    'patientName',
+    'uhid',
+    'doctorName',
+    'visitDate',
+    'branchName',
+    'lines',
+    'total',
+    'paid',
+    'refunded',
+    'paymentModes',
+    'referenceNo',
+    'receptionistName',
+  ],
 } as const;
 
 const get = (items: PrintItem[], key: string): PrintItem => {

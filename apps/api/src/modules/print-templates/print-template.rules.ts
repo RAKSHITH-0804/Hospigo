@@ -30,6 +30,7 @@ export const PRINT_DOC_TYPES = [
   'PRESCRIPTION',
   'PATIENT_REPORT',
   'PATIENT_CARD',
+  'TESTS_RECEIPT',
 ] as const;
 export type PrintDocType = (typeof PRINT_DOC_TYPES)[number];
 export const PRINT_PAPERS = ['A4', 'A5', 'A6', 'LABEL', 'CUSTOM'] as const;
@@ -164,6 +165,24 @@ export const PRINT_FIELDS: Record<PrintDocType, readonly string[]> = {
     'phone',
     'receptionistName',
   ],
+  /** Investigations / tests bill receipt (same money fields as RECEIPT, no visit token). */
+  TESTS_RECEIPT: [
+    'hospitalName',
+    'billNumber',
+    'receiptNumber',
+    'patientName',
+    'uhid',
+    'doctorName',
+    'visitDate',
+    'branchName',
+    'lines',
+    'total',
+    'paid',
+    'refunded',
+    'paymentModes',
+    'referenceNo',
+    'receptionistName',
+  ],
 };
 
 /**
@@ -172,6 +191,7 @@ export const PRINT_FIELDS: Record<PrintDocType, readonly string[]> = {
  */
 export const PRINT_EXTRA_FIELDS: Partial<Record<PrintDocType, readonly string[]>> = {
   RECEIPT: ['age', 'gender', 'linesNumbered', 'billedBy'],
+  TESTS_RECEIPT: ['age', 'gender', 'linesNumbered', 'billedBy'],
   PATIENT_REPORT: ['vitalsLine'],
 };
 

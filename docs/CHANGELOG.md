@@ -29,6 +29,13 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 items 4–5 — print logo defaults and TESTS_RECEIPT (branch `feature/step-2-4-hq-fixes`)
+
+- **Fixed:** built-in FULL print layouts include a hospital logo box beside the name so HQ-set logos print without a custom design; investigations receipt page uses the print-template pipeline.
+- **Added:** `TESTS_RECEIPT` print doc type (migration `20261202090000_tests_receipt_doc_type`), three library sample designs, web/API field lists and copy.
+- **Database:** one migration (applied on this machine to `hospigo` and rebuilt into `hospigo_test`); Rakshith: `npm run prisma:migrate -w @hospigo/api`, then `npm run dev:reset` to seed new library samples.
+- **Follow-ups:** items 6–10 still open.
+
 ## 2026-12-02 — Phase 2.4 item 3 — HQ Branches tab (branch `feature/step-2-4-hq-fixes`)
 
 - **Added:** HQ Branches table (name, code, access code, main, status, modules) with add / edit name and access code / switch off and on; API `POST` and `PATCH /indigo/hospitals/:id/branches`; permission tick `hq.branches`; audit ids only.

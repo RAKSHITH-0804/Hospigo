@@ -16,13 +16,20 @@ Branch: `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`).
 | 1 Modules save + per-branch UI for every branch | Done (guard + field errors + show branch switches even for one branch). OPD unlock = item 7. |
 | 2 Onboard end to end + field errors | Done (same guard + field messages). |
 | 3 Branches tab table | Done: `POST/PATCH /indigo/hospitals/:id/branches`, permission `hq.branches`, table UI, audit `INDIGO_BRANCH_CREATE` / `INDIGO_BRANCH_UPDATE`, last-active refuse, inactive cannot sign in (existing lookup). No migration. Starter stays hospital-wide via existing button. |
-| 4 Logo/design on prints | Not started |
-| 5 TESTS_RECEIPT | Not started |
+| 4 Logo/design on prints | Done: default FULL layouts include a LOGO image box + hospital name; tests bill page now loads `TESTS_RECEIPT` template + logo (fallback VisitReceipt). |
+| 5 TESTS_RECEIPT | Done: enum + migration `20261202090000_tests_receipt_doc_type`, fields, 3 library samples, web types/copy. Existing templates untouched. |
 | 6 Access code rule | Not started |
 | 7 OPD optional | Not started |
 | 8 DOB typing | Not started |
 | 9 Patient bills tab | Not started |
 | 10 HQ walk-through | Not started |
+
+### Item 4 root causes (per document)
+
+| Doc | Cause |
+| --- | --- |
+| Registration / Receipt / Rx / Report / Card | Active template + logo fetch existed; **built-in defaults had no LOGO box**, so HQ logo never drew unless the chosen design had an IMAGE/LOGO slot. |
+| Tests bill receipt | Page always used hardcoded `VisitReceipt` — never `fetchTemplate` / `fetchLogoImageId`. |
 
 ## Security notes so far
 

@@ -144,16 +144,19 @@ describe('print template presets and defaults', () => {
     expect(defaultInput('PATIENT_CARD', 'A4')).toMatchObject({ paper: 'LABEL' });
   });
 
-  it('plain paper starts with the hospital name (bold, centred, on top); every other value has its caption as plain bold words in front', () => {
+  it('plain paper starts with a logo box and the hospital name; every other value has its caption as plain bold words in front', () => {
     const t = presetInput('A4_FULL', 'RECEIPT');
-    const first = t.layout.elements[0]!;
-    expect(first).toMatchObject({ type: 'RICH' });
-    expect(first.content!.paragraphs[0]).toEqual({
-      align: 'CENTER',
-      runs: [{ t: 'field', field: 'hospitalName', style: { size: 15, bold: true } }],
-    });
-    const others = t.layout.elements.slice(1);
-    expect(fieldsOf(t).slice(1)).toEqual(PRINT_FIELDS.RECEIPT.filter((k) => k !== 'hospitalName'));
+    const logo = t.layout.elements[0]!;
+    expect(logo).toMatchObject({ type: 'IMAGE', slot: 'LOGO' });
+    const name = t.layout.elements[1]!;
+    expect(name).toMatchObject({ type: 'RICH' });
+    expect(name.content!.paragraphs[0]!.runs).toEqual([
+      { t: 'field', field: 'hospitalName', style: { size: 15, bold: true } },
+    ]);
+    const others = t.layout.elements.slice(2);
+    expect(fieldsOf(t).filter((k) => k !== 'hospitalName')).toEqual(
+      PRINT_FIELDS.RECEIPT.filter((k) => k !== 'hospitalName'),
+    );
     for (const e of others) {
       const [caption, value] = e.content!.paragraphs[0]!.runs;
       expect(caption).toMatchObject({ t: 'text', style: { bold: true } });
@@ -603,10 +606,11 @@ describe('validateTemplate: what is refused, field by field', () => {
     expectRefused('RECEIPT', margins(5, 5, 100, 95), 'margins', 'NO_ROOM_TO_PRINT_DOWN');
     expect(() => validateTemplate('RECEIPT', margins(64, 64))).not.toThrow(); // exactly 20 mm left
     expectRefused('RECEIPT', margins(64.5, 64), 'margins', 'NO_ROOM_TO_PRINT_ACROSS');
-    // landscape changes which way is the long one
+    // landscape changes which way is the long one (empty boxes: this case only checks margins)
     const landscape = withChange('RECEIPT', (t) => {
       t.orientation = 'LANDSCAPE';
       t.margins = { topMm: 70, rightMm: 5, bottomMm: 58, leftMm: 5 };
+      t.layout.elements = [];
     });
     expect(() => validateTemplate('RECEIPT', landscape)).not.toThrow();
     landscape.margins = { topMm: 70, rightMm: 5, bottomMm: 59, leftMm: 5 } as never;

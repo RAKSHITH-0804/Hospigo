@@ -5,6 +5,7 @@ export const PRINT_DOC_TYPES = [
   'PRESCRIPTION',
   'PATIENT_REPORT',
   'PATIENT_CARD',
+  'TESTS_RECEIPT',
 ] as const;
 export type PrintDocType = (typeof PRINT_DOC_TYPES)[number];
 
