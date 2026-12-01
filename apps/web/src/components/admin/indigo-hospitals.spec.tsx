@@ -90,11 +90,11 @@ describe('IndigoHospitals', () => {
   it('the Owner switches a module and saves; OPD may be switched off when another module stays on', async () => {
     saveModulesMock.mockResolvedValue({ ok: true, data: { moduleCodes: ['IPD'] } });
     render(<IndigoHospitals overview={overview(true, 1)} />);
-    const opd = screen.getAllByLabelText('Outpatient')[0] as HTMLInputElement;
-    expect(opd.disabled).toBe(false);
-    fireEvent.click(screen.getAllByLabelText('Inpatient')[0]);
+    const opd = screen.getAllByLabelText('Outpatient')[0]!;
+    expect((opd as HTMLInputElement).disabled).toBe(false);
+    fireEvent.click(screen.getAllByLabelText('Inpatient')[0]!);
     fireEvent.click(opd);
-    fireEvent.click(screen.getAllByRole('button', { name: consoleCopy.modulesSave })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: consoleCopy.modulesSave })[0]!);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(consoleCopy.modulesSaved),
     );

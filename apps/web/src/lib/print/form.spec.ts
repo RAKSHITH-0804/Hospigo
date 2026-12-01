@@ -71,6 +71,7 @@ describe('presets and the page', () => {
       PRESCRIPTION: makeTemplate('PRESCRIPTION'),
       PATIENT_REPORT: makeTemplate('PATIENT_REPORT'),
       PATIENT_CARD: makeTemplate('PATIENT_CARD'),
+      TESTS_RECEIPT: makeTemplate('TESTS_RECEIPT'),
     },
   };
 

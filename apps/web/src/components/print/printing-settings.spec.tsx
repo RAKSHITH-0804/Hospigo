@@ -122,6 +122,7 @@ const labelPreset: PrintPreset = {
     PRESCRIPTION: makeTemplate('PRESCRIPTION'),
     PATIENT_REPORT: makeTemplate('PATIENT_REPORT'),
     PATIENT_CARD: makeTemplate('PATIENT_CARD'),
+    TESTS_RECEIPT: makeTemplate('TESTS_RECEIPT'),
   },
 };
 const prePreset: PrintPreset = {
@@ -146,6 +147,7 @@ const prePreset: PrintPreset = {
     PRESCRIPTION: makeTemplate('PRESCRIPTION'),
     PATIENT_REPORT: makeTemplate('PATIENT_REPORT'),
     PATIENT_CARD: makeTemplate('PATIENT_CARD'),
+    TESTS_RECEIPT: makeTemplate('TESTS_RECEIPT'),
   },
 };
 

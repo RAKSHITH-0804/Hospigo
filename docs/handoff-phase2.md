@@ -7,6 +7,7 @@ Everything below this section is history. Where it disagrees with this section, 
 **RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). Do not push from the agent.**
 
 **Done on this branch (commits through item 9):**
+
 1. **Items 1–2:** HQ modules/onboard 409 BRANCH_CHANGED — skip branch guard for HQ tokens; field errors; per-branch module UI.
 2. **Item 3:** HQ Branches table + `POST/PATCH` + `hq.branches`.
 3. **Items 4–5:** default layouts include LOGO; tests receipt uses `TESTS_RECEIPT`; migration `20261202090000_tests_receipt_doc_type` + 3 samples.
@@ -16,7 +17,11 @@ Everything below this section is history. Where it disagrees with this section, 
 7. **Item 9:** `GET /patients/:id/bills` + Bills tab (Type, date, amount, status, Print).
 8. Decisions: `docs/decisions/decisions-2-4.md`. Manual guide committed: `docs/guides/manual-test-guide-step9-to-2-3.md`.
 
-**NEXT:** item **10** HQ walk-through (every HQ page/button) if not finished; then final gates (full API + web suites, lint, format:check, both builds) and security self-review. After pull: migrate, `npm run dev:reset` for new print samples, restart.
+**Item 10 (partial):** API smoke as HQ Admin and HQ Staff on `hospigo` (login 200). Admin GETs for hospitals/monitoring/health/activity/employees/library/super-admins/terminology/library OK; Staff GETs hospitals 200, employees/activity/library 403 (expected without ticks). Full UI every-button walk-through **not completed** here (no browser password fill). First print GET can 500 if `print_templates` missing — run migrate on `hospigo`.
+
+**NEXT:** finish item **10** UI clicks as HQ Admin then HQ Staff; re-check flaky API test `opd-investigations-refunds` (collected > 0). After pull: migrate, `npm run dev:reset` for new print samples, restart.
+
+**Final gates this session (after last code change):** web **1877** passed; API **1138** passed / **1** failed (refunds collected flake); lint OK; format:check OK; both builds OK.
 
 **Older resume (28 Nov):** stacked Phase 2.1–2.3 Part 1 lives on `feature/step-2-3-feedback` (pushed). `develop` still at Step 9. Phase 2.3 Part 2 plan: `docs/plans/phase-2-3-part2-performance.md`.
 

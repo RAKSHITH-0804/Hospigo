@@ -13,8 +13,6 @@ import type {
   BillView,
   BillsTabData,
   PatientBillListItem,
-  PatientBillListResponse,
-  VisitListResponse,
   VisitsTabData,
   VisitView,
 } from '@/lib/opd/types';
@@ -56,7 +54,13 @@ function typeLabel(type: VisitView['visitType']): string {
 }
 
 /** Previous / next as plain links, so the lists stay server-rendered. */
-function Pager({ hrefFor, data }: { hrefFor: (page: number) => string; data: VisitListResponse }) {
+function Pager({
+  hrefFor,
+  data,
+}: {
+  hrefFor: (page: number) => string;
+  data: { total: number; page: number; pageSize: number };
+}) {
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const pageText = copy.pageOf
     .replace('{page}', String(data.page))
@@ -298,7 +302,7 @@ export function BillsPanel({
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
       <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.billsListAria} />
-      <Pager hrefFor={hrefFor} data={tab.data as PatientBillListResponse} />
+      <Pager hrefFor={hrefFor} data={tab.data} />
     </div>
   );
 }
