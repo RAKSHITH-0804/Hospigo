@@ -676,6 +676,7 @@ export function PatientForm(props: Props) {
                   label={formCopy.dobPick}
                   hideLabel
                   jump
+                  typed
                   value={values.dateOfBirth}
                   max={localTodayIso()}
                   weekStart={opdWebConfig.calendarWeekStart}

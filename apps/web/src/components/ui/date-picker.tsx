@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/ui/field';
@@ -8,10 +8,12 @@ import { patientsWebConfig } from '@/config/patients';
 import { staffCopy } from '@/config/staff-copy';
 import {
   addDays,
+  formatTypedDay,
   isWithin,
   localTodayIso,
   monthGrid,
   parseIsoDay,
+  parseTypedDay,
   shiftMonth,
   weekdayOrder,
 } from '@/lib/dates/calendar';
@@ -43,6 +45,9 @@ export function DatePicker({
   disabled,
   jump = false,
   hideLabel = false,
+  /** Allow typing dd-mm-yyyy / dd/mm/yyyy; calendar stays available. */
+  typed = false,
+  typedError,
   locale = patientsWebConfig.dateLocale,
 }: {
   label: string;
@@ -60,6 +65,9 @@ export function DatePicker({
   /** Month and year dropdowns in the header (for a birth date: 1962 is two clicks away). */
   jump?: boolean;
   hideLabel?: boolean;
+  typed?: boolean;
+  /** Typed-mode validation message from the parent (shown under the field). */
+  typedError?: string;
   locale?: string;
 }) {
   const fieldId = useId();
@@ -67,12 +75,21 @@ export function DatePicker({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const [typedText, setTypedText] = useState(() => (value ? formatTypedDay(value) : ''));
+  const [localTypedError, setLocalTypedError] = useState<string | null>(null);
   const today = useMemo(() => todayIso ?? localTodayIso(), [open, todayIso]);
   const startDay = parseIsoDay(value) ?? parseIsoDay(min ?? today) ?? parseIsoDay(today)!;
   const [view, setView] = useState({
     year: startDay.getUTCFullYear(),
     month0: startDay.getUTCMonth(),
   });
+
+  useEffect(() => {
+    setTypedText(value ? formatTypedDay(value) : '');
+    if (value) {
+      setLocalTypedError(null);
+    }
+  }, [value]);
 
   useEffect(() => {
     if (!open) {
@@ -120,8 +137,33 @@ export function DatePicker({
 
   function pick(iso: string) {
     onChange(iso);
+    setTypedText(iso ? formatTypedDay(iso) : '');
+    setLocalTypedError(null);
     setOpen(false);
     triggerRef.current?.focus();
+  }
+
+  function commitTyped(raw: string) {
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      setLocalTypedError(null);
+      onChange('');
+      return;
+    }
+    const iso = parseTypedDay(trimmed, max, min);
+    if (!iso) {
+      const looksLikeDate = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(trimmed);
+      const future =
+        looksLikeDate &&
+        (() => {
+          const withoutMax = parseTypedDay(trimmed, undefined, min);
+          return withoutMax !== null && max !== undefined && withoutMax > max;
+        })();
+      setLocalTypedError(future ? copy.typedFuture : copy.typedInvalid);
+      return;
+    }
+    setLocalTypedError(null);
+    onChange(iso);
   }
 
   const cells = monthGrid(view.year, view.month0, weekStart);
@@ -135,27 +177,83 @@ export function DatePicker({
     ? format(value, { day: '2-digit', month: 'short', year: 'numeric' }, locale)
     : copy.placeholder;
 
+  const shownError = typedError || localTypedError;
+
   return (
     <div ref={rootRef} className="relative flex flex-col gap-[var(--space-1)]">
       <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'type-label'}>
         {label}
       </label>
-      <button
-        ref={triggerRef}
-        id={fieldId}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={toggle}
-        className={cn(
-          fieldControlClass,
-          'border-[var(--input-border)] text-left',
-          value ? '' : 'text-muted-foreground',
-        )}
-      >
-        {shown}
-      </button>
+      {typed ? (
+        <div className="flex gap-[var(--space-1)]">
+          <input
+            id={fieldId}
+            type="text"
+            inputMode="numeric"
+            disabled={disabled}
+            placeholder={copy.typedPlaceholder}
+            aria-describedby={shownError ? `${fieldId}-err` : undefined}
+            aria-invalid={shownError ? true : undefined}
+            value={typedText}
+            onChange={(e) => {
+              setTypedText(e.target.value);
+              setLocalTypedError(null);
+            }}
+            onBlur={() => commitTyped(typedText)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitTyped(typedText);
+              }
+            }}
+            className={cn(
+              fieldControlClass,
+              'min-w-0 flex-1 border-[var(--input-border)]',
+              shownError ? 'border-destructive' : '',
+            )}
+          />
+          <button
+            ref={triggerRef}
+            type="button"
+            disabled={disabled}
+            aria-label={copy.openCalendar}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={toggle}
+            className={cn(
+              fieldControlClass,
+              'inline-flex w-auto shrink-0 items-center justify-center px-[var(--space-2)]',
+            )}
+          >
+            <CalendarDays aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+          </button>
+        </div>
+      ) : (
+        <button
+          ref={triggerRef}
+          id={fieldId}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={toggle}
+          className={cn(
+            fieldControlClass,
+            'border-[var(--input-border)] text-left',
+            value ? '' : 'text-muted-foreground',
+          )}
+        >
+          {shown}
+        </button>
+      )}
+      {typed && !shownError ? (
+        <p className="type-small text-muted-foreground">{copy.typedHint}</p>
+      ) : null}
+      {shownError ? (
+        <p id={`${fieldId}-err`} role="alert" className="type-small text-destructive">
+          {shownError}
+        </p>
+      ) : null}
       {open ? (
         <div
           role="dialog"

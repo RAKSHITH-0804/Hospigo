@@ -11,6 +11,44 @@ export function toIsoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Parse a typed day as dd-mm-yyyy or dd/mm/yyyy into YYYY-MM-DD, or null if invalid.
+ * Does not accept a future day when `maxIso` is set (usually today).
+ */
+export function parseTypedDay(raw: string, maxIso?: string, minIso?: string): string | null {
+  const trimmed = raw.trim();
+  const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1000) {
+    return null;
+  }
+  const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const date = parseIsoDay(iso);
+  if (!date || date.getUTCDate() !== day || date.getUTCMonth() + 1 !== month) {
+    return null;
+  }
+  if (!isWithin(iso, minIso, maxIso)) {
+    return null;
+  }
+  return iso;
+}
+
+/** Show an ISO day as dd-mm-yyyy for typed editing. */
+export function formatTypedDay(iso: string): string {
+  const date = parseIsoDay(iso);
+  if (!date) {
+    return '';
+  }
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${d}-${m}-${date.getUTCFullYear()}`;
+}
+
 /** A real calendar day as UTC midnight, or null (so "2027-02-30" is refused, not rolled over). */
 export function parseIsoDay(iso: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
