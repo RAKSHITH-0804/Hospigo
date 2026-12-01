@@ -371,7 +371,7 @@ describe('Indigo library, terminology, branch modules and starter (HTTP, hospigo
     expect((await http().get('/terminology')).status).toBe(401);
   });
 
-  it('a module switch for ONE branch changes only that branch; OPD stays; a module the hospital does not hold is refused; an Employee cannot', async () => {
+  it('a module switch for ONE branch changes only that branch; OPD may be off; empty modules refused; an Employee cannot', async () => {
     const mods = await owner.module.findMany({
       where: { isActive: true },
       select: { id: true, code: true },
@@ -398,12 +398,19 @@ describe('Indigo library, terminology, branch modules and starter (HTTP, hospigo
       .expect(200);
     expect(await on(A.main)).toBe(1);
     expect(await on(A.east)).toBe(0);
+    // OPD optional: this branch may keep only the extra module
+    await http()
+      .put(`/indigo/hospitals/${A.tenant}/branches/${A.east}/modules`)
+      .set(o())
+      .send({ moduleCodes: [extra.code] })
+      .expect(200);
+    expect(await on(A.east)).toBe(1);
     expect(
       (
         await http()
           .put(`/indigo/hospitals/${A.tenant}/branches/${A.east}/modules`)
           .set(o())
-          .send({ moduleCodes: [extra.code] })
+          .send({ moduleCodes: [] })
       ).status,
     ).toBe(400);
     expect(
@@ -435,7 +442,7 @@ describe('Indigo library, terminology, branch modules and starter (HTTP, hospigo
       await owner.auditLog.count({
         where: { tenantId: A.tenant, action: 'INDIGO_BRANCH_MODULES_CHANGE' },
       }),
-    ).toBe(1);
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('the starter masters from the console: payment modes, vitals and number series appear once; pressing twice keeps them; an Employee cannot', async () => {

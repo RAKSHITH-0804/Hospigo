@@ -1903,10 +1903,13 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       try {
         const { res } = await visit(A, { who: 'recvEast', doctor: A.doc4EastOnly });
         expect(res.status).toBe(403);
-        expect(
-          (await http().get('/opd/doctors').set('Authorization', `Bearer ${A.tokens.recvEast}`))
-            .status,
-        ).toBe(403);
+        expect(res.body.code).toBe('MODULE_OFF');
+        expect(res.body.module).toBe('OPD');
+        const doctors = await http()
+          .get('/opd/doctors')
+          .set('Authorization', `Bearer ${A.tokens.recvEast}`);
+        expect(doctors.status).toBe(403);
+        expect(doctors.body.code).toBe('MODULE_OFF');
       } finally {
         await owner.branchModule.updateMany({
           where: { tenantId: A.tenant, branchId: A.east, moduleId: opd.id },

@@ -215,7 +215,7 @@ export function OnboardHospital({
                 <input
                   type="checkbox"
                   checked={modules.includes(module.code)}
-                  disabled={busy || module.code === 'OPD'}
+                  disabled={busy}
                   onChange={(event) =>
                     setModules((current) =>
                       event.target.checked
@@ -225,7 +225,6 @@ export function OnboardHospital({
                   }
                 />
                 {module.name}
-                {module.code === 'OPD' ? ` (${copy.opdAlways})` : ''}
               </label>
             ))}
           </div>

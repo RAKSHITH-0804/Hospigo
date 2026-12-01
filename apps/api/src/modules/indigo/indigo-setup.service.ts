@@ -138,15 +138,15 @@ export class IndigoSetupService {
 
   // ------------------------------------------------------------------------ branch modules
 
-  /** The module set of ONE branch. The hospital must hold the module; OPD cannot be switched off. */
+  /** The module set of ONE branch. The hospital must hold each module; at least one stays on. */
   async setBranchModules(hqUserId: string, hospitalId: string, branchId: string, body: unknown) {
     await this.need(hqUserId, 'hq.modules', hospitalId);
     if (!isObject(body) || !Array.isArray(body.moduleCodes) || Object.keys(body).length !== 1) {
       invalid('moduleCodes', 'INVALID');
     }
     const wanted = [...new Set(body.moduleCodes.map((m) => String(m).trim().toUpperCase()))];
-    if (!wanted.includes('OPD')) {
-      invalid('moduleCodes', 'OPD_REQUIRED');
+    if (wanted.length < 1) {
+      invalid('moduleCodes', 'AT_LEAST_ONE_REQUIRED');
     }
     const branch = await this.hq.branch.findFirst({
       where: { id: branchId, tenantId: hospitalId, isActive: true },

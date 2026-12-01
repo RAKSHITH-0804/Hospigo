@@ -295,7 +295,7 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
       },
       'two-main',
     );
-    await bad({ moduleCodes: ['IPD'] }, 'no-opd');
+    await bad({ moduleCodes: [] }, 'no-modules');
     await bad({ moduleCodes: ['OPD', 'NOT_A_MODULE'] }, 'unknown-module');
     await bad({ superAdmin: { name: 'X', email: 'not-an-email' } }, 'email');
     await bad(
@@ -355,6 +355,36 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
     expect(clash.body.reason).toBe('ACCESS_CODE_TAKEN');
   });
 
+  it('HQ Admin may switch OPD off when another module stays on; empty modules are refused', async () => {
+    const o = auth(hq(ownerHq));
+    const catalog = await http().get('/indigo/hospitals').set(o).expect(200);
+    const extra = catalog.body.moduleCatalog.find((m: { code: string }) => m.code !== 'OPD');
+    expect(extra).toBeDefined();
+    await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: ['OPD', extra.code] })
+      .expect(200);
+    const opdOff = await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: [extra.code] })
+      .expect(200);
+    expect(opdOff.body.moduleCodes).toEqual([extra.code]);
+    const empty = await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: [] });
+    expect(empty.status).toBe(400);
+    expect(empty.body.reason).toBe('AT_LEAST_ONE_REQUIRED');
+    // restore OPD for later tests that need it
+    await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: ['OPD'] })
+      .expect(200);
+  });
+
   it('the Owner switches a module off and on; the audit says which, and an Employee cannot', async () => {
     const o = auth(hq(ownerHq));
     const catalog = await http().get('/indigo/hospitals').set(o).expect(200);
@@ -380,14 +410,17 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
       include: { module: true },
     });
     expect(subs.map((s) => s.module.code)).toEqual(['OPD']);
-    expect(
-      (
-        await http()
-          .put(`/indigo/hospitals/${B.tenant}/modules`)
-          .set(o)
-          .send({ moduleCodes: [extra.code] })
-      ).status,
-    ).toBe(400);
+    // OPD optional: hospital may keep only a non-OPD module
+    await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: [extra.code] })
+      .expect(200);
+    await http()
+      .put(`/indigo/hospitals/${B.tenant}/modules`)
+      .set(o)
+      .send({ moduleCodes: ['OPD'] })
+      .expect(200);
     expect(
       (
         await http()

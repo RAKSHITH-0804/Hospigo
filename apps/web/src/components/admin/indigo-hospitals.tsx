@@ -50,7 +50,7 @@ export function ModuleSwitches({
             <input
               type="checkbox"
               checked={on.includes(module.code)}
-              disabled={busy || module.code === 'OPD'}
+              disabled={busy}
               onChange={(event) =>
                 setOn((current) =>
                   event.target.checked
@@ -64,7 +64,12 @@ export function ModuleSwitches({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || on.length < 1}
+          onClick={() => void save()}
+        >
           {busy ? consoleCopy.modulesSaving : consoleCopy.modulesSave}
         </Button>
         {message ? (
@@ -77,7 +82,7 @@ export function ModuleSwitches({
   );
 }
 
-/** The modules of ONE branch (the hospital must hold the module; OPD stays on). */
+/** The modules of ONE branch (subset of the hospital's modules; at least one must stay on). */
 export function BranchModuleSwitches({
   hospital,
   branch,
@@ -115,7 +120,7 @@ export function BranchModuleSwitches({
             <input
               type="checkbox"
               checked={on.includes(module.code)}
-              disabled={busy || module.code === 'OPD'}
+              disabled={busy}
               onChange={(event) =>
                 setOn((current) =>
                   event.target.checked
@@ -129,7 +134,12 @@ export function BranchModuleSwitches({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || on.length < 1}
+          onClick={() => void save()}
+        >
           {staffCopy.setup.branchModulesSave}
         </Button>
         {message ? (

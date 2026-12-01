@@ -154,6 +154,13 @@ export class AccessService {
     return true;
   }
 
+  /** Whether a module is switched on for this branch (Indigo on, hospital not restricted, row active). */
+  async moduleEnabled(branchId: string, moduleCode: string): Promise<boolean> {
+    const snap = await this.loadSnapshot();
+    const mod = snap.branchModules.get(branchId)?.get(moduleCode);
+    return !!mod && mod.isActive && mod.enabledByIndigo && !mod.restrictedByHospital;
+  }
+
   private async loadSnapshot(): Promise<AccessSnapshot> {
     const ctx = requireContext();
     if (!ctx.accessMemo) {

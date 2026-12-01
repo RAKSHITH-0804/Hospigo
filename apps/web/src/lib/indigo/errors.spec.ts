@@ -9,9 +9,9 @@ describe('indigoErrorMessage', () => {
         status: 400,
         code: 'INDIGO_INVALID',
         field: 'moduleCodes',
-        reason: 'OPD_REQUIRED',
+        reason: 'AT_LEAST_ONE_REQUIRED',
       }),
-    ).toBe(`Modules: ${staffCopy.admin.console.fieldReasons.OPD_REQUIRED}`);
+    ).toBe(`Modules: ${staffCopy.admin.console.fieldReasons.AT_LEAST_ONE_REQUIRED}`);
   });
 
   it('maps taken hospital code and access code separately', () => {

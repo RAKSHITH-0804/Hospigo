@@ -137,8 +137,8 @@ function readOnboard(body: unknown): OnboardInput {
     invalid('moduleCodes', 'INVALID');
   }
   const moduleCodes = [...new Set((b.moduleCodes as string[]).map((m) => m.trim().toUpperCase()))];
-  if (!moduleCodes.includes('OPD')) {
-    invalid('moduleCodes', 'OPD_REQUIRED');
+  if (moduleCodes.length < 1) {
+    invalid('moduleCodes', 'AT_LEAST_ONE_REQUIRED');
   }
   const sa = b.superAdmin as Record<string, unknown> | null;
   if (typeof sa !== 'object' || sa === null) {
@@ -396,8 +396,8 @@ export class IndigoConsoleService {
         (body as { moduleCodes: unknown[] }).moduleCodes.map((m) => String(m).trim().toUpperCase()),
       ),
     ];
-    if (!wanted.includes('OPD')) {
-      invalid('moduleCodes', 'OPD_REQUIRED');
+    if (wanted.length < 1) {
+      invalid('moduleCodes', 'AT_LEAST_ONE_REQUIRED');
     }
     const hospital = await this.hq.hospital.findUnique({
       where: { id: hospitalId },
@@ -659,8 +659,8 @@ export class IndigoConsoleService {
     const moduleCodes = [
       ...new Set((b.moduleCodes as string[]).map((m) => m.trim().toUpperCase())),
     ];
-    if (!moduleCodes.includes('OPD')) {
-      invalid('moduleCodes', 'OPD_REQUIRED');
+    if (moduleCodes.length < 1) {
+      invalid('moduleCodes', 'AT_LEAST_ONE_REQUIRED');
     }
 
     const hospital = await this.hq.hospital.findUnique({

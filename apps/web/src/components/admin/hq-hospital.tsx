@@ -283,7 +283,7 @@ function BranchesTab({
                   <input
                     type="checkbox"
                     checked={draft.moduleCodes.includes(module.code)}
-                    disabled={busy || module.code === 'OPD'}
+                    disabled={busy}
                     onChange={(event) =>
                       setDraft((d) => ({
                         ...d,

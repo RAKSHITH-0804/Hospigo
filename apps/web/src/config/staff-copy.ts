@@ -2422,7 +2422,9 @@ const baseCopy = {
       modulesSaved: 'Modules saved.',
       modulesFailed: 'The modules could not be saved.',
       modulesAtLeastOne: 'Keep at least one module on.',
-      opdAlways: 'OPD is always on',
+      opdAlways: 'OPD may be switched off',
+      moduleOff:
+        'This module is switched off for this branch. Ask HQ or a Super Admin if you need it.',
       onboardTitle: 'Onboard a hospital',
       onboardHint:
         'Creates the hospital, its branches with access codes, the modules, the roles and the first Super Admin. The Super Admin gets a one-time password that must be changed at the first sign-in.',
@@ -2464,6 +2466,7 @@ const baseCopy = {
         UNKNOWN_MODULE: 'Unknown module.',
         HOSPITAL_DOES_NOT_HOLD_MODULE: 'That module is not on for this hospital.',
         OPD_REQUIRED: 'OPD must stay on for this hospital.',
+        AT_LEAST_ONE_REQUIRED: 'Keep at least one module on.',
         ONE_MAIN_BRANCH: 'Choose exactly one main branch.',
         DUPLICATE_CODE: 'Two branches share the same code.',
         DUPLICATE_ACCESS_CODE: 'Two branches share the same access code.',

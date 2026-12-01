@@ -29,6 +29,11 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 item 7 — OPD optional (branch `feature/step-2-4-hq-fixes`)
+
+- **Changed:** HQ may switch OPD off per hospital and per branch; at least one module must stay on. OPD routes return 403 `MODULE_OFF` with a clear message; menus already follow enabled modules.
+- **Database:** none.
+
 ## 2026-12-02 — Phase 2.4 item 6 — access code rule (branch `feature/step-2-4-hq-fixes`)
 
 - **Changed:** Branch access codes may be any printable ASCII except whitespace, quotes, backslash and angle brackets (length 6–40), stored as typed; uniqueness and sign-in stay case-insensitive. Onboard and Branches help text updated; Postman `hospigo-2-4-hq-fixes`.
