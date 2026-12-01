@@ -1,10 +1,22 @@
 # Hospigo: handoff for the next chat
 
-## CURRENT STATE (read this first; last updated after Step 9 was built on its branch, 24 Nov 2026)
+## CURRENT STATE (read this first; last updated 2 Dec 2026, Step 2.4 in progress)
 
 Everything below this section is history. Where it disagrees with this section, this section is right. **Do not redo anything listed as done.**
 
-**RESUME HERE (28 Nov 2026, handover to another laptop and Claude account).** Everything is pushed to GitHub on branch `feature/step-2-3-feedback` (it contains ALL stacked work of Phase 2.1, 2.2 and 2.3 Part 1; `develop` is still at Step 9). Clone it and follow `docs/guides/new-laptop-setup.md` (installs, `.env`, databases, first message to paste to Claude). **NEXT = Phase 2.3 Part 2 (speed and load test)**: the full plan is `docs/plans/phase-2-3-part2-performance.md`; give Rakshith the plan first and wait for "approved". Last small changes before the handover: Date of birth is the DEFAULT mode again in Patient Register (then Age, years only), and the calendar opens in a fixed layer so it is never cut off (`calendar-popover-fixed` in `design.css`). After Part 2: the ONE test round for 2.1 + 2.2 + 2.3 (`docs/guides/phase-2-2-testing.md`), then the PRs into `develop`. Secrets and databases are NOT in Git.
+**RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). NOT pushed.**
+
+**Done on this branch (commits):**
+1. **Items 1–2:** HQ modules save + onboard create were dying as Next **409 BRANCH_CHANGED** with **no Nest request** (stale-tab guard fails closed on HQ JWTs with no `branchId`). Fixed: skip guard for unverified `tokenType` HQ. Field-level Indigo errors via copy. Per-branch module switches for every branch. Decisions: `docs/decisions/decisions-2-4.md`.
+2. **Item 3:** HQ Branches table + `POST/PATCH /indigo/hospitals/:id/branches` + permission `hq.branches` + audit; never delete; last-active refuse; inactive cannot sign in (existing lookup). No migration.
+
+**Root causes recorded:** (1) modules = branch guard; (2) onboard = same guard; (4) diagnosed not fixed yet — tests bill page never loads template/logo; defaults lack LOGO box; see decisions-2-4 when updated.
+
+**NEXT on this branch:** items **4–10** (print logo/design for every type, TESTS_RECEIPT, access-code rule, OPD optional, DOB typing, patient bills tab, HQ walk-through). Latest migration name before any new one: `20261129099000_hq_superadmin_reset` → next `20261202090000_…`. Apply new migrations to **hospigo_test only**; Rakshith migrates `hospigo`.
+
+**Untracked (leave alone unless asked):** `docs/guides/manual-test-guide-step9-to-2-3.md`.
+
+**Older resume (28 Nov):** stacked Phase 2.1–2.3 Part 1 lives on `feature/step-2-3-feedback` (pushed). `develop` still at Step 9. Phase 2.3 Part 2 plan: `docs/plans/phase-2-3-part2-performance.md`.
 
 **PHASE 2.3 PART 1 is BUILT on `feature/step-2-3-feedback` (from `feature/step-2-2c-ui-redesign`), NOT pushed** (27 Nov 2026): Rakshith's 16 change items (age, calendar, Administration, reset link, vitals lock and values, print permission, Billed by, View design, dashboard clicks and compact blocks). Decisions and self-review: `docs/decisions/decisions-2-3.md`; manual steps: checklist section N. API 1131 and web 1867 tests green. **NEXT:** Part 2 (speed and load: measure on a production build, fix, load test, report what one server holds), after Rakshith's OK. Rakshith runs `npm run dev:reset` to see the new designs.
 
