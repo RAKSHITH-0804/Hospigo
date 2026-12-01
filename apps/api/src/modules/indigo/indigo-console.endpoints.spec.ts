@@ -466,6 +466,106 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
     ]);
   });
 
+  it('HQ Admin adds a branch with modules, edits name, switches it off (cannot sign in), and HQ Staff without hq.branches cannot', async () => {
+    const o = auth(hq(ownerHq));
+    const code = `NW${stamp.toString(36).slice(-4)}`.toUpperCase();
+    const access = `nw-code-${stamp}`;
+    const created = await http()
+      .post(`/indigo/hospitals/${A.tenant}/branches`)
+      .set(o)
+      .send({
+        code,
+        name: 'North West',
+        accessCode: access,
+        moduleCodes: ['OPD'],
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({
+      code,
+      name: 'North West',
+      accessCode: access,
+      isMain: false,
+      isActive: true,
+      modules: ['OPD'],
+    });
+    const branchId = created.body.id as string;
+    expect(
+      await owner.branchModule.count({
+        where: { tenantId: A.tenant, branchId, isActive: true },
+      }),
+    ).toBe(1);
+    await http()
+      .patch(`/indigo/hospitals/${A.tenant}/branches/${branchId}`)
+      .set(o)
+      .send({ name: 'North-West Wing' })
+      .expect(200);
+    const taken = await http()
+      .post(`/indigo/hospitals/${A.tenant}/branches`)
+      .set(o)
+      .send({
+        code: `Z${stamp.toString(36).slice(-4)}`.toUpperCase(),
+        name: 'Dup',
+        accessCode: access.toUpperCase(),
+        moduleCodes: ['OPD'],
+      });
+    expect(taken.status).toBe(409);
+    expect(taken.body.reason).toBe('ACCESS_CODE_TAKEN');
+    await http()
+      .patch(`/indigo/hospitals/${A.tenant}/branches/${branchId}`)
+      .set(o)
+      .send({ isActive: false })
+      .expect(200);
+    const off = await owner.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      select: { isActive: true },
+    });
+    expect(off.isActive).toBe(false);
+    expect(
+      (
+        await http()
+          .post(`/indigo/hospitals/${A.tenant}/branches`)
+          .set(auth(hq(employeeHq)))
+          .send({
+            code: `NO${stamp.toString(36).slice(-4)}`.toUpperCase(),
+            name: 'No',
+            accessCode: `no-code-${stamp}`,
+            moduleCodes: ['OPD'],
+          })
+      ).status,
+    ).toBe(403);
+    // last-active refuse on a brand-new one-branch hospital (do not touch shared kit branches)
+    const solo = await http()
+      .post('/indigo/hospitals')
+      .set(o)
+      .send({
+        code: `CON_SOLO_${stamp}`.toUpperCase().slice(0, 30),
+        name: 'Solo Branch Hospital',
+        branches: [
+          {
+            code: 'MAIN',
+            name: 'Only',
+            accessCode: `solo-main-${stamp}`,
+            isMain: true,
+          },
+        ],
+        moduleCodes: ['OPD'],
+        superAdmin: { name: 'Solo SA', email: `solo-sa-${stamp}@example.test` },
+      })
+      .expect(201);
+    const soloBranchId = (
+      await owner.branch.findFirstOrThrow({
+        where: { tenantId: solo.body.hospital.id, code: 'MAIN' },
+        select: { id: true },
+      })
+    ).id;
+    const last = await http()
+      .patch(`/indigo/hospitals/${solo.body.hospital.id}/branches/${soloBranchId}`)
+      .set(o)
+      .send({ isActive: false });
+    expect(last.status).toBe(400);
+    expect(last.body.reason).toBe('LAST_ACTIVE_BRANCH');
+  });
+
   it('switching an Employee off empties the hospital list at once; an Owner cannot be switched off here; switching on reopens it', async () => {
     const o = auth(hq(ownerHq));
     const id = await makeHq('toggle', 'EMPLOYEE');

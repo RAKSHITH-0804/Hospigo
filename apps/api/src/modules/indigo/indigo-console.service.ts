@@ -612,4 +612,172 @@ export class IndigoConsoleService {
     }
     return { id: employeeId, isActive: active };
   }
+
+  // ------------------------------------------------------------------------------ branches
+
+  /**
+   * Add a branch after onboard. Modules must be a subset of the hospital's modules.
+   * New branches are never main. Starter masters stay hospital-wide (run separately).
+   */
+  async createBranch(hqUserId: string, hospitalId: string, body: unknown) {
+    await this.need(hqUserId, 'hq.branches', hospitalId);
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      invalid('body', 'REQUIRED');
+    }
+    const b = body as Record<string, unknown>;
+    const code = text(b.code, 'code', 16).toUpperCase();
+    if (!BRANCH_CODE.test(code)) {
+      invalid('code', 'INVALID');
+    }
+    const name = text(b.name, 'name', INDIGO_LIMITS.nameMax);
+    const accessCode = text(b.accessCode, 'accessCode', INDIGO_LIMITS.accessCodeMax).toLowerCase();
+    if (!ACCESS_CODE.test(accessCode)) {
+      invalid('accessCode', 'INVALID');
+    }
+    if (!Array.isArray(b.moduleCodes) || b.moduleCodes.some((m) => typeof m !== 'string')) {
+      invalid('moduleCodes', 'INVALID');
+    }
+    const moduleCodes = [
+      ...new Set((b.moduleCodes as string[]).map((m) => m.trim().toUpperCase())),
+    ];
+    if (!moduleCodes.includes('OPD')) {
+      invalid('moduleCodes', 'OPD_REQUIRED');
+    }
+
+    const hospital = await this.hq.hospital.findUnique({
+      where: { id: hospitalId },
+      select: { id: true },
+    });
+    if (!hospital) {
+      throw new ForbiddenException();
+    }
+    const codeTaken = await this.hq.branch.findFirst({
+      where: { tenantId: hospitalId, code },
+      select: { id: true },
+    });
+    if (codeTaken) {
+      conflict('code', 'TAKEN');
+    }
+    const accessTaken = await this.hq.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM branches
+      WHERE lower(trim(access_code)) = lower(trim(${accessCode}))
+      LIMIT 1`;
+    if (accessTaken.length > 0) {
+      conflict('accessCode', 'ACCESS_CODE_TAKEN');
+    }
+
+    const subs = await this.hq.hospitalModuleSubscription.findMany({
+      where: { tenantId: hospitalId, isActive: true },
+      select: { moduleId: true, module: { select: { code: true } } },
+    });
+    const held = new Map(subs.map((s) => [s.module.code, s.moduleId]));
+    if (moduleCodes.some((c) => !held.has(c))) {
+      invalid('moduleCodes', 'HOSPITAL_DOES_NOT_HOLD_MODULE');
+    }
+
+    const branch = await this.hq.branch.create({
+      data: {
+        tenantId: hospitalId,
+        code,
+        name,
+        accessCode,
+        isMain: false,
+        isActive: true,
+      },
+      select: { id: true, code: true, name: true, accessCode: true, isMain: true, isActive: true },
+    });
+    for (const modCode of moduleCodes) {
+      const moduleId = held.get(modCode)!;
+      await this.hq.branchModule.create({
+        data: {
+          tenantId: hospitalId,
+          branchId: branch.id,
+          moduleId,
+          enabledByIndigo: true,
+        },
+      });
+    }
+    await this.audit(hospitalId, hqUserId, 'INDIGO_BRANCH_CREATE', 'branch', branch.id, {
+      code: branch.code,
+      modules: moduleCodes.sort(),
+    });
+    return {
+      ...branch,
+      modules: moduleCodes.sort(),
+    };
+  }
+
+  /** Edit name / access code, or switch the branch off/on. Never deletes. */
+  async updateBranch(hqUserId: string, hospitalId: string, branchId: string, body: unknown) {
+    await this.need(hqUserId, 'hq.branches', hospitalId);
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      invalid('body', 'REQUIRED');
+    }
+    const b = body as Record<string, unknown>;
+    const allowed = new Set(['name', 'accessCode', 'isActive']);
+    for (const key of Object.keys(b)) {
+      if (!allowed.has(key)) {
+        invalid(key, 'UNKNOWN_FIELD');
+      }
+    }
+    const branch = await this.hq.branch.findFirst({
+      where: { id: branchId, tenantId: hospitalId },
+      select: { id: true, code: true, name: true, accessCode: true, isMain: true, isActive: true },
+    });
+    if (!branch) {
+      throw new ForbiddenException();
+    }
+
+    const data: { name?: string; accessCode?: string; isActive?: boolean } = {};
+    if (b.name !== undefined) {
+      data.name = text(b.name, 'name', INDIGO_LIMITS.nameMax);
+    }
+    if (b.accessCode !== undefined) {
+      const accessCode = text(
+        b.accessCode,
+        'accessCode',
+        INDIGO_LIMITS.accessCodeMax,
+      ).toLowerCase();
+      if (!ACCESS_CODE.test(accessCode)) {
+        invalid('accessCode', 'INVALID');
+      }
+      const accessTaken = await this.hq.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM branches
+        WHERE lower(trim(access_code)) = lower(trim(${accessCode}))
+          AND id <> ${branchId}
+        LIMIT 1`;
+      if (accessTaken.length > 0) {
+        conflict('accessCode', 'ACCESS_CODE_TAKEN');
+      }
+      data.accessCode = accessCode;
+    }
+    if (b.isActive !== undefined) {
+      if (typeof b.isActive !== 'boolean') {
+        invalid('isActive', 'INVALID');
+      }
+      if (b.isActive === false) {
+        const otherActive = await this.hq.branch.count({
+          where: { tenantId: hospitalId, isActive: true, id: { not: branchId } },
+        });
+        if (otherActive < 1) {
+          invalid('isActive', 'LAST_ACTIVE_BRANCH');
+        }
+      }
+      data.isActive = b.isActive;
+    }
+    if (Object.keys(data).length === 0) {
+      invalid('body', 'REQUIRED');
+    }
+
+    const updated = await this.hq.branch.update({
+      where: { id: branchId },
+      data,
+      select: { id: true, code: true, name: true, accessCode: true, isMain: true, isActive: true },
+    });
+    await this.audit(hospitalId, hqUserId, 'INDIGO_BRANCH_UPDATE', 'branch', branchId, {
+      fields: Object.keys(data).sort(),
+      isActive: updated.isActive,
+    });
+    return updated;
+  }
 }

@@ -11,6 +11,7 @@ export const HQ_PERMISSIONS = [
   'hq.monitor',
   'hq.onboard',
   'hq.modules',
+  'hq.branches',
   'hq.print',
   'hq.terminology',
   'hq.superadmin.reset',

@@ -29,12 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 item 3 — HQ Branches tab (branch `feature/step-2-4-hq-fixes`)
+
+- **Added:** HQ Branches table (name, code, access code, main, status, modules) with add / edit name and access code / switch off and on; API `POST` and `PATCH /indigo/hospitals/:id/branches`; permission tick `hq.branches`; audit ids only.
+- **Database:** none (uses existing `branches.is_active` and access-code lookup).
+- **Follow-ups:** items 4–10 still open.
+
 ## 2026-12-02 — Phase 2.4 items 1–2 — HQ modules and onboard (branch `feature/step-2-4-hq-fixes`)
 
 - **Fixed:** HQ console writes (modules save, onboard create, and other HQ POSTs/PUTs) no longer die as 409 `BRANCH_CHANGED` before Nest; the Next stale-tab branch guard skips HQ tokens (`tokenType` HQ). Field-level messages for Indigo invalid/conflict replace the generic modules/onboard failure text. Per-branch module switches show for every branch (including a single-branch hospital).
 - **Added:** `docs/decisions/decisions-2-4.md`; web tests for HQ write pass-through and Indigo error mapping.
 - **Database:** none.
-- **Follow-ups:** items 3–10 still open on this branch.
+- **Follow-ups:** items 3–10 (item 3 landed in the next entry).
 
 ## 2026-11-28 — Phase 2.3 Part 1, round 2 and handover (branch `feature/step-2-3-feedback`, pushed)
 

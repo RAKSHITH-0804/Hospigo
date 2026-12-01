@@ -15,6 +15,44 @@ export const saveHospitalModules = (
     body: { moduleCodes },
   });
 
+export const createHospitalBranch = (
+  hospitalId: string,
+  body: { code: string; name: string; accessCode: string; moduleCodes: string[] },
+): Promise<
+  PatientsApiResult<{
+    id: string;
+    code: string;
+    name: string;
+    accessCode: string;
+    isMain: boolean;
+    isActive: boolean;
+    modules: string[];
+  }>
+> =>
+  patientsApi(`${BASE}/hospitals/${encodeURIComponent(hospitalId)}/branches`, {
+    method: 'POST',
+    body,
+  });
+
+export const updateHospitalBranch = (
+  hospitalId: string,
+  branchId: string,
+  body: { name?: string; accessCode?: string; isActive?: boolean },
+): Promise<
+  PatientsApiResult<{
+    id: string;
+    code: string;
+    name: string;
+    accessCode: string;
+    isMain: boolean;
+    isActive: boolean;
+  }>
+> =>
+  patientsApi(
+    `${BASE}/hospitals/${encodeURIComponent(hospitalId)}/branches/${encodeURIComponent(branchId)}`,
+    { method: 'PATCH', body },
+  );
+
 export const createEmployee = (body: {
   name: string;
   email: string;

@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedOnly } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
@@ -50,6 +61,31 @@ export class IndigoController {
   })
   setModules(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
     return this.console.setModules(hqId(req), id, body);
+  }
+
+  @Post('hospitals/:id/branches')
+  @HttpCode(201)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary: 'Add a branch (access code, modules); never deletes; starter is hospital-wide',
+  })
+  createBranch(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.console.createBranch(hqId(req), id, body);
+  }
+
+  @Patch('hospitals/:id/branches/:branchId')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary: 'Edit branch name or access code, or switch the branch off/on (never delete)',
+  })
+  updateBranch(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @Param('branchId') branchId: string,
+    @Body() body: unknown,
+  ) {
+    return this.console.updateBranch(hqId(req), id, branchId, body);
   }
 
   @Get('employees')

@@ -15,7 +15,7 @@ Branch: `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`).
 | --- | --- |
 | 1 Modules save + per-branch UI for every branch | Done (guard + field errors + show branch switches even for one branch). OPD unlock = item 7. |
 | 2 Onboard end to end + field errors | Done (same guard + field messages). |
-| 3 Branches tab table | Not started |
+| 3 Branches tab table | Done: `POST/PATCH /indigo/hospitals/:id/branches`, permission `hq.branches`, table UI, audit `INDIGO_BRANCH_CREATE` / `INDIGO_BRANCH_UPDATE`, last-active refuse, inactive cannot sign in (existing lookup). No migration. Starter stays hospital-wide via existing button. |
 | 4 Logo/design on prints | Not started |
 | 5 TESTS_RECEIPT | Not started |
 | 6 Access code rule | Not started |

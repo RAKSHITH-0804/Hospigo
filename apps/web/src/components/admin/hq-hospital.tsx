@@ -13,15 +13,19 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
 import {
   activateDesign,
+  createHospitalBranch,
   createSuperAdmin,
   resetSuperAdmin,
   setHospitalLogo,
+  updateHospitalBranch,
 } from '@/lib/indigo/client';
+import { indigoErrorMessage } from '@/lib/indigo/errors';
 import type { LibraryOverview } from '@/lib/indigo/library';
 import type {
   HqActivePrint,
   HqCounts,
   HqSuperAdmin,
+  IndigoBranch,
   IndigoHospitalRow,
   IndigoOverview,
 } from '@/lib/indigo/types';
@@ -39,6 +43,289 @@ const TAB_LABEL: Record<Tab, string> = {
   terms: copy.tabTerms,
   superAdmin: copy.tabSuperAdmin,
 };
+
+function BranchesTab({
+  hospital,
+  catalog,
+  canEdit,
+  canStarter,
+}: {
+  hospital: IndigoHospitalRow;
+  catalog: IndigoOverview['moduleCatalog'];
+  canEdit: boolean;
+  canStarter: boolean;
+}) {
+  const [rows, setRows] = useState<IndigoBranch[]>(hospital.branches);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAccess, setEditAccess] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState({
+    code: '',
+    name: '',
+    accessCode: '',
+    moduleCodes: [...hospital.modules],
+  });
+
+  const held = catalog.filter((m) => hospital.modules.includes(m.code));
+
+  async function saveEdit(branchId: string) {
+    setBusy(true);
+    setMessage(null);
+    const result = await updateHospitalBranch(hospital.id, branchId, {
+      name: editName.trim(),
+      accessCode: editAccess.trim(),
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ ok: false, text: indigoErrorMessage(result) });
+      return;
+    }
+    setRows((current) =>
+      current.map((b) =>
+        b.id === branchId
+          ? { ...b, name: result.data.name, accessCode: result.data.accessCode }
+          : b,
+      ),
+    );
+    setEditingId(null);
+    setMessage({ ok: true, text: consoleCopy.branchUpdated });
+  }
+
+  async function setActive(branch: IndigoBranch, isActive: boolean) {
+    setBusy(true);
+    setMessage(null);
+    const result = await updateHospitalBranch(hospital.id, branch.id, { isActive });
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ ok: false, text: indigoErrorMessage(result) });
+      return;
+    }
+    setRows((current) =>
+      current.map((b) => (b.id === branch.id ? { ...b, isActive: result.data.isActive } : b)),
+    );
+    setMessage({ ok: true, text: consoleCopy.branchUpdated });
+  }
+
+  async function addBranch(event: FormEvent) {
+    event.preventDefault();
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const result = await createHospitalBranch(hospital.id, {
+      code: draft.code.trim(),
+      name: draft.name.trim(),
+      accessCode: draft.accessCode.trim(),
+      moduleCodes: draft.moduleCodes,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ ok: false, text: indigoErrorMessage(result) });
+      return;
+    }
+    setRows((current) => [
+      ...current,
+      {
+        id: result.data.id,
+        code: result.data.code,
+        name: result.data.name,
+        isMain: result.data.isMain,
+        isActive: result.data.isActive,
+        accessCode: result.data.accessCode,
+        modules: result.data.modules,
+      },
+    ]);
+    setAdding(false);
+    setDraft({ code: '', name: '', accessCode: '', moduleCodes: [...hospital.modules] });
+    setMessage({ ok: true, text: consoleCopy.branchAdded });
+  }
+
+  return (
+    <div className="flex flex-col gap-[var(--space-3)]">
+      <div className="overflow-x-auto">
+        <table className="w-full type-small">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableName}</th>
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableCode}</th>
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableAccess}</th>
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableMain}</th>
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableStatus}</th>
+              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableModules}</th>
+              {canEdit ? <th>{consoleCopy.branchTableActions}</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((branch) => (
+              <tr key={branch.id} className="border-t border-border">
+                <td className="py-[var(--space-1)] pr-[var(--space-2)]">
+                  {editingId === branch.id ? (
+                    <InputField
+                      label={consoleCopy.branchName}
+                      value={editName}
+                      disabled={busy}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  ) : (
+                    branch.name
+                  )}
+                </td>
+                <td className="pr-[var(--space-2)]">{branch.code}</td>
+                <td className="pr-[var(--space-2)]">
+                  {editingId === branch.id ? (
+                    <InputField
+                      label={consoleCopy.branchAccessCode}
+                      value={editAccess}
+                      disabled={busy}
+                      onChange={(e) => setEditAccess(e.target.value)}
+                    />
+                  ) : (
+                    (branch.accessCode ?? '—')
+                  )}
+                </td>
+                <td className="pr-[var(--space-2)]">
+                  {branch.isMain ? consoleCopy.branchYes : consoleCopy.branchNo}
+                </td>
+                <td className="pr-[var(--space-2)]">
+                  {branch.isActive ? consoleCopy.branchStatusOn : consoleCopy.branchStatusOff}
+                </td>
+                <td className="pr-[var(--space-2)]">{branch.modules.join(', ')}</td>
+                {canEdit ? (
+                  <td>
+                    <div className="flex flex-wrap gap-[var(--space-1)]">
+                      {editingId === branch.id ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void saveEdit(branch.id)}
+                          >
+                            {busy ? consoleCopy.branchSaving : consoleCopy.branchSave}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setEditingId(null)}
+                          >
+                            {consoleCopy.branchCancel}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingId(branch.id);
+                            setEditName(branch.name);
+                            setEditAccess(branch.accessCode ?? '');
+                          }}
+                        >
+                          {consoleCopy.branchEdit}
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void setActive(branch, !branch.isActive)}
+                      >
+                        {branch.isActive ? consoleCopy.branchSwitchOff : consoleCopy.branchSwitchOn}
+                      </Button>
+                    </div>
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {canEdit ? (
+        adding ? (
+          <form
+            className="consult-card flex flex-col gap-[var(--space-2)]"
+            onSubmit={(e) => void addBranch(e)}
+          >
+            <p className="type-small text-muted-foreground">{consoleCopy.branchAddHint}</p>
+            <div className="grid gap-[var(--space-2)] md:grid-cols-3">
+              <InputField
+                label={consoleCopy.branchCode}
+                value={draft.code}
+                disabled={busy}
+                onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))}
+              />
+              <InputField
+                label={consoleCopy.branchName}
+                value={draft.name}
+                disabled={busy}
+                onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              />
+              <InputField
+                label={consoleCopy.branchAccessCode}
+                value={draft.accessCode}
+                disabled={busy}
+                onChange={(e) => setDraft((d) => ({ ...d, accessCode: e.target.value }))}
+              />
+            </div>
+            <p className="type-small font-medium">{consoleCopy.branchModulesHint}</p>
+            <div className="flex flex-wrap gap-[var(--space-3)]">
+              {held.map((module) => (
+                <label
+                  key={module.code}
+                  className="flex items-center gap-[var(--space-1)] type-small"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.moduleCodes.includes(module.code)}
+                    disabled={busy || module.code === 'OPD'}
+                    onChange={(event) =>
+                      setDraft((d) => ({
+                        ...d,
+                        moduleCodes: event.target.checked
+                          ? [...d.moduleCodes, module.code]
+                          : d.moduleCodes.filter((c) => c !== module.code),
+                      }))
+                    }
+                  />
+                  {module.name}
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-[var(--space-2)]">
+              <Button type="submit" disabled={busy}>
+                {busy ? consoleCopy.branchSaving : consoleCopy.branchAdd}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setAdding(false)}
+              >
+                {consoleCopy.branchCancel}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+            {consoleCopy.branchAdd}
+          </Button>
+        )
+      ) : null}
+      {canStarter ? <StarterButton hospitalId={hospital.id} /> : null}
+      {message ? (
+        <p role={message.ok ? 'status' : 'alert'} className="type-small">
+          {message.text}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function Overview({ counts }: { counts: HqCounts | null }) {
   if (!counts) {
@@ -393,20 +680,12 @@ export function HqHospital({
       </div>
       {tab === 'overview' ? <Overview counts={counts} /> : null}
       {tab === 'branches' ? (
-        <ul className="type-small">
-          {hospital.branches.map((branch) => (
-            <li key={branch.id}>
-              {branch.accessCode
-                ? fill(consoleCopy.branchLine, {
-                    name: branch.name,
-                    code: branch.code,
-                    accessCode: branch.accessCode,
-                  })
-                : fill(consoleCopy.branchLineNoCode, { name: branch.name, code: branch.code })}
-              {branch.isMain ? ` · ${consoleCopy.mainBranch}` : ''}
-            </li>
-          ))}
-        </ul>
+        <BranchesTab
+          hospital={hospital}
+          catalog={overview.moduleCatalog}
+          canEdit={can('hq.branches')}
+          canStarter={can('hq.onboard')}
+        />
       ) : null}
       {tab === 'modules' ? (
         can('hq.modules') ? (

@@ -133,6 +133,7 @@ describe('HQ console permissions, monitoring and Super Admin reset (HTTP, hospig
       'hq.monitor',
       'hq.onboard',
       'hq.modules',
+      'hq.branches',
       'hq.print',
       'hq.terminology',
       'hq.superadmin.reset',
