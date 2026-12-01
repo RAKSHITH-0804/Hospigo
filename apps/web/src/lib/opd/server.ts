@@ -7,6 +7,10 @@ export function apiPatientVisitsPath(patientId: string): string {
   return `/patients/${encodeURIComponent(patientId)}/visits`;
 }
 
+export function apiPatientBillsPath(patientId: string): string {
+  return `/patients/${encodeURIComponent(patientId)}/bills`;
+}
+
 export function apiVisitPath(visitId: string): string {
   return `${API_OPD_VISITS}/${encodeURIComponent(visitId)}`;
 }

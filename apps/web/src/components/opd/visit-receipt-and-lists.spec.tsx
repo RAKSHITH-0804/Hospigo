@@ -4,7 +4,13 @@ import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { VisitReceipt } from '@/components/opd/visit-receipt';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
-import type { BillView, VisitListResponse, VisitView } from '@/lib/opd/types';
+import type {
+  BillView,
+  PatientBillListItem,
+  PatientBillListResponse,
+  VisitListResponse,
+  VisitView,
+} from '@/lib/opd/types';
 
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
@@ -317,26 +323,60 @@ describe('VisitsPanel and BillsPanel', () => {
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
   });
 
-  it('bills: number, date, doctor, total in money format and payment status; needs billing permission', () => {
+  it('bills: type, date, amount, status and Print; needs billing permission', () => {
+    const billRow = (over: Partial<PatientBillListItem> = {}): PatientBillListItem => ({
+      id: 'b1',
+      visitId: 'v1',
+      billNumber: '2627/00012',
+      billType: 'CONSULTATION',
+      billDate: '2026-11-18T09:00:00.000Z',
+      totalPaise: 60_000,
+      paidPaise: 60_000,
+      refundedPaise: 0,
+      paymentStatus: 'PAID',
+      visitStatus: 'WAITING',
+      ...over,
+    });
+    const billsData: PatientBillListResponse = {
+      items: [
+        billRow({ id: 'b2', visitId: 'v2', billType: 'INVESTIGATION', billNumber: '2627/00013' }),
+        billRow(),
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 10,
+    };
+    const billsHref = (page: number) => `/app/patients/p1?tab=bills&bp=${page}`;
     const { unmount } = render(
-      <BillsPanel tab={{ status: 'ok', data }} hrefFor={hrefFor} canReadBills />,
+      <BillsPanel tab={{ status: 'ok', data: billsData }} hrefFor={billsHref} canReadBills />,
     );
-    const table = screen.getByRole('table', { name: tabs.billsHeading });
-    expect(within(table).getAllByText('2627/00012')).toHaveLength(2);
+    const table = screen.getByRole('table', { name: tabs.billsListAria });
+    expect(within(table).getByText(tabs.typeConsultation)).toBeTruthy();
+    expect(within(table).getByText(tabs.typeInvestigation)).toBeTruthy();
     expect(within(table).getAllByText(formatPaise(60_000))).toHaveLength(2);
     expect(within(table).getAllByText(staffCopy.opd.receipt.statusPaid)).toHaveLength(2);
+    const prints = within(table).getAllByRole('link', { name: tabs.printBill });
+    expect(prints.map((l) => l.getAttribute('href'))).toEqual([
+      '/app/opd/visits/v2/tests/b2/receipt',
+      '/app/opd/visits/v1/receipt',
+    ]);
     unmount();
-    // Without billing.read nothing monetary is shown, even if the data were passed in.
-    render(<BillsPanel tab={{ status: 'ok', data }} hrefFor={hrefFor} canReadBills={false} />);
+    render(
+      <BillsPanel
+        tab={{ status: 'ok', data: billsData }}
+        hrefFor={billsHref}
+        canReadBills={false}
+      />,
+    );
     expect(screen.getByText(tabs.noAccessTitle)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/₹|2627/);
   });
 
-  it('bills: visits without a bill are left out; an empty result says so', () => {
+  it('bills: an empty result says so', () => {
     render(
       <BillsPanel
-        tab={{ status: 'ok', data: { ...data, items: [visit({ bill: null })] } }}
-        hrefFor={hrefFor}
+        tab={{ status: 'ok', data: { items: [], total: 0, page: 1, pageSize: 10 } }}
+        hrefFor={(page) => `/app/patients/p1?tab=bills&bp=${page}`}
         canReadBills
       />,
     );

@@ -975,6 +975,65 @@ export class OpdVisitsService {
     });
   }
 
+  /**
+   * Every bill of one patient in the ACTIVE branch (consultation and tests), newest first.
+   * Needs opd.billing.read (the route enforces it). Visit status is included for refund UI.
+   */
+  async listBillsForPatient(patientId: string, actor: Actor, page: number, pageSize: number) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const patient = await tx.patient.findFirst({
+        where: { id: patientId, tenantId: actor.tenantId },
+        select: { id: true },
+      });
+      if (!patient) {
+        throw opdError(404, OpdErrorCode.PATIENT_NOT_FOUND);
+      }
+      const where: Prisma.BillWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        visit: { patientId },
+      };
+      const [total, rows] = await Promise.all([
+        tx.bill.count({ where }),
+        tx.bill.findMany({
+          where,
+          select: {
+            id: true,
+            visitId: true,
+            billNumber: true,
+            billType: true,
+            billDate: true,
+            totalPaise: true,
+            paidPaise: true,
+            refundedPaise: true,
+            paymentStatus: true,
+            visit: { select: { status: true } },
+          },
+          orderBy: [{ billDate: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          visitId: row.visitId,
+          billNumber: row.billNumber,
+          billType: row.billType,
+          billDate: row.billDate.toISOString(),
+          totalPaise: row.totalPaise,
+          paidPaise: row.paidPaise,
+          refundedPaise: row.refundedPaise,
+          paymentStatus: row.paymentStatus,
+          visitStatus: row.visit.status,
+        })),
+        total,
+        page,
+        pageSize,
+      };
+    });
+  }
+
   // ----------------------------------------------------------------------------- helpers
 
   private async viewInTx(

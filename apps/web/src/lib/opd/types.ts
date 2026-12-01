@@ -130,5 +130,31 @@ export type VisitsTabData =
   | { status: 'noAccess' }
   | { status: 'error'; message: string };
 
+/** One row on the patient Bills tab (consultation or tests). */
+export type PatientBillListItem = {
+  id: string;
+  visitId: string;
+  billNumber: string;
+  billType: 'CONSULTATION' | 'INVESTIGATION';
+  billDate: string;
+  totalPaise: number;
+  paidPaise: number;
+  refundedPaise: number;
+  paymentStatus: BillView['paymentStatus'];
+  visitStatus: VisitView['status'];
+};
+
+export type PatientBillListResponse = {
+  items: PatientBillListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type BillsTabData =
+  | { status: 'ok'; data: PatientBillListResponse }
+  | { status: 'noAccess' }
+  | { status: 'error'; message: string };
+
 /** pricingNote the API puts on a consultation line made free by the repeat-visit window. */
 export const REPEAT_VISIT_NOTE = 'REPEAT_VISIT_FREE_WINDOW';

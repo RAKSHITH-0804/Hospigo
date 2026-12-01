@@ -19,7 +19,7 @@ import type { CustomFieldValue, PatientDetail } from '@/lib/patients/types';
 import { cn } from '@/lib/utils';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { newVisitPath } from '@/lib/opd/client';
-import type { VisitsTabData } from '@/lib/opd/types';
+import type { BillsTabData, VisitsTabData } from '@/lib/opd/types';
 import { RECORD_TAB_BILLS, RECORD_TAB_VISITS, RecordTabs } from './record-tabs';
 import { opdWebConfig } from '@/config/opd';
 
@@ -101,6 +101,7 @@ export function PatientRecord({
   canSeeTests = false,
   canViewHistory = false,
   visitsTab = { status: 'noAccess' },
+  billsTab = { status: 'noAccess' },
   initialTab,
 }: {
   patient: PatientDetail;
@@ -117,6 +118,8 @@ export function PatientRecord({
   canViewHistory?: boolean;
   /** The patient's visits for the active branch (page already fetched on the server). */
   visitsTab?: VisitsTabData;
+  /** All bills of the patient for the active branch (consultation and tests). */
+  billsTab?: BillsTabData;
   initialTab?: string;
 }) {
   const base = `/app/patients/${encodeURIComponent(patient.id)}`;
@@ -163,8 +166,8 @@ export function PatientRecord({
     </div>
   );
 
-  const hrefFor = (tab: string) => (page: number) =>
-    `${base}?tab=${tab}&${opdWebConfig.visitsPageParam}=${page}`;
+  const hrefFor = (tab: string, pageParam: string) => (page: number) =>
+    `${base}?tab=${tab}&${pageParam}=${page}`;
 
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
@@ -208,7 +211,7 @@ export function PatientRecord({
         visits={
           <VisitsPanel
             tab={visitsTab}
-            hrefFor={hrefFor(RECORD_TAB_VISITS)}
+            hrefFor={hrefFor(RECORD_TAB_VISITS, opdWebConfig.visitsPageParam)}
             canSeeReceipt={canReadBills}
             canRequestRefund={canRequestRefund && canReadBills}
             canSeeTests={canSeeTests}
@@ -216,8 +219,8 @@ export function PatientRecord({
         }
         bills={
           <BillsPanel
-            tab={visitsTab}
-            hrefFor={hrefFor(RECORD_TAB_BILLS)}
+            tab={billsTab}
+            hrefFor={hrefFor(RECORD_TAB_BILLS, opdWebConfig.billsPageParam)}
             canReadBills={canReadBills}
             canRequestRefund={canRequestRefund}
           />

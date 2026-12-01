@@ -1605,6 +1605,57 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
         ).status,
       ).toBe(403);
     });
+
+    it("lists one patient's bills (consultation and tests), newest first, with billing.read", async () => {
+      const first = await visit(A, { doctor: A.doc1 });
+      const second = await visit(A, { patient: first.patientId, doctor: A.doc2 });
+      const list = await http()
+        .get(`/patients/${first.patientId}/bills`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(list.status).toBe(200);
+      expect(list.body.total).toBe(2);
+      expect(list.body.items.map((b: { visitId: string }) => b.visitId)).toEqual([
+        second.res.body.id,
+        first.res.body.id,
+      ]);
+      expect(list.body.items[0]).toMatchObject({
+        billType: 'CONSULTATION',
+        paymentStatus: 'PAID',
+        visitStatus: 'WAITING',
+      });
+      expect(list.body.items[0]).not.toHaveProperty('lines');
+      const paged = await http()
+        .get(`/patients/${first.patientId}/bills?page=2&pageSize=1`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(paged.body.items.map((b: { visitId: string }) => b.visitId)).toEqual([
+        first.res.body.id,
+      ]);
+      const east = await http()
+        .get(`/patients/${first.patientId}/bills`)
+        .set('Authorization', `Bearer ${A.tokens.recvEast}`);
+      expect(east.body.total).toBe(0);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${A.tokens.nurse}`)
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${B.tokens.recv}`)
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${A.tokens.nobody}`)
+        ).status,
+      ).toBe(403);
+    });
   });
 
   // ------------------------------------------------ price preview and expected total

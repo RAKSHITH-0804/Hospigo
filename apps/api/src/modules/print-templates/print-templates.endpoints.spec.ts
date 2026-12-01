@@ -264,6 +264,7 @@ describe('print templates (HTTP)', () => {
         ['PRESCRIPTION', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_REPORT', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_CARD', 'DEFAULT', 'LABEL', 'FULL'],
+        ['TESTS_RECEIPT', 'DEFAULT', 'A5', 'FULL'],
       ]);
       const one = await get(A, 'reception', '/print-templates/RECEIPT');
       expect(one.body).toMatchObject({
@@ -277,7 +278,8 @@ describe('print templates (HTTP)', () => {
       expect(one.body.layout.version).toBe(3);
       expect(fieldsIn(one.body.layout)).toContain('total');
       expect(fieldsIn(one.body.layout)[0]).toBe('hospitalName');
-      expect(one.body.layout.elements[0].content.paragraphs[0].runs[0].style).toMatchObject({
+      expect(one.body.layout.elements[0]).toMatchObject({ type: 'IMAGE', slot: 'LOGO' });
+      expect(one.body.layout.elements[1].content.paragraphs[0].runs[0].style).toMatchObject({
         bold: true,
       });
     });
@@ -298,6 +300,7 @@ describe('print templates (HTTP)', () => {
           'PRESCRIPTION',
           'RECEIPT',
           'REGISTRATION_SLIP',
+          'TESTS_RECEIPT',
         ]);
       }
       const label = res.body.items.find((i: Loose) => i.key === 'LABEL_SLIP');
@@ -376,6 +379,7 @@ describe('print templates (HTTP)', () => {
         ['PRESCRIPTION', 'DEFAULT'],
         ['PATIENT_REPORT', 'DEFAULT'],
         ['PATIENT_CARD', 'DEFAULT'],
+        ['TESTS_RECEIPT', 'DEFAULT'],
       ]);
       const row = (await rows(A, 'RECEIPT'))[0]!;
       expect(row.branchId).toBeNull(); // hospital-wide

@@ -67,12 +67,14 @@ describe('OnboardHospital', () => {
     expect(screen.getByText(/hospital:starter/)).toBeTruthy();
   });
 
-  it('says plainly when a code is already used, and OPD cannot be unticked', async () => {
+  it('says plainly when a code is already used; OPD may be switched off if another module stays on', async () => {
     onboardMock.mockResolvedValue({ ok: false, code: 'INDIGO_CONFLICT', status: 409 });
     render(<OnboardHospital moduleCatalog={catalog} />);
     next();
     next();
-    expect((screen.getByLabelText(/Outpatient/) as HTMLInputElement).disabled).toBe(true);
+    const opd = screen.getByLabelText(/Outpatient/) as HTMLInputElement;
+    expect(opd.disabled).toBe(false);
+    expect(opd.checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: copy.create }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(copy.taken));
   });

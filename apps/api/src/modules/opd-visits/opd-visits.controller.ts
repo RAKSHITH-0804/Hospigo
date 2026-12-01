@@ -136,4 +136,23 @@ export class OpdVisitsController {
       positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
     );
   }
+
+  @Get('patients/:patientId/bills')
+  @RequirePermission('opd.billing.read', { module: 'OPD' })
+  @ApiOperation({
+    summary: 'All bills of one patient in the active branch (consultation and tests), newest first',
+  })
+  async billsForPatient(
+    @Req() req: HttpReq,
+    @Param('patientId') patientId: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.visits.listBillsForPatient(
+      patientId,
+      actorOf(req),
+      positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
+      positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
+    );
+  }
 }

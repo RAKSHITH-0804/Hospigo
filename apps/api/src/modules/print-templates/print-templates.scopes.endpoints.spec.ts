@@ -90,7 +90,7 @@ describe('Print templates per branch (HTTP, hospigo_test)', () => {
 
   it('with nothing saved, every branch gets the built-in default (scope DEFAULT)', async () => {
     const res = await http().get('/print-templates').set(auth(A.admin)).expect(200);
-    expect(res.body.items).toHaveLength(5);
+    expect(res.body.items).toHaveLength(6);
     for (const item of res.body.items) {
       expect(item.scope).toBe('DEFAULT');
       expect(item.source).toBe('DEFAULT');
@@ -309,6 +309,7 @@ describe('Print templates per branch (HTTP, hospigo_test)', () => {
         PRESCRIPTION: 'A5',
         PATIENT_REPORT: 'A5',
         PATIENT_CARD: 'LABEL',
+        TESTS_RECEIPT: 'A5',
       });
       await http()
         .put('/settings/opd-rules')
@@ -327,6 +328,7 @@ describe('Print templates per branch (HTTP, hospigo_test)', () => {
           PRESCRIPTION: 'A4',
           PATIENT_REPORT: 'A4',
           PATIENT_CARD: 'LABEL',
+          TESTS_RECEIPT: 'A4',
         });
         // saved templates are untouched by the setting
         await http()

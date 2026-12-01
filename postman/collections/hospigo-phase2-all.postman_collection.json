@@ -5693,6 +5693,47 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "16b The patient's bills (consultation and tests)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{recvAccess}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{opdPatientId}}/bills",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{opdPatientId}}",
+                    "bills"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('bills newest first with type and no lines', () => {",
+                      "  pm.expect(j.total).to.be.at.least(1);",
+                      "  pm.expect(j.items[0]).to.have.property('billType');",
+                      "  pm.expect(j.items[0]).to.have.property('paymentStatus');",
+                      "  pm.expect(j.items[0]).to.not.have.property('lines');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },

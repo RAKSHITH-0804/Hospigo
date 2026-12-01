@@ -136,31 +136,14 @@ function field(label: string): HTMLInputElement {
   return screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
 }
 
-/** Picks a birth date in the calendar: month, year, then the day. */
+/** Picks a birth date: type dd-mm-yyyy (calendar remains available via the icon). */
 function pickDob(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
-  fireEvent.click(screen.getByRole('button', { name: form.dobPick }));
-  fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(m! - 1) } });
-  fireEvent.change(screen.getByLabelText('Year'), { target: { value: String(y) } });
-  const day = screen
-    .getAllByRole('button')
-    .find((b) => (b.getAttribute('aria-label') ?? '').endsWith(`${d} ${MONTHS[m! - 1]} ${y}`));
-  fireEvent.click(day!);
+  const typed = `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
+  const input = screen.getByLabelText(form.dobPick) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: typed } });
+  fireEvent.blur(input);
 }
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
@@ -524,7 +507,7 @@ describe('PatientForm (edit)', () => {
     expect(uhid.readOnly).toBe(true);
     expect(field(form.name).value).toBe('Mock Alpha');
     expect(field(form.phone).value).toBe('9876543210');
-    expect(screen.getByRole('button', { name: form.dobPick }).textContent).toContain('1990');
+    expect((screen.getByLabelText(form.dobPick) as HTMLInputElement).value).toBe('15-01-1990');
 
     type(form.name, 'Mock Alpha Updated');
     fireEvent.click(screen.getByRole('button', { name: form.submitSave }));

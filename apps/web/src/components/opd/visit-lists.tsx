@@ -8,8 +8,16 @@ import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
 import { visitReceiptPath } from '@/lib/opd/client';
-import { visitTestsPath } from '@/lib/opd/tests-client';
-import type { BillView, VisitListResponse, VisitsTabData, VisitView } from '@/lib/opd/types';
+import { testsReceiptPath, visitTestsPath } from '@/lib/opd/tests-client';
+import type {
+  BillView,
+  BillsTabData,
+  PatientBillListItem,
+  PatientBillListResponse,
+  VisitListResponse,
+  VisitsTabData,
+  VisitView,
+} from '@/lib/opd/types';
 import { formatDateOnly } from '@/lib/patients/format';
 import { cn } from '@/lib/utils';
 
@@ -183,61 +191,85 @@ export function VisitsPanel({
   );
 }
 
-/** The bills of those visits. Needs opd.billing.read (the API leaves money out otherwise). */
+function billTypeLabel(type: PatientBillListItem['billType']): string {
+  return type === 'INVESTIGATION' ? copy.typeInvestigation : copy.typeConsultation;
+}
+
+function billPrintHref(bill: PatientBillListItem): string {
+  return bill.billType === 'INVESTIGATION'
+    ? testsReceiptPath(bill.visitId, bill.id)
+    : visitReceiptPath(bill.visitId);
+}
+
+function BillsUnavailable({ tab }: { tab: BillsTabData }) {
+  if (tab.status === 'error') {
+    return (
+      <div className="flex flex-col gap-[var(--space-2)]">
+        <p className="type-label-strong">{copy.billsLoadErrorTitle}</p>
+        <p role="alert" className="type-label text-destructive">
+          {tab.message}
+        </p>
+      </div>
+    );
+  }
+  return <EmptyState title={copy.noAccessTitle} description={copy.billsNoAccessDescription} />;
+}
+
+/** All bills of the patient (consultation and tests). Needs opd.billing.read. */
 export function BillsPanel({
   tab,
   hrefFor,
   canReadBills,
   canRequestRefund = false,
 }: {
-  tab: VisitsTabData;
+  tab: BillsTabData;
   hrefFor: (page: number) => string;
   canReadBills: boolean;
   /** Reception may ask an Admin for a refund of the consultation fee (opd.refunds.request). */
   canRequestRefund?: boolean;
 }) {
   if (!canReadBills) {
-    return <EmptyState title={copy.noAccessTitle} description={copy.noAccessDescription} />;
+    return <EmptyState title={copy.noAccessTitle} description={copy.billsNoAccessDescription} />;
   }
   if (tab.status !== 'ok') {
-    return <Unavailable tab={tab} />;
+    return <BillsUnavailable tab={tab} />;
   }
-  const rows = tab.data.items.filter((v): v is VisitView & { bill: BillView } => Boolean(v.bill));
-  if (rows.length === 0) {
+  if (tab.data.items.length === 0) {
     return <EmptyState title={copy.billsEmptyTitle} description={copy.billsEmptyDescription} />;
   }
-  const columns: DataTableColumn<VisitView & { bill: BillView }>[] = [
-    { id: 'bill', header: copy.billCaption, cell: (v) => v.bill.billNumber },
-    { id: 'date', header: copy.dateCaption, cell: (v) => formatDateOnly(v.visitDate) },
-    { id: 'doctor', header: copy.doctorCaption, cell: (v) => v.doctor.name },
-    { id: 'total', header: copy.totalCaption, cell: (v) => formatPaise(v.bill.totalPaise) },
+  const columns: DataTableColumn<PatientBillListItem>[] = [
+    { id: 'type', header: copy.typeCaption, cell: (b) => billTypeLabel(b.billType) },
     {
-      id: 'payment',
-      header: copy.paymentCaption,
-      cell: (v) => (
+      id: 'date',
+      header: copy.dateCaption,
+      cell: (b) => formatDateOnly(b.billDate.slice(0, 10)),
+    },
+    { id: 'amount', header: copy.amountCaption, cell: (b) => formatPaise(b.totalPaise) },
+    {
+      id: 'status',
+      header: copy.statusCaption,
+      cell: (b) => (
         <div className="flex flex-wrap items-center gap-[var(--space-1)]">
-          <Badge variant={PAYMENT_VARIANT[v.bill.paymentStatus]}>
-            {PAYMENT_LABEL[v.bill.paymentStatus]}
-          </Badge>
-          {v.bill.refundedPaise > 0 ? (
+          <Badge variant={PAYMENT_VARIANT[b.paymentStatus]}>{PAYMENT_LABEL[b.paymentStatus]}</Badge>
+          {b.refundedPaise > 0 ? (
             <Badge variant="info">
-              {v.bill.refundedPaise >= v.bill.paidPaise
+              {b.refundedPaise >= b.paidPaise
                 ? copy.refundedFull
-                : copy.refundedPart.replace('{amount}', formatPaise(v.bill.refundedPaise))}
+                : copy.refundedPart.replace('{amount}', formatPaise(b.refundedPaise))}
             </Badge>
           ) : null}
         </div>
       ),
     },
     {
-      id: 'receipt',
-      header: copy.receiptLink,
-      cell: (v) => (
+      id: 'print',
+      header: copy.printBill,
+      cell: (b) => (
         <Link
-          href={visitReceiptPath(v.id)}
-          className="text-primary underline-offset-4 hover:underline"
+          href={billPrintHref(b)}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'touch-target')}
         >
-          {copy.receiptLink}
+          {copy.printBill}
         </Link>
       ),
     },
@@ -246,25 +278,27 @@ export function BillsPanel({
           {
             id: 'refund',
             header: '',
-            // Only before the consultation starts: after that the fee can no longer be refunded.
-            cell: (v: VisitView & { bill: BillView }) =>
-              v.status === 'WAITING' && v.bill.paidPaise - v.bill.refundedPaise > 0 ? (
+            // Only consultation bills before the consultation starts.
+            cell: (b: PatientBillListItem) =>
+              b.billType === 'CONSULTATION' &&
+              b.visitStatus === 'WAITING' &&
+              b.paidPaise - b.refundedPaise > 0 ? (
                 <RefundRequestAction
                   kind="REFUND"
-                  billId={v.bill.id}
-                  visitId={v.id}
-                  billNumber={v.bill.billNumber}
-                  refundablePaise={v.bill.paidPaise - v.bill.refundedPaise}
+                  billId={b.id}
+                  visitId={b.visitId}
+                  billNumber={b.billNumber}
+                  refundablePaise={b.paidPaise - b.refundedPaise}
                 />
               ) : null,
-          } satisfies DataTableColumn<VisitView & { bill: BillView }>,
+          } satisfies DataTableColumn<PatientBillListItem>,
         ]
       : []),
   ];
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <DataTable columns={columns} rows={rows} ariaLabel={copy.billsHeading} />
-      <Pager hrefFor={hrefFor} data={tab.data} />
+      <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.billsListAria} />
+      <Pager hrefFor={hrefFor} data={tab.data as PatientBillListResponse} />
     </div>
   );
 }
