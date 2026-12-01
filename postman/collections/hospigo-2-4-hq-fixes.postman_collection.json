@@ -1,0 +1,90 @@
+{
+  "info": {
+    "name": "Hospigo 2.4: HQ fixes (access codes, branches)",
+    "description": "Phase 2.4. Access codes: 6–40 printable ASCII, stored as typed; uniqueness and sign-in are case-insensitive; no spaces, quotes, backslash or angle brackets. Needs Hospigo Local env (baseUrl, indigoPassword). Do not put passwords in this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:3000" },
+    { "key": "hqAdminEmail", "value": "hq.admin@indigo.example.org" },
+    { "key": "hqAccessToken", "value": "" },
+    { "key": "hospitalId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 Login HQ Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HQ login', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.collectionVariables.set('hqAccessToken', b.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/hq/login"
+      }
+    },
+    {
+      "name": "2 List hospitals (pick id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('hospitals', () => pm.response.to.have.status(200));",
+              "const items = pm.response.json().items || [];",
+              "pm.expect(items.length).to.be.above(0);",
+              "pm.collectionVariables.set('hospitalId', items[0].id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{hqAccessToken}}" }],
+        "url": "{{baseUrl}}/indigo/hospitals"
+      }
+    },
+    {
+      "name": "3 Refuse access code with a space",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('space refused', () => {",
+              "  pm.response.to.have.status(400);",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.code).to.eql('INDIGO_INVALID');",
+              "  pm.expect(b.field).to.eql('accessCode');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{hqAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"BADSPC\",\"name\":\"Bad Space\",\"accessCode\":\"has space1\",\"moduleCodes\":[\"OPD\"]}"
+        },
+        "url": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/branches"
+      }
+    }
+  ]
+}

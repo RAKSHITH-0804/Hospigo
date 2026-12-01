@@ -302,8 +302,57 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
       { branches: [{ code: 'A', name: 'A', accessCode: 'short', isMain: true }] },
       'short-access',
     );
+    await bad(
+      {
+        branches: [
+          { code: 'A', name: 'A', accessCode: `Has Space ${stamp}`.slice(0, 20), isMain: true },
+        ],
+      },
+      'space-access',
+    );
+    await bad(
+      {
+        branches: [
+          { code: 'A', name: 'A', accessCode: `bad"quote-${stamp}`.slice(0, 20), isMain: true },
+        ],
+      },
+      'quote-access',
+    );
+    // case-insensitive duplicate inside the same onboard request
+    await bad(
+      {
+        branches: [
+          { code: 'A', name: 'A', accessCode: `DupCode-${stamp}`, isMain: true },
+          { code: 'B', name: 'B', accessCode: `dupcode-${stamp}`, isMain: false },
+        ],
+      },
+      'dup-access-case',
+    );
     await bad({ surprise: true }, 'extra');
     await bad({ code: 'lower case!' }, 'code');
+  });
+
+  it('stores an access code as typed (mixed case) and still refuses a case-only clash', async () => {
+    const o = auth(hq(ownerHq));
+    const mixed = `MixCase-${stamp}`;
+    const created = await http()
+      .post('/indigo/hospitals')
+      .set(o)
+      .send({
+        ...body('mix'),
+        branches: [{ code: 'MAIN', name: 'Main', accessCode: mixed, isMain: true }],
+      })
+      .expect(201);
+    expect(created.body.branches[0].accessCode).toBe(mixed);
+    const clash = await http()
+      .post('/indigo/hospitals')
+      .set(o)
+      .send({
+        ...body('mix2'),
+        branches: [{ code: 'MAIN', name: 'Main', accessCode: mixed.toLowerCase(), isMain: true }],
+      });
+    expect(clash.status).toBe(409);
+    expect(clash.body.reason).toBe('ACCESS_CODE_TAKEN');
   });
 
   it('the Owner switches a module off and on; the audit says which, and an Employee cannot', async () => {

@@ -182,7 +182,7 @@ export function OnboardHospital({
                 label={`${copy.branchAccessCode}: ${branch.name || branch.code}`}
                 value={branch.accessCode}
                 disabled={busy}
-                onChange={(e) => setBranch(index, { accessCode: e.target.value.toLowerCase() })}
+                onChange={(e) => setBranch(index, { accessCode: e.target.value })}
               />
             ))}
           </div>

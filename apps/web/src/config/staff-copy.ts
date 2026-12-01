@@ -2414,7 +2414,7 @@ const baseCopy = {
       branchUpdated: 'Branch saved.',
       branchFailed: 'The branch could not be saved.',
       branchAddHint:
-        'New branches are not the main branch. Pick modules this hospital already has. Access code: lower case letters, digits and dashes, 6 to 40.',
+        'New branches are not the main branch. Pick modules this hospital already has. Access code: 6 to 40 characters, stored as typed; no spaces, quotes, backslash or angle brackets.',
       branchModulesHint: 'Modules',
       modulesHeading: 'Modules',
       modulesSave: 'Save modules',
@@ -2430,7 +2430,8 @@ const baseCopy = {
       hospitalName: 'Hospital name',
       branchCode: 'Branch code',
       branchName: 'Branch name',
-      branchAccessCode: 'Access code (lower case letters, digits, dashes; at least 6)',
+      branchAccessCode:
+        'Access code (6 to 40 characters; letters, digits and most symbols; no spaces, quotes, \\ or < >)',
       branchMain: 'Main branch',
       addBranch: 'Add a branch',
       removeBranch: 'Remove this branch',

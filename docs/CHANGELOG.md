@@ -29,6 +29,11 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 item 6 — access code rule (branch `feature/step-2-4-hq-fixes`)
+
+- **Changed:** Branch access codes may be any printable ASCII except whitespace, quotes, backslash and angle brackets (length 6–40), stored as typed; uniqueness and sign-in stay case-insensitive. Onboard and Branches help text updated; Postman `hospigo-2-4-hq-fixes`.
+- **Database:** none.
+
 ## 2026-12-02 — Phase 2.4 items 4–5 — print logo defaults and TESTS_RECEIPT (branch `feature/step-2-4-hq-fixes`)
 
 - **Fixed:** built-in FULL print layouts include a hospital logo box beside the name so HQ-set logos print without a custom design; investigations receipt page uses the print-template pipeline.

@@ -22,8 +22,35 @@ export const INDIGO_LIMITS = {
 
 const HOSPITAL_CODE = /^[A-Z][A-Z0-9_]{2,31}$/;
 const BRANCH_CODE = /^[A-Z][A-Z0-9_]{0,15}$/;
-const ACCESS_CODE = /^[a-z0-9][a-z0-9-]{5,39}$/;
+/** Printable ASCII (no space); also bans quotes, backslash and angle brackets. Stored as typed. */
+const ACCESS_CODE_FORBIDDEN = /[\s"'\\<>]/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Access code: length 6–40, printable ASCII without whitespace/quotes/backslash/angle brackets. */
+export function isValidAccessCode(value: string): boolean {
+  if (value.length < INDIGO_LIMITS.accessCodeMin || value.length > INDIGO_LIMITS.accessCodeMax) {
+    return false;
+  }
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x21 || code > 0x7e) {
+      return false;
+    }
+  }
+  return !ACCESS_CODE_FORBIDDEN.test(value);
+}
+
+function readAccessCode(raw: unknown, field: string): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    invalid(field, 'INVALID');
+  }
+  // Keep the typed form (trim only edges); uniqueness and sign-in compare case-insensitively.
+  const accessCode = (raw as string).trim();
+  if (!isValidAccessCode(accessCode)) {
+    invalid(field, 'INVALID');
+  }
+  return accessCode;
+}
 
 function invalid(field: string, reason: string): never {
   throw new HttpException({ statusCode: 400, code: 'INDIGO_INVALID', field, reason }, 400);
@@ -89,14 +116,7 @@ function readOnboard(body: unknown): OnboardInput {
     if (!BRANCH_CODE.test(branchCode)) {
       invalid(`branches.${index}.code`, 'INVALID');
     }
-    const accessCode = text(
-      r.accessCode,
-      `branches.${index}.accessCode`,
-      INDIGO_LIMITS.accessCodeMax,
-    ).toLowerCase();
-    if (!ACCESS_CODE.test(accessCode)) {
-      invalid(`branches.${index}.accessCode`, 'INVALID');
-    }
+    const accessCode = readAccessCode(r.accessCode, `branches.${index}.accessCode`);
     return {
       code: branchCode,
       name: text(r.name, `branches.${index}.name`, INDIGO_LIMITS.nameMax),
@@ -110,7 +130,7 @@ function readOnboard(body: unknown): OnboardInput {
   if (new Set(branches.map((x) => x.code)).size !== branches.length) {
     invalid('branches', 'DUPLICATE_CODE');
   }
-  if (new Set(branches.map((x) => x.accessCode)).size !== branches.length) {
+  if (new Set(branches.map((x) => x.accessCode.toLowerCase())).size !== branches.length) {
     invalid('branches', 'DUPLICATE_ACCESS_CODE');
   }
   if (!Array.isArray(b.moduleCodes) || b.moduleCodes.some((m) => typeof m !== 'string')) {
@@ -275,12 +295,14 @@ export class IndigoConsoleService {
     if (await this.hq.hospital.findUnique({ where: { code: input.code }, select: { id: true } })) {
       conflict('code', 'TAKEN');
     }
-    const taken = await this.hq.branch.findFirst({
-      where: { accessCode: { in: input.branches.map((b) => b.accessCode) } },
-      select: { id: true },
-    });
-    if (taken) {
-      conflict('branches', 'ACCESS_CODE_TAKEN');
+    for (const branch of input.branches) {
+      const taken = await this.hq.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM branches
+        WHERE lower(trim(access_code)) = lower(trim(${branch.accessCode}))
+        LIMIT 1`;
+      if (taken.length > 0) {
+        conflict('branches', 'ACCESS_CODE_TAKEN');
+      }
     }
     const modules = await this.hq.module.findMany({
       where: { code: { in: input.moduleCodes }, isActive: true },
@@ -630,10 +652,7 @@ export class IndigoConsoleService {
       invalid('code', 'INVALID');
     }
     const name = text(b.name, 'name', INDIGO_LIMITS.nameMax);
-    const accessCode = text(b.accessCode, 'accessCode', INDIGO_LIMITS.accessCodeMax).toLowerCase();
-    if (!ACCESS_CODE.test(accessCode)) {
-      invalid('accessCode', 'INVALID');
-    }
+    const accessCode = readAccessCode(b.accessCode, 'accessCode');
     if (!Array.isArray(b.moduleCodes) || b.moduleCodes.some((m) => typeof m !== 'string')) {
       invalid('moduleCodes', 'INVALID');
     }
@@ -733,14 +752,7 @@ export class IndigoConsoleService {
       data.name = text(b.name, 'name', INDIGO_LIMITS.nameMax);
     }
     if (b.accessCode !== undefined) {
-      const accessCode = text(
-        b.accessCode,
-        'accessCode',
-        INDIGO_LIMITS.accessCodeMax,
-      ).toLowerCase();
-      if (!ACCESS_CODE.test(accessCode)) {
-        invalid('accessCode', 'INVALID');
-      }
+      const accessCode = readAccessCode(b.accessCode, 'accessCode');
       const accessTaken = await this.hq.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM branches
         WHERE lower(trim(access_code)) = lower(trim(${accessCode}))
