@@ -6,6 +6,7 @@ import { InputField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { onboardHospital } from '@/lib/indigo/client';
+import { indigoErrorMessage } from '@/lib/indigo/errors';
 import type { OnboardResult } from '@/lib/indigo/types';
 
 const copy = staffCopy.admin.console;
@@ -56,7 +57,7 @@ export function OnboardHospital({
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.code === 'INDIGO_CONFLICT' ? copy.taken : copy.createFailed);
+      setError(indigoErrorMessage(result));
       return;
     }
     setDone(result.data);

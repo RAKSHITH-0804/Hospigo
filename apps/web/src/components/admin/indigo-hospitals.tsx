@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { saveHospitalModules } from '@/lib/indigo/client';
+import { indigoModulesErrorMessage } from '@/lib/indigo/errors';
 import { runStarter, saveBranchModules } from '@/lib/indigo/library';
 import type { IndigoHospitalRow, IndigoOverview } from '@/lib/indigo/types';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ export function ModuleSwitches({
     setMessage(
       result.ok
         ? { ok: true, text: consoleCopy.modulesSaved }
-        : { ok: false, text: consoleCopy.modulesFailed },
+        : { ok: false, text: indigoModulesErrorMessage(result) },
     );
   }
 
@@ -99,7 +100,7 @@ export function BranchModuleSwitches({
     setMessage(
       result.ok
         ? { ok: true, text: consoleCopy.modulesSaved }
-        : { ok: false, text: consoleCopy.modulesFailed },
+        : { ok: false, text: indigoModulesErrorMessage(result) },
     );
   }
 
@@ -234,16 +235,14 @@ export function IndigoHospitals({ overview }: { overview: IndigoOverview }) {
                 {overview.canManage ? (
                   <>
                     <ModuleSwitches hospital={hospital} catalog={overview.moduleCatalog} />
-                    {hospital.branches.length > 1
-                      ? hospital.branches.map((branch) => (
-                          <BranchModuleSwitches
-                            key={branch.id}
-                            hospital={hospital}
-                            branch={branch}
-                            catalog={overview.moduleCatalog}
-                          />
-                        ))
-                      : null}
+                    {hospital.branches.map((branch) => (
+                      <BranchModuleSwitches
+                        key={branch.id}
+                        hospital={hospital}
+                        branch={branch}
+                        catalog={overview.moduleCatalog}
+                      />
+                    ))}
                     <StarterButton hospitalId={hospital.id} />
                   </>
                 ) : (

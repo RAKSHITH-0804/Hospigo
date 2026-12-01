@@ -1,0 +1,30 @@
+# Decisions: Phase 2.4 (HQ and reception fixes)
+
+Branch: `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`).
+
+## Root causes (items 1 and 2)
+
+1. **HQ modules save:** Next `checkBranchGuard` fails closed on HQ sessions (JWT has no `branchId`, HQ shell sends no `x-hospigo-branch`), so `PUT /api/staff/indigo/hospitals/:id/modules` returned **409 BRANCH_CHANGED** and Nest never saw the request. UI showed the generic `modulesFailed` text.
+2. **HQ onboard create:** Same guard blocked `POST /api/staff/indigo/hospitals` the same way; UI showed generic `createFailed`.
+
+**Fix:** skip the stale-tab branch guard when the unverified access cookie `tokenType` is `HQ` or `CHANGE_PASSWORD_HQ`. Hospital writes still require a matching branch header. Field-level messages map `INDIGO_INVALID` / `INDIGO_CONFLICT` `field`+`reason` through `staffCopy.admin.console`.
+
+## Item status
+
+| Item | Status |
+| --- | --- |
+| 1 Modules save + per-branch UI for every branch | Done (guard + field errors + show branch switches even for one branch). OPD unlock = item 7. |
+| 2 Onboard end to end + field errors | Done (same guard + field messages). |
+| 3 Branches tab table | Not started |
+| 4 Logo/design on prints | Not started |
+| 5 TESTS_RECEIPT | Not started |
+| 6 Access code rule | Not started |
+| 7 OPD optional | Not started |
+| 8 DOB typing | Not started |
+| 9 Patient bills tab | Not started |
+| 10 HQ walk-through | Not started |
+
+## Security notes so far
+
+- Guard skip is keyed only to unverified `tokenType` HQ; Nest still verifies HQ tokens and `hq.modules` / `hq.onboard`.
+- Hospital sessions without a readable branch still get 409 (fail closed).

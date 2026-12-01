@@ -28,7 +28,17 @@ const GUARD_HEADER = 'x-hospigo-branch';
 
 /** A JWT-shaped cookie value whose payload names a branch (the web never verifies it). */
 function tokenForBranch(branchId: string): string {
-  const payload = Buffer.from(JSON.stringify({ branchId })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ tokenType: 'HOSPITAL', branchId })).toString(
+    'base64url',
+  );
+  return `header.${payload}.signature`;
+}
+
+/** HQ access cookie: no branchId (matches Nest HqAccessClaims). */
+function tokenForHq(): string {
+  const payload = Buffer.from(JSON.stringify({ tokenType: 'HQ', userId: 'hq-1' })).toString(
+    'base64url',
+  );
   return `header.${payload}.signature`;
 }
 
@@ -174,6 +184,32 @@ describe('staffRoute', () => {
       });
       expect(res.status).toBe(409);
       expect(callStaffApiMock).not.toHaveBeenCalled();
+    });
+
+    it('lets an HQ write through with no branch header (HQ has no branch)', async () => {
+      accessCookieValue = tokenForHq();
+      callStaffApiMock.mockResolvedValue(okUpstream);
+      const res = await staffRoute({
+        method: 'PUT',
+        path: '/indigo/hospitals/h1/modules',
+        body: { moduleCodes: ['OPD'] },
+        request: writeRequest(undefined),
+      });
+      expect(res.status).toBe(200);
+      expect(callStaffApiMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets an HQ onboard POST through with no branch header', async () => {
+      accessCookieValue = tokenForHq();
+      callStaffApiMock.mockResolvedValue(okUpstream);
+      const res = await staffRoute({
+        method: 'POST',
+        path: '/indigo/hospitals',
+        body: { code: 'NEW_HOSP' },
+        request: writeRequest(undefined),
+      });
+      expect(res.status).toBe(200);
+      expect(callStaffApiMock).toHaveBeenCalledTimes(1);
     });
 
     it('does not apply to reads', async () => {

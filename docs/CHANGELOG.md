@@ -29,6 +29,13 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 items 1–2 — HQ modules and onboard (branch `feature/step-2-4-hq-fixes`)
+
+- **Fixed:** HQ console writes (modules save, onboard create, and other HQ POSTs/PUTs) no longer die as 409 `BRANCH_CHANGED` before Nest; the Next stale-tab branch guard skips HQ tokens (`tokenType` HQ). Field-level messages for Indigo invalid/conflict replace the generic modules/onboard failure text. Per-branch module switches show for every branch (including a single-branch hospital).
+- **Added:** `docs/decisions/decisions-2-4.md`; web tests for HQ write pass-through and Indigo error mapping.
+- **Database:** none.
+- **Follow-ups:** items 3–10 still open on this branch.
+
 ## 2026-11-28 — Phase 2.3 Part 1, round 2 and handover (branch `feature/step-2-3-feedback`, pushed)
 
 - **Changed:** Patient Register shows ONE age control, Date of birth is the default (then Age, years only); the calendar opens in a fixed layer so dates after 29 are never cut off; staff edit pop-up; leave-request number on the Administration menu; chart labels; print pages go back to the queue.

@@ -412,16 +412,14 @@ export function HqHospital({
         can('hq.modules') ? (
           <div className="flex flex-col gap-[var(--space-3)]">
             <ModuleSwitches hospital={hospital} catalog={overview.moduleCatalog} />
-            {hospital.branches.length > 1
-              ? hospital.branches.map((branch) => (
-                  <BranchModuleSwitches
-                    key={branch.id}
-                    hospital={hospital}
-                    branch={branch}
-                    catalog={overview.moduleCatalog}
-                  />
-                ))
-              : null}
+            {hospital.branches.map((branch) => (
+              <BranchModuleSwitches
+                key={branch.id}
+                hospital={hospital}
+                branch={branch}
+                catalog={overview.moduleCatalog}
+              />
+            ))}
             {can('hq.onboard') ? <StarterButton hospitalId={hospital.id} /> : null}
           </div>
         ) : (

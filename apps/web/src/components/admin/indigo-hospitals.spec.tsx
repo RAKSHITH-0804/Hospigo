@@ -83,16 +83,17 @@ describe('IndigoHospitals', () => {
     render(<IndigoHospitals overview={overview(true)} />);
     expect(screen.getByText(/access code north-main/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: consoleCopy.modulesSave })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: staffCopy.setup.branchModulesSave })).toBeTruthy();
     expect(screen.getByRole('link', { name: consoleCopy.navOnboard })).toBeTruthy();
   });
 
   it('the Owner switches a module and saves; OPD cannot be switched off', async () => {
     saveModulesMock.mockResolvedValue({ ok: true, data: { moduleCodes: ['OPD', 'IPD'] } });
     render(<IndigoHospitals overview={overview(true, 1)} />);
-    const opd = screen.getByLabelText('Outpatient') as HTMLInputElement;
+    const opd = screen.getAllByLabelText('Outpatient')[0] as HTMLInputElement;
     expect(opd.disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('Inpatient'));
-    fireEvent.click(screen.getByRole('button', { name: consoleCopy.modulesSave }));
+    fireEvent.click(screen.getAllByLabelText('Inpatient')[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: consoleCopy.modulesSave })[0]);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(consoleCopy.modulesSaved),
     );
