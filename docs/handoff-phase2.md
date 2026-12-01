@@ -4,18 +4,19 @@
 
 Everything below this section is history. Where it disagrees with this section, this section is right. **Do not redo anything listed as done.**
 
-**RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). NOT pushed.**
+**RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). Do not push from the agent.**
 
-**Done on this branch (commits):**
-1. **Items 1–2:** HQ modules/onboard 409 BRANCH_CHANGED (no Nest) — skip branch guard for HQ tokens; field errors; per-branch module UI.
+**Done on this branch (commits through item 9):**
+1. **Items 1–2:** HQ modules/onboard 409 BRANCH_CHANGED — skip branch guard for HQ tokens; field errors; per-branch module UI.
 2. **Item 3:** HQ Branches table + `POST/PATCH` + `hq.branches`.
-3. **Items 4–5:** default layouts include LOGO; tests receipt uses `TESTS_RECEIPT`; migration `20261202090000_tests_receipt_doc_type` + 3 samples. Decisions: `docs/decisions/decisions-2-4.md`.
+3. **Items 4–5:** default layouts include LOGO; tests receipt uses `TESTS_RECEIPT`; migration `20261202090000_tests_receipt_doc_type` + 3 samples.
+4. **Item 6:** access-code printable ASCII 6–40, stored as typed, CI uniqueness/sign-in.
+5. **Item 7:** OPD optional + MODULE_OFF; at least one module on.
+6. **Item 8:** DOB typed dd-mm-yyyy / dd/mm/yyyy on DatePicker.
+7. **Item 9:** `GET /patients/:id/bills` + Bills tab (Type, date, amount, status, Print).
+8. Decisions: `docs/decisions/decisions-2-4.md`. Manual guide committed: `docs/guides/manual-test-guide-step9-to-2-3.md`.
 
-**Root causes:** (1)(2) Next `checkBranchGuard` on HQ; (4) defaults lacked LOGO box; tests page never fetched template/logo.
-
-**NEXT on this branch:** items **6–10** (access-code rule, OPD optional, DOB typing, patient bills tab, HQ walk-through). Full API/web suites + lint/format/builds not yet run as the final gate. After pull: migrate, `npm run dev:reset` for new print samples, restart.
-
-**Untracked (leave alone unless asked):** `docs/guides/manual-test-guide-step9-to-2-3.md`.
+**NEXT:** item **10** HQ walk-through (every HQ page/button) if not finished; then final gates (full API + web suites, lint, format:check, both builds) and security self-review. After pull: migrate, `npm run dev:reset` for new print samples, restart.
 
 **Older resume (28 Nov):** stacked Phase 2.1–2.3 Part 1 lives on `feature/step-2-3-feedback` (pushed). `develop` still at Step 9. Phase 2.3 Part 2 plan: `docs/plans/phase-2-3-part2-performance.md`.
 

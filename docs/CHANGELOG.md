@@ -29,6 +29,14 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 items 8–9 — DOB typing and patient bills tab (branch `feature/step-2-4-hq-fixes`)
+
+- **Added:** `GET /patients/:patientId/bills` (consultation and tests, newest first, paginated); Bills tab Type/date/amount/status/Print; Postman step `16b`.
+- **Changed:** Date of birth control accepts typed `dd-mm-yyyy` / `dd/mm/yyyy` with calendar still available; no future dates.
+- **Database:** none.
+- **Decisions:** `docs/decisions/decisions-2-4.md` items 8–9.
+- **Docs:** committed `docs/guides/manual-test-guide-step9-to-2-3.md`.
+
 ## 2026-12-02 — Phase 2.4 item 7 — OPD optional (branch `feature/step-2-4-hq-fixes`)
 
 - **Changed:** HQ may switch OPD off per hospital and per branch; at least one module must stay on. OPD routes return 403 `MODULE_OFF` with a clear message; menus already follow enabled modules.

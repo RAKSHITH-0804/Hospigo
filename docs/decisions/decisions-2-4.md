@@ -18,11 +18,11 @@ Branch: `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`).
 | 3 Branches tab table | Done: `POST/PATCH /indigo/hospitals/:id/branches`, permission `hq.branches`, table UI, audit `INDIGO_BRANCH_CREATE` / `INDIGO_BRANCH_UPDATE`, last-active refuse, inactive cannot sign in (existing lookup). No migration. Starter stays hospital-wide via existing button. |
 | 4 Logo/design on prints | Done: default FULL layouts include a LOGO image box + hospital name; tests bill page now loads `TESTS_RECEIPT` template + logo (fallback VisitReceipt). |
 | 5 TESTS_RECEIPT | Done: enum + migration `20261202090000_tests_receipt_doc_type`, fields, 3 library samples, web types/copy. Existing templates untouched. |
-| 6 Access code rule | Not started |
-| 7 OPD optional | Not started |
-| 8 DOB typing | Not started |
-| 9 Patient bills tab | Not started |
-| 10 HQ walk-through | Not started |
+| 6 Access code rule | Done (2 Dec 2026): printable ASCII except whitespace/quotes/backslash/angle brackets; length 6–40; stored as typed; uniqueness and sign-in case-insensitive; same generic wrong-code error. |
+| 7 OPD optional | Done (2 Dec 2026): HQ may switch OPD off per hospital/branch; at least one module on; MODULE_OFF 403; menus/routes refused; dashboard/masters/admin keep working. |
+| 8 DOB typing | Done (2 Dec 2026): DatePicker typed mode accepts dd-mm-yyyy and dd/mm/yyyy; calendar optional; no future; copy in staff-copy. |
+| 9 Patient bills tab | Done (2 Dec 2026): `GET /patients/:id/bills` lists consultation and tests bills; Bills tab shows Type/date/amount/status/Print; paginated (`bp`). |
+| 10 HQ walk-through | In progress / see handoff table (2 Dec 2026). |
 
 ### Item 4 root causes (per document)
 
