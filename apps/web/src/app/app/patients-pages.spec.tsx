@@ -300,6 +300,7 @@ describe('patients pages', () => {
       canSeeTests: false,
       canViewHistory: false,
       visitsTab: { status: 'noAccess' },
+      billsTab: { status: 'noAccess' },
     });
   });
 
@@ -317,15 +318,20 @@ describe('patients pages', () => {
 
   describe('record page: visits and bills tabs (Step 4b)', () => {
     const VISITS_PATH = '/patients/p1/visits';
+    const BILLS_PATH = '/patients/p1/bills';
     const visitsPage = { items: [{ id: 'v1' }], total: 1, page: 1, pageSize: 10 };
+    const billsPage = { items: [], total: 0, page: 1, pageSize: 10 };
 
-    function withVisits(visitsResult: unknown) {
+    function withVisits(visitsResult: unknown, billsResult: unknown = ok(billsPage)) {
       return async (requested: string) => {
         if (requested === CONFIG_PATH) {
           return ok(formConfig);
         }
         if (requested === VISITS_PATH) {
           return visitsResult;
+        }
+        if (requested === BILLS_PATH) {
+          return billsResult;
         }
         return ok(patient);
       };
@@ -360,11 +366,16 @@ describe('patients pages', () => {
       render(
         await PatientRecordPage({
           ...idParams,
-          searchParams: Promise.resolve({ vp: '3', tab: 'bills' }),
+          searchParams: Promise.resolve({ vp: '3', bp: '2', tab: 'bills' }),
         }),
       );
       expect(fetchMock).toHaveBeenCalledWith(VISITS_PATH, { page: 3, pageSize: 10 });
-      expect(propsOf('patient-record')).toMatchObject({ canReadBills: true, initialTab: 'bills' });
+      expect(fetchMock).toHaveBeenCalledWith(BILLS_PATH, { page: 2, pageSize: 10 });
+      expect(propsOf('patient-record')).toMatchObject({
+        canReadBills: true,
+        initialTab: 'bills',
+        billsTab: { status: 'ok', data: billsPage },
+      });
 
       fetchMock.mockReset();
       fetchMock.mockImplementation(withVisits(ok(visitsPage)));
@@ -375,6 +386,7 @@ describe('patients pages', () => {
         }),
       );
       expect(fetchMock).toHaveBeenCalledWith(VISITS_PATH, { page: 1, pageSize: 10 });
+      expect(fetchMock).toHaveBeenCalledWith(BILLS_PATH, { page: 1, pageSize: 10 });
     });
 
     it('the New visit button needs BOTH visits.create and billing.collect', async () => {
