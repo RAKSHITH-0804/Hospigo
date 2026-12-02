@@ -64,6 +64,14 @@ The three Step 9 migrations (`revoke_users_delete`, `bills_visit_index`, `doctor
 - **Not clicked by a person yet.** The final manual round (Phase 2.1 to 2.4) is still open.
 - **Performance (Phase 2.3 Part 2) is not part of this PR.** Plan: `docs/plans/phase-2-3-part2-performance.md`.
 
+## Time-zone audit (last commit of this PR)
+
+All places that build "today" or a day boundary were checked. The API uses the hospital zone everywhere. Two web places used the browser's zone (date picker "today" and date-of-birth limit, UHID preview) and now use one shared helper (`hospitalTodayIso`). Tests of web and API now run on UTC with a 20:00 UTC check. **Known limits:** the web uses one zone from `WEB_REPORT_TIME_ZONE`; HQ monitoring uses one platform zone `HQ_MONITOR_TIMEZONE` (default Asia/Kolkata), correct for India only. Fix when a hospital outside India is onboarded (needs a new migration for the HQ counts function).
+
+## Migration rule from here on
+
+A migration that is already pushed is never edited; every change becomes a NEW migration. (Unpushed local migrations of this branch were edited in place before the first push; after the first push that stops.)
+
 ## Checklist before merging
 
 - [ ] Base is `develop` (not `main`); merge commit.

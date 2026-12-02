@@ -6,6 +6,8 @@ Everything below this section is history. Where it disagrees with this section, 
 
 **PHASE 2.4 CLOSING ROUND is DONE on `feature/step-2-4-hq-fixes`, NOT pushed** (2 Dec 2026). CI failure = `format:check` on `decisions-2-4.md` (fixed); audit highs cleared by a lockfile-only `npm audit fix`; refunds test used the UTC day instead of the hospital day (fixed); the migration guard now also compares file checksums; default prints no longer show the raw key `receptionistName`; 25 new HQ and 2.4 browser tests. **Counts after the last code change:** API 1141 (94 suites), web 1878 (169 suites), browser 79 of 79, lint and format clean. Details, security table and follow-ups: `docs/decisions/decisions-2-4.md` (Closing round). **ONE pull request description for everything since Step 9: `docs/plans/pr-step9-to-2-4.md`.** NEXT: Rakshith pushes and opens that PR (base `develop`, merge commit), then the Phase 2.3 Part 2 plan (`docs/plans/phase-2-3-part2-performance.md`), and the one end-of-phase manual/Newman round. Reminder: running ONE Jest spec rebuilds `hospigo_test`; run `npm run e2e:fresh` and restart the stack before browser tests.
 
+**Time-zone audit (2 Dec 2026, `3e6e726`): web day helpers use the hospital zone; web tests and API tests run on UTC; browser 79 of 79. Known limits: web zone is `WEB_REPORT_TIME_ZONE`; HQ monitoring zone is `HQ_MONITOR_TIMEZONE` (India only). New rule: a pushed migration is never edited, only a NEW migration (CLAUDE.md).**
+
 **RESUME HERE (2 Dec 2026): Phase 2.4 HQ and reception fixes on `feature/step-2-4-hq-fixes` (from `feature/step-2-3-feedback`). Do not push from the agent.**
 
 **Done on this branch (commits through item 9):**

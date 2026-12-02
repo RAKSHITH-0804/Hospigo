@@ -67,6 +67,10 @@
 - **Database:** none.
 - **Follow-ups:** items 3–10 (item 3 landed in the next entry).
 
+## 2026-12-02 - Time-zone audit
+
+- **Fixed:** date picker "today", date-of-birth limit and UHID preview used the browser zone; they use the hospital day (`hospitalTodayIso`). Web and API tests run on UTC. Limits: `WEB_REPORT_TIME_ZONE`, `HQ_MONITOR_TIMEZONE` (India only).
+
 ## 2026-12-02 - Phase 2.4 closing round (branch `feature/step-2-4-hq-fixes`, not pushed)
 
 - **Fixed:** CI format check (`decisions-2-4.md`); audit high and critical findings (lockfile-only update); refunds all-branches test used the UTC day; default prints showed the raw key `receptionistName`; onboarding error showed the path `branches.0.accessCode`.

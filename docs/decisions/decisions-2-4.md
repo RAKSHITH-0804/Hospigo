@@ -77,3 +77,9 @@ Nothing here weakens tenant isolation, a money rule or an append-only guarantee.
 - Check on a real receipt after `npm run dev:reset` that the designed receipt shows "Billed by" and no middle "Payment" line (the receipt page for reception still prints a Payment block and the Symptoms box above it).
 - The HQ Staff page lists every hospital as a tick box; with many hospitals it becomes long (search or a scroll box later).
 - Postman collections for 2.1 to 2.4 were not run (end-of-phase testing, Rakshith's decision).
+
+### Time-zone audit (commit `3e6e726`, 2 Dec 2026)
+
+Every place that builds "today" or a day boundary was listed. The API already uses the hospital zone everywhere (token reset, bill and UHID numbers, financial year, reports, dashboard, leave, availability, price plans); its `toISOString().slice(0, 10)` hits only format stored date-only values. Two real mismatches were on the web and are fixed: the date picker's "today" and the date-of-birth limit (`localTodayIso`, browser zone) and the UHID preview year and month. One shared helper now: `dayInZone` / `hospitalTodayIso` in `lib/format-datetime.ts`. Web and API tests now run with the machine zone on UTC (like CI), with checks at 20:00 UTC (the hospital day is already the next day) for the helpers, the day change at hospital midnight and the financial-year edge. After the change: API 1145, web 1881, full browser run 79 of 79.
+
+Two known limits: (1) the web reads ONE hospital time zone from `WEB_REPORT_TIME_ZONE` (not per hospital); (2) HQ monitoring uses ONE platform zone, `HQ_MONITOR_TIMEZONE` (default Asia/Kolkata), which is correct for India only. Fix both when a hospital outside India is onboarded (HQ monitoring needs the SECURITY DEFINER function to read each hospital's zone: a grant and a NEW migration, a review gate).
