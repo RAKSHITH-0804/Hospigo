@@ -90,6 +90,18 @@ const baseCopy = {
   },
   /** HQ pages (UI refactor, stage c): the Modules matrix, the Branches cards, the onboarding result. */
   hqUi: {
+    users: {
+      colName: 'Name',
+      colLogin: 'Login ID / email',
+      colRole: 'Role',
+      colStatus: 'Status',
+      colLastSignIn: 'Last sign-in',
+      roleSuperAdmin: 'Super Admin',
+      active: 'Active',
+      inactive: 'Inactive',
+      caption: 'Users of this hospital',
+      search: 'Search users',
+    },
     secret: {
       forEmail: 'One-time password for {email}',
       hint: 'Shown only now. Copy it and give it to the person. It is not stored anywhere.',
@@ -2512,7 +2524,7 @@ const baseCopy = {
       tabModules: 'Modules',
       tabPrint: 'Print design and logo',
       tabTerms: 'Terminology',
-      tabSuperAdmin: 'Super Admin',
+      tabSuperAdmin: 'Users',
       countsHint: 'Counts only. HQ never sees patient names or money, and never enters a hospital.',
       visitsToday: 'Visits today',
       visits7d: 'Last 7 days',

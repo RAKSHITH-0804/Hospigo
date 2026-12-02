@@ -7,6 +7,8 @@ import { StarterButton } from '@/components/admin/indigo-hospitals';
 import { ModulesMatrix } from '@/components/admin/modules-matrix';
 import { OneTimePassword } from '@/components/admin/one-time-password';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
@@ -33,7 +35,7 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.admin.hq;
 const consoleCopy = staffCopy.admin.console;
-const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'superAdmin'] as const;
+const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'users'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   overview: copy.tabOverview,
@@ -41,7 +43,7 @@ const TAB_LABEL: Record<Tab, string> = {
   modules: copy.tabModules,
   print: copy.tabPrint,
   terms: copy.tabTerms,
-  superAdmin: copy.tabSuperAdmin,
+  users: copy.tabSuperAdmin,
 };
 
 function Overview({ counts }: { counts: HqCounts | null }) {
@@ -295,35 +297,55 @@ function SuperAdminTab({
           ) : null}
         </>
       ) : (
-        <ul className="flex flex-col gap-[var(--space-2)]">
-          {list.map((user) => (
-            <li
-              key={user.id}
-              className="consult-card flex flex-wrap items-center gap-[var(--space-3)]"
-            >
-              <div className="flex-1">
-                <p className="type-label font-medium">
-                  {user.displayName} · {user.email}
-                </p>
-                <p className="type-small text-muted-foreground">
-                  {user.lastLoginAt
-                    ? fill(copy.lastSignIn, { when: formatDateTime(user.lastLoginAt) })
-                    : copy.neverSignedIn}
-                </p>
-              </div>
-              {canReset ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void reset(user)}
-                >
-                  {copy.superAdminReset}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <DataTable<HqSuperAdmin>
+          caption={staffCopy.hqUi.users.caption}
+          rows={list}
+          columns={[
+            {
+              id: 'name',
+              header: staffCopy.hqUi.users.colName,
+              cell: (user) => <span className="font-semibold">{user.displayName}</span>,
+            },
+            { id: 'login', header: staffCopy.hqUi.users.colLogin, cell: (user) => user.email },
+            {
+              id: 'role',
+              header: staffCopy.hqUi.users.colRole,
+              cell: () => <Badge variant="info">{staffCopy.hqUi.users.roleSuperAdmin}</Badge>,
+            },
+            {
+              id: 'status',
+              header: staffCopy.hqUi.users.colStatus,
+              cell: (user) => (
+                <Badge variant={user.isActive ? 'success' : 'neutral'}>
+                  {user.isActive ? staffCopy.hqUi.users.active : staffCopy.hqUi.users.inactive}
+                </Badge>
+              ),
+            },
+            {
+              id: 'last',
+              header: staffCopy.hqUi.users.colLastSignIn,
+              cell: (user) =>
+                user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,
+              hideOnPhone: true,
+            },
+            {
+              id: 'action',
+              header: '',
+              cell: (user) =>
+                canReset ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void reset(user)}
+                  >
+                    {copy.superAdminReset}
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
       )}
       {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
       {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
@@ -333,7 +355,9 @@ function SuperAdminTab({
 
 /** The tab named in the address (?tab=modules), or the first tab. */
 function tabFromSearch(search: string): Tab {
-  const value = new URLSearchParams(search).get('tab');
+  const raw = new URLSearchParams(search).get('tab');
+  // the old address ?tab=superAdmin opens the Users tab
+  const value = raw === 'superAdmin' ? 'users' : raw;
   return (TABS as readonly string[]).includes(value ?? '') ? (value as Tab) : 'overview';
 }
 
@@ -365,6 +389,12 @@ export function HqHospital({
   const [dirty, setDirty] = useState(false);
   const { guard, dialog } = useUnsavedGuard(dirty);
   const can = (permission: string) => (overview.permissions ?? []).includes(permission);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'superAdmin') {
+      window.history.replaceState(null, '', '?tab=users');
+    }
+  }, []);
 
   useEffect(() => {
     const onPop = () => setTab(tabFromSearch(window.location.search));
@@ -450,7 +480,7 @@ export function HqHospital({
         </Link>,
       )}
       {panel(
-        'superAdmin',
+        'users',
         <SuperAdminTab
           hospital={live}
           admins={superAdmins}

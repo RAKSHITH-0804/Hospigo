@@ -124,6 +124,15 @@ const cell = (module: string, branch: string) =>
 const hospitalCell = (module: string) =>
   screen.getByRole('switch', { name: `${module}, whole hospital` });
 
+/** Waits until the page no longer holds back a leave (the parent has heard that nothing is unsaved). */
+async function settled(): Promise<void> {
+  await waitFor(() => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+}
+
 beforeEach(() => {
   saveModulesMock.mockReset().mockResolvedValue({ ok: true, data: { moduleCodes: [] } });
   saveBranchMock.mockReset().mockResolvedValue({ ok: true, data: { moduleCodes: [] } });
@@ -251,7 +260,7 @@ describe('the Modules matrix', () => {
     fireEvent.click(hospitalCell('Inpatient'));
     fireEvent.click(screen.getByRole('button', { name: m.save }));
     await waitFor(() => expect(screen.getByText(m.savedOk)).toBeTruthy());
-    await act(async () => undefined); // let the parent hear that nothing is unsaved any more
+    await settled();
     fireEvent.click(screen.getByRole('tab', { name: hq.tabBranches }));
     const card = screen.getByText('Main Branch').closest('article')!;
     expect(card.textContent).toContain('Inpatient');
@@ -455,7 +464,7 @@ describe('unsaved changes', () => {
     fireEvent.click(cell('Laboratory', 'East Wing'));
     fireEvent.click(screen.getByRole('button', { name: m.save }));
     await waitFor(() => expect(screen.getByText(m.savedOk)).toBeTruthy());
-    await act(async () => undefined);
+    await settled();
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
@@ -519,5 +528,47 @@ describe('the onboarding result', () => {
     ).toBe('/admin');
     fireEvent.click(screen.getByRole('button', { name: staffCopy.hqUi.done.onboardAnother }));
     expect(another).toHaveBeenCalled();
+  });
+});
+
+describe('the Users tab (was Super Admin)', () => {
+  it('is called Users, and the old address ?tab=superAdmin opens it and becomes ?tab=users', () => {
+    window.history.replaceState(null, '', '/admin/hospitals/h1?tab=superAdmin');
+    page(ALL_PERMISSIONS, 'superAdmin');
+    expect(screen.getByRole('tab', { name: 'Users' }).getAttribute('aria-selected')).toBe('true');
+    expect(window.location.search).toBe('?tab=users');
+    expect(screen.queryByRole('tab', { name: 'Super Admin' })).toBeNull();
+  });
+
+  it('lists the Super Admin in a table with a role badge and the reset action only with the tick', () => {
+    const admins = [
+      {
+        id: 'u1',
+        email: 'sa@example.test',
+        displayName: 'Ramesh',
+        isActive: true,
+        lastLoginAt: null,
+      },
+    ];
+    const render1 = (perms: string[]) =>
+      render(
+        <HqHospital
+          hospital={hospital}
+          overview={overview(perms)}
+          counts={null}
+          library={null}
+          active={null}
+          superAdmins={admins}
+          initialTab="users"
+        />,
+      );
+    const first = render1(ALL_PERMISSIONS);
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByText(staffCopy.hqUi.users.roleSuperAdmin)).toBeTruthy();
+    expect(screen.getByRole('button', { name: hq.superAdminReset })).toBeTruthy();
+    first.unmount();
+    render1(['hq.hospitals.view']);
+    expect(screen.getByText('sa@example.test')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: hq.superAdminReset })).toBeNull();
   });
 });
