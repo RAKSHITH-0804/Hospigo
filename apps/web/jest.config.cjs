@@ -23,5 +23,6 @@ module.exports = {
       },
     ],
   },
+  globalSetup: '<rootDir>/jest.tz.cjs',
   setupFiles: ['<rootDir>/jest.env.cjs'],
 };

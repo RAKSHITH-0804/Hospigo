@@ -10,7 +10,7 @@ import {
   addDays,
   formatTypedDay,
   isWithin,
-  localTodayIso,
+  hospitalTodayIso,
   monthGrid,
   parseIsoDay,
   parseTypedDay,
@@ -77,7 +77,7 @@ export function DatePicker({
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const [typedText, setTypedText] = useState(() => (value ? formatTypedDay(value) : ''));
   const [localTypedError, setLocalTypedError] = useState<string | null>(null);
-  const today = useMemo(() => todayIso ?? localTodayIso(), [open, todayIso]);
+  const today = useMemo(() => todayIso ?? hospitalTodayIso(), [open, todayIso]);
   const startDay = parseIsoDay(value) ?? parseIsoDay(min ?? today) ?? parseIsoDay(today)!;
   const [view, setView] = useState({
     year: startDay.getUTCFullYear(),

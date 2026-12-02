@@ -1,3 +1,5 @@
+import { opdWebConfig } from '@/config/opd';
+import { dayInZone } from '@/lib/format-datetime';
 /**
  * Calendar maths on plain days ("YYYY-MM-DD"), done in UTC so a day never shifts with the time
  * zone. No time of day anywhere: a follow-up date is a calendar day.
@@ -66,11 +68,12 @@ export function addDays(iso: string, days: number): string {
   return toIsoDay(new Date(date.getTime() + days * DAY_MS));
 }
 
-/** The viewer's own calendar day (what the wall calendar shows), as YYYY-MM-DD. */
-export function localTodayIso(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+/** Today's business day (YYYY-MM-DD) in the hospital time zone (not the viewer's own zone). */
+export function hospitalTodayIso(
+  now: Date = new Date(),
+  timeZone: string = opdWebConfig.reportTimeZone,
+): string {
+  return dayInZone(now, timeZone);
 }
 
 /** The six weeks (42 days) shown for one month; days of the neighbour months are marked. */
@@ -106,3 +109,5 @@ export function weekdayOrder(weekStart: number): number[] {
 export function isWithin(iso: string, min?: string, max?: string): boolean {
   return (min === undefined || iso >= min) && (max === undefined || iso <= max);
 }
+
+export { dayInZone };

@@ -21,7 +21,7 @@ import { InputField, SelectField } from '@/components/ui/field';
 import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
 import { opdWebConfig } from '@/config/opd';
-import { localTodayIso } from '@/lib/dates/calendar';
+import { hospitalTodayIso } from '@/lib/dates/calendar';
 import {
   PATIENT_FORM_ELEMENT_ID,
   PATIENT_FORM_SECTION_ORDER,
@@ -678,7 +678,7 @@ export function PatientForm(props: Props) {
                   jump
                   typed
                   value={values.dateOfBirth}
-                  max={localTodayIso()}
+                  max={hospitalTodayIso()}
                   weekStart={opdWebConfig.calendarWeekStart}
                   quickDays={[]}
                   onChange={(iso) => {

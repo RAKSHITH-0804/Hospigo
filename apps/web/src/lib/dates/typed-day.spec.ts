@@ -1,4 +1,4 @@
-import { formatTypedDay, localTodayIso, parseTypedDay } from './calendar';
+import { formatTypedDay, hospitalTodayIso, parseTypedDay } from './calendar';
 
 describe('parseTypedDay', () => {
   it('accepts dd-mm-yyyy and dd/mm/yyyy', () => {
@@ -8,7 +8,7 @@ describe('parseTypedDay', () => {
   });
 
   it('refuses invalid and future dates', () => {
-    const today = localTodayIso();
+    const today = hospitalTodayIso();
     expect(parseTypedDay('31-02-2020')).toBeNull();
     expect(parseTypedDay('15 03 1990')).toBeNull();
     expect(parseTypedDay('15-03-2099', today)).toBeNull();
