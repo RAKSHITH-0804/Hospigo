@@ -36,6 +36,22 @@ describe('indigoErrorMessage', () => {
   });
 });
 
+describe('indigoErrorMessage: field of a branch', () => {
+  it('shows the plain field name, not the path branches.0.accessCode', () => {
+    const text = indigoErrorMessage({
+      ok: false,
+      status: 400,
+      code: 'INDIGO_INVALID',
+      field: 'branches.0.accessCode',
+      reason: 'INVALID',
+    });
+    expect(text).toBe(
+      `${staffCopy.admin.console.fieldLabels.accessCode}: ${staffCopy.admin.console.fieldReasons.INVALID}`,
+    );
+    expect(text).not.toContain('branches.0');
+  });
+});
+
 describe('indigoModulesErrorMessage', () => {
   it('uses the field message for INDIGO_INVALID', () => {
     expect(

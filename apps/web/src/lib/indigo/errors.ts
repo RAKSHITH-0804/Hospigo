@@ -5,7 +5,8 @@ const consoleCopy = staffCopy.admin.console;
 
 /** Map an Indigo / HQ API refusal to a plain field-level message (never upstream prose). */
 export function indigoErrorMessage(error: PatientsApiError): string {
-  const field = error.field ?? '';
+  // the API names a field of a branch as `branches.0.accessCode`: the person sees the plain name
+  const field = (error.field ?? '').replace(/^branches\.\d+\./, '');
   const reason = error.reason ?? '';
   const byReason = consoleCopy.fieldReasons as Record<string, string>;
   const byField = consoleCopy.fieldLabels as Record<string, string>;
