@@ -3,6 +3,11 @@
 // Each committed collection in postman/collections/ becomes one folder. Nothing else is changed in
 // the requests. Two things are added: a login throttle (the login routes allow about 20 a minute per
 // address) and per-collection names for variables that two collections give different values.
+//
+// FROZEN AS PHASE 2: only the phase collections (file names that start with a step number, such as
+// hospigo-4a-... or hospigo-2-4b-...) are included. A new module (pharmacy, radiology, ...) names its
+// collection hospigo-<module>-*.postman_collection.json and is NOT added to this combined file; it is
+// run on its own (see docs/guides/postman-run.md).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -10,7 +15,7 @@ const dir = path.resolve('postman', 'collections');
 const OUT = 'hospigo-phase2-all.postman_collection.json';
 const files = fs
   .readdirSync(dir)
-  .filter((f) => f.endsWith('.postman_collection.json') && f !== OUT)
+  .filter((f) => /^hospigo-\d/.test(f) && f.endsWith('.postman_collection.json') && f !== OUT)
   .sort();
 
 const parts = files.map((f) => ({

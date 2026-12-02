@@ -31,3 +31,10 @@
 - [ ] CI is green
 
 ## Notes for reviewers and follow-ups
+
+## Module PRs only (Pharmacy, Radiology and other new modules)
+
+- [ ] Every new table has `tenant_id`, forced RLS, a policy and `GRANT` lines in its migration
+- [ ] No import across `pharmacy-*` / `radiology-*` modules
+- [ ] No edit to a shared file (see `.github/CODEOWNERS`) without the CODEOWNER
+- [ ] Tests added (API, web, and a `hospigo-<module>-*` Postman collection if the API changed)

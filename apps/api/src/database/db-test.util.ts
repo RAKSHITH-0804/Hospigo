@@ -1,4 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
+import { testDbName } from './test-db-name';
 import { Client } from 'pg';
 import { runWithContext, type RequestContext } from '../common/request-context';
 import { PrismaClient } from '../generated/prisma';
@@ -36,9 +37,9 @@ export function requireTestDatabaseUrl(): string {
     throw new Error('DATABASE_URL_TEST (or DATABASE_URL) is required for DB tests');
   }
   const dbName = new URL(url).pathname.replace(/^\//, '');
-  if (dbName !== 'hospigo_test') {
+  if (dbName !== testDbName()) {
     throw new Error(
-      `Refusing to run DB tests against database "${dbName}". Expected hospigo_test.`,
+      `Refusing to run DB tests against database "${dbName}". Expected ${testDbName()}.`,
     );
   }
   return url;
@@ -56,7 +57,7 @@ export function createOwnerPrisma(): PrismaClient {
     throw new Error('DATABASE_URL_OWNER_TEST is required for DB fixtures');
   }
   const dbName = new URL(url).pathname.replace(/^\//, '');
-  if (dbName !== 'hospigo_test') {
+  if (dbName !== testDbName()) {
     throw new Error(`Refusing fixtures against database "${dbName}"`);
   }
   const adapter = new PrismaPg(appPoolConfig(url));
@@ -76,13 +77,13 @@ export function createPgClient(role: 'app' | 'owner' | 'hq' = 'app'): Client {
   }
   if (role !== 'hq') {
     const dbName = new URL(url).pathname.replace(/^\//, '');
-    if (dbName !== 'hospigo_test') {
+    if (dbName !== testDbName()) {
       throw new Error(`Refusing non-test database for ${envKey}`);
     }
   } else {
     // HQ URL may point at hospigo; for tests rewrite to hospigo_test without printing.
     const parsed = new URL(url);
-    parsed.pathname = '/hospigo_test';
+    parsed.pathname = `/${testDbName()}`;
     return new Client({ connectionString: parsed.toString(), connectionTimeoutMillis: 5000 });
   }
   return new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
@@ -222,7 +223,7 @@ export async function assertTenantTablesEmpty(): Promise<void> {
     }
     if (leftovers.length > 0) {
       throw new Error(
-        `hospigo_test has leftover tenant rows at suite start: ${JSON.stringify(leftovers)}`,
+        `${testDbName()} has leftover tenant rows at suite start: ${JSON.stringify(leftovers)}`,
       );
     }
   } finally {

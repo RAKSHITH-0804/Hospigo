@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { urlTargetsTestDb } from '../scripts/db/test-db-name.mjs';
 
 /**
  * The HQ browser tests onboard hospitals through the product, which (rightly) makes real hospitals.
@@ -7,8 +8,10 @@ import { Client } from 'pg';
  */
 export async function markE2eHospitalsAsTest(prefix: string): Promise<number> {
   const url = process.env.DATABASE_URL_OWNER_TEST;
-  if (!url || !/\/hospigo_test(\?|$)/.test(url)) {
-    throw new Error('DATABASE_URL_OWNER_TEST must point at hospigo_test');
+  if (!url || !urlTargetsTestDb(url)) {
+    throw new Error(
+      'DATABASE_URL_OWNER_TEST must point at the test database (hospigo_test or HOSPIGO_TEST_DB)',
+    );
   }
   const client = new Client({ connectionString: url });
   await client.connect();

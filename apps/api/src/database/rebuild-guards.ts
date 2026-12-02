@@ -2,6 +2,7 @@
  * Pre-DROP SCHEMA safety guards for hospigo_test rebuild.
  * Pure URL checks are sync; connection checks take a minimal query client (no DROP).
  */
+import { testDbName } from './test-db-name';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
@@ -46,16 +47,16 @@ export function assertRebuildUrlPair(appUrl: string, ownerUrl: string): void {
   assertLocalHost(app.host, 'app URL');
   assertLocalHost(owner.host, 'owner URL');
 
-  if (app.database !== 'hospigo_test') {
-    throw new Error(`app URL must target database hospigo_test (got "${app.database}")`);
+  if (app.database !== testDbName()) {
+    throw new Error(`app URL must target database ${testDbName()} (got "${app.database}")`);
   }
-  if (owner.database !== 'hospigo_test') {
-    throw new Error(`owner URL must target database hospigo_test (got "${owner.database}")`);
+  if (owner.database !== testDbName()) {
+    throw new Error(`owner URL must target database ${testDbName()} (got "${owner.database}")`);
   }
 
   if (app.host !== owner.host || app.port !== owner.port || app.database !== owner.database) {
     throw new Error(
-      'app and owner URLs must share the same host, port, and database name (hospigo_test)',
+      `app and owner URLs must share the same host, port, and database name (${testDbName()})`,
     );
   }
 }
@@ -68,9 +69,9 @@ export async function assertCurrentDatabaseIsHospigoTest(
     'SELECT current_database() AS current_database',
   );
   const name = result.rows[0]?.current_database;
-  if (name !== 'hospigo_test') {
+  if (name !== testDbName()) {
     throw new Error(
-      `${label}: connected database must be hospigo_test (got "${name ?? 'unknown'}")`,
+      `${label}: connected database must be ${testDbName()} (got "${name ?? 'unknown'}")`,
     );
   }
 }

@@ -1,5 +1,7 @@
 # Hospigo: working rules for Claude Code
 
+This file is the single source of the rules. `.cursor/rules/hospigo.mdc` is a short copy for Cursor; if they differ, this file wins.
+
 Hospigo is Indigo's multi-tenant hospital management SaaS. Monorepo with two workspaces:
 `apps/api` (backend: NestJS, Prisma, PostgreSQL with row level security) and `apps/web` (frontend: Next.js).
 
@@ -45,7 +47,7 @@ Self-review at every review gate: after your code and tests are done, do a separ
 
 ## Standing rules (non-negotiable)
 
-- Zero hardcoding: settings, env, theme tokens, one typed copy file for UI text (`apps/web/src/config/staff-copy.ts`). Fixed sizes only in `globals.css`. Scan tests enforce this. Never hardcode a hospital name.
+- Zero hardcoding: settings, env, theme tokens, one typed copy file for UI text (`apps/web/src/config/staff-copy/` (one file per module, wired by `index.ts`)). Fixed sizes only in `globals.css`. Scan tests enforce this. Never hardcode a hospital name.
 - Write fast code from the start: pages must render as fast as possible (one session lookup per request, server first paint, parallel fetches, skeletons).
 - Every table has row level security. Tenant isolation must never be weakened.
 - Money is integer paise, never edited or deleted (reversal entries only).
@@ -55,6 +57,7 @@ Self-review at every review gate: after your code and tests are done, do a separ
 - Use the screen well (Rakshith, 21 Nov): no big empty areas and no long scrolling that is not needed. Wide screens get blocks side by side (auto-fit grids), narrow screens stack them; headings, hints and messages stay compact (no reserved blank lines unless a jump would hurt); detail goes in a hover tip or the help block. Check phone, tablet and wide widths. This applies to every page, new and old.
 - No fake numbers, mock tiles or placeholder data on real screens.
 - Sukshema Hospital is only a reference example. Never bend the product to it. Do not touch MedicoERP.
+- Module boundaries: the lint rule `no-restricted-imports` (`.eslintrc.json`) is strict only for the future `pharmacy-*` and `radiology-*` folders (they may import `common`, `database`, `access`, `opd-*`, `patients`, `auth`, `images`, never each other). The same strict rule is NOT enforced yet for the old modules, which import each other freely; do not refactor that without a decision.
 - Do not delete or weaken existing tests. Update them only when behaviour deliberately changes.
 - Migrations: edit unpushed local migrations in place. **A migration that is already pushed must never be edited: every change after that becomes a NEW migration.** (Editing one in place leaves databases that applied it without the change; the migration guard compares checksums and will report it.)
 

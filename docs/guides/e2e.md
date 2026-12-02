@@ -47,3 +47,16 @@ $env:E2E_BASE_URL="http://127.0.0.1:3101"; npm run e2e
 - `e2e/.output/` (failure pictures, traces, screenshots) is git-ignored. **A failure report can contain the demo password that was typed into the login form**; do not paste those files anywhere.
 - If a flow becomes flaky, fix the locator or drop that flow and say so in the step's decisions file; do not add retries that hide a real bug.
 - When a screen's words change on purpose, update the words in the spec (they are typed there on purpose).
+
+## A second developer: own database and own ports
+
+Add these to your own `.env` (or set them in the terminal) before `npm run e2e:fresh` and `npm run e2e:stack`:
+
+```powershell
+$env:HOSPIGO_TEST_DB="hospigo_test_<suffix>"
+$env:E2E_API_PORT="3200"; $env:E2E_WEB_PORT="3201"
+```
+
+Run `node scripts/db/create-roles.mjs` once so your database exists, then use `$env:E2E_BASE_URL="http://127.0.0.1:3201"; npm run e2e`. Only `hospigo_test` and `hospigo_test_<suffix>` are accepted; the rebuild refuses any other name. With no variables set, nothing changes (3100, 3101, `hospigo_test`).
+
+Name new browser specs `e2e/<module>-*.spec.ts`.
