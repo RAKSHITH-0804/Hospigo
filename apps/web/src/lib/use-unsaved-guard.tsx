@@ -5,6 +5,18 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { staffCopy } from '@/config/staff-copy';
 import { goToAddress } from '@/lib/auth/navigate';
 
+/** The guard of the page that has unsaved changes right now (one at a time), for code outside it. */
+let activeGuard: ((action: () => void) => void) | null = null;
+
+/** Runs `action` after the unsaved-changes question when a page has changes, at once otherwise. */
+export function runWithLeaveGuard(action: () => void): void {
+  if (activeGuard) {
+    activeGuard(action);
+  } else {
+    action();
+  }
+}
+
 /**
  * Warns before unsaved changes are lost. While `dirty` is true:
  *  - closing or reloading the tab asks the browser's own question (beforeunload);
@@ -70,6 +82,18 @@ export function useUnsavedGuard(dirty: boolean): {
       action();
     }
   }, []);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    activeGuard = guard;
+    return () => {
+      if (activeGuard === guard) {
+        activeGuard = null;
+      }
+    };
+  }, [dirty, guard]);
 
   const copy = staffCopy.hqUi.unsaved;
   const dialog = pending ? (

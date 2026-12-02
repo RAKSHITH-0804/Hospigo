@@ -626,3 +626,36 @@ ul.kit-facts > li {
   font-size: var(--font-size-small);
   font-weight: 600;
 }
+
+/* ------------------------------------------------- Shared Back button (shell) */
+.shell-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-height: var(--size-touch);
+  min-width: var(--size-touch);
+  padding: 0 var(--sp-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+.shell-back-button:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.shell-back-label {
+  display: none;
+}
+@media (width >= 43.75rem) {
+  .shell-back-label {
+    display: inline;
+  }
+}
+/* The page headers had their own small back arrows; the shell button replaces them. */
+.shell-main .page-header-back {
+  display: none;
+}
