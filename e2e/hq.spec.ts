@@ -22,9 +22,12 @@ const hospital = {
 };
 let hospitalId = '';
 let tempPassword = '';
+let hospitalContext: import('@playwright/test').BrowserContext | null = null;
+let hospitalPage: Page | null = null;
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(async () => {
+  await hospitalContext?.close();
   await closeHqSessions();
 });
 
@@ -171,4 +174,154 @@ test('Branches: edit the name, switch off, last active branch is refused', async
     con.branchStatusOn,
     { timeout: 20_000 },
   );
+});
+
+const newPassword = `Zq${suffix}#Test9k`;
+
+async function holdOpdSwitch(page: Page, on: boolean): Promise<void> {
+  await goHospital(page, hq.tabModules);
+  const box = page.getByLabel('Outpatient', { exact: true }).first();
+  if (on) {
+    await box.check();
+  } else {
+    await box.uncheck();
+  }
+  await page.getByRole('button', { name: con.modulesSave }).click();
+}
+
+test('Modules: hospital save, at least one stays on, per-branch save, starter twice', async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await goHospital(page, hq.tabModules);
+  // hospital modules: add Pharmacy and save
+  await page.getByLabel('Pharmacy', { exact: true }).first().check();
+  await page.getByRole('button', { name: con.modulesSave }).click();
+  await expect(page.getByText(con.modulesSaved)).toBeVisible({ timeout: 20_000 });
+  // all of them off: nothing can be saved (at least one stays on)
+  for (const name of ['Pharmacy', 'Laboratory', 'Outpatient']) {
+    await page.getByLabel(name, { exact: true }).first().uncheck();
+  }
+  await expect(page.getByRole('button', { name: con.modulesSave })).toBeDisabled();
+  // put them back
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: hq.tabModules }).click();
+  await expect(page.getByLabel('Outpatient', { exact: true }).first()).toBeChecked();
+  // one branch: switch Laboratory off for the main branch only, save, switch on again
+  const section = page
+    .locator('section, div')
+    .filter({ hasText: /^Modules of Main Branch/ })
+    .last();
+  const lab = section.getByLabel('Laboratory', { exact: true });
+  await lab.uncheck();
+  await section.getByRole('button', { name: copy.setup.branchModulesSave }).click();
+  await expect(page.getByText(con.modulesSaved).or(page.getByText(/saved/i)).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await lab.check();
+  await section.getByRole('button', { name: copy.setup.branchModulesSave }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveCount(0);
+  // the starter masters: safe to press twice
+  for (let n = 0; n < 2; n += 1) {
+    await page.getByRole('button', { name: copy.setup.starterRun }).click();
+    await expect(page.getByText(/Already there: \d+/)).toBeVisible({ timeout: 60_000 });
+  }
+});
+
+test('Super Admin tab: a new one-time password is shown, and the old one stops working', async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await goHospital(page, hq.tabSuperAdmin);
+  await expect(page.getByText(hospital.adminEmail)).toBeVisible();
+  await expect(page.getByText(hq.neverSignedIn)).toBeVisible();
+  await page.getByRole('button', { name: hq.superAdminReset }).click();
+  const fresh = await readTempPassword(page);
+  expect(fresh).not.toBe(tempPassword);
+  // the earlier one-time password no longer signs in (generic refusal, still on the login page)
+  const other = await browser.newContext();
+  const loginPage = await other.newPage();
+  await hospitalSignIn(loginPage, hospital.access, tempPassword);
+  await expect(loginPage.locator('p[role="alert"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(loginPage).toHaveURL(/\/login/);
+  await other.close();
+  tempPassword = fresh;
+});
+
+async function hospitalSignIn(page: Page, access: string, password: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel(copy.auth.accessCode).fill(access);
+  await page.getByLabel(copy.auth.email).fill(hospital.adminEmail);
+  await page.getByLabel(copy.auth.password, { exact: true }).fill(password);
+  await page.getByRole('button', { name: copy.auth.signIn, exact: true }).click();
+}
+
+test('Access code: sign-in works for the first Super Admin, in any letter case, after the password change', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  hospitalContext = context;
+  const page = await context.newPage();
+  hospitalPage = page;
+  // upper case access code: the sign-in is case-insensitive
+  await hospitalSignIn(page, hospital.access.toUpperCase(), tempPassword);
+  await expect(page).toHaveURL(/change-password/, { timeout: 30_000 });
+  await page.getByLabel(copy.auth.currentPassword).fill(tempPassword);
+  await page.getByLabel(copy.auth.newPassword, { exact: true }).fill(newPassword);
+  await page.getByLabel(/^Confirm new password/).fill(newPassword);
+  await page.getByRole('button', { name: /Update password/ }).click();
+  await expect(page).toHaveURL(/\/app|\/login/, { timeout: 30_000 });
+  if (/\/login/.test(page.url())) {
+    await hospitalSignIn(page, hospital.access, newPassword);
+  }
+  await expect(page).toHaveURL(/\/app/, { timeout: 30_000 });
+  await expect(page.locator('a[href="/app/opd"]').first()).toBeVisible();
+});
+
+test('OPD off for one hospital: menu hidden, route refused, other modules stay; back on restores it', async ({
+  browser,
+}) => {
+  const hq1 = await hqSession(browser, 'admin');
+  const user = hospitalPage as Page;
+  await holdOpdSwitch(hq1, false);
+  await expect(hq1.getByText(con.modulesSaved)).toBeVisible({ timeout: 20_000 });
+  // the hospital user: no OPD in the menu, the OPD route is refused, the API says module off
+  await user.goto('/app', { waitUntil: 'domcontentloaded' });
+  await expect(user.locator('a[href="/app/opd"]')).toHaveCount(0);
+  const refused = await user.request.get('/api/staff/opd/queue');
+  expect(refused.status()).toBe(403);
+  await user.goto('/app/opd', { waitUntil: 'domcontentloaded' });
+  await expect(user.getByRole('heading', { name: /OPD queue/i })).toHaveCount(0);
+  // back on
+  await holdOpdSwitch(hq1, true);
+  await expect(hq1.getByText(con.modulesSaved)).toBeVisible({ timeout: 20_000 });
+  await user.goto('/app', { waitUntil: 'domcontentloaded' });
+  await expect(user.locator('a[href="/app/opd"]').first()).toBeVisible();
+});
+
+test('A switched-off branch cannot sign in; switched on it can again', async ({ browser }) => {
+  const hq1 = await hqSession(browser, 'admin');
+  await goHospital(hq1, hq.tabBranches);
+  await hq1
+    .getByRole('row', { name: /MAIN/ })
+    .getByRole('button', { name: con.branchSwitchOff })
+    .click();
+  await expect(hq1.getByRole('row', { name: /MAIN/ })).toContainText(con.branchStatusOff, {
+    timeout: 20_000,
+  });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await hospitalSignIn(page, hospital.access, newPassword);
+  await expect(page.locator('p[role="alert"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/login/);
+  await hq1
+    .getByRole('row', { name: /MAIN/ })
+    .getByRole('button', { name: con.branchSwitchOn })
+    .click();
+  await expect(hq1.getByRole('row', { name: /MAIN/ })).toContainText(con.branchStatusOn, {
+    timeout: 20_000,
+  });
+  await hospitalSignIn(page, hospital.access, newPassword);
+  await expect(page).toHaveURL(/\/app/, { timeout: 30_000 });
+  await context.close();
 });

@@ -53,7 +53,7 @@ export function uniq(): string {
 /** The one-time password a page shows after "{label}: {password}" (copy text ends with the password). */
 export async function readTempPassword(page: Page): Promise<string> {
   const text = await page
-    .getByText(/one-time password/i)
+    .getByText(/shown once/i)
     .first()
     .innerText();
   const match = text.match(/:\s*(\S+)\s*$/);
