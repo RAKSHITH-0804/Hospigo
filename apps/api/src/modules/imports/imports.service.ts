@@ -802,6 +802,8 @@ export class ImportsService {
           taxable: false,
           taxRateBp: 0,
           active: data.active,
+          category: data.category ?? 'LAB',
+          modality: data.category === 'RADIOLOGY' ? (data.modality ?? null) : null,
         },
       });
       action = 'CREATE';
@@ -811,10 +813,24 @@ export class ImportsService {
       }
       previous.name = item.name;
       previous.active = item.active;
-      if (item.name !== data.name || item.active !== data.active) {
+      previous.category = item.category;
+      // A batch read before Phase 3 has no category: the test keeps the one it has.
+      const category = data.category ?? item.category;
+      const modality =
+        data.category === undefined
+          ? item.modality
+          : category === 'RADIOLOGY'
+            ? (data.modality ?? null)
+            : null;
+      if (
+        item.name !== data.name ||
+        item.active !== data.active ||
+        item.category !== category ||
+        item.modality !== modality
+      ) {
         item = await tx.chargeItem.update({
           where: { id: item.id },
-          data: { name: data.name, active: data.active },
+          data: { name: data.name, active: data.active, category, modality },
         });
         action = 'UPDATE';
       }

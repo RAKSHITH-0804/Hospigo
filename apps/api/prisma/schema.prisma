@@ -1199,17 +1199,28 @@ model DoctorLeaveRequest {
   @@map("doctor_leave_requests")
 }
 
+enum ChargeItemCategory {
+  LAB
+  RADIOLOGY
+
+  @@map("charge_item_category")
+}
+
 model ChargeItem {
-  id        String         @id @default(cuid())
-  tenantId  String         @map("tenant_id")
+  id        String             @id @default(cuid())
+  tenantId  String             @map("tenant_id")
   code      String
   name      String
   kind      ChargeItemKind
-  taxable   Boolean        @default(false)
-  taxRateBp Int            @default(0) @map("tax_rate_bp")
-  active    Boolean        @default(true)
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  taxable   Boolean            @default(false)
+  taxRateBp Int                @default(0) @map("tax_rate_bp")
+  active    Boolean            @default(true)
+  /// Phase 3: LAB (default) or RADIOLOGY. RADIOLOGY needs a modality (checked by the database and the API).
+  category  ChargeItemCategory @default(LAB)
+  /// The kind of scan (a code the API accepts, such as XRAY); null for LAB.
+  modality  String?
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prices              ChargeItemPrice[]

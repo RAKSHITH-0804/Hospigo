@@ -3,6 +3,8 @@ import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { isRealDate } from '../opd-prices/local-date';
 import { planPriceChange } from '../opd-prices/price-plan';
 import type { PriceVisitType } from '../opd-prices/opd-prices.config';
+import type { ChargeItemCategoryCode } from '../masters-admin/test-categories.config';
+import { categoryProblem } from '../masters-admin/test-categories.rules';
 import { IMPORT_LIMITS, type ImportTypeCode } from './import.config';
 import type { ParsedSheet, RawCell } from './xlsx-file';
 
@@ -20,6 +22,9 @@ export type TestData = {
   active: boolean;
   amountPaise: number | null;
   startDate: string | null;
+  /** Phase 3: the category and modality the row ends with. Missing in batches read before Phase 3 = unchanged (LAB for a new test). */
+  category?: ChargeItemCategoryCode;
+  modality?: string | null;
 };
 export type FeeData = {
   kind: 'DOCTOR_FEES';
@@ -59,7 +64,15 @@ export type ImportContext = {
   timeZone: string;
   tests: Map<
     string,
-    { id: string; kind: string; name: string; active: boolean; latest: Latest | null }
+    {
+      id: string;
+      kind: string;
+      name: string;
+      active: boolean;
+      category: ChargeItemCategoryCode;
+      modality: string | null;
+      latest: Latest | null;
+    }
   >;
   doctors: Map<string, { id: string; active: boolean }>;
   /** Latest saved fee per doctor, visit type and scope: `doctorId|TYPE|branchId` (branch id empty = hospital-wide). */
@@ -150,6 +163,47 @@ function activeOf(cell: RawCell): Read<boolean> {
   return { ok: false, reason: 'ACTIVE_INVALID' };
 }
 
+/** A blank category cell means "not given": a new test is LAB, an existing test keeps its category. */
+function categoryOf(cell: RawCell): Read<ChargeItemCategoryCode | null> {
+  if (cell === null || (typeof cell === 'string' && cell.trim() === '')) {
+    return { ok: true, value: null };
+  }
+  if (typeof cell === 'string') {
+    const t = cell.trim().toLowerCase();
+    if (t === 'lab' || t === 'laboratory') return { ok: true, value: 'LAB' };
+    if (t === 'radiology') return { ok: true, value: 'RADIOLOGY' };
+  }
+  return { ok: false, reason: 'CATEGORY_INVALID' };
+}
+
+const MODALITY_WORDS: Record<string, string> = {
+  xray: 'XRAY',
+  usg: 'USG',
+  ultrasound: 'USG',
+  ct: 'CT',
+  ctscan: 'CT',
+  mri: 'MRI',
+  other: 'OTHER',
+};
+
+/** A blank modality cell means "not given". The words are matched on letters and digits only. */
+function modalityOf(cell: RawCell): Read<string | null> {
+  if (cell === null || (typeof cell === 'string' && cell.trim() === '')) {
+    return { ok: true, value: null };
+  }
+  if (typeof cell === 'string') {
+    const code =
+      MODALITY_WORDS[
+        cell
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+      ];
+    if (code) return { ok: true, value: code };
+  }
+  return { ok: false, reason: 'MODALITY_INVALID' };
+}
+
 function visitTypeOf(cell: RawCell): Read<PriceVisitType> {
   if (typeof cell === 'string') {
     const t = cell
@@ -205,11 +259,21 @@ function prepareTest(row: ParsedSheet['rows'][number], ctx: ImportContext): Prep
   if (price.value === null && active.value) return fail('price', 'PRICE_REQUIRED', code.value);
   const start = dateOf(c.startDate ?? null);
   if (!start.ok) return fail('startDate', start.reason, code.value);
+  const givenCategory = categoryOf(c.category ?? null);
+  if (!givenCategory.ok) return fail('category', givenCategory.reason, code.value);
+  const givenModality = modalityOf(c.modality ?? null);
+  if (!givenModality.ok) return fail('modality', givenModality.reason, code.value);
 
   const item = ctx.tests.get(code.value);
   if (item && item.kind !== 'INVESTIGATION') {
     return fail('code', 'CODE_USED_BY_OTHER_ITEM', code.value);
   }
+  // Category: what the file says; else what the test has; else LAB. Modality follows the category.
+  const category: ChargeItemCategoryCode = givenCategory.value ?? item?.category ?? 'LAB';
+  const modality =
+    givenModality.value ?? (category === 'RADIOLOGY' ? (item?.modality ?? null) : null);
+  const pairProblem = categoryProblem(category, modality);
+  if (pairProblem) return fail(pairProblem.field, pairProblem.reason, code.value);
   let priceChanges = false;
   if (active.value && price.value !== null) {
     const plan = planPriceChange({
@@ -229,10 +293,16 @@ function prepareTest(row: ParsedSheet['rows'][number], ctx: ImportContext): Prep
     active: active.value,
     amountPaise: active.value ? price.value : null,
     startDate: start.value,
+    category,
+    modality,
   };
   const action: RowAction = !item
     ? 'CREATE'
-    : item.name !== name.value || item.active !== active.value || priceChanges
+    : item.name !== name.value ||
+        item.active !== active.value ||
+        item.category !== category ||
+        item.modality !== modality ||
+        priceChanges
       ? 'UPDATE'
       : 'NONE';
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
@@ -483,6 +553,8 @@ export async function loadContext(
           kind: i.kind,
           name: i.name,
           active: i.active,
+          category: i.category,
+          modality: i.modality,
           latest: latest.get(i.id) ?? null,
         });
       }

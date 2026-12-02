@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { isHospitalTokenType } from '../auth/token.types';
 import { MASTERS_CONFIG as C } from './masters.config';
 import { NumberSeriesAdminService } from './number-series-admin.service';
 import { PaymentModesService } from './payment-modes.service';
+import { TestsAdminService } from './tests-admin.service';
 import { VitalsFieldsService } from './vitals-fields.service';
 
 type HttpReq = { auth?: AccessClaims };
@@ -52,6 +54,7 @@ export class MastersAdminController {
     private readonly modes: PaymentModesService,
     private readonly vitals: VitalsFieldsService,
     private readonly series: NumberSeriesAdminService,
+    private readonly tests: TestsAdminService,
   ) {}
 
   // ----------------------------------------------------------------------- payment modes
@@ -115,6 +118,58 @@ export class MastersAdminController {
   })
   async changeVitalsField(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
     return this.vitals.update(actorOf(req), idOf(id), body);
+  }
+
+  // ----------------------------------------------------------------------- tests (category)
+
+  @Get('tests')
+  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'The tests of the hospital with their category (LAB or RADIOLOGY) and modality; filter by category, search by name or code',
+  })
+  async testsList(
+    @Req() req: HttpReq,
+    @Query('q') q?: string,
+    @Query('category') category?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.tests.list(actorOf(req), {
+      q,
+      category,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
+  }
+
+  @Get('tests/radiology-suggestions')
+  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Lab tests whose name looks like X-ray, USG, CT or MRI (read only: nothing changes until it is confirmed)',
+  })
+  async radiologySuggestions(@Req() req: HttpReq) {
+    return this.tests.suggestions(actorOf(req));
+  }
+
+  @Post('tests/radiology-suggestions/confirm')
+  @HttpCode(200)
+  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @ApiOperation({ summary: 'Move only the ticked suggested tests to RADIOLOGY (all or nothing)' })
+  async confirmRadiologySuggestions(@Req() req: HttpReq, @Body() body: unknown) {
+    return this.tests.confirmSuggestions(actorOf(req), body);
+  }
+
+  @Put('tests/:id')
+  @HttpCode(200)
+  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Change the category and modality of a test (RADIOLOGY needs a modality; LAB has none). Old bills keep their copy.',
+  })
+  async changeTestCategory(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.tests.update(actorOf(req), idOf(id), body);
   }
 
   // ----------------------------------------------------------------------- number series
