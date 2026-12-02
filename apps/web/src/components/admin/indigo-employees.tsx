@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { OneTimePassword } from '@/components/admin/one-time-password';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -144,7 +145,7 @@ export function IndigoEmployees({
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [temp, setTemp] = useState<string | null>(null);
+  const [temp, setTemp] = useState<{ email: string; password: string } | null>(null);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -160,12 +161,7 @@ export function IndigoEmployees({
       setError(copy.employeeFailed);
       return;
     }
-    setTemp(
-      fill(copy.employeeTemp, {
-        email: result.data.email,
-        password: result.data.temporaryPassword,
-      }),
-    );
+    setTemp({ email: result.data.email, password: result.data.temporaryPassword });
     setList((current) => [
       ...current,
       {
@@ -209,11 +205,7 @@ export function IndigoEmployees({
           </Button>
         </div>
       </form>
-      {temp ? (
-        <p role="status" className="type-label font-medium">
-          {temp}
-        </p>
-      ) : null}
+      {temp ? <OneTimePassword email={temp.email} password={temp.password} /> : null}
       {error ? (
         <p role="alert" className="type-label text-destructive">
           {error}

@@ -457,7 +457,7 @@ test('HQ Staff page: add, tick permissions, assign hospitals, switch off', async
   await page.getByLabel(copy.admin.console.employeeName, { exact: true }).fill(staffName);
   await page.getByLabel(copy.admin.console.employeeEmail, { exact: true }).fill(staffEmail);
   await page.getByRole('button', { name: copy.admin.console.employeeCreate }).click();
-  await expect(page.getByText(/shown once/i).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Shown only now/i).first()).toBeVisible({ timeout: 30_000 });
   const card = page.getByRole('listitem').filter({ hasText: staffEmail });
   await expect(card).toBeVisible();
   // tick two permissions and save them

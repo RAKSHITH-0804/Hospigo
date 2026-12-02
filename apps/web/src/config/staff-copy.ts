@@ -90,6 +90,10 @@ const baseCopy = {
   },
   /** HQ pages (UI refactor, stage c): the Modules matrix, the Branches cards, the onboarding result. */
   hqUi: {
+    secret: {
+      forEmail: 'One-time password for {email}',
+      hint: 'Shown only now. Copy it and give it to the person. It is not stored anywhere.',
+    },
     matrix: {
       title: 'Modules by branch',
       subtitle: 'Control which services are available in each workspace.',

@@ -125,7 +125,14 @@ describe('IndigoEmployees', () => {
       target: { value: 'new@example.test' },
     });
     fireEvent.click(screen.getByRole('button', { name: copy.employeeCreate }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Temp-Emp-456'));
+    // (UI refactor run 2) the one-time password is masked until Show and never stored
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: staffCopy.kit.show })).toBeTruthy(),
+    );
+    expect(document.body.textContent).not.toContain('Temp-Emp-456');
+    fireEvent.click(screen.getByRole('button', { name: staffCopy.kit.show }));
+    expect(document.body.textContent).toContain('Temp-Emp-456');
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
     expect(createEmployeeMock).toHaveBeenCalledWith({ name: 'New One', email: 'new@example.test' });
     expect(screen.getByText(/New One · new@example.test/)).toBeTruthy();
   });

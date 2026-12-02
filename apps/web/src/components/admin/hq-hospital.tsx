@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BranchesPanel } from '@/components/admin/branches-panel';
 import { StarterButton } from '@/components/admin/indigo-hospitals';
 import { ModulesMatrix } from '@/components/admin/modules-matrix';
+import { OneTimePassword } from '@/components/admin/one-time-password';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
@@ -230,42 +232,33 @@ function SuperAdminTab({
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
 
   async function reset(user: HqSuperAdmin) {
     setBusy(true);
     setMessage(null);
+    setSecret(null);
     const result = await resetSuperAdmin(hospital.id, user.id);
     setBusy(false);
-    setMessage(
-      result.ok
-        ? {
-            ok: true,
-            text: fill(copy.superAdminTemp, {
-              email: user.email,
-              password: result.data.temporaryPassword,
-            }),
-          }
-        : { ok: false, text: copy.superAdminFailed },
-    );
+    if (result.ok) {
+      setSecret({ email: user.email, password: result.data.temporaryPassword });
+    } else {
+      setMessage({ ok: false, text: copy.superAdminFailed });
+    }
   }
 
   async function create(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setMessage(null);
+    setSecret(null);
     const result = await createSuperAdmin(hospital.id, { name: name.trim(), email: email.trim() });
     setBusy(false);
-    setMessage(
-      result.ok
-        ? {
-            ok: true,
-            text: fill(copy.superAdminTemp, {
-              email: result.data.email,
-              password: result.data.temporaryPassword,
-            }),
-          }
-        : { ok: false, text: copy.superAdminFailed },
-    );
+    if (result.ok) {
+      setSecret({ email: result.data.email, password: result.data.temporaryPassword });
+    } else {
+      setMessage({ ok: false, text: copy.superAdminFailed });
+    }
   }
 
   return (
@@ -332,11 +325,8 @@ function SuperAdminTab({
           ))}
         </ul>
       )}
-      {message ? (
-        <p role={message.ok ? 'status' : 'alert'} className="type-label font-medium">
-          {message.text}
-        </p>
-      ) : null}
+      {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
+      {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
     </div>
   );
 }
