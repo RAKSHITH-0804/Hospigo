@@ -181,6 +181,15 @@ jobs:
           SEED_STAFF_PASSWORD=${SEED_STAFF_PASSWORD}
           EOF
 
+      - name: Migration order check (pull requests only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${BASE_REF}"
+          node --test "scripts/ci/*.test.mjs"
+          node scripts/ci/check-migration-order.mjs "origin/${BASE_REF}"
+
       - name: Install dependencies
         run: npm ci
 

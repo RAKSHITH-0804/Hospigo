@@ -1,7 +1,8 @@
 /**
  * Optional helper: an ISOLATED stack for the browser tests, so they never touch your dev servers or
  * your dev database. It starts the built API on port 3100 and the web app on port 3101, both
- * pointed at `hospigo_test` (the database that Jest uses). Seed the demo users into it first:
+ * pointed at `hospigo_test` (the database that Jest uses). A second developer sets, in his own
+ * terminal, HOSPIGO_TEST_DB=hospigo_test_<suffix>, E2E_API_PORT and E2E_WEB_PORT first. Seed the demo users into it first:
  *
  *   npm run e2e:seed-test      (once; fake demo hospitals only, marked as test hospitals)
  *   npm run build -w @hospigo/api
@@ -14,11 +15,24 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
+import { testDbName } from '../scripts/db/test-db-name.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '..', '.env') });
 
-const STACK_DB = 'hospigo_test';
+// hospigo_test unless HOSPIGO_TEST_DB=hospigo_test_<suffix> is set (a second developer).
+const STACK_DB = testDbName();
+// Ports: 3100 (API) and 3101 (web) unless E2E_API_PORT / E2E_WEB_PORT are set.
+const API_PORT = String(process.env.E2E_API_PORT || 3100);
+const WEB_PORT = String(process.env.E2E_WEB_PORT || 3101);
+for (const [k, v] of [
+  ['E2E_API_PORT', API_PORT],
+  ['E2E_WEB_PORT', WEB_PORT],
+]) {
+  if (!/^\d{2,5}$/.test(v) || Number(v) < 1024 || Number(v) > 65535) {
+    throw new Error(`${k} must be a port number from 1024 to 65535 (got "${v}")`);
+  }
+}
 
 function testUrl(key, fallbackKey) {
   const raw = process.env[key] || (fallbackKey ? process.env[fallbackKey] : undefined);
@@ -42,18 +56,18 @@ const common = {
 
 const api = spawn('node', [path.join(root, 'apps/api/dist/main.js')], {
   cwd: path.join(root, 'apps/api'),
-  env: { ...common, API_PORT: '3100', CORS_ORIGIN: 'http://127.0.0.1:3101' },
+  env: { ...common, API_PORT, CORS_ORIGIN: `http://127.0.0.1:${WEB_PORT}` },
   stdio: 'inherit',
 });
 const web = spawn(
   process.platform === 'win32' ? 'npx.cmd' : 'npx',
-  ['next', 'dev', '--port', '3101'],
+  ['next', 'dev', '--port', WEB_PORT],
   {
     cwd: path.join(root, 'apps/web'),
     env: {
       ...common,
-      API_INTERNAL_URL: 'http://127.0.0.1:3100',
-      APP_URL: 'http://127.0.0.1:3101',
+      API_INTERNAL_URL: `http://127.0.0.1:${API_PORT}`,
+      APP_URL: `http://127.0.0.1:${WEB_PORT}`,
       NEXT_DIST_DIR: '.next-e2e',
     },
     stdio: 'inherit',

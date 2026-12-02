@@ -179,3 +179,17 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | My profile page, Doctors settings page, reminder, print | Built      | Help block on both pages                                                   |
 | Medical council name                                    | On hold    | Question for the manager                                                   |
 | Signature or stamp image                                | Built (7e) | Uploaded in My profile or the Doctors panel; prints on the prescription    |
+
+## Phase 3 groundwork, run 1: tooling (2 Dec)
+
+| Item                                                   | Status             | Notes                                                                                    |
+| ------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------- |
+| Cursor rules match CLAUDE.md                           | Built              | `.cursor/rules/hospigo.mdc`, CLAUDE.md is the single source                              |
+| CODEOWNERS for shared paths                            | Built, handle open | Replace `@YOUR-GITHUB-HANDLE`; turn on code-owner review in branch protection            |
+| Migration-order check in CI                            | Built              | `scripts/ci/check-migration-order.mjs`, pull requests only                               |
+| Import boundary for `pharmacy-*` / `radiology-*`       | Built              | Old modules not enforced yet                                                             |
+| PR template module checklist                           | Built              |                                                                                          |
+| Per-module seed, nav and copy files                    | Built              | `seeds/modules/`, `config/modules/`, `config/staff-copy/`; `starter-data.ts` not split   |
+| Own test database and ports per developer              | Built              | `HOSPIGO_TEST_DB`, `E2E_API_PORT`, `E2E_WEB_PORT`; docs in `postman-run.md` and `e2e.md` |
+| Phase 2 combined collection frozen                     | Built              | Only phase collections are included; new modules run their own collection                |
+| Run 2: billing, tax, print types, charge item category | Not started        | Waits for the manager's answers                                                          |

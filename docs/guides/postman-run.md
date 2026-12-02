@@ -40,8 +40,27 @@ npx newman run postman/collections/hospigo-2-1f-library.postman_collection.json 
 
 One collection per command, 65 seconds apart. Postman's own "Run collection" works the same way: set the working directory to the repository folder so `postman/fixtures/logo-64.png` (the tiny PNG used by 7e) is found.
 
-The one-file alternative `hospigo-phase2-all.postman_collection.json` runs everything in the order above and throttles the logins itself. Rebuild it after any collection changes: `node scripts/build-postman-phase2.mjs`.
+The one-file alternative `hospigo-phase2-all.postman_collection.json` runs everything in the order above and throttles the logins itself. Rebuild it after any collection changes: `node scripts/build-postman-phase2.mjs`. It is frozen as Phase 2 (see section 7).
 
 ## 5. Results of the last full run (isolated stack, fresh database)
 
 See `docs/plans/postman-repair-findings.md`.
+
+## 6. A second developer on the same machine or the same Postgres
+
+Two people must never share one test database or one port. The second developer adds these lines to his own `.env` (or sets them in his terminal) BEFORE he runs anything:
+
+```powershell
+$env:HOSPIGO_TEST_DB="hospigo_test_<suffix>"     # his own test database, for example hospigo_test_sam
+$env:E2E_API_PORT="3200"; $env:E2E_WEB_PORT="3201"   # his own stack ports (defaults: 3100 and 3101)
+```
+
+Then, once: `node scripts/db/create-roles.mjs` (it creates his database and points his test URLs in `.env` at it), and use `http://127.0.0.1:3200` as `baseUrl` in his Postman environment and `E2E_BASE_URL=http://127.0.0.1:3201` for Playwright.
+
+Only `hospigo_test` and `hospigo_test_<suffix>` (lower case letters and digits) are accepted. Every safety guard that refuses to rebuild or touch a database still refuses `hospigo`, `hospigo_dev`, `hospigo_testx` and `hospigo_test_` (empty suffix). With none of these variables set, everything works exactly as before.
+
+## 7. Names for new tests, and the Phase 2 collection
+
+- Playwright: `e2e/<module>-*.spec.ts` (for example `e2e/pharmacy-sale.spec.ts`).
+- Postman: `postman/collections/hospigo-<module>-*.postman_collection.json` (for example `hospigo-radiology-orders.postman_collection.json`).
+- `hospigo-phase2-all.postman_collection.json` is committed but **frozen as Phase 2**. `scripts/build-postman-phase2.mjs` only picks up files whose name starts with a step number. New modules are NOT added to it; run their collection on its own, in this order after the Phase 2 ones.

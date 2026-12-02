@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { testDbName } from './test-db-name';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
@@ -24,12 +25,12 @@ function testUrl(envKey: string, owner = false): string {
   }
   const u = new URL(raw);
   if (owner) {
-    if (u.pathname.replace(/^\//, '') !== 'hospigo_test') {
+    if (u.pathname.replace(/^\//, '') !== testDbName()) {
       throw new Error('Refusing a non-test owner database');
     }
     return u.toString();
   }
-  u.pathname = '/hospigo_test';
+  u.pathname = `/${testDbName()}`;
   return u.toString();
 }
 

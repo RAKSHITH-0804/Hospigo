@@ -13,9 +13,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import pg from 'pg';
+import { testDbName } from './test-db-name.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const envPath = path.join(root, '.env');
+// hospigo_test always; plus hospigo_test_<suffix> only when HOSPIGO_TEST_DB is set (a second developer).
+const testDb = testDbName();
+const databaseNames = ['hospigo', 'hospigo_test', ...(testDb === 'hospigo_test' ? [] : [testDb])];
 
 function loadEnv(file) {
   const out = {};
@@ -126,14 +130,14 @@ const appTestUrl = buildUrl({
   password: appPassword,
   host,
   port,
-  database: 'hospigo_test',
+  database: testDb,
 });
 const ownerTestUrl = buildUrl({
   user: 'hospigo_owner',
   password: ownerPassword,
   host,
   port,
-  database: 'hospigo_test',
+  database: testDb,
 });
 const hqUrl = buildUrl({
   user: 'hospigo_hq',
@@ -241,8 +245,11 @@ console.log('granted_set_role hospigo_security -> hospigo_owner');
 
 await ensureDatabase('hospigo', 'hospigo_owner');
 await ensureDatabase('hospigo_test', 'hospigo_owner');
+if (testDb !== 'hospigo_test') {
+  await ensureDatabase(testDb, 'hospigo_owner');
+}
 
-for (const dbName of ['hospigo', 'hospigo_test']) {
+for (const dbName of databaseNames) {
   const admin = new URL(superUrl);
   admin.pathname = `/${dbName}`;
   const dbClient = new pg.Client({
@@ -270,7 +277,7 @@ for (const dbName of ['hospigo', 'hospigo_test']) {
 }
 
 // CONNECT: revoke PUBLIC; grant only login roles (hospigo_security is NOLOGIN).
-for (const dbName of ['hospigo', 'hospigo_test']) {
+for (const dbName of databaseNames) {
   await exec(`REVOKE CONNECT ON DATABASE ${quoteIdent(dbName)} FROM PUBLIC`);
   await exec(`GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO hospigo_owner`);
   await exec(`GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO hospigo_app`);

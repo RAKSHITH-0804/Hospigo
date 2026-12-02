@@ -37,3 +37,5 @@ request means this; it is not a bug.
 requests), in order. Import it and press **Run collection** once; logins are throttled by a
 collection script, so a full run takes a few minutes and never hits the 429. Rebuild it after any
 collection changes with `node scripts/build-postman-phase2.mjs`. Do not edit it by hand.
+It is **frozen as Phase 2**: new modules do not go into it. A module collection is named
+`hospigo-<module>-*.postman_collection.json` (for example `hospigo-pharmacy-sale...`) and runs on its own.

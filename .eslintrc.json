@@ -34,6 +34,38 @@
       "parserOptions": {
         "sourceType": "script"
       }
+    },
+    {
+      "files": ["apps/api/src/modules/pharmacy-*/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/radiology-*", "**/radiology-*/**"],
+                "message": "A pharmacy module must not import a radiology module. Share through common, database, access, opd-*, patients, auth or images."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/api/src/modules/radiology-*/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/pharmacy-*", "**/pharmacy-*/**"],
+                "message": "A radiology module must not import a pharmacy module. Share through common, database, access, opd-*, patients, auth or images."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "rules": {

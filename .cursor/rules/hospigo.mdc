@@ -1,28 +1,41 @@
 ---
-description: Hospigo monorepo layout, tooling, and branch conventions
+description: Hospigo hard rules (a short copy of CLAUDE.md)
 alwaysApply: true
 ---
 
 # Hospigo
 
-Hospigo is an npm workspaces monorepo (`apps/*`, `packages/*`). `apps/api`, `apps/web`, and `packages/shared` stay placeholders until an implementation task names that package.
+CLAUDE.md is the single source of the rules. If this file and CLAUDE.md differ, CLAUDE.md wins. Read it, and `docs/project-context.md`, before you start.
 
-- Extend `tsconfig.base.json` from each package tsconfig. Keep `strict` enabled.
-- Run commands in Git Bash. `npm run lint` must pass. The Husky pre-commit hook runs `npm run lint`.
-- Public URLs use `hospigo.indigocomputers.in` (`APP_URL`, `API_URL`, `STAGING_URL`). Copy `.env.example` to `.env` for secrets. Never commit `.env`.
-- Land feature work on `develop`. `main` is the default branch.
+Monorepo, npm workspaces: `apps/api` (NestJS, Prisma, PostgreSQL) and `apps/web` (Next.js). Windows, Git Bash.
 
-```json
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "dist" },
-  "include": ["src"]
-}
-```
+## Way of working
 
-## Documentation and secrets
+- Plan first: say what, why, files, tests, risks. Wait for "approved" before you edit.
+- Build small. After each part run lint, format check and the tests of the workspace you touched.
+- Review gate (stop and ask): permissions, tokens, tenant isolation, RLS, money, migrations, anything that removes a protection. Before you show it, do an adversarial self-review.
+- One feature branch per step from `develop`, one small PR per step into `develop` (check the base). Work reaches `develop` only through a PR. Never push; the owner pushes.
+- No AI attribution in commits, PRs or files: no "Generated with", no `Co-Authored-By`.
+- Before a commit: `git checkout -- apps/web/next-env.d.ts`, `npm run format:check`, `.env` not staged.
 
-- After every step and before committing, add an entry to `docs/CHANGELOG.md` using the template in that file.
-- If setup, env keys, scripts, or run steps changed, update `README.md` in the same commit.
-- Never write secrets, passwords, or full connection strings into any file, doc, or output.
-- Documentation goes in `docs/`; the repo root holds only configuration and top-level folders.
+## Database rules
+
+- Every new table has a `tenant_id`, row level security ENABLED and FORCED, and a policy. A test fails when one is missing.
+- Every migration has explicit `GRANT` lines for the roles that need the table. New tables get no automatic grant for `hospigo_app`.
+- A migration that is already pushed is never edited; the next change is a NEW migration.
+- Money is integer paise. Never edited or deleted: reversal entries only. Audit stores field names, never personal values.
+
+## Code rules
+
+- Zero hardcoding: settings, env, theme tokens, one typed copy file for UI text (`apps/web/src/config/staff-copy`). Fixed sizes only in `globals.css`. Never a hospital name.
+- The API enforces permissions (deny by default); the web side is never the security. The access token never reaches the browser.
+- Do not delete or weaken tests. Do not touch MedicoERP. No new dependency without asking.
+- Pharmacy and Radiology code lives in `pharmacy-*` and `radiology-*` folders; they never import each other. Edit shared files (schema, migrations, `opd-visits`, `print-templates`, `access`, `database`, `.github`) only with the CODEOWNER.
+- Name new tests `e2e/<module>-*.spec.ts` and `postman/collections/hospigo-<module>-*.json`.
+
+## Dev
+
+- API `npm run dev -w @hospigo/api` (3000), web `npm run dev -w @hospigo/web` (3001), open `http://127.0.0.1:3001`.
+- Tests: `npm test -w @hospigo/api`, `npm test -w @hospigo/web`, `npm run lint`, `npm run format:check`.
+- Use your own test database and ports: see `docs/guides/postman-run.md`.
+- Update `docs/CHANGELOG.md` and the tracker after every step. Never put secrets in a file.

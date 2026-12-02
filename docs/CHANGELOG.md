@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 3 groundwork, run 1 — tooling (branch `feature/phase3-groundwork-tooling`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** `.github/CODEOWNERS` (owner placeholder `@YOUR-GITHUB-HANDLE`); migration-order check `scripts/ci/check-migration-order.mjs` with tests and a pull-request-only CI step; import-boundary lint (`no-restricted-imports`, only for future `pharmacy-*` and `radiology-*` folders, they never import each other); module checklist in the PR template; per-module files `apps/api/prisma/seeds/modules/{core,opd,pharmacy,radiology,index}.ts`, `apps/web/src/config/modules/*` and `apps/web/src/config/staff-copy/{core,opd,pharmacy,radiology,index}.ts` (pharmacy and radiology empty); `scripts/db/test-db-name.mjs` and `apps/api/src/database/test-db-name.ts` (one rule for the test database name); `npm run test:scripts`.
+- **Changed:** `.cursor/rules/hospigo.mdc` carries the CLAUDE.md hard rules (CLAUDE.md is the single source); CLAUDE.md notes the narrow import rule; test-stack ports come from `E2E_API_PORT` and `E2E_WEB_PORT` (3100 and 3101 by default); the test database may be `hospigo_test` or `hospigo_test_<suffix>` through `HOSPIGO_TEST_DB` (every guard still refuses any other name); `create-roles.mjs` creates the extra database only when that variable is set; `build-postman-phase2.mjs` only picks up phase collections (frozen as Phase 2; output identical).
+- **Removed:** nothing. `staff-copy.ts` and `modules.ts` became folders with an `index.ts` (imports unchanged).
+- **Database (migrations, roles, RLS):** none.
+- **New .env keys (names only):** `HOSPIGO_TEST_DB`, `E2E_API_PORT`, `E2E_WEB_PORT` (all optional).
+- **Tests:** see the PR description for before and after counts.
+- **Decisions:** the strict import rule for the old modules is not enforced yet (they import each other freely); `starter-data.ts` was not split (35 lines, OPD-only rows; a module adds its own starter file when it needs one).
+- **Follow-ups and open items:** fill the GitHub handle in CODEOWNERS and turn on "Require review from Code Owners" in the branch protection of `develop`; run 2 (billing, tax, print types) waits for the manager's decisions.
+
 ## 2026-12-02 — UI refactor run 2 — step 0a/0b/0c, stages d, e, f (branch `feature/ui-refactor`)
 
 - **Added:** shared Back button in the shell (last in-app page, parent route when none, in memory only; rules in `config/back-routes.ts`, test lists every page route); `AuthLayout` and `PasswordLinkForm` (reset and activate in one); `AuthField` with linked labels and errors; `OneTimePassword` (masked) for the Super Admin reset and HQ Staff; Users tab (`?tab=users`); OPD queue count cards, filter tabs with counts and search; consult page: save bar pinned to the bottom with its measured height published as `--consult-bar-height`, patient column, "Review and complete" with a confirm dialog; e2e specs `back-button`, `reception`, `doctor`, `ui-shots-run2`.

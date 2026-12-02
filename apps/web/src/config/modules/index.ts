@@ -2,24 +2,23 @@ import { staffCopy } from '@/config/staff-copy';
 
 /**
  * Maps API module codes to hospital-shell nav entries.
- * Routes live here, the words in staff-copy.ts — never hardcode hospital-specific module lists in components.
+ * Routes live here, the words in staff-copy/ — never hardcode hospital-specific module lists in components.
  */
 
-export type ModuleNavConfig = {
-  label: string;
-  href: string;
-  /** Optional icon key for future use (not rendered yet). */
-  icon: string;
-};
+import { CORE_MODULE_NAV } from './core';
+import { OPD_MODULE_NAV } from './opd';
+import { PHARMACY_MODULE_NAV } from './pharmacy';
+import { RADIOLOGY_MODULE_NAV } from './radiology';
+import type { ModuleNavConfig } from './types';
 
-/** Catalog of known clinical modules. Dashboard is always added separately. */
+export type { ModuleNavConfig } from './types';
+
+/** Catalog of known clinical modules, merged from one file per module. Dashboard is always added separately. */
 export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
-  OPD: { label: staffCopy.nav.opdQueue, href: '/app/opd', icon: 'opd' },
-  IPD: { label: staffCopy.nav.ipdWards, href: '/app/ipd', icon: 'ipd' },
-  PHARMACY: { label: staffCopy.nav.pharmacy, href: '/app/pharmacy', icon: 'pharmacy' },
-  LAB: { label: staffCopy.nav.labRadiology, href: '/app/lab', icon: 'lab' },
-  RADIOLOGY: { label: staffCopy.nav.labRadiology, href: '/app/lab', icon: 'lab' },
-  ONLINE_BOOKING: { label: staffCopy.nav.onlineBooking, href: '/app/billing', icon: 'booking' },
+  ...OPD_MODULE_NAV,
+  ...CORE_MODULE_NAV,
+  ...PHARMACY_MODULE_NAV,
+  ...RADIOLOGY_MODULE_NAV,
 };
 
 export type EnabledModuleRef = { code: string; name: string };
