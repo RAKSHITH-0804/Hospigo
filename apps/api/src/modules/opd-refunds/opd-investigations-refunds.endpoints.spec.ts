@@ -8,6 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { createOwnerPrisma } from '../../database/db-test.util';
+import { localDate } from '../opd-visits/opd-visits.service';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -1571,7 +1572,9 @@ describe('OPD tests ordering, investigations bill, refunds and cancellation (HTT
         http()
           .get(url)
           .set({ Authorization: `Bearer ${token}` });
-      const today = new Date().toISOString().slice(0, 10);
+      // the report day is the hospital's own day (Asia/Kolkata, as set for this tenant), not the UTC day:
+      // between 18:30 and 24:00 UTC the two differ, and a UTC date asked for "no collection today"
+      const today = localDate(new Date(), 'Asia/Kolkata').toISOString().slice(0, 10);
       const listOf = (body: Loose): Loose[] =>
         Array.isArray(body) ? body : (body.items ?? body.visits ?? body.queue ?? []);
 
