@@ -211,6 +211,10 @@ describe('doctor Tests box on the consultation screen', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: consultCopy.complete }));
     });
+    // (run 2) completing asks first
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: consultCopy.completeConfirmAction }));
+    });
     expect(calls).toEqual(['tests', 'complete']);
   });
 
@@ -228,6 +232,10 @@ describe('doctor Tests box on the consultation screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mock Test 001' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: consultCopy.complete }));
+    });
+    // (run 2) completing asks first
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: consultCopy.completeConfirmAction }));
     });
     expect(sent().some((c) => c.includes('/complete'))).toBe(false);
     expect(screen.getByRole('alert').textContent).toContain(consultCopy.saveStatusError);

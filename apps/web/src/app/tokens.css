@@ -90,6 +90,8 @@ html:root {
   --size-drawer: 18rem;
   --size-stat-value: 1.75rem;
   --size-step-bar: 0.25rem;
+  --size-sticky-bar: 4.5rem;
+  --size-patient-column: 17rem;
 
   /* Motion: 150 to 200 ms, none for people who ask for less */
   --duration-fast: 150ms;

@@ -703,3 +703,47 @@ ul.kit-facts > li {
     display: block;
   }
 }
+
+/* -------------------------------------------------------- Consult page (doctor) */
+/* The save bar stays at the bottom of the screen while the doctor writes. It sits in the page flow
+   (sticky), so it never hides a field for good; the page keeps room for it below the last field, and a
+   field that takes focus scrolls clear of it (scroll-padding). */
+.consult-page .consult-area-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-overlay);
+}
+.consult-page {
+  padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
+}
+.shell-main:has(.consult-page) {
+  scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
+}
+/* A persistent patient column on wide screens: vitals stay in view on the left. */
+@media (width >= 68.75rem) {
+  .consult-page .consult-grid {
+    grid-template-columns: var(--size-patient-column) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'vitals note rx'
+      'vitals addenda addenda'
+      'actions actions actions'
+      'footer footer footer';
+  }
+  .consult-page .consult-grid:not(:has(.consult-area-note)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'vitals'
+      'actions'
+      'footer';
+  }
+  .consult-page .consult-area-vitals {
+    align-self: start;
+    position: sticky;
+    top: var(--sp-3);
+  }
+}

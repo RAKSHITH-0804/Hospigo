@@ -2188,7 +2188,11 @@ const baseCopy = {
         advice: 'Advice',
         followUpDate: 'Follow-up date',
         saveDraft: 'Save draft',
-        complete: 'Complete consultation',
+        complete: 'Review and complete',
+        completeConfirmTitle: 'Complete this consultation?',
+        completeConfirmBody:
+          'The note and the prescription are locked when you complete. Only an Admin can amend them afterwards, with a reason, and every version is kept.',
+        completeConfirmAction: 'Complete',
         completing: 'Completing',
         completedBanner: 'This consultation is completed. The note can no longer be edited.',
         saveStatusIdle: 'Changes are saved automatically a few seconds after you stop typing.',

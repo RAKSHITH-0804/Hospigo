@@ -12,7 +12,9 @@ import {
 import { TestsBox, type TestsSearchSettings } from '@/components/opd/tests-box';
 import { VisitHeader } from '@/components/opd/visit-header';
 import { VitalsSummary } from '@/components/opd/vitals-summary';
+import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import {
@@ -107,6 +109,27 @@ export function ConsultScreen({
   const [revision, setRevision] = useState(0);
   const [starting, setStarting] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // The save bar is pinned to the bottom of the screen. Its real height is published as a CSS variable
+  // (--consult-bar-height) so the page keeps that much room under the last field and a field that
+  // takes focus scrolls clear of the bar, whatever its height is (a message or a phone width changes it).
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--consult-bar-height', `${bar.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--consult-bar-height');
+    };
+  }, []);
   const [actionError, setActionError] = useState<string | null>(null);
   const startInFlight = useRef(false);
   const completeInFlight = useRef(false);
@@ -216,7 +239,8 @@ export function ConsultScreen({
     setVisit(result.data.visit);
   }
 
-  async function onComplete() {
+  /** Checks the note, then asks the doctor to confirm: completing locks the note and the prescription. */
+  function onComplete() {
     if (completeInFlight.current || !editable) {
       return;
     }
@@ -229,6 +253,14 @@ export function ConsultScreen({
       setActionError(copy.incompleteRows);
       return;
     }
+    setConfirming(true);
+  }
+
+  async function doComplete() {
+    if (completeInFlight.current || !editable) {
+      return;
+    }
+    setConfirming(false);
     completeInFlight.current = true;
     setCompleting(true);
     const saved = await autosave.flush();
@@ -430,12 +462,8 @@ export function ConsultScreen({
           </>
         ) : null}
 
-        <div className="consult-area-actions consult-actions-block">
-          {actionError ? (
-            <p role="alert" className="type-label text-destructive">
-              {actionError}
-            </p>
-          ) : null}
+        <div ref={barRef} className="consult-area-actions consult-actions-block">
+          {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
 
           {editable && !initial.doctorDetails.registrationNo ? (
             <p role="note" className="settings-reminder type-label">
@@ -461,7 +489,7 @@ export function ConsultScreen({
                 type="button"
                 className="touch-target"
                 disabled={completing}
-                onClick={() => void onComplete()}
+                onClick={onComplete}
               >
                 {completing ? copy.completing : copy.complete}
               </Button>
@@ -471,6 +499,17 @@ export function ConsultScreen({
             </div>
           ) : null}
         </div>
+
+        {confirming ? (
+          <ConfirmDialog
+            title={copy.completeConfirmTitle}
+            confirmLabel={copy.completeConfirmAction}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => void doComplete()}
+          >
+            {copy.completeConfirmBody}
+          </ConfirmDialog>
+        ) : null}
 
         <div className="consult-area-footer consult-footer">
           <div className="consult-footer-previous">{children}</div>
