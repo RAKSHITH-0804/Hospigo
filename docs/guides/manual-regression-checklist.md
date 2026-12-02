@@ -243,3 +243,35 @@ Start with `npm run dev:reset`, then both servers.
 **Collapsed menu:** press the menu button in the sidebar: icons stay centred and the "6" sits on the OPD icon's corner.
 
 _Note:_ hospitals that already exist keep the design copy they use. Choose a design again in Settings, Print designs (or run `npm run dev:reset` in dev) to get the receipt without the middle amount and with "Billed by". Give existing Receptionist and Nurse roles the permission "Print the prescription and the patient report of a COMPLETED visit" in Administration, Roles.
+
+## O. UI refactor (new look): what to click and what you should see
+
+Run on desktop (1440 or 1280) and again on a phone width (390). Demo logins only.
+
+**Everyone**
+
+1. **Back button.** Open any page from the menu, then a page inside it (for example Patients, then Register patient). The top bar shows **Back**; press it: you return to the page you came from. Open an inner page by typing its address: Back goes to its parent page (here: Patients). The two home pages (the dashboard and the HQ home) have no Back button. Press Tab to the button and Enter: same result.
+2. **Sign out, then the browser Back button:** you land on the sign-in page, never on a signed-in page.
+3. **Sidebar:** the workspace box shows the hospital and the branch (HQ: "Indigo HQ"). Breadcrumbs sit in the top bar. On a phone the menu opens as a drawer: Tab stays inside, Escape closes it, focus returns to the menu button.
+4. **Sign-in and password pages** (sign in, forgot password, reset link, activate, change password, patient login): dark brand panel with the pulse drawing and "Hospigo" (no hospital name), one column on a phone. A wrong access code and a wrong password give the same message. The message takes focus; the eye button shows and hides the password; "Forgot password?" is there.
+
+**HQ Admin and HQ Staff**
+
+5. Hospital page: the tabs are Overview, Branches, Modules, Print design and logo, Terminology, **Users**. The address shows `?tab=...`; the browser Back and a reload keep the tab. `?tab=superAdmin` opens Users.
+6. **Modules matrix:** every module of the catalog is a row, the hospital and each branch a column; one the hospital does not hold shows "Not subscribed". Switch something: Save changes and Discard wake up. Switching a module off asks first. Try to leave (a menu link, a tab, close the tab): it asks about unsaved changes. Save: "Modules saved."; the Branches tab shows the change at once.
+7. **Branches:** cards with search, a Table view, Edit, Modules, New code (the access code field has the focus), Switch off.
+8. **Onboarding result:** after creating a hospital the password is dots until **Show**; **Copy** works; the three buttons (Open hospital, Back to dashboard, Onboard another) work. Leave the page: the password is gone.
+9. **Users tab:** the Super Admin is a row with a "Super Admin" badge; **New one-time password** shows the password masked with Show and Copy. (A full users list is a separate step waiting for approval.)
+
+**Reception**
+
+10. OPD queue: three count cards, tabs with counts, a search box (name, UHID, token, doctor). No payment column (the queue has no payment status). Reception has no Open consultation or Vitals button; **Cancel visit** is still there.
+
+**Doctor**
+
+11. Consult page: the **Save draft / Review and complete** bar stays at the bottom of the screen while you scroll; click into every field: none is hidden behind the bar (also at 768 and 390). Vitals stay on the left on wide screens. **Review and complete** asks "Complete this consultation?"; Cancel keeps the draft. There is no allergy field.
+
+**Admin and Super Admin**
+
+12. Dashboard: every block is still there (the small blocks, Attention required, the two 14-day charts, how patients paid, busiest doctors); the colours are blue-grey, green only for success.
+13. Administration, Staff: Switch off opens a dialog (focus goes in, Escape closes it and focus returns to the button).

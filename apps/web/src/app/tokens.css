@@ -3,7 +3,7 @@
  * (dark navy navigation, blue primary, light grey page, white surface, slate text, hairline border),
  * written as oklch: the repo rule is hex sources, oklch values, and no hex or px in this file.
  * `muted` is a hair darker than the design file so it still reaches 4.5:1 on the page background.
- * Loaded after design.css with the same `html:root` weight, so these values win for the whole app.
+ * Loaded after components.css (the former design.css) with the same `html:root` weight, so these values win for the whole app.
  * Component rules that use them are in kit.css. Sizes and colours live in the three theme files only.
  */
 

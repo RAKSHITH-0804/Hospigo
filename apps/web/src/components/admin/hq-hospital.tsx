@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BranchesPanel } from '@/components/admin/branches-panel';
-import { StarterButton } from '@/components/admin/indigo-hospitals';
+import { StarterButton } from '@/components/admin/starter-button';
 import { ModulesMatrix } from '@/components/admin/modules-matrix';
 import { OneTimePassword } from '@/components/admin/one-time-password';
 import { Alert } from '@/components/ui/alert';

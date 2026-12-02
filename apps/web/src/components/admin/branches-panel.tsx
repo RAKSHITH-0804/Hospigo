@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { StarterButton } from '@/components/admin/indigo-hospitals';
+import { StarterButton } from '@/components/admin/starter-button';
 import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';

@@ -54,6 +54,7 @@ async function overlapsBar(page: Page, selector: string): Promise<boolean> {
 
 for (const size of [
   { name: '1280x720', width: 1280, height: 720 },
+  { name: '768', width: 768, height: 1024 },
   { name: '390', width: 390, height: 844 },
 ]) {
   test(`the save bar never covers a field at ${size.name}`, async ({ browser }) => {

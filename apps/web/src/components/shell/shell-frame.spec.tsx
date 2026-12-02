@@ -4,7 +4,6 @@ import { AppShell } from '@/components/shell/app-shell';
 import { BranchChip } from '@/components/shell/branch-chip';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { UserMenu } from '@/components/shell/user-menu';
-import { SampleDataBadge } from '@/components/sample-data-badge';
 import { formatRoleLabel, formatRoleLabels, staffCopy } from '@/config/staff-copy';
 import * as brandingModule from '@/config/branding';
 import StaffLayout from '@/app/app/layout';
@@ -514,11 +513,5 @@ describe('shell frame', () => {
     expect(formatRoleLabel('RECEPTIONIST')).toBe('Receptionist');
     expect(formatRoleLabel('CUSTOM_ROLE')).toBe('Custom Role');
     expect(formatRoleLabels(['NURSE', 'DOCTOR'])).toBe('Nurse, Doctor');
-  });
-
-  it('renders SampleDataBadge as a content-sized pill', () => {
-    render(<SampleDataBadge />);
-    const badge = screen.getByText(staffCopy.sampleData);
-    expect(badge.classList.contains('sample-data-badge')).toBe(true);
   });
 });

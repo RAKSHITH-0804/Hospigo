@@ -82,7 +82,7 @@ describe('palette contrast (tokens.css)', () => {
   });
 
   it('labels, table headers, tones and charts are blue-grey: no teal or green outside success', () => {
-    const design = readFileSync(join(__dirname, '../app/design.css'), 'utf8');
+    const design = readFileSync(join(__dirname, '../app/components.css'), 'utf8');
     const NEUTRAL = [
       '--label-tone',
       '--table-header',
