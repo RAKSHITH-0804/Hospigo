@@ -132,3 +132,34 @@ test('A hospital WRITE with a branch header that is not the signed-in branch is 
   });
   expect(read.status()).toBe(200);
 });
+
+test('A hospital cookie edited to look like an HQ token skips the web stale-tab check but is still refused by the API', async ({
+  browser,
+}) => {
+  // The 2.4 fix skips the branch-header check for HQ-looking tokens (HQ has no branch). That check is
+  // only a stale-tab guard: the API verifies the signature, so an edited token gets no access at all.
+  const page = await sharedSession(browser, 'reception');
+  const jar = await page.context().cookies();
+  const access = jar.find((c) => c.name === 'hospigo_access');
+  expect(access, 'the access cookie').toBeTruthy();
+  const [head, payload, signature] = (access as { value: string }).value.split('.');
+  const edited = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<
+    string,
+    unknown
+  >;
+  edited.tokenType = 'HQ';
+  const forged = [head, Buffer.from(JSON.stringify(edited)).toString('base64url'), signature].join(
+    '.',
+  );
+  const others = jar.filter((c) => c.name !== 'hospigo_access').map((c) => `${c.name}=${c.value}`);
+  const origin = new URL(page.url()).origin;
+  const response = await page.context().request.post(`${origin}/api/staff/patients`, {
+    headers: {
+      origin,
+      cookie: [`hospigo_access=${forged}`, ...others].join('; '),
+      'x-hospigo-branch': 'clzzzzzzzzzzzzzzzzzzzzzzz',
+    },
+    data: { fullName: 'Forged' },
+  });
+  expect([401, 403]).toContain(response.status());
+});

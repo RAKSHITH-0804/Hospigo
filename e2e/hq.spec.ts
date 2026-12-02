@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy } from './helpers';
+import { markE2eHospitalsAsTest } from './test-db';
 import { closeHqSessions, hqSession, makeRealPng, readTempPassword, uniq } from './hq-helpers';
 
 /**
@@ -29,6 +30,8 @@ test.describe.configure({ mode: 'serial' });
 test.afterAll(async () => {
   await hospitalContext?.close();
   await closeHqSessions();
+  // keep the test database rebuildable: the hospitals made here are test hospitals
+  await markE2eHospitalsAsTest('E2E_');
 });
 
 async function goHospital(page: Page, tab?: string): Promise<void> {

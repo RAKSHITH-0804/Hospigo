@@ -62,7 +62,9 @@ test('the nurse records vitals', async ({ browser }) => {
   await nurse.getByLabel('Pulse: New value').fill('82');
   await nurse.getByLabel('Temperature: New value').fill('98.6');
   await nurse.getByRole('button', { name: /Save vitals/ }).click();
-  await expect(nurse.locator('main')).toContainText('Current: 82 bpm');
+  // since 2.3 the saved values stay in the boxes and the page says so
+  await expect(nurse.locator('main')).toContainText('Vitals saved.');
+  await expect(nurse.getByLabel('Pulse: New value')).toHaveValue('82');
 });
 
 test('the doctor writes a consultation, completes it, and both prints open (report and prescription)', async ({
