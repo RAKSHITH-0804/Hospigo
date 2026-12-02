@@ -3,11 +3,13 @@
 Status: PROPOSAL, nothing built. Needs Rakshith's approval (review gate: tenant isolation, RLS, a migration).
 
 ## Security gate: what HQ can read today
+
 - The `hospigo_hq` database role has **no grant** on `users`, `roles`, `role_assignments`, `user_branches` (migration `20261124090000_staff_and_roles`: "hospigo_hq: intentionally NO grants"). Forced RLS stays on for all of them.
 - The only user data HQ can read is the Super Admin list, through the SECURITY DEFINER function `hq_list_superadmins(tenant)` (migration `20261129099000_hq_superadmin_reset`; owner `hospigo_security`, `REVOKE ... FROM PUBLIC`, `GRANT EXECUTE ... TO hospigo_hq`). The endpoint is `GET /indigo/hospitals/:id/super-admins`, permission `hq.hospitals.view`, hospital assignment checked by `scoped()`.
 - So **a list of all staff users is NOT available**. It needs a new function and a migration. Per the brief, nothing of that was built. In the meantime the tab is renamed to "Users" (`?tab=users`, `?tab=superAdmin` still opens it) and shows the Super Admin rows in the shared table, with the reset action.
 
 ## Proposed change (same pattern as `hq_list_superadmins`)
+
 New migration (name after `20261202090000_tests_receipt_doc_type`), for example `20261203090000_hq_list_hospital_users`:
 
 ```sql
@@ -36,6 +38,7 @@ REVOKE ALL ON FUNCTION hq_list_hospital_users(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION hq_list_hospital_users(text) TO hospigo_hq;
 RESET ROLE;
 ```
+
 (The exact "acting user" marker must be read from the schema before writing it; the column above is a placeholder.)
 
 - **Endpoint:** `GET /indigo/hospitals/:id/users` in `hq-monitoring.service.ts`, next to `superAdmins()`. Same two checks first: `perms.require(hqUser, 'hq.hospitals.view')` and `scoped(hqUser, hospitalId)` (an unassigned hospital answers 403). Existing permission reused; **no new permission**.
@@ -45,7 +48,9 @@ RESET ROLE;
 - **UI:** shared DataTable with search (name, email, role, branch), role badges, Active/Inactive badge, last sign-in, the reset action only on Super Admin rows (existing route and permission `hq.superadmin.reset`), loading and empty states, cards on a phone. No edit, deactivate or role change from HQ.
 
 ## Tests to add with it
+
 HQ Admin and permitted HQ Staff see the list; HQ Staff without `hq.hospitals.view` gets 403; an unassigned hospital gets 403; hospital A's users never appear in B's list (two hospitals in the test data); the response has no hash or secret field (key allow-list check); the hidden acting rows are excluded; the audit row is written with ids only; migration guard and `hospigo_test` rebuild still pass.
 
 ## Decision needed
+
 Approve the migration and endpoint above (or ask for changes). Until then the tab lists only Super Admins.
