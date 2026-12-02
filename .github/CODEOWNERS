@@ -1,11 +1,11 @@
 # Shared paths: every change needs a review from the owner.
-# Replace @YOUR-GITHUB-HANDLE with the real GitHub handle (one place per line below).
-/apps/api/prisma/schema.prisma        @YOUR-GITHUB-HANDLE
-/apps/api/prisma/migrations/          @YOUR-GITHUB-HANDLE
-/apps/api/src/modules/opd-visits/     @YOUR-GITHUB-HANDLE
-/apps/api/src/modules/print-templates/ @YOUR-GITHUB-HANDLE
-/apps/api/src/modules/access/         @YOUR-GITHUB-HANDLE
-/apps/api/src/database/               @YOUR-GITHUB-HANDLE
-/.github/                             @YOUR-GITHUB-HANDLE
-/CLAUDE.md                            @YOUR-GITHUB-HANDLE
-/.cursor/                             @YOUR-GITHUB-HANDLE
+# Replace @RAKSHITH-0804 with the real GitHub handle (one place per line below).
+/apps/api/prisma/schema.prisma        @RAKSHITH-0804
+/apps/api/prisma/migrations/          @RAKSHITH-0804
+/apps/api/src/modules/opd-visits/     @RAKSHITH-0804
+/apps/api/src/modules/print-templates/ @RAKSHITH-0804
+/apps/api/src/modules/access/         @RAKSHITH-0804
+/apps/api/src/database/               @RAKSHITH-0804
+/.github/                             @RAKSHITH-0804
+/CLAUDE.md                            @RAKSHITH-0804
+/.cursor/                             @RAKSHITH-0804
