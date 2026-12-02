@@ -34,7 +34,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
   const stamp = Date.now();
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(`E2E Screens ${stamp}`);
-  await page.getByRole('button', { name: 'Age (not sure of the date of birth)' }).click();
+  await page.getByRole('button', { name: 'Age', exact: true }).click();
   await page.getByLabel('Age in years').fill('44');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();

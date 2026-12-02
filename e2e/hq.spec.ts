@@ -176,6 +176,24 @@ test('Branches: edit the name, switch off, last active branch is refused', async
   );
 });
 
+test("Access code: an edit cannot take another hospital's code, whatever the letter case", async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await goHospital(page, hq.tabBranches);
+  const row = page.getByRole('row', { name: new RegExp(second.code) });
+  await row.getByRole('button', { name: con.branchEdit }).click();
+  // the code of a branch of the demo hospital, typed in capitals
+  await row.getByRole('textbox').nth(1).fill('DEMO-NORTH-MAIN');
+  await row.getByRole('button', { name: con.branchSave }).click();
+  await expect(page.locator('p[role="alert"]').first()).toContainText(/already used/i, {
+    timeout: 20_000,
+  });
+  await row.getByRole('button', { name: con.branchCancel }).click();
+  // the code of this branch is unchanged
+  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(goodAccess);
+});
+
 const newPassword = `Zq${suffix}#Test9k`;
 
 async function holdOpdSwitch(page: Page, on: boolean): Promise<void> {
