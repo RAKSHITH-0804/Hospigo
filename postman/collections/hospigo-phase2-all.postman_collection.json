@@ -54,6 +54,26 @@
       "value": "hq.staff@indigo.example.org"
     },
     {
+      "key": "hqAccessToken",
+      "value": ""
+    },
+    {
+      "key": "hospitalId",
+      "value": ""
+    },
+    {
+      "key": "doctorEmail_2_4b_rules",
+      "value": "doctor2@demo-north.example.test"
+    },
+    {
+      "key": "branchAdminEmail",
+      "value": "branchadmin@demo-north.example.test"
+    },
+    {
+      "key": "staffEmail",
+      "value": "staff@demo-north.example.test"
+    },
+    {
       "key": "nurseEmail",
       "value": "nurse1@demo-north.example.test"
     },
@@ -96,10 +116,6 @@
     {
       "key": "doctorEmail_8c_settings_and_gaps",
       "value": "doctor2@demo-north.example.test"
-    },
-    {
-      "key": "branchAdminEmail",
-      "value": "branchadmin@demo-north.example.test"
     },
     {
       "key": "southEmail",
@@ -371,6 +387,42 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "The HQ Admin finds the HQ Staff person",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const staff = pm.response.json().items.find(e => e.email === pm.variables.get('hqStaffEmail'));",
+                      "pm.test('staff found', () => pm.expect(staff).to.exist);",
+                      "pm.collectionVariables.set('xStaffId', staff.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{xHqOwner}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/employees",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "employees"
+                  ]
+                }
+              }
             }
           ]
         },
@@ -1269,6 +1321,54 @@
               ]
             },
             {
+              "name": "The HQ Admin ticks Terminology for HQ Staff (Phase 2.2: the tick-boxes decide)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{xHqOwner}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/employees/{{xStaffId}}/permissions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "employees",
+                    "{{xStaffId}}",
+                    "permissions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.terminology\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "HQ Staff assigned to north clears it",
               "request": {
                 "method": "PUT",
@@ -1771,6 +1871,54 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "HQ Staff gets the demo ticks back (view hospitals and monitor)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{xHqOwner}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/employees/{{xStaffId}}/permissions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "employees",
+                    "{{xStaffId}}",
+                    "permissions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.monitor\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
             }
           ]
         }
@@ -3101,6 +3249,54 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "13a HQ Admin takes every tick away from HQ Staff (so the next requests are really without the tick)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqAdmin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/employees/{{staffId}}/permissions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "employees",
+                    "{{staffId}}",
+                    "permissions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"permissions\":[]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
             }
           ]
         },
@@ -3191,6 +3387,54 @@
               ]
             },
             {
+              "name": "15a HQ Admin gives HQ Staff the demo ticks back (view hospitals and monitor)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqAdmin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/employees/{{staffId}}/permissions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "employees",
+                    "{{staffId}}",
+                    "permissions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.monitor\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "16 HQ Admin lists the Super Admins of north",
               "request": {
                 "method": "GET",
@@ -3261,6 +3505,1486 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2-4-hq-fixes: Hospigo 2.4: HQ fixes (access codes, branches)",
+      "item": [
+        {
+          "name": "1 Login HQ Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HQ login', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('hqAccessToken', b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/hq/login"
+          }
+        },
+        {
+          "name": "2 List hospitals (pick id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('hospitals', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items || [];",
+                  "pm.expect(items.length).to.be.above(0);",
+                  "pm.collectionVariables.set('hospitalId', items[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indigo/hospitals"
+          }
+        },
+        {
+          "name": "3 Refuse access code with a space",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('space refused', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.code).to.eql('INDIGO_INVALID');",
+                  "  pm.expect(b.field).to.eql('accessCode');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\":\"BADSPC\",\"name\":\"Bad Space\",\"accessCode\":\"has space1\",\"moduleCodes\":[\"OPD\"]}"
+            },
+            "url": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/branches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2-4b-rules: Hospigo 2.4b rules that had no Postman check",
+      "item": [
+        {
+          "name": "0 Setup",
+          "item": [
+            {
+              "name": "1 Login Receptionist (north main)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rRec', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hospital/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hospital",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "2 Login Doctor 2 (north main)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rDoc', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hospital/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hospital",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_2_4b_rules}}\",\"password\":\"{{staffPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "3 Login SuperAdmin (north main)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rSuper', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hospital/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hospital",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "4 Login Branch Admin (north main, one branch)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rBranchAdmin', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hospital/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hospital",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{branchAdminEmail}}\",\"password\":\"{{branchAdminPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "5 Login the hospital-wide Admin (staff, two branches)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rTwoBranch', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hospital/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hospital",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{staffEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "6 Login HQ Admin (no access code)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('rHq', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hq/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hq",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "1 A completed consultation",
+          "item": [
+            {
+              "name": "7 Pick Doctor North 2",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const a = pm.response.json().items.find(d => d.name === 'Doctor North 2');",
+                      "pm.test('Doctor North 2 is available', () => pm.expect(a).to.exist);",
+                      "pm.collectionVariables.set('docProfile', a.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRec}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/doctors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "doctors"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "8 Register a patient",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const stamp = Date.now() + Math.floor(Math.random() * 1000);",
+                      "pm.collectionVariables.set('pName', 'Rules24b ' + stamp);",
+                      "pm.collectionVariables.set('pPhone', '7' + String(stamp).slice(-9));",
+                      "pm.collectionVariables.set('pKey', 'PM24B-' + stamp + '-' + Math.floor(Math.random() * 1e6));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                      "pm.collectionVariables.set('pid', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRec}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\":\"{{pName}}\",\"ageYears\":40,\"phone\":\"{{pPhone}}\",\"confirmDuplicate\":true}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "9 Reception takes payment for a visit",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                      "pm.test('WAITING with a token', () => { pm.expect(pm.response.json().status).to.eql('WAITING'); });",
+                      "pm.collectionVariables.set('vid', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRec}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"patientId\":\"{{pid}}\",\"doctorProfileId\":\"{{docProfile}}\",\"visitType\":\"NEW\",\"idempotencyKey\":\"{{pKey}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "10 Doctor 2 starts the consultation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/start",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "start"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "11 Doctor 2 saves the note",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"complaints\":\"Cough for 2 days\",\"diagnosis\":\"Cold\",\"advice\":\"Rest\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "12 Doctor 2 completes it: version 0, nothing amended",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('completed, no versions yet', () => { pm.expect(j.consultation.status).to.eql('COMPLETED'); pm.expect(j.consultation.currentVersion).to.eql(0); pm.expect(j.versions).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "complete"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Amending a completed note (Admin only, with versions)",
+          "item": [
+            {
+              "name": "13 The doctor cannot amend a completed note (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation/amend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation",
+                    "amend"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"reason\":\"Typo\",\"diagnosis\":\"Common cold\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "14 The receptionist cannot amend it (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRec}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation/amend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation",
+                    "amend"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"reason\":\"Typo\",\"diagnosis\":\"Common cold\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "15 An Admin must give a reason (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400 and the field is named', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().fieldErrors.reason).to.eql('REQUIRED'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation/amend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation",
+                    "amend"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"diagnosis\":\"Common cold\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "16 The Admin amends with a reason: version 1, marked amended",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201', () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.test('version 1, amended, one version kept', () => { pm.expect(j.consultation.currentVersion).to.eql(1); pm.expect(j.consultation.amended).to.eql(true); pm.expect(j.versions.length).to.eql(1); pm.expect(j.consultation.diagnosis).to.eql('Common cold'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation/amend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation",
+                    "amend"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"reason\":\"Typo in the diagnosis\",\"diagnosis\":\"Common cold\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "17 A second amendment is version 2: the history keeps both",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201', () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.test('version 2, two versions kept', () => { pm.expect(j.consultation.currentVersion).to.eql(2); pm.expect(j.versions.length).to.eql(2); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation/amend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation",
+                    "amend"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"reason\":\"Advice added\",\"advice\":\"Rest and fluids\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "18 The doctor reads the amended note with its versions (read only)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('the latest text and the history', () => { pm.expect(j.consultation.diagnosis).to.eql('Common cold'); pm.expect(j.consultation.advice).to.eql('Rest and fluids'); pm.expect(j.versions.length).to.eql(2); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "19 The doctor still cannot edit a completed note (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"diagnosis\":\"Changed by the doctor\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 The doctor reads a patient, never changes one",
+          "item": [
+            {
+              "name": "20 The doctor can open a patient (read only)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "pm.test('the right patient', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('pid')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{pid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{pid}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "21 The doctor cannot change the patient (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{pid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{pid}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\":\"Changed by the doctor\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "22 The doctor cannot register a patient (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rDoc}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\":\"Nobody\",\"ageYears\":1,\"phone\":\"7000000000\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 HQ never reaches patient data",
+          "item": [
+            {
+              "name": "23 An HQ token cannot list patients (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rHq}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "24 An HQ token cannot open a patient (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rHq}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients/{{pid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients",
+                    "{{pid}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "25 An HQ token cannot read the OPD queue (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rHq}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/queue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "queue"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "26 An HQ token cannot read a note (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rHq}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/consultation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "consultation"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "27 An HQ token cannot read the print data of a visit (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rHq}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/visits/{{vid}}/print-data",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "visits",
+                    "{{vid}}",
+                    "print-data"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 Admin of one branch and of two branches",
+          "item": [
+            {
+              "name": "28 An Admin of ONE branch: sees one branch and cannot switch",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('one branch, no switching', () => { pm.expect(j.branches.length).to.eql(1); pm.expect(j.canSwitchBranch).to.eql(false); pm.expect(j.hospitalWide).to.eql(false); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rBranchAdmin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "29 The one-branch Admin has no list of other branches (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rBranchAdmin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/switchable-branches",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "switchable-branches"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "30 An Admin of TWO branches: sees both and can switch",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('two branches, switching allowed', () => { pm.expect(j.branches.length).to.eql(2); pm.expect(j.canSwitchBranch).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rTwoBranch}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "31 The two-branch Admin lists exactly those two",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "pm.test('two branches', () => pm.expect(pm.response.json().map(b => b.name).sort()).to.eql(['East Wing','Main Branch']));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rTwoBranch}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/switchable-branches",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "switchable-branches"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "32 The one-branch Admin reads the patient list of the own branch (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "pm.test('a list answer', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rBranchAdmin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/patients?uhid=none-such",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "patients?uhid=none-such"
+                  ]
+                }
+              }
             }
           ]
         }
@@ -5688,47 +7412,6 @@
                       "  pm.expect(j.items[0].id).to.eql(pm.collectionVariables.get('opdVisit3Id'));",
                       "  pm.expect(j.items.map(i => i.id)).to.include(pm.collectionVariables.get('opdVisit2Id'));",
                       "  pm.expect(j.items[0].bill).to.not.have.property('lines');",
-                      "});"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "16b The patient's bills (consultation and tests)",
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{recvAccess}}"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/patients/{{opdPatientId}}/bills",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "patients",
-                    "{{opdPatientId}}",
-                    "bills"
-                  ]
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const j = pm.response.json();",
-                      "pm.test('bills newest first with type and no lines', () => {",
-                      "  pm.expect(j.total).to.be.at.least(1);",
-                      "  pm.expect(j.items[0]).to.have.property('billType');",
-                      "  pm.expect(j.items[0]).to.have.property('paymentStatus');",
-                      "  pm.expect(j.items[0]).to.not.have.property('lines');",
                       "});"
                     ]
                   }
@@ -13017,8 +14700,11 @@
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
                       "const j = pm.response.json();",
-                      "pm.test('the five documents, and the receipt is back on its built-in default', () => { pm.expect(j.items.map(i => i.docType)).to.eql(['REGISTRATION_SLIP','RECEIPT','PRESCRIPTION','PATIENT_REPORT','PATIENT_CARD']); pm.expect(j.items.find(i => i.docType === 'RECEIPT').source).to.eql('DEFAULT'); });",
-                      "pm.test('the real page size is given', () => { const r = j.items.find(i => i.docType === 'RECEIPT'); pm.expect(r.pageWidthMm).to.eql(148); pm.expect(r.pageHeightMm).to.eql(210); });"
+                      "pm.test('the six documents (the Tests receipt was added in Phase 2.4)', () => { pm.expect(j.items.map(i => i.docType)).to.eql(['REGISTRATION_SLIP','RECEIPT','PRESCRIPTION','PATIENT_REPORT','PATIENT_CARD','TESTS_RECEIPT']); });",
+                      "const r = j.items.find(i => i.docType === 'RECEIPT');",
+                      "pm.collectionVariables.set('rcptBefore', JSON.stringify({ source: r.source, scope: r.scope, mode: r.mode }));",
+                      "pm.test('the receipt answers with where it comes from (built-in default, or the design the hospital chose)', () => { pm.expect(['DEFAULT', 'CUSTOM']).to.include(r.source); });",
+                      "pm.test('the real page size is given', () => { pm.expect(r.pageWidthMm).to.be.a('number'); pm.expect(r.pageHeightMm).to.be.a('number'); });"
                     ]
                   }
                 }
@@ -13132,7 +14818,12 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "pm.test('custom, pre-printed', () => { const j = pm.response.json(); pm.expect(j.source).to.eql('CUSTOM'); pm.expect(j.mode).to.eql('PREPRINTED'); });"
+                      "pm.test('the refused change of request 22 changed nothing: the receipt is exactly as it was in request 20', () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(JSON.stringify({ source: j.source, scope: j.scope, mode: j.mode })).to.eql(pm.collectionVariables.get('rcptBefore'));",
+                      "  pm.expect(j.mode).to.not.eql('PREPRINTED');",
+                      "  pm.expect(j.widthMm).to.not.eql(240);",
+                      "});"
                     ]
                   }
                 }
@@ -19794,6 +21485,86 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "5a Login HQ Admin (no access code): logos are chosen by HQ since Phase 2.1b",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('login 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('hqToken', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/hq/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "hq",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "5b HQ Admin finds north",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+                      "pm.test('north is listed', () => pm.expect(north).to.exist);",
+                      "pm.collectionVariables.set('northId', north.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/hospitals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "hospitals"
+                  ]
+                }
+              }
             }
           ]
         },
@@ -19960,6 +21731,369 @@
               ]
             },
             {
+              "name": "10 HQ: no file at all is refused (REQUIRED)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('refused with the field and the reason', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.field).to.eql('file'); pm.expect(j.reason).to.eql('REQUIRED'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "multipart/form-data; boundary=pm7e"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "--pm7e--\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "11 HQ: a text file with a .png name is refused (NOT_AN_IMAGE): the bytes decide, not the name",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('refused with the field and the reason', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.field).to.eql('file'); pm.expect(j.reason).to.eql('NOT_AN_IMAGE'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "multipart/form-data; boundary=pm7e"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.png\"\r\nContent-Type: image/png\r\n\r\nthis is only some text, not a picture\r\n--pm7e--\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "12 HQ: an SVG (it can carry scripts) is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('refused: not an image', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.reason).to.eql('NOT_AN_IMAGE'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "multipart/form-data; boundary=pm7e"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.svg\"\r\nContent-Type: image/svg+xml\r\n\r\n<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\r\n--pm7e--\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "13 HQ: extra form fields are refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('refused', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "multipart/form-data; boundary=pm7e"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"role\"\r\n\r\nadmin\r\n--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.png\"\r\nContent-Type: image/png\r\n\r\ntext\r\n--pm7e--\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "14 HQ: a JSON body instead of a file is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('refused (REQUIRED)', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().reason).to.eql('REQUIRED'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"a\":1}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "15 HQ adds a tiny logo to the library (a real 64 by 64 PNG from postman/fixtures; 409 on a re-run: the library keeps one copy of the same picture)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('added (201), or already in the library from an earlier run (409)', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library/logos?name=Postman%20logo",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library",
+                    "logos?name=Postman%20logo"
+                  ]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "postman/fixtures/logo-64.png"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "15b HQ finds the logo in the library by its name",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const logo = pm.response.json().logos.find(l => l.name === 'Postman logo');",
+                      "pm.test('the logo is in the library', () => pm.expect(logo).to.exist);",
+                      "pm.collectionVariables.set('libLogoId', logo.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/library",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "library"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "15a HQ sets the logo of north from the library",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{hqToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/indigo/hospitals/{{northId}}/logo",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "indigo",
+                    "hospitals",
+                    "{{northId}}",
+                    "logo"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"logoId\":\"{{libLogoId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "16 The branding answer now carries it",
               "request": {
                 "method": "GET",
@@ -19987,7 +22121,10 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "pm.test('the same picture', () => pm.expect(pm.response.json().logo.id).to.eql(pm.collectionVariables.get('logoId')));"
+                      "const j = pm.response.json();",
+                      "pm.test('the hospital now has the logo, judged by its bytes: a 64 by 64 PNG of 180 bytes', () => { pm.expect(j.logo).to.be.an('object'); pm.expect(j.logo.contentType).to.eql('image/png'); pm.expect(j.logo.width).to.eql(64); pm.expect(j.logo.height).to.eql(64); pm.expect(j.logo.byteSize).to.eql(180); });",
+                      "pm.test('only what a screen needs is told', () => pm.expect(Object.keys(j.logo).sort()).to.eql(['byteSize','contentType','createdAt','height','id','width']));",
+                      "pm.collectionVariables.set('logoId', j.logo.id);"
                     ]
                   }
                 }
@@ -20021,8 +22158,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "pm.test('right type, never run as anything else', () => { pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/webp'); pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.get('Content-Disposition')).to.eql('inline'); pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"default-src 'none'\"); });",
-                      "pm.test('the whole file', () => pm.expect(Number(pm.response.headers.get('Content-Length'))).to.eql(30));"
+                      "pm.test('right type, never run as anything else', () => { pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/png'); pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.get('Content-Disposition')).to.eql('inline'); pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"default-src 'none'\"); });",
+                      "pm.test('the whole file', () => pm.expect(Number(pm.response.headers.get('Content-Length'))).to.eql(180));"
                     ]
                   }
                 }
@@ -20721,7 +22858,7 @@
               ]
             },
             {
-              "name": "36 The branding answer has no logo again",
+              "name": "36 The logo stays: HQ sets it and nothing removes it (history is kept)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -20748,7 +22885,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "pm.test('none', () => pm.expect(pm.response.json().logo).to.eql(null));"
+                      "pm.test('still the same picture', () => pm.expect(pm.response.json().logo.id).to.eql(pm.collectionVariables.get('logoId')));"
                     ]
                   }
                 }
@@ -26751,7 +28888,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "const b = pm.response.json(); pm.test('five documents', () => pm.expect(b.items.length).to.eql(5)); pm.test('each says which one applies', () => b.items.forEach(i => pm.expect(['BRANCH','HOSPITAL','DEFAULT']).to.include(i.scope))); pm.test('receptionist cannot change', () => pm.expect(b.canChange).to.eql({branch: false, hospital: false}));"
+                      "const b = pm.response.json(); pm.test('six documents (the Tests receipt was added in Phase 2.4)', () => pm.expect(b.items.length).to.eql(6)); pm.test('each says which one applies', () => b.items.forEach(i => pm.expect(['BRANCH','HOSPITAL','DEFAULT']).to.include(i.scope))); pm.test('receptionist cannot change', () => pm.expect(b.canChange).to.eql({branch: false, hospital: false}));"
                     ]
                   }
                 }

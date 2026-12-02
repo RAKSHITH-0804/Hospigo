@@ -24,6 +24,10 @@
     {
       "key": "southSuperEmail",
       "value": "superadmin@demo-south.example.test"
+    },
+    {
+      "key": "hqAdminEmail",
+      "value": "hq.admin@indigo.example.org"
     }
   ],
   "item": [
@@ -214,6 +218,86 @@
               }
             }
           ]
+        },
+        {
+          "name": "5a Login HQ Admin (no access code): logos are chosen by HQ since Phase 2.1b",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('hqToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hq/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hq",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5b HQ Admin finds north",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+                  "pm.test('north is listed', () => pm.expect(north).to.exist);",
+                  "pm.collectionVariables.set('northId', north.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals"
+              ]
+            }
+          }
         }
       ]
     },
@@ -380,6 +464,369 @@
           ]
         },
         {
+          "name": "10 HQ: no file at all is refused (REQUIRED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused with the field and the reason', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.field).to.eql('file'); pm.expect(j.reason).to.eql('REQUIRED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=pm7e"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "--pm7e--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 HQ: a text file with a .png name is refused (NOT_AN_IMAGE): the bytes decide, not the name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused with the field and the reason', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.field).to.eql('file'); pm.expect(j.reason).to.eql('NOT_AN_IMAGE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=pm7e"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.png\"\r\nContent-Type: image/png\r\n\r\nthis is only some text, not a picture\r\n--pm7e--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 HQ: an SVG (it can carry scripts) is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused: not an image', () => { const j = pm.response.json(); pm.response.to.have.status(400); pm.expect(j.reason).to.eql('NOT_AN_IMAGE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=pm7e"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.svg\"\r\nContent-Type: image/svg+xml\r\n\r\n<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\r\n--pm7e--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 HQ: extra form fields are refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=pm7e"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "--pm7e\r\nContent-Disposition: form-data; name=\"role\"\r\n\r\nadmin\r\n--pm7e\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.png\"\r\nContent-Type: image/png\r\n\r\ntext\r\n--pm7e--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 HQ: a JSON body instead of a file is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused (REQUIRED)', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().reason).to.eql('REQUIRED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"a\":1}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 HQ adds a tiny logo to the library (a real 64 by 64 PNG from postman/fixtures; 409 on a re-run: the library keeps one copy of the same picture)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('added (201), or already in the library from an earlier run (409)', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library/logos?name=Postman%20logo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library",
+                "logos?name=Postman%20logo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/logo-64.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "15b HQ finds the logo in the library by its name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const logo = pm.response.json().logos.find(l => l.name === 'Postman logo');",
+                  "pm.test('the logo is in the library', () => pm.expect(logo).to.exist);",
+                  "pm.collectionVariables.set('libLogoId', logo.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/library",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "library"
+              ]
+            }
+          }
+        },
+        {
+          "name": "15a HQ sets the logo of north from the library",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{northId}}/logo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{northId}}",
+                "logo"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"logoId\":\"{{libLogoId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "16 The branding answer now carries it",
           "request": {
             "method": "GET",
@@ -407,7 +854,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "pm.test('the same picture', () => pm.expect(pm.response.json().logo.id).to.eql(pm.collectionVariables.get('logoId')));"
+                  "const j = pm.response.json();",
+                  "pm.test('the hospital now has the logo, judged by its bytes: a 64 by 64 PNG of 180 bytes', () => { pm.expect(j.logo).to.be.an('object'); pm.expect(j.logo.contentType).to.eql('image/png'); pm.expect(j.logo.width).to.eql(64); pm.expect(j.logo.height).to.eql(64); pm.expect(j.logo.byteSize).to.eql(180); });",
+                  "pm.test('only what a screen needs is told', () => pm.expect(Object.keys(j.logo).sort()).to.eql(['byteSize','contentType','createdAt','height','id','width']));",
+                  "pm.collectionVariables.set('logoId', j.logo.id);"
                 ]
               }
             }
@@ -441,8 +891,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "pm.test('right type, never run as anything else', () => { pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/webp'); pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.get('Content-Disposition')).to.eql('inline'); pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"default-src 'none'\"); });",
-                  "pm.test('the whole file', () => pm.expect(Number(pm.response.headers.get('Content-Length'))).to.eql(30));"
+                  "pm.test('right type, never run as anything else', () => { pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/png'); pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.get('Content-Disposition')).to.eql('inline'); pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"default-src 'none'\"); });",
+                  "pm.test('the whole file', () => pm.expect(Number(pm.response.headers.get('Content-Length'))).to.eql(180));"
                 ]
               }
             }
@@ -1141,7 +1591,7 @@
           ]
         },
         {
-          "name": "36 The branding answer has no logo again",
+          "name": "36 The logo stays: HQ sets it and nothing removes it (history is kept)",
           "request": {
             "method": "GET",
             "header": [
@@ -1168,7 +1618,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "pm.test('none', () => pm.expect(pm.response.json().logo).to.eql(null));"
+                  "pm.test('still the same picture', () => pm.expect(pm.response.json().logo.id).to.eql(pm.collectionVariables.get('logoId')));"
                 ]
               }
             }
