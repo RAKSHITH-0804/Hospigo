@@ -443,3 +443,63 @@ button.kit-stat:hover {
 .skeleton {
   background: var(--border);
 }
+
+/* -------------------------------------------------------------- Shell (b) */
+.shell-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  outline: none;
+}
+.shell-workspace:focus-visible {
+  outline: 0.125rem solid var(--sidebar-ring);
+  outline-offset: 0.125rem;
+}
+.shell-workspace .shell-brand-hospital {
+  color: var(--sidebar-accent-foreground);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+.shell-workspace-hint {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sidebar-muted);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-topbar-crumbs {
+  display: none;
+  min-width: 0;
+}
+@media (width >= 43.75rem) {
+  .shell-topbar-crumbs {
+    display: block;
+  }
+}
+.shell-topbar-left {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.shell-nav-link[aria-current='page'] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  box-shadow: inset 0.1875rem 0 0 var(--sidebar-ring);
+}
+
+/* A table that turns into cards on a phone: one line between cards, not a broken line on every cell. */
+@media (width < 40rem) {
+  .data-table-stack tbody td,
+  .ui-table.data-table-stack tbody td {
+    border-top: 0;
+  }
+  .data-table-stack tbody tr + tr {
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+}

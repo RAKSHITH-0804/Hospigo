@@ -6,11 +6,11 @@ import type { ShellNavItem } from '@/config/modules';
 
 const indigoNav: ShellNavItem[] = [
   { href: '/admin', label: staffCopy.admin.console.navHospitals, icon: 'hospitals' },
-  { href: '/admin/onboard', label: staffCopy.admin.console.navOnboard, icon: 'modules' },
-  { href: '/admin/library', label: staffCopy.library.navLibrary, icon: 'modules' },
-  { href: '/admin/terminology', label: staffCopy.terms.navTerms, icon: 'modules' },
+  { href: '/admin/onboard', label: staffCopy.admin.console.navOnboard, icon: 'onboard' },
+  { href: '/admin/library', label: staffCopy.library.navLibrary, icon: 'library' },
+  { href: '/admin/terminology', label: staffCopy.terms.navTerms, icon: 'terminology' },
   { href: '/admin/employees', label: staffCopy.admin.console.navEmployees, icon: 'staff' },
-  { href: '/admin/activity', label: staffCopy.admin.hq.navActivity, icon: 'staff' },
+  { href: '/admin/activity', label: staffCopy.admin.hq.navActivity, icon: 'activity' },
 ];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -26,12 +26,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     <div className="viewport-fill">
       <AppShell
         brandLabel={staffCopy.brand}
-        title={staffCopy.hqTitle}
+        title={staffCopy.shell.hqWorkspaceName}
+        workspaceHint={staffCopy.shell.hqWorkspaceHint}
         groups={[{ label: '', items: nav }]}
         userDisplayName={session.displayName}
         userEmail={session.email}
         roleCodes={roleCodes}
-        hospitalName={staffCopy.hqTitle}
+        hospitalName={staffCopy.shell.hqWorkspaceName}
       >
         {children}
       </AppShell>

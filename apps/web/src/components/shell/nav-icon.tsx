@@ -1,14 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Activity,
   BedDouble,
   Building2,
   CalendarDays,
   ClipboardList,
   FlaskConical,
+  Languages,
+  LibraryBig,
   LayoutDashboard,
   Package,
   Pill,
+  Rocket,
   Settings,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -26,6 +31,11 @@ const ICONS: Record<string, LucideIcon> = {
   modules: Package,
   imports: Package,
   staff: Users,
+  administration: UserCog,
+  onboard: Rocket,
+  library: LibraryBig,
+  terminology: Languages,
+  activity: Activity,
   health: LayoutDashboard,
 };
 

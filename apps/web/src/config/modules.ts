@@ -1,6 +1,8 @@
+import { staffCopy } from '@/config/staff-copy';
+
 /**
  * Maps API module codes to hospital-shell nav entries.
- * Labels/routes live here — never hardcode hospital-specific module lists in components.
+ * Routes live here, the words in staff-copy.ts — never hardcode hospital-specific module lists in components.
  */
 
 export type ModuleNavConfig = {
@@ -12,12 +14,12 @@ export type ModuleNavConfig = {
 
 /** Catalog of known clinical modules. Dashboard is always added separately. */
 export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
-  OPD: { label: 'OPD queue', href: '/app/opd', icon: 'opd' },
-  IPD: { label: 'IPD wards', href: '/app/ipd', icon: 'ipd' },
-  PHARMACY: { label: 'Pharmacy', href: '/app/pharmacy', icon: 'pharmacy' },
-  LAB: { label: 'Lab and radiology', href: '/app/lab', icon: 'lab' },
-  RADIOLOGY: { label: 'Lab and radiology', href: '/app/lab', icon: 'lab' },
-  ONLINE_BOOKING: { label: 'Online booking', href: '/app/billing', icon: 'booking' },
+  OPD: { label: staffCopy.nav.opdQueue, href: '/app/opd', icon: 'opd' },
+  IPD: { label: staffCopy.nav.ipdWards, href: '/app/ipd', icon: 'ipd' },
+  PHARMACY: { label: staffCopy.nav.pharmacy, href: '/app/pharmacy', icon: 'pharmacy' },
+  LAB: { label: staffCopy.nav.labRadiology, href: '/app/lab', icon: 'lab' },
+  RADIOLOGY: { label: staffCopy.nav.labRadiology, href: '/app/lab', icon: 'lab' },
+  ONLINE_BOOKING: { label: staffCopy.nav.onlineBooking, href: '/app/billing', icon: 'booking' },
 };
 
 export type EnabledModuleRef = { code: string; name: string };
@@ -29,7 +31,9 @@ export type ShellNavItem = { href: string; label: string; icon?: string };
  * Unknown codes are skipped (no hardcoding of a full hospital menu).
  */
 export function shellNavFromEnabledModules(modules: EnabledModuleRef[]): ShellNavItem[] {
-  const items: ShellNavItem[] = [{ href: '/app', label: 'Dashboard', icon: 'dashboard' }];
+  const items: ShellNavItem[] = [
+    { href: '/app', label: staffCopy.nav.dashboard, icon: 'dashboard' },
+  ];
   const seenHrefs = new Set<string>(['/app']);
   for (const mod of modules) {
     const cfg = MODULE_NAV_BY_CODE[mod.code];
