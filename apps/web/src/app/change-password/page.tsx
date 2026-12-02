@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
+import { AuthField } from '@/components/auth/auth-field';
+import { AuthLayout } from '@/components/auth/auth-layout';
 import { Button } from '@/components/ui/button';
-import { PasswordInput } from '@/components/ui/password-input';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -91,72 +92,56 @@ export default function ChangePasswordPage() {
               : null;
 
   return (
-    <div className="viewport-fill bg-background">
-      <div className="mx-auto flex min-h-[100dvh] max-w-[var(--size-form-card-max)] flex-col justify-center p-[var(--space-page-x)]">
-        <h1 className="type-heading font-medium">{copy.changeTitle}</h1>
-        <p className="type-label mt-[var(--space-2)] text-muted-foreground">{copy.chooseNew}</p>
-        {alertText ? (
-          <p role="alert" className="type-label mt-[var(--space-3)] text-destructive">
-            {alertText}
-          </p>
-        ) : null}
-        <form
-          ref={formRef}
-          className="login-form mt-[var(--space-4)]"
-          onSubmit={onSubmit}
-          noValidate
-        >
-          <label className="field-label">
-            {copy.currentPassword}
-            <PasswordInput
-              name="currentPassword"
-
-              autoComplete="current-password"
-              className="field-input"
-              required
+    <AuthLayout>
+      <h2 className="type-heading font-medium">{copy.changeTitle}</h2>
+      <p className="type-label mt-[var(--space-2)] text-muted-foreground">{copy.chooseNew}</p>
+      {alertText ? (
+        <p role="alert" className="type-label mt-[var(--space-3)] text-destructive">
+          {alertText}
+        </p>
+      ) : null}
+      <form ref={formRef} className="login-form mt-[var(--space-4)]" onSubmit={onSubmit} noValidate>
+        <AuthField
+          label={copy.currentPassword}
+          name="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          required
+          disabled={pending}
+        />
+        <AuthField
+          label={copy.newPassword}
+          name="newPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          disabled={pending}
+        />
+        <AuthField
+          label={copy.confirmNewPassword}
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          disabled={pending}
+        />
+        <div className="flex flex-wrap gap-[var(--space-2)]">
+          <Button type="submit" className="touch-target" disabled={pending}>
+            {pending ? copy.saving : copy.updatePassword}
+          </Button>
+          {error === 'unavailable' ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
               disabled={pending}
-            />
-          </label>
-          <label className="field-label">
-            {copy.newPassword}
-            <PasswordInput
-              name="newPassword"
-
-              autoComplete="new-password"
-              className="field-input"
-              required
-              disabled={pending}
-            />
-          </label>
-          <label className="field-label">
-            {copy.confirmNewPassword}
-            <PasswordInput
-              name="confirmPassword"
-
-              autoComplete="new-password"
-              className="field-input"
-              required
-              disabled={pending}
-            />
-          </label>
-          <div className="flex flex-wrap gap-[var(--space-2)]">
-            <Button type="submit" className="touch-target" disabled={pending}>
-              {pending ? copy.saving : copy.updatePassword}
+              onClick={onRetry}
+            >
+              {copy.retry}
             </Button>
-            {error === 'unavailable' ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="touch-target"
-                disabled={pending}
-                onClick={onRetry}
-              >
-                {copy.retry}
-              </Button>
-            ) : null}
-          </div>
-        </form>
-      </div>
-    </div>
+          ) : null}
+        </div>
+      </form>
+    </AuthLayout>
   );
 }

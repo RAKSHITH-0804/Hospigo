@@ -659,3 +659,47 @@ ul.kit-facts > li {
 .shell-main .page-header-back {
   display: none;
 }
+
+/* ------------------------------------------------------- Sign-in and password pages */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.field-label-text {
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+.auth-brand-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.auth-pulse {
+  width: min(100%, 30rem);
+  margin-bottom: var(--sp-5);
+  fill: none;
+  stroke: var(--sidebar-ring);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.auth-pulse circle {
+  stroke: var(--sidebar-border);
+  stroke-width: 1.5;
+}
+
+.auth-brand-word {
+  color: var(--login-brand-foreground);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+}
+.auth-brand-footer {
+  display: none;
+}
+@media (width >= 43.75rem) {
+  .auth-brand-footer {
+    display: block;
+  }
+}
