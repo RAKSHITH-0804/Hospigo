@@ -37,6 +37,7 @@ export type SettingsSection = {
     | 'branding'
     | 'prices'
     | 'uploadLists'
+    | 'tests'
     | 'paymentModes'
     | 'vitalsFields'
     | 'billNumbers';
@@ -135,6 +136,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: 'opd',
     copyKey: 'vitalsFields',
     route: `${SETTINGS_BASE_ROUTE}/vitals-fields`,
+    permission: 'opd.masters.write',
+  },
+  {
+    id: 'tests',
+    group: 'opd',
+    copyKey: 'tests',
+    route: `${SETTINGS_BASE_ROUTE}/tests`,
     permission: 'opd.masters.write',
   },
   {

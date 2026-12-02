@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-03 — Phase 3 groundwork, run 2, part 2 — charge item category for Radiology (branch `feature/charge-item-category`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** migration `20261203090000_charge_item_category` (enum `charge_item_category`, `charge_items.category` default LAB, `charge_items.modality`, two CHECK constraints, index); API `GET|PUT /settings/tests`, `GET /settings/tests/radiology-suggestions`, `POST /settings/tests/radiology-suggestions/confirm` (`masters-admin/tests-admin.service.ts`); Excel TESTS columns Category and Modality (optional); web Settings, OPD, Tests page (category filter, search, Edit, likely scans with confirm) and its help block; Postman folder `3 Test category and modality` in collection 8b-masters-setup (the combined Phase 2 file was rebuilt); `e2e/opd-test-category.spec.ts`.
+- **Changed:** the TESTS sample file has two more columns; test expectation in `imports.endpoints.spec.ts` for the new header.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one migration, two new columns on `charge_items` (forced RLS and its policy unchanged; table-level grants already cover the columns; privilege and RLS tests added).
+- **New .env keys (names only):** none.
+- **Tests:** see the PR description for before and after counts.
+- **Decisions:** a test with category RADIOLOGY must have a modality (database and API); LAB has none; an old Excel file never changes the category of an existing test; there was no test create, list or export screen before, so only list, edit, import and the suggestion list were added; no category snapshot on investigation orders (it would need another column and migration).
+- **Follow-ups and open items:** a Radiology study, report and file tables, print types, tax and billing changes are later steps (run 2 plan). Test master "create" and "export" do not exist yet.
+
 ## 2026-12-02 — Phase 3 groundwork, run 1 — tooling (branch `feature/phase3-groundwork-tooling`)
 
 - **Commit hash(es):** unverified (not committed yet)

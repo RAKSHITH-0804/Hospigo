@@ -462,3 +462,12 @@ Row level security is enabled and forced on `staff_code_settings` (policy `staff
 | `doctor_leave_requests`                | Hospital, doctor, first and last day, status (PENDING, APPROVED, REJECTED, CANCELLED), requester, decider, leave id. Forced RLS; SELECT, INSERT, UPDATE for the app login; no delete or truncate; closed once, never edited; composite foreign keys.                             |
 | `print_values`                         | Hospital, optional branch, code, label, text, active. Forced RLS; SELECT and INSERT, UPDATE only on label, text, active and the stamps; no delete or truncate; identity guard; plain-text checks (no control or direction characters, no `<` `>`); one value per scope and code. |
 | `print_templates` (no change)          | Its nullable `branch_id` and the unique key per scope and document are now used by the per-branch lookup.                                                                                                                                                                        |
+
+## Phase 3 addition (migration `20261203090000_charge_item_category`)
+
+| Column                | Type                                                              | Notes                                                                             |
+| --------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| charge_items.category | enum charge_item_category (LAB, RADIOLOGY), NOT NULL, default LAB | Every existing row is LAB; nothing is guessed from names                          |
+| charge_items.modality | text, nullable                                                    | A code from the API list (XRAY, USG, CT, MRI, OTHER); the API validates the words |
+
+Database checks: `charge_items_modality_chk` (RADIOLOGY needs a modality of 1 to 40 characters, LAB has none) and `charge_items_radiology_is_test_chk` (only kind INVESTIGATION may be RADIOLOGY). New index `charge_items_category_idx (tenant_id, category)`. Grants are the table-level ones that already existed (`hospigo_app`: SELECT, INSERT, UPDATE; `hospigo_owner`: ALL); `hospigo_hq`, `hospigo_patient` and `hospigo_security` have none, proven by a privilege test.

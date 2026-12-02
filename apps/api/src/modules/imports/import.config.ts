@@ -85,6 +85,21 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
       required: false,
       example: 'Yes',
     },
+    // Phase 3: both are optional, so older files without them still work (a new test is LAB).
+    {
+      key: 'category',
+      header: 'Category',
+      aliases: ['category', 'testcategory'],
+      required: false,
+      example: 'Lab',
+    },
+    {
+      key: 'modality',
+      header: 'Modality',
+      aliases: ['modality', 'scantype'],
+      required: false,
+      example: '',
+    },
   ],
   DOCTOR_FEES: [
     {

@@ -193,3 +193,14 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Own test database and ports per developer              | Built              | `HOSPIGO_TEST_DB`, `E2E_API_PORT`, `E2E_WEB_PORT`; docs in `postman-run.md` and `e2e.md` |
 | Phase 2 combined collection frozen                     | Built              | Only phase collections are included; new modules run their own collection                |
 | Run 2: billing, tax, print types, charge item category | Not started        | Waits for the manager's answers                                                          |
+
+## Phase 3 groundwork, run 2, part 2: charge item category (3 Dec)
+
+| Item                                                   | Status      | Notes                                                                         |
+| ------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
+| Category (Lab, Radiology) and modality on charge items | Built       | Migration `20261203090000_charge_item_category`; all existing tests are LAB   |
+| Tests API and Excel columns                            | Built       | `/settings/tests*`; Category and Modality columns are optional                |
+| Settings, OPD, Tests page and likely-scans list        | Built       | Nothing moves without a click; doctors and the desk still see both categories |
+| Postman (8b masters, folder 3) and Playwright spec     | Built       | `e2e/opd-test-category.spec.ts`                                               |
+| Category on investigation orders (snapshot)            | Not done    | Needs a column and a migration; decide with the Radiology orders step         |
+| Radiology study, report and file tables, print types   | Not started | Later steps                                                                   |

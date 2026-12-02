@@ -275,7 +275,10 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
   const FEE_HEAD = ['Doctor code', 'Visit type', 'Fee', 'Start date'];
   const MED_HEAD = ['Code', 'Name', 'Composition', 'Form', 'Active'];
 
+  /** The sample file since Phase 3: the old five columns plus Category and Modality (both optional). */
+  const TEST_HEAD_V3 = [...TEST_HEAD, 'Category', 'Modality'];
   const testsFile = (rows: unknown[][]) => xlsx([TEST_HEAD, ...rows]);
+  const testsFileV3 = (rows: unknown[][]) => xlsx([TEST_HEAD_V3, ...rows]);
   const feesFile = (rows: unknown[][]) => xlsx([FEE_HEAD, ...rows]);
   const medsFile = (rows: unknown[][]) => xlsx([MED_HEAD, ...rows]);
 
@@ -399,7 +402,7 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
 
   it('gives a sample file per list that opens in Excel and previews cleanly when uploaded unchanged', async () => {
     for (const [type, head] of [
-      ['TESTS', TEST_HEAD],
+      ['TESTS', TEST_HEAD_V3],
       ['DOCTOR_FEES', FEE_HEAD],
       ['MEDICINES', MED_HEAD],
     ] as const) {
@@ -779,6 +782,96 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
   });
 
   // ------------------------------------------------------------------ doctor fees
+
+  it('tests: Category and Modality are optional; an old file without them makes LAB tests and never changes an existing category', async () => {
+    const lab = uniq('T');
+    const scan = uniq('T');
+    // an old five-column file: a new test is LAB
+    const oldFile = await testsFile([[lab, 'Old style test', 100, '', '']]);
+    const first = await uploaded(A.tokens.admin, 'TESTS', oldFile);
+    expect(first).toMatchObject({ validRows: 1, exceptionRows: 0 });
+    later();
+    await approveAndPost(A.tokens.admin, first.id);
+    expect(
+      await owner.chargeItem.findFirstOrThrow({ where: { tenantId: A.tenant, code: lab } }),
+    ).toMatchObject({ category: 'LAB', modality: null });
+
+    // a new file with the columns: a RADIOLOGY test with its modality (any common spelling)
+    const second = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFileV3([[scan, 'Chest scan', 350, '', '', 'Radiology', 'X-ray']]),
+    );
+    expect(second).toMatchObject({ validRows: 1, exceptionRows: 0 });
+    later();
+    await approveAndPost(A.tokens.admin, second.id);
+    expect(
+      await owner.chargeItem.findFirstOrThrow({ where: { tenantId: A.tenant, code: scan } }),
+    ).toMatchObject({ category: 'RADIOLOGY', modality: 'XRAY' });
+
+    // the OLD file again, naming the same RADIOLOGY test: nothing about it changes
+    const third = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFile([[scan, 'Chest scan', 350, '', '']]),
+    );
+    expect(third).toMatchObject({ validRows: 1, unchangedRows: 1 });
+    // blank Category and Modality cells in the new file also leave it alone
+    const fourth = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFileV3([[scan, 'Chest scan', 350, '', '', '', '']]),
+    );
+    expect(fourth).toMatchObject({ validRows: 1, unchangedRows: 1 });
+
+    // a new file can move it back to LAB (the modality goes) or change the modality
+    const fifth = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFileV3([[scan, 'Chest scan', 350, '', '', 'Radiology', 'USG']]),
+    );
+    expect((await rowsOf(A.tokens.admin, fifth.id)).map((r) => r.action)).toEqual(['UPDATE']);
+    later();
+    await approveAndPost(A.tokens.admin, fifth.id);
+    expect(
+      await owner.chargeItem.findFirstOrThrow({ where: { tenantId: A.tenant, code: scan } }),
+    ).toMatchObject({ category: 'RADIOLOGY', modality: 'USG' });
+    const sixth = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFileV3([[scan, 'Chest scan', 350, '', '', 'Lab', '']]),
+    );
+    later();
+    await approveAndPost(A.tokens.admin, sixth.id);
+    expect(
+      await owner.chargeItem.findFirstOrThrow({ where: { tenantId: A.tenant, code: scan } }),
+    ).toMatchObject({ category: 'LAB', modality: null });
+  });
+
+  it('tests: a RADIOLOGY row without a modality, an unknown category or modality, and a LAB row with a modality are exceptions', async () => {
+    const batch = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFileV3([
+        [uniq('T'), 'No modality', 100, '', '', 'Radiology', ''], // 2
+        [uniq('T'), 'Bad category', 100, '', '', 'Surgery', ''], // 3
+        [uniq('T'), 'Bad modality', 100, '', '', 'Radiology', 'PET'], // 4
+        [uniq('T'), 'Lab with a modality', 100, '', '', 'Lab', 'CT'], // 5
+        [uniq('T'), 'Fine', 100, '', '', 'radiology', 'ct scan'], // 6 valid
+      ]),
+      'bad-category.xlsx',
+    );
+    expect(batch).toMatchObject({ totalRows: 5, validRows: 1, exceptionRows: 4 });
+    const bad = await rowsOf(A.tokens.admin, batch.id, 'EXCEPTION');
+    expect(reasonsByRow(bad)).toEqual({
+      2: 'MODALITY_REQUIRED',
+      3: 'CATEGORY_INVALID',
+      4: 'MODALITY_INVALID',
+      5: 'MODALITY_ONLY_FOR_RADIOLOGY',
+    });
+    expect(bad.find((r) => r.rowNumber === 2)!.field).toBe('modality');
+    expect(bad.find((r) => r.rowNumber === 3)!.field).toBe('category');
+  });
 
   it('doctor fees: both visit types per doctor, matched by doctor code, saved as new fee versions', async () => {
     const doc = await makeDoctor(A, 'fee');

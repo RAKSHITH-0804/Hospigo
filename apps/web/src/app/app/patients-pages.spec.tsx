@@ -800,6 +800,7 @@ describe('patients pages', () => {
           roles: 'role.read',
           prices: 'opd.prices.write',
           'upload-lists': 'opd.masters.write',
+          tests: 'opd.masters.write',
           'payment-modes': 'opd.masters.write',
           'vitals-fields': 'opd.masters.write',
           'bill-numbers': 'opd.settings.write',

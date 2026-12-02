@@ -26234,6 +26234,668 @@
               ]
             }
           ]
+        },
+        {
+          "name": "3 Test category and modality (opd.masters.write)",
+          "item": [
+            {
+              "name": "20 Receptionist cannot list the tests with categories (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRecv}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "21 No token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "22 The test list carries category and modality, and the API lists the allowed words",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('categories and modalities are given by the API', () => { pm.expect(j.categories).to.eql(['LAB','RADIOLOGY']); pm.expect(j.modalities).to.eql(['XRAY','USG','CT','MRI','OTHER']); });",
+                      "pm.test('every row has a category, and a modality only for RADIOLOGY', () => { pm.expect(j.items.length).to.be.above(0); j.items.forEach(r => { pm.expect(['LAB','RADIOLOGY']).to.include(r.category); pm.expect(r.modality === null).to.eql(r.category === 'LAB'); }); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests?pageSize=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests?pageSize=100"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "23 A category that does not exist is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400', () => pm.response.to.have.status(400));",
+                      "pm.test('the field and the reason are named', () => { const j = pm.response.json(); pm.expect(j.field).to.eql('category'); pm.expect(j.reason).to.eql('CATEGORY_INVALID'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests?category=SURGERY",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests?category=SURGERY"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "24 RADIOLOGY without a modality is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400', () => pm.response.to.have.status(400));",
+                      "pm.test('the field and the reason are named', () => { const j = pm.response.json(); pm.expect(j.field).to.eql('modality'); pm.expect(j.reason).to.eql('MODALITY_REQUIRED'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"RADIOLOGY\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "25 A modality that is not in the API list is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400', () => pm.response.to.have.status(400));",
+                      "pm.test('the field and the reason are named', () => { const j = pm.response.json(); pm.expect(j.field).to.eql('modality'); pm.expect(j.reason).to.eql('MODALITY_INVALID'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"RADIOLOGY\",\"modality\":\"PET\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "26 A LAB test with a modality is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400', () => pm.response.to.have.status(400));",
+                      "pm.test('the field and the reason are named', () => { const j = pm.response.json(); pm.expect(j.field).to.eql('modality'); pm.expect(j.reason).to.eql('MODALITY_ONLY_FOR_RADIOLOGY'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"LAB\",\"modality\":\"XRAY\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "27 Receptionist cannot change a category (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRecv}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"LAB\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "28 SuperAdmin moves the test to RADIOLOGY with a modality",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('now RADIOLOGY / XRAY', () => { pm.expect(j.category).to.eql('RADIOLOGY'); pm.expect(j.modality).to.eql('XRAY'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"RADIOLOGY\",\"modality\":\"XRAY\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "29 The Radiology filter lists it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('the moved test is listed, only RADIOLOGY rows', () => { pm.expect(j.items.some(r => r.id === pm.collectionVariables.get('itemId'))).to.eql(true); pm.expect(j.items.every(r => r.category === 'RADIOLOGY')).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests?category=RADIOLOGY&pageSize=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests?category=RADIOLOGY&pageSize=100"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "30 Prices and ordering still see it (both categories stay visible)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "pm.test('the test is still in the price list', () => pm.expect(pm.response.json().items.some(r => r.itemId === pm.collectionVariables.get('itemId'))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/opd/prices?kind=INVESTIGATION&pageSize=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "opd",
+                    "prices?kind=INVESTIGATION&pageSize=100"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "31 The suggestion list is read only",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('a list, never the moved test', () => { pm.expect(j.items).to.be.an('array'); pm.expect(j.items.some(r => r.id === pm.collectionVariables.get('itemId'))).to.eql(false); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/radiology-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "radiology-suggestions"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "32 Receptionist cannot see the suggestions (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rRecv}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/radiology-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "radiology-suggestions"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "33 Confirming a test that is not a suggestion moves nothing (409 NOT_SUGGESTED)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('409', () => pm.response.to.have.status(409));",
+                      "pm.test('the reason is named', () => pm.expect(pm.response.json().reason).to.eql('NOT_SUGGESTED'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/radiology-suggestions/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "radiology-suggestions",
+                    "confirm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"ids\":[\"{{itemId}}\"]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "34 An empty confirmation is refused (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400', () => pm.response.to.have.status(400));",
+                      "pm.test('the field and the reason are named', () => { const j = pm.response.json(); pm.expect(j.field).to.eql('ids'); pm.expect(j.reason).to.eql('REQUIRED'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/radiology-suggestions/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "radiology-suggestions",
+                    "confirm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"ids\":[]}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "35 SuperAdmin moves the test back to LAB (the modality goes)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test('LAB again, no modality', () => { pm.expect(j.category).to.eql('LAB'); pm.expect(j.modality).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{rSuper}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/settings/tests/{{itemId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "tests",
+                    "{{itemId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"category\":\"LAB\"}",
+                  "options": {
+                    "raw": {
+                      "language": "text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },

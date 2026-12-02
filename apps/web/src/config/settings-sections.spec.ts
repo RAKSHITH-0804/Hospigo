@@ -25,7 +25,7 @@ describe('the settings menu', () => {
       ['hospital', ['branding', 'printing', 'print-values', 'print-library']],
       ['people', ['staff', 'roles', 'doctors']],
       ['patients', ['patient-registration', 'patient-numbers']],
-      ['opd', ['opd-rules', 'vitals-fields', 'upload-lists']],
+      ['opd', ['opd-rules', 'vitals-fields', 'tests', 'upload-lists']],
       ['billing', ['prices', 'payment-modes', 'bill-numbers']],
     ]);
   });

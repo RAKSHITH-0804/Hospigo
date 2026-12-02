@@ -10,6 +10,7 @@ import { OpdRulesForm } from '@/components/settings/opd-rules-form';
 import { NumberSeriesScreen } from '@/components/settings/number-series-screen';
 import { PaymentModesScreen } from '@/components/settings/payment-modes-screen';
 import { PricesScreen } from '@/components/settings/prices-screen';
+import { TestsScreen } from '@/components/settings/tests-screen';
 import { PrintLibraryScreen } from '@/components/settings/print-library-screen';
 import { PrintValuesScreen } from '@/components/settings/print-values-screen';
 import { VitalsFieldsScreen } from '@/components/settings/vitals-fields-screen';
@@ -47,6 +48,7 @@ import {
   type SeriesResponse,
   type VitalsFieldsResponse,
 } from '@/lib/masters/types';
+import { API_TESTS, type TestsResponse } from '@/lib/test-categories/types';
 import { API_PRICES, PRICE_KINDS, type PriceKind, type PricesResponse } from '@/lib/prices/types';
 import { API_OPD_RULES, API_PATIENT_FIELDS, API_UHID_FORMAT } from '@/lib/settings/paths';
 import {
@@ -83,6 +85,7 @@ const WIDE_SECTIONS = [
   'roles',
   'prices',
   'upload-lists',
+  'tests',
   'payment-modes',
   'vitals-fields',
   'bill-numbers',
@@ -272,6 +275,15 @@ export default async function SettingsSectionPage({
         branchName={session.activeBranchName}
         initial={prices.status === 'ok' ? prices.data : null}
         initialErrorCode={prices.status === 'ok' ? null : serverErrorCode(prices)}
+      />
+    );
+  }
+  if (section.id === 'tests') {
+    const tests = await fetchStaffOnServer<TestsResponse>(API_TESTS);
+    content = (
+      <TestsScreen
+        initial={tests.status === 'ok' ? tests.data : null}
+        initialErrorCode={tests.status === 'ok' ? null : serverErrorCode(tests)}
       />
     );
   }
