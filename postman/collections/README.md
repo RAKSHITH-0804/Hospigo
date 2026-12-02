@@ -14,7 +14,7 @@ Variables each collection needs in your environment (names only):
   `superPassword`, `nursePassword`, `doctorPassword`, `branchAdminPassword`, `southPassword`
   (open the collection, tab Variables, to see which ones it reads)
 
-Run order and what to click first: `docs/guides/manual-regression-checklist.md`.
+Exact steps, the environment file (five variables only), the run order and the 65-second spacing: `docs/guides/postman-run.md`. The tiny PNG used by 7e is `postman/fixtures/logo-64.png` (run Newman from the repository root).
 Before adding a collection, scan it: no `eyJ` tokens, no `Bearer <literal>`, no password literals.
 
 ## Rate limit on login

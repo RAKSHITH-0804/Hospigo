@@ -550,6 +550,54 @@
               }
             }
           ]
+        },
+        {
+          "name": "13a HQ Admin takes every tick away from HQ Staff (so the next requests are really without the tick)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{staffId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{staffId}}",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"permissions\":[]}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -638,6 +686,54 @@
               }
             }
           ]
+        },
+        {
+          "name": "15a HQ Admin gives HQ Staff the demo ticks back (view hospitals and monitor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{staffId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{staffId}}",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.monitor\"]}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
         },
         {
           "name": "16 HQ Admin lists the Super Admins of north",

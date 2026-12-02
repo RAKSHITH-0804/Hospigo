@@ -288,6 +288,42 @@
               }
             }
           ]
+        },
+        {
+          "name": "The HQ Admin finds the HQ Staff person",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const staff = pm.response.json().items.find(e => e.email === pm.variables.get('hqStaffEmail'));",
+                  "pm.test('staff found', () => pm.expect(staff).to.exist);",
+                  "pm.collectionVariables.set('xStaffId', staff.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{xHqOwner}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees"
+              ]
+            }
+          }
         }
       ]
     },
@@ -1186,6 +1222,54 @@
           ]
         },
         {
+          "name": "The HQ Admin ticks Terminology for HQ Staff (Phase 2.2: the tick-boxes decide)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{xHqOwner}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{xStaffId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{xStaffId}}",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.terminology\"]}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "HQ Staff assigned to north clears it",
           "request": {
             "method": "PUT",
@@ -1688,6 +1772,54 @@
               }
             }
           ]
+        },
+        {
+          "name": "HQ Staff gets the demo ticks back (view hospitals and monitor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{xHqOwner}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{xStaffId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{xStaffId}}",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"permissions\":[\"hq.hospitals.view\",\"hq.monitor\"]}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
         }
       ]
     }

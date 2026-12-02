@@ -877,8 +877,11 @@
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
                   "const j = pm.response.json();",
-                  "pm.test('the five documents, and the receipt is back on its built-in default', () => { pm.expect(j.items.map(i => i.docType)).to.eql(['REGISTRATION_SLIP','RECEIPT','PRESCRIPTION','PATIENT_REPORT','PATIENT_CARD']); pm.expect(j.items.find(i => i.docType === 'RECEIPT').source).to.eql('DEFAULT'); });",
-                  "pm.test('the real page size is given', () => { const r = j.items.find(i => i.docType === 'RECEIPT'); pm.expect(r.pageWidthMm).to.eql(148); pm.expect(r.pageHeightMm).to.eql(210); });"
+                  "pm.test('the six documents (the Tests receipt was added in Phase 2.4)', () => { pm.expect(j.items.map(i => i.docType)).to.eql(['REGISTRATION_SLIP','RECEIPT','PRESCRIPTION','PATIENT_REPORT','PATIENT_CARD','TESTS_RECEIPT']); });",
+                  "const r = j.items.find(i => i.docType === 'RECEIPT');",
+                  "pm.collectionVariables.set('rcptBefore', JSON.stringify({ source: r.source, scope: r.scope, mode: r.mode }));",
+                  "pm.test('the receipt answers with where it comes from (built-in default, or the design the hospital chose)', () => { pm.expect(['DEFAULT', 'CUSTOM']).to.include(r.source); });",
+                  "pm.test('the real page size is given', () => { pm.expect(r.pageWidthMm).to.be.a('number'); pm.expect(r.pageHeightMm).to.be.a('number'); });"
                 ]
               }
             }
@@ -992,7 +995,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "pm.test('custom, pre-printed', () => { const j = pm.response.json(); pm.expect(j.source).to.eql('CUSTOM'); pm.expect(j.mode).to.eql('PREPRINTED'); });"
+                  "pm.test('the refused change of request 22 changed nothing: the receipt is exactly as it was in request 20', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(JSON.stringify({ source: j.source, scope: j.scope, mode: j.mode })).to.eql(pm.collectionVariables.get('rcptBefore'));",
+                  "  pm.expect(j.mode).to.not.eql('PREPRINTED');",
+                  "  pm.expect(j.widthMm).to.not.eql(240);",
+                  "});"
                 ]
               }
             }

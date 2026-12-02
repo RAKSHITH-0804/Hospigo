@@ -123,7 +123,7 @@ More collections (committed in `postman/collections/`, no secrets inside; the en
 
 After a pull or a seed change, run the dev seed again so roles get new permissions: `$env:NODE_ENV="development"; npm run prisma:seed -w @hospigo/api` (PowerShell), then restart both servers.
 
-Access tokens last 15 minutes. Each collection logs in by itself.
+Access tokens last 15 minutes. Each collection logs in by itself. Exact steps for the isolated test stack (fresh database, order, spacing): `docs/guides/postman-run.md`.
 
 ## 12. Demo logins
 
