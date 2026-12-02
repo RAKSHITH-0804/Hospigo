@@ -113,6 +113,10 @@ const baseCopy = {
       stateError: 'Error',
       stateLoading: 'Loading',
       stateEmpty: 'Empty',
+      sectionControlSizes: 'Control sizes',
+      controlSizesNote:
+        'Controls are 36 px high for a mouse on a desktop and 44 px on touch screens and on screens up to 768 px wide.',
+      measuredHeight: 'Measured height: {px} px',
       sectionButtons: 'Buttons',
       sectionBadges: 'Badges and status',
       sectionAlerts: 'Alerts',

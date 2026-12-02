@@ -10,8 +10,8 @@
 :root {
   --tone-blue-bg: oklch(0.95 0.025 255);
   --tone-blue-fg: oklch(0.48 0.17 262);
-  --tone-teal-bg: oklch(0.955 0.03 195);
-  --tone-teal-fg: oklch(0.45 0.09 200);
+  --tone-teal-bg: oklch(0.955 0.012 258);
+  --tone-teal-fg: oklch(0.45 0.05 258);
   --tone-green-bg: oklch(0.96 0.035 155);
   --tone-green-fg: oklch(0.45 0.12 152);
   --tone-amber-bg: oklch(0.965 0.045 90);
@@ -28,8 +28,8 @@
   --tone-teal-solid: var(--tone-teal-fg);
   --tone-green-solid: oklch(0.55 0.14 152);
   --tone-rose-solid: oklch(0.58 0.2 20);
-  --label-tone: oklch(0.42 0.06 215);
-  --canvas: oklch(0.975 0.004 215);
+  --label-tone: oklch(0.42 0.04 258);
+  --canvas: oklch(0.975 0.005 258);
   --hairline: oklch(0.925 0.008 230);
   --shadow-card: 0 1px 2px oklch(0.25 0.03 240 / 0.05);
   --size-chip: 2.25rem;
@@ -41,7 +41,7 @@ html:root {
   --background: var(--canvas);
   --border: var(--hairline);
   --radius-card: 0.5rem;
-  --table-header: oklch(0.975 0.005 220);
+  --table-header: oklch(0.975 0.006 258);
 }
 
 .tone-blue {
@@ -196,23 +196,23 @@ html:root {
   color: var(--foreground);
 }
 
-/* Charts: one teal-blue for bars and lines, a calm set of colours for the donut. */
+/* Charts: one blue for bars and lines, a calm set of colours for the donut. */
 .chart-bar {
-  fill: oklch(0.5 0.08 220);
+  fill: var(--chart-primary);
 }
 .chart-line {
-  stroke: oklch(0.5 0.08 220);
+  stroke: var(--chart-primary);
 }
 .chart-svg circle {
-  fill: oklch(0.5 0.08 220);
+  fill: var(--chart-primary);
 }
 .chart-s1 {
-  stroke: oklch(0.5 0.08 220);
-  background: oklch(0.5 0.08 220);
+  stroke: var(--chart-primary);
+  background: var(--chart-primary);
 }
 .chart-s2 {
-  stroke: oklch(0.68 0.1 200);
-  background: oklch(0.68 0.1 200);
+  stroke: var(--chart-secondary);
+  background: var(--chart-secondary);
 }
 .chart-s3 {
   stroke: oklch(0.76 0.13 85);
@@ -306,7 +306,7 @@ a[data-slot='button'] {
 .data-table thead th,
 .report-table thead th,
 .ui-table thead th {
-  background: oklch(0.975 0.005 220);
+  background: oklch(0.975 0.006 258);
   color: var(--label-tone);
   font-size: var(--font-size-small);
   font-weight: 700;
@@ -318,7 +318,7 @@ a[data-slot='button'] {
 .report-table tbody tr:hover td,
 .report-table tbody tr:hover th,
 .ui-table tbody tr:hover td {
-  background: oklch(0.975 0.008 215);
+  background: oklch(0.975 0.008 258);
 }
 .report-table-wrap,
 .data-table-wrap,
@@ -473,7 +473,7 @@ h1.type-title::before {
 }
 a.chart-hit:hover .chart-bar-fill,
 a.chart-hit:focus-visible .chart-bar-fill {
-  background: oklch(0.42 0.09 220);
+  background: var(--chart-primary-strong);
 }
 .chart-bar-track {
   display: flex;
@@ -486,7 +486,7 @@ a.chart-hit:focus-visible .chart-bar-fill {
   width: 100%;
   min-height: 0.125rem;
   border-radius: 0.25rem 0.25rem 0 0;
-  background: oklch(0.5 0.08 220);
+  background: var(--chart-primary);
 }
 .chart-bar-label {
   margin-block-start: 0.25rem;
@@ -522,7 +522,7 @@ a.chart-hit:focus-visible .chart-bar-fill {
   height: 0.5rem;
   margin-inline-start: -0.25rem;
   border-radius: 999px;
-  background: oklch(0.5 0.08 220);
+  background: var(--chart-primary);
   display: none;
 }
 a.chart-hit:hover .chart-dot-point {

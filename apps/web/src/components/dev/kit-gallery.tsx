@@ -1,7 +1,7 @@
 'use client';
 
 import { Building2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/states/empty-state';
 import { ErrorState } from '@/components/states/error-state';
 import { CardsSkeleton, TableSkeleton } from '@/components/states/skeletons';
 import { staffCopy } from '@/config/staff-copy';
+import { fill } from '@/lib/opd/clinical-format';
 
 const copy = staffCopy.kit.gallery;
 
@@ -49,6 +50,40 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="type-section-title">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** Shows the real height of a button and an input, read from the page, so the 36 and 44 rule can be seen. */
+function ControlSizes() {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [heights, setHeights] = useState<{ button: number; input: number } | null>(null);
+  useEffect(() => {
+    const read = () =>
+      setHeights({
+        button: Math.round(buttonRef.current?.getBoundingClientRect().height ?? 0),
+        input: Math.round(inputRef.current?.getBoundingClientRect().height ?? 0),
+      });
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, []);
+  return (
+    <>
+      <p className="type-label text-muted-foreground">{copy.controlSizesNote}</p>
+      <div className="kit-gallery-grid">
+        <Cell
+          label={heights ? fill(copy.measuredHeight, { px: heights.button }) : copy.stateDefault}
+        >
+          <Button ref={buttonRef}>{copy.sampleButton}</Button>
+        </Cell>
+        <Cell
+          label={heights ? fill(copy.measuredHeight, { px: heights.input }) : copy.stateDefault}
+        >
+          <InputField ref={inputRef} label={copy.fieldLabel} placeholder={copy.fieldPlaceholder} />
+        </Cell>
+      </div>
+    </>
   );
 }
 
@@ -105,6 +140,10 @@ export function KitGallery() {
           { label: copy.crumbPage },
         ]}
       />
+
+      <Section title={copy.sectionControlSizes}>
+        <ControlSizes />
+      </Section>
 
       <Section title={copy.sectionButtons}>
         {stateButtons('default')}

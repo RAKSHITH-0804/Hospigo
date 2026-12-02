@@ -239,7 +239,7 @@ button.kit-stat:hover {
   opacity: 0.55;
 }
 .kit-filter-count {
-  margin-left: var(--sp-1);
+  margin-left: var(--sp-2);
   opacity: 0.8;
 }
 

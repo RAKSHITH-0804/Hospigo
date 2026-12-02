@@ -75,7 +75,12 @@ html:root {
   --font-size-page-title: 1.75rem;
   --font-size-title: 1.75rem;
 
-  /* Controls */
+  /* Charts: blue, never teal or green (green is only for success and Paid) */
+  --chart-primary: oklch(0.55 0.17 264);
+  --chart-primary-strong: oklch(0.45 0.17 264);
+  --chart-secondary: oklch(0.74 0.1 255);
+
+  /* Controls: 36 for a mouse on a desktop (44 for touch and small screens: see the media query below) */
   --size-button-height: 2.25rem;
   --size-input-height: 2.25rem;
   --size-switch-width: 2.5rem;
@@ -94,6 +99,14 @@ html:root {
   /* Elevation */
   --shadow-panel: 0 var(--border-width) 0.125rem oklch(0.25 0.04 262 / 0.06);
   --shadow-overlay: 0 1rem 3rem oklch(0.2 0.04 265 / 0.3);
+}
+
+/* Touch screens and screens up to 768 wide: controls are 44 high (the touch target size). */
+@media (pointer: coarse), (max-width: 48rem) {
+  html:root {
+    --size-button-height: 2.75rem;
+    --size-input-height: 2.75rem;
+  }
 }
 
 /* Visible keyboard focus everywhere (WCAG 2.2 AA). Components may add their own ring on top. */

@@ -8,3 +8,6 @@ apps/web/next-env.d.ts
 
 # Postman collections are exported by Postman; keep their format
 postman/collections/*.json
+
+# Design reference files (prototype, briefs): kept exactly as delivered
+docs/design/

@@ -70,4 +70,36 @@ describe('palette contrast (tokens.css)', () => {
   it('turns animation off for people who ask for less motion', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
+
+  it('controls are 44 high on touch screens and on screens up to 768 wide (36 for a desktop mouse)', () => {
+    expect(css).toMatch(/--size-button-height:\s*2\.25rem/);
+    const media = css.match(
+      /@media \(pointer: coarse\), \(max-width: 48rem\)\s*\{\s*html:root\s*\{([^}]*)\}/,
+    );
+    expect(media).not.toBeNull();
+    expect(media![1]).toMatch(/--size-button-height:\s*2\.75rem/);
+    expect(media![1]).toMatch(/--size-input-height:\s*2\.75rem/);
+  });
+
+  it('labels, table headers, tones and charts are blue-grey: no teal or green outside success', () => {
+    const design = readFileSync(join(__dirname, '../app/design.css'), 'utf8');
+    const NEUTRAL = [
+      '--label-tone',
+      '--table-header',
+      '--tone-teal-bg',
+      '--tone-teal-fg',
+      '--canvas',
+    ];
+    for (const name of NEUTRAL) {
+      const match = design.match(
+        new RegExp(name + String.raw`:\s*oklch\(\s*[\d.]+\s+[\d.]+\s+([\d.]+)`),
+      );
+      expect(match).not.toBeNull();
+      const hue = Number(match![1]);
+      expect(hue < 140 || hue > 235).toBe(true);
+    }
+    expect(design).not.toMatch(
+      /\.chart-[a-z0-9]+\s*\{[^}]*oklch\([\d.]+ [\d.]+ (1[4-9]\d|2[0-3]\d)\)/,
+    );
+  });
 });
