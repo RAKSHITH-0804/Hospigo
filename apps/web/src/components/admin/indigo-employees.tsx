@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import {
@@ -182,7 +183,7 @@ export function IndigoEmployees({
 
   return (
     <div className="section-stack content-container-inner">
-      <h1 className="type-heading font-medium">{copy.employeesTitle}</h1>
+      <PageHeader title={copy.employeesTitle} />
       <p className="type-label text-muted-foreground">{copy.employeesHint}</p>
       <form
         className="grid gap-[var(--space-3)] md:grid-cols-3"

@@ -88,18 +88,37 @@ test('Onboard: three steps create a hospital, its branch, access code and first 
   await page.getByLabel('Laboratory', { exact: true }).check();
   await page.getByRole('button', { name: con.create }).click();
   await expect(page.getByText(con.doneTitle)).toBeVisible({ timeout: 30_000 });
+  // a picture of the result screen for the UI refactor review (only when UI_SHOTS_DIR is set)
+  if (process.env.UI_SHOTS_DIR) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({
+      path: `${process.env.UI_SHOTS_DIR}/hq-onboard-result-1440.png`,
+      fullPage: true,
+    });
+  }
   tempPassword = await readTempPassword(page);
   expect(tempPassword.length).toBeGreaterThan(8);
-  // the page also tells the next command (the starter)
-  await expect(page.getByText(/hospital:starter/)).toBeVisible();
-  // find the new hospital on the home list and open it
-  await page.goto('/admin', { waitUntil: 'networkidle' });
-  const row = page.getByRole('row', { name: new RegExp(hospital.code) });
-  await expect(row).toBeVisible();
-  await row.getByRole('link', { name: hq.open }).click();
+  // (UI refactor, stage c) our own next steps are shown, not the command line sentence of the API
+  await expect(page.getByText(/hospital:starter/)).toHaveCount(0);
+  await expect(page.getByText(copy.hqUi.done.next2)).toBeVisible();
+  await expect(page.getByText(hospital.access)).toBeVisible();
+  // the password is never in the address or in the browser's storage
+  expect(page.url()).not.toContain(tempPassword);
+  const stored = await page.evaluate(() =>
+    JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+  );
+  expect(stored).not.toContain(tempPassword);
+  // Open hospital goes to the HQ page of the new hospital
+  await page.getByRole('link', { name: copy.hqUi.done.openHospital }).click();
   await expect(page).toHaveURL(/\/admin\/hospitals\//);
-  hospitalId = page.url().split('/').pop() ?? '';
+  hospitalId = page.url().split('/').pop()?.split('?')[0] ?? '';
   expect(hospitalId.length).toBeGreaterThan(5);
+  // and the new hospital is on the home list
+  await page.goto('/admin', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('row', { name: new RegExp(hospital.code) })).toBeVisible();
+  // Onboard another starts a clean form (the password is gone with the result screen)
+  await page.goto('/admin/onboard', { waitUntil: 'networkidle' });
+  await expect(page.getByLabel(/^Hospital code/)).toHaveValue('');
 });
 
 test('Hospital Overview shows counts only', async ({ browser }) => {
@@ -110,6 +129,13 @@ test('Hospital Overview shows counts only', async ({ browser }) => {
   await expect(page.getByText(hq.visitsToday).first()).toBeVisible();
 });
 
+/** A branch card (UI refactor, stage c: the branches are cards, not table rows). */
+const card = (page: Page, text: string | RegExp) =>
+  page.locator('article').filter({ hasText: text });
+const dangerAlert = (page: Page) => page.locator('[data-slot="alert"][data-tone="danger"]');
+const mx = copy.hqUi.matrix;
+const bc = copy.hqUi.branches;
+
 const second = { code: 'SECOND', name: 'Second Branch' };
 const goodAccess = `Mixed-Case_#${suffix}`;
 
@@ -118,65 +144,49 @@ test('Branches: add with the access code rule (refused and accepted values, case
 }) => {
   const page = await hqSession(browser, 'admin');
   await goHospital(page, hq.tabBranches);
-  await expect(page.getByRole('row', { name: /MAIN/ })).toContainText(hospital.access);
+  await expect(card(page, hospital.access)).toBeVisible();
   await page.getByRole('button', { name: con.branchAdd }).click();
-  await page.getByLabel(con.branchCode).fill(second.code);
-  await page.getByLabel(con.branchName).fill(second.name);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(con.branchCode).fill(second.code);
+  await dialog.getByLabel(con.branchName).fill(second.name);
   const add = async (value: string) => {
-    await page.getByLabel(/^Access code/).fill(value);
-    await page.getByRole('button', { name: con.branchAdd }).click();
+    await dialog.getByLabel(/^Access code/).fill(value);
+    await dialog.getByRole('button', { name: con.branchAdd }).click();
   };
   // refused: too short, a space, a quote, an angle bracket, too long
   for (const bad of ['abc12', 'has space1', 'quote"12345', 'angle<123', 'x'.repeat(41)]) {
     await add(bad);
-    await expect(page.locator('p[role="alert"]')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('row', { name: new RegExp(second.code) })).toHaveCount(0);
+    await expect(dangerAlert(dialog)).toBeVisible({ timeout: 20_000 });
+    await expect(card(page, second.code)).toHaveCount(0);
   }
   // another branch cannot take an existing code, whatever the letter case
   await add(hospital.access.toUpperCase());
-  await expect(page.locator('p[role="alert"]')).toContainText(/already used/i, { timeout: 20_000 });
+  await expect(dangerAlert(dialog)).toContainText(/already used/i, { timeout: 20_000 });
   // accepted: letters, digits and symbols, stored as typed
   await add(goodAccess);
   await expect(page.getByText(con.branchAdded)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(goodAccess);
+  await expect(card(page, second.code)).toContainText(goodAccess);
 });
 
 test('Branches: edit the name, switch off, last active branch is refused', async ({ browser }) => {
   const page = await hqSession(browser, 'admin');
   await goHospital(page, hq.tabBranches);
-  const row = page.getByRole('row', { name: new RegExp(second.code) });
-  await row.getByRole('button', { name: con.branchEdit }).click();
-  await row.getByRole('textbox').first().fill('Second Branch Renamed');
-  await row.getByRole('button', { name: con.branchSave }).click();
+  await card(page, second.code).getByRole('button', { name: con.branchEdit }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(con.branchName).fill('Second Branch Renamed');
+  await dialog.getByRole('button', { name: con.branchSave }).click();
   await expect(page.getByText(con.branchUpdated)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(
-    'Second Branch Renamed',
-  );
-  // switch the second one off: it shows Off
-  await page
-    .getByRole('row', { name: new RegExp(second.code) })
-    .getByRole('button', { name: con.branchSwitchOff })
-    .click();
-  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(
-    con.branchStatusOff,
-    { timeout: 20_000 },
-  );
-  // now MAIN is the last active branch: switching it off is refused and it stays On
-  await page
-    .getByRole('row', { name: /MAIN/ })
-    .getByRole('button', { name: con.branchSwitchOff })
-    .click();
-  await expect(page.locator('p[role="alert"]')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('row', { name: /MAIN/ })).toContainText(con.branchStatusOn);
+  await expect(card(page, second.code)).toContainText('Second Branch Renamed');
+  // switch the second one off: it shows Switched off
+  await card(page, second.code).getByRole('button', { name: con.branchSwitchOff }).click();
+  await expect(card(page, second.code)).toContainText(bc.statusOff, { timeout: 20_000 });
+  // now MAIN is the last active branch: switching it off is refused and it stays Active
+  await card(page, hospital.access).getByRole('button', { name: con.branchSwitchOff }).click();
+  await expect(dangerAlert(page)).toBeVisible({ timeout: 20_000 });
+  await expect(card(page, hospital.access)).toContainText(bc.statusActive);
   // switch the second one on again
-  await page
-    .getByRole('row', { name: new RegExp(second.code) })
-    .getByRole('button', { name: con.branchSwitchOn })
-    .click();
-  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(
-    con.branchStatusOn,
-    { timeout: 20_000 },
-  );
+  await card(page, second.code).getByRole('button', { name: con.branchSwitchOn }).click();
+  await expect(card(page, second.code)).toContainText(bc.statusActive, { timeout: 20_000 });
 });
 
 test("Access code: an edit cannot take another hospital's code, whatever the letter case", async ({
@@ -184,30 +194,31 @@ test("Access code: an edit cannot take another hospital's code, whatever the let
 }) => {
   const page = await hqSession(browser, 'admin');
   await goHospital(page, hq.tabBranches);
-  const row = page.getByRole('row', { name: new RegExp(second.code) });
-  await row.getByRole('button', { name: con.branchEdit }).click();
-  // the code of a branch of the demo hospital, typed in capitals
-  await row.getByRole('textbox').nth(1).fill('DEMO-NORTH-MAIN');
-  await row.getByRole('button', { name: con.branchSave }).click();
-  await expect(page.locator('p[role="alert"]').first()).toContainText(/already used/i, {
-    timeout: 20_000,
-  });
-  await row.getByRole('button', { name: con.branchCancel }).click();
+  await card(page, second.code).getByRole('button', { name: bc.newCode }).click();
+  const dialog = page.getByRole('dialog', { name: bc.newCodeTitle });
+  // the code of a branch of the demo hospital, typed in capitals (the access code field has the focus)
+  await expect(dialog.getByLabel(/^Access code/)).toBeFocused();
+  await dialog.getByLabel(/^Access code/).fill('DEMO-NORTH-MAIN');
+  await dialog.getByRole('button', { name: con.branchSave }).click();
+  await expect(dangerAlert(dialog)).toContainText(/already used/i, { timeout: 20_000 });
+  await dialog.getByRole('button', { name: con.branchCancel }).click();
   // the code of this branch is unchanged
-  await expect(page.getByRole('row', { name: new RegExp(second.code) })).toContainText(goodAccess);
+  await expect(card(page, second.code)).toContainText(goodAccess);
 });
 
 const newPassword = `Zq${suffix}#Test9k`;
 
+/** Switch a module on or off for the whole hospital in the matrix and save (asks first when switching off). */
 async function holdOpdSwitch(page: Page, on: boolean): Promise<void> {
   await goHospital(page, hq.tabModules);
-  const box = page.getByLabel('Outpatient', { exact: true }).first();
-  if (on) {
-    await box.check();
-  } else {
-    await box.uncheck();
+  const sw = page.getByRole('switch', { name: 'Outpatient, whole hospital' });
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+    if (!on) {
+      await page.getByRole('button', { name: mx.confirmOff }).click();
+    }
   }
-  await page.getByRole('button', { name: con.modulesSave }).click();
+  await page.getByRole('button', { name: mx.save }).click();
 }
 
 test('Modules: hospital save, at least one stays on, per-branch save, starter twice', async ({
@@ -215,33 +226,47 @@ test('Modules: hospital save, at least one stays on, per-branch save, starter tw
 }) => {
   const page = await hqSession(browser, 'admin');
   await goHospital(page, hq.tabModules);
+  // all modules of the catalog are listed in every branch; one the hospital does not hold is greyed
+  await expect(page.getByText(mx.notSubscribed).first()).toBeVisible();
   // hospital modules: add Pharmacy and save
-  await page.getByLabel('Pharmacy', { exact: true }).first().check();
-  await page.getByRole('button', { name: con.modulesSave }).click();
-  await expect(page.getByText(con.modulesSaved)).toBeVisible({ timeout: 20_000 });
-  // all of them off: nothing can be saved (at least one stays on)
+  await page.getByRole('switch', { name: 'Pharmacy, whole hospital' }).click();
+  await page.getByRole('button', { name: mx.save }).click();
+  await expect(page.getByText(mx.savedOk)).toBeVisible({ timeout: 20_000 });
+  // the branch view knows about it at once (no reload): Pharmacy is now a switch for the main branch
+  await expect(page.getByRole('switch', { name: 'Pharmacy, Main Branch' })).toBeEnabled();
+  // all of them off: nothing can be saved (at least one stays on), and every off asks first
   for (const name of ['Pharmacy', 'Laboratory', 'Outpatient']) {
-    await page.getByLabel(name, { exact: true }).first().uncheck();
+    await page.getByRole('switch', { name: `${name}, whole hospital` }).click();
+    await page.getByRole('button', { name: mx.confirmOff }).click();
   }
-  await expect(page.getByRole('button', { name: con.modulesSave })).toBeDisabled();
-  // put them back
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.getByRole('tab', { name: hq.tabModules }).click();
-  await expect(page.getByLabel('Outpatient', { exact: true }).first()).toBeChecked();
+  await expect(page.getByText(mx.atLeastOne)).toBeVisible();
+  await expect(page.getByRole('button', { name: mx.save })).toBeDisabled();
+  // an unsaved change asks before leaving the tab; Stay keeps it, Discard throws it away
+  await page.getByRole('tab', { name: hq.tabBranches }).click();
+  await expect(page.getByRole('dialog', { name: copy.hqUi.unsaved.title })).toBeVisible();
+  await page.getByRole('button', { name: copy.hqUi.unsaved.stay }).click();
+  await page.getByRole('button', { name: mx.discard }).click();
+  await expect(page.getByRole('switch', { name: 'Outpatient, whole hospital' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   // one branch: switch Laboratory off for the main branch only, save, switch on again
-  const section = page
-    .locator('section, div')
-    .filter({ hasText: /^Modules of Main Branch/ })
-    .last();
-  const lab = section.getByLabel('Laboratory', { exact: true });
-  await lab.uncheck();
-  await section.getByRole('button', { name: copy.setup.branchModulesSave }).click();
-  await expect(page.getByText(con.modulesSaved).or(page.getByText(/saved/i)).first()).toBeVisible({
-    timeout: 20_000,
-  });
-  await lab.check();
-  await section.getByRole('button', { name: copy.setup.branchModulesSave }).click();
-  await expect(page.locator('p[role="alert"]')).toHaveCount(0);
+  const lab = page.getByRole('switch', { name: 'Laboratory, Main Branch' });
+  await lab.click();
+  await page.getByRole('button', { name: mx.confirmOff }).click();
+  await page.getByRole('button', { name: mx.save }).click();
+  await expect(page.getByText(mx.savedOk)).toBeVisible({ timeout: 20_000 });
+  await lab.click();
+  await page.getByRole('button', { name: mx.save }).click();
+  await expect(page.getByText(mx.savedOk)).toBeVisible({ timeout: 20_000 });
+  await expect(dangerAlert(page)).toHaveCount(0);
+  // the tab is in the address: a reload opens the same tab
+  expect(page.url()).toContain('tab=modules');
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('tab', { name: hq.tabModules })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   // the starter masters: safe to press twice
   for (let n = 0; n < 2; n += 1) {
     await page.getByRole('button', { name: copy.setup.starterRun }).click();
@@ -323,25 +348,15 @@ test('OPD off for one hospital: menu hidden, route refused, other modules stay; 
 test('A switched-off branch cannot sign in; switched on it can again', async ({ browser }) => {
   const hq1 = await hqSession(browser, 'admin');
   await goHospital(hq1, hq.tabBranches);
-  await hq1
-    .getByRole('row', { name: /MAIN/ })
-    .getByRole('button', { name: con.branchSwitchOff })
-    .click();
-  await expect(hq1.getByRole('row', { name: /MAIN/ })).toContainText(con.branchStatusOff, {
-    timeout: 20_000,
-  });
+  await card(hq1, hospital.access).getByRole('button', { name: con.branchSwitchOff }).click();
+  await expect(card(hq1, hospital.access)).toContainText(bc.statusOff, { timeout: 20_000 });
   const context = await browser.newContext();
   const page = await context.newPage();
   await hospitalSignIn(page, hospital.access, newPassword);
   await expect(page.locator('p[role="alert"]').first()).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/login/);
-  await hq1
-    .getByRole('row', { name: /MAIN/ })
-    .getByRole('button', { name: con.branchSwitchOn })
-    .click();
-  await expect(hq1.getByRole('row', { name: /MAIN/ })).toContainText(con.branchStatusOn, {
-    timeout: 20_000,
-  });
+  await card(hq1, hospital.access).getByRole('button', { name: con.branchSwitchOn }).click();
+  await expect(card(hq1, hospital.access)).toContainText(bc.statusActive, { timeout: 20_000 });
   await hospitalSignIn(page, hospital.access, newPassword);
   await expect(page).toHaveURL(/\/app/, { timeout: 30_000 });
   await context.close();
@@ -427,7 +442,7 @@ test('Terminology: HQ saves the words of the new hospital; markup is refused', a
   const patient = page.getByLabel('Patient', { exact: true });
   await patient.fill('<b>x</b>');
   await page.getByRole('button', { name: copy.terms.save }).click();
-  await expect(page.locator('p[role="alert"]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(dangerAlert(page).first()).toBeVisible({ timeout: 20_000 });
   await patient.fill('Client');
   await page.getByRole('button', { name: copy.terms.save }).click();
   await expect(page.getByText(copy.terms.saved)).toBeVisible({ timeout: 20_000 });
@@ -482,6 +497,6 @@ test('Platform health and Master data imports pages open for HQ Admin', async ({
   for (const path of ['/admin/health', '/admin/imports', '/admin/modules', '/admin/staff']) {
     await page.goto(path, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading').first()).toBeVisible();
-    await expect(page.locator('p[role="alert"]')).toHaveCount(0);
+    await expect(dangerAlert(page)).toHaveCount(0);
   }
 });

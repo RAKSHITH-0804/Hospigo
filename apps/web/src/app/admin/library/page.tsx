@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { IndigoLibrary } from '@/components/admin/indigo-library';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { IndigoOverview } from '@/lib/indigo/types';
 import type { LibraryOverview } from '@/lib/indigo/library';
@@ -14,11 +15,7 @@ export default async function LibraryPage() {
     fetchStaffOnServer<LibraryOverview>('/indigo/library'),
   ]);
   if (overview.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(overview))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(overview))}</Alert>;
   }
   if (library.status !== 'ok') {
     return <p className="type-label">{staffCopy.admin.console.ownerOnly}</p>;

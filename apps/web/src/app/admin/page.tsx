@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HqHome } from '@/components/admin/hq-home';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { HqCounts, HqHealth, IndigoEmployee, IndigoOverview } from '@/lib/indigo/types';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -16,11 +17,7 @@ export default async function AdminPage() {
     fetchStaffOnServer<{ items: IndigoEmployee[] }>('/indigo/employees'),
   ]);
   if (overview.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(overview))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(overview))}</Alert>;
   }
   return (
     <HqHome

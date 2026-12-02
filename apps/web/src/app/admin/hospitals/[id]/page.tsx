@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { HqHospital } from '@/components/admin/hq-hospital';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { LibraryOverview } from '@/lib/indigo/library';
 import type { HqActivePrint, HqCounts, HqSuperAdmin, IndigoOverview } from '@/lib/indigo/types';
@@ -10,15 +11,18 @@ import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 export const metadata: Metadata = { title: staffCopy.admin.hq.homeTitle };
 
 /** One hospital for HQ: counts, branches, modules, print design and logo, Super Admin. No entry. */
-export default async function HospitalPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function HospitalPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ tab?: string }>;
+}) {
   const { id } = await params;
+  const { tab } = (await searchParams) ?? {};
   const overview = await fetchStaffOnServer<IndigoOverview>('/indigo/hospitals');
   if (overview.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(overview))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(overview))}</Alert>;
   }
   const hospital = overview.data.items.find((h) => h.id === id);
   if (!hospital) {
@@ -41,6 +45,7 @@ export default async function HospitalPage({ params }: { params: Promise<{ id: s
       library={library.status === 'ok' ? library.data : null}
       active={active.status === 'ok' ? active.data : null}
       superAdmins={admins.status === 'ok' ? admins.data.items : null}
+      initialTab={tab}
     />
   );
 }

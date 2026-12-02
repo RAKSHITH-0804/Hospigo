@@ -29,6 +29,15 @@
 
 ## Unreleased
 
+## 2026-12-02 — UI refactor run 1 — step 0, stage b (shell), stage c (HQ pages) (branch `feature/ui-refactor`)
+
+- **Added:** workspace chip and breadcrumbs in the shell; shared `Menu` (user menu, branch switcher, action menu); HQ Modules matrix (`modules-matrix.tsx`: switches per module and branch, Turn all on/off, n / total with bar, Save and Discard, confirm before switching off, unsaved-changes guard `lib/use-unsaved-guard.tsx`); Branches cards with search, table view, Edit, Modules and New code dialogs; onboarding result screen (`onboard-done.tsx`: masked one-time password, access codes, own next steps, Open hospital, Back to dashboard, Onboard another); hospital tabs stored in the address (`?tab=`); hospital status in the shared status map; screenshot spec `e2e/ui-shots.spec.ts`.
+- **Changed:** controls are 44 px high on touch and up to 768 px wide; charts, table headers and labels are blue-grey (no teal); outline buttons have a thin border; mobile menu is the shared Drawer; menu words come from the copy file; HQ menu items have distinct icons; HQ home, activity and the placeholder pages use the shared StatCard, DataTable, Alert, PageHeader, EmptyState; a dialog keeps focus on a control marked `data-autofocus`; stacked phone tables have one line between cards.
+- **Removed:** the CLI sentence on the onboarding result; "Sample data" badge on the placeholder pages.
+- **Database / API:** none.
+- **Tests:** web 1881 to 1964; HQ browser specs updated (hq.spec: onboarding, branches, modules; helper reads the masked password); all HQ browser specs pass on the isolated stack.
+- **Decisions / open:** the Super Admin reset and HQ Staff temporary passwords are still plain text in a status line (not masked); the old `IndigoHospitals` component is unused; Back in the browser does not ask about unsaved matrix changes (tab close, reload, links and tab switches do).
+
 ## 2026-12-02 — UI refactor stage a — tokens and shared components (branch `feature/ui-refactor`)
 
 - **Added:** `app/tokens.css` (new palette, radii, spacing scale, type scale, motion, focus ring, reduced motion), `app/kit.css`; kit components Alert, Checkbox, Radio, Switch, ConfirmDialog, SecretField, Drawer, StatCard, StatusBadge (one status map: `lib/status/status-map.ts`), FilterTabs, SearchBox, Breadcrumb, EntityCard, Progress, Stepper; empty and error states with icons; development-only gallery at `/dev/kit` (`page.dev.tsx`, left out of production builds by `pageExtensions`); screenshots in `docs/plans/ui-refactor-stage-a/`.

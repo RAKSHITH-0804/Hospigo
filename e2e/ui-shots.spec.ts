@@ -95,6 +95,11 @@ test('HQ home and the hospital Modules tab', async ({ browser }) => {
     await page.getByRole('tab', { name: /Modules/ }).click();
     await page.waitForTimeout(300);
   });
+  await shoot(page, 'hq-branches', async () => {
+    await page.goto(href!);
+    await page.getByRole('tab', { name: /Branches/ }).click();
+    await page.waitForTimeout(300);
+  });
 });
 
 test('staff dashboard and settings', async ({ browser }) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -41,12 +41,23 @@ export function useOverlayLifecycle(
   root: RefObject<HTMLElement | null>,
   panel: RefObject<HTMLElement | null>,
 ): void {
+  // Taken while rendering, before a field with autoFocus can take focus: this is what opened the overlay.
+  const openerRef = useRef<HTMLElement | null>(null);
+  if (openerRef.current === null && typeof document !== 'undefined') {
+    openerRef.current = document.activeElement as HTMLElement | null;
+  }
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    const opener = openerRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const release = root.current ? makeOthersInert(root.current) : () => undefined;
-    panel.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    // A control marked data-autofocus gets the focus; otherwise the first control does.
+    const wanted = panel.current?.querySelector<HTMLElement>('[data-autofocus]');
+    if (wanted) {
+      wanted.focus();
+    } else if (!panel.current?.contains(document.activeElement)) {
+      panel.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }
     return () => {
       release();
       document.body.style.overflow = previousOverflow;

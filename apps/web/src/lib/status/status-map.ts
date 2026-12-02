@@ -3,11 +3,11 @@ import { staffCopy } from '@/config/staff-copy';
 
 /**
  * The ONE place that says how a status looks and what it is called: the visit status, the payment
- * status and the refund request status. The words come from staff-copy. A status is always shown as
+ * status, the refund request status and the hospital status (HQ). The words come from staff-copy. A status is always shown as
  * words, the colour only supports it. (Before this file there were four separate maps, and WAITING
  * was amber in one place and blue in another.)
  */
-export type StatusKind = 'visit' | 'payment' | 'refund';
+export type StatusKind = 'visit' | 'payment' | 'refund' | 'hospital';
 
 type Entry = { label: string; variant: BadgeVariant };
 
@@ -34,6 +34,15 @@ export function statusEntry(kind: StatusKind, value: string): Entry | null {
         PAID: { label: c.statusPaid, variant: 'success' },
         PART_PAID: { label: c.statusPartPaid, variant: 'warning' },
         UNPAID: { label: c.statusUnpaid, variant: 'danger' },
+      };
+      return map[value] ?? null;
+    }
+    case 'hospital': {
+      const c = staffCopy.hqUi.home;
+      const map: Record<string, Entry> = {
+        ACTIVE: { label: c.statusActive, variant: 'success' },
+        INACTIVE: { label: c.statusInactive, variant: 'neutral' },
+        SUSPENDED: { label: c.statusSuspended, variant: 'warning' },
       };
       return map[value] ?? null;
     }
