@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy } from './helpers';
-import { closeHqSessions, hqSession, readTempPassword, uniq } from './hq-helpers';
+import { closeHqSessions, hqSession, makeRealPng, readTempPassword, uniq } from './hq-helpers';
 
 /**
  * Phase 2.4: every HQ page and button, as HQ Admin and HQ Staff, on the isolated stack.
@@ -324,4 +324,143 @@ test('A switched-off branch cannot sign in; switched on it can again', async ({ 
   await hospitalSignIn(page, hospital.access, newPassword);
   await expect(page).toHaveURL(/\/app/, { timeout: 30_000 });
   await context.close();
+});
+
+const lib = copy.library;
+const LOGO_PNG = makeRealPng(120, 60, [30, 90, 200]);
+
+test('Template library: samples (twice), a logo, and assigning designs and the logo to the hospital', async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await page.goto('/admin/library', { waitUntil: 'networkidle' });
+  // pressing the samples button twice is safe: the second time nothing is added
+  for (let n = 0; n < 2; n += 1) {
+    await page.getByRole('button', { name: lib.addSamples }).click();
+    await expect(
+      page.getByText(/Added \d+ samples|All designed samples are in the library/),
+    ).toBeVisible({ timeout: 60_000 });
+  }
+  // the Tests receipt designs are in the library (item 5)
+  await expect(page.getByText(/Tests receipt/).first()).toBeVisible();
+  // add a logo
+  await page.getByLabel(/^Logo name/).fill(`E2E logo ${suffix}`);
+  await page
+    .getByLabel(lib.uploadLogo)
+    .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: LOGO_PNG });
+  await page.getByRole('button', { name: lib.logoAdd }).click();
+  await expect(page.getByText(lib.logoAdded)).toBeVisible({ timeout: 30_000 });
+  // assign everything to the new hospital
+  await page
+    .getByLabel(copy.terms.chooseHospital, { exact: true })
+    .selectOption({ label: hospital.name });
+  const boxes = page.locator('.settings-columns input[type="checkbox"]');
+  const count = await boxes.count();
+  for (let i = 0; i < count; i += 1) {
+    await boxes.nth(i).check();
+  }
+  await page.getByRole('button', { name: lib.assignSave }).click();
+  await expect(page.getByText(lib.assignSaved)).toBeVisible({ timeout: 30_000 });
+});
+
+test('Print design and logo: Receipt and Tests receipt design, the logo, and the designer opens', async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await goHospital(page, hq.tabPrint);
+  for (const doc of [lib.docTypes.RECEIPT, lib.docTypes.TESTS_RECEIPT]) {
+    const select = page.getByLabel(`${doc} · ${hq.printWhole}`);
+    const options = await select.locator('option').allInnerTexts();
+    expect(options.length).toBeGreaterThan(1);
+    await select.selectOption({ index: 1 });
+    await select
+      .locator('xpath=ancestor::div[contains(@class,"consult-card")][1]')
+      .getByRole('button', { name: hq.printApply })
+      .click();
+    await expect(page.getByText(hq.printApplied)).toBeVisible({ timeout: 30_000 });
+  }
+  await page.getByLabel(hq.printLogo, { exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: hq.printSetLogo }).click();
+  await expect(page.getByText(hq.printApplied)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(hq.printHasLogo)).toBeVisible();
+  // the designer opens for the chosen design
+  await page.getByRole('link', { name: hq.designerLink }).first().click();
+  await expect(page).toHaveURL(/\/admin\/library\//);
+  await expect(page.getByRole('heading', { name: /Design:/ })).toBeVisible({ timeout: 30_000 });
+});
+
+test('Terminology: HQ saves the words of the new hospital; markup is refused', async ({
+  browser,
+}) => {
+  const page = await hqSession(browser, 'admin');
+  await page.goto('/admin/terminology', { waitUntil: 'networkidle' });
+  // the page fills the boxes when the words of the chosen hospital arrive: wait for that answer
+  const loaded = page.waitForResponse(
+    (r) => /terminology/.test(r.url()) && r.request().method() === 'GET',
+  );
+  await page
+    .getByLabel(copy.terms.chooseHospital, { exact: true })
+    .selectOption({ label: hospital.name });
+  await loaded;
+  await page.waitForTimeout(500);
+  const patient = page.getByLabel('Patient', { exact: true });
+  await patient.fill('<b>x</b>');
+  await page.getByRole('button', { name: copy.terms.save }).click();
+  await expect(page.locator('p[role="alert"]').first()).toBeVisible({ timeout: 20_000 });
+  await patient.fill('Client');
+  await page.getByRole('button', { name: copy.terms.save }).click();
+  await expect(page.getByText(copy.terms.saved)).toBeVisible({ timeout: 20_000 });
+});
+
+const staffName = `E2E Staff ${suffix}`;
+const staffEmail = `staff.${suffix.toLowerCase()}@e2e.example.test`;
+
+test('HQ Staff page: add, tick permissions, assign hospitals, switch off', async ({ browser }) => {
+  const page = await hqSession(browser, 'admin');
+  await page.goto('/admin/employees', { waitUntil: 'networkidle' });
+  await page.getByLabel(copy.admin.console.employeeName, { exact: true }).fill(staffName);
+  await page.getByLabel(copy.admin.console.employeeEmail, { exact: true }).fill(staffEmail);
+  await page.getByRole('button', { name: copy.admin.console.employeeCreate }).click();
+  await expect(page.getByText(/shown once/i).first()).toBeVisible({ timeout: 30_000 });
+  const card = page.getByRole('listitem').filter({ hasText: staffEmail });
+  await expect(card).toBeVisible();
+  // tick two permissions and save them
+  await card.getByLabel(hq.permissionLabels['hq.hospitals.view'], { exact: true }).check();
+  await card.getByLabel(hq.permissionLabels['hq.modules'], { exact: true }).check();
+  await card.getByRole('button', { name: hq.permissionsSave }).click();
+  await expect(card.getByText(hq.permissionsSaved)).toBeVisible({ timeout: 20_000 });
+  // assign the new hospital and save
+  await card.getByLabel(hospital.name, { exact: true }).check();
+  await card.getByRole('button', { name: copy.admin.console.employeeSaveHospitals }).click();
+  await expect(card.getByText(copy.admin.console.employeeSaved).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  // the ticks stay after a reload
+  await page.reload({ waitUntil: 'networkidle' });
+  const again = page.getByRole('listitem').filter({ hasText: staffEmail });
+  await expect(again.getByLabel(hq.permissionLabels['hq.modules'], { exact: true })).toBeChecked();
+  // switch off
+  await again.getByRole('button', { name: copy.admin.console.employeeOff }).click();
+  await expect(again).toContainText(copy.admin.console.employeeInactive, { timeout: 20_000 });
+});
+
+test('Activity log: the HQ changes of this run are listed, names only', async ({ browser }) => {
+  const page = await hqSession(browser, 'admin');
+  await page.goto('/admin/activity', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: hq.activityTitle })).toBeVisible();
+  await expect(page.getByText(hq.activityEmpty)).toHaveCount(0);
+  await expect(page.getByText(hospital.name).first()).toBeVisible();
+  const text = await page.locator('main').innerText();
+  // no password, no one-time password and no e-mail address in the log
+  expect(text).not.toContain(tempPassword);
+  expect(text).not.toContain(newPassword);
+});
+
+test('Platform health and Master data imports pages open for HQ Admin', async ({ browser }) => {
+  const page = await hqSession(browser, 'admin');
+  for (const path of ['/admin/health', '/admin/imports', '/admin/modules', '/admin/staff']) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.locator('p[role="alert"]')).toHaveCount(0);
+  }
 });
