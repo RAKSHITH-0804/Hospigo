@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import './design.css';
+@import './tokens.css';
+@import './kit.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -127,6 +129,7 @@
   --badge-danger: var(--destructive);
   --badge-danger-foreground: oklch(1 0 0);
   --radius-control: 0.3125rem;
+  --border-width: 1px;
   --radius-badge: 0.25rem;
 
   /* Brand panels (login / password flows) use sidebar navy + light text. */

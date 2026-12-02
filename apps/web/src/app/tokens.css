@@ -1,0 +1,114 @@
+/*
+ * Hospigo design tokens (UI refactor, stage a). The one place for the palette of the new design
+ * (dark navy navigation, blue primary, light grey page, white surface, slate text, hairline border),
+ * written as oklch: the repo rule is hex sources, oklch values, and no hex or px in this file.
+ * `muted` is a hair darker than the design file so it still reaches 4.5:1 on the page background.
+ * Loaded after design.css with the same `html:root` weight, so these values win for the whole app.
+ * Component rules that use them are in kit.css. Sizes and colours live in the three theme files only.
+ */
+
+html:root {
+  /* Palette */
+  --background: oklch(0.975 0.005 258.3);
+  --foreground: oklch(0.261 0.045 261.9);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.261 0.045 261.9);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.261 0.045 261.9);
+  --primary: oklch(0.511 0.208 263.9);
+  --primary-foreground: oklch(1 0 0);
+  --muted-foreground: oklch(0.54 0.04 258.8);
+  --border: oklch(0.92 0.013 255.5);
+  --ring: oklch(0.511 0.208 263.9);
+  --accent: oklch(0.948 0.02 264.5);
+  --accent-foreground: oklch(0.454 0.179 263.9);
+  --destructive: oklch(0.539 0.194 26.7);
+
+  /* Navigation (sidebar, brand panel of the sign-in page) */
+  --sidebar: oklch(0.228 0.046 261.7);
+  --sidebar-foreground: oklch(0.864 0.025 259.8);
+  --sidebar-muted: oklch(0.706 0.04 262.1);
+  --sidebar-primary: oklch(0.357 0.096 261.5);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.357 0.096 261.5);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.32 0.05 261.7);
+  --sidebar-ring: oklch(0.511 0.208 263.9);
+  --login-brand: var(--sidebar);
+  --login-brand-foreground: var(--sidebar-foreground);
+
+  /* Semantic colours: always shown together with text, never colour alone */
+  --success-bg: oklch(0.952 0.022 160.2);
+  --success-fg: oklch(0.458 0.106 153.3);
+  --warning-bg: oklch(0.962 0.038 83.8);
+  --warning-fg: oklch(0.494 0.109 66.9);
+  --danger-bg: oklch(0.948 0.023 17.6);
+  --danger-fg: oklch(0.5 0.182 29.5);
+  --info-bg: oklch(0.948 0.02 264.5);
+  --info-fg: oklch(0.454 0.179 263.9);
+  --badge-success: var(--success-bg);
+  --badge-success-foreground: var(--success-fg);
+  --badge-warning: var(--warning-bg);
+  --badge-warning-foreground: var(--warning-fg);
+  --badge-info: var(--info-bg);
+  --badge-info-foreground: var(--info-fg);
+  --badge-danger: var(--danger-bg);
+  --badge-danger-foreground: var(--danger-fg);
+
+  /* Radius: controls 8, panels 12 */
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --radius-card: var(--radius-panel);
+
+  /* Spacing scale 4 / 8 / 12 / 16 / 24 / 32 for the new components (the existing density tokens stay) */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+
+  /* Type: body 14, page heading 28, section 17 */
+  --font-size-body: 0.875rem;
+  --font-size-small: 0.75rem;
+  --font-size-section: 1.0625rem;
+  --font-size-page-title: 1.75rem;
+  --font-size-title: 1.75rem;
+
+  /* Controls */
+  --size-button-height: 2.25rem;
+  --size-input-height: 2.25rem;
+  --size-switch-width: 2.5rem;
+  --size-switch-height: 1.5rem;
+  --size-check: 1.125rem;
+  --size-progress: 0.5rem;
+  --size-drawer: 18rem;
+  --size-stat-value: 1.75rem;
+  --size-step-bar: 0.25rem;
+
+  /* Motion: 150 to 200 ms, none for people who ask for less */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Elevation */
+  --shadow-panel: 0 var(--border-width) 0.125rem oklch(0.25 0.04 262 / 0.06);
+  --shadow-overlay: 0 1rem 3rem oklch(0.2 0.04 265 / 0.3);
+}
+
+/* Visible keyboard focus everywhere (WCAG 2.2 AA). Components may add their own ring on top. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

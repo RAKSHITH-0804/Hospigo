@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { HistoryBackButton } from '@/components/ui/history-back-button';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
@@ -11,6 +12,7 @@ export function PageHeader({
   actions,
   backHref,
   backToPrevious,
+  breadcrumbs,
   className,
 }: {
   title: string;
@@ -20,6 +22,8 @@ export function PageHeader({
   backHref?: string;
   /** Back to the page the person came from (browser history); this address is used when there is none. */
   backToPrevious?: string;
+  /** Where the person is (parents as links, then this page). */
+  breadcrumbs?: readonly Crumb[];
   className?: string;
 }) {
   return (
@@ -27,6 +31,11 @@ export function PageHeader({
       className={cn('flex flex-wrap items-start justify-between gap-[var(--space-3)]', className)}
     >
       <div className="min-w-0 flex-1 basis-48">
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <div className="mb-[var(--sp-1)]">
+            <Breadcrumb items={breadcrumbs} />
+          </div>
+        ) : null}
         {/* The arrow sits on the title line so it lines up with the title text. */}
         <div className="flex items-center gap-[var(--space-2)]">
           {backHref ? (

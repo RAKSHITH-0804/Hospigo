@@ -29,6 +29,14 @@
 
 ## Unreleased
 
+## 2026-12-02 — UI refactor stage a — tokens and shared components (branch `feature/ui-refactor`)
+
+- **Added:** `app/tokens.css` (new palette, radii, spacing scale, type scale, motion, focus ring, reduced motion), `app/kit.css`; kit components Alert, Checkbox, Radio, Switch, ConfirmDialog, SecretField, Drawer, StatCard, StatusBadge (one status map: `lib/status/status-map.ts`), FilterTabs, SearchBox, Breadcrumb, EntityCard, Progress, Stepper; empty and error states with icons; development-only gallery at `/dev/kit` (`page.dev.tsx`, left out of production builds by `pageExtensions`); screenshots in `docs/plans/ui-refactor-stage-a/`.
+- **Changed:** Tabs link tab and panel (aria-controls, aria-labelledby) and look like underline tabs; Modal makes the page behind inert (shared `dialog-behavior.ts`); PageHeader takes breadcrumbs; body text 14px, page title 28px, controls 36px, control radius 8px, panel radius 12px (app-wide, through tokens); skeleton colour darker so it shows on white.
+- **Database / API:** none.
+- **Tests:** web 1881 to 1923 (new: kit.spec, kit-page.spec, palette-contrast.spec); no existing spec changed.
+- **Follow-ups:** `input-contrast.spec.ts` applies a gamma step to values that are already linear (it over-states the contrast); left alone, the new palette spec computes it correctly. `print.css` split deferred to stage h.
+
 ## 2026-12-02 — Phase 2.4 items 8–9 — DOB typing and patient bills tab (branch `feature/step-2-4-hq-fixes`)
 
 - **Added:** `GET /patients/:patientId/bills` (consultation and tests, newest first, paginated); Bills tab Type/date/amount/status/Print; Postman step `16b`.
