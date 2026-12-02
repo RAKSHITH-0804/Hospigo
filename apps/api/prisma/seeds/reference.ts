@@ -40,6 +40,11 @@ const PERMISSIONS = [
   { code: 'opd.vitals.write', description: 'Record and correct visit vitals' },
   { code: 'opd.notes.read', description: 'Read consultation notes and prescriptions' },
   { code: 'opd.notes.write', description: 'Write consultation notes and prescriptions' },
+  {
+    code: 'opd.prints.clinical',
+    description:
+      'Print the prescription and the patient report of a COMPLETED visit (no notes screen)',
+  },
   { code: 'opd.investigations.order', description: 'Order tests during a consultation' },
   { code: 'opd.investigations.bill', description: 'See ordered tests and bill them' },
   { code: 'opd.refunds.request', description: 'Ask for a refund or a visit cancellation' },
@@ -57,50 +62,25 @@ const PERMISSIONS = [
     description: 'Correct the profile details and department of a doctor',
   },
   { code: 'opd.doctors.own', description: 'Read and edit your own doctor profile' },
+  {
+    code: 'opd.notes.amend',
+    description: 'Change a completed consultation as a new version (with a reason)',
+  },
+  {
+    code: 'patients.history.view_all',
+    description:
+      'Read any patient of the hospital with the full history (read-only; views are logged)',
+  },
+  {
+    code: 'print.templates.choose',
+    description:
+      'Choose a print template or a logo from the Indigo library for this hospital or branch',
+  },
+  {
+    code: 'print.templates.manage',
+    description: 'Make and change print templates and logos (HQ only; never a hospital role)',
+  },
 ] as const;
-
-/**
- * Permissions the BRANCH ADMIN role never receives automatically (the SuperAdmin has a shorter list
- * below). Branch Admins read visits and bills, but do not create visits, collect cash, or see clinical data
- * (queue, vitals, consultation notes). Hospitals can still grant them through their own roles.
- * Codes that are not in the catalog yet (clinical steps) are listed so they stay excluded.
- * Admins DO get opd.refunds.approve (they decide refunds) but never ask for one, order tests or bill them.
- */
-export const ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
-  'opd.visits.create',
-  'opd.billing.collect',
-  'opd.queue.read',
-  'opd.vitals.read',
-  'opd.vitals.write',
-  'opd.notes.read',
-  'opd.notes.write',
-  'opd.investigations.order',
-  'opd.investigations.bill',
-  'opd.refunds.request',
-  'opd.doctors.own',
-  // Step 7d: roles are made by the SuperAdmin only (a Branch Admin gives existing roles to staff)
-  'role.write',
-];
-
-/**
- * What the SuperAdmin never receives automatically: the ACTIONS that belong to a person (taking
- * cash, creating a visit, writing a note, recording vitals, ordering or billing tests, asking for a
- * refund). The SuperAdmin DOES receive the read permissions of the OPD floor (queue, vitals, notes),
- * so the main controller of a hospital can see everything and approve what needs approving, while
- * the work itself stays with the roles that do it. The API still ties many actions to a person (only
- * the visit's own doctor completes a consultation) and records reads of clinical data.
- * Branch Admin keeps the longer list above.
- */
-export const SUPER_ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
-  'opd.visits.create',
-  'opd.billing.collect',
-  'opd.vitals.write',
-  'opd.notes.write',
-  'opd.investigations.order',
-  'opd.investigations.bill',
-  'opd.refunds.request',
-  'opd.doctors.own',
-];
 
 /** Idempotent prod-safe catalog seed (modules, permissions). System role templates are per-tenant. */
 export async function seedReferenceData(prisma: PrismaClient): Promise<void> {
@@ -238,73 +218,9 @@ const PATIENT_FIELD_CATALOG = [
   },
 ] as const;
 
-export const SYSTEM_ROLE_CODES = {
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  BRANCH_ADMIN: 'BRANCH_ADMIN',
-} as const;
-
-export async function ensureSystemRolesForTenant(
-  prisma: PrismaClient,
-  tenantId: string,
-): Promise<{ superAdminRoleId: string; branchAdminRoleId: string }> {
-  const allPermissions = await prisma.permission.findMany({ where: { isActive: true } });
-  const branchAdminExcluded = new Set(ADMIN_EXCLUDED_PERMISSION_CODES);
-  const superAdminExcluded = new Set(SUPER_ADMIN_EXCLUDED_PERMISSION_CODES);
-
-  const superAdmin = await prisma.role.upsert({
-    where: { tenantId_code: { tenantId, code: SYSTEM_ROLE_CODES.SUPER_ADMIN } },
-    create: {
-      tenantId,
-      code: SYSTEM_ROLE_CODES.SUPER_ADMIN,
-      name: 'SuperAdmin',
-      description: 'Full hospital-scope permissions',
-      isSystem: true,
-    },
-    update: { name: 'SuperAdmin', isActive: true, isSystem: true },
-  });
-
-  const branchAdmin = await prisma.role.upsert({
-    where: { tenantId_code: { tenantId, code: SYSTEM_ROLE_CODES.BRANCH_ADMIN } },
-    create: {
-      tenantId,
-      code: SYSTEM_ROLE_CODES.BRANCH_ADMIN,
-      name: 'Branch Admin',
-      description: 'Branch-scope administration',
-      isSystem: true,
-    },
-    update: { name: 'Branch Admin', isActive: true, isSystem: true },
-  });
-
-  const roles = [
-    { id: superAdmin.id, excluded: superAdminExcluded },
-    { id: branchAdmin.id, excluded: branchAdminExcluded },
-  ];
-  for (const role of roles) {
-    for (const permission of allPermissions) {
-      if (role.excluded.has(permission.code)) {
-        continue;
-      }
-      await prisma.rolePermission.upsert({
-        where: {
-          tenantId_roleId_permissionId: {
-            tenantId,
-            roleId: role.id,
-            permissionId: permission.id,
-          },
-        },
-        create: { tenantId, roleId: role.id, permissionId: permission.id },
-        update: { isActive: true },
-      });
-    }
-    // Idempotent clean-up: an excluded permission granted by an earlier seed run is switched off.
-    const excludedIds = allPermissions.filter((p) => role.excluded.has(p.code)).map((p) => p.id);
-    if (excludedIds.length > 0) {
-      await prisma.rolePermission.updateMany({
-        where: { tenantId, roleId: role.id, permissionId: { in: excludedIds } },
-        data: { isActive: false },
-      });
-    }
-  }
-
-  return { superAdminRoleId: superAdmin.id, branchAdminRoleId: branchAdmin.id };
-}
+export {
+  ADMIN_EXCLUDED_PERMISSION_CODES,
+  SUPER_ADMIN_EXCLUDED_PERMISSION_CODES,
+  SYSTEM_ROLE_CODES,
+  ensureSystemRolesForTenant,
+} from '../../src/database/system-roles';

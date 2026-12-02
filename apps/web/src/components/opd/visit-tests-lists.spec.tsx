@@ -4,7 +4,13 @@ import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { VisitTestsPanel } from '@/components/opd/visit-tests-panel';
 import { staffCopy } from '@/config/staff-copy';
 import type { OrderView, VisitTestsResponse } from '@/lib/opd/tests-types';
-import type { BillView, VisitsTabData, VisitView } from '@/lib/opd/types';
+import type {
+  BillsTabData,
+  BillView,
+  PatientBillListItem,
+  VisitsTabData,
+  VisitView,
+} from '@/lib/opd/types';
 
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
@@ -37,7 +43,15 @@ const visit = (over: Partial<VisitView> = {}): VisitView => ({
   visitType: 'NEW',
   visitDate: '2026-11-20',
   branch: { id: 'b1', name: 'North Main' },
-  patient: { id: 'p1', uhid: 'UH-1', name: 'Asha Rao' },
+  patient: {
+    id: 'p1',
+    uhid: 'UH-1',
+    name: 'Asha Rao',
+    gender: 'F',
+    dobIsEstimated: false,
+    ageYears: 30,
+    age: { years: 30, months: 0, days: 5 },
+  },
   doctor: { id: 'd1', code: 'D2', name: 'Doctor North 2' },
   previousVisitId: null,
   token: { date: '2026-11-20', no: 3, label: 'T3' },
@@ -47,6 +61,23 @@ const visit = (over: Partial<VisitView> = {}): VisitView => ({
   ...over,
 });
 const tab = (...items: VisitView[]): VisitsTabData => ({
+  status: 'ok',
+  data: { items, total: items.length, page: 1, pageSize: 10 },
+});
+const patientBill = (over: Partial<PatientBillListItem> = {}): PatientBillListItem => ({
+  id: 'bill-1',
+  visitId: 'visit-1',
+  billNumber: 'B-26/00001',
+  billType: 'CONSULTATION',
+  billDate: '2026-11-20T04:00:00.000Z',
+  totalPaise: 60000,
+  paidPaise: 60000,
+  refundedPaise: 0,
+  paymentStatus: 'PAID',
+  visitStatus: 'WAITING',
+  ...over,
+});
+const billsTab = (...items: PatientBillListItem[]): BillsTabData => ({
   status: 'ok',
   data: { items, total: items.length, page: 1, pageSize: 10 },
 });
@@ -116,14 +147,22 @@ describe('Bills tab actions', () => {
   it('"Request refund" only before the consultation starts and only when something can be returned', () => {
     render(
       <BillsPanel
-        tab={tab(
-          visit({ id: 'w', bill: bill({ billNumber: 'B-WAIT' }) }),
-          visit({ id: 'i', status: 'IN_CONSULTATION', bill: bill({ billNumber: 'B-IN' }) }),
-          visit({
-            id: 'r',
-            bill: bill({ billNumber: 'B-ALLBACK', refundedPaise: 60000 }),
+        tab={billsTab(
+          patientBill({ id: 'w', billNumber: 'B-WAIT', visitStatus: 'WAITING' }),
+          patientBill({
+            id: 'i',
+            billNumber: 'B-IN',
+            visitId: 'i',
+            visitStatus: 'IN_CONSULTATION',
           }),
-          visit({ id: 'f', bill: bill({ billNumber: 'B-FREE', totalPaise: 0, paidPaise: 0 }) }),
+          patientBill({ id: 'r', billNumber: 'B-ALLBACK', refundedPaise: 60000 }),
+          patientBill({ id: 'f', billNumber: 'B-FREE', totalPaise: 0, paidPaise: 0 }),
+          patientBill({
+            id: 't',
+            billNumber: 'B-TEST',
+            billType: 'INVESTIGATION',
+            visitStatus: 'WAITING',
+          }),
         )}
         hrefFor={href}
         canReadBills
@@ -131,7 +170,7 @@ describe('Bills tab actions', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Request refund: bill B-WAIT' })).toBeTruthy();
-    for (const n of ['B-IN', 'B-ALLBACK', 'B-FREE']) {
+    for (const n of ['B-IN', 'B-ALLBACK', 'B-FREE', 'B-TEST']) {
       expect(screen.queryByRole('button', { name: `Request refund: bill ${n}` })).toBeNull();
     }
   });
@@ -139,10 +178,10 @@ describe('Bills tab actions', () => {
   it('shows "Refunded" next to "Paid" when money was returned (fully or in part)', () => {
     render(
       <BillsPanel
-        tab={tab(
-          visit({ id: 'f', bill: bill({ billNumber: 'B-FULL', refundedPaise: 60000 }) }),
-          visit({ id: 'p', bill: bill({ billNumber: 'B-PART', refundedPaise: 10000 }) }),
-          visit({ id: 'n', bill: bill({ billNumber: 'B-NONE' }) }),
+        tab={billsTab(
+          patientBill({ id: 'f', billNumber: 'B-FULL', refundedPaise: 60000 }),
+          patientBill({ id: 'p', billNumber: 'B-PART', refundedPaise: 10000 }),
+          patientBill({ id: 'n', billNumber: 'B-NONE' }),
         )}
         hrefFor={href}
         canReadBills
@@ -154,7 +193,7 @@ describe('Bills tab actions', () => {
   });
 
   it('shows no refund button without the permission', () => {
-    render(<BillsPanel tab={tab(visit())} hrefFor={href} canReadBills />);
+    render(<BillsPanel tab={billsTab(patientBill())} hrefFor={href} canReadBills />);
     expect(screen.queryByRole('button', { name: /Request refund/ })).toBeNull();
   });
 });

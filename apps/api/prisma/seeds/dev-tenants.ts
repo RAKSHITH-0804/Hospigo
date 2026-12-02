@@ -249,6 +249,7 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
   }
 
   await seedDevPatients(prisma);
+  await seedIndigoDemoPeople(prisma);
 
   console.log('Dev tenant seed complete.');
 }
@@ -280,6 +281,7 @@ async function seedOpdMasters(
       'opd.queue.read',
       'opd.investigations.bill',
       'opd.refunds.request',
+      'opd.prints.clinical',
     ],
     [OPD_ROLE_CODES.NURSE]: [
       'opd.masters.read',
@@ -289,10 +291,12 @@ async function seedOpdMasters(
       'opd.vitals.read',
       'opd.vitals.write',
       'opd.notes.read',
+      'opd.prints.clinical',
     ],
     [OPD_ROLE_CODES.DOCTOR]: [
       'opd.masters.read',
       'patients.registry.read',
+      'patients.history.view_all',
       'opd.visits.read',
       'opd.queue.read',
       'opd.vitals.read',
@@ -1129,4 +1133,52 @@ async function ensureBranchRole(
     create: { tenantId, assignmentId: assignment.id, branchId },
     update: { isActive: true },
   });
+}
+
+/**
+ * Dev only: a demo HQ Admin and a demo HQ Staff (assigned to Demo North) for the test database, the
+ * HQ tests and the Postman collections (HQ never enters a hospital). They are created only when
+ * SEED_INDIGO_PASSWORD is set in .env; production never runs this seed.
+ */
+async function seedIndigoDemoPeople(prisma: PrismaClient): Promise<void> {
+  const password = process.env.SEED_INDIGO_PASSWORD;
+  if (!password) {
+    console.log('SEED_INDIGO_PASSWORD is not set: no demo HQ people created.');
+    return;
+  }
+  const passwordHash = await argon2.hash(password);
+  const people = [
+    { email: 'hq.admin@indigo.example.org', displayName: 'HQ Admin', indigoRole: 'OWNER' },
+    {
+      email: 'hq.staff@indigo.example.org',
+      displayName: 'HQ Staff',
+      indigoRole: 'EMPLOYEE',
+    },
+  ] as const;
+  const north = await prisma.hospital.findUnique({ where: { code: 'DEMO_NORTH' } });
+  for (const person of people) {
+    const row = await prisma.hqUser.upsert({
+      where: { email: person.email },
+      create: { ...person, passwordHash, mustChangePassword: false, passwordChangedAt: new Date() },
+      update: { ...person, passwordHash, mustChangePassword: false, isActive: true },
+    });
+    if (person.indigoRole === 'EMPLOYEE') {
+      // the demo HQ Staff may see the hospitals and the counts (an HQ Admin changes the ticks)
+      await prisma.hqUserPermission.createMany({
+        data: ['hq.hospitals.view', 'hq.monitor'].map((permission) => ({
+          hqUserId: row.id,
+          permission,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    if (person.indigoRole === 'EMPLOYEE' && north) {
+      await prisma.hqUserHospital.upsert({
+        where: { hqUserId_tenantId: { hqUserId: row.id, tenantId: north.id } },
+        create: { hqUserId: row.id, tenantId: north.id },
+        update: {},
+      });
+    }
+  }
+  console.log('Demo HQ Admin and HQ Staff are ready.');
 }

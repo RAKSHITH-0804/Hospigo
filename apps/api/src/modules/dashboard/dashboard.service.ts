@@ -1,0 +1,230 @@
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { CLOCK, type Clock } from '../../common/clock';
+import { TenantDb } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
+import { ownDoctorId } from '../opd-clinical/clinical-visit';
+import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
+import type { Actor } from '../opd-visits/opd-visits.service';
+
+/** The trend charts show this many days; the payment mix and top doctors use the longer window. */
+export const DASHBOARD_TREND_DAYS = 14;
+export const DASHBOARD_WINDOW_DAYS = 30;
+const DAY_MS = 86_400_000;
+const OPEN_STATUSES = ['WAITING', 'IN_CONSULTATION'];
+/** A patient who has been waiting longer than this (minutes) is listed under "Attention required". */
+export const DASHBOARD_LONG_WAIT_MINUTES = Number(process.env.DASHBOARD_LONG_WAIT_MINUTES ?? 30);
+
+export type DashboardSummary = {
+  branchId: string;
+  /** BRANCH: the active branch only. ALL: the combined view of the caller's branches (Phase 2.2). */
+  scope: 'BRANCH' | 'ALL';
+  branchIds: string[];
+  /** Which blocks the caller may see (the screens show only these). */
+  sections: {
+    money: boolean;
+    queue: boolean;
+    vitals: boolean;
+    doctor: boolean;
+    approvals: boolean;
+  };
+  today: {
+    registrations: number;
+    visits: number;
+    waiting: number;
+    completed: number;
+    /** Waiting longer than DASHBOARD_LONG_WAIT_MINUTES (null when the caller may not see the queue). */
+    longWaiting: number | null;
+    collectionPaise: number | null;
+  };
+  trend: Array<{ date: string; visits: number; collectionPaise: number | null }>;
+  /** `code` is the payment mode code, for the click-through to the report. */
+  paymentMix: Array<{ mode: string; code: string; amountPaise: number }>;
+  /** `doctorId` is the doctor profile, for the click-through to the report. */
+  topDoctors: Array<{ doctor: string; doctorId: string; visits: number }>;
+  vitals: { waiting: number; recordedToday: number } | null;
+  doctor: { myWaiting: number; mySeenToday: number } | null;
+  pendingApprovals: number | null;
+};
+
+/**
+ * Step 2.1d: the numbers behind the dashboards. Everything is counted from real rows of the active
+ * branch; nothing is invented here or on the screen. A block the caller may not see (money,
+ * clinical) is left out by the permission checks.
+ */
+@Injectable()
+export class DashboardService {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly access: AccessService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  /**
+   * `allBranches`: the combined view of every branch the caller may read (Phase 2.2). It needs the
+   * permission on SEVERAL branches (a Super Admin, or an Admin given more than one branch); each block
+   * is counted over exactly those branches. Anyone else gets a 403.
+   */
+  async summary(actor: Actor, allBranches = false): Promise<DashboardSummary> {
+    let scopeIds = [actor.branchId];
+    if (allBranches) {
+      scopeIds = await this.access.permittedBranches('opd.billing.read', 'OPD');
+      const more = await this.access.permittedBranches('opd.visits.read', 'OPD');
+      scopeIds = scopeIds.length > 1 ? scopeIds : more;
+      if (scopeIds.length < 2) {
+        throw new ForbiddenException();
+      }
+    }
+    const inScope = { in: scopeIds };
+    const [money, queue, vitalsRead, approvals] = await Promise.all([
+      this.access.can('opd.billing.read', actor.branchId, 'OPD'),
+      this.access.can('opd.visits.read', actor.branchId, 'OPD'),
+      this.access.can('opd.vitals.read', actor.branchId, 'OPD'),
+      this.access.can('opd.refunds.approve', actor.branchId, 'OPD'),
+    ]);
+    return this.tenantDb.withTenant(async (tx) => {
+      const settings = await tx.opdSettings.findFirst({ where: { tenantId: actor.tenantId } });
+      const timeZone = settings?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
+      const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone });
+      const now = this.clock.now();
+      const today = dayKey(now);
+      const keys = Array.from({ length: DASHBOARD_TREND_DAYS }, (_, i) =>
+        dayKey(new Date(now.getTime() - (DASHBOARD_TREND_DAYS - 1 - i) * DAY_MS)),
+      );
+      const since = new Date(now.getTime() - (DASHBOARD_WINDOW_DAYS + 1) * DAY_MS);
+      const sinceDay = new Date(`${dayKey(since)}T00:00:00.000Z`);
+      const recent = new Date(now.getTime() - 2 * DAY_MS);
+      const own = await ownDoctorId(tx, actor);
+
+      const visits = queue
+        ? await tx.opdVisit.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: inScope,
+              visitDate: { gte: sinceDay },
+              status: { not: 'CANCELLED' },
+            },
+            select: {
+              id: true,
+              visitDate: true,
+              status: true,
+              queuedAt: true,
+              doctorProfileId: true,
+              doctor: { select: { user: { select: { displayName: true } } } },
+            },
+          })
+        : [];
+      // a visit belongs to its visit date (the business day), not to the moment the row was written
+      const visitDay = (v: { visitDate: Date }) => v.visitDate.toISOString().slice(0, 10);
+      const todays = visits.filter((v) => visitDay(v) === today);
+
+      const newPatients = await tx.patient.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          registeredBranchId: inScope,
+          createdAt: { gte: recent },
+        },
+        select: { createdAt: true },
+      });
+      const registrations = newPatients.filter((p) => dayKey(p.createdAt) === today).length;
+
+      const payments = money
+        ? await tx.payment.findMany({
+            where: { tenantId: actor.tenantId, branchId: inScope, paidAt: { gte: since } },
+            select: {
+              amountPaise: true,
+              paidAt: true,
+              paymentMode: { select: { name: true, code: true } },
+            },
+          })
+        : [];
+      const collectionByDay = new Map<string, number>();
+      const mix = new Map<string, { name: string; amountPaise: number }>();
+      for (const p of payments) {
+        const key = dayKey(p.paidAt);
+        collectionByDay.set(key, (collectionByDay.get(key) ?? 0) + p.amountPaise);
+        const code = p.paymentMode.code;
+        mix.set(code, {
+          name: p.paymentMode.name,
+          amountPaise: (mix.get(code)?.amountPaise ?? 0) + p.amountPaise,
+        });
+      }
+
+      const perDoctor = new Map<string, { name: string; visits: number }>();
+      for (const v of visits) {
+        perDoctor.set(v.doctorProfileId, {
+          name: v.doctor.user.displayName,
+          visits: (perDoctor.get(v.doctorProfileId)?.visits ?? 0) + 1,
+        });
+      }
+
+      let vitals: DashboardSummary['vitals'] = null;
+      if (vitalsRead) {
+        const recorded = await tx.visitVitals.findMany({
+          where: { tenantId: actor.tenantId, branchId: inScope, createdAt: { gte: recent } },
+          select: { visitId: true, createdAt: true },
+        });
+        const hasVitals = new Set(recorded.map((r) => r.visitId));
+        const recordedToday = new Set(
+          recorded.filter((r) => dayKey(r.createdAt) === today).map((r) => r.visitId),
+        );
+        vitals = {
+          waiting: todays.filter((v) => v.status === 'WAITING' && !hasVitals.has(v.id)).length,
+          recordedToday: recordedToday.size,
+        };
+      }
+
+      const pendingApprovals = approvals
+        ? await tx.refundRequest.count({
+            where: { tenantId: actor.tenantId, branchId: inScope, status: 'REQUESTED' },
+          })
+        : null;
+
+      return {
+        branchId: actor.branchId,
+        scope: allBranches ? ('ALL' as const) : ('BRANCH' as const),
+        branchIds: scopeIds,
+        sections: { money, queue, vitals: vitalsRead, doctor: own !== null, approvals },
+        today: {
+          registrations,
+          visits: todays.length,
+          waiting: todays.filter((v) => OPEN_STATUSES.includes(v.status)).length,
+          completed: todays.filter((v) => v.status === 'COMPLETED').length,
+          longWaiting: queue
+            ? todays.filter(
+                (v) =>
+                  v.status === 'WAITING' &&
+                  v.queuedAt !== null &&
+                  now.getTime() - v.queuedAt.getTime() > DASHBOARD_LONG_WAIT_MINUTES * 60_000,
+              ).length
+            : null,
+          collectionPaise: money ? (collectionByDay.get(today) ?? 0) : null,
+        },
+        trend: keys.map((date) => ({
+          date,
+          visits: visits.filter((v) => visitDay(v) === date).length,
+          collectionPaise: money ? (collectionByDay.get(date) ?? 0) : null,
+        })),
+        paymentMix: [...mix]
+          .map(([code, m]) => ({ mode: m.name, code, amountPaise: m.amountPaise }))
+          .sort((a, b) => b.amountPaise - a.amountPaise),
+        topDoctors: [...perDoctor]
+          .map(([doctorId, d]) => ({ doctor: d.name, doctorId, visits: d.visits }))
+          .sort((a, b) => b.visits - a.visits)
+          .slice(0, 5),
+        vitals,
+        doctor:
+          own === null
+            ? null
+            : {
+                myWaiting: todays.filter(
+                  (v) => v.doctorProfileId === own && OPEN_STATUSES.includes(v.status),
+                ).length,
+                mySeenToday: todays.filter(
+                  (v) => v.doctorProfileId === own && v.status === 'COMPLETED',
+                ).length,
+              },
+        pendingApprovals,
+      };
+    });
+  }
+}

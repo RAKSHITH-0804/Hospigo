@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -15,7 +16,11 @@ import { RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
-import { CreateVisitDto, PreviewVisitDto } from './dto/create-visit.dto';
+import {
+  CreateVisitDto,
+  PreviewVisitDto,
+  UpdateReceptionSymptomsDto,
+} from './dto/create-visit.dto';
 import { OPD_VISITS_CONFIG as C } from './opd-visits.config';
 import { OpdVisitsService, type Actor } from './opd-visits.service';
 
@@ -101,6 +106,20 @@ export class OpdVisitsController {
     return this.visits.getVisit(id, actorOf(req));
   }
 
+  @Put('opd/visits/:id/reception-symptoms')
+  @RequirePermission('opd.visits.create', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Reception sets or clears the symptoms of a visit (until the doctor starts the consultation)',
+  })
+  async setSymptoms(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @Body() body: UpdateReceptionSymptomsDto,
+  ) {
+    return this.visits.setReceptionSymptoms(id, body.receptionSymptoms, actorOf(req));
+  }
+
   @Get('patients/:patientId/visits')
   @RequirePermission('opd.visits.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Visits of one patient in the active branch, newest first' })
@@ -111,6 +130,25 @@ export class OpdVisitsController {
     @Query('pageSize') pageSize?: string,
   ) {
     return this.visits.listForPatient(
+      patientId,
+      actorOf(req),
+      positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
+      positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
+    );
+  }
+
+  @Get('patients/:patientId/bills')
+  @RequirePermission('opd.billing.read', { module: 'OPD' })
+  @ApiOperation({
+    summary: 'All bills of one patient in the active branch (consultation and tests), newest first',
+  })
+  async billsForPatient(
+    @Req() req: HttpReq,
+    @Param('patientId') patientId: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.visits.listBillsForPatient(
       patientId,
       actorOf(req),
       positiveInt(page, 1, Number.MAX_SAFE_INTEGER),

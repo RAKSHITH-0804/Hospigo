@@ -19,7 +19,8 @@ import { staffCopy } from '@/config/staff-copy';
 import { ABORTED_CODE, buildListPath, errorMessageFor, patientsApi } from '@/lib/patients/client';
 import { isSearchable, listUrlQuery, type PatientListParams } from '@/lib/patients/list-params';
 import {
-  ageLabel,
+  ageDisplay,
+  EMPTY_VALUE,
   formatPhoneDisplay,
   formatRegisteredOn,
   genderLabel,
@@ -254,7 +255,11 @@ export function PatientsSearch({
       cell: (row) => genderLabel(row.gender),
       hideOnPhone: true,
     },
-    { id: 'age', header: copy.search.columns.age, cell: (row) => ageLabel(row.ageYears) },
+    {
+      id: 'age',
+      header: copy.search.columns.age,
+      cell: (row) => (row.ageYears === null ? EMPTY_VALUE : ageDisplay(row)),
+    },
     {
       id: 'phone',
       header: copy.search.columns.phone,
@@ -397,8 +402,25 @@ export function PatientsSearch({
                   <CardHeader>
                     <CardTitle className="section-heading">{copy.search.quickView.title}</CardTitle>
                   </CardHeader>
-                  <CardContent className="flex flex-col gap-[var(--space-3)]">
-                    <dl className="flex flex-col gap-[var(--space-2)] type-label">
+                  <CardContent className="flex flex-col gap-[var(--space-4)]">
+                    <div className="quick-head">
+                      <span className="quick-avatar" aria-hidden="true">
+                        {selected.name
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]!.toUpperCase())
+                          .join('')}
+                      </span>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="type-body truncate font-bold">{selected.name}</span>
+                        <span className="type-small text-muted-foreground">
+                          {selected.uhid} · {genderLabel(selected.gender)} ·{' '}
+                          {selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected)}
+                        </span>
+                      </div>
+                    </div>
+                    <dl className="quick-facts type-label">
                       <div>
                         <dt className="text-muted-foreground">{copy.search.quickView.uhid}</dt>
                         <dd>{selected.uhid}</dd>
@@ -420,7 +442,7 @@ export function PatientsSearch({
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{copy.search.quickView.age}</dt>
-                        <dd>{ageLabel(selected.ageYears)}</dd>
+                        <dd>{selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected)}</dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{copy.search.quickView.phone}</dt>

@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { zonedParts } from '../patients/uhid.util';
 import { localDate, type Actor } from '../opd-visits/opd-visits.service';
@@ -15,12 +16,15 @@ import {
 } from './clinical-visit';
 import type {
   AddendumDto,
+  AmendConsultationDto,
   PrescriptionItemDto,
   SaveNoteDto,
   SavePrescriptionDto,
 } from './dto/clinical.dto';
 import { OPD_CLINICAL_AUDIT as AUDIT, OPD_CLINICAL_CONFIG as C } from './opd-clinical.config';
 import { clinicalError, ClinicalErrorCode as E } from './opd-clinical.errors';
+import { OPD_INVESTIGATIONS_CONFIG as INVESTIGATIONS_C } from '../opd-investigations/opd-investigations.config';
+import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 
 const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
 const clean = (s: string | undefined): string | null => {
@@ -33,6 +37,10 @@ const NOTE_INCLUDE = {
   addenda: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: { author: { select: { id: true, displayName: true } } },
+  },
+  versions: {
+    orderBy: { versionNo: 'asc' },
+    include: { editor: { select: { id: true, displayName: true } } },
   },
 } satisfies Prisma.ConsultationInclude;
 
@@ -116,22 +124,30 @@ async function loadDoctorDetails(
   };
 }
 
-function toNoteView(note: NoteRow | null) {
-  if (!note) {
-    return { consultation: null, prescription: [], addenda: [] };
-  }
+/** What a version holds: the whole text of the note and the prescription as they became. */
+export type NoteSnapshot = {
+  complaints: string | null;
+  diagnosis: string | null;
+  advice: string | null;
+  followUpDate: string | null;
+  prescription: Array<{
+    lineNo: number;
+    medicineId: string | null;
+    medicineName: string;
+    isUnlisted: boolean;
+    dose: string;
+    frequency: string;
+    duration: string;
+    instructions: string | null;
+  }>;
+};
+
+function snapshotOfOriginal(note: NoteRow): NoteSnapshot {
   return {
-    consultation: {
-      id: note.id,
-      status: note.status,
-      complaints: note.complaints,
-      diagnosis: note.diagnosis,
-      advice: note.advice,
-      followUpDate: note.followUpDate ? isoDate(note.followUpDate) : null,
-      completedAt: note.completedAt ? note.completedAt.toISOString() : null,
-      createdAt: note.createdAt.toISOString(),
-      updatedAt: note.updatedAt.toISOString(),
-    },
+    complaints: note.complaints,
+    diagnosis: note.diagnosis,
+    advice: note.advice,
+    followUpDate: note.followUpDate ? isoDate(note.followUpDate) : null,
     prescription: note.prescriptionItems.map((i) => ({
       lineNo: i.lineNo,
       medicineId: i.medicineId,
@@ -141,6 +157,57 @@ function toNoteView(note: NoteRow | null) {
       frequency: i.frequency,
       duration: i.duration,
       instructions: i.instructions,
+    })),
+  };
+}
+
+/** The note as it is NOW: the latest version when there is one, else the original. */
+function effectiveSnapshot(note: NoteRow): NoteSnapshot {
+  const latest = note.versions[note.versions.length - 1];
+  return latest ? (latest.snapshot as unknown as NoteSnapshot) : snapshotOfOriginal(note);
+}
+
+/** The same for a note read with its versions and prescription rows (the all-patients history). */
+export function effectiveSnapshotOf(
+  note: Pick<
+    NoteRow,
+    'complaints' | 'diagnosis' | 'advice' | 'followUpDate' | 'prescriptionItems'
+  > & {
+    versions: Array<{ snapshot: unknown }>;
+  },
+): NoteSnapshot {
+  const latest = note.versions[note.versions.length - 1];
+  return latest
+    ? (latest.snapshot as NoteSnapshot)
+    : snapshotOfOriginal(note as unknown as NoteRow);
+}
+
+function toNoteView(note: NoteRow | null) {
+  if (!note) {
+    return { consultation: null, prescription: [], addenda: [], versions: [] };
+  }
+  const now = effectiveSnapshot(note);
+  return {
+    consultation: {
+      id: note.id,
+      status: note.status,
+      complaints: now.complaints,
+      diagnosis: now.diagnosis,
+      advice: now.advice,
+      followUpDate: now.followUpDate,
+      /** true once an Admin has changed the completed note; the original stays in the history. */
+      amended: note.versions.length > 0,
+      currentVersion: note.versions.length,
+      completedAt: note.completedAt ? note.completedAt.toISOString() : null,
+      createdAt: note.createdAt.toISOString(),
+      updatedAt: note.updatedAt.toISOString(),
+    },
+    prescription: now.prescription,
+    versions: note.versions.map((v) => ({
+      versionNo: v.versionNo,
+      reason: v.reason,
+      editedBy: { id: v.editor.id, name: v.editor.displayName },
+      at: v.createdAt.toISOString(),
     })),
     addenda: note.addenda.map((a) => ({
       id: a.id,
@@ -162,6 +229,7 @@ function toNoteView(note: NoteRow | null) {
 export class ConsultationService {
   constructor(
     private readonly tenantDb: TenantDb,
+    private readonly access: AccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -211,13 +279,21 @@ export class ConsultationService {
    * always sees only their own: the filter can never widen it). For the whole branch the answer
    * also lists the doctors that have visits in the queue, so the screen can offer them as a filter.
    */
-  async queue(actor: Actor, doctorProfileId?: string) {
+  async queue(actor: Actor, doctorProfileId?: string, allBranches = false) {
+    // Phase 2.2: the combined view of every branch the caller may read the queue of (needs two or more)
+    let scopeIds = [actor.branchId];
+    if (allBranches) {
+      scopeIds = await this.access.permittedBranches('opd.queue.read', 'OPD');
+      if (scopeIds.length < 2) {
+        throw new ForbiddenException();
+      }
+    }
     return this.tenantDb.withTenant(async (tx) => {
       const { prefix, today, startOfToday } = await this.dayInfo(tx, actor);
       const own = await ownDoctorId(tx, actor);
       const floor = {
         tenantId: actor.tenantId,
-        branchId: actor.branchId,
+        branchId: { in: scopeIds },
         OR: [
           { status: { in: ['WAITING', 'IN_CONSULTATION'] as ('WAITING' | 'IN_CONSULTATION')[] } },
           { status: 'COMPLETED' as const, completedAt: { gte: startOfToday } },
@@ -238,6 +314,16 @@ export class ConsultationService {
             b.id.localeCompare(a.id),
         );
       const ordered = [...open, ...done];
+      const branchNames = new Map(
+        allBranches
+          ? (
+              await tx.branch.findMany({
+                where: { tenantId: actor.tenantId, id: { in: scopeIds } },
+                select: { id: true, name: true },
+              })
+            ).map((b) => [b.id, b.name])
+          : [],
+      );
       const withVitals = await tx.visitVitals.findMany({
         where: { tenantId: actor.tenantId, visitId: { in: ordered.map((r) => r.id) } },
         select: { visitId: true },
@@ -261,11 +347,12 @@ export class ConsultationService {
             .sort((a, b) => a.name.localeCompare(b.name));
       return {
         date: isoDate(today),
-        scope: own ? 'OWN' : 'BRANCH',
+        scope: own ? 'OWN' : allBranches ? 'ALL' : 'BRANCH',
         total: ordered.length,
         doctors,
         items: ordered.map((r) => ({
           ...toVisitSummary(r, prefix, today),
+          ...(allBranches ? { branchName: branchNames.get(r.branchId) ?? null } : {}),
           vitalsRecorded: hasVitals.has(r.id),
         })),
       };
@@ -440,36 +527,136 @@ export class ConsultationService {
 
   // ------------------------------------------------------------------------------ addendum
 
-  /** A correction of a COMPLETED note: new text, who, when and why. The note itself stays frozen. */
-  async addAddendum(visitId: string, body: AddendumDto, actor: Actor) {
-    return this.tenantDb.withTenant(async (tx) => {
-      const { visit } = await this.doctorContext(tx, actor, visitId);
-      const text = clean(body.text);
-      const reason = clean(body.reason);
-      if (text === null || reason === null) {
-        throw clinicalError(400, E.ADDENDUM_INVALID);
-      }
-      const note = await this.findNote(tx, actor, visit.id);
-      if (!note || note.status !== 'COMPLETED' || visit.status !== 'COMPLETED') {
-        throw clinicalError(409, E.ADDENDUM_NEEDS_COMPLETED_NOTE);
-      }
-      const addendum = await tx.consultationAddendum.create({
-        data: {
-          tenantId: actor.tenantId,
-          branchId: actor.branchId,
-          consultationId: note.id,
+  /**
+   * RETIRED (Step 2.1b): nobody adds an addendum any more, not even the doctor. A completed note is
+   * changed by an Admin as a new version (amend). The addenda already written stay as history.
+   */
+  async addAddendum(_visitId: string, _body: AddendumDto, _actor: Actor): Promise<never> {
+    throw clinicalError(409, E.ADDENDUM_RETIRED);
+  }
+
+  /**
+   * Changes a COMPLETED note as a new version: who, when and a required reason. Only what is sent
+   * changes; the version holds the whole text as it became and the original stays untouched (the
+   * database refuses to edit or delete a version). Billed tests are never touched. Needs the
+   * permission opd.notes.amend (Admin, Super Admin, Indigo Owner), not being the doctor.
+   */
+  async amend(visitId: string, body: AmendConsultationDto, actor: Actor) {
+    const reason = clean(body.reason);
+    if (reason === null || reason.length < C.amendReasonMinLength) {
+      throw clinicalError(400, E.AMEND_REASON_REQUIRED);
+    }
+    return this.tenantDb.withTenant(
+      async (tx) => {
+        await lockVisit(tx, actor, visitId, null);
+        const visit = await findClinicalVisit(tx, actor, visitId, null);
+        const { prefix, today } = await this.dayInfo(tx, actor);
+        const note = await this.findNote(tx, actor, visit.id);
+        if (!note || note.status !== 'COMPLETED' || visit.status !== 'COMPLETED') {
+          throw clinicalError(409, E.AMEND_NEEDS_COMPLETED_NOTE);
+        }
+        const before = effectiveSnapshot(note);
+        const after: NoteSnapshot = {
+          complaints: body.complaints === undefined ? before.complaints : clean(body.complaints),
+          diagnosis: body.diagnosis === undefined ? before.diagnosis : clean(body.diagnosis),
+          advice: body.advice === undefined ? before.advice : clean(body.advice),
+          followUpDate:
+            body.followUpDate === undefined
+              ? before.followUpDate
+              : (() => {
+                  const parsed = this.parseFollowUp(body.followUpDate, visit.visitDate);
+                  return parsed ? isoDate(parsed) : null;
+                })(),
+          prescription:
+            body.prescription === undefined
+              ? before.prescription
+              : (await this.resolvePrescription(tx, actor, body.prescription)).map((r, index) => ({
+                  lineNo: index + 1,
+                  ...r,
+                })),
+        };
+        const changed = (
+          ['complaints', 'diagnosis', 'advice', 'followUpDate', 'prescription'] as const
+        ).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+        // Tests may only be ADDED here: a test that is already ordered (billed or not) is never touched
+        const wantedTests = [...new Set(body.addTestIds ?? [])];
+        let testsAdded = 0;
+        if (wantedTests.length > 0) {
+          const items = await tx.chargeItem.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              id: { in: wantedTests },
+              kind: 'INVESTIGATION',
+              active: true,
+            },
+            select: { id: true, code: true, name: true },
+          });
+          if (items.length !== wantedTests.length) {
+            throw opdError(404, OpdErrorCode.TEST_NOT_FOUND);
+          }
+          const existing = await tx.investigationOrder.findMany({
+            where: { tenantId: actor.tenantId, visitId: visit.id },
+            select: { chargeItemId: true },
+          });
+          const have = new Set(existing.map((o) => o.chargeItemId));
+          const add = items.filter((i) => !have.has(i.id));
+          if (existing.length + add.length > INVESTIGATIONS_C.maxTestsPerVisit) {
+            throw opdError(400, OpdErrorCode.TOO_MANY_TESTS, {
+              max: INVESTIGATIONS_C.maxTestsPerVisit,
+            });
+          }
+          for (const item of add) {
+            await tx.investigationOrder.create({
+              data: {
+                tenantId: actor.tenantId,
+                branchId: actor.branchId,
+                visitId: visit.id,
+                doctorProfileId: visit.doctorProfileId,
+                chargeItemId: item.id,
+                codeSnapshot: item.code,
+                nameSnapshot: item.name,
+                orderedBy: actor.userId,
+              },
+            });
+          }
+          testsAdded = add.length;
+        }
+        if (changed.length === 0 && testsAdded === 0) {
+          throw clinicalError(409, E.AMEND_NOTHING_CHANGED);
+        }
+        if (after.complaints === null && after.diagnosis === null) {
+          throw clinicalError(400, E.NOTE_EMPTY);
+        }
+        const versionNo = note.versions.length + 1;
+        const version = await tx.consultationVersion.create({
+          data: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            consultationId: note.id,
+            visitId: visit.id,
+            versionNo,
+            reason,
+            snapshot: after as unknown as Prisma.InputJsonValue,
+            editedBy: actor.userId,
+          },
+        });
+        // Audit: which parts changed and the version number, never the words.
+        await this.audit(tx, actor, AUDIT.noteAmended, 'consultation_version', version.id, {
           visitId: visit.id,
-          addendumText: text,
-          reason,
-          addedBy: actor.userId,
-        },
-      });
-      await this.audit(tx, actor, AUDIT.addendumAdded, 'consultation_addendum', addendum.id, {
-        visitId: visit.id,
-        consultationId: note.id,
-      });
-      return toNoteView(await this.findNote(tx, actor, visit.id));
-    });
+          consultationId: note.id,
+          versionNo,
+          changed: testsAdded > 0 ? [...changed, 'testsAdded'] : changed,
+          testsAdded,
+        });
+        const fresh = await this.findNote(tx, actor, visit.id);
+        return {
+          visit: toVisitSummary(visit, prefix, today),
+          doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, fresh),
+          ...toNoteView(fresh),
+        };
+      },
+      { amendAddsTests: (body.addTestIds?.length ?? 0) > 0 },
+    );
   }
 
   // ---------------------------------------------------------------------------------- read
@@ -495,6 +682,26 @@ export class ConsultationService {
         ...toNoteView(note),
       };
     });
+  }
+
+  /**
+   * Phase 2.3: what a person who may only PRINT (reception, nurse) gets: the note and the vitals of a
+   * COMPLETED visit of the branch. A visit that is not completed is refused, so nobody reads a draft
+   * through this route. It goes through the same read (and the same audit line) as the notes screen.
+   */
+  async printData<V>(
+    visitId: string,
+    actor: Actor,
+    readVitals: (visitId: string, actor: Actor) => Promise<V>,
+  ) {
+    const consultation = await this.getNote(visitId, actor);
+    if (
+      consultation.visit.status !== 'COMPLETED' ||
+      consultation.consultation?.status !== 'COMPLETED'
+    ) {
+      throw clinicalError(409, E.VISIT_NOT_COMPLETED, { status: consultation.visit.status });
+    }
+    return { consultation, vitals: await readVitals(visitId, actor) };
   }
 
   // -------------------------------------------------------------------------------- helpers

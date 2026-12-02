@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { PatientForm } from '@/components/patients/patient-form';
@@ -138,6 +136,15 @@ function field(label: string): HTMLInputElement {
   return screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
 }
 
+/** Picks a birth date: type dd-mm-yyyy (calendar remains available via the icon). */
+function pickDob(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const typed = `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
+  const input = screen.getByLabelText(form.dobPick) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: typed } });
+  fireEvent.blur(input);
+}
+
 function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
@@ -173,7 +180,7 @@ function chooseDobMode() {
 function fillRequired() {
   type(form.name, 'Mock Alpha');
   chooseDobMode();
-  type(form.dateOfBirth, '1990-01-15');
+  pickDob('1990-01-15');
   type(form.phone, '9876543210');
 }
 
@@ -243,7 +250,7 @@ describe('PatientForm (register)', () => {
     type(form.name, '  Mock Gamma ');
     fireEvent.change(field(form.gender), { target: { value: 'F' } });
     chooseDobMode();
-    type(form.dateOfBirth, '1990-01-15');
+    pickDob('1990-01-15');
     type(form.phone, '9876543210');
     type(form.addressStreet, '1 Test Street');
     type(form.addressCross, '2nd Cross');
@@ -287,9 +294,12 @@ describe('PatientForm (register)', () => {
     await renderRegister({
       'POST /api/staff/patients': () => jsonResponse({ id: 'new2', uhid: 'NREG0010' }),
     });
-    expect(screen.getByRole('button', { name: form.dobModeAge }).getAttribute('aria-pressed')).toBe(
+    // Date of birth is the default; choosing Age gives one box and no sentences about estimating
+    expect(screen.getByRole('button', { name: form.dobModeDob }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+    fireEvent.click(screen.getByRole('button', { name: form.dobModeAge }));
+    expect(screen.queryByText(/estimated from this age/)).toBeNull();
     expect(screen.queryByLabelText(new RegExp(`^${form.dateOfBirth}$`))).toBeNull();
     type(form.name, 'Mock Delta');
     type(form.phone, '9876543210');
@@ -298,6 +308,24 @@ describe('PatientForm (register)', () => {
     await waitFor(() => expect(pushMock).toHaveBeenCalled());
     const body = bodyOf(postCalls()[0] as unknown[]);
     expect(body.ageYears).toBe(42);
+    expect('dateOfBirth' in body).toBe(false);
+  });
+
+  it('age entry is one number, in years only', async () => {
+    await renderRegister({
+      'POST /api/staff/patients': () => jsonResponse({ id: 'new3', uhid: 'NREG0011' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: form.dobModeAge }));
+    expect(screen.queryByLabelText(form.ageMonths)).toBeNull();
+    expect(screen.queryByLabelText(form.ageDays)).toBeNull();
+    type(form.name, 'Child Test');
+    type(form.phone, '9876543210');
+    type(form.ageYears, '7');
+    fireEvent.click(screen.getByRole('button', { name: form.submitRegister }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalled());
+    const body = bodyOf(postCalls()[0] as unknown[]);
+    expect(body.ageYears).toBe(7);
+    expect('ageMonths' in body).toBe(false);
     expect('dateOfBirth' in body).toBe(false);
   });
 
@@ -424,10 +452,13 @@ describe('PatientForm (register)', () => {
     expect(alert.textContent).toBe(staffCopy.errors.forbidden);
   });
 
-  it('defaults age/DOB to Age and keeps Register in the page header form submit', async () => {
+  it('defaults to the date of birth (Age is the second option) and keeps Register in the page header form submit', async () => {
     await renderRegister();
-    expect(screen.getByRole('button', { name: form.dobModeAge }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('button', { name: form.dobModeDob }).getAttribute('aria-pressed')).toBe(
       'true',
+    );
+    expect(screen.getByRole('button', { name: form.dobModeAge }).getAttribute('aria-pressed')).toBe(
+      'false',
     );
     const register = screen.getByRole('button', { name: form.submitRegister });
     expect(register.getAttribute('form')).toBe('patient-form');
@@ -476,7 +507,7 @@ describe('PatientForm (edit)', () => {
     expect(uhid.readOnly).toBe(true);
     expect(field(form.name).value).toBe('Mock Alpha');
     expect(field(form.phone).value).toBe('9876543210');
-    expect(field(form.dateOfBirth).value).toBe('1990-01-15');
+    expect((screen.getByLabelText(form.dobPick) as HTMLInputElement).value).toBe('15-01-1990');
 
     type(form.name, 'Mock Alpha Updated');
     fireEvent.click(screen.getByRole('button', { name: form.submitSave }));
@@ -586,7 +617,7 @@ describe('PatientForm server boot data and visual rules', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('the age and date-of-birth inputs have the control radius on their free corners', () => {
+  it('the age input has the control radius on its free corner', () => {
     render(
       <PatientForm
         mode="register"
@@ -595,15 +626,10 @@ describe('PatientForm server boot data and visual rules', () => {
         boot={{ fields: config.fields }}
       />,
     );
-    const age = screen.getByLabelText(form.ageYears);
-    expect(age.className).toContain('rounded-e-[var(--radius-control)]');
-    fireEvent.click(screen.getByRole('button', { name: form.dobModeDob }));
-    expect(screen.getByLabelText(form.dateOfBirth).className).toContain(
-      'rounded-e-[var(--radius-control)]',
-    );
-    const css = readFileSync(join(__dirname, '../../app/globals.css'), 'utf8');
-    expect(css).toMatch(
-      /\.patient-age-mode\s*{[^}]*border-radius: var\(--radius-control\) 0 0 var\(--radius-control\)/,
+    // one rounded box
+    fireEvent.click(screen.getByRole('button', { name: form.dobModeAge }));
+    expect(screen.getByLabelText(form.ageYears).className).toContain(
+      'rounded-[var(--radius-control)]',
     );
   });
 });

@@ -1,3 +1,4 @@
+import { dayInZone } from '@/lib/format-datetime';
 const DATE_PARAM = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A date from the address bar: only a real calendar day in YYYY-MM-DD form is accepted. */
@@ -14,14 +15,7 @@ export function parseReportDate(value: string | string[] | undefined): string | 
 
 /** Today's date (YYYY-MM-DD) in the given time zone. */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+  return dayInZone(now, timeZone);
 }
 
 /** A calendar day moved by whole days (calendar arithmetic in UTC: no daylight-saving surprises). */

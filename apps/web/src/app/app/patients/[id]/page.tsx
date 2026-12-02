@@ -5,8 +5,13 @@ import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
 import { opdWebConfig } from '@/config/opd';
 import { opdErrorMessageFor } from '@/lib/opd/client';
-import { apiPatientVisitsPath } from '@/lib/opd/server';
-import type { VisitListResponse, VisitsTabData } from '@/lib/opd/types';
+import { apiPatientBillsPath, apiPatientVisitsPath } from '@/lib/opd/server';
+import type {
+  BillsTabData,
+  PatientBillListResponse,
+  VisitListResponse,
+  VisitsTabData,
+} from '@/lib/opd/types';
 import { errorMessageFor } from '@/lib/patients/client';
 import {
   API_PATIENT_FORM_CONFIG,
@@ -40,15 +45,27 @@ export default async function PatientRecordPage({
       : query[opdWebConfig.visitsPageParam],
   );
   const visitsPage = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const rawBillsPage = Number(
+    Array.isArray(query[opdWebConfig.billsPageParam])
+      ? undefined
+      : query[opdWebConfig.billsPageParam],
+  );
+  const billsPage = Number.isInteger(rawBillsPage) && rawBillsPage >= 1 ? rawBillsPage : 1;
   const initialTab = typeof query.tab === 'string' ? query.tab : undefined;
 
-  // Independent fetches run in parallel (one wait, not two).
-  const [detail, config, visits] = await Promise.all([
+  // Independent fetches run in parallel (one wait, not sequential).
+  const [detail, config, visits, bills] = await Promise.all([
     fetchStaffOnServer<PatientDetail>(`${API_PATIENTS}/${encodeURIComponent(id)}`),
     fetchStaffOnServer<FormConfigResponse>(API_PATIENT_FORM_CONFIG),
     canReadVisits
       ? fetchStaffOnServer<VisitListResponse>(apiPatientVisitsPath(id), {
           page: visitsPage,
+          pageSize: opdWebConfig.visitsPageSize,
+        })
+      : Promise.resolve(null),
+    canReadBills
+      ? fetchStaffOnServer<PatientBillListResponse>(apiPatientBillsPath(id), {
+          page: billsPage,
           pageSize: opdWebConfig.visitsPageSize,
         })
       : Promise.resolve(null),
@@ -62,6 +79,16 @@ export default async function PatientRecordPage({
         : visits.status === 'forbidden'
           ? { status: 'noAccess' }
           : { status: 'error', message: opdErrorMessageFor(serverErrorCode(visits)) };
+  }
+
+  let billsTab: BillsTabData = { status: 'noAccess' };
+  if (bills) {
+    billsTab =
+      bills.status === 'ok'
+        ? { status: 'ok', data: bills.data }
+        : bills.status === 'forbidden'
+          ? { status: 'noAccess' }
+          : { status: 'error', message: opdErrorMessageFor(serverErrorCode(bills)) };
   }
 
   if (detail.status === 'notFound') {
@@ -98,7 +125,9 @@ export default async function PatientRecordPage({
       canReadBills={canReadBills}
       canRequestRefund={permissions.includes('opd.refunds.request')}
       canSeeTests={permissions.includes('opd.investigations.bill')}
+      canViewHistory={permissions.includes('patients.history.view_all')}
       visitsTab={visitsTab}
+      billsTab={billsTab}
       initialTab={initialTab}
     />
   );

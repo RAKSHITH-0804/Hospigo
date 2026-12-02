@@ -12,6 +12,8 @@ export const STAFF_LIMITS = {
   searchMax: 80,
   pageSizeDefault: 25,
   pageSizeMax: 100,
+  /** A person whose email changed in this time (ms) gets no reset link yet. */
+  resetAfterEmailChangeMs: 3_600_000,
 } as const;
 
 export const STAFF_CODE_LIMITS = {
@@ -25,6 +27,8 @@ export const STAFF_CODE_LIMITS = {
 /** The system roles every hospital has (created with the hospital, never edited here). */
 export const SUPER_ADMIN_ROLE_CODE = 'SUPER_ADMIN';
 export const BRANCH_ADMIN_ROLE_CODE = 'BRANCH_ADMIN';
+/** Retired in Phase 2.2 (HQ no longer enters hospitals); switched off by a migration, never shown or given. */
+export const RETIRED_ROLE_CODES: readonly string[] = ['TENANT_ADMIN', 'INDIGO_EMPLOYEE'];
 
 /** The permission that makes a person a doctor: giving a role that holds it creates the doctor profile. */
 export const DOCTOR_PERMISSION_CODE = 'opd.doctors.own';
@@ -52,10 +56,13 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'opd.vitals.write',
   'opd.notes.read',
   'opd.notes.write',
+  'opd.prints.clinical',
   'opd.investigations.order',
   'opd.investigations.bill',
   'opd.refunds.request',
   'opd.doctors.own',
+  // Step 2.1b: a doctor may read any patient of the hospital with the history (views are logged)
+  'patients.history.view_all',
 ];
 
 /** Ready-made roles a SuperAdmin can start from (the same lists the demo hospitals use). */
@@ -80,6 +87,7 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.queue.read',
       'opd.investigations.bill',
       'opd.refunds.request',
+      'opd.prints.clinical',
     ],
   },
   {
@@ -94,6 +102,7 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.vitals.read',
       'opd.vitals.write',
       'opd.notes.read',
+      'opd.prints.clinical',
     ],
   },
   {
@@ -111,6 +120,7 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.notes.write',
       'opd.investigations.order',
       'opd.doctors.own',
+      'patients.history.view_all',
     ],
   },
 ];

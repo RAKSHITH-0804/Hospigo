@@ -127,6 +127,119 @@ Tick a line only when you saw the result. If a line fails, write the line number
 26. Reports: the collection report shows the day's totals for any branch you choose; refund requests can be approved by an Admin who did not ask for them. Approve a request someone else asked: the money returns, the visit is cancelled, the token shows cancelled.
 27. Sign out and sign in as an Admin of the other hospital (`superadmin@demo-south.example.test`): none of the values, templates, leave requests, payment modes, fees or patients of Demo North show.
 
+## H. Phase 2.1a (quick wins)
+
+1. Any password box (login, activate, forgot, reset, change password, My profile): the eye button shows and hides the typed password; it works with the keyboard (Tab, then Enter or Space).
+2. Reception, **New visit**: type Symptoms (for example "Cold cough with fever since yesterday"), take payment. The receipt page shows the Symptoms box (editable until the doctor starts).
+3. Doctor, consultation of that visit: a line "<Receptionist name>: Cold cough with fever since yesterday" is shown, and an empty **Symptoms** box for the doctor's own words. After the doctor starts, reception can no longer change the text.
+4. Doctor, completed consultation: two buttons, **Print prescription** (header, medicines, signature only) and **Print patient report** (everything, with vitals and symptoms).
+5. Settings, OPD rules: **Default paper of printouts** (A5 or A4); **Offer the patient card after payment** (off by default). Settings, Printing: five documents including Patient report and Patient card; on Patient card press **Print a test card**.
+6. Patient page: **Print patient card** shows the label at 100 x 50 mm. With the offer switched on, the receipt page has **Print patient card**.
+7. Register a patient: **Date of birth** is the first choice; choose **Age** and enter 0 years 5 months 12 days: the patient shows "~5 m 12 d"; a patient with a real date of birth shows for example "26 y".
+8. The receipt, slip and card show the receptionist's name (in templates saved before this step, add the Receptionist box in the designer).
+
+## I. Phase 2.1b (roles and access)
+
+1. Sign-in page: there is one form and no Indigo HQ tab. With the access code of a hospital the hospital staff sign in as before.
+2. (Phase 2.2: HQ never enters a hospital, steps 2 to 4 changed.) Sign in with an EMPTY access code as `hq.admin@indigo.example.org`: **Hospitals** lists the real hospitals and there is NO Enter button.
+3. Sign out. As the hospital Super Admin: Settings, Staff lists no HQ person, and Settings has no **Indigo access** page.
+4. As `hq.staff@indigo.example.org` only the assigned hospitals are listed, with no access codes and no Onboard page; there is no way into a hospital.
+5. As an Admin of two branches (give one person two branches in Settings, Staff): the branch switcher shows only those two branches.
+6. Doctor: complete a consultation. As the SuperAdmin or an Admin open the same visit's consultation page: **Changes to this note** shows the form; change the diagnosis, write a reason, save: the page shows **Amended (version 1)**, the history shows who and why, and the printed patient report and prescription show Amended. The doctor can no longer change the note.
+7. Doctor: open a patient another doctor saw: press **Show the history**: every visit in every branch is listed, read-only. (Opening it is recorded; the hospital SuperAdmin can read the Indigo log through the API.)
+
+## J. Phase 2.1e (Indigo console)
+
+1. Sign in with an empty access code as `hq.admin@indigo.example.org`: **Hospitals** shows every hospital with its status, branches with access codes, modules (no Enter hospital button: HQ never enters a hospital). The menu has Hospitals, Onboard hospital and Indigo employees.
+2. Switch a module on for a demo hospital and press **Save modules**; a hospital user of that hospital (sign in with their access code) sees the module in the menu. OPD cannot be switched off.
+3. **Onboard hospital**: fill the form with a new code, a branch with an access code (at least 6 letters, digits or dashes), a SuperAdmin name and email; the next page shows the access codes, the one-time password of the SuperAdmin and the starter command. Run the starter command for that hospital, then sign in with the access code and the one-time password; the SuperAdmin must change the password.
+4. **Indigo employees**: add an employee (a one-time password is shown once), tick the hospitals he may enter, save. Sign in as that employee: only those hospitals are listed, with no access codes, and no Onboard page.
+5. Switch the employee off: he cannot enter any more and his open sessions end at the next refresh.
+
+## K. Phase 2.1c (approvals badge)
+
+1. Reception: ask for a refund or a visit cancellation (Refund request on a bill, Cancel visit on a waiting visit).
+2. As the SuperAdmin or Admin (leave the page open, do not refresh): within about 20 seconds a number appears next to **OPD queue** and on the **Refund requests** tab, the bell in the top bar shows the number, and a short message says a request is waiting.
+3. Approve or reject it: within 20 seconds the number goes down, and disappears at zero.
+4. As the receptionist or a nurse there is no bell and no number.
+
+## L. Phase 2.1d (showcase and dashboards)
+
+1. Run `npm run prisma:seed-showcase -w @hospigo/api` once on the dev database (never on production). Sign in with the access code printed at the end.
+2. Open **Dashboard** as the SuperAdmin or Admin: cards for visits, waiting, seen, new patients, money collected, requests waiting; charts for visits and money over 14 days, how patients paid and the busiest doctors. The numbers match the OPD queue and the reports.
+3. As a receptionist there is no approvals card; as a doctor you see your own waiting and seen counts; as a nurse you see the vitals card and no money.
+4. Narrow the window to a phone width: cards and charts stack, nothing scrolls sideways.
+
+## M. Phase 2.1f (library, terminology, console setup, amend, access log)
+
+1. Indigo Owner, **Template library**: press **Add the designed samples** (a message says how many were added; pressing again adds none). Each document shows 2 to 3 templates. Add a logo (a small PNG).
+2. Same screen, **What each hospital may choose from**: choose a hospital, tick some templates and a logo, **Save for this hospital**.
+3. Hospital SuperAdmin, **Settings, Print designs**: the ticked designs are listed per document; press **Use this design** for the bill, open any receipt: the new design prints with the hospital's header from **Print values** (address, phone, email, web, footer). Choose the logo too.
+4. Hospital Admin of one branch: only **For this branch only**, no logo list. A receptionist has no Print designs menu.
+5. Indigo console, **Terminology**: set "Patients" to another word for a hospital and save; after the next page load the menu shows it; clear it and the standard word returns. An Employee can do this only for the hospitals assigned to them.
+6. Indigo console, hospital card (Owner): **Modules of a branch** (OPD stays on), **Create the starter masters** (press twice: the second time everything is "already there").
+7. Hospital Admin or SuperAdmin, a COMPLETED consultation: **Change this completed note** now also edits the prescription (change a dose, give a reason); the history shows the new version and the printed prescription says Amended.
+8. Hospital SuperAdmin, **Settings, Indigo access**: every entry of a person from Indigo, newest first.
+9. Dev database after `npm run dev:reset` (Nandavana and Sagarika): the Dashboard shows the cards and charts with believable numbers over 14 and 30 days, in every role.
+
 ## F. After the checklist
 
 Write down every line that failed, with the role, the page and what you saw. Do not fix by hand in the database. Open a new step in the tracker for each real problem.
+
+## M. Phase 2.2 (all three checkpoints): the manual round, by role
+
+Start: stop the servers, `npm run dev:reset` (several minutes), start both dev servers, open `http://127.0.0.1:3001`. Passwords: `docs/guides/dev-accounts.md`, `docs/guides/demo-script.md`. Do the Phase 2.1 sections (A to J) in the same round.
+
+**HQ Admin** (`hq.admin@indigo.example.org`, access code empty)
+
+1. After sign-in the HQ home opens: three cards (Hospitals 2, HQ Staff accounts, System health "All systems up") and a table with Visits today and Last activity. No Enter button anywhere. Typing `/app` in the address bar sends you away.
+2. **Open** a hospital: tabs Overview (five counts), Branches (access codes), Modules, Print design and logo, Terminology, Super Admin.
+3. Print design: pick a design for Receipt, press **Set as active**, "Done." Open the designer link: boxes with sample values; change something, Save, "Saved". Then sign in as that hospital's Super Admin: Settings, Print designs shows the design as active.
+4. Super Admin tab: the Super Admin is listed with last sign-in; **New one-time password** shows a password once. That Super Admin signs in with it and must change it.
+5. **HQ Staff**: add a person (password shown once), tick "See the hospitals" and "See counts", tick the hospitals, save. **Activity log** lists each change with your name.
+6. **Onboard hospital**: 3 steps (details and branches; access codes, Super Admin; modules), then the result page with the one-time password. The new hospital appears in the table.
+
+**HQ Staff** (`hq.staff@indigo.example.org`) 7. The menu has no Onboard, HQ Staff or Activity log. Only the assigned hospitals are listed, no access codes. Tabs without a tick show no buttons (for example Super Admin has no reset button, Print has disabled buttons).
+
+**Super Admin** (Nandavana `ramesh.kulkarni@nandavana.example.org`) 8. Dashboard: "Good morning/afternoon/evening, Ramesh Kulkarni", KPI cards, **Attention required** (requests, vitals, waits over 30 minutes), charts. The link **All my branches** shows the combined numbers; **Only this branch** goes back. 9. OPD queue: a **Wait time** column; **All my branches** adds the branch name under each patient. Refund requests: **All my branches** adds a Branch column; approve a request of another branch: it is decided in that branch. 10. Settings: there is no "Indigo access" page. Staff: open an Admin: the box "Works in" says it is the branches this Admin may operate; give two branches and save.
+
+**Admin** (`shobha.patil@nandavana.example.org`) 11. With two branches: the branch switcher and the **All my branches** links work; an Admin with one branch has neither. An Admin never sees a branch that was not ticked.
+
+**Receptionist, Nurse, Doctor** 12. Dashboard shows the new style and only their own blocks (no money for the nurse and doctor). Nothing says Demo, Mock or Test anywhere.
+
+**Screens at three widths** (Chrome, F12, device toolbar): 1920, 1366x768, 390. No sideways scrolling, no cut-off text, no big empty areas.
+
+## N. Phase 2.3 Part 1 (the change list), by role
+
+Start with `npm run dev:reset`, then both servers.
+
+**Receptionist** (`anitha.gowda@nandavana.example.org`)
+
+1. Patients, Register patient: choose **Age**; there is ONE box (years). Choose **Date of birth**: the calendar opens with month and year lists; pick 1962 in two clicks.
+2. Register, make a visit, pay cash, print the receipt: no amount in the middle of the page, and "Billed by: Anitha Gowda (Receptionist)" above the signature (after the design is chosen again, see the note below).
+3. OPD queue: on a COMPLETED visit there are two buttons, **Print prescription** and **Print patient report**; both open and print. A visit that is not completed has no print buttons.
+
+**Nurse** (`kavitha.nayak@nandavana.example.org`)
+
+4. OPD queue, Vitals on a waiting patient: the boxes hold the saved values (nothing empty); change one, it asks for a reason, save.
+5. On a COMPLETED visit the button says **Vitals (view)**; the page says "Locked: the consultation is completed" and has no Save.
+6. The completed visit has the two print buttons too.
+
+**Doctor** (`vinayak.hegde@nandavana.example.org`)
+
+7. Complete a consultation, then try the vitals page: locked, read only.
+
+**Admin** (`shobha.patil@nandavana.example.org`) and **Super Admin** (`ramesh.kulkarni@nandavana.example.org`)
+
+8. Settings, Print designs: each design has a **View** button (a sample in a window), then Use this design.
+9. The sidebar has **Administration** (Staff, Roles, Doctors). Settings no longer lists them; an old `/app/settings/staff` address opens Administration.
+10. Administration, Staff: an active person has **Send password reset link**. As the Admin: a Super Admin has no way to be reset (the answer is "not found"); you cannot reset yourself; staff of your branches can be reset. As the Super Admin: anyone but yourself. The mail arrives at the person's email (Mailpit in dev). Change a person's email, then press the reset: it is refused for an hour.
+11. Patients, click a patient: the Quick view shows initials, name, summary and two columns of facts.
+
+**Dashboard (every role)**
+
+12. No tiles with module names. The small blocks are links: Visits today and Waiting go to the OPD queue, Collected to the Collection report, Requests waiting to Refund requests (only when the role may open them). Attention required is compact. The bars of "Visits, last 14 days" and the points of the money line open the report of that day; a payment mode or a doctor in the lists opens the report filtered. Resize the window: the charts grow and shrink with it.
+
+**Collapsed menu:** press the menu button in the sidebar: icons stay centred and the "6" sits on the OPD icon's corner.
+
+_Note:_ hospitals that already exist keep the design copy they use. Choose a design again in Settings, Print designs (or run `npm run dev:reset` in dev) to get the receipt without the middle amount and with "Billed by". Give existing Receptionist and Nurse roles the permission "Print the prescription and the patient report of a COMPLETED visit" in Administration, Roles.

@@ -2,12 +2,9 @@ import type { Metadata } from 'next';
 import { PrintStage } from '@/components/print/print-sheet';
 import { EmptyState } from '@/components/states/empty-state';
 import { staffCopy } from '@/config/staff-copy';
-import { requirePermission } from '@/lib/auth/guards';
-import type { ConsultationResponse, VitalsResponse } from '@/lib/opd/clinical-types';
-import { apiConsultationPath, apiVisitTestsPath, apiVisitVitalsPath } from '@/lib/opd/server';
-import type { VisitTestsResponse } from '@/lib/opd/tests-types';
+import { fetchClinicalForPrint, requireClinicalPrint } from '@/lib/opd/print-access';
 import { errorMessageFor } from '@/lib/patients/client';
-import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { serverErrorCode } from '@/lib/patients/server';
 import { prescriptionItems, withExtraValues } from '@/lib/print/documents';
 import {
   fetchLogoImageId,
@@ -21,28 +18,27 @@ const copy = staffCopy.print.prescription;
 export const metadata: Metadata = { title: copy.pageTitle };
 
 /**
- * The printed prescription of a COMPLETED consultation. It prints through the hospital's
- * prescription template (paper, letterhead or pre-printed positions). Vitals and ordered tests
- * are added when the person may read them and they could be fetched; the API decides access.
+ * The prescription of a COMPLETED consultation: the slim document that goes to the pharmacy (header,
+ * the medicines the doctor entered, the signature). It prints through the hospital's prescription
+ * template. The patient's own full copy is the patient report.
  */
 export default async function PrescriptionPrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ from?: string }>;
 }) {
-  const session = await requirePermission('opd.notes.read');
+  const session = await requireClinicalPrint();
   const { id } = await params;
-  const permissions = session.permissions ?? [];
+  // a person who came from the queue (or who may only print) goes back to the queue, not to the notes
+  const fromQueue =
+    (await searchParams)?.from === 'queue' ||
+    !(session.permissions ?? []).includes('opd.notes.read');
   const hospitalName = session.hospitalName?.trim() || staffCopy.brand;
 
-  const [consult, vitals, tests, templateResult, logoImageId, extraValues] = await Promise.all([
-    fetchStaffOnServer<ConsultationResponse>(apiConsultationPath(id)),
-    permissions.includes('opd.vitals.read')
-      ? fetchStaffOnServer<VitalsResponse>(apiVisitVitalsPath(id))
-      : Promise.resolve(null),
-    permissions.includes('opd.investigations.order')
-      ? fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id))
-      : Promise.resolve(null),
+  const [{ consult }, templateResult, logoImageId, extraValues] = await Promise.all([
+    fetchClinicalForPrint(id, session.permissions ?? []),
     fetchTemplate('PRESCRIPTION'),
     fetchLogoImageId(),
     fetchPrintValues(),
@@ -87,8 +83,7 @@ export default async function PrescriptionPrintPage({
         prescriptionItems({
           hospitalName,
           consultation: consult.data,
-          vitals: vitals?.status === 'ok' ? vitals.data : null,
-          tests: tests?.status === 'ok' ? tests.data : null,
+          amended: consult.data.consultation?.amended === true,
         }),
         extraValues,
       )}
@@ -99,7 +94,7 @@ export default async function PrescriptionPrintPage({
       }}
       title={copy.pageTitle}
       description={`${consult.data.visit.patient.name} · ${consult.data.visit.patient.uhid}`}
-      backHref={`/app/opd/visits/${encodeURIComponent(id)}/consult`}
+      backHref={fromQueue ? '/app/opd' : `/app/opd/visits/${encodeURIComponent(id)}/consult`}
       printLabel={copy.print}
     />
   );

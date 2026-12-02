@@ -71,6 +71,10 @@ jest.mock('next/link', () => {
 });
 
 describe('web shell smoke', () => {
+  beforeEach(() => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
+  });
+
   it('redirects / to /login', () => {
     expect(() => HomePage()).toThrow('REDIRECT:/login');
   });
@@ -113,9 +117,8 @@ describe('web shell smoke', () => {
       .map((el) => el.textContent ?? '')
       .filter((t) => ['Dashboard', 'Patients', 'OPD queue'].includes(t));
     expect(navOrder.slice(0, 3)).toEqual(['Dashboard', 'Patients', 'OPD queue']);
-    // the dashboard offers only what this person may do (reception here: no settings)
-    expect(screen.getByRole('link', { name: /Register a patient/ })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Find a patient/ })).toBeTruthy();
+    // the dashboard greets the person; it has no tiles of module names (Phase 2.3)
+    expect(screen.getByText(/Good (morning|afternoon|evening)/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Hospital settings/ })).toBeNull();
     expect(screen.queryByText('Coming later.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();

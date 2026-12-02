@@ -184,6 +184,71 @@ describe('DatePicker', () => {
   });
 });
 
+describe('DatePicker typed mode (date of birth)', () => {
+  function TypedHarness({
+    initial = '',
+    max = '2026-11-19',
+    onValue,
+  }: {
+    initial?: string;
+    max?: string;
+    onValue?: (v: string) => void;
+  }) {
+    const [value, setValue] = useState(initial);
+    return (
+      <DatePicker
+        label="Date of birth"
+        typed
+        jump
+        value={value}
+        max={max}
+        weekStart={1}
+        quickDays={[]}
+        onChange={(v) => {
+          setValue(v);
+          onValue?.(v);
+        }}
+      />
+    );
+  }
+
+  it('accepts typed dd-mm-yyyy and dd/mm/yyyy on blur', () => {
+    const seen: string[] = [];
+    render(<TypedHarness onValue={(v) => seen.push(v)} />);
+    const input = screen.getByLabelText('Date of birth');
+    fireEvent.change(input, { target: { value: '15-03-1990' } });
+    fireEvent.blur(input);
+    expect(seen).toEqual(['1990-03-15']);
+    expect((input as HTMLInputElement).value).toBe('15-03-1990');
+
+    fireEvent.change(input, { target: { value: '01/01/2000' } });
+    fireEvent.blur(input);
+    expect(seen.at(-1)).toBe('2000-01-01');
+  });
+
+  it('refuses a future date and an invalid day', () => {
+    render(<TypedHarness />);
+    const input = screen.getByLabelText('Date of birth');
+    fireEvent.change(input, { target: { value: '20-11-2026' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert').textContent).toBe(copy.typedFuture);
+
+    fireEvent.change(input, { target: { value: '31-02-2020' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert').textContent).toBe(copy.typedInvalid);
+  });
+
+  it('opens the calendar from the icon and writes the picked day back', () => {
+    const seen: string[] = [];
+    render(<TypedHarness onValue={(v) => seen.push(v)} />);
+    fireEvent.click(screen.getByRole('button', { name: copy.openCalendar }));
+    const dialog = screen.getByRole('dialog', { name: copy.dialogTitle });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Thursday, 19 November 2026/ }));
+    expect(seen).toEqual(['2026-11-19']);
+    expect((screen.getByLabelText('Date of birth') as HTMLInputElement).value).toBe('19-11-2026');
+  });
+});
+
 describe('DatePicker with its own quick picks and the hospital today', () => {
   function Report({ onValue }: { onValue: (v: string) => void }) {
     const [value, setValue] = useState('2026-11-10');

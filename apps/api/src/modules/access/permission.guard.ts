@@ -80,6 +80,20 @@ export class PermissionGuard implements CanActivate {
       throw new ForbiddenException(FORBIDDEN_BODY);
     }
 
+    if (permission.module) {
+      const moduleOn = await this.access.moduleEnabled(ctx.activeBranchId, permission.module);
+      if (!moduleOn) {
+        this.logger.warn(`Module off for code=${permission.module}`);
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'MODULE_OFF',
+          module: permission.module,
+          message: 'This module is switched off for this branch.',
+          error: 'Forbidden',
+        });
+      }
+    }
+
     const allowed = await this.access.can(permission.code, ctx.activeBranchId, permission.module);
     if (!allowed) {
       this.logger.warn(`Permission denied for code=${permission.code}`);

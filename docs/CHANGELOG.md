@@ -29,6 +29,137 @@
 
 ## Unreleased
 
+## 2026-12-02 — Phase 2.4 items 8–9 — DOB typing and patient bills tab (branch `feature/step-2-4-hq-fixes`)
+
+- **Added:** `GET /patients/:patientId/bills` (consultation and tests, newest first, paginated); Bills tab Type/date/amount/status/Print; Postman step `16b`.
+- **Changed:** Date of birth control accepts typed `dd-mm-yyyy` / `dd/mm/yyyy` with calendar still available; no future dates.
+- **Database:** none.
+- **Decisions:** `docs/decisions/decisions-2-4.md` items 8–9.
+- **Docs:** committed `docs/guides/manual-test-guide-step9-to-2-3.md`.
+
+## 2026-12-02 — Phase 2.4 item 7 — OPD optional (branch `feature/step-2-4-hq-fixes`)
+
+- **Changed:** HQ may switch OPD off per hospital and per branch; at least one module must stay on. OPD routes return 403 `MODULE_OFF` with a clear message; menus already follow enabled modules.
+- **Database:** none.
+
+## 2026-12-02 — Phase 2.4 item 6 — access code rule (branch `feature/step-2-4-hq-fixes`)
+
+- **Changed:** Branch access codes may be any printable ASCII except whitespace, quotes, backslash and angle brackets (length 6–40), stored as typed; uniqueness and sign-in stay case-insensitive. Onboard and Branches help text updated; Postman `hospigo-2-4-hq-fixes`.
+- **Database:** none.
+
+## 2026-12-02 — Phase 2.4 items 4–5 — print logo defaults and TESTS_RECEIPT (branch `feature/step-2-4-hq-fixes`)
+
+- **Fixed:** built-in FULL print layouts include a hospital logo box beside the name so HQ-set logos print without a custom design; investigations receipt page uses the print-template pipeline.
+- **Added:** `TESTS_RECEIPT` print doc type (migration `20261202090000_tests_receipt_doc_type`), three library sample designs, web/API field lists and copy.
+- **Database:** one migration (applied on this machine to `hospigo` and rebuilt into `hospigo_test`); Rakshith: `npm run prisma:migrate -w @hospigo/api`, then `npm run dev:reset` to seed new library samples.
+- **Follow-ups:** items 6–10 still open.
+
+## 2026-12-02 — Phase 2.4 item 3 — HQ Branches tab (branch `feature/step-2-4-hq-fixes`)
+
+- **Added:** HQ Branches table (name, code, access code, main, status, modules) with add / edit name and access code / switch off and on; API `POST` and `PATCH /indigo/hospitals/:id/branches`; permission tick `hq.branches`; audit ids only.
+- **Database:** none (uses existing `branches.is_active` and access-code lookup).
+- **Follow-ups:** items 4–10 still open.
+
+## 2026-12-02 — Phase 2.4 items 1–2 — HQ modules and onboard (branch `feature/step-2-4-hq-fixes`)
+
+- **Fixed:** HQ console writes (modules save, onboard create, and other HQ POSTs/PUTs) no longer die as 409 `BRANCH_CHANGED` before Nest; the Next stale-tab branch guard skips HQ tokens (`tokenType` HQ). Field-level messages for Indigo invalid/conflict replace the generic modules/onboard failure text. Per-branch module switches show for every branch (including a single-branch hospital).
+- **Added:** `docs/decisions/decisions-2-4.md`; web tests for HQ write pass-through and Indigo error mapping.
+- **Database:** none.
+- **Follow-ups:** items 3–10 (item 3 landed in the next entry).
+
+## 2026-12-02 - Time-zone audit
+
+- **Fixed:** date picker "today", date-of-birth limit and UHID preview used the browser zone; they use the hospital day (`hospitalTodayIso`). Web and API tests run on UTC. Limits: `WEB_REPORT_TIME_ZONE`, `HQ_MONITOR_TIMEZONE` (India only).
+
+## 2026-12-02 - Phase 2.4 closing round (branch `feature/step-2-4-hq-fixes`, not pushed)
+
+- **Fixed:** CI format check (`decisions-2-4.md`); audit high and critical findings (lockfile-only update); refunds all-branches test used the UTC day; default prints showed the raw key `receptionistName`; onboarding error showed the path `branches.0.accessCode`.
+- **Changed:** the migration guard also compares migration file checksums (an edited migration is reported, with `npm run dev:reset`); `/health/details` migrations has `changed`.
+- **Added:** browser tests for every HQ page and button (`hq`, `hq-staff`, `step-2-4`, `hq-screens`), `print-captions.spec.ts`, `docs/plans/pr-step9-to-2-4.md`.
+
+## 2026-11-28 — Phase 2.3 Part 1, round 2 and handover (branch `feature/step-2-3-feedback`, pushed)
+
+- **Changed:** Patient Register shows ONE age control, Date of birth is the default (then Age, years only); the calendar opens in a fixed layer so dates after 29 are never cut off; staff edit pop-up; leave-request number on the Administration menu; chart labels; print pages go back to the queue.
+- **Added:** `docs/guides/new-laptop-setup.md` (continue on another laptop and Claude account) and `docs/plans/phase-2-3-part2-performance.md` (next work: speed and load test). Nothing else changed in behaviour.
+
+## 2026-11-27 — Phase 2.3 Part 1 — Rakshith's change list (branch `feature/step-2-3-feedback`, not pushed)
+
+- **Changed:** age is one number in years; own calendar with month and year; collapsed menu; View design in Print designs; better Quick view; dashboard without module tiles, compact Attention required, clickable blocks and graphs; Administration menu for Staff, Roles and Doctors; nurse vitals show saved values and lock when the consultation is completed; receipt without the middle payment amount.
+- **Added:** `POST /staff/:id/reset-password`; permission `opd.prints.clinical` and `GET /opd/visits/:id/print-data`; `GET /print-library/templates/:id`; "Billed by" (name and role) on bills; dashboard click-throughs (`paymentMode`, `doctorId` in the summary).
+- **Tests:** API 1131, web 1867, lint, format and builds green. Newman, e2e and the manual round at the end (checklist section N).
+- **Decisions:** `docs/decisions/decisions-2-3.md`.
+
+## 2026-11-27 — Phase 2.2 checkpoint 3 — UI redesign and close (branch `feature/step-2-2c-ui-redesign`, not pushed)
+
+- **Changed:** page canvas, 24 px page titles, KPI cards, table header rows and pills (sidebar, login and blue buttons kept); dashboard greeting and "Attention required"; queue wait time; HQ home as KPI cards and table.
+- **Added:** `today.longWaiting` in the dashboard summary; screenshot script covers pages and HQ.
+- **Tests:** API 1128 and web 1866 unit and endpoint tests, lint, format, both builds green. Newman, e2e and the manual round are the end-of-phase round (`docs/guides/phase-2-2-testing.md`, manual steps: checklist section M).
+- **Decisions:** `docs/decisions/decisions-2-2.md` (checkpoint 3). "Call next" not built (the doctor starts a visit); IPD, Pharmacy, Lab, Billing desk and portal not drawn.
+
+## 2026-11-27 — Phase 2.2 checkpoint 2 — HQ console and branches (branch `feature/step-2-2b-hq-console`, not pushed)
+
+- **Added:** HQ Staff tick-box permissions; append-only HQ activity log; counts-only monitoring and one system health status; Super Admin list, create and one-time reset without entry; HQ sets the active design and logo of a hospital (tenant door) and edits library templates in the designer; HQ home table, one page per hospital, 3-step onboarding; `branch=ALL` on the dashboard, OPD queue and refund requests with the "All my branches" link; cross-branch approve and reject inside the assigned branches. Postman `hospigo-2-2b-hq-console`.
+- **Database:** migrations `20261129098000_hq_permissions_activity_monitoring` and `20261129099000_hq_superadmin_reset` (new tables are HQ-only and global; two SECURITY DEFINER read functions and one reset function; column-limited grants).
+- **Tests:** API 1128 and web 1865 unit and endpoint tests (Newman and e2e at the end of Phase 2).
+- **Decisions:** `docs/decisions/decisions-2-2.md` (checkpoint 2 and its security table).
+
+## 2026-11-27 — Phase 2.2 checkpoint 1 — Cleanup and privacy: HQ never enters a hospital (branch `feature/step-2-2a-cleanup`, not pushed)
+
+- **Added:** `npm run dev:reset` (dev database with only Nandavana and Sagarika plus HQ Admin and HQ Staff); `HqScopeService`; Postman collection `hospigo-2-2a-hq-without-entry` (generator `scripts/make-postman-2-2a.mjs`).
+- **Changed:** names HQ Admin, HQ Staff, Super Admin, Admin; HQ demo accounts `hq.admin@` and `hq.staff@indigo.example.org`; `/auth/me` returns `HQ_ADMIN` or `HQ_STAFF`.
+- **Removed:** `/auth/indigo/enter`, `/auth/indigo/hospitals`, Enter hospital and Switch hospital, the Indigo access screen and permission, the roles `TENANT_ADMIN` and `INDIGO_EMPLOYEE`, `demo:reset`, `demo:stack`, `showcase:dev`, `hospigo_demo`.
+- **Database:** migration `20261129097000_remove_hq_entry` (switches off old hidden users, the two roles and the permission; nothing deleted, RLS and append-only tables untouched).
+- **Decisions:** `docs/decisions/decisions-2-2.md`.
+- **Follow-ups and open items:** template and logo changes in hospitals wait for the HQ console (checkpoint 2).
+
+## 2026-11-26 — Phase 2.1 Step 2.1f — Finish: demo database, template library, terminology, console setup, amend and access log screens (branch `feature/step-2-1f-finish`, not pushed)
+
+- **What changed:** `hospigo_demo` database for the showcase (create script, guards); designed sample templates and logos; template library in the Indigo console and Print designs for hospitals; terminology overrides; prescription in the amend form; Indigo access screen; branch module switch and starter from the console; dashboard counts visits by visit date; age and gender on the bill.
+- **Files:** API `print-templates` (samples, library service and controller), `indigo` (library, setup), `terminology`, `dashboard`, migration `20261129095000_print_library_terminology`; web `components/admin/indigo-library`, `indigo-terminology`, `components/settings/print-library-screen`, `indigo-access-screen`, `lib/terminology`; scripts `db/create-demo-db.mjs`, `seed-showcase.ts`, `e2e/showcase-screens.mjs`; Postman `hospigo-2-1f-library`.
+- **Tests:** API 1113, web 1857, Newman and e2e green on the isolated stack.
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1f).
+- **Follow-ups and open items:** terminology is used by two menu entries only; no Sl No column on the bill; adding tests through an amend; template editing detaches a chosen design from the library; patient lists of a two-branch Admin were not tested.
+
+## 2026-11-26 — Phase 2.1 Step 2.1d — Showcase data and real dashboards (branch `feature/step-2-1d-showcase`, not pushed)
+
+- **What changed:** showcase seed (fictional hospitals, doctors, masters and history through the real routes); `GET /dashboard/summary`; dashboard on `/app` with KPI cards, bar, line and donut charts from theme tokens.
+- **Files:** API `database/showcase/*`, `modules/dashboard/*`, `package.json` script; web `components/dashboard/*`, `lib/dashboard/types.ts`, route `api/staff/dashboard/summary`, copy, CSS tokens.
+- **Tests:** API 1 (summary counts, permission blocks, other branch and hospital), web 3 (numbers, hidden blocks, empty and error).
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1d).
+- **Follow-ups and open items:** designed sample print templates and logos are NOT built; the showcase moved to its own database `hospigo_demo` in Step 2.1f; the dashboard asks the API once on open (no live refresh).
+
+## 2026-11-26 — Phase 2.1 Step 2.1c — Approvals badge and notification (branch `feature/step-2-1c-approvals`, not pushed)
+
+- **What changed:** pending-approvals count endpoint and badge, bell and message for people who may approve.
+- **Files:** API `opd-refunds` (service, controller, module); web `components/opd/pending-approvals.tsx`, app shell, OPD tabs, layout, config, CSS.
+- **Tests:** API 1 (counts per branch, only for approvers, down when decided), web 5 (badge, zero, new-request message, no polling for non-approvers, failed poll).
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1c).
+- **Follow-ups and open items:** a real push (WebSocket) channel for staff, then SMS, WhatsApp and push notifications, later.
+
+## 2026-11-26 — Phase 2.1 Step 2.1e — Indigo console (branch `feature/step-2-1e-indigo-console`, not pushed)
+
+- **What changed:** the Indigo console at `/admin`: real hospitals with Enter, onboard a hospital, module switches, Indigo employees and their hospitals; API `/indigo/*` (HQ token only; Owner for changes, an Employee only sees assigned hospitals without access codes).
+- **Files:** API `indigo` module (service, controller), `database/system-roles.ts` (moved out of the seed so the API can create roles for a new hospital), migration `20261129094000_hq_reads_modules`; web `admin` pages and components, console client.
+- **Tests:** API 8 console tests (Owner-only, onboarding incl. the first SuperAdmin signing in, refusals, modules, employees and sessions); web 10 console tests; Postman folder 3 in the 2.1b collection.
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1e).
+- **Follow-ups and open items:** template library (several named templates per type, one active, assigned to hospitals) and terminology overrides are NOT built; the starter masters after onboarding still need the starter command; a hospital that fails halfway through onboarding stays as created (no automatic clean-up).
+
+## 2026-11-26 — Phase 2.1 Step 2.1b — Roles and access (branch `feature/step-2-1b-roles-access`, not pushed)
+
+- **What changed:** the system role is shown as Admin and a multi-branch Admin gets a switcher limited to his branches (`hospitalWide` flag in `/auth/me`); one sign-in form, a blank access code signs in an Indigo person; `/admin` lists the REAL hospitals with Enter; Indigo Owner (`TENANT_ADMIN`) and Employee (`INDIGO_EMPLOYEE`) roles, entry through a hidden flagged user, access log; amend (versions) of a completed consultation, addenda retired, Amended mark on prints; doctor clinical history of any patient with a view log; templates and logos need `print.templates.manage` (Indigo Owner only).
+- **Files:** API `auth` (Indigo services, controller, log), `opd-clinical` (amend, history), `staff`, `print-templates`, `images`, seeds, schema; web login, admin hospitals, consult screen, patient page; Postman and e2e.
+- **Tests:** API 1065 to 1091, web 1816 to 1827; lint, format check, both builds green; Newman (combined collection, isolated stack) all passed; browser tests 20 passed.
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1b table and the security gate).
+- **Follow-ups and open items:** a dedicated test of every list and report for a two-branch Admin; screens to create Employees and assign hospitals (2.1e); the demo Indigo people need `SEED_INDIGO_PASSWORD` in `.env` and the Postman environment variable `indigoPassword`; existing hospitals need the seed run once for the new roles and permissions.
+
+## 2026-11-26 — Phase 2.1 Step 2.1a — Quick wins and clinical flow (branch `feature/step-2-1a-quick-wins`, not pushed)
+
+- **What changed:** eye button on every password input; default paper A5 (hospital setting); Symptoms label and `opd_visits.reception_symptoms` (reception types it, doctor sees it, prints it); Prescription (slim, pharmacy) and Patient report (full) are separate print types, saved prescription templates copied to the report and retired; patient card label print (`PATIENT_CARD`); date of birth is the default entry, age takes years, months and days, live age display; receptionist name on receipt, slip and card.
+- **Files:** API `print-templates`, `opd-visits`, `patients`, `opd-masters/opd-rules`, `common/age.ts`; web print pages (`report`, `prescription`, card, card test), consult and new-visit screens, patient form, OPD rules form; two migrations.
+- **Tests:** API 1045 to 1065, web 1795 to 1816; lint, format check, API and web builds green.
+- **Decisions:** `docs/decisions/decisions-2-1.md` (Step 2.1a table).
+- **Follow-ups and open items:** existing saved slip and receipt templates need the Receptionist box added in the designer; the first real card print needs the test card page and a label printer; the raw TSPL option is written up in `docs/guides/patient-card-printing.md`, not built.
+
 ## 2026-11-24 — Phase 2 Step 9 — OPD hardening and exit (branch `feature/step-9-hardening-exit`, not pushed)
 
 - **Commit hash(es):** see `git log` on the branch (one commit per item).

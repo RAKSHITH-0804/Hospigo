@@ -1605,6 +1605,57 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
         ).status,
       ).toBe(403);
     });
+
+    it("lists one patient's bills (consultation and tests), newest first, with billing.read", async () => {
+      const first = await visit(A, { doctor: A.doc1 });
+      const second = await visit(A, { patient: first.patientId, doctor: A.doc2 });
+      const list = await http()
+        .get(`/patients/${first.patientId}/bills`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(list.status).toBe(200);
+      expect(list.body.total).toBe(2);
+      expect(list.body.items.map((b: { visitId: string }) => b.visitId)).toEqual([
+        second.res.body.id,
+        first.res.body.id,
+      ]);
+      expect(list.body.items[0]).toMatchObject({
+        billType: 'CONSULTATION',
+        paymentStatus: 'PAID',
+        visitStatus: 'WAITING',
+      });
+      expect(list.body.items[0]).not.toHaveProperty('lines');
+      const paged = await http()
+        .get(`/patients/${first.patientId}/bills?page=2&pageSize=1`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(paged.body.items.map((b: { visitId: string }) => b.visitId)).toEqual([
+        first.res.body.id,
+      ]);
+      const east = await http()
+        .get(`/patients/${first.patientId}/bills`)
+        .set('Authorization', `Bearer ${A.tokens.recvEast}`);
+      expect(east.body.total).toBe(0);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${A.tokens.nurse}`)
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${B.tokens.recv}`)
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await http()
+            .get(`/patients/${first.patientId}/bills`)
+            .set('Authorization', `Bearer ${A.tokens.nobody}`)
+        ).status,
+      ).toBe(403);
+    });
   });
 
   // ------------------------------------------------ price preview and expected total
@@ -1903,10 +1954,13 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       try {
         const { res } = await visit(A, { who: 'recvEast', doctor: A.doc4EastOnly });
         expect(res.status).toBe(403);
-        expect(
-          (await http().get('/opd/doctors').set('Authorization', `Bearer ${A.tokens.recvEast}`))
-            .status,
-        ).toBe(403);
+        expect(res.body.code).toBe('MODULE_OFF');
+        expect(res.body.module).toBe('OPD');
+        const doctors = await http()
+          .get('/opd/doctors')
+          .set('Authorization', `Bearer ${A.tokens.recvEast}`);
+        expect(doctors.status).toBe(403);
+        expect(doctors.body.code).toBe('MODULE_OFF');
       } finally {
         await owner.branchModule.updateMany({
           where: { tenantId: A.tenant, branchId: A.east, moduleId: opd.id },
@@ -1950,6 +2004,9 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       'opd.investigations.bill',
       // Step 7c: an admin has no doctor profile of their own (they correct others with opd.doctors.write)
       'opd.doctors.own',
+      // Step 2.1b: templates and logos belong to the Indigo Owner, the all-patients view to doctors
+      'print.templates.manage',
+      'patients.history.view_all',
     ];
     const FLOOR_READS = ['opd.queue.read', 'opd.vitals.read', 'opd.notes.read'];
 
@@ -2031,11 +2088,15 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       for (const code of FLOOR_READS) {
         expect(superCodes).toContain(code);
       }
-      // the Branch Admin does not: only the hospital-wide controller does
+      // the Admin does not read the queue or vitals (Step 2.1b: he DOES read notes, to change a
+      // completed one as a new version, but never writes a note)
       const branchCodes = await codesOf(branchAdminRoleId);
-      for (const code of FLOOR_READS) {
+      for (const code of FLOOR_READS.filter((c) => c !== 'opd.notes.read')) {
         expect(branchCodes).not.toContain(code);
       }
+      expect(branchCodes).toContain('opd.notes.read');
+      expect(branchCodes).toContain('opd.notes.amend');
+      expect(branchCodes).not.toContain('opd.notes.write');
     });
 
     it('a SuperAdmin made by the older seed (without the reads) gets them on the next seed run', async () => {
@@ -2071,6 +2132,102 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       expect([...SUPER_ADMIN_EXCLUDED_PERMISSION_CODES].sort()).toEqual(
         [...NEVER_DONE_BY_AN_ADMIN].sort(),
       );
+    });
+  });
+  // ------------------------------------------------------------------ Step 2.1a: reception symptoms
+
+  describe('symptoms typed by reception (Step 2.1a)', () => {
+    const put = (who: string, visitId: string, receptionSymptoms: unknown) =>
+      http()
+        .put(`/opd/visits/${visitId}/reception-symptoms`)
+        .set('Authorization', `Bearer ${A.tokens[who]}`)
+        .send({ receptionSymptoms });
+
+    it('symptoms given while billing are stored and shown with the receptionist name; the audit never holds the words', async () => {
+      const patientId = await newPatient(A);
+      const res = await create(A, 'recv', {
+        patientId,
+        doctorProfileId: A.doc1,
+        visitType: 'NEW',
+        idempotencyKey: uniq('KEY-SYMP'),
+        receptionSymptoms: '  Cold cough with fever since yesterday ',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.receptionSymptoms).toBe('Cold cough with fever since yesterday');
+      expect(typeof res.body.createdByName).toBe('string');
+      expect(res.body.createdByName.length).toBeGreaterThan(0);
+      const read = await http()
+        .get(`/opd/visits/${res.body.id}`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(read.body.receptionSymptoms).toBe('Cold cough with fever since yesterday');
+      const audits = await owner.auditLog.findMany({ where: { tenantId: A.tenant } });
+      expect(JSON.stringify(audits)).not.toContain('Cold cough');
+    });
+
+    it('is optional, and an empty text means none', async () => {
+      const { res } = await visit(A);
+      expect(res.body.receptionSymptoms).toBeNull();
+      const blank = await create(A, 'recv', {
+        patientId: await newPatient(A),
+        doctorProfileId: A.doc1,
+        visitType: 'NEW',
+        idempotencyKey: uniq('KEY-BLANK'),
+        receptionSymptoms: '   ',
+      });
+      expect(blank.body.receptionSymptoms).toBeNull();
+    });
+
+    it('reception can change and clear it until the doctor starts; the audit says only that it changed', async () => {
+      const { res } = await visit(A);
+      const id = res.body.id as string;
+      const set = await put('recv', id, 'Headache');
+      expect(set.status).toBe(200);
+      expect(set.body.receptionSymptoms).toBe('Headache');
+      const cleared = await put('recv', id, '');
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.receptionSymptoms).toBeNull();
+      const log = await owner.auditLog.findMany({
+        where: { tenantId: A.tenant, action: 'OPD_VISIT_SYMPTOMS_CHANGE', entityId: id },
+      });
+      expect(log).toHaveLength(2);
+      expect(JSON.stringify(log.map((l) => l.metadata))).not.toContain('Headache');
+    });
+
+    it('once the doctor has started it is read-only (409), and the database refuses it too', async () => {
+      const { res } = await visit(A);
+      const id = res.body.id as string;
+      await put('recv', id, 'Fever');
+      await asOwner((c) =>
+        c.query(
+          `UPDATE opd_visits SET status='IN_CONSULTATION', consultation_started_at=now(), updated_at=now() WHERE id=$1`,
+          [id],
+        ),
+      );
+      const late = await put('recv', id, 'Something else');
+      expect(late.status).toBe(409);
+      expect(late.body.code).toBe('CONSULTATION_STARTED');
+      await expect(
+        asOwner((c) => c.query(`UPDATE opd_visits SET reception_symptoms='x' WHERE id=$1`, [id])),
+      ).rejects.toThrow(/cannot change once the doctor has started/);
+      const back = await http()
+        .get(`/opd/visits/${id}`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`);
+      expect(back.body.receptionSymptoms).toBe('Fever');
+    });
+
+    it('limits and permissions: 500 characters, a visit of another branch is 404, no permission is 403', async () => {
+      const { res } = await visit(A);
+      const id = res.body.id as string;
+      expect((await put('recv', id, 'x'.repeat(501))).status).toBe(400);
+      expect((await put('recv', id, 5)).status).toBe(400);
+      expect((await put('recvEast', id, 'Fever')).status).toBe(404);
+      expect((await put('nurse', id, 'Fever')).status).toBe(403);
+      expect((await put('nobody', id, 'Fever')).status).toBe(403);
+      const other = await http()
+        .put(`/opd/visits/${id}/reception-symptoms`)
+        .set('Authorization', `Bearer ${B.tokens.recv}`)
+        .send({ receptionSymptoms: 'Fever' });
+      expect(other.status).toBe(404);
     });
   });
 });

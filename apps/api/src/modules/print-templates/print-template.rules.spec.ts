@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PRESET_BY_DOC,
+  defaultPresetKey,
   PAPER_SIZES_MM,
   PRESETS,
   PRINT_DOC_TYPES,
@@ -124,25 +124,39 @@ describe('print template presets and defaults', () => {
   it('a hospital that saved nothing gets the built-in default of each document', () => {
     for (const docType of PRINT_DOC_TYPES) {
       const t = defaultInput(docType);
-      expect(t.preset).toBe(DEFAULT_PRESET_BY_DOC[docType]);
+      expect(t.preset).toBe(defaultPresetKey(docType));
       expect(t.enabled).toBe(true);
       expect(() => validateTemplate(docType, t)).not.toThrow();
     }
     expect(defaultInput('RECEIPT')).toMatchObject({ paper: 'A5', mode: 'FULL' });
-    expect(defaultInput('REGISTRATION_SLIP')).toMatchObject({ paper: 'A4' });
-    expect(defaultInput('PRESCRIPTION')).toMatchObject({ paper: 'A4' });
+    // Step 2.1a: A5 is the default of every document but the label (a hospital setting)
+    expect(defaultInput('REGISTRATION_SLIP')).toMatchObject({ paper: 'A5' });
+    expect(defaultInput('PRESCRIPTION')).toMatchObject({ paper: 'A5' });
+    expect(defaultInput('PATIENT_REPORT')).toMatchObject({ paper: 'A5' });
+    expect(defaultInput('PATIENT_CARD')).toMatchObject({
+      paper: 'LABEL',
+      widthMm: 100,
+      heightMm: 50,
+      preset: 'CARD_LABEL',
+    });
+    // a hospital that chose A4 gets A4 (except the label)
+    expect(defaultInput('REGISTRATION_SLIP', 'A4')).toMatchObject({ paper: 'A4' });
+    expect(defaultInput('PATIENT_CARD', 'A4')).toMatchObject({ paper: 'LABEL' });
   });
 
-  it('plain paper starts with the hospital name (bold, centred, on top); every other value has its caption as plain bold words in front', () => {
+  it('plain paper starts with a logo box and the hospital name; every other value has its caption as plain bold words in front', () => {
     const t = presetInput('A4_FULL', 'RECEIPT');
-    const first = t.layout.elements[0]!;
-    expect(first).toMatchObject({ type: 'RICH' });
-    expect(first.content!.paragraphs[0]).toEqual({
-      align: 'CENTER',
-      runs: [{ t: 'field', field: 'hospitalName', style: { size: 15, bold: true } }],
-    });
-    const others = t.layout.elements.slice(1);
-    expect(fieldsOf(t).slice(1)).toEqual(PRINT_FIELDS.RECEIPT.filter((k) => k !== 'hospitalName'));
+    const logo = t.layout.elements[0]!;
+    expect(logo).toMatchObject({ type: 'IMAGE', slot: 'LOGO' });
+    const name = t.layout.elements[1]!;
+    expect(name).toMatchObject({ type: 'RICH' });
+    expect(name.content!.paragraphs[0]!.runs).toEqual([
+      { t: 'field', field: 'hospitalName', style: { size: 15, bold: true } },
+    ]);
+    const others = t.layout.elements.slice(2);
+    expect(fieldsOf(t).filter((k) => k !== 'hospitalName')).toEqual(
+      PRINT_FIELDS.RECEIPT.filter((k) => k !== 'hospitalName'),
+    );
     for (const e of others) {
       const [caption, value] = e.content!.paragraphs[0]!.runs;
       expect(caption).toMatchObject({ t: 'text', style: { bold: true } });
@@ -160,7 +174,7 @@ describe('print template presets and defaults', () => {
   });
 
   it('a long document that does not fit one column is laid out in two columns, all on the page', () => {
-    const t = presetInput('A5_FULL', 'PRESCRIPTION');
+    const t = presetInput('A5_FULL', 'PATIENT_REPORT');
     const page = pageSizeMm(t);
     const boxes = t.layout.elements.slice(1);
     expect(new Set(boxes.map((e) => e.xMm)).size).toBeGreaterThan(1);
@@ -592,10 +606,11 @@ describe('validateTemplate: what is refused, field by field', () => {
     expectRefused('RECEIPT', margins(5, 5, 100, 95), 'margins', 'NO_ROOM_TO_PRINT_DOWN');
     expect(() => validateTemplate('RECEIPT', margins(64, 64))).not.toThrow(); // exactly 20 mm left
     expectRefused('RECEIPT', margins(64.5, 64), 'margins', 'NO_ROOM_TO_PRINT_ACROSS');
-    // landscape changes which way is the long one
+    // landscape changes which way is the long one (empty boxes: this case only checks margins)
     const landscape = withChange('RECEIPT', (t) => {
       t.orientation = 'LANDSCAPE';
       t.margins = { topMm: 70, rightMm: 5, bottomMm: 58, leftMm: 5 };
+      t.layout.elements = [];
     });
     expect(() => validateTemplate('RECEIPT', landscape)).not.toThrow();
     landscape.margins = { topMm: 70, rightMm: 5, bottomMm: 59, leftMm: 5 } as never;

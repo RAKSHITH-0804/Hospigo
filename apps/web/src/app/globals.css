@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './design.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -78,7 +79,7 @@
    * Product theme (Phase 2 Step 3b) — one palette for the whole app.
    * Hex sources → oklch; see docs/ui-design.md.
    */
-  --background: oklch(0.96 0.008 253.9);
+  --background: oklch(0.982 0.003 195);
   --foreground: oklch(0.208 0.04 265.8);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.208 0.04 265.8);
@@ -103,7 +104,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.375rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.221 0.039 258.3);
   --sidebar-foreground: oklch(0.869 0.02 252.9);
   --sidebar-primary: oklch(0.301 0.052 259.8);
@@ -147,8 +148,11 @@
   --font-size-label: 0.75rem;
   --font-size-heading: 0.875rem;
   --font-size-title: 1.25rem;
+  /* Page title (Phase 2.2 redesign): 24 px semibold. */
+  --font-size-page-title: 1.5rem;
   --font-size-small: 0.6875rem;
   --font-size-stat: 1.25rem;
+  --font-size-kpi: 1.5rem;
   --font-size-input: var(--font-size-body);
 
   /* Density spacing */
@@ -193,10 +197,19 @@
   --size-header-height: 2.75rem;
   --size-icon-menu: 1rem;
   --size-icon-button: 1.75rem;
+  --size-kpi-min: 9rem;
+  --size-library-logo: 3rem;
+  --size-term-field-min: 14rem;
+  --size-chart-min: 15rem;
+  --size-chart-height: 14rem;
+  --size-kpi-skeleton: 4.5rem;
+  --size-donut: 6rem;
+  --size-badge-min: 1.25rem;
+  --radius-pill: 62.4375rem;
   --size-selection-min-height: 2.75rem;
 
   /* Radius / containers */
-  --radius-card: 0.375rem;
+  --radius-card: 0.625rem;
   /* Mark 2.5rem + wordmark ~3.75rem + collapse 2.75–3.25rem + gaps/padding need ≥13.5rem floor (+8px spare). */
   --sidebar-width: clamp(13.5rem, 12.5rem + 1.2vw, 16rem);
   --sidebar-width-collapsed: 4.5rem;
@@ -352,6 +365,15 @@
     font-size: var(--font-size-heading);
   }
 
+  /* The first heading of a page is the page title: 24 px, semibold. */
+  h1.type-heading,
+  h1.type-title {
+    font-size: var(--font-size-page-title);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
   .type-title {
     font-size: var(--font-size-title);
   }
@@ -409,6 +431,251 @@
     font-size: var(--font-size-input);
     color: var(--foreground);
     outline: none;
+  }
+
+  /* A number badge (pending approvals) that sits after a label, and the bell in the top bar. */
+  .count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--size-badge-min);
+    margin-inline-start: var(--space-2);
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--destructive);
+    color: var(--primary-foreground);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .approvals-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: var(--size-icon-button);
+    height: var(--size-icon-button);
+    padding: var(--space-1);
+    color: var(--muted-foreground);
+    border-radius: var(--radius-control);
+  }
+
+  .approvals-bell:hover {
+    color: var(--foreground);
+  }
+
+  .approvals-bell .count-badge {
+    position: absolute;
+    inset-block-start: calc(var(--space-1) * -1);
+    inset-inline-end: calc(var(--space-1) * -1);
+    margin: 0;
+  }
+
+  .approvals-toast {
+    position: fixed;
+    inset-block-end: var(--space-4);
+    inset-inline-end: var(--space-4);
+    z-index: 50;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--foreground);
+    color: var(--background);
+    box-shadow: 0 0.25rem 1rem oklch(0 0 0 / 0.2);
+  }
+
+  /* Dashboard: KPI cards and small charts, theme tokens only. */
+  .library-logo {
+    width: var(--size-library-logo);
+    height: var(--size-library-logo);
+    object-fit: contain;
+    flex: none;
+  }
+
+  .terms-grid {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(var(--size-term-field-min), 1fr));
+  }
+
+  .dash-insights {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+
+  .kpi-grid,
+  .chart-grid {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(var(--size-kpi-min), 1fr));
+  }
+
+  .chart-grid {
+    grid-template-columns: repeat(auto-fit, minmax(var(--size-chart-min), 1fr));
+  }
+
+  .kpi-card,
+  .chart-card {
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+  }
+
+  .kpi-label {
+    font-size: var(--font-size-label);
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .kpi-value {
+    margin-block-start: var(--space-1);
+    font-size: var(--font-size-kpi);
+    font-weight: 600;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  /* "Attention required": a short list of real things that wait for someone. */
+  .attention-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .attention-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+  }
+
+  .kpi-skeleton {
+    min-height: var(--size-kpi-skeleton);
+    border-radius: var(--radius-control);
+    background: var(--muted);
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: var(--size-chart-height);
+  }
+
+  .chart-bar {
+    fill: var(--primary);
+  }
+
+  .chart-line {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+  }
+
+  .chart-svg circle {
+    fill: var(--primary);
+  }
+
+  .chart-donut {
+    width: var(--size-donut);
+    height: var(--size-donut);
+    flex: none;
+  }
+
+  .chart-donut circle {
+    stroke-width: 6;
+  }
+
+  .chart-track {
+    stroke: var(--muted);
+  }
+
+  .chart-donut-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .chart-legend {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .chart-s1 {
+    stroke: var(--primary);
+    background: var(--primary);
+  }
+
+  .chart-s2 {
+    stroke: var(--accent-foreground);
+    background: var(--accent-foreground);
+  }
+
+  .chart-s3 {
+    stroke: var(--muted-foreground);
+    background: var(--muted-foreground);
+  }
+
+  .chart-s4 {
+    stroke: var(--destructive);
+    background: var(--destructive);
+  }
+
+  .chart-s5 {
+    stroke: var(--border);
+    background: var(--border);
+  }
+
+  .chart-dot {
+    display: inline-block;
+    width: var(--space-2);
+    height: var(--space-2);
+    margin-inline-end: var(--space-2);
+    border-radius: var(--radius-pill);
+  }
+
+  .password-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+
+  .password-wrap > .password-input {
+    width: 100%;
+    padding-inline-end: calc(var(--size-icon-button) + var(--space-2));
+  }
+
+  .password-eye {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--space-1);
+    margin-block: auto;
+    width: var(--size-icon-button);
+    height: var(--size-icon-button);
+    padding: var(--space-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+    color: var(--muted-foreground);
+    background: transparent;
+  }
+
+  .password-eye:hover {
+    color: var(--foreground);
+  }
+
+  .password-eye:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ring);
   }
 
   .field-input:focus-visible {
@@ -580,6 +847,25 @@
     border-end-start-radius: 0;
   }
 
+  /* Years, months and days side by side (years a little wider). */
+  .patient-age-parts {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .patient-age-parts .field-control + .field-control {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    border-inline-start: 0;
+  }
+
+  .patient-age-parts .field-control:not(:last-child) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
   .stat-grid {
     display: grid;
     gap: var(--space-3);
@@ -601,7 +887,15 @@
   }
 
   .data-table thead {
-    background: color-mix(in oklch, var(--muted) 50%, transparent);
+    background: var(--table-header);
+  }
+
+  .data-table th {
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
   .data-table tbody tr {

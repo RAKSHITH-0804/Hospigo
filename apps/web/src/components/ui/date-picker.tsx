@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/ui/field';
@@ -8,10 +8,12 @@ import { patientsWebConfig } from '@/config/patients';
 import { staffCopy } from '@/config/staff-copy';
 import {
   addDays,
+  formatTypedDay,
   isWithin,
-  localTodayIso,
+  hospitalTodayIso,
   monthGrid,
   parseIsoDay,
+  parseTypedDay,
   shiftMonth,
   weekdayOrder,
 } from '@/lib/dates/calendar';
@@ -41,6 +43,11 @@ export function DatePicker({
   quickPicks,
   todayIso,
   disabled,
+  jump = false,
+  hideLabel = false,
+  /** Allow typing dd-mm-yyyy / dd/mm/yyyy; calendar stays available. */
+  typed = false,
+  typedError,
   locale = patientsWebConfig.dateLocale,
 }: {
   label: string;
@@ -55,18 +62,34 @@ export function DatePicker({
   /** Today as the hospital counts it (a time zone may differ from the browser's). */
   todayIso?: string;
   disabled?: boolean;
+  /** Month and year dropdowns in the header (for a birth date: 1962 is two clicks away). */
+  jump?: boolean;
+  hideLabel?: boolean;
+  typed?: boolean;
+  /** Typed-mode validation message from the parent (shown under the field). */
+  typedError?: string;
   locale?: string;
 }) {
   const fieldId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  const today = useMemo(() => todayIso ?? localTodayIso(), [open, todayIso]);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const [typedText, setTypedText] = useState(() => (value ? formatTypedDay(value) : ''));
+  const [localTypedError, setLocalTypedError] = useState<string | null>(null);
+  const today = useMemo(() => todayIso ?? hospitalTodayIso(), [open, todayIso]);
   const startDay = parseIsoDay(value) ?? parseIsoDay(min ?? today) ?? parseIsoDay(today)!;
   const [view, setView] = useState({
     year: startDay.getUTCFullYear(),
     month0: startDay.getUTCMonth(),
   });
+
+  useEffect(() => {
+    setTypedText(value ? formatTypedDay(value) : '');
+    if (value) {
+      setLocalTypedError(null);
+    }
+  }, [value]);
 
   useEffect(() => {
     if (!open) {
@@ -93,6 +116,19 @@ export function DatePicker({
 
   function toggle() {
     if (!open) {
+      // the box is placed against the window, so no card or page edge can cut it off
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (rect) {
+        const width = Math.min(340, window.innerWidth - 16);
+        const height = 420;
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        const below = rect.bottom + 4;
+        const top =
+          below + height > window.innerHeight
+            ? Math.max(8, window.innerHeight - height - 8)
+            : below;
+        setPlace({ top, left });
+      }
       const base = parseIsoDay(value) ?? parseIsoDay(min && min > today ? min : today)!;
       setView({ year: base.getUTCFullYear(), month0: base.getUTCMonth() });
     }
@@ -101,8 +137,33 @@ export function DatePicker({
 
   function pick(iso: string) {
     onChange(iso);
+    setTypedText(iso ? formatTypedDay(iso) : '');
+    setLocalTypedError(null);
     setOpen(false);
     triggerRef.current?.focus();
+  }
+
+  function commitTyped(raw: string) {
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      setLocalTypedError(null);
+      onChange('');
+      return;
+    }
+    const iso = parseTypedDay(trimmed, max, min);
+    if (!iso) {
+      const looksLikeDate = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(trimmed);
+      const future =
+        looksLikeDate &&
+        (() => {
+          const withoutMax = parseTypedDay(trimmed, undefined, min);
+          return withoutMax !== null && max !== undefined && withoutMax > max;
+        })();
+      setLocalTypedError(future ? copy.typedFuture : copy.typedInvalid);
+      return;
+    }
+    setLocalTypedError(null);
+    onChange(iso);
   }
 
   const cells = monthGrid(view.year, view.month0, weekStart);
@@ -116,29 +177,90 @@ export function DatePicker({
     ? format(value, { day: '2-digit', month: 'short', year: 'numeric' }, locale)
     : copy.placeholder;
 
+  const shownError = typedError || localTypedError;
+
   return (
     <div ref={rootRef} className="relative flex flex-col gap-[var(--space-1)]">
-      <label htmlFor={fieldId} className="type-label">
+      <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'type-label'}>
         {label}
       </label>
-      <button
-        ref={triggerRef}
-        id={fieldId}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={toggle}
-        className={cn(
-          fieldControlClass,
-          'border-[var(--input-border)] text-left',
-          value ? '' : 'text-muted-foreground',
-        )}
-      >
-        {shown}
-      </button>
+      {typed ? (
+        <div className="flex gap-[var(--space-1)]">
+          <input
+            id={fieldId}
+            type="text"
+            inputMode="numeric"
+            disabled={disabled}
+            placeholder={copy.typedPlaceholder}
+            aria-describedby={shownError ? `${fieldId}-err` : undefined}
+            aria-invalid={shownError ? true : undefined}
+            value={typedText}
+            onChange={(e) => {
+              setTypedText(e.target.value);
+              setLocalTypedError(null);
+            }}
+            onBlur={() => commitTyped(typedText)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitTyped(typedText);
+              }
+            }}
+            className={cn(
+              fieldControlClass,
+              'min-w-0 flex-1 border-[var(--input-border)]',
+              shownError ? 'border-destructive' : '',
+            )}
+          />
+          <button
+            ref={triggerRef}
+            type="button"
+            disabled={disabled}
+            aria-label={copy.openCalendar}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={toggle}
+            className={cn(
+              fieldControlClass,
+              'inline-flex w-auto shrink-0 items-center justify-center px-[var(--space-2)]',
+            )}
+          >
+            <CalendarDays aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+          </button>
+        </div>
+      ) : (
+        <button
+          ref={triggerRef}
+          id={fieldId}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={toggle}
+          className={cn(
+            fieldControlClass,
+            'border-[var(--input-border)] text-left',
+            value ? '' : 'text-muted-foreground',
+          )}
+        >
+          {shown}
+        </button>
+      )}
+      {typed && !shownError ? (
+        <p className="type-small text-muted-foreground">{copy.typedHint}</p>
+      ) : null}
+      {shownError ? (
+        <p id={`${fieldId}-err`} role="alert" className="type-small text-destructive">
+          {shownError}
+        </p>
+      ) : null}
       {open ? (
-        <div role="dialog" aria-label={copy.dialogTitle} className="calendar-popover">
+        <div
+          role="dialog"
+          aria-label={copy.dialogTitle}
+          className="calendar-popover calendar-popover-fixed"
+          style={place ? { top: place.top, left: place.left } : undefined}
+        >
           <div className="flex items-center justify-between gap-[var(--space-2)]">
             <Button
               type="button"
@@ -148,9 +270,50 @@ export function DatePicker({
             >
               <ChevronLeft aria-hidden="true" className="size-[var(--size-icon-menu)]" />
             </Button>
-            <p role="status" className="type-label-strong">
-              {monthTitle}
-            </p>
+            {jump ? (
+              <div className="flex items-center gap-[var(--space-1)]">
+                <select
+                  aria-label={copy.monthSelect}
+                  className="calendar-select"
+                  value={view.month0}
+                  onChange={(e) => setView((v) => ({ ...v, month0: Number(e.target.value) }))}
+                >
+                  {Array.from({ length: 12 }, (_, m) => (
+                    <option key={m} value={m}>
+                      {new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
+                        new Date(Date.UTC(2026, m, 1)),
+                      )}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={copy.yearSelect}
+                  className="calendar-select"
+                  value={view.year}
+                  onChange={(e) => setView((v) => ({ ...v, year: Number(e.target.value) }))}
+                >
+                  {Array.from(
+                    {
+                      length:
+                        (parseIsoDay(max ?? today)?.getUTCFullYear() ?? view.year) -
+                        (parseIsoDay(min ?? '')?.getUTCFullYear() ??
+                          (parseIsoDay(max ?? today)?.getUTCFullYear() ?? view.year) -
+                            patientsWebConfig.ageMax) +
+                        1,
+                    },
+                    (_, i) => (parseIsoDay(max ?? today)?.getUTCFullYear() ?? view.year) - i,
+                  ).map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p role="status" className="type-label-strong">
+                {monthTitle}
+              </p>
+            )}
             <Button
               type="button"
               variant="outline"

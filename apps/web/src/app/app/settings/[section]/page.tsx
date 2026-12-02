@@ -9,6 +9,7 @@ import { OpdRulesForm } from '@/components/settings/opd-rules-form';
 import { NumberSeriesScreen } from '@/components/settings/number-series-screen';
 import { PaymentModesScreen } from '@/components/settings/payment-modes-screen';
 import { PricesScreen } from '@/components/settings/prices-screen';
+import { PrintLibraryScreen } from '@/components/settings/print-library-screen';
 import { PrintValuesScreen } from '@/components/settings/print-values-screen';
 import { VitalsFieldsScreen } from '@/components/settings/vitals-fields-screen';
 import { ImportsScreen } from '@/components/settings/imports-screen';
@@ -23,7 +24,7 @@ import { importScreenConfig } from '@/config/imports';
 import { sessionConfig } from '@/config/session';
 import { findSettingsSection, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
-import { requirePermission } from '@/lib/auth/guards';
+import { requireKind, requirePermission } from '@/lib/auth/guards';
 import { errorMessageFor } from '@/lib/patients/client';
 import { API_UHID_START_NUMBER, fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import type { UhidStartNumberResponse } from '@/lib/patients/types';
@@ -61,6 +62,7 @@ import {
   type StaffOptions,
 } from '@/lib/staff/types';
 import type { OpdRules, PatientFieldsResponse, UhidFormatResponse } from '@/lib/settings/types';
+import type { ChooserView } from '@/lib/indigo/library';
 import { fetchLogoImageId } from '@/lib/print/server';
 import {
   PRINT_API_PATH,
@@ -72,6 +74,7 @@ import {
 const WIDE_SECTIONS = [
   'printing',
   'print-values',
+  'print-library',
   'patient-registration',
   'patient-numbers',
   'doctors',
@@ -89,21 +92,32 @@ export const metadata: Metadata = { title: staffCopy.pageTitles.settings };
 export default async function SettingsSectionPage({
   params,
   searchParams,
+  area = 'settings',
 }: {
   params: Promise<{ section: string }>;
-  searchParams?: Promise<{ q?: string; kind?: string }>;
+  searchParams?: Promise<{ q?: string; kind?: string; page?: string }>;
+  /** Administration (Staff, Roles, Doctors) uses this same page with its own menu. */
+  area?: 'settings' | 'administration';
 }) {
-  // Viewing any settings needs hospital.settings.read; without it: the usual no-permission redirect.
-  const session = await requirePermission('hospital.settings.read');
+  // Settings need hospital.settings.read; Administration only the permission of its own section.
+  const session =
+    area === 'administration'
+      ? await requireKind('HOSPITAL')
+      : await requirePermission('hospital.settings.read');
   const { section: sectionId } = await params;
   const sections = visibleSettingsSections(session.permissions, {
-    canSwitchBranch: session.canSwitchBranch === true,
+    canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+    area,
   });
   const section = findSettingsSection(sectionId);
+  // a section asked for in the wrong place goes to where it lives now (old bookmarks keep working)
+  if (section && (section.area ?? 'settings') !== area) {
+    redirect(section.route);
+  }
 
   if (!section) {
     return (
-      <SettingsShell sections={sections}>
+      <SettingsShell sections={sections} area={area}>
         <EmptyState
           title={staffCopy.settings.notFoundTitle}
           description={staffCopy.settings.notFoundDescription}
@@ -118,6 +132,15 @@ export default async function SettingsSectionPage({
 
   const canWrite = session.permissions?.includes('hospital.settings.write') ?? false;
   let content: ReactNode = null;
+  if (section.id === 'print-library') {
+    const view = await fetchStaffOnServer<ChooserView>('/print-library');
+    content = (
+      <PrintLibraryScreen
+        view={view.status === 'ok' ? view.data : null}
+        hospitalName={session.hospitalName?.trim() || staffCopy.brand}
+      />
+    );
+  }
   if (section.id === 'patient-registration') {
     const fields = await fetchStaffOnServer<PatientFieldsResponse>(API_PATIENT_FIELDS);
     content = (
@@ -208,7 +231,7 @@ export default async function SettingsSectionPage({
           leaveRequests.status === 'ok' ? leaveRequests.data.pendingCount : null
         }
         activeBranchName={session.activeBranchName}
-        filterToActiveBranch={session.canSwitchBranch === true}
+        filterToActiveBranch={(session.hospitalWide ?? session.canSwitchBranch) === true}
       />
     );
   }
@@ -326,7 +349,7 @@ export default async function SettingsSectionPage({
         <PrintingSettings
           templates={templates.data.items}
           presets={presets.data.items}
-          canWrite={session.permissions?.includes('opd.settings.write') ?? false}
+          canWrite={session.permissions?.includes('print.templates.manage') ?? false}
           canChange={templates.data.canChange}
           extraValues={extraValues.status === 'ok' ? extraValues.data.items : []}
           hospitalName={session.hospitalName?.trim() || staffCopy.brand}
@@ -338,6 +361,7 @@ export default async function SettingsSectionPage({
   return (
     <SettingsShell
       sections={sections}
+      area={area}
       activeId={section.id}
       wide={WIDE_SECTIONS.includes(section.id)}
     >

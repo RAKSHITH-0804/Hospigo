@@ -157,16 +157,29 @@ export function buildElements(args: LayoutArgs): PrintElement[] {
   const bottom = round1(page.heightMm - margins.bottomMm - footerHeight);
 
   if (args.visible.has(HOSPITAL_FIELD)) {
-    const h = round1(row * 1.6);
+    // Default letterhead: logo (left) + hospital name so HQ-set logos print even without a custom design.
+    const logoSize = round1(Math.min(18, row * 2.8));
+    const h = round1(Math.max(logoSize, row * 1.6));
+    out.push({
+      id: id(),
+      type: 'IMAGE',
+      slot: 'LOGO',
+      ...onPage(page, { xMm: left, yMm: y, widthMm: logoSize, heightMm: logoSize }),
+    });
     out.push({
       id: id(),
       type: 'FIELD',
       field: HOSPITAL_FIELD,
       caption: false,
-      ...onPage(page, { xMm: left, yMm: y, widthMm: width, heightMm: h }),
+      ...onPage(page, {
+        xMm: round1(left + logoSize + 2),
+        yMm: y,
+        widthMm: round1(Math.max(20, width - logoSize - 2)),
+        heightMm: h,
+      }),
       fontSizePt: Math.min(72, fontSizePt + 4),
       bold: true,
-      align: 'CENTER',
+      align: 'LEFT',
     });
     y = round1(y + h + 1);
   }
@@ -281,6 +294,8 @@ export const FIELD_CAPTIONS: Record<string, string> = {
   address: 'Address',
   registeredOn: 'Registered on',
   branchName: 'Branch',
+  vitalsLine: 'Vitals',
+  linesNumbered: 'Items (numbered)',
   billNumber: 'Bill no.',
   receiptNumber: 'Receipt no.',
   token: 'Token',
@@ -291,6 +306,10 @@ export const FIELD_CAPTIONS: Record<string, string> = {
   paid: 'Paid',
   refunded: 'Refunded',
   paymentModes: 'Payment',
+  billedBy: 'Billed by',
+  receptionistName: 'Receptionist',
+  receptionSymptoms: 'Symptoms told at reception',
+  amendedMark: 'Amended mark',
   referenceNo: 'Reference',
   doctorDepartment: 'Department',
   doctorQualifications: 'Qualifications',

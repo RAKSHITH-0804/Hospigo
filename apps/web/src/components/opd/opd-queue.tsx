@@ -50,6 +50,8 @@ export function OpdQueue({
   canViewNotes,
   canRecordVitals,
   canRequestCancel = false,
+  allBranches = false,
+  canPrintClinical = false,
 }: {
   initial: QueueResponse;
   refreshSeconds: number;
@@ -58,6 +60,10 @@ export function OpdQueue({
   canRecordVitals: boolean;
   /** Reception may ask to cancel a waiting visit (opd.refunds.request). */
   canRequestCancel?: boolean;
+  /** The combined view of every branch the person may read (Phase 2.2). */
+  allBranches?: boolean;
+  /** May print the prescription and the patient report of a completed visit (reception, nurse). */
+  canPrintClinical?: boolean;
 }) {
   const [data, setData] = useState<QueueResponse>(initial);
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
@@ -76,7 +82,7 @@ export function OpdQueue({
     }
     inFlight.current = true;
     setRefreshing(true);
-    const result = await loadQueue(undefined, doctorRef.current || undefined);
+    const result = await loadQueue(undefined, doctorRef.current || undefined, allBranches);
     inFlight.current = false;
     setRefreshing(false);
     if (result.ok) {
@@ -135,6 +141,7 @@ export function OpdQueue({
           <span className="type-label-strong">{v.patient.name}</span>
           <span className="type-small text-muted-foreground">
             {v.patient.uhid} · {genderLabel(v.patient.gender)} · {ageText(v.patient.ageYears)}
+            {v.branchName ? ` · ${v.branchName}` : ''}
           </span>
         </div>
       ),
@@ -142,6 +149,20 @@ export function OpdQueue({
     ...(showDoctor
       ? [{ id: 'doctor', header: copy.colDoctor, cell: (v: QueueItem) => v.doctor.name }]
       : []),
+    {
+      id: 'waiting',
+      header: copy.colWaiting,
+      cell: (v) =>
+        v.status === 'WAITING' && v.queuedAt ? (
+          <span suppressHydrationWarning>
+            {fill(copy.waitMinutes, {
+              n: Math.max(0, Math.round((Date.now() - new Date(v.queuedAt).getTime()) / 60_000)),
+            })}
+          </span>
+        ) : (
+          ''
+        ),
+    },
     {
       id: 'status',
       header: copy.colStatus,
@@ -208,8 +229,24 @@ export function OpdQueue({
                   'touch-target',
                 )}
               >
-                {copy.vitals}
+                {done ? staffCopy.opd.clinical.vitals.viewVitals : copy.vitals}
               </Link>
+            ) : null}
+            {canPrintClinical && done ? (
+              <>
+                <Link
+                  href={`/app/opd/visits/${encodeURIComponent(v.id)}/prescription?from=queue`}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+                >
+                  {staffCopy.opd.clinical.queue.printPrescription}
+                </Link>
+                <Link
+                  href={`/app/opd/visits/${encodeURIComponent(v.id)}/report?from=queue`}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+                >
+                  {staffCopy.opd.clinical.queue.printReport}
+                </Link>
+              </>
             ) : null}
             {canRequestCancel && v.status === 'WAITING' ? (
               <RefundRequestAction kind="CANCEL" visitId={v.id} onSent={() => void refresh()} />

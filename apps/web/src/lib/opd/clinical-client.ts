@@ -29,8 +29,13 @@ export function vitalsPath(visitId: string): string {
 export function loadQueue(
   signal?: AbortSignal,
   doctorProfileId?: string,
+  allBranches = false,
 ): Promise<PatientsApiResult<QueueResponse>> {
-  const query = doctorProfileId ? `?doctorProfileId=${encodeURIComponent(doctorProfileId)}` : '';
+  const parts = [
+    doctorProfileId ? `doctorProfileId=${encodeURIComponent(doctorProfileId)}` : '',
+    allBranches ? 'branch=ALL' : '',
+  ].filter(Boolean);
+  const query = parts.length > 0 ? `?${parts.join('&')}` : '';
   return patientsApi<QueueResponse>(`${OPD_QUEUE_API}${query}`, { signal });
 }
 
@@ -72,6 +77,25 @@ export function addAddendum(
   body: { text: string; reason: string },
 ): Promise<PatientsApiResult<ConsultationResponse>> {
   return patientsApi<ConsultationResponse>(visitApi(visitId, '/consultation/addenda'), {
+    method: 'POST',
+    body,
+  });
+}
+
+/** An Admin changes a COMPLETED note as a new version (a reason is required). */
+export function amendConsultation(
+  visitId: string,
+  body: {
+    reason: string;
+    complaints?: string;
+    diagnosis?: string;
+    advice?: string;
+    followUpDate?: string;
+    /** The whole prescription as it should be; left out when it is not changed. */
+    prescription?: PrescriptionItemPayload[];
+  },
+): Promise<PatientsApiResult<ConsultationResponse>> {
+  return patientsApi<ConsultationResponse>(visitApi(visitId, '/consultation/amend'), {
     method: 'POST',
     body,
   });

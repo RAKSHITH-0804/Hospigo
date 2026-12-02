@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = async function globalSetup() {
+  // like CI: the machine zone is UTC, so a business day that is not taken from the hospital zone shows up
+  process.env.TZ = 'UTC';
   const apiRoot = __dirname;
   const repoRoot = path.resolve(apiRoot, '../..');
   const tsxCandidates = [

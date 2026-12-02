@@ -172,6 +172,9 @@ describe('tests receipt page', () => {
     expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual([
       '/opd/visits/v1',
       '/opd/visits/v1/investigations',
+      '/print-templates/TESTS_RECEIPT',
+      '/print-values',
+      '/settings/branding',
     ]);
     const props = propsOf('receipt');
     expect(props.hospitalName).toBe('Demo North');

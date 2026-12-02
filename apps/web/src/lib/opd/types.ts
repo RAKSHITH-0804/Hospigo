@@ -80,6 +80,8 @@ export type BillView = {
   paidPaise: number;
   refundedPaise: number;
   paymentStatus: 'UNPAID' | 'PART_PAID' | 'PAID';
+  /** Who saved the bill and their role ("Billed by"). */
+  billedBy?: string;
   lines?: BillLineView[];
   receipts?: ReceiptView[];
   payments?: PaymentView[];
@@ -91,12 +93,25 @@ export type VisitView = {
   visitType: VisitType;
   visitDate: string;
   branch: { id: string; name: string };
-  patient: { id: string; uhid: string; name: string };
+  patient: {
+    id: string;
+    uhid: string;
+    name: string;
+    gender: string | null;
+    dobIsEstimated: boolean;
+    ageYears: number | null;
+    age: { years: number; months: number; days: number } | null;
+  };
   doctor: { id: string; code: string; name: string };
   previousVisitId: string | null;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
   createdAt: string;
+  /** What the patient told reception (editable until the doctor starts) and who billed the visit. */
+  receptionSymptoms?: string | null;
+  createdByName?: string;
+  /** The hospital's setting: show the patient card button after payment (single visit read only). */
+  patientCardAutoPrint?: boolean;
   /** Absent for callers without opd.billing.read. */
   bill?: BillView | null;
   replayed?: boolean;
@@ -112,6 +127,32 @@ export type VisitListResponse = {
 /** What the patient record's Visits and Bills tabs receive from the page. */
 export type VisitsTabData =
   | { status: 'ok'; data: VisitListResponse }
+  | { status: 'noAccess' }
+  | { status: 'error'; message: string };
+
+/** One row on the patient Bills tab (consultation or tests). */
+export type PatientBillListItem = {
+  id: string;
+  visitId: string;
+  billNumber: string;
+  billType: 'CONSULTATION' | 'INVESTIGATION';
+  billDate: string;
+  totalPaise: number;
+  paidPaise: number;
+  refundedPaise: number;
+  paymentStatus: BillView['paymentStatus'];
+  visitStatus: VisitView['status'];
+};
+
+export type PatientBillListResponse = {
+  items: PatientBillListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type BillsTabData =
+  | { status: 'ok'; data: PatientBillListResponse }
   | { status: 'noAccess' }
   | { status: 'error'; message: string };
 

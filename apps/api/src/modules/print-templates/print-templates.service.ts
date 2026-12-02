@@ -7,6 +7,8 @@ import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import {
   defaultInput,
+  type DefaultPaper,
+  DEFAULT_PAPERS,
   PRESETS,
   PRINT_DOC_TYPES,
   pageSizeMm,
@@ -107,7 +109,19 @@ function rowToInput(
   }
 }
 
-function effective(
+/** The hospital's default paper (a setting); A5 when nothing is saved yet. */
+async function defaultPaperOf(tx: TenantTx, tenantId: string): Promise<DefaultPaper> {
+  const row = await tx.opdSettings.findUnique({
+    where: { tenantId },
+    select: { defaultPrintPaper: true },
+  });
+  const paper = row?.defaultPrintPaper;
+  return (DEFAULT_PAPERS as readonly string[]).includes(paper ?? '')
+    ? (paper as DefaultPaper)
+    : 'A5';
+}
+
+export function effective(
   docType: PrintDocType,
   input: PrintTemplateInput,
   scope: 'BRANCH' | 'HOSPITAL' | 'DEFAULT',
@@ -142,8 +156,12 @@ export class PrintTemplatesService {
     private readonly access: AccessService,
   ) {}
 
-  private assertMayChange(actor: Actor, scope: PrintScope): Promise<void> {
-    return assertMayChangePrint(this.access, actor, scope);
+  private assertMayChange(
+    actor: Actor,
+    scope: PrintScope,
+    code = 'print.templates.manage',
+  ): Promise<void> {
+    return assertMayChangePrint(this.access, actor, scope, code);
   }
 
   /** The built-in presets with what each one gives each document (the screen copies, then adjusts). */
@@ -168,15 +186,18 @@ export class PrintTemplatesService {
     canChange: { branch: boolean; hospital: boolean };
   }> {
     const [canBranch, canHospital] = await Promise.all([
-      this.access.can('opd.settings.write', actor.branchId, 'OPD'),
+      this.access.can('print.templates.manage', actor.branchId, 'OPD'),
       this.access
-        .hospitalWideBranches('opd.settings.write', 'OPD')
+        .hospitalWideBranches('print.templates.manage', 'OPD')
         .then((branches) => branches.length > 0),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await this.rowsFor(tx, actor);
+      const paper = await defaultPaperOf(tx, actor.tenantId);
       return {
-        items: PRINT_DOC_TYPES.map((docType) => this.effectiveIn(docType, rows, actor.branchId)),
+        items: PRINT_DOC_TYPES.map((docType) =>
+          this.effectiveIn(docType, rows, actor.branchId, paper),
+        ),
         canChange: { branch: canBranch, hospital: canHospital },
       };
     });
@@ -191,20 +212,69 @@ export class PrintTemplatesService {
     docType: PrintDocType,
     body: unknown,
     scope: PrintScope = 'hospital',
+    /** Step 2.1f: a template chosen from the library (needs the choose permission, remembers where it came from). */
+    from?: { libraryTemplateId: string },
   ): Promise<EffectiveTemplate> {
-    await this.assertMayChange(actor, scope);
-    const input = validateTemplate(docType, body);
+    await this.assertMayChange(actor, scope, from ? 'print.templates.choose' : undefined);
+    return this.persist(actor, docType, validateTemplate(docType, body), scope, from);
+  }
+
+  /**
+   * Phase 2.2: HQ sets the active design of a hospital WITHOUT entering it (called through the tenant
+   * door, so row level security still applies). The permission was checked by the HQ service. The row
+   * needs a user of the hospital as its technical owner (the Super Admin); the audit entry names the
+   * HQ person instead (no hospital user acted).
+   */
+  saveForHq(
+    actor: Actor,
+    docType: PrintDocType,
+    input: PrintTemplateInput,
+    scope: PrintScope,
+    libraryTemplateId: string,
+    hqUserId: string,
+  ): Promise<EffectiveTemplate> {
+    return this.persist(
+      actor,
+      docType,
+      validateTemplate(docType, input),
+      scope,
+      {
+        libraryTemplateId,
+      },
+      hqUserId,
+    );
+  }
+
+  private async persist(
+    actor: Actor,
+    docType: PrintDocType,
+    input: PrintTemplateInput,
+    scope: PrintScope,
+    from?: { libraryTemplateId: string },
+    viaHq?: string,
+  ): Promise<EffectiveTemplate> {
     const branchId = scope === 'branch' ? actor.branchId : null;
     return this.tenantDb.withTenant(async (tx) => {
-      const where = { tenantId: actor.tenantId, branchId, docType };
+      const where = { tenantId: actor.tenantId, branchId, docType, retiredAt: null };
       const existing = await tx.printTemplate.findFirst({ where });
-      const data = this.toData(input, actor.userId);
+      const data = {
+        ...this.toData(input, actor.userId),
+        libraryTemplateId: from?.libraryTemplateId ?? null,
+      };
       let created = false;
       if (existing) {
+        const { libraryTemplateId, ...plain } = data;
         await tx.printTemplate.updateMany({
           where: { id: existing.id, tenantId: actor.tenantId },
-          data,
+          data: plain,
         });
+        // the library marker is a relation column: updateMany does not take it, update does
+        if ((existing.libraryTemplateId ?? null) !== libraryTemplateId) {
+          await tx.printTemplate.update({
+            where: { tenantId_id: { tenantId: actor.tenantId, id: existing.id } },
+            data: { libraryTemplateId },
+          });
+        }
       } else {
         created = true;
         await tx.printTemplate.create({
@@ -217,20 +287,29 @@ export class PrintTemplatesService {
       const previous =
         existing ??
         (branchId ? rows.find((r) => r.docType === docType && r.branchId === null) : undefined);
-      const before = previous ? rowToInput(previous, docType) : defaultInput(docType);
+      const before = previous
+        ? rowToInput(previous, docType)
+        : defaultInput(docType, await defaultPaperOf(tx, actor.tenantId));
       const changed = TOP_LEVEL.filter(
         (key) => JSON.stringify(before[key]) !== JSON.stringify(input[key]),
       );
       await tx.auditLog.create({
         data: {
           tenantId: actor.tenantId,
-          actorUserId: actor.userId,
+          actorUserId: viaHq ? null : actor.userId,
           branchId: actor.branchId,
           action: PRINT_TEMPLATE_AUDIT.updated,
           entityType: 'print_template',
           entityId: docType,
           // Names of what changed, never the texts typed into the header or footer.
-          metadata: { docType, scope, created, changed },
+          metadata: {
+            docType,
+            scope,
+            created,
+            changed,
+            ...(viaHq ? { hqUserId: viaHq } : {}),
+            ...(from ? { libraryTemplateId: from.libraryTemplateId } : {}),
+          },
         },
       });
       return this.readOne(tx, actor, docType);
@@ -243,14 +322,15 @@ export class PrintTemplatesService {
     docType: PrintDocType,
     body: unknown,
     scope: PrintScope = 'hospital',
+    from?: { libraryTemplateId: string },
   ): Promise<EffectiveTemplate> {
     try {
-      return await this.save(actor, docType, body, scope);
+      return await this.save(actor, docType, body, scope, from);
     } catch (error) {
       if (!isUniqueViolation(error)) {
         throw error;
       }
-      return this.save(actor, docType, body, scope);
+      return this.save(actor, docType, body, scope, from);
     }
   }
 
@@ -268,7 +348,7 @@ export class PrintTemplatesService {
     const branchId = scope === 'branch' ? actor.branchId : null;
     return this.tenantDb.withTenant(async (tx) => {
       const removed = await tx.printTemplate.deleteMany({
-        where: { tenantId: actor.tenantId, branchId, docType },
+        where: { tenantId: actor.tenantId, branchId, docType, retiredAt: null },
       });
       if (removed.count > 0) {
         await tx.auditLog.create({
@@ -294,6 +374,7 @@ export class PrintTemplatesService {
     return tx.printTemplate.findMany({
       where: {
         tenantId: actor.tenantId,
+        retiredAt: null,
         OR: [{ branchId: null }, { branchId: actor.branchId }],
       },
     });
@@ -304,10 +385,16 @@ export class PrintTemplatesService {
       where: {
         tenantId: actor.tenantId,
         docType,
+        retiredAt: null,
         OR: [{ branchId: null }, { branchId: actor.branchId }],
       },
     });
-    return this.effectiveIn(docType, rows, actor.branchId);
+    return this.effectiveIn(
+      docType,
+      rows,
+      actor.branchId,
+      await defaultPaperOf(tx, actor.tenantId),
+    );
   }
 
   /** The lookup: the branch's own template, then the hospital's, then the built-in default. */
@@ -315,6 +402,7 @@ export class PrintTemplatesService {
     docType: PrintDocType,
     rows: Array<Prisma.PrintTemplateGetPayload<object>>,
     branchId: string,
+    paper: DefaultPaper = 'A5',
   ): EffectiveTemplate {
     const ofDoc = rows.filter((r) => r.docType === docType);
     const own = ofDoc.find((r) => r.branchId === branchId);
@@ -325,7 +413,7 @@ export class PrintTemplatesService {
     if (wide) {
       return effective(docType, rowToInput(wide, docType), 'HOSPITAL', wide.updatedAt);
     }
-    return effective(docType, defaultInput(docType), 'DEFAULT', null);
+    return effective(docType, defaultInput(docType, paper), 'DEFAULT', null);
   }
 
   private toData(input: PrintTemplateInput, userId: string) {

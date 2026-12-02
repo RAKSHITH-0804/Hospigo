@@ -18,7 +18,13 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { ConsultationService } from './consultation.service';
-import { AddendumDto, RecordVitalsDto, SaveNoteDto, SavePrescriptionDto } from './dto/clinical.dto';
+import {
+  AddendumDto,
+  AmendConsultationDto,
+  RecordVitalsDto,
+  SaveNoteDto,
+  SavePrescriptionDto,
+} from './dto/clinical.dto';
 import { OPD_CLINICAL_CONFIG as C } from './opd-clinical.config';
 import { VitalsService } from './vitals.service';
 
@@ -72,11 +78,18 @@ export class OpdClinicalController {
     summary:
       "Today's waiting and in-consultation visits of the active branch in payment order. A doctor sees only their own queue; others may narrow it with doctorProfileId.",
   })
-  async queue(@Req() req: HttpReq, @Query('doctorProfileId') doctorProfileId?: string) {
+  async queue(
+    @Req() req: HttpReq,
+    @Query('doctorProfileId') doctorProfileId?: string,
+    @Query('branch') branch?: string,
+  ) {
+    if (branch !== undefined && branch !== 'ALL') {
+      throw new BadRequestException('branch can only be ALL');
+    }
     if (doctorProfileId !== undefined && doctorProfileId !== '' && !ID.test(doctorProfileId)) {
       throw new BadRequestException('doctorProfileId is not valid');
     }
-    return this.consultations.queue(actorOf(req), doctorProfileId || undefined);
+    return this.consultations.queue(actorOf(req), doctorProfileId || undefined, branch === 'ALL');
   }
 
   @Post('opd/visits/:id/start')
@@ -97,6 +110,18 @@ export class OpdClinicalController {
   })
   async note(@Req() req: HttpReq, @Param('id') id: string) {
     return this.consultations.getNote(id, actorOf(req));
+  }
+
+  @Get('opd/visits/:id/print-data')
+  @RequirePermission('opd.prints.clinical', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'The note and the vitals of a COMPLETED visit, only so the prescription and the patient report can be printed (Phase 2.3). Every read is audited.',
+  })
+  async printData(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.consultations.printData(id, actorOf(req), (visitId, actor) =>
+      this.vitals.getForVisit(visitId, actor),
+    );
   }
 
   @Put('opd/visits/:id/consultation')
@@ -132,9 +157,22 @@ export class OpdClinicalController {
   @Post('opd/visits/:id/consultation/addenda')
   @HttpCode(201)
   @RequirePermission('opd.notes.write', { module: 'OPD' })
-  @ApiOperation({ summary: 'Correct a completed note with an addendum (who, when, why)' })
+  @ApiOperation({
+    summary: 'RETIRED in Step 2.1b: always refused. Use consultation/amend (Admin) instead.',
+  })
   async addendum(@Req() req: HttpReq, @Param('id') id: string, @Body() body: AddendumDto) {
     return this.consultations.addAddendum(id, body, actorOf(req));
+  }
+
+  @Post('opd/visits/:id/consultation/amend')
+  @HttpCode(201)
+  @RequirePermission('opd.notes.amend', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Change a COMPLETED consultation as a new version (who, when, a required reason). The original stays. Admin, Super Admin and Indigo Owner only.',
+  })
+  async amend(@Req() req: HttpReq, @Param('id') id: string, @Body() body: AmendConsultationDto) {
+    return this.consultations.amend(id, body, actorOf(req));
   }
 
   // ----------------------------------------------------------------------------- vitals

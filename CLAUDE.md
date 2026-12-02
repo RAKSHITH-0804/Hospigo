@@ -56,7 +56,7 @@ Self-review at every review gate: after your code and tests are done, do a separ
 - No fake numbers, mock tiles or placeholder data on real screens.
 - Sukshema Hospital is only a reference example. Never bend the product to it. Do not touch MedicoERP.
 - Do not delete or weaken existing tests. Update them only when behaviour deliberately changes.
-- Migrations: edit unpushed local migrations in place; new migrations only after a push.
+- Migrations: edit unpushed local migrations in place. **A migration that is already pushed must never be edited: every change after that becomes a NEW migration.** (Editing one in place leaves databases that applied it without the change; the migration guard compares checksums and will report it.)
 
 ## Dev environment
 

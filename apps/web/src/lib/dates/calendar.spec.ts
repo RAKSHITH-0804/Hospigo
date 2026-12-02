@@ -1,8 +1,10 @@
+import { opdWebConfig } from '@/config/opd';
 import {
   addDays,
   GRID_CELLS,
   isWithin,
-  localTodayIso,
+  dayInZone,
+  hospitalTodayIso,
   monthGrid,
   parseIsoDay,
   shiftMonth,
@@ -35,10 +37,41 @@ describe('addDays', () => {
   });
 });
 
-describe('localTodayIso', () => {
-  it('uses the local calendar fields (not UTC)', () => {
-    expect(localTodayIso(new Date(2026, 10, 19, 23, 59))).toBe('2026-11-19');
-    expect(localTodayIso(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
+describe('hospitalTodayIso (the hospital day, never the zone of the viewer)', () => {
+  const originalTz = process.env.TZ;
+  beforeAll(() => {
+    // the machine is on UTC: at 20:00 UTC it is already the NEXT day in India
+    process.env.TZ = 'UTC';
+  });
+  afterAll(() => {
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
+  });
+
+  it('runs with the process time zone on UTC', () => {
+    expect(new Date(2026, 11, 1, 20, 0).getTimezoneOffset()).toBe(0);
+  });
+
+  it('20:00 UTC on 1 Dec is 2 Dec in Asia/Kolkata (the old browser-zone helper said 1 Dec)', () => {
+    const at = new Date('2026-12-01T20:00:00Z');
+    expect(hospitalTodayIso(at, 'Asia/Kolkata')).toBe('2026-12-02');
+    expect(dayInZone(at, 'UTC')).toBe('2026-12-01');
+    // the browser-zone reading is exactly the mismatch this guards against
+    expect(at.getDate()).toBe(1);
+  });
+
+  it('the day changes at midnight of the hospital zone, not of UTC', () => {
+    expect(hospitalTodayIso(new Date('2026-12-01T18:29:59Z'), 'Asia/Kolkata')).toBe('2026-12-01');
+    expect(hospitalTodayIso(new Date('2026-12-01T18:30:00Z'), 'Asia/Kolkata')).toBe('2026-12-02');
+  });
+
+  it('uses the configured hospital zone by default', () => {
+    expect(hospitalTodayIso(new Date('2026-12-01T20:00:00Z'))).toBe(
+      dayInZone(new Date('2026-12-01T20:00:00Z'), opdWebConfig.reportTimeZone),
+    );
   });
 });
 

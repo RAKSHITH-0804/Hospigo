@@ -11,6 +11,8 @@ export type ClinicalPatient = {
   name: string;
   gender: string | null;
   ageYears: number | null;
+  age?: { years: number; months: number; days: number } | null;
+  dobIsEstimated?: boolean;
 };
 
 export type ClinicalVisit = {
@@ -22,15 +24,18 @@ export type ClinicalVisit = {
   consultationStartedAt: string | null;
   completedAt: string | null;
   patient: ClinicalPatient;
+  /** What the patient told reception, and who billed the visit (Step 2.1a). */
+  receptionSymptoms?: string | null;
+  receptionistName?: string;
   doctor: { id: string; code: string; name: string };
 };
 
-export type QueueItem = ClinicalVisit & { vitalsRecorded: boolean };
+export type QueueItem = ClinicalVisit & { vitalsRecorded: boolean; branchName?: string | null };
 
 export type QueueResponse = {
   date: string;
   /** OWN: a doctor's own queue. BRANCH: the whole branch (a nurse). */
-  scope: 'OWN' | 'BRANCH';
+  scope: 'OWN' | 'BRANCH' | 'ALL';
   total: number;
   /** The doctors that have visits in the branch queue (empty for a doctor's own queue): the filter choices. */
   doctors: Array<{ id: string; name: string }>;
@@ -49,6 +54,16 @@ export type NoteView = {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** true once an Admin has changed the completed note (Step 2.1b); the original is kept. */
+  amended?: boolean;
+  currentVersion?: number;
+};
+
+export type NoteVersionView = {
+  versionNo: number;
+  reason: string;
+  editedBy: { id: string; name: string };
+  at: string;
 };
 
 export type PrescriptionRowView = {
@@ -77,6 +92,8 @@ export type ConsultationResponse = {
   consultation: NoteView | null;
   prescription: PrescriptionRowView[];
   addenda: AddendumView[];
+  /** Changes of a completed note, oldest first (Step 2.1b). */
+  versions?: NoteVersionView[];
 };
 
 export type StartResponse = { replayed: boolean; visit: ClinicalVisit };

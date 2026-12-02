@@ -130,7 +130,14 @@ export function createKit(owner: OwnerPrisma, tokens: TokenService) {
       data: { tenantId: tenant, followUpFreeDays: 7, tokenPrefix: 'T', timezone: 'Asia/Kolkata' },
     });
     const { superAdminRoleId, branchAdminRoleId } = await ensureSystemRolesForTenant(owner, tenant);
-    return { tenant, code: created.code, main, east, superAdminRoleId, branchAdminRoleId };
+    return {
+      tenant,
+      code: created.code,
+      main,
+      east,
+      superAdminRoleId,
+      branchAdminRoleId,
+    };
   }
 
   /** A person working in the given branches, with a system role or a role made of the given permissions. */

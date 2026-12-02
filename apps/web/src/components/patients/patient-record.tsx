@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PatientClinicalHistory } from '@/components/patients/patient-clinical-history';
 import { PageHeader } from '@/components/ui/page-header';
 import { patientsWebConfig } from '@/config/patients';
 import { staffCopy } from '@/config/staff-copy';
 import {
   EMPTY_VALUE,
-  ageLabel,
+  ageDisplay,
   formatPhoneDisplay,
   formatDateOnly,
   genderLabel,
@@ -18,7 +19,7 @@ import type { CustomFieldValue, PatientDetail } from '@/lib/patients/types';
 import { cn } from '@/lib/utils';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { newVisitPath } from '@/lib/opd/client';
-import type { VisitsTabData } from '@/lib/opd/types';
+import type { BillsTabData, VisitsTabData } from '@/lib/opd/types';
 import { RECORD_TAB_BILLS, RECORD_TAB_VISITS, RecordTabs } from './record-tabs';
 import { opdWebConfig } from '@/config/opd';
 
@@ -68,14 +69,12 @@ function customDisplay(value: CustomFieldValue): string {
  */
 function ageRows(patient: PatientDetail): ReactNode {
   const hasAge = patient.ageYears !== null && patient.ageYears !== undefined;
-  const plainAge = hasAge
-    ? `${ageLabel(patient.ageYears)} ${copy.record.ageYearsSuffix}`
-    : EMPTY_VALUE;
+  const plainAge = hasAge ? ageDisplay({ ...patient, dobIsEstimated: false }) : EMPTY_VALUE;
   if (patient.dobIsEstimated || !patient.dateOfBirth) {
     return (
       <Row label={copy.form.ageYears}>
         {hasAge && patient.dobIsEstimated
-          ? copy.record.ageApproximate.replace('{age}', ageLabel(patient.ageYears))
+          ? copy.record.ageApproximateShort.replace('{age}', plainAge)
           : plainAge}
       </Row>
     );
@@ -100,7 +99,9 @@ export function PatientRecord({
   canReadBills = false,
   canRequestRefund = false,
   canSeeTests = false,
+  canViewHistory = false,
   visitsTab = { status: 'noAccess' },
+  billsTab = { status: 'noAccess' },
   initialTab,
 }: {
   patient: PatientDetail;
@@ -113,8 +114,12 @@ export function PatientRecord({
   canReadBills?: boolean;
   canRequestRefund?: boolean;
   canSeeTests?: boolean;
+  /** A doctor (or the Indigo Owner) may open the whole history of any patient, read-only (logged). */
+  canViewHistory?: boolean;
   /** The patient's visits for the active branch (page already fetched on the server). */
   visitsTab?: VisitsTabData;
+  /** All bills of the patient for the active branch (consultation and tests). */
+  billsTab?: BillsTabData;
   initialTab?: string;
 }) {
   const base = `/app/patients/${encodeURIComponent(patient.id)}`;
@@ -161,8 +166,8 @@ export function PatientRecord({
     </div>
   );
 
-  const hrefFor = (tab: string) => (page: number) =>
-    `${base}?tab=${tab}&${opdWebConfig.visitsPageParam}=${page}`;
+  const hrefFor = (tab: string, pageParam: string) => (page: number) =>
+    `${base}?tab=${tab}&${pageParam}=${page}`;
 
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
@@ -186,6 +191,12 @@ export function PatientRecord({
             >
               {copy.record.printSlipAction}
             </Link>
+            <Link
+              href={`${base}/card`}
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+            >
+              {copy.record.printCardAction}
+            </Link>
             {canWrite ? (
               <Link href={`${base}/edit`} className={cn(buttonVariants(), 'touch-target')}>
                 {copy.record.editAction}
@@ -200,7 +211,7 @@ export function PatientRecord({
         visits={
           <VisitsPanel
             tab={visitsTab}
-            hrefFor={hrefFor(RECORD_TAB_VISITS)}
+            hrefFor={hrefFor(RECORD_TAB_VISITS, opdWebConfig.visitsPageParam)}
             canSeeReceipt={canReadBills}
             canRequestRefund={canRequestRefund && canReadBills}
             canSeeTests={canSeeTests}
@@ -208,13 +219,14 @@ export function PatientRecord({
         }
         bills={
           <BillsPanel
-            tab={visitsTab}
-            hrefFor={hrefFor(RECORD_TAB_BILLS)}
+            tab={billsTab}
+            hrefFor={hrefFor(RECORD_TAB_BILLS, opdWebConfig.billsPageParam)}
             canReadBills={canReadBills}
             canRequestRefund={canRequestRefund}
           />
         }
       />
+      {canViewHistory ? <PatientClinicalHistory patientId={patient.id} /> : null}
     </div>
   );
 }

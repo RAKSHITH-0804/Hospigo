@@ -21,7 +21,8 @@ async function registerPatient(page: Page, label: string): Promise<{ name: strin
   const name = `E2E ${label} ${stamp}${seq}`;
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(name);
-  await page.getByLabel('Age in years').fill('34');
+  await page.getByRole('button', { name: 'Age', exact: true }).click();
+  await page.getByLabel('Age in years').fill('33');
   await page.getByLabel('Phone *').fill(`9${String(stamp + seq).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
@@ -61,10 +62,12 @@ test('the nurse records vitals', async ({ browser }) => {
   await nurse.getByLabel('Pulse: New value').fill('82');
   await nurse.getByLabel('Temperature: New value').fill('98.6');
   await nurse.getByRole('button', { name: /Save vitals/ }).click();
-  await expect(nurse.locator('main')).toContainText('Current: 82 bpm');
+  // since 2.3 the saved values stay in the boxes and the page says so
+  await expect(nurse.locator('main')).toContainText('Vitals saved.');
+  await expect(nurse.getByLabel('Pulse: New value')).toHaveValue('82');
 });
 
-test('the doctor writes a consultation, completes it, and the prescription print opens', async ({
+test('the doctor writes a consultation, completes it, and both prints open (report and prescription)', async ({
   browser,
 }) => {
   const doctor = await sharedSession(browser, 'doctor');
@@ -75,17 +78,25 @@ test('the doctor writes a consultation, completes it, and the prescription print
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);
   await doctor.getByRole('button', { name: 'Start consultation' }).click();
   await doctor.getByRole('button', { name: 'Save draft' }).waitFor();
-  await doctor.getByLabel('Complaints').fill('Fever and cough for two days');
+  await doctor.getByLabel('Symptoms').fill('Fever and cough for two days');
   await doctor.getByLabel('Diagnosis').fill('Viral fever');
   await doctor.getByRole('button', { name: 'Complete consultation' }).click();
   await expect(doctor.locator('main')).toContainText('This consultation is completed');
-  const printHref = await doctor
+  // the patient report (the patient's copy, with the diagnosis) and the slim prescription (pharmacy)
+  const reportHref = await doctor
+    .getByRole('link', { name: 'Print patient report' })
+    .getAttribute('href');
+  expect(reportHref).toBeTruthy();
+  const rxHref = await doctor
     .getByRole('link', { name: 'Print prescription' })
     .getAttribute('href');
-  expect(printHref).toBeTruthy();
-  await doctor.goto(printHref!);
+  expect(rxHref).toBeTruthy();
+  await doctor.goto(reportHref!);
   await expect(doctor.locator('body')).toContainText(patientName);
   await expect(doctor.locator('body')).toContainText('Viral fever');
+  await doctor.goto(rxHref!);
+  await expect(doctor.locator('body')).toContainText(patientName);
+  await expect(doctor.locator('body')).not.toContainText('Viral fever');
 });
 
 test('reception asks to cancel a visit and an Admin approves it', async ({ browser }) => {
@@ -127,7 +138,7 @@ test('the SuperAdmin switches branch and back', async ({ browser }) => {
   await expect(admin.getByRole('button', { name: 'Switch branch' })).toContainText('East Wing', {
     timeout: 20_000,
   });
-  await admin.goto('/app/settings/doctors');
+  await admin.goto('/app/administration/doctors');
   await expect(admin.getByRole('button', { name: 'Switch branch' })).toContainText('East Wing');
   // and back
   await admin.getByRole('button', { name: 'Switch branch' }).click();

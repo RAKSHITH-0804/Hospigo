@@ -8,6 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { createOwnerPrisma } from '../../database/db-test.util';
+import { localDate } from '../opd-visits/opd-visits.service';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -1491,6 +1492,267 @@ describe('OPD tests ordering, investigations bill, refunds and cancellation (HTT
       expect((await owner.refundRequest.findUniqueOrThrow({ where: { id } })).status).toBe(
         'REQUESTED',
       );
+    });
+
+    it('the pending-approvals count (Step 2.1c): only for people who may decide, only requests waiting, only their branches, down when decided', async () => {
+      const count = async (h: Hospital, who: string) => {
+        const res = await get(h, who, '/opd/refund-requests/pending-count');
+        expect(res.status).toBe(200);
+        return res.body.count as number;
+      };
+      const before = await count(A, 'admin');
+      const v = await waiting(A);
+      const r = await reqRefund(A, 'recv', v.billId, 500);
+      const cancel = await reqCancel(A, 'recv', (await waiting(A)).id);
+      expect(r.status).toBe(201);
+      expect(cancel.status).toBe(201);
+      // refund and cancellation requests both count; the other branch's admin and the other hospital do not
+      expect(await count(A, 'admin')).toBe(before + 2);
+      expect(await count(A, 'admin2')).toBe(before + 2);
+      expect(await count(A, 'adminEast')).toBe(0);
+      expect(await count(B, 'admin')).toBe(0);
+      // deciding lowers the count by one each time, approve or reject
+      await reject(A, 'admin', r.body.request.id).expect(200);
+      expect(await count(A, 'admin')).toBe(before + 1);
+      await approve(A, 'admin', cancel.body.request.id).expect(200);
+      expect(await count(A, 'admin')).toBe(before);
+      // people who cannot decide are refused (deny by default), and there is no token
+      for (const who of ['recv', 'recvNoCollect', 'nurse', 'docNoProfile', 'nobody']) {
+        expect((await get(A, who, '/opd/refund-requests/pending-count')).status).toBe(403);
+      }
+      expect((await http().get('/opd/refund-requests/pending-count')).status).toBe(401);
+    });
+
+    it('an Admin of TWO branches (Step 2.1f): the queue, the requests, the report, the pending tests and the dashboard show only the ACTIVE branch; prices are hospital-wide; a branch not assigned is refused; another hospital sees none of it', async () => {
+      const perms = [
+        'opd.visits.read',
+        'opd.queue.read',
+        'opd.billing.read',
+        'opd.reports.read',
+        'opd.refunds.approve',
+        'opd.investigations.bill',
+        'opd.prices.write',
+      ];
+      const permRows = await owner.permission.findMany({ where: { code: { in: perms } } });
+      const person = async (key: string, branches: string[]) => {
+        const u = await owner.user.create({
+          data: {
+            tenantId: A.tenant,
+            code: uniq(`TB${key}`).slice(0, 40),
+            email: `${uniq(key)}@example.test`,
+            displayName: `Two branch ${key}`,
+            passwordHash: 'x',
+          },
+        });
+        for (const branchId of branches) {
+          await owner.userBranch.create({ data: { tenantId: A.tenant, userId: u.id, branchId } });
+        }
+        const role = await owner.role.create({
+          data: { tenantId: A.tenant, code: uniq('R_TB'), name: `TB ${key}` },
+        });
+        for (const p of permRows) {
+          await owner.rolePermission.create({
+            data: { tenantId: A.tenant, roleId: role.id, permissionId: p.id },
+          });
+        }
+        const assignment = await owner.roleAssignment.create({
+          data: { tenantId: A.tenant, userId: u.id, roleId: role.id, scopeType: 'BRANCH' },
+        });
+        for (const branchId of branches) {
+          await owner.roleAssignmentBranch.create({
+            data: { tenantId: A.tenant, assignmentId: assignment.id, branchId },
+          });
+        }
+        return (branchId: string) =>
+          tokenService.signHospitalAccess({ tenantId: A.tenant, userId: u.id, branchId });
+      };
+      const both = await person('both', [A.main, A.east]);
+      const mainOnly = await person('mainonly', [A.main]);
+      const getAs = (token: string, url: string) =>
+        http()
+          .get(url)
+          .set({ Authorization: `Bearer ${token}` });
+      // the report day is the hospital's own day (Asia/Kolkata, as set for this tenant), not the UTC day:
+      // between 18:30 and 24:00 UTC the two differ, and a UTC date asked for "no collection today"
+      const today = localDate(new Date(), 'Asia/Kolkata').toISOString().slice(0, 10);
+      const listOf = (body: Loose): Loose[] =>
+        Array.isArray(body) ? body : (body.items ?? body.visits ?? body.queue ?? []);
+
+      // data exists in the main branch only: a paid waiting visit and a pending refund request
+      const v = await waiting(A);
+      await reqRefund(A, 'recv', v.billId, 500).expect(201);
+
+      const seen = async (branchId: string) => {
+        const t = both(branchId);
+        const [queue, requests, report, pending, dash] = await Promise.all([
+          getAs(t, '/opd/queue'),
+          getAs(t, '/opd/refund-requests?status=REQUESTED&pageSize=100'),
+          getAs(t, `/opd/reports/daily-collection?date=${today}`),
+          getAs(t, '/opd/investigations/pending'),
+          getAs(t, '/dashboard/summary'),
+        ]);
+        for (const res of [queue, requests, report, pending, dash]) {
+          expect(res.status).toBe(200);
+        }
+        return {
+          queue: listOf(queue.body).length,
+          requests: listOf(requests.body).length,
+          collected: report.body.totals.collectedPaise as number,
+          reportVisits: report.body.counts.visits as number,
+          dashVisits: dash.body.today.visits as number,
+          dashBranch: dash.body.branchId as string,
+        };
+      };
+      const main = await seen(A.main);
+      const east = await seen(A.east);
+      expect(main.queue).toBeGreaterThan(0);
+      expect(main.requests).toBeGreaterThan(0);
+      expect(main.collected).toBeGreaterThan(0);
+      expect(main.reportVisits).toBeGreaterThan(0);
+      expect(main.dashVisits).toBeGreaterThan(0);
+      expect(main.dashBranch).toBe(A.main);
+      // the other branch of the same Admin shows none of it
+      expect(east).toEqual({
+        queue: 0,
+        requests: 0,
+        collected: 0,
+        reportVisits: 0,
+        dashVisits: 0,
+        dashBranch: A.east,
+      });
+      // prices belong to the hospital, not to a branch: the same list from either branch
+      const pricesMain = await getAs(both(A.main), '/opd/prices').expect(200);
+      const pricesEast = await getAs(both(A.east), '/opd/prices').expect(200);
+      expect(pricesEast.body).toEqual(pricesMain.body);
+      // a person assigned to the main branch only is refused with a token for the east branch
+      for (const url of ['/opd/queue', '/opd/refund-requests', '/opd/investigations/pending']) {
+        expect((await getAs(mainOnly(A.east), url)).status).toBe(403);
+      }
+      // another hospital's Admin never sees these numbers
+      expect(
+        (await get(B, 'admin', '/opd/refund-requests?status=REQUESTED&pageSize=100')).body.items,
+      ).not.toEqual(expect.arrayContaining([expect.objectContaining({ billId: v.billId })]));
+    });
+
+    it('an amend of a completed note may ADD tests (they wait to be billed) and can never remove or change a billed test (Step 2.1g)', async () => {
+      const { visit } = await paidTests(A);
+      await finish(A, 'doc1', visit.id);
+      const perms = await owner.permission.findMany({
+        where: { code: { in: ['opd.visits.read', 'opd.notes.read', 'opd.notes.amend'] } },
+      });
+      const u = await owner.user.create({
+        data: {
+          tenantId: A.tenant,
+          code: uniq('AM').slice(0, 40),
+          email: `${uniq('am')}@example.test`,
+          displayName: 'Amender',
+          passwordHash: 'x',
+        },
+      });
+      await owner.userBranch.create({
+        data: { tenantId: A.tenant, userId: u.id, branchId: A.main },
+      });
+      const role = await owner.role.create({
+        data: { tenantId: A.tenant, code: uniq('R_AM'), name: 'AM' },
+      });
+      for (const p of perms) {
+        await owner.rolePermission.create({
+          data: { tenantId: A.tenant, roleId: role.id, permissionId: p.id },
+        });
+      }
+      const assignment = await owner.roleAssignment.create({
+        data: { tenantId: A.tenant, userId: u.id, roleId: role.id, scopeType: 'BRANCH' },
+      });
+      await owner.roleAssignmentBranch.create({
+        data: { tenantId: A.tenant, assignmentId: assignment.id, branchId: A.main },
+      });
+      const token = tokenService.signHospitalAccess({
+        tenantId: A.tenant,
+        userId: u.id,
+        branchId: A.main,
+      });
+      const amend = (body: object) =>
+        http()
+          .post(`/opd/visits/${visit.id}/consultation/amend`)
+          .set({ Authorization: `Bearer ${token}` })
+          .send(body);
+      const billedBefore = await owner.investigationOrder.findMany({
+        where: { visitId: visit.id },
+        orderBy: { codeSnapshot: 'asc' },
+        select: { id: true, codeSnapshot: true, status: true, billLineId: true },
+      });
+      expect(billedBefore.map((o) => o.status)).toEqual(['BILLED', 'BILLED']);
+
+      // a doctor may not amend; the Admin adds one new test and names a billed one again
+      expect(
+        (
+          await post(A, 'doc1', `/opd/visits/${visit.id}/consultation/amend`, {
+            reason: 'extra test',
+            addTestIds: [A.items.free],
+          })
+        ).status,
+      ).toBe(403);
+      await amend({
+        reason: 'the doctor also wants a free test',
+        addTestIds: [A.items.free, A.items.a],
+      }).expect(201);
+      const after = await owner.investigationOrder.findMany({
+        where: { visitId: visit.id },
+        orderBy: { codeSnapshot: 'asc' },
+        select: { id: true, codeSnapshot: true, status: true, billLineId: true },
+      });
+      expect(after.map((o) => [o.codeSnapshot, o.status])).toEqual([
+        ['INVA', 'BILLED'],
+        ['INVB', 'BILLED'],
+        ['INVZ', 'ORDERED'],
+      ]);
+      // the billed ones are exactly as before (same rows, same bill lines)
+      expect(after.slice(0, 2)).toEqual(billedBefore);
+      // the new one waits to be billed
+      const pending = await get(A, 'recv', '/opd/investigations/pending');
+      expect(JSON.stringify(pending.body)).toContain(visit.id);
+      // the same again changes nothing: refused, and no second order appears
+      expect((await amend({ reason: 'again the same', addTestIds: [A.items.free] })).status).toBe(
+        409,
+      );
+      expect(await owner.investigationOrder.count({ where: { visitId: visit.id } })).toBe(3);
+      // an inactive or unknown test is refused and nothing is added
+      expect((await amend({ reason: 'old test', addTestIds: [A.items.off] })).status).toBe(404);
+      expect((await amend({ reason: 'no such test', addTestIds: ['nope'] })).status).toBe(404);
+      expect(await owner.investigationOrder.count({ where: { visitId: visit.id } })).toBe(3);
+      // there is no way to remove a test through an amend: an empty list changes nothing
+      expect((await amend({ reason: 'remove them all', addTestIds: [] })).status).toBe(409);
+      expect(await owner.investigationOrder.count({ where: { visitId: visit.id } })).toBe(3);
+    });
+
+    it('the dashboard summary (Step 2.1d): real counts, blocks follow permissions, other branch and hospital not mixed in', async () => {
+      const summary = async (h: Hospital, who: string) => {
+        const res = await get(h, who, '/dashboard/summary');
+        expect(res.status).toBe(200);
+        return res.body;
+      };
+      const before = await summary(A, 'admin');
+      const beforeEast = await summary(A, 'adminEast');
+      const beforeB = await summary(B, 'admin');
+      await waiting(A);
+      const after = await summary(A, 'admin');
+      expect(after.today.visits).toBe(before.today.visits + 1);
+      expect(after.trend).toHaveLength(14);
+      expect(after.trend[13].visits).toBe(before.trend[13].visits + 1);
+      expect(after.sections.approvals).toBe(true);
+      expect(typeof after.pendingApprovals).toBe('number');
+      // the money block follows the billing permission; approvals follow the approve permission
+      const recv = await summary(A, 'recv');
+      expect(recv.sections.approvals).toBe(false);
+      expect(recv.pendingApprovals).toBeNull();
+      expect(recv.sections.money ? typeof recv.today.collectionPaise : 'null').not.toBe(
+        'undefined',
+      );
+      // another branch and another hospital are counted on their own
+      const east = await summary(A, 'adminEast');
+      expect(east.today.visits).toBe(beforeEast.today.visits);
+      expect((await summary(B, 'admin')).today.visits).toBe(beforeB.today.visits);
+      expect((await http().get('/dashboard/summary')).status).toBe(401);
     });
 
     it('lists newest first with a status filter and paging; a wrong status is 400', async () => {

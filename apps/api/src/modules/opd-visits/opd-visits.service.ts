@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma';
+import { ageParts, type AgeParts } from '../../common/age';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
@@ -25,6 +26,7 @@ export type CreateVisitInput = {
   /** Split payment: one line per mode; replaces paymentModeCode / referenceNo. */
   payments?: Array<{ paymentModeCode: string; amountPaise: number; referenceNo?: string }>;
   expectedTotalPaise?: number;
+  receptionSymptoms?: string;
 };
 
 export type PreviewInput = Pick<CreateVisitInput, 'patientId' | 'doctorProfileId' | 'visitType'>;
@@ -32,6 +34,13 @@ export type PreviewInput = Pick<CreateVisitInput, 'patientId' | 'doctorProfileId
 /** What a bill carries when it is shown (lines, receipts, payments). Shared with the 6a services. */
 export const BILL_INCLUDE = {
   lines: { orderBy: { lineNo: 'asc' } },
+  // who saved the bill (printed as "Billed by": name and role)
+  creator: {
+    select: {
+      displayName: true,
+      roleAssignments: { where: { isActive: true }, select: { role: { select: { name: true } } } },
+    },
+  },
   receipts: { orderBy: { createdAt: 'asc' } },
   payments: {
     orderBy: { paidAt: 'asc' },
@@ -43,9 +52,19 @@ export const BILL_INCLUDE = {
 } satisfies Prisma.BillInclude;
 
 const VISIT_INCLUDE = {
-  patient: { select: { id: true, uhid: true, name: true } },
+  patient: {
+    select: {
+      id: true,
+      uhid: true,
+      name: true,
+      gender: true,
+      dateOfBirth: true,
+      dobIsEstimated: true,
+    },
+  },
   doctor: { select: { id: true, code: true, user: { select: { displayName: true } } } },
   branch: { select: { id: true, name: true } },
+  creator: { select: { displayName: true } },
   bills: { include: BILL_INCLUDE },
 } satisfies Prisma.OpdVisitInclude;
 
@@ -62,6 +81,8 @@ export type BillView = {
   paidPaise: number;
   refundedPaise: number;
   paymentStatus: string;
+  /** The person who saved the bill and their role, for the "Billed by" line. */
+  billedBy: string;
   lines?: Array<{
     lineNo: number;
     kind: string;
@@ -91,12 +112,27 @@ export type VisitView = {
   visitType: string;
   visitDate: string;
   branch: { id: string; name: string };
-  patient: { id: string; uhid: string; name: string };
+  /** Age is counted to the visit date (the printed bill shows it). */
+  patient: {
+    id: string;
+    uhid: string;
+    name: string;
+    gender: string | null;
+    dobIsEstimated: boolean;
+    ageYears: number | null;
+    age: AgeParts | null;
+  };
   doctor: { id: string; code: string; name: string };
   previousVisitId: string | null;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
   createdAt: string;
+  /** What the patient told reception (Step 2.1a); editable until the doctor starts. */
+  receptionSymptoms: string | null;
+  /** The receptionist who billed the visit (printed on the receipt and the patient card). */
+  createdByName: string;
+  /** The hospital's setting: print the patient card after payment (only on the single visit read). */
+  patientCardAutoPrint?: boolean;
   /** Present only for callers with opd.billing.read (doctors and nurses never see money). */
   bill?: BillView | null;
 };
@@ -119,6 +155,15 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+/** "Mohammed Irfan (Receptionist)": the name, then the role(s) the person holds. */
+export function billedByText(creator: {
+  displayName: string;
+  roleAssignments: Array<{ role: { name: string } }>;
+}): string {
+  const roles = [...new Set(creator.roleAssignments.map((a) => a.role.name))].sort();
+  return roles.length > 0 ? `${creator.displayName} (${roles.join(', ')})` : creator.displayName;
+}
+
 export function toBillView(bill: VisitRow['bills'][number], detail: boolean): BillView {
   const base: BillView = {
     id: bill.id,
@@ -131,6 +176,7 @@ export function toBillView(bill: VisitRow['bills'][number], detail: boolean): Bi
     paidPaise: bill.paidPaise,
     refundedPaise: bill.refundedPaise,
     paymentStatus: bill.paymentStatus,
+    billedBy: billedByText(bill.creator),
   };
   if (!detail) {
     return base;
@@ -164,6 +210,23 @@ export function toBillView(bill: VisitRow['bills'][number], detail: boolean): Bi
   };
 }
 
+const ymd = (d: Date) => ({
+  year: d.getUTCFullYear(),
+  month: d.getUTCMonth() + 1,
+  day: d.getUTCDate(),
+});
+
+function ageAtVisit(
+  dateOfBirth: Date | null,
+  visitDate: Date,
+): { ageYears: number | null; age: AgeParts | null } {
+  if (!dateOfBirth) {
+    return { ageYears: null, age: null };
+  }
+  const age = ageParts(ymd(dateOfBirth), ymd(visitDate));
+  return { ageYears: age.years, age };
+}
+
 function toVisitView(
   row: VisitRow,
   tokenPrefix: string,
@@ -176,7 +239,14 @@ function toVisitView(
     visitType: row.visitType,
     visitDate: isoDate(row.visitDate),
     branch: row.branch,
-    patient: row.patient,
+    patient: {
+      id: row.patient.id,
+      uhid: row.patient.uhid,
+      name: row.patient.name,
+      gender: row.patient.gender,
+      dobIsEstimated: row.patient.dobIsEstimated,
+      ...ageAtVisit(row.patient.dateOfBirth, row.visitDate),
+    },
     doctor: { id: row.doctor.id, code: row.doctor.code, name: row.doctor.user.displayName },
     previousVisitId: row.previousVisitId,
     token:
@@ -185,6 +255,8 @@ function toVisitView(
         : null,
     queuedAt: row.queuedAt ? row.queuedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    receptionSymptoms: row.receptionSymptoms,
+    createdByName: row.creator.displayName,
     ...(opts.withMoney
       ? { bill: consultationBill ? toBillView(consultationBill, opts.detail) : null }
       : {}),
@@ -418,6 +490,7 @@ export class OpdVisitsService {
         visitDate: today,
         previousVisitId,
         createdBy: userId,
+        receptionSymptoms: input.receptionSymptoms?.trim() ? input.receptionSymptoms.trim() : null,
       },
     });
     const bill = await tx.bill.create({
@@ -811,10 +884,55 @@ export class OpdVisitsService {
       if (!row) {
         throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
       }
-      return toVisitView(row, await this.tokenPrefix(tx, actor.tenantId), {
-        withMoney: scope.withMoney,
-        detail: true,
+      const settings = await tx.opdSettings.findUnique({
+        where: { tenantId: actor.tenantId },
+        select: { patientCardAutoPrint: true },
       });
+      return {
+        ...toVisitView(row, await this.tokenPrefix(tx, actor.tenantId), {
+          withMoney: scope.withMoney,
+          detail: true,
+        }),
+        patientCardAutoPrint: settings?.patientCardAutoPrint ?? false,
+      };
+    });
+  }
+
+  /**
+   * Reception changes (or clears) the symptoms of a visit. Only until the doctor starts the
+   * consultation (the database refuses it afterwards too), and only in the active branch.
+   */
+  async setReceptionSymptoms(visitId: string, text: string, actor: Actor): Promise<VisitView> {
+    return this.tenantDb.withTenant(async (tx) => {
+      const row = await tx.opdVisit.findFirst({
+        where: { id: visitId, tenantId: actor.tenantId, branchId: actor.branchId },
+        select: { id: true, status: true, consultationStartedAt: true },
+      });
+      if (!row) {
+        throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
+      }
+      if (row.consultationStartedAt !== null || ['COMPLETED', 'CANCELLED'].includes(row.status)) {
+        throw opdError(409, OpdErrorCode.CONSULTATION_STARTED);
+      }
+      const value = text.trim() ? text.trim() : null;
+      await tx.opdVisit.updateMany({
+        where: { id: row.id, tenantId: actor.tenantId },
+        data: { receptionSymptoms: value },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId: actor.tenantId,
+          actorUserId: actor.userId,
+          branchId: actor.branchId,
+          action: 'OPD_VISIT_SYMPTOMS_CHANGE',
+          entityType: 'opd_visit',
+          entityId: row.id,
+          // the words are never stored in the audit log, only that they changed
+          metadata: { changed: ['receptionSymptoms'], cleared: value === null },
+        },
+      });
+      const scope = await this.readScope(tx, actor);
+      return this.viewInTx(tx, actor, row.id, { withMoney: scope.withMoney, detail: true });
     });
   }
 
@@ -850,6 +968,65 @@ export class OpdVisitsService {
         items: rows.map((r) =>
           toVisitView(r, prefix, { withMoney: scope.withMoney, detail: false }),
         ),
+        total,
+        page,
+        pageSize,
+      };
+    });
+  }
+
+  /**
+   * Every bill of one patient in the ACTIVE branch (consultation and tests), newest first.
+   * Needs opd.billing.read (the route enforces it). Visit status is included for refund UI.
+   */
+  async listBillsForPatient(patientId: string, actor: Actor, page: number, pageSize: number) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const patient = await tx.patient.findFirst({
+        where: { id: patientId, tenantId: actor.tenantId },
+        select: { id: true },
+      });
+      if (!patient) {
+        throw opdError(404, OpdErrorCode.PATIENT_NOT_FOUND);
+      }
+      const where: Prisma.BillWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        visit: { patientId },
+      };
+      const [total, rows] = await Promise.all([
+        tx.bill.count({ where }),
+        tx.bill.findMany({
+          where,
+          select: {
+            id: true,
+            visitId: true,
+            billNumber: true,
+            billType: true,
+            billDate: true,
+            totalPaise: true,
+            paidPaise: true,
+            refundedPaise: true,
+            paymentStatus: true,
+            visit: { select: { status: true } },
+          },
+          orderBy: [{ billDate: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          visitId: row.visitId,
+          billNumber: row.billNumber,
+          billType: row.billType,
+          billDate: row.billDate.toISOString(),
+          totalPaise: row.totalPaise,
+          paidPaise: row.paidPaise,
+          refundedPaise: row.refundedPaise,
+          paymentStatus: row.paymentStatus,
+          visitStatus: row.visit.status,
+        })),
         total,
         page,
         pageSize,

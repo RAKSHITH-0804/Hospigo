@@ -18,12 +18,17 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
+import { opdWebConfig } from '@/config/opd';
+import { hospitalTodayIso } from '@/lib/dates/calendar';
 import {
   PATIENT_FORM_ELEMENT_ID,
   PATIENT_FORM_SECTION_ORDER,
   PATIENT_FORM_SECTION_RELATIVE,
   patientFormFieldSpan,
+  PATIENT_AGE_DAYS_MAX,
+  PATIENT_AGE_MONTHS_MAX,
   patientsWebConfig,
 } from '@/config/patients';
 import { sessionConfig } from '@/config/session';
@@ -271,7 +276,14 @@ export function PatientForm(props: Props) {
   }
 
   function setDobMode(next: DobMode) {
-    setValues((prev) => ({ ...prev, dobMode: next, dateOfBirth: '', ageYears: '' }));
+    setValues((prev) => ({
+      ...prev,
+      dobMode: next,
+      dateOfBirth: '',
+      ageYears: '',
+      ageMonths: '',
+      ageDays: '',
+    }));
     setErrors((prev) => ({ ...prev, dateOfBirth: '', ageYears: '' }));
   }
 
@@ -298,6 +310,14 @@ export function PatientForm(props: Props) {
         } else if (values.dobMode === 'age') {
           const age = Number(active);
           if (!Number.isInteger(age) || age < cfg.ageMin || age > cfg.ageMax) {
+            next.ageYears = formCopy.fieldErrorInvalid;
+          }
+          const months = values.ageMonths.trim();
+          const days = values.ageDays.trim();
+          if (months && !(Number(months) >= 0 && Number(months) <= PATIENT_AGE_MONTHS_MAX)) {
+            next.ageYears = formCopy.fieldErrorInvalid;
+          }
+          if (days && !(Number(days) >= 0 && Number(days) <= PATIENT_AGE_DAYS_MAX)) {
             next.ageYears = formCopy.fieldErrorInvalid;
           }
         }
@@ -633,15 +653,8 @@ export function PatientForm(props: Props) {
               </span>
             ) : null}
           </label>
-          <div className="patient-age-control">
+          <div className="patient-age-row">
             <div className="patient-age-mode" role="group">
-              <button
-                type="button"
-                aria-pressed={values.dobMode === 'age'}
-                onClick={() => setDobMode('age')}
-              >
-                {formCopy.dobModeAge}
-              </button>
               <button
                 type="button"
                 aria-pressed={values.dobMode === 'dob'}
@@ -649,25 +662,31 @@ export function PatientForm(props: Props) {
               >
                 {formCopy.dobModeDob}
               </button>
+              <button
+                type="button"
+                aria-pressed={values.dobMode === 'age'}
+                onClick={() => setDobMode('age')}
+              >
+                {formCopy.dobModeAge}
+              </button>
             </div>
             {values.dobMode === 'dob' ? (
-              <input
-                id={inputId}
-                ref={(el) => setRef('dateOfBirth', el)}
-                type="date"
-                aria-label={formCopy.dateOfBirth}
-                aria-required={field.required || undefined}
-                aria-invalid={ageError ? true : undefined}
-                value={values.dateOfBirth}
-                onChange={(e) => {
-                  setValues((prev) => ({ ...prev, dateOfBirth: e.target.value, ageYears: '' }));
-                  setErrors((prev) => ({ ...prev, dateOfBirth: '', ageYears: '' }));
-                }}
-                className={cn(
-                  'field-control min-h-[var(--size-input-height)] h-[var(--size-input-height)] w-full rounded-e-[var(--radius-control)] border bg-card px-[var(--space-2)] text-[length:var(--font-size-input)] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  ageError ? 'border-destructive' : 'border-[var(--input-border)]',
-                )}
-              />
+              <div className="patient-dob-box">
+                <DatePicker
+                  label={formCopy.dobPick}
+                  hideLabel
+                  jump
+                  typed
+                  value={values.dateOfBirth}
+                  max={hospitalTodayIso()}
+                  weekStart={opdWebConfig.calendarWeekStart}
+                  quickDays={[]}
+                  onChange={(iso) => {
+                    setValues((prev) => ({ ...prev, dateOfBirth: iso, ageYears: '' }));
+                    setErrors((prev) => ({ ...prev, dateOfBirth: '', ageYears: '' }));
+                  }}
+                />
+              </div>
             ) : (
               <input
                 id={inputId}
@@ -675,6 +694,7 @@ export function PatientForm(props: Props) {
                 type="text"
                 inputMode="numeric"
                 aria-label={formCopy.ageYears}
+                placeholder={formCopy.ageUnitYears}
                 aria-required={field.required || undefined}
                 aria-invalid={ageError ? true : undefined}
                 value={values.ageYears}
@@ -685,7 +705,7 @@ export function PatientForm(props: Props) {
                   setErrors((prev) => ({ ...prev, ageYears: '', dateOfBirth: '' }));
                 }}
                 className={cn(
-                  'field-control min-h-[var(--size-input-height)] h-[var(--size-input-height)] w-full rounded-e-[var(--radius-control)] border bg-card px-[var(--space-2)] text-[length:var(--font-size-input)] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'field-control patient-age-input min-h-[var(--size-input-height)] h-[var(--size-input-height)] rounded-[var(--radius-control)] border bg-card px-[var(--space-3)] text-[length:var(--font-size-input)] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   ageError ? 'border-destructive' : 'border-[var(--input-border)]',
                 )}
               />

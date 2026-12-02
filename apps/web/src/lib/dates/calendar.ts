@@ -1,3 +1,5 @@
+import { opdWebConfig } from '@/config/opd';
+import { dayInZone } from '@/lib/format-datetime';
 /**
  * Calendar maths on plain days ("YYYY-MM-DD"), done in UTC so a day never shifts with the time
  * zone. No time of day anywhere: a follow-up date is a calendar day.
@@ -9,6 +11,44 @@ export type CalendarCell = { iso: string; day: number; inMonth: boolean };
 
 export function toIsoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Parse a typed day as dd-mm-yyyy or dd/mm/yyyy into YYYY-MM-DD, or null if invalid.
+ * Does not accept a future day when `maxIso` is set (usually today).
+ */
+export function parseTypedDay(raw: string, maxIso?: string, minIso?: string): string | null {
+  const trimmed = raw.trim();
+  const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1000) {
+    return null;
+  }
+  const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const date = parseIsoDay(iso);
+  if (!date || date.getUTCDate() !== day || date.getUTCMonth() + 1 !== month) {
+    return null;
+  }
+  if (!isWithin(iso, minIso, maxIso)) {
+    return null;
+  }
+  return iso;
+}
+
+/** Show an ISO day as dd-mm-yyyy for typed editing. */
+export function formatTypedDay(iso: string): string {
+  const date = parseIsoDay(iso);
+  if (!date) {
+    return '';
+  }
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${d}-${m}-${date.getUTCFullYear()}`;
 }
 
 /** A real calendar day as UTC midnight, or null (so "2027-02-30" is refused, not rolled over). */
@@ -28,11 +68,12 @@ export function addDays(iso: string, days: number): string {
   return toIsoDay(new Date(date.getTime() + days * DAY_MS));
 }
 
-/** The viewer's own calendar day (what the wall calendar shows), as YYYY-MM-DD. */
-export function localTodayIso(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+/** Today's business day (YYYY-MM-DD) in the hospital time zone (not the viewer's own zone). */
+export function hospitalTodayIso(
+  now: Date = new Date(),
+  timeZone: string = opdWebConfig.reportTimeZone,
+): string {
+  return dayInZone(now, timeZone);
 }
 
 /** The six weeks (42 days) shown for one month; days of the neighbour months are marked. */
@@ -68,3 +109,5 @@ export function weekdayOrder(weekStart: number): number[] {
 export function isWithin(iso: string, min?: string, max?: string): boolean {
   return (min === undefined || iso >= min) && (max === undefined || iso <= max);
 }
+
+export { dayInZone };

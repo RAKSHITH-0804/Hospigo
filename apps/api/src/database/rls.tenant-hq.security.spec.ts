@@ -16,6 +16,8 @@ const HQ_ALLOWED: Record<string, Priv> = {
   hospitals: { select: true, insert: true, update: true, delete: true },
   branches: { select: true, insert: true, update: true, delete: true },
   hospital_module_subscriptions: { select: true, insert: true, update: true, delete: true },
+  // Step 2.1e: the Indigo console reads the module catalog (global, no hospital data).
+  modules: { select: true, insert: false, update: false, delete: false },
   branch_modules: { select: true, insert: true, update: true, delete: true },
   // Narrow first-SuperAdmin needs: HQ may append audit only; user/role writes go through SECURITY DEFINER.
   audit_logs: { select: false, insert: true, update: false, delete: false },
@@ -23,6 +25,16 @@ const HQ_ALLOWED: Record<string, Priv> = {
   hq_users: { select: true, insert: true, update: true, delete: false },
   hq_auth_sessions: { select: true, insert: true, update: true, delete: true },
   hq_auth_action_tokens: { select: true, insert: true, update: true, delete: false },
+  // Step 2.1b: Indigo access. The HQ login reads and appends the access log (never changes it).
+  hq_user_hospitals: { select: true, insert: true, update: false, delete: true },
+  indigo_access_log: { select: true, insert: true, update: false, delete: false },
+  hq_user_permissions: { select: true, insert: true, update: false, delete: true },
+  hq_activity_log: { select: true, insert: true, update: false, delete: false },
+  // Step 2.1f: the Indigo template library, its assignments and the terminology overrides.
+  print_library_templates: { select: true, insert: true, update: true, delete: false },
+  print_library_logos: { select: true, insert: true, update: false, delete: false },
+  print_library_assignments: { select: true, insert: true, update: false, delete: true },
+  terminology_overrides: { select: true, insert: true, update: true, delete: true },
 };
 
 const INSERT_REFUSAL_TABLES = [
@@ -975,6 +987,50 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.stored_images = storedImage.id;
+
+    // Step 2.1b: a version of the sample note, a view log row and an Indigo access row.
+    const version = await prisma.consultationVersion.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        consultationId: sampleB.consultations!,
+        visitId: sampleB.opd_visits!,
+        versionNo: 1,
+        reason: 'sample reason',
+        snapshot: {},
+        editedBy: sampleB.users!,
+      },
+    });
+    sampleB.consultation_versions = version.id;
+    const viewed = await prisma.patientViewLog.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        viewerUserId: sampleB.users!,
+        patientId: sampleB.patients!,
+      },
+    });
+    sampleB.patient_view_log = viewed.id;
+    const entered = await prisma.indigoAccessLog.create({
+      data: { tenantId: tenantB, hqUserId: 'sample-hq', userId: sampleB.users!, action: 'ENTER' },
+    });
+    sampleB.indigo_access_log = entered.id;
+    const term = await prisma.terminologyOverride.create({
+      data: { tenantId: tenantB, key: 'patient', text: 'Client' },
+    });
+    sampleB.terminology_overrides = term.id;
+    const libTemplate = await prisma.printLibraryTemplate.create({
+      data: {
+        docType: 'RECEIPT',
+        key: `iso-${Date.now()}`,
+        name: `Isolation ${Date.now()}`,
+        input: {},
+      },
+    });
+    const assigned = await prisma.printLibraryAssignment.create({
+      data: { tenantId: tenantB, templateId: libTemplate.id },
+    });
+    sampleB.print_library_assignments = assigned.id;
   });
 
   afterAll(async () => {

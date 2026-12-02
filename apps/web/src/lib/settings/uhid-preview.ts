@@ -1,3 +1,5 @@
+import { opdWebConfig } from '@/config/opd';
+import { dayInZone } from '@/lib/format-datetime';
 import type { UhidBlock, UhidResetRule } from './types';
 
 /**
@@ -13,8 +15,10 @@ export function previewUhid(args: {
   now: Date;
   runningNumber: number;
 }): string {
-  const year = args.now.getFullYear();
-  const month = args.now.getMonth() + 1;
+  // the hospital's year and month, not the browser's
+  const [yearText, monthText] = dayInZone(args.now, opdWebConfig.reportTimeZone).split('-');
+  const year = Number(yearText);
+  const month = Number(monthText);
   const fyStart = month >= args.fyStartMonth ? year : year - 1;
   const fy = (style: UhidBlock['fyStyle']): string =>
     style === 'LONG'

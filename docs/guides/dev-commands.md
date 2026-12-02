@@ -62,6 +62,24 @@ NODE_ENV=development npm run prisma:seed -w @hospigo/api
 - The migrate command applies pending migrations (it prints "No pending migrations to apply" when up to date).
 - The seed needs `NODE_ENV=development`. It is safe to run twice: the patient seed skips when a hospital already has 60 patients.
 
+### Dev database: `npm run dev:reset` (Phase 2.2)
+
+The dev database `hospigo` holds ONLY the two realistic hospitals (Nandavana Multispeciality Hospital and Sagarika Heart and Eye Centre, fictional) and the HQ Admin and HQ Staff. One command rebuilds it (stop the dev servers first; it takes several minutes because the history goes through the real routes):
+
+```powershell
+npm run dev:reset
+```
+
+It drops and recreates `hospigo` (and drops the old `hospigo_demo` if it is still there), migrates it, runs the reference seed and the showcase seed. It never touches `hospigo_test` (Jest, Newman and the browser tests keep their `DEMO_*` fixtures there; `npm run e2e:fresh` rebuilds that one). Then start `npm run dev -w @hospigo/api` and `npm run dev -w @hospigo/web`. Logins: `docs/guides/demo-script.md`. You can delete the `DATABASE_URL_DEMO` and `DATABASE_URL_OWNER_DEMO` lines from your `.env`; nothing reads them any more.
+
+### The database must match the code
+
+When the API starts it compares the migrations applied in the database with the folders in `apps/api/prisma/migrations`. If the database is behind, it prints one loud error naming the missing migrations and the command, and in development it refuses to start; `/health/details` shows `migrations: ok` or `behind`. Nothing is applied automatically. The command:
+
+```powershell
+npm run prisma:migrate -w @hospigo/api
+```
+
 ## 8. Tests, lint, format
 
 ```
