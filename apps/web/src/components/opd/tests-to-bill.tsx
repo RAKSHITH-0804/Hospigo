@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -143,11 +144,7 @@ export function TestsToBill({
         {fill(copy.summary, { count: items.length })} ·{' '}
         {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
       </p>
-      {refreshFailed ? (
-        <p role="alert" className="type-label text-destructive">
-          {copy.refreshFailed}
-        </p>
-      ) : null}
+      {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
 
       {done ? (
         <Card>

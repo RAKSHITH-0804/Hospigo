@@ -27,8 +27,7 @@ export function FilterTabs({
           aria-pressed={item.value === value}
           onClick={() => onChange(item.value)}
         >
-          {item.label}
-          {item.count !== undefined ? <span className="kit-filter-count">{item.count}</span> : null}
+          {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
         </button>
       ))}
     </div>

@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { VisitTestsPanel } from '@/components/opd/visit-tests-panel';
 import { EmptyState } from '@/components/states/empty-state';
@@ -31,18 +32,10 @@ export default async function VisitTestsPage({ params }: { params: Promise<{ id:
     );
   }
   if (visit.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(visit))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(visit))}</Alert>;
   }
   if (tests.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(tests))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(tests))}</Alert>;
   }
 
   return (

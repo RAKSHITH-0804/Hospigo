@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ConsultScreen } from '@/components/opd/consult-screen';
@@ -41,11 +42,7 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
     );
   }
   if (consult.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(consult))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(consult))}</Alert>;
   }
 
   return (

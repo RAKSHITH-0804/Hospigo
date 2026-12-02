@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { PrintStage } from '@/components/print/print-sheet';
 import { EmptyState } from '@/components/states/empty-state';
@@ -53,20 +54,16 @@ export default async function PatientCardPage({
     return <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />;
   }
   if (detail.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(detail))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(detail))}</Alert>;
   }
   const template = readTemplate(templateResult);
   if (!template) {
     return (
-      <p role="alert" className="type-label text-destructive">
+      <Alert tone="danger">
         {errorMessageFor(
           templateResult.status === 'ok' ? 'UNKNOWN' : serverErrorCode(templateResult),
         )}
-      </p>
+      </Alert>
     );
   }
   if (!template.enabled) {

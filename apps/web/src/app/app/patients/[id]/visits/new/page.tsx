@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { NewVisitForm } from '@/components/opd/new-visit-form';
 import { EmptyState } from '@/components/states/empty-state';
@@ -41,19 +42,13 @@ export default async function NewVisitPage({ params }: { params: Promise<{ id: s
     );
   }
   if (patient.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(patient))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(patient))}</Alert>;
   }
   if (doctors.status !== 'ok') {
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{staffCopy.opd.newVisit.doctorsErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(doctors))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(doctors))}</Alert>
       </div>
     );
   }
@@ -62,9 +57,7 @@ export default async function NewVisitPage({ params }: { params: Promise<{ id: s
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{staffCopy.opd.newVisit.paymentModesErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(modes))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(modes))}</Alert>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { PrintStage } from '@/components/print/print-sheet';
 import { EmptyState } from '@/components/states/empty-state';
@@ -55,11 +56,7 @@ export default async function PatientReportPrintPage({
     return <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />;
   }
   if (consult.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(consult))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(consult))}</Alert>;
   }
   if (
     consult.data.visit.status !== 'COMPLETED' ||
@@ -72,11 +69,11 @@ export default async function PatientReportPrintPage({
   if (!template) {
     // There is no older simple prescription printout: say so calmly instead of printing nothing.
     return (
-      <p role="alert" className="type-label text-destructive">
+      <Alert tone="danger">
         {errorMessageFor(
           templateResult.status === 'ok' ? 'UNKNOWN' : serverErrorCode(templateResult),
         )}
-      </p>
+      </Alert>
     );
   }
   if (!template.enabled) {

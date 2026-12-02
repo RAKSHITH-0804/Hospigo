@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { PatientSlip } from '@/components/patients/patient-slip';
 import { PrintStage } from '@/components/print/print-sheet';
@@ -47,11 +48,7 @@ export default async function PatientSlipPage({ params }: { params: Promise<{ id
     );
   }
   if (detail.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(detail))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(detail))}</Alert>;
   }
 
   // The hospital's slip template decides the paper and layout; without a usable one (or when the
