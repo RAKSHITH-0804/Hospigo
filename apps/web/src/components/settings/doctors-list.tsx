@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ImagePicker } from '@/components/images/image-picker';
 import { AvailabilityDialog } from '@/components/settings/availability-panel';
@@ -86,9 +87,9 @@ export function DoctorsList({
   if (!initial) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }

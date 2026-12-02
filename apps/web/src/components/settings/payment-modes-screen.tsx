@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
@@ -70,9 +71,7 @@ export function PaymentModesScreen({
     return (
       <SettingBlock title={copy.title} description={copy.description}>
         <div className="cluster">
-          <p role="alert" className="type-label text-destructive">
-            {loadError}
-          </p>
+          <Alert tone="danger">{loadError}</Alert>
           <Button
             type="button"
             variant="outline"
@@ -254,11 +253,7 @@ export function PaymentModesScreen({
           onClose={() => setDialog(null)}
         >
           <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
-            {dialogError ? (
-              <p role="alert" className="type-label text-destructive">
-                {dialogError}
-              </p>
-            ) : null}
+            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
             <fieldset disabled={saving} className="section-stack">
               {dialog === 'new' ? (
                 <InputField

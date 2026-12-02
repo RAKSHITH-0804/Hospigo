@@ -411,6 +411,24 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
     expect(screen.queryByRole('button', { name: new RegExp(copy.actions.switchOff) })).toBeNull();
   });
 
+  it('the Switch off question is a real dialog: focus goes in, Escape cancels and focus returns to the button (run 3)', () => {
+    renderAdmin();
+    const opener = screen.getByRole('button', { name: `Anita Rao: ${copy.actions.switchOff}` });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog', {
+      name: copy.actions.confirmOff.replace('{name}', 'Anita Rao'),
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(
+      document.querySelector('main, ul')?.closest('[inert]') ?? document.querySelector('[inert]'),
+    ).not.toBeNull();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(actionMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('Switch off asks first; Cancel changes nothing; Yes switches off and shows it', async () => {
     actionMock.mockResolvedValue({ ok: true, data: member({ status: 'INACTIVE' }) });
     renderAdmin();

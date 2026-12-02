@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
@@ -34,11 +35,7 @@ export function PrintLibraryScreen({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!view) {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {copy.loadFailed}
-      </p>
-    );
+    return <Alert tone="danger">{copy.loadFailed}</Alert>;
   }
   if (view.templates.length === 0 && view.logos.length === 0) {
     return <EmptyState title={copy.chooserTitle} description={copy.chooserEmpty} />;

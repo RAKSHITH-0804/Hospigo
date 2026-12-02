@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -231,9 +232,9 @@ export function ImportsScreen({
   if (!history && !current) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }
@@ -386,11 +387,7 @@ export function ImportsScreen({
             </h3>
             <Badge variant={state.variant}>{copy.states[state.key]}</Badge>
           </div>
-          {problem ? (
-            <p role="alert" className="type-label text-destructive">
-              {problem}
-            </p>
-          ) : null}
+          {problem ? <Alert tone="danger">{problem}</Alert> : null}
           {current.status === 'PREVIEWED' || current.status === 'APPROVED' ? (
             <p className="type-label">
               {copy.counts

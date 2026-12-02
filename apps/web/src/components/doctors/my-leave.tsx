@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -123,9 +124,7 @@ export function MyLeave() {
       </p>
       {loadError ? (
         <div className="cluster">
-          <p role="alert" className="type-label text-destructive">
-            {loadError}
-          </p>
+          <Alert tone="danger">{loadError}</Alert>
           <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
             {copy.retry}
           </Button>
