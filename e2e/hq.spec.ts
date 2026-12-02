@@ -288,7 +288,9 @@ test('Super Admin tab: a new one-time password is shown, and the old one stops w
   const other = await browser.newContext();
   const loginPage = await other.newPage();
   await hospitalSignIn(loginPage, hospital.access, tempPassword);
-  await expect(loginPage.locator('p[role="alert"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(loginPage.locator('[data-slot="alert"][data-tone="danger"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(loginPage).toHaveURL(/\/login/);
   await other.close();
   tempPassword = fresh;
@@ -353,7 +355,9 @@ test('A switched-off branch cannot sign in; switched on it can again', async ({ 
   const context = await browser.newContext();
   const page = await context.newPage();
   await hospitalSignIn(page, hospital.access, newPassword);
-  await expect(page.locator('p[role="alert"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-slot="alert"][data-tone="danger"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page).toHaveURL(/\/login/);
   await card(hq1, hospital.access).getByRole('button', { name: con.branchSwitchOn }).click();
   await expect(card(hq1, hospital.access)).toContainText(bc.statusActive, { timeout: 20_000 });

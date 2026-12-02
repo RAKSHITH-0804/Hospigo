@@ -29,6 +29,13 @@
 
 ## Unreleased
 
+## 2026-12-02 — UI refactor run 2 — step 0a/0b/0c, stages d, e, f (branch `feature/ui-refactor`)
+
+- **Added:** shared Back button in the shell (last in-app page, parent route when none, in memory only; rules in `config/back-routes.ts`, test lists every page route); `AuthLayout` and `PasswordLinkForm` (reset and activate in one); `AuthField` with linked labels and errors; `OneTimePassword` (masked) for the Super Admin reset and HQ Staff; Users tab (`?tab=users`); OPD queue count cards, filter tabs with counts and search; consult page: save bar pinned to the bottom with its measured height published as `--consult-bar-height`, patient column, "Review and complete" with a confirm dialog; e2e specs `back-button`, `reception`, `doctor`, `ui-shots-run2`.
+- **Changed:** hospital tab "Super Admin" is "Users"; sign-in, forgot, reset, change, activate and patient login use one frame; hand-written alert paragraphs on OPD and patient pages are `Alert`.
+- **Database / API:** none. A migration for a full users list is proposed, not built: `docs/plans/ui-refactor-run2/users-tab-proposal.md`.
+- **Tests:** web 1964 to 2035; e2e on the isolated stack: full run 102 tests (82 passed, 10 screenshot tests skipped without `UI_SHOTS_DIR`, 1 failed on an old selector which is fixed, 9 not run behind it); HQ, login and step-2-4 specs re-run 30 of 30.
+
 ## 2026-12-02 — UI refactor run 1 — step 0, stage b (shell), stage c (HQ pages) (branch `feature/ui-refactor`)
 
 - **Added:** workspace chip and breadcrumbs in the shell; shared `Menu` (user menu, branch switcher, action menu); HQ Modules matrix (`modules-matrix.tsx`: switches per module and branch, Turn all on/off, n / total with bar, Save and Discard, confirm before switching off, unsaved-changes guard `lib/use-unsaved-guard.tsx`); Branches cards with search, table view, Edit, Modules and New code dialogs; onboarding result screen (`onboard-done.tsx`: masked one-time password, access codes, own next steps, Open hospital, Back to dashboard, Onboard another); hospital tabs stored in the address (`?tab=`); hospital status in the shared status map; screenshot spec `e2e/ui-shots.spec.ts`.
