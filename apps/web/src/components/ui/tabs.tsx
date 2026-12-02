@@ -5,18 +5,26 @@ import { cn } from '@/lib/utils';
 
 export type TabItem = { value: string; label: string };
 
+/** The ids that tie a tab to its panel: pass the same `idBase` to Tabs and to each TabPanel. */
+const tabId = (idBase: string, value: string) => `${idBase}-tab-${value}`;
+const panelId = (idBase: string, value: string) => `${idBase}-panel-${value}`;
+
 export function Tabs({
   items,
   value,
   onChange,
   className,
+  idBase,
 }: {
   items: TabItem[];
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  /** Needed to link each tab to its TabPanel (aria-controls and aria-labelledby). */
+  idBase?: string;
 }) {
-  const baseId = useId();
+  const generated = useId();
+  const baseId = idBase ?? generated;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = items.findIndex((item) => item.value === value);
@@ -40,11 +48,7 @@ export function Tabs({
   }
 
   return (
-    <div
-      role="tablist"
-      className={cn('flex flex-wrap gap-[var(--space-1)]', className)}
-      onKeyDown={onKeyDown}
-    >
+    <div role="tablist" className={cn('kit-tablist', className)} onKeyDown={onKeyDown}>
       {items.map((item) => {
         const selected = item.value === value;
         return (
@@ -52,15 +56,11 @@ export function Tabs({
             key={item.value}
             type="button"
             role="tab"
-            id={`${baseId}-${item.value}`}
+            id={tabId(baseId, item.value)}
+            aria-controls={idBase ? panelId(idBase, item.value) : undefined}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
-            className={cn(
-              'min-h-[var(--size-touch)] rounded-[var(--radius-control)] px-[var(--space-3)] type-label',
-              selected
-                ? 'bg-primary text-primary-foreground font-medium'
-                : 'bg-muted text-muted-foreground',
-            )}
+            className="kit-tab"
             onClick={() => onChange(item.value)}
           >
             {item.label}
@@ -75,13 +75,23 @@ export function TabPanel({
   when,
   value,
   children,
+  idBase,
 }: {
   when: string;
   value: string;
   children: ReactNode;
+  idBase?: string;
 }) {
   if (when !== value) {
     return null;
   }
-  return <div role="tabpanel">{children}</div>;
+  return (
+    <div
+      role="tabpanel"
+      id={idBase ? panelId(idBase, when) : undefined}
+      aria-labelledby={idBase ? tabId(idBase, when) : undefined}
+    >
+      {children}
+    </div>
+  );
 }

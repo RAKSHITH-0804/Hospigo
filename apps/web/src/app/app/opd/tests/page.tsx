@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { TestsToBill } from '@/components/opd/tests-to-bill';
 import { EmptyState } from '@/components/states/empty-state';
@@ -32,9 +33,7 @@ export default async function TestsToBillPage() {
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{copy.loadErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(pending))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(pending))}</Alert>
       </div>
     );
   }
@@ -42,9 +41,7 @@ export default async function TestsToBillPage() {
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{staffCopy.opd.newVisit.paymentModesErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(modes))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(modes))}</Alert>
       </div>
     );
   }

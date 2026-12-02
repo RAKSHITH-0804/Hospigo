@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -176,11 +177,7 @@ export function RefundRequestAction({
       >
         {label}
       </Button>
-      {error && !open ? (
-        <p role="alert" className="type-label text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error && !open ? <Alert tone="danger">{error}</Alert> : null}
       {open && bill ? (
         <Modal
           narrow
@@ -231,11 +228,7 @@ export function RefundRequestAction({
                 setReason(e.target.value);
               }}
             />
-            {error ? (
-              <p role="alert" className="type-label text-destructive">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Alert tone="danger">{error}</Alert> : null}
             <div className="flex gap-[var(--space-2)]">
               <Button
                 type="submit"

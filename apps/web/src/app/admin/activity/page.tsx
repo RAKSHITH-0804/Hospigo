@@ -1,4 +1,8 @@
 import type { Metadata } from 'next';
+import { Alert } from '@/components/ui/alert';
+import { EmptyState } from '@/components/states/empty-state';
+import { DataTable } from '@/components/ui/data-table';
+import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
 import type { HqActivityRow } from '@/lib/indigo/types';
@@ -12,38 +16,35 @@ export const metadata: Metadata = { title: copy.activityTitle };
 export default async function ActivityPage() {
   const result = await fetchStaffOnServer<{ items: HqActivityRow[] }>('/indigo/activity');
   if (result.status !== 'ok') {
-    return <p className="type-label">{staffCopy.admin.console.ownerOnly}</p>;
+    return <Alert tone="warning">{staffCopy.admin.console.ownerOnly}</Alert>;
   }
   const rows = result.data.items;
   return (
     <div className="section-stack content-container-inner">
-      <h1 className="type-heading font-medium">{copy.activityTitle}</h1>
-      <p className="type-label text-muted-foreground">{copy.activityHint}</p>
+      <PageHeader title={copy.activityTitle} description={copy.activityHint} />
       {rows.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.activityEmpty}</p>
+        <EmptyState title={copy.activityEmpty} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full type-small">
-            <thead>
-              <tr className="text-left">
-                <th className="pr-[var(--space-3)]">{copy.activityWhen}</th>
-                <th className="pr-[var(--space-3)]">{copy.activityWho}</th>
-                <th className="pr-[var(--space-3)]">{copy.activityWhere}</th>
-                <th>{copy.activityWhat}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="pr-[var(--space-3)]">{formatDateTime(row.at)}</td>
-                  <td className="pr-[var(--space-3)]">{row.person ?? '-'}</td>
-                  <td className="pr-[var(--space-3)]">{row.hospital ?? '-'}</td>
-                  <td>{row.action}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable<HqActivityRow>
+          caption={copy.activityTitle}
+          rows={rows}
+          columns={[
+            {
+              id: 'when',
+              header: copy.activityWhen,
+              cell: (row) => formatDateTime(row.at),
+              nowrap: true,
+            },
+            { id: 'who', header: copy.activityWho, cell: (row) => row.person ?? '-' },
+            {
+              id: 'where',
+              header: copy.activityWhere,
+              cell: (row) => row.hospital ?? '-',
+              hideOnPhone: true,
+            },
+            { id: 'what', header: copy.activityWhat, cell: (row) => row.action },
+          ]}
+        />
       )}
     </div>
   );

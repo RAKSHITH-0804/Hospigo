@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
@@ -73,9 +74,9 @@ export function RolesManager({
   if (!initial || !catalog) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }

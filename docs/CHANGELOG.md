@@ -29,6 +29,30 @@
 
 ## Unreleased
 
+## 2026-12-02 — UI refactor run 2 — step 0a/0b/0c, stages d, e, f (branch `feature/ui-refactor`)
+
+- **Added:** shared Back button in the shell (last in-app page, parent route when none, in memory only; rules in `config/back-routes.ts`, test lists every page route); `AuthLayout` and `PasswordLinkForm` (reset and activate in one); `AuthField` with linked labels and errors; `OneTimePassword` (masked) for the Super Admin reset and HQ Staff; Users tab (`?tab=users`); OPD queue count cards, filter tabs with counts and search; consult page: save bar pinned to the bottom with its measured height published as `--consult-bar-height`, patient column, "Review and complete" with a confirm dialog; e2e specs `back-button`, `reception`, `doctor`, `ui-shots-run2`.
+- **Changed:** hospital tab "Super Admin" is "Users"; sign-in, forgot, reset, change, activate and patient login use one frame; hand-written alert paragraphs on OPD and patient pages are `Alert`.
+- **Database / API:** none. A migration for a full users list is proposed, not built: `docs/plans/ui-refactor-run2/users-tab-proposal.md`.
+- **Tests:** web 1964 to 2035; e2e on the isolated stack: full run 102 tests (82 passed, 10 screenshot tests skipped without `UI_SHOTS_DIR`, 1 failed on an old selector which is fixed, 9 not run behind it); HQ, login and step-2-4 specs re-run 30 of 30.
+
+## 2026-12-02 — UI refactor run 1 — step 0, stage b (shell), stage c (HQ pages) (branch `feature/ui-refactor`)
+
+- **Added:** workspace chip and breadcrumbs in the shell; shared `Menu` (user menu, branch switcher, action menu); HQ Modules matrix (`modules-matrix.tsx`: switches per module and branch, Turn all on/off, n / total with bar, Save and Discard, confirm before switching off, unsaved-changes guard `lib/use-unsaved-guard.tsx`); Branches cards with search, table view, Edit, Modules and New code dialogs; onboarding result screen (`onboard-done.tsx`: masked one-time password, access codes, own next steps, Open hospital, Back to dashboard, Onboard another); hospital tabs stored in the address (`?tab=`); hospital status in the shared status map; screenshot spec `e2e/ui-shots.spec.ts`.
+- **Changed:** controls are 44 px high on touch and up to 768 px wide; charts, table headers and labels are blue-grey (no teal); outline buttons have a thin border; mobile menu is the shared Drawer; menu words come from the copy file; HQ menu items have distinct icons; HQ home, activity and the placeholder pages use the shared StatCard, DataTable, Alert, PageHeader, EmptyState; a dialog keeps focus on a control marked `data-autofocus`; stacked phone tables have one line between cards.
+- **Removed:** the CLI sentence on the onboarding result; "Sample data" badge on the placeholder pages.
+- **Database / API:** none.
+- **Tests:** web 1881 to 1964; HQ browser specs updated (hq.spec: onboarding, branches, modules; helper reads the masked password); all HQ browser specs pass on the isolated stack.
+- **Decisions / open:** the Super Admin reset and HQ Staff temporary passwords are still plain text in a status line (not masked); the old `IndigoHospitals` component is unused; Back in the browser does not ask about unsaved matrix changes (tab close, reload, links and tab switches do).
+
+## 2026-12-02 — UI refactor stage a — tokens and shared components (branch `feature/ui-refactor`)
+
+- **Added:** `app/tokens.css` (new palette, radii, spacing scale, type scale, motion, focus ring, reduced motion), `app/kit.css`; kit components Alert, Checkbox, Radio, Switch, ConfirmDialog, SecretField, Drawer, StatCard, StatusBadge (one status map: `lib/status/status-map.ts`), FilterTabs, SearchBox, Breadcrumb, EntityCard, Progress, Stepper; empty and error states with icons; development-only gallery at `/dev/kit` (`page.dev.tsx`, left out of production builds by `pageExtensions`); screenshots in `docs/plans/ui-refactor-stage-a/`.
+- **Changed:** Tabs link tab and panel (aria-controls, aria-labelledby) and look like underline tabs; Modal makes the page behind inert (shared `dialog-behavior.ts`); PageHeader takes breadcrumbs; body text 14px, page title 28px, controls 36px, control radius 8px, panel radius 12px (app-wide, through tokens); skeleton colour darker so it shows on white.
+- **Database / API:** none.
+- **Tests:** web 1881 to 1923 (new: kit.spec, kit-page.spec, palette-contrast.spec); no existing spec changed.
+- **Follow-ups:** `input-contrast.spec.ts` applies a gamma step to values that are already linear (it over-states the contrast); left alone, the new palette spec computes it correctly. `print.css` split deferred to stage h.
+
 ## 2026-12-02 — Phase 2.4 items 8–9 — DOB typing and patient bills tab (branch `feature/step-2-4-hq-fixes`)
 
 - **Added:** `GET /patients/:patientId/bills` (consultation and tests, newest first, paginated); Bills tab Type/date/amount/status/Print; Postman step `16b`.

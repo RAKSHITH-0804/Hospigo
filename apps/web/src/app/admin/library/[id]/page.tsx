@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HqDesigner } from '@/components/admin/hq-designer';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { PrintTemplate } from '@/lib/print/types';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -14,11 +15,7 @@ export default async function DesignerPage({ params }: { params: Promise<{ id: s
     `/indigo/library/templates/${encodeURIComponent(id)}`,
   );
   if (result.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(result))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>;
   }
   return <HqDesigner id={result.data.id} name={result.data.name} template={result.data.template} />;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
@@ -45,9 +46,9 @@ export function CodeFormatCard({
   if (!format) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }

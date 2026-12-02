@@ -5,11 +5,16 @@ import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
-import { CLINICAL_STATUS_VARIANT, ageText } from '@/components/opd/visit-header';
+import { ageText } from '@/components/opd/visit-header';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { SelectField } from '@/components/ui/field';
+import { FilterTabs } from '@/components/ui/filter-tabs';
+import { SearchBox } from '@/components/ui/search-box';
+import { StatCard } from '@/components/ui/stat-card';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { consultPath, loadQueue, vitalsPath } from '@/lib/opd/clinical-client';
@@ -22,12 +27,6 @@ import { cn } from '@/lib/utils';
 const copy = staffCopy.opd.clinical.queue;
 
 type Filter = 'WAITING' | 'COMPLETED' | 'ALL';
-
-const STATUS_LABEL = {
-  WAITING: copy.statusWaiting,
-  IN_CONSULTATION: copy.statusInConsultation,
-  COMPLETED: copy.statusCompleted,
-} as const;
 
 function matches(item: QueueItem, filter: Filter): boolean {
   if (filter === 'ALL') {
@@ -73,6 +72,7 @@ export function OpdQueue({
     canOpenConsultation || canRecordVitals ? 'WAITING' : 'ALL',
   );
   const [doctorId, setDoctorId] = useState('');
+  const [query, setQuery] = useState('');
   const inFlight = useRef(false);
   const doctorRef = useRef('');
 
@@ -115,7 +115,15 @@ export function OpdQueue({
   const waiting = data.items.filter((i) => i.status === 'WAITING').length;
   const inConsultation = data.items.filter((i) => i.status === 'IN_CONSULTATION').length;
   const completed = data.items.filter((i) => i.status === 'COMPLETED').length;
-  const shown = data.items.filter((i) => matches(i, filter));
+  const needle = query.trim().toLowerCase();
+  const shown = data.items.filter(
+    (i) =>
+      matches(i, filter) &&
+      (needle === '' ||
+        [i.patient.name, i.patient.uhid, i.token?.label ?? '', i.doctor.name].some((text) =>
+          text.toLowerCase().includes(needle),
+        )),
+  );
   const showDoctor = data.scope === 'BRANCH';
 
   const columns: DataTableColumn<QueueItem>[] = [
@@ -168,9 +176,7 @@ export function OpdQueue({
       header: copy.colStatus,
       cell: (v) => (
         <div className="flex flex-col items-start gap-[var(--space-1)]">
-          <Badge variant={CLINICAL_STATUS_VARIANT[v.status]}>
-            {STATUS_LABEL[v.status as keyof typeof STATUS_LABEL] ?? v.status}
-          </Badge>
+          <StatusBadge kind="visit" value={v.status} />
           {v.status === 'COMPLETED' && v.completedAt ? (
             <span className="type-small text-muted-foreground">
               {fill(copy.completedAt, { time: formatClock(new Date(v.completedAt)) })}
@@ -281,25 +287,24 @@ export function OpdQueue({
           </Button>
         }
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-[var(--space-4)] gap-y-[var(--space-2)]">
-        <div
-          role="group"
-          aria-label={copy.filterLabel}
-          className="flex flex-wrap gap-[var(--space-2)]"
-        >
-          {tabs.map((tab) => (
-            <Button
-              key={tab.id}
-              type="button"
-              variant={filter === tab.id ? 'default' : 'outline'}
-              aria-pressed={filter === tab.id}
-              className="touch-target"
-              onClick={() => setFilter(tab.id)}
-            >
-              {tab.label} ({tab.count})
-            </Button>
-          ))}
-        </div>
+      <div className="kit-card-grid">
+        <StatCard label={copy.cardWaiting} value={waiting} hint={copy.cardHint} />
+        <StatCard label={copy.cardWithDoctor} value={inConsultation} hint={copy.cardHint} />
+        <StatCard label={copy.cardCompleted} value={completed} hint={copy.cardHintToday} />
+      </div>
+      <div className="kit-toolbar">
+        <FilterTabs
+          label={copy.filterLabel}
+          value={filter}
+          onChange={(value) => setFilter(value as Filter)}
+          items={tabs.map((tab) => ({ value: tab.id, label: tab.label, count: tab.count }))}
+        />
+        <SearchBox
+          label={copy.searchLabel}
+          placeholder={copy.searchPlaceholder}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         <p className="type-small text-muted-foreground" role="status">
           {fill(copy.summary, { waiting, inConsultation, completed })} ·{' '}
           {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
@@ -322,11 +327,7 @@ export function OpdQueue({
           </SelectField>
         </div>
       ) : null}
-      {refreshFailed ? (
-        <p role="alert" className="type-label text-destructive">
-          {copy.refreshFailed}
-        </p>
-      ) : null}
+      {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
       {shown.length === 0 ? (
         filter === 'COMPLETED' ? (
           <EmptyState

@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
@@ -160,11 +161,7 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
           {copy.saved}
         </p>
       ) : null}
-      {formError ? (
-        <p role="alert" className="type-label text-destructive">
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert tone="danger">{formError}</Alert> : null}
     </SettingBlock>
   );
 }

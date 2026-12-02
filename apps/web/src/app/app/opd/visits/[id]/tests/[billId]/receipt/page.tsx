@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { VisitReceipt } from '@/components/opd/visit-receipt';
 import { PrintStage } from '@/components/print/print-sheet';
@@ -52,11 +53,7 @@ export default async function TestsReceiptPage({
   }
   for (const failed of [visit, tests]) {
     if (failed.status !== 'ok') {
-      return (
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(failed))}
-        </p>
-      );
+      return <Alert tone="danger">{errorMessageFor(serverErrorCode(failed))}</Alert>;
     }
   }
   if (visit.status !== 'ok' || tests.status !== 'ok') {

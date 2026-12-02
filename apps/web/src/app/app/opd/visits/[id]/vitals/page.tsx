@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { VitalsForm } from '@/components/opd/vitals-form';
 import { EmptyState } from '@/components/states/empty-state';
@@ -31,9 +32,9 @@ export default async function VisitVitalsPage({ params }: { params: Promise<{ id
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{copy.errorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {errorMessageFor(failed.status === 'ok' ? 'UNKNOWN' : serverErrorCode(failed))}
-        </p>
+        </Alert>
       </div>
     );
   }

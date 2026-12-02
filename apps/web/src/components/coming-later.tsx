@@ -1,12 +1,14 @@
-import { SampleDataBadge } from '@/components/sample-data-badge';
+import { Hourglass } from 'lucide-react';
+import { EmptyState } from '@/components/states/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 
+/** A screen that is not built yet: the title and one honest line, no numbers and no sample data. */
 export function ComingLater({ title }: { title: string }) {
   return (
-    <div className="section-stack max-w-[var(--size-form-card-max)]">
-      <SampleDataBadge />
-      <h1 className="type-heading font-medium">{title}</h1>
-      <p className="type-label text-muted-foreground">{staffCopy.comingLater}</p>
+    <div className="section-stack content-container-inner">
+      <PageHeader title={title} />
+      <EmptyState title={staffCopy.comingLater} icon={<Hourglass className="size-5" />} />
     </div>
   );
 }

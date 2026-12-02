@@ -2,9 +2,10 @@
 
 import { LogOut, UserRound } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
+import { Menu } from '@/components/ui/menu';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatRoleLabel, staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
@@ -37,86 +38,30 @@ export function UserMenu({
   profileHref?: string | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
   const roles = roleCodes.length ? roleCodes : [];
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const first = menuRef.current?.querySelector<HTMLElement>('[data-menu-item]');
-    first?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-        return;
-      }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-        return;
-      }
-      const items = Array.from(
-        menuRef.current?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [],
-      );
-      if (items.length === 0) {
-        return;
-      }
-      const index = items.findIndex((el) => el === document.activeElement);
-      event.preventDefault();
-      if (event.key === 'ArrowDown') {
-        items[(index + 1 + items.length) % items.length]?.focus();
-      } else {
-        items[(index - 1 + items.length) % items.length]?.focus();
-      }
-    }
-
-    function onPointerDown(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('mousedown', onPointerDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [open]);
-
   return (
-    <div className="shell-user-menu" ref={rootRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="shell-user-menu-trigger"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-label={staffCopy.shell.userMenuAria}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="shell-user-avatar" aria-hidden="true">
-          {initialsFromName(displayName)}
-        </span>
-        <span className="shell-user-name type-label">{displayName}</span>
-      </button>
-      {open ? (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          className="shell-user-menu-panel"
+    <Menu
+      label={staffCopy.shell.userMenuAria}
+      className="shell-user-menu"
+      panelClassName="shell-user-menu-panel"
+      trigger={(props) => (
+        <button
+          type="button"
+          className="shell-user-menu-trigger"
           aria-label={staffCopy.shell.userMenuAria}
+          {...props}
         >
+          <span className="shell-user-avatar" aria-hidden="true">
+            {initialsFromName(displayName)}
+          </span>
+          <span className="shell-user-name type-label">{displayName}</span>
+        </button>
+      )}
+    >
+      {({ close }) => (
+        <>
           <div className="shell-user-menu-header">
             <span className="shell-user-avatar shell-user-avatar-lg" aria-hidden="true">
               {initialsFromName(displayName)}
@@ -157,7 +102,7 @@ export function UserMenu({
               role="menuitem"
               data-menu-item
               className={cn('shell-user-menu-item')}
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               <UserRound aria-hidden="true" className="shell-menu-icon" />
               {staffCopy.shell.myProfile}
@@ -177,8 +122,8 @@ export function UserMenu({
             <LogOut aria-hidden="true" className="shell-menu-icon" />
             {pending ? staffCopy.signingOut : staffCopy.signOut}
           </button>
-        </div>
-      ) : null}
-    </div>
+        </>
+      )}
+    </Menu>
   );
 }

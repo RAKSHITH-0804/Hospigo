@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -244,9 +245,7 @@ export default async function SettingsSectionPage({
           canWrite={session.permissions?.includes('opd.settings.write') ?? false}
         />
       ) : (
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(rules))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(rules))}</Alert>
       );
   }
   if (section.id === 'prices') {
@@ -333,17 +332,9 @@ export default async function SettingsSectionPage({
       fetchStaffOnServer<EffectivePrintValuesResponse>(API_PRINT_VALUES),
     ]);
     if (templates.status !== 'ok') {
-      content = (
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(templates))}
-        </p>
-      );
+      content = <Alert tone="danger">{errorMessageFor(serverErrorCode(templates))}</Alert>;
     } else if (presets.status !== 'ok') {
-      content = (
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(presets))}
-        </p>
-      );
+      content = <Alert tone="danger">{errorMessageFor(serverErrorCode(presets))}</Alert>;
     } else {
       content = (
         <PrintingSettings

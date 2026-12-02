@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { periodText } from '@/components/doctors/my-leave';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -187,9 +188,7 @@ export function LeaveRequestsDialog({
         </p>
         {loadError ? (
           <div className="cluster">
-            <p role="alert" className="type-label text-destructive">
-              {loadError}
-            </p>
+            <Alert tone="danger">{loadError}</Alert>
             <Button
               type="button"
               variant="outline"

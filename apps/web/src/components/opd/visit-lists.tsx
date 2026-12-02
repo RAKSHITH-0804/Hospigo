@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import Link from 'next/link';
 import { EmptyState } from '@/components/states/empty-state';
 import { tokenText } from '@/lib/opd/token-label';
@@ -95,9 +96,7 @@ function Unavailable({ tab }: { tab: VisitsTabData }) {
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{copy.loadErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {tab.message}
-        </p>
+        <Alert tone="danger">{tab.message}</Alert>
       </div>
     );
   }
@@ -210,9 +209,7 @@ function BillsUnavailable({ tab }: { tab: BillsTabData }) {
     return (
       <div className="flex flex-col gap-[var(--space-2)]">
         <p className="type-label-strong">{copy.billsLoadErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {tab.message}
-        </p>
+        <Alert tone="danger">{tab.message}</Alert>
       </div>
     );
   }

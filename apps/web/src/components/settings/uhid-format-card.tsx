@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
@@ -102,9 +103,7 @@ export function UhidFormatCard({
   if (!info || !draft) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(initialErrorCode ?? 'UNKNOWN')}
-        </p>
+        <Alert tone="danger">{errorMessageFor(initialErrorCode ?? 'UNKNOWN')}</Alert>
       </SettingBlock>
     );
   }
@@ -395,11 +394,7 @@ export function UhidFormatCard({
           </div>
         )
       ) : null}
-      {error ? (
-        <p role="alert" className="type-label text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
     </SettingBlock>
   );
 }

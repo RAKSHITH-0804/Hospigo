@@ -51,17 +51,16 @@ export function uniq(): string {
   return Date.now().toString(36).toUpperCase().slice(-6);
 }
 
-/** The one-time password a page shows after "{label}: {password}" (copy text ends with the password). */
+/**
+ * The one-time password a page shows: masked until Show is pressed (SecretField), on the onboarding
+ * result, the Super Admin tab and the HQ Staff page.
+ */
 export async function readTempPassword(page: Page): Promise<string> {
-  const text = await page
-    .getByText(/shown once/i)
-    .first()
-    .innerText();
-  const match = text.match(/:\s*(\S+)\s*$/);
-  if (!match) {
-    throw new Error('No one-time password found on the page');
-  }
-  return match[1];
+  const show = page.getByRole('button', { name: 'Show', exact: true });
+  await show.waitFor({ state: 'visible', timeout: 30_000 });
+  await show.click();
+  const value = await page.getByRole('textbox', { name: 'Temporary password' }).innerText();
+  return value.trim();
 }
 
 /** A real, decodable PNG (solid colour), so the browser can draw it. Test use only. */

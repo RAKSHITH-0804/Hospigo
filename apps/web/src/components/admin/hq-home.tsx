@@ -1,8 +1,10 @@
-import { Activity, Building2, Users } from 'lucide-react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/states/empty-state';
-import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
@@ -29,63 +31,89 @@ export function HqHome({
   staffCount: number | null;
 }) {
   const byHospital = new Map((counts ?? []).map((c) => [c.hospitalId, c]));
+  type Row = IndigoOverview['items'][number];
+  const columns: DataTableColumn<Row>[] = [
+    {
+      id: 'name',
+      header: copy.colName,
+      cell: (h) => <span className="font-semibold">{h.name}</span>,
+    },
+    { id: 'code', header: copy.colCode, cell: (h) => h.code, hideOnPhone: true },
+    {
+      id: 'modules',
+      header: copy.colModules,
+      cell: (h) => h.modules.join(', '),
+      hideOnPhone: true,
+    },
+    {
+      id: 'status',
+      header: copy.colStatus,
+      cell: (h) => <StatusBadge kind="hospital" value={h.status} />,
+    },
+    ...(counts
+      ? [
+          {
+            id: 'visits',
+            header: copy.colVisitsToday,
+            cell: (h: Row) => byHospital.get(h.id)?.visitsToday ?? '-',
+          },
+          {
+            id: 'last',
+            header: copy.colLastActivity,
+            cell: (h: Row) => {
+              const last = byHospital.get(h.id)?.lastActivity;
+              return last ? formatDateTime(last) : copy.noActivity;
+            },
+            hideOnPhone: true,
+          },
+        ]
+      : []),
+    {
+      id: 'open',
+      header: '',
+      cell: (h) => (
+        <Link href={`/admin/hospitals/${h.id}`} className="underline">
+          {copy.open}
+        </Link>
+      ),
+    },
+  ];
   return (
     <div className="section-stack content-container-inner">
-      <div className="page-hero">
-        <div className="flex flex-col gap-[var(--space-2)]">
-          <h1>{copy.homeTitle}</h1>
-          <p>{copy.countsHint}</p>
-        </div>
-        {overview.canManage ? (
-          <Link
-            href="/admin/onboard"
-            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-          >
-            {consoleCopy.navOnboard}
-          </Link>
-        ) : null}
-      </div>
-      <div className="kpi-grid">
-        <div className="kpi-card tone-blue">
-          <span className="icon-tile icon-tile-solid">
-            <Building2 aria-hidden="true" />
-          </span>
-          <div className="kpi-text">
-            <p className="kpi-label">{copy.kpiHospitals}</p>
-            <p className="kpi-value">{overview.items.length}</p>
-          </div>
-        </div>
-        {staffCount !== null ? (
-          <div className="kpi-card tone-violet">
-            <span className="icon-tile icon-tile-solid">
-              <Users aria-hidden="true" />
-            </span>
-            <div className="kpi-text">
-              <p className="kpi-label">{copy.kpiStaff}</p>
-              <p className="kpi-value">{staffCount}</p>
-            </div>
-          </div>
-        ) : null}
+      <PageHeader
+        title={copy.homeTitle}
+        description={copy.countsHint}
+        actions={
+          overview.canManage ? (
+            <Link
+              href="/admin/onboard"
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+            >
+              {consoleCopy.navOnboard}
+            </Link>
+          ) : null
+        }
+      />
+      <div className="kit-card-grid">
+        <StatCard label={copy.kpiHospitals} value={overview.items.length} />
+        {staffCount !== null ? <StatCard label={copy.kpiStaff} value={staffCount} /> : null}
         {health ? (
-          <div className={`kpi-card ${health.status === 'ok' ? 'tone-green' : 'tone-rose'}`}>
-            <span className="icon-tile icon-tile-solid">
-              <Activity aria-hidden="true" />
-            </span>
-            <div className="kpi-text">
-              <p className="kpi-label">{copy.kpiHealth}</p>
-              <p className="type-body font-bold text-foreground">
-                {health.status === 'ok' ? copy.healthOk : copy.healthDegraded}
-              </p>
-              <p className="type-small text-muted-foreground">
-                {fill(copy.healthLine, {
-                  api: health.api,
-                  database: health.database,
-                  storage: health.storage,
-                  migrations: health.migrations,
-                })}
-              </p>
-            </div>
-          </div>
+          <StatCard
+            label={copy.kpiHealth}
+            value={
+              <StatusBadge
+                kind="hospital"
+                value={health.status === 'ok' ? 'ACTIVE' : 'SUSPENDED'}
+                label={health.status === 'ok' ? copy.healthOk : copy.healthDegraded}
+              />
+            }
+            hint={fill(copy.healthLine, {
+              api: health.api,
+              database: health.database,
+              storage: health.storage,
+              migrations: health.migrations,
+            })}
+          />
         ) : null}
       </div>
       {overview.items.length === 0 ? (
@@ -94,53 +122,11 @@ export function HqHome({
           description={staffCopy.admin.indigo.emptyHint}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr className="text-left">
-                <th className="py-[var(--space-1)] pr-[var(--space-3)]">{copy.colName}</th>
-                <th className="pr-[var(--space-3)]">{copy.colCode}</th>
-                <th className="pr-[var(--space-3)]">{copy.colModules}</th>
-                <th className="pr-[var(--space-3)]">{copy.colStatus}</th>
-                {counts ? <th className="pr-[var(--space-3)]">{copy.colVisitsToday}</th> : null}
-                {counts ? <th className="pr-[var(--space-3)]">{copy.colLastActivity}</th> : null}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {overview.items.map((hospital) => {
-                const c = byHospital.get(hospital.id);
-                return (
-                  <tr key={hospital.id}>
-                    <td className="py-[var(--space-1)] pr-[var(--space-3)] font-medium">
-                      {hospital.name}
-                    </td>
-                    <td className="pr-[var(--space-3)]">{hospital.code}</td>
-                    <td className="pr-[var(--space-3)]">{hospital.modules.join(', ')}</td>
-                    <td className="pr-[var(--space-3)]">
-                      <Badge variant={hospital.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                        {hospital.status}
-                      </Badge>
-                    </td>
-                    {counts ? (
-                      <td className="pr-[var(--space-3)]">{c ? c.visitsToday : '-'}</td>
-                    ) : null}
-                    {counts ? (
-                      <td className="pr-[var(--space-3)]">
-                        {c?.lastActivity ? formatDateTime(c.lastActivity) : copy.noActivity}
-                      </td>
-                    ) : null}
-                    <td>
-                      <Link href={`/admin/hospitals/${hospital.id}`} className="underline">
-                        {copy.open}
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable<Row>
+          caption={staffCopy.hqUi.home.hospitalsHeading}
+          rows={overview.items}
+          columns={columns}
+        />
       )}
     </div>
   );

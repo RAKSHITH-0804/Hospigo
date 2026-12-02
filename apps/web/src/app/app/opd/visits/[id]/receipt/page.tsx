@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ReceptionSymptomsEditor } from '@/components/opd/reception-symptoms-editor';
@@ -44,11 +45,7 @@ export default async function VisitReceiptPage({ params }: { params: Promise<{ i
     );
   }
   if (visit.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(visit))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(visit))}</Alert>;
   }
 
   // The hospital's receipt template decides the paper and layout. Without a usable template (or

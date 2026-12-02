@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useState, type ReactNode } from 'react';
 import { AccountDetails } from '@/components/account/account-details';
 import { EmailChange } from '@/components/account/email-change';
@@ -28,9 +29,9 @@ export function AccountPage({
   if (!account) {
     return (
       <SettingBlock title={staffCopy.account.title} description={staffCopy.account.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : staffCopy.account.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }

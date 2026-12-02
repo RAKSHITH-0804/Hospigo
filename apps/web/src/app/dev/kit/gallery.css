@@ -1,0 +1,52 @@
+/* Only for the development gallery (page.dev.tsx); not part of a production build. */
+
+.kit-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-4);
+}
+.kit-gallery-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+.kit-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp-3);
+}
+.kit-gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.kit-gallery-state {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.kit-gallery-force-hover .kit-filter,
+.kit-gallery-force-hover .kit-stat {
+  border-color: var(--primary);
+}
+.kit-gallery-force-focus {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+
+/* The gallery cannot move a real pointer or the keyboard, so it paints these two looks by attribute. */
+.kit-gallery [data-force='hover'] :is(button, a, .kit-filter, .kit-stat, .kit-tab):not(:disabled) {
+  border-color: var(--primary);
+  filter: brightness(0.94);
+}
+.kit-gallery [data-force='focus'] :is(button, a, input, select, textarea) {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}

@@ -38,7 +38,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     navItems.push({
       href: '/app/administration',
       label: staffCopy.nav.administration,
-      icon: 'staff',
+      icon: 'administration',
     });
   }
   if (session.permissions?.includes('hospital.settings.read')) {
@@ -62,6 +62,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             <AppShell
               brandLabel={staffCopy.brand}
               title={hospitalTitle}
+              workspaceHint={branchName}
               groups={[{ label: '', items: navItems }]}
               branchName={branchName}
               activeBranchId={session.activeBranchId}

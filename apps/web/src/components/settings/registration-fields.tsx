@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
@@ -69,9 +70,7 @@ export function RegistrationFields({
   if (!initial) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(initialErrorCode ?? 'UNKNOWN')}
-        </p>
+        <Alert tone="danger">{errorMessageFor(initialErrorCode ?? 'UNKNOWN')}</Alert>
       </SettingBlock>
     );
   }

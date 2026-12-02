@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CollectionReport } from '@/components/opd/collection-report';
@@ -48,9 +49,7 @@ export default async function CollectionReportPage({
     return (
       <div className="section-stack content-container-inner">
         <p className="type-label-strong">{copy.loadErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {message}
-        </p>
+        <Alert tone="danger">{message}</Alert>
         <Link
           href={reportHref({ date: today, branch: null, filters: {} })}
           className={cn(buttonVariants({ variant: 'outline' }), 'touch-target w-fit')}

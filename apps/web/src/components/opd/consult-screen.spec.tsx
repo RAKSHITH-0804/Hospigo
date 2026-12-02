@@ -339,6 +339,21 @@ describe('the note boxes and the calendar', () => {
   });
 });
 
+describe('completing asks first (run 2)', () => {
+  it('Review and complete opens a question; Cancel sends nothing; the page has no allergy element', async () => {
+    api({ [`PUT ${url('/consultation')}`]: okNote });
+    renderScreen();
+    type(copy.diagnosis, 'cold');
+    await click(copy.complete);
+    expect(screen.getByRole('dialog', { name: copy.completeConfirmTitle })).toBeTruthy();
+    expect(sent().filter((entry) => entry.startsWith('POST'))).toHaveLength(0);
+    await click(staffCopy.kit.cancel);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent().filter((entry) => entry.startsWith('POST'))).toHaveLength(0);
+    expect(document.body.textContent?.toLowerCase()).not.toContain('allerg');
+  });
+});
+
 describe('completing', () => {
   it('refuses without complaints or diagnosis and sends nothing', async () => {
     api({});
@@ -392,6 +407,7 @@ describe('completing', () => {
     addFreeRow();
     // Complete clicked long before the 5 seconds are over.
     await click(copy.complete);
+    await click(copy.completeConfirmAction); // (run 2) completing asks first
     expect(sent()).toEqual([
       `PUT ${url('/consultation')}`,
       `PUT ${url('/prescription')}`,
@@ -411,6 +427,7 @@ describe('completing', () => {
     renderScreen();
     type(copy.diagnosis, 'cold');
     await click(copy.complete);
+    await click(copy.completeConfirmAction); // (run 2) completing asks first
     expect(screen.getByRole('alert').textContent).toBe(copy.saveStatusError);
     expect(sent()).toEqual([`PUT ${url('/consultation')}`]);
     expect((screen.getByLabelText(copy.diagnosis) as HTMLTextAreaElement).value).toBe('cold');
@@ -424,6 +441,7 @@ describe('completing', () => {
     renderScreen();
     type(copy.diagnosis, 'cold');
     await click(copy.complete);
+    await click(copy.completeConfirmAction); // (run 2) completing asks first
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.opd.errors.NOTE_EMPTY);
     expect(screen.getByLabelText(copy.diagnosis)).toBeTruthy();
   });
@@ -444,6 +462,12 @@ describe('completing', () => {
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
+    });
+    // (run 2) completing asks first; two clicks on Confirm still send one request
+    const confirmButton = screen.getByRole('button', { name: copy.completeConfirmAction });
+    await act(async () => {
+      fireEvent.click(confirmButton);
+      fireEvent.click(confirmButton);
     });
     await act(async () => {
       jest.advanceTimersByTime(10);

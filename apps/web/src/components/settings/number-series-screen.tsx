@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
@@ -82,9 +83,7 @@ export function NumberSeriesScreen({
     return (
       <SettingBlock title={copy.title} description={copy.description}>
         <div className="cluster">
-          <p role="alert" className="type-label text-destructive">
-            {loadError}
-          </p>
+          <Alert tone="danger">{loadError}</Alert>
           <Button
             type="button"
             variant="outline"
@@ -272,11 +271,7 @@ export function NumberSeriesScreen({
           onClose={close}
         >
           <form className="section-stack" noValidate onSubmit={(event) => void saveFormat(event)}>
-            {dialogError ? (
-              <p role="alert" className="type-label text-destructive">
-                {dialogError}
-              </p>
-            ) : null}
+            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
             <p className="type-label" role="status">
               {copy.previewLabel}{' '}
               <strong>
@@ -383,11 +378,7 @@ export function NumberSeriesScreen({
           onClose={close}
         >
           <form className="section-stack" noValidate onSubmit={(event) => void saveStart(event)}>
-            {dialogError ? (
-              <p role="alert" className="type-label text-destructive">
-                {dialogError}
-              </p>
-            ) : null}
+            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
             <p className="type-small text-muted-foreground">
               {copy.startIntro.replace('{next}', dialog.row.next)}
             </p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -331,11 +332,7 @@ export function NewVisitForm({
                   {copy.billLoading}
                 </p>
               ) : null}
-              {preview.status === 'error' ? (
-                <p role="alert" className="type-label text-destructive">
-                  {preview.message}
-                </p>
-              ) : null}
+              {preview.status === 'error' ? <Alert tone="danger">{preview.message}</Alert> : null}
               {ready ? (
                 <>
                   <dl className="flex flex-col gap-[var(--space-2)]">
@@ -401,11 +398,7 @@ export function NewVisitForm({
                   onRemove={removeRow}
                 />
               ) : null}
-              {submitError ? (
-                <p role="alert" className="type-label text-destructive">
-                  {submitError}
-                </p>
-              ) : null}
+              {submitError ? <Alert tone="danger">{submitError}</Alert> : null}
               <div className="flex gap-[var(--space-2)]">
                 <Button
                   type="button"

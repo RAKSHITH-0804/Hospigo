@@ -1,0 +1,749 @@
+/*
+ * Shared component rules of the UI kit (UI refactor, stage a): Alert, Switch, Checkbox, Radio,
+ * SecretField, Drawer, StatCard, FilterTabs, SearchBox, Breadcrumb, EntityCard, Progress, Stepper.
+ * Colours and sizes come from tokens.css. Plain rules (unlayered), prefixed `kit-` so they cannot
+ * clash with the older class names.
+ */
+
+/* ------------------------------------------------------------------ Alert */
+.kit-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-body);
+}
+.kit-alert-icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+.kit-alert-body {
+  min-width: 0;
+  flex: 1;
+}
+.kit-alert-title {
+  font-weight: 600;
+}
+.kit-alert[data-tone='info'] {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.kit-alert[data-tone='success'] {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.kit-alert[data-tone='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.kit-alert[data-tone='danger'] {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+/* ----------------------------------------------- Checkbox, Radio, Switch */
+.kit-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--size-input-height);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+.kit-choice[data-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.kit-choice input {
+  width: var(--size-check);
+  height: var(--size-check);
+  margin: 0;
+  accent-color: var(--primary);
+}
+.kit-choice-text {
+  display: flex;
+  flex-direction: column;
+}
+.kit-choice-hint {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+
+.kit-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--size-input-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+.kit-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.kit-switch-track {
+  position: relative;
+  flex: none;
+  width: var(--size-switch-width);
+  height: var(--size-switch-height);
+  border-radius: var(--radius-pill);
+  background: var(--sidebar-muted);
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.kit-switch[aria-checked='true'] .kit-switch-track {
+  background: var(--primary);
+}
+.kit-switch-thumb {
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: calc(var(--size-switch-height) - 0.25rem);
+  height: calc(var(--size-switch-height) - 0.25rem);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.kit-switch[aria-checked='true'] .kit-switch-thumb {
+  transform: translateX(calc(var(--size-switch-width) - var(--size-switch-height)));
+}
+.kit-switch-state {
+  min-width: 1.75rem;
+  color: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------ SecretField */
+.kit-secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.kit-secret-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.kit-secret-value {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--size-input-height);
+  padding: 0 var(--sp-3);
+  display: flex;
+  align-items: center;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------------- Drawer */
+.kit-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+}
+.kit-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: oklch(0.2 0.04 265 / 0.45);
+}
+.kit-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--size-drawer), 85vw);
+  height: 100%;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  box-shadow: var(--shadow-overlay);
+  animation: kit-drawer-in var(--duration-base) var(--ease-standard);
+}
+@keyframes kit-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* --------------------------------------------------------------- StatCard */
+.kit-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  color: inherit;
+  text-decoration: none;
+}
+a.kit-stat:hover,
+button.kit-stat:hover {
+  border-color: var(--primary);
+}
+.kit-stat-label {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.kit-stat-value {
+  font-size: var(--size-stat-value);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.kit-stat-hint {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+
+/* ------------------------------------------------- FilterTabs and SearchBox */
+.kit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.kit-filter {
+  min-height: var(--size-input-height);
+  padding: 0 var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+.kit-filter:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.kit-filter[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.kit-filter:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.kit-filter-count {
+  margin-left: var(--sp-2);
+  opacity: 0.8;
+}
+
+.kit-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 12rem;
+}
+.kit-search-icon {
+  position: absolute;
+  left: var(--sp-3);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.kit-search-input {
+  width: 100%;
+  min-height: var(--size-input-height);
+  padding: 0 var(--sp-3) 0 calc(var(--sp-3) + 1.5rem);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-input);
+}
+.kit-search-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------- Breadcrumb */
+.kit-breadcrumb {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.kit-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-breadcrumb li + li::before {
+  content: '/';
+  margin-right: var(--sp-1);
+}
+.kit-breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+.kit-breadcrumb a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.kit-breadcrumb [aria-current='page'] {
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------------- EntityCard */
+.kit-entity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.kit-entity-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.kit-entity-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.kit-entity-title {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kit-entity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: auto;
+}
+
+/* --------------------------------------------------------------- Progress */
+.kit-progress {
+  width: 100%;
+  height: var(--size-progress);
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  overflow: hidden;
+}
+.kit-progress-bar {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  transition: width var(--duration-base) var(--ease-standard);
+}
+
+/* ---------------------------------------------------------------- Stepper */
+.kit-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: var(--size-step-bar) solid var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.kit-step[data-state='done'],
+.kit-step[data-state='current'] {
+  border-top-color: var(--primary);
+  color: var(--foreground);
+}
+.kit-step[data-state='current'] {
+  font-weight: 600;
+}
+
+/* ------------------------------------------------- Empty and error states */
+.kit-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  text-align: center;
+}
+.kit-state-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.kit-state[data-tone='danger'] .kit-state-icon {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+/* ------------------------------------------------------------------- Tabs */
+.kit-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  border-bottom: var(--border-width) solid var(--border);
+}
+.kit-tab {
+  min-height: var(--size-input-height);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-bottom: 0.125rem solid transparent;
+  margin-bottom: calc(-1 * var(--border-width));
+  background: none;
+  color: var(--muted-foreground);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+.kit-tab:hover {
+  color: var(--foreground);
+}
+.kit-tab[aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------- Section title */
+.type-section-title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+}
+
+/* Loading placeholders must be visible on the white card (the old muted tone almost vanished). */
+.skeleton {
+  background: var(--border);
+}
+
+/* -------------------------------------------------------------- Shell (b) */
+.shell-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  outline: none;
+}
+.shell-workspace:focus-visible {
+  outline: 0.125rem solid var(--sidebar-ring);
+  outline-offset: 0.125rem;
+}
+.shell-workspace .shell-brand-hospital {
+  color: var(--sidebar-accent-foreground);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+.shell-workspace-hint {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sidebar-muted);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-topbar-crumbs {
+  display: none;
+  min-width: 0;
+}
+@media (width >= 43.75rem) {
+  .shell-topbar-crumbs {
+    display: block;
+  }
+}
+.shell-topbar-left {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.shell-nav-link[aria-current='page'] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  box-shadow: inset 0.1875rem 0 0 var(--sidebar-ring);
+}
+
+/* A table that turns into cards on a phone: one line between cards, not a broken line on every cell. */
+@media (width < 40rem) {
+  .data-table-stack tbody td,
+  .ui-table.data-table-stack tbody td {
+    border-top: 0;
+  }
+  .data-table-stack tbody tr + tr {
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+}
+
+/* ------------------------------------------------------ HQ Modules matrix */
+.kit-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.kit-matrix-head,
+.kit-matrix-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.kit-matrix-foot {
+  padding-top: var(--sp-3);
+  border-top: var(--border-width) solid var(--border);
+}
+
+/* --------------------------------------------------------- HQ branches */
+.kit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.kit-toolbar .kit-search {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.kit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--sp-3);
+}
+.kit-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+}
+.kit-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.kit-facts dt {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.kit-facts dd {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.kit-code {
+  padding: 0.125rem var(--sp-2);
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------- HQ onboarding result */
+.kit-done-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-block: var(--sp-4);
+  text-align: center;
+}
+.kit-done-hero .kit-state-icon {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+ul.kit-facts {
+  padding: 0;
+  list-style: none;
+}
+ul.kit-facts > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.kit-next-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-next-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.kit-next-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------- Shared Back button (shell) */
+.shell-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-height: var(--size-touch);
+  min-width: var(--size-touch);
+  padding: 0 var(--sp-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+.shell-back-button:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.shell-back-label {
+  display: none;
+}
+@media (width >= 43.75rem) {
+  .shell-back-label {
+    display: inline;
+  }
+}
+/* The page headers had their own small back arrows; the shell button replaces them. */
+.shell-main .page-header-back {
+  display: none;
+}
+
+/* ------------------------------------------------------- Sign-in and password pages */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.field-label-text {
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+.auth-brand-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.auth-pulse {
+  width: min(100%, 30rem);
+  margin-bottom: var(--sp-5);
+  fill: none;
+  stroke: var(--sidebar-ring);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.auth-pulse circle {
+  stroke: var(--sidebar-border);
+  stroke-width: 1.5;
+}
+
+.auth-brand-word {
+  color: var(--login-brand-foreground);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+}
+.auth-brand-footer {
+  display: none;
+}
+@media (width >= 43.75rem) {
+  .auth-brand-footer {
+    display: block;
+  }
+}
+
+/* -------------------------------------------------------- Consult page (doctor) */
+/* The save bar stays at the bottom of the screen while the doctor writes. It sits in the page flow
+   (sticky), so it never hides a field for good; the page keeps room for it below the last field, and a
+   field that takes focus scrolls clear of it (scroll-padding). */
+.consult-page .consult-area-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-overlay);
+}
+.consult-page {
+  padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
+}
+.shell-main:has(.consult-page) {
+  scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
+}
+/* A persistent patient column on wide screens: vitals stay in view on the left. */
+@media (width >= 68.75rem) {
+  .consult-page .consult-grid {
+    grid-template-columns: var(--size-patient-column) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'vitals note rx'
+      'vitals addenda addenda'
+      'actions actions actions'
+      'footer footer footer';
+  }
+  .consult-page .consult-grid:not(:has(.consult-area-note)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'vitals'
+      'actions'
+      'footer';
+  }
+  .consult-page .consult-area-vitals {
+    align-self: start;
+    position: sticky;
+    top: var(--sp-3);
+  }
+}

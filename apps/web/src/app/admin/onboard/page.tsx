@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { OnboardHospital } from '@/components/admin/onboard-hospital';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { IndigoOverview } from '@/lib/indigo/types';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -10,11 +11,7 @@ export const metadata: Metadata = { title: staffCopy.admin.console.onboardTitle 
 export default async function OnboardPage() {
   const result = await fetchStaffOnServer<IndigoOverview>('/indigo/hospitals');
   if (result.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(result))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>;
   }
   if (!result.data.canManage) {
     return <p className="type-label">{staffCopy.admin.console.ownerOnly}</p>;

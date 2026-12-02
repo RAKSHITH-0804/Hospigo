@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { PatientRecord } from '@/components/patients/patient-record';
 import { EmptyState } from '@/components/states/empty-state';
@@ -100,11 +101,7 @@ export default async function PatientRecordPage({
     );
   }
   if (detail.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(detail))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(detail))}</Alert>;
   }
 
   const labels: Record<string, string> = {};

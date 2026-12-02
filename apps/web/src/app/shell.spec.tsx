@@ -4,7 +4,6 @@ import HomePage from './page';
 import LoginLayout from './login/layout';
 import LoginPage from './login/page';
 import AdminLayout from './admin/layout';
-import { HospitalsScreen } from '@/components/admin/hospitals-screen';
 import StaffLayout from './app/layout';
 import StaffDashboardPage from './app/page';
 import BookLayout from './book/[code]/layout';
@@ -87,12 +86,11 @@ describe('web shell smoke', () => {
 
   it('renders the HQ page and layout with sidebar navigation', async () => {
     const layout = await AdminLayout({
-      children: <HospitalsScreen loadOptions={{ delayMs: 0 }} />,
+      children: <p>Content</p>,
     });
     render(layout);
     expect(screen.getAllByText('Hospigo').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Hospitals').length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('Demo Hospital One')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
     expect(screen.getByText('Powered by Indigo')).toBeTruthy();
@@ -171,7 +169,7 @@ describe('web shell smoke', () => {
 
   it('opens and closes the mobile navigation menu', async () => {
     const layout = await AdminLayout({
-      children: <HospitalsScreen loadOptions={{ delayMs: 0 }} />,
+      children: <p>Content</p>,
     });
     render(layout);
 

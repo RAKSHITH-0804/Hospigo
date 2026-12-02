@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PanelLeft } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { BackButton } from '@/components/shell/back-button';
+import { NavHistoryProvider } from '@/lib/nav/nav-history';
 import { BranchChip } from '@/components/shell/branch-chip';
 import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
@@ -12,8 +14,11 @@ import { NavIcon } from '@/components/shell/nav-icon';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
+import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
+import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
+import { WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
@@ -136,6 +141,7 @@ export function AppShell({
   userEmail,
   roleCodes,
   hospitalName,
+  workspaceHint,
   profileHref,
   canApprove = false,
   extra,
@@ -154,6 +160,8 @@ export function AppShell({
   userEmail?: string;
   roleCodes?: string[];
   hospitalName?: string | null;
+  /** The small line under the workspace name in the sidebar (the branch, or the HQ description). */
+  workspaceHint?: string | null;
   /** Link to the doctor's own profile page (only given to people who have a doctor profile). */
   profileHref?: string | null;
   /** The person may approve refunds and cancellations: the bell and the badges are shown. */
@@ -190,18 +198,21 @@ export function AppShell({
     }
   }, []);
 
+  // The drawer is for small screens only: when the screen grows wide, close it (it would otherwise
+  // stay open and inert behind the fixed sidebar).
   useEffect(() => {
-    if (!menuOpen) {
+    if (typeof window.matchMedia !== 'function') {
       return;
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+    const query = window.matchMedia(WIDE_SCREEN_QUERY);
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
         setMenuOpen(false);
       }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -223,6 +234,18 @@ export function AppShell({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  const flatItems = flattenGroups(resolvedGroups);
+  const currentItem = matchNavItem(flatItems, pathname);
+  const homeHref = flatItems[0]?.href;
+  const crumbs: Crumb[] = [];
+  if (hospitalText) {
+    const atHome = !currentItem || currentItem.href === homeHref;
+    crumbs.push({ label: hospitalText, href: atHome ? undefined : homeHref });
+  }
+  if (currentItem && currentItem.href !== homeHref) {
+    crumbs.push({ label: currentItem.label });
+  }
 
   function closeMenu() {
     setMenuOpen(false);
@@ -297,11 +320,14 @@ export function AppShell({
             ) : (
               <Tooltip
                 className="shell-brand-hospital-tip"
-                content={hospitalText || String(title)}
+                content={[hospitalText || String(title), workspaceHint].filter(Boolean).join(' · ')}
                 side="bottom"
               >
-                <span className="shell-brand-hospital truncate" tabIndex={0}>
-                  {title}
+                <span className="shell-workspace" tabIndex={0}>
+                  <span className="shell-brand-hospital truncate">{title}</span>
+                  {workspaceHint ? (
+                    <span className="shell-workspace-hint truncate">{workspaceHint}</span>
+                  ) : null}
                 </span>
               </Tooltip>
             )
@@ -324,82 +350,85 @@ export function AppShell({
 
   return (
     <AuthGuard>
-      <div className="shell-root">
-        {activeBranchId ? <BranchSync activeBranchId={activeBranchId} /> : null}
-        <a href={`#${staffCopy.mainLandmarkId}`} className="shell-skip-link">
-          {staffCopy.skipToMain}
-        </a>
-        <aside
-          className={cn('shell-sidebar', collapseReady && collapsed && 'is-collapsed')}
-          data-testid="shell-sidebar"
-        >
-          {renderSidebar(undefined, { allowCollapse: true })}
-        </aside>
+      <NavHistoryProvider>
+        <div className="shell-root">
+          {activeBranchId ? <BranchSync activeBranchId={activeBranchId} /> : null}
+          <a href={`#${staffCopy.mainLandmarkId}`} className="shell-skip-link">
+            {staffCopy.skipToMain}
+          </a>
+          <aside
+            className={cn('shell-sidebar', collapseReady && collapsed && 'is-collapsed')}
+            data-testid="shell-sidebar"
+          >
+            {renderSidebar(undefined, { allowCollapse: true })}
+          </aside>
 
-        {menuOpen ? (
-          <div className="shell-drawer-root">
-            <button
-              type="button"
-              aria-label={staffCopy.nav.closeMenu}
-              className="shell-drawer-backdrop"
-              onClick={closeMenu}
-            />
-            <aside id={panelId} className="shell-drawer-panel">
-              {renderSidebar(closeMenu, { allowCollapse: false })}
-            </aside>
-          </div>
-        ) : null}
+          {menuOpen ? (
+            <Drawer label={brand} closeLabel={staffCopy.nav.closeMenu} onClose={closeMenu}>
+              <div id={panelId} className="shell-drawer-panel">
+                {renderSidebar(closeMenu, { allowCollapse: false })}
+              </div>
+            </Drawer>
+          ) : null}
 
-        <div className="shell-main-column">
-          <header className="shell-topbar">
-            <div className="shell-topbar-left">
-              <button
-                type="button"
-                aria-label={staffCopy.nav.openMenu}
-                aria-expanded={menuOpen}
-                aria-controls={panelId}
-                className="shell-menu-button"
-                onClick={() => setMenuOpen(true)}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="shell-menu-icon"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
+          <div className="shell-main-column">
+            <header className="shell-topbar">
+              <div className="shell-topbar-left">
+                <button
+                  type="button"
+                  aria-label={staffCopy.nav.openMenu}
+                  aria-expanded={menuOpen}
+                  aria-controls={panelId}
+                  className="shell-menu-button"
+                  onClick={() => setMenuOpen(true)}
                 >
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              </button>
-              {branchName ? (
-                canSwitchBranch && activeBranchId ? (
-                  <BranchSwitcher activeBranchName={branchName} />
-                ) : (
-                  <BranchChip name={branchName} />
-                )
-              ) : null}
-            </div>
-            <div className="shell-topbar-right">
-              {extra}
-              <ApprovalsBell enabled={canApprove} />
-              {userDisplayName && userEmail ? (
-                <UserMenu
-                  displayName={userDisplayName}
-                  email={userEmail}
-                  roleCodes={roleCodes ?? []}
-                  branchName={branchName}
-                  hospitalName={hospitalName}
-                  profileHref={profileHref}
-                />
-              ) : null}
-            </div>
-          </header>
-          <main id={staffCopy.mainLandmarkId} className="shell-main">
-            {children}
-          </main>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="shell-menu-icon"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                  </svg>
+                </button>
+                <BackButton />
+                {crumbs.length > 0 ? (
+                  <div className="shell-topbar-crumbs">
+                    <Breadcrumb items={crumbs} />
+                  </div>
+                ) : null}
+              </div>
+              <div className="shell-topbar-right">
+                {extra}
+                {branchName ? (
+                  canSwitchBranch && activeBranchId ? (
+                    <BranchSwitcher activeBranchName={branchName} />
+                  ) : (
+                    <BranchChip name={branchName} />
+                  )
+                ) : null}
+
+                <ApprovalsBell enabled={canApprove} />
+                {userDisplayName && userEmail ? (
+                  <UserMenu
+                    displayName={userDisplayName}
+                    email={userEmail}
+                    roleCodes={roleCodes ?? []}
+                    branchName={branchName}
+                    hospitalName={hospitalName}
+                    profileHref={profileHref}
+                  />
+                ) : null}
+              </div>
+            </header>
+            <main id={staffCopy.mainLandmarkId} className="shell-main">
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
+      </NavHistoryProvider>
     </AuthGuard>
   );
 }

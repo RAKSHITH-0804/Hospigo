@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { RefundRequestsList, type RefundFilter } from '@/components/opd/refund-requests-list';
 import { opdWebConfig } from '@/config/opd';
@@ -54,9 +55,7 @@ export default async function RefundRequestsPage({
     return (
       <div className="section-stack content-container-inner">
         <p className="type-label-strong">{copy.loadErrorTitle}</p>
-        <p role="alert" className="type-label text-destructive">
-          {errorMessageFor(serverErrorCode(list))}
-        </p>
+        <Alert tone="danger">{errorMessageFor(serverErrorCode(list))}</Alert>
       </div>
     );
   }

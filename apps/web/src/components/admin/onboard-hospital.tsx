@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { OnboardDone } from '@/components/admin/onboard-done';
 import { InputField } from '@/components/ui/field';
+import { Stepper } from '@/components/ui/stepper';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { onboardHospital } from '@/lib/indigo/client';
@@ -63,30 +65,21 @@ export function OnboardHospital({
     setDone(result.data);
   }
 
+  function reset() {
+    setCode('');
+    setName('');
+    setBranches([{ code: 'MAIN', name: 'Main Branch', accessCode: '' }]);
+    setMainIndex(0);
+    setModules(['OPD']);
+    setAdminName('');
+    setAdminEmail('');
+    setStep(1);
+    setError(null);
+    setDone(null);
+  }
+
   if (done) {
-    return (
-      <div className="section-stack content-container-inner">
-        <h1 className="type-heading font-medium">{copy.doneTitle}</h1>
-        <p className="type-label">
-          {done.hospital.name} ({done.hospital.code})
-        </p>
-        <ul className="type-label">
-          {done.branches.map((branch) => (
-            <li key={branch.code}>
-              {fill(copy.branchLine, {
-                name: branch.name,
-                code: branch.code,
-                accessCode: branch.accessCode,
-              })}
-            </li>
-          ))}
-        </ul>
-        <p role="status" className="type-label font-medium">
-          {fill(copy.doneTemp, { password: done.superAdmin.temporaryPassword })}
-        </p>
-        <p className="type-label">{fill(copy.doneNext, { command: done.nextStep })}</p>
-      </div>
-    );
+    return <OnboardDone result={done} moduleCount={modules.length} onAnother={reset} />;
   }
 
   return (
@@ -97,6 +90,7 @@ export function OnboardHospital({
     >
       <h1 className="type-heading font-medium">{copy.onboardTitle}</h1>
       <p className="type-label text-muted-foreground">{copy.onboardHint}</p>
+      <Stepper steps={[hqCopy.step1, hqCopy.step2, hqCopy.step3]} current={step - 1} />
       <p className="type-label font-medium">
         {fill(hqCopy.stepOf, { n: step })} · {[hqCopy.step1, hqCopy.step2, hqCopy.step3][step - 1]}
       </p>

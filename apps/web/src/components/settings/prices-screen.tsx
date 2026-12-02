@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
@@ -131,9 +132,9 @@ export function PricesScreen({
   if (!data) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }
@@ -429,9 +430,7 @@ export function PricesScreen({
               {copy.loading}…
             </p>
           ) : history === 'error' ? (
-            <p role="alert" className="type-label text-destructive">
-              {copy.historyLoadError}
-            </p>
+            <Alert tone="danger">{copy.historyLoadError}</Alert>
           ) : history.length === 0 ? (
             <p className="type-label text-muted-foreground">
               {historyRow.followsBase ? copy.historyFollowsBase : copy.historyEmpty}

@@ -1,39 +1,41 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
-import {
-  BranchModuleSwitches,
-  ModuleSwitches,
-  StarterButton,
-} from '@/components/admin/indigo-hospitals';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { BranchesPanel } from '@/components/admin/branches-panel';
+import { StarterButton } from '@/components/admin/starter-button';
+import { ModulesMatrix } from '@/components/admin/modules-matrix';
+import { OneTimePassword } from '@/components/admin/one-time-password';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
 import {
   activateDesign,
-  createHospitalBranch,
   createSuperAdmin,
   resetSuperAdmin,
   setHospitalLogo,
-  updateHospitalBranch,
 } from '@/lib/indigo/client';
-import { indigoErrorMessage } from '@/lib/indigo/errors';
 import type { LibraryOverview } from '@/lib/indigo/library';
 import type {
   HqActivePrint,
   HqCounts,
   HqSuperAdmin,
-  IndigoBranch,
   IndigoHospitalRow,
   IndigoOverview,
 } from '@/lib/indigo/types';
 import { fill } from '@/lib/opd/clinical-format';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.admin.hq;
 const consoleCopy = staffCopy.admin.console;
-const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'superAdmin'] as const;
+const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'users'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   overview: copy.tabOverview,
@@ -41,291 +43,8 @@ const TAB_LABEL: Record<Tab, string> = {
   modules: copy.tabModules,
   print: copy.tabPrint,
   terms: copy.tabTerms,
-  superAdmin: copy.tabSuperAdmin,
+  users: copy.tabSuperAdmin,
 };
-
-function BranchesTab({
-  hospital,
-  catalog,
-  canEdit,
-  canStarter,
-}: {
-  hospital: IndigoHospitalRow;
-  catalog: IndigoOverview['moduleCatalog'];
-  canEdit: boolean;
-  canStarter: boolean;
-}) {
-  const [rows, setRows] = useState<IndigoBranch[]>(hospital.branches);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editAccess, setEditAccess] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({
-    code: '',
-    name: '',
-    accessCode: '',
-    moduleCodes: [...hospital.modules],
-  });
-
-  const held = catalog.filter((m) => hospital.modules.includes(m.code));
-
-  async function saveEdit(branchId: string) {
-    setBusy(true);
-    setMessage(null);
-    const result = await updateHospitalBranch(hospital.id, branchId, {
-      name: editName.trim(),
-      accessCode: editAccess.trim(),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setMessage({ ok: false, text: indigoErrorMessage(result) });
-      return;
-    }
-    setRows((current) =>
-      current.map((b) =>
-        b.id === branchId
-          ? { ...b, name: result.data.name, accessCode: result.data.accessCode }
-          : b,
-      ),
-    );
-    setEditingId(null);
-    setMessage({ ok: true, text: consoleCopy.branchUpdated });
-  }
-
-  async function setActive(branch: IndigoBranch, isActive: boolean) {
-    setBusy(true);
-    setMessage(null);
-    const result = await updateHospitalBranch(hospital.id, branch.id, { isActive });
-    setBusy(false);
-    if (!result.ok) {
-      setMessage({ ok: false, text: indigoErrorMessage(result) });
-      return;
-    }
-    setRows((current) =>
-      current.map((b) => (b.id === branch.id ? { ...b, isActive: result.data.isActive } : b)),
-    );
-    setMessage({ ok: true, text: consoleCopy.branchUpdated });
-  }
-
-  async function addBranch(event: FormEvent) {
-    event.preventDefault();
-    if (busy) {
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    const result = await createHospitalBranch(hospital.id, {
-      code: draft.code.trim(),
-      name: draft.name.trim(),
-      accessCode: draft.accessCode.trim(),
-      moduleCodes: draft.moduleCodes,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setMessage({ ok: false, text: indigoErrorMessage(result) });
-      return;
-    }
-    setRows((current) => [
-      ...current,
-      {
-        id: result.data.id,
-        code: result.data.code,
-        name: result.data.name,
-        isMain: result.data.isMain,
-        isActive: result.data.isActive,
-        accessCode: result.data.accessCode,
-        modules: result.data.modules,
-      },
-    ]);
-    setAdding(false);
-    setDraft({ code: '', name: '', accessCode: '', moduleCodes: [...hospital.modules] });
-    setMessage({ ok: true, text: consoleCopy.branchAdded });
-  }
-
-  return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <div className="overflow-x-auto">
-        <table className="w-full type-small">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableName}</th>
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableCode}</th>
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableAccess}</th>
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableMain}</th>
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableStatus}</th>
-              <th className="pr-[var(--space-2)]">{consoleCopy.branchTableModules}</th>
-              {canEdit ? <th>{consoleCopy.branchTableActions}</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((branch) => (
-              <tr key={branch.id} className="border-t border-border">
-                <td className="py-[var(--space-1)] pr-[var(--space-2)]">
-                  {editingId === branch.id ? (
-                    <InputField
-                      label={consoleCopy.branchName}
-                      value={editName}
-                      disabled={busy}
-                      onChange={(e) => setEditName(e.target.value)}
-                    />
-                  ) : (
-                    branch.name
-                  )}
-                </td>
-                <td className="pr-[var(--space-2)]">{branch.code}</td>
-                <td className="pr-[var(--space-2)]">
-                  {editingId === branch.id ? (
-                    <InputField
-                      label={consoleCopy.branchAccessCode}
-                      value={editAccess}
-                      disabled={busy}
-                      onChange={(e) => setEditAccess(e.target.value)}
-                    />
-                  ) : (
-                    (branch.accessCode ?? '—')
-                  )}
-                </td>
-                <td className="pr-[var(--space-2)]">
-                  {branch.isMain ? consoleCopy.branchYes : consoleCopy.branchNo}
-                </td>
-                <td className="pr-[var(--space-2)]">
-                  {branch.isActive ? consoleCopy.branchStatusOn : consoleCopy.branchStatusOff}
-                </td>
-                <td className="pr-[var(--space-2)]">{branch.modules.join(', ')}</td>
-                {canEdit ? (
-                  <td>
-                    <div className="flex flex-wrap gap-[var(--space-1)]">
-                      {editingId === branch.id ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void saveEdit(branch.id)}
-                          >
-                            {busy ? consoleCopy.branchSaving : consoleCopy.branchSave}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => setEditingId(null)}
-                          >
-                            {consoleCopy.branchCancel}
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => {
-                            setEditingId(branch.id);
-                            setEditName(branch.name);
-                            setEditAccess(branch.accessCode ?? '');
-                          }}
-                        >
-                          {consoleCopy.branchEdit}
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void setActive(branch, !branch.isActive)}
-                      >
-                        {branch.isActive ? consoleCopy.branchSwitchOff : consoleCopy.branchSwitchOn}
-                      </Button>
-                    </div>
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {canEdit ? (
-        adding ? (
-          <form
-            className="consult-card flex flex-col gap-[var(--space-2)]"
-            onSubmit={(e) => void addBranch(e)}
-          >
-            <p className="type-small text-muted-foreground">{consoleCopy.branchAddHint}</p>
-            <div className="grid gap-[var(--space-2)] md:grid-cols-3">
-              <InputField
-                label={consoleCopy.branchCode}
-                value={draft.code}
-                disabled={busy}
-                onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))}
-              />
-              <InputField
-                label={consoleCopy.branchName}
-                value={draft.name}
-                disabled={busy}
-                onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-              />
-              <InputField
-                label={consoleCopy.branchAccessCode}
-                value={draft.accessCode}
-                disabled={busy}
-                onChange={(e) => setDraft((d) => ({ ...d, accessCode: e.target.value }))}
-              />
-            </div>
-            <p className="type-small font-medium">{consoleCopy.branchModulesHint}</p>
-            <div className="flex flex-wrap gap-[var(--space-3)]">
-              {held.map((module) => (
-                <label
-                  key={module.code}
-                  className="flex items-center gap-[var(--space-1)] type-small"
-                >
-                  <input
-                    type="checkbox"
-                    checked={draft.moduleCodes.includes(module.code)}
-                    disabled={busy}
-                    onChange={(event) =>
-                      setDraft((d) => ({
-                        ...d,
-                        moduleCodes: event.target.checked
-                          ? [...d.moduleCodes, module.code]
-                          : d.moduleCodes.filter((c) => c !== module.code),
-                      }))
-                    }
-                  />
-                  {module.name}
-                </label>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-[var(--space-2)]">
-              <Button type="submit" disabled={busy}>
-                {busy ? consoleCopy.branchSaving : consoleCopy.branchAdd}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setAdding(false)}
-              >
-                {consoleCopy.branchCancel}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <Button type="button" variant="outline" onClick={() => setAdding(true)}>
-            {consoleCopy.branchAdd}
-          </Button>
-        )
-      ) : null}
-      {canStarter ? <StarterButton hospitalId={hospital.id} /> : null}
-      {message ? (
-        <p role={message.ok ? 'status' : 'alert'} className="type-small">
-          {message.text}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function Overview({ counts }: { counts: HqCounts | null }) {
   if (!counts) {
@@ -342,13 +61,10 @@ function Overview({ counts }: { counts: HqCounts | null }) {
     ],
   ];
   return (
-    <div className="flex flex-col gap-[var(--space-2)]">
-      <div className="stat-grid">
+    <div className="flex flex-col gap-[var(--sp-3)]">
+      <div className="kit-card-grid">
         {cells.map(([label, value]) => (
-          <div key={label} className="consult-card">
-            <p className="type-small text-muted-foreground">{label}</p>
-            <p className="type-label font-medium">{value}</p>
-          </div>
+          <StatCard key={label} label={label} value={value} />
         ))}
       </div>
       <p className="type-small text-muted-foreground">{copy.countsHint}</p>
@@ -518,42 +234,33 @@ function SuperAdminTab({
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
 
   async function reset(user: HqSuperAdmin) {
     setBusy(true);
     setMessage(null);
+    setSecret(null);
     const result = await resetSuperAdmin(hospital.id, user.id);
     setBusy(false);
-    setMessage(
-      result.ok
-        ? {
-            ok: true,
-            text: fill(copy.superAdminTemp, {
-              email: user.email,
-              password: result.data.temporaryPassword,
-            }),
-          }
-        : { ok: false, text: copy.superAdminFailed },
-    );
+    if (result.ok) {
+      setSecret({ email: user.email, password: result.data.temporaryPassword });
+    } else {
+      setMessage({ ok: false, text: copy.superAdminFailed });
+    }
   }
 
   async function create(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setMessage(null);
+    setSecret(null);
     const result = await createSuperAdmin(hospital.id, { name: name.trim(), email: email.trim() });
     setBusy(false);
-    setMessage(
-      result.ok
-        ? {
-            ok: true,
-            text: fill(copy.superAdminTemp, {
-              email: result.data.email,
-              password: result.data.temporaryPassword,
-            }),
-          }
-        : { ok: false, text: copy.superAdminFailed },
-    );
+    if (result.ok) {
+      setSecret({ email: result.data.email, password: result.data.temporaryPassword });
+    } else {
+      setMessage({ ok: false, text: copy.superAdminFailed });
+    }
   }
 
   return (
@@ -590,49 +297,75 @@ function SuperAdminTab({
           ) : null}
         </>
       ) : (
-        <ul className="flex flex-col gap-[var(--space-2)]">
-          {list.map((user) => (
-            <li
-              key={user.id}
-              className="consult-card flex flex-wrap items-center gap-[var(--space-3)]"
-            >
-              <div className="flex-1">
-                <p className="type-label font-medium">
-                  {user.displayName} · {user.email}
-                </p>
-                <p className="type-small text-muted-foreground">
-                  {user.lastLoginAt
-                    ? fill(copy.lastSignIn, { when: formatDateTime(user.lastLoginAt) })
-                    : copy.neverSignedIn}
-                </p>
-              </div>
-              {canReset ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void reset(user)}
-                >
-                  {copy.superAdminReset}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <DataTable<HqSuperAdmin>
+          caption={staffCopy.hqUi.users.caption}
+          rows={list}
+          columns={[
+            {
+              id: 'name',
+              header: staffCopy.hqUi.users.colName,
+              cell: (user) => <span className="font-semibold">{user.displayName}</span>,
+            },
+            { id: 'login', header: staffCopy.hqUi.users.colLogin, cell: (user) => user.email },
+            {
+              id: 'role',
+              header: staffCopy.hqUi.users.colRole,
+              cell: () => <Badge variant="info">{staffCopy.hqUi.users.roleSuperAdmin}</Badge>,
+            },
+            {
+              id: 'status',
+              header: staffCopy.hqUi.users.colStatus,
+              cell: (user) => (
+                <Badge variant={user.isActive ? 'success' : 'neutral'}>
+                  {user.isActive ? staffCopy.hqUi.users.active : staffCopy.hqUi.users.inactive}
+                </Badge>
+              ),
+            },
+            {
+              id: 'last',
+              header: staffCopy.hqUi.users.colLastSignIn,
+              cell: (user) =>
+                user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,
+              hideOnPhone: true,
+            },
+            {
+              id: 'action',
+              header: '',
+              cell: (user) =>
+                canReset ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void reset(user)}
+                  >
+                    {copy.superAdminReset}
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
       )}
-      {message ? (
-        <p role={message.ok ? 'status' : 'alert'} className="type-label font-medium">
-          {message.text}
-        </p>
-      ) : null}
+      {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
+      {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
     </div>
   );
+}
+
+/** The tab named in the address (?tab=modules), or the first tab. */
+function tabFromSearch(search: string): Tab {
+  const raw = new URLSearchParams(search).get('tab');
+  // the old address ?tab=superAdmin opens the Users tab
+  const value = raw === 'superAdmin' ? 'users' : raw;
+  return (TABS as readonly string[]).includes(value ?? '') ? (value as Tab) : 'overview';
 }
 
 /**
  * One page per hospital for HQ (Phase 2.2): counts, branches, modules, print design and logo,
  * terminology and the Super Admin. HQ never enters the hospital; every button talks to an HQ route
- * and the API checks the tick-box permission and the hospital assignment again.
+ * and the API checks the tick-box permission and the hospital assignment again. The open tab is in the
+ * address (?tab=...), so the Back button and a shared link open the same tab.
  */
 export function HqHospital({
   hospital,
@@ -641,6 +374,7 @@ export function HqHospital({
   library,
   active,
   superAdmins,
+  initialTab = 'overview',
 }: {
   hospital: IndigoHospitalRow;
   overview: IndigoOverview;
@@ -648,83 +382,112 @@ export function HqHospital({
   library: LibraryOverview | null;
   active: HqActivePrint | null;
   superAdmins: HqSuperAdmin[] | null;
+  initialTab?: string;
 }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [live, setLive] = useState(hospital);
+  const [tab, setTab] = useState<Tab>(tabFromSearch(`?tab=${initialTab}`));
+  const [dirty, setDirty] = useState(false);
+  const { guard, dialog } = useUnsavedGuard(dirty);
   const can = (permission: string) => (overview.permissions ?? []).includes(permission);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'superAdmin') {
+      window.history.replaceState(null, '', '?tab=users');
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setTab(tabFromSearch(window.location.search));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  function openTab(next: Tab) {
+    if (next === tab) {
+      return;
+    }
+    guard(() => {
+      setDirty(false);
+      setTab(next);
+      window.history.pushState(null, '', `?tab=${next}`);
+    });
+  }
+
+  const panel = (value: Tab, children: ReactNode) => (
+    <TabPanel idBase="hq" when={value} value={tab}>
+      {children}
+    </TabPanel>
+  );
+
   return (
     <div className="section-stack content-container-inner">
-      <div className="cluster-between">
-        <div>
-          <Link href="/admin" className="type-small underline">
-            {copy.back}
-          </Link>
-          <h1 className="type-heading font-medium">{hospital.name}</h1>
-          <p className="type-small text-muted-foreground">
-            {hospital.code} · {fill(consoleCopy.status, { status: hospital.status })}
-          </p>
-        </div>
-      </div>
-      <div role="tablist" className="flex flex-wrap gap-[var(--space-2)]">
-        {TABS.map((t) => (
-          <Button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            variant={tab === t ? 'default' : 'outline'}
-            onClick={() => setTab(t)}
-          >
-            {TAB_LABEL[t]}
-          </Button>
-        ))}
-      </div>
-      {tab === 'overview' ? <Overview counts={counts} /> : null}
-      {tab === 'branches' ? (
-        <BranchesTab
-          hospital={hospital}
+      <PageHeader
+        title={live.name}
+        description={`${live.code} · ${fill(consoleCopy.status, { status: live.status })}`}
+        breadcrumbs={[
+          { label: staffCopy.hqUi.home.hospitalsHeading, href: '/admin' },
+          { label: live.name },
+        ]}
+      />
+      <Tabs
+        idBase="hq"
+        value={tab}
+        onChange={(value) => openTab(value as Tab)}
+        items={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
+      />
+      {panel('overview', <Overview counts={counts} />)}
+      {panel(
+        'branches',
+        <BranchesPanel
+          hospital={live}
           catalog={overview.moduleCatalog}
           canEdit={can('hq.branches')}
           canStarter={can('hq.onboard')}
-        />
-      ) : null}
-      {tab === 'modules' ? (
-        can('hq.modules') ? (
-          <div className="flex flex-col gap-[var(--space-3)]">
-            <ModuleSwitches hospital={hospital} catalog={overview.moduleCatalog} />
-            {hospital.branches.map((branch) => (
-              <BranchModuleSwitches
-                key={branch.id}
-                hospital={hospital}
-                branch={branch}
-                catalog={overview.moduleCatalog}
-              />
-            ))}
-            {can('hq.onboard') ? <StarterButton hospitalId={hospital.id} /> : null}
-          </div>
-        ) : (
-          <p className="type-small">{hospital.modules.join(', ')}</p>
-        )
-      ) : null}
-      {tab === 'print' ? (
-        <PrintTab
-          hospital={hospital}
-          library={library}
-          active={active}
-          canPrint={can('hq.print')}
-        />
-      ) : null}
-      {tab === 'terms' ? (
+          onBranchesChange={(rows) => setLive((h) => ({ ...h, branches: rows }))}
+          onOpenModules={() => openTab('modules')}
+        />,
+      )}
+      {panel(
+        'modules',
+        <div className="flex flex-col gap-[var(--sp-3)]">
+          <ModulesMatrix
+            hospital={live}
+            catalog={overview.moduleCatalog}
+            canEdit={can('hq.modules')}
+            onDirtyChange={setDirty}
+            onSaved={(state) =>
+              setLive((h) => ({
+                ...h,
+                modules: state.held,
+                branches: h.branches.map((b) => ({
+                  ...b,
+                  modules: state.cells[b.id] ?? b.modules,
+                })),
+              }))
+            }
+          />
+          {can('hq.modules') && can('hq.onboard') ? <StarterButton hospitalId={live.id} /> : null}
+        </div>,
+      )}
+      {panel(
+        'print',
+        <PrintTab hospital={live} library={library} active={active} canPrint={can('hq.print')} />,
+      )}
+      {panel(
+        'terms',
         <Link href="/admin/terminology" className="type-label underline">
           {copy.tabTerms}
-        </Link>
-      ) : null}
-      {tab === 'superAdmin' ? (
+        </Link>,
+      )}
+      {panel(
+        'users',
         <SuperAdminTab
-          hospital={hospital}
+          hospital={live}
           admins={superAdmins}
           canReset={can('hq.superadmin.reset')}
-        />
-      ) : null}
+        />,
+      )}
+      {dialog}
     </div>
   );
 }

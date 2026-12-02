@@ -161,7 +161,14 @@ describe('HqHospital', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: copy.tabSuperAdmin }));
     fireEvent.click(screen.getByRole('button', { name: copy.superAdminReset }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Temp-Pass-9'));
+    // (UI refactor run 2) masked until Show, never stored
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: staffCopy.kit.show })).toBeTruthy(),
+    );
+    expect(document.body.textContent).not.toContain('Temp-Pass-9');
+    fireEvent.click(screen.getByRole('button', { name: staffCopy.kit.show }));
+    expect(document.body.textContent).toContain('Temp-Pass-9');
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
     expect(resetMock).toHaveBeenCalledWith('h1', 'u1');
     unmount();
     render(

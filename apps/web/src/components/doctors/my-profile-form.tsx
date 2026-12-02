@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ImagePicker } from '@/components/images/image-picker';
 import { SettingBlock } from '@/components/settings/setting-block';
@@ -66,9 +67,9 @@ export function MyProfileForm({
   if (!profile) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }
@@ -175,11 +176,7 @@ export function MyProfileForm({
                 {saved ? copy.saved : ''}
               </span>
             </div>
-            {error ? (
-              <p role="alert" className="type-label text-destructive">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Alert tone="danger">{error}</Alert> : null}
           </form>
         </SettingBlock>
 

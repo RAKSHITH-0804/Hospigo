@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AuthField } from '@/components/auth/auth-field';
+import { AuthLayout } from '@/components/auth/auth-layout';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { PasswordInput } from '@/components/ui/password-input';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -17,6 +19,14 @@ export default function LoginPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  // Focus moves to the first error or notice, so it is read at once.
+  useEffect(() => {
+    if (error || notice) {
+      messageRef.current?.focus();
+    }
+  }, [error, notice]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -90,81 +100,59 @@ export default function LoginPage() {
   const forgotHref = sessionConfig.forgotPasswordPath;
 
   return (
-    <div className="login-page">
-      <section className="login-brand-panel">
-        <p className="type-label font-medium tracking-wide">Hospigo</p>
-        <div className="login-brand-copy">
-          <h1 className="type-title max-w-[var(--size-form-card-max)] font-medium leading-tight">
-            {copy.brandTagline}
-          </h1>
-          <p className="type-label mt-[var(--space-3)] text-login-brand-foreground/80">
-            {copy.product}
-          </p>
-        </div>
-        <div aria-hidden="true" />
-      </section>
+    <AuthLayout headline={copy.brandTagline}>
+      <div className="cluster-between mb-[var(--space-3)]">
+        <h2 className="type-heading font-medium">{copy.signIn}</h2>
+      </div>
 
-      <section className="login-form-panel">
-        <div className="login-form-card">
-          <div className="cluster-between mb-[var(--space-3)]">
-            <h2 className="type-heading font-medium">{copy.signIn}</h2>
+      {notice ? (
+        <div ref={messageRef} tabIndex={-1} className="mb-[var(--space-3)]">
+          <Alert tone="success">{notice}</Alert>
+        </div>
+      ) : null}
+
+      <form className="login-form" onSubmit={onSubmit} noValidate>
+        <AuthField
+          label={copy.accessCode}
+          name="accessCode"
+          autoComplete="organization"
+          disabled={pending}
+        />
+        <AuthField
+          label={copy.email}
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          disabled={pending}
+          aria-invalid={error === 'invalid' ? true : undefined}
+          aria-describedby={errorText ? 'login-error' : undefined}
+        />
+        <AuthField
+          label={copy.password}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          disabled={pending}
+          aria-invalid={error === 'invalid' ? true : undefined}
+          aria-describedby={errorText ? 'login-error' : undefined}
+        />
+        {errorText ? (
+          <div id="login-error" ref={messageRef} tabIndex={-1}>
+            <Alert tone="danger">{errorText}</Alert>
           </div>
+        ) : null}
+        <Button type="submit" className="touch-target" disabled={pending}>
+          {pending ? copy.signingIn : copy.signIn}
+        </Button>
+      </form>
 
-          {notice ? (
-            <p role="status" className="type-label mb-[var(--space-3)] text-muted-foreground">
-              {notice}
-            </p>
-          ) : null}
-
-          <form className="login-form" onSubmit={onSubmit} noValidate>
-            <label className="field-label">
-              {copy.accessCode}
-              <input
-                name="accessCode"
-                autoComplete="organization"
-                className="field-input"
-                disabled={pending}
-              />
-            </label>
-            <label className="field-label">
-              {copy.email}
-              <input
-                name="email"
-                type="email"
-                autoComplete="username"
-                className="field-input"
-                required
-                disabled={pending}
-              />
-            </label>
-            <label className="field-label">
-              {copy.password}
-              <PasswordInput
-                name="password"
-
-                autoComplete="current-password"
-                className="field-input"
-                required
-                disabled={pending}
-              />
-            </label>
-            {errorText ? (
-              <p role="alert" className="type-label text-destructive">
-                {errorText}
-              </p>
-            ) : null}
-            <Button type="submit" className="touch-target" disabled={pending}>
-              {pending ? copy.signingIn : copy.signIn}
-            </Button>
-          </form>
-
-          <p className="type-label mt-[var(--space-3)]">
-            <Link href={forgotHref} className="text-primary underline-offset-4 hover:underline">
-              {copy.forgotLink}
-            </Link>
-          </p>
-        </div>
-      </section>
-    </div>
+      <p className="type-label mt-[var(--space-3)]">
+        <Link href={forgotHref} className="text-primary underline-offset-4 hover:underline">
+          {copy.forgotLink}
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

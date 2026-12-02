@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import {
@@ -26,11 +28,7 @@ function Message({ notice }: { notice: Notice }) {
   if (!notice) {
     return null;
   }
-  return (
-    <p role={notice.ok ? 'status' : 'alert'} className="type-small">
-      {notice.text}
-    </p>
-  );
+  return <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert>;
 }
 
 /** Assign the library to one hospital: which templates and logos it may choose from. */
@@ -238,7 +236,7 @@ export function IndigoLibrary({
   return (
     <div className="section-stack content-container-inner">
       <div className="cluster-between">
-        <h1 className="type-heading font-medium">{copy.consoleTitle}</h1>
+        <PageHeader title={copy.consoleTitle} />
         <Button type="button" disabled={busy} onClick={() => void samples()}>
           {busy ? copy.addingSamples : copy.addSamples}
         </Button>

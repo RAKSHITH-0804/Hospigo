@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { IndigoEmployees } from '@/components/admin/indigo-employees';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import type { IndigoEmployee, IndigoOverview } from '@/lib/indigo/types';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -13,11 +14,7 @@ export default async function EmployeesPage() {
     fetchStaffOnServer<{ items: IndigoEmployee[] }>('/indigo/employees'),
   ]);
   if (overview.status !== 'ok') {
-    return (
-      <p role="alert" className="type-label text-destructive">
-        {errorMessageFor(serverErrorCode(overview))}
-      </p>
-    );
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(overview))}</Alert>;
   }
   if (!overview.data.canManage || employees.status !== 'ok') {
     return <p className="type-label">{staffCopy.admin.console.ownerOnly}</p>;

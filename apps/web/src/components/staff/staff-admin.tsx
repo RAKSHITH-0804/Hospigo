@@ -1,10 +1,12 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { StaffForm } from '@/components/staff/staff-form';
 import { Modal } from '@/components/ui/modal';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Pagination } from '@/components/ui/pagination';
@@ -93,9 +95,9 @@ export function StaffAdmin({
   if (!data || !options) {
     return (
       <SettingBlock title={copy.title} description={copy.description}>
-        <p role="alert" className="type-label text-destructive">
+        <Alert tone="danger">
           {initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError}
-        </p>
+        </Alert>
       </SettingBlock>
     );
   }
@@ -311,7 +313,7 @@ export function StaffAdmin({
                       >
                         {copy.actions.switchOn}
                       </Button>
-                    ) : !member.isYou && !asking ? (
+                    ) : !member.isYou ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -327,33 +329,15 @@ export function StaffAdmin({
                   <p className="type-small text-muted-foreground">{copy.notEditable}</p>
                 ) : null}
                 {asking ? (
-                  <div
-                    className="settings-panel"
-                    role="alertdialog"
-                    aria-label={copy.actions.confirmOff.replace('{name}', member.name)}
-                  >
-                    <p className="type-label">
-                      {copy.actions.confirmOff.replace('{name}', member.name)}
-                    </p>
-                    <div className="settings-actions">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={workingId === member.id}
-                        onClick={() => void run(member, 'deactivate')}
-                      >
-                        {copy.actions.confirmYes}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setConfirmOff(null)}
-                      >
-                        {copy.actions.confirmNo}
-                      </Button>
-                    </div>
-                  </div>
+                  <ConfirmDialog
+                    title={copy.actions.confirmOff.replace('{name}', member.name)}
+                    destructive
+                    confirmLabel={copy.actions.confirmYes}
+                    cancelLabel={copy.actions.confirmNo}
+                    busy={workingId === member.id}
+                    onConfirm={() => void run(member, 'deactivate')}
+                    onCancel={() => setConfirmOff(null)}
+                  />
                 ) : null}
               </li>
             );

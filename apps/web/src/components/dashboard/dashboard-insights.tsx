@@ -1,18 +1,9 @@
 'use client';
 
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  HeartPulse,
-  IndianRupee,
-  ShieldAlert,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlertTriangle, HeartPulse, ShieldAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
+import { StatCard } from '@/components/ui/stat-card';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { BarChart, Donut, LineChart, sliceClass } from '@/components/dashboard/charts';
@@ -25,35 +16,14 @@ const copy = staffCopy.dashboard.insights;
 function Kpi({
   label,
   value,
-  icon: Icon,
-  tone,
   href,
 }: {
   label: string;
   value: string | number;
-  icon: LucideIcon;
-  tone: string;
   /** Where the block leads; none when the person may not open that screen. */
   href?: string;
 }) {
-  const body = (
-    <>
-      <span className="icon-tile icon-tile-solid">
-        <Icon aria-hidden="true" />
-      </span>
-      <div className="kpi-text">
-        <p className="kpi-label">{label}</p>
-        <p className="kpi-value">{value}</p>
-      </div>
-    </>
-  );
-  return href ? (
-    <Link href={href} className={`kpi-card kpi-link ${tone}`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={`kpi-card ${tone}`}>{body}</div>
-  );
+  return <StatCard label={label} value={value} href={href} />;
 }
 
 const attentionCopy = staffCopy.dashboard.attention;
@@ -183,83 +153,37 @@ export function DashboardInsights({
   const hasVisits = data.trend.some((t) => t.visits > 0);
   return (
     <section className="dash-insights" aria-label={copy.title}>
-      <div className="kpi-grid">
+      <div className="kit-card-grid">
+        {s.queue ? <Kpi label={copy.visitsToday} value={data.today.visits} href={toQueue} /> : null}
+        {s.queue ? <Kpi label={copy.waiting} value={data.today.waiting} href={toQueue} /> : null}
         {s.queue ? (
-          <Kpi
-            label={copy.visitsToday}
-            value={data.today.visits}
-            icon={Users}
-            tone="tone-blue"
-            href={toQueue}
-          />
-        ) : null}
-        {s.queue ? (
-          <Kpi
-            label={copy.waiting}
-            value={data.today.waiting}
-            icon={Clock}
-            tone="tone-amber"
-            href={toQueue}
-          />
-        ) : null}
-        {s.queue ? (
-          <Kpi
-            label={copy.completed}
-            value={data.today.completed}
-            icon={CheckCircle2}
-            tone="tone-green"
-            href={toQueue}
-          />
+          <Kpi label={copy.completed} value={data.today.completed} href={toQueue} />
         ) : null}
         <Kpi
           label={copy.registrations}
           value={data.today.registrations}
-          icon={UserPlus}
-          tone="tone-violet"
           href={can('patients.registry.read') ? '/app/patients' : undefined}
         />
         {s.money && data.today.collectionPaise !== null ? (
           <Kpi
             label={copy.collection}
             value={formatPaise(data.today.collectionPaise)}
-            icon={IndianRupee}
-            tone="tone-teal"
             href={toReport}
           />
         ) : null}
         {s.vitals && data.vitals ? (
-          <Kpi
-            label={copy.vitalsWaiting}
-            value={data.vitals.waiting}
-            icon={HeartPulse}
-            tone="tone-rose"
-            href={toQueue}
-          />
+          <Kpi label={copy.vitalsWaiting} value={data.vitals.waiting} href={toQueue} />
         ) : null}
         {s.doctor && data.doctor ? (
           <>
-            <Kpi
-              label={copy.myWaiting}
-              value={data.doctor.myWaiting}
-              icon={Clock}
-              tone="tone-amber"
-              href={toQueue}
-            />
-            <Kpi
-              label={copy.mySeen}
-              value={data.doctor.mySeenToday}
-              icon={CheckCircle2}
-              tone="tone-green"
-              href={toQueue}
-            />
+            <Kpi label={copy.myWaiting} value={data.doctor.myWaiting} href={toQueue} />
+            <Kpi label={copy.mySeen} value={data.doctor.mySeenToday} href={toQueue} />
           </>
         ) : null}
         {s.approvals && data.pendingApprovals !== null ? (
           <Kpi
             label={copy.approvals}
             value={data.pendingApprovals}
-            icon={ShieldAlert}
-            tone="tone-orange"
             href={can('opd.refunds.approve') ? '/app/opd/refunds' : undefined}
           />
         ) : null}

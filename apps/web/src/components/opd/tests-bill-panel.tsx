@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState } from 'react';
 import { PaymentLines } from '@/components/opd/payment-lines';
 import { Button } from '@/components/ui/button';
@@ -202,11 +203,7 @@ export function TestsBillPanel({
             }}
           />
         ) : null}
-        {error ? (
-          <p role="alert" className="type-label text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="flex gap-[var(--space-2)]">
           <Button
             type="button"

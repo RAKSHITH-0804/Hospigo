@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AuthField } from '@/components/auth/auth-field';
+import { AuthLayout } from '@/components/auth/auth-layout';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -73,107 +76,85 @@ export default function ForgotPasswordPage() {
         : null;
 
   return (
-    <div className="login-page">
-      <section className="login-brand-panel">
-        <p className="type-label font-medium tracking-wide">Hospigo</p>
-        <div className="login-brand-copy">
-          <h1 className="type-title max-w-[var(--size-form-card-max)] font-medium leading-tight">
-            {copy.forgotHeadline}
-          </h1>
-          <p className="type-label mt-[var(--space-3)] text-login-brand-foreground/80">
-            {copy.product}
-          </p>
-        </div>
-        <div aria-hidden="true" />
-      </section>
+    <AuthLayout headline={copy.forgotHeadline}>
+      <div className="cluster-between mb-[var(--space-3)]">
+        <h2 className="type-heading font-medium">{copy.forgotTitle}</h2>
+      </div>
 
-      <section className="login-form-panel">
-        <div className="login-form-card">
-          <div className="cluster-between mb-[var(--space-3)]">
-            <h2 className="type-heading font-medium">{copy.forgotTitle}</h2>
+      <div role="tablist" aria-label={copy.accountType} className="login-tabs">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'hospital'}
+          className="login-tab"
+          disabled={pending}
+          onClick={() => {
+            setTab('hospital');
+            setError(null);
+            setAccepted(false);
+          }}
+        >
+          {copy.tabHospital}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'hq'}
+          className="login-tab"
+          disabled={pending}
+          onClick={() => {
+            setTab('hq');
+            setError(null);
+            setAccepted(false);
+          }}
+        >
+          {copy.tabHq}
+        </button>
+      </div>
+
+      {accepted ? (
+        <p role="status" className="type-label mt-[var(--space-3)] text-muted-foreground">
+          {sessionConfig.forgotPasswordConfirmation}
+        </p>
+      ) : null}
+
+      <form className="login-form" onSubmit={onSubmit} noValidate>
+        {tab === 'hospital' ? (
+          <AuthField
+            label={copy.accessCode}
+            name="accessCode"
+            autoComplete="organization"
+            required
+            disabled={pending}
+          />
+        ) : null}
+        <AuthField
+          label={copy.email}
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          disabled={pending}
+          aria-describedby={errorText ? 'forgot-error' : undefined}
+        />
+        {errorText ? (
+          <div id="forgot-error" tabIndex={-1}>
+            <Alert tone="danger">{errorText}</Alert>
           </div>
+        ) : null}
+        <Button type="submit" className="touch-target" disabled={pending}>
+          {pending ? copy.sending : copy.sendReset}
+        </Button>
+      </form>
 
-          <div role="tablist" aria-label={copy.accountType} className="login-tabs">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'hospital'}
-              className="login-tab"
-              disabled={pending}
-              onClick={() => {
-                setTab('hospital');
-                setError(null);
-                setAccepted(false);
-              }}
-            >
-              {copy.tabHospital}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'hq'}
-              className="login-tab"
-              disabled={pending}
-              onClick={() => {
-                setTab('hq');
-                setError(null);
-                setAccepted(false);
-              }}
-            >
-              {copy.tabHq}
-            </button>
-          </div>
-
-          {accepted ? (
-            <p role="status" className="type-label mt-[var(--space-3)] text-muted-foreground">
-              {sessionConfig.forgotPasswordConfirmation}
-            </p>
-          ) : null}
-
-          <form className="login-form" onSubmit={onSubmit} noValidate>
-            {tab === 'hospital' ? (
-              <label className="field-label">
-                {copy.accessCode}
-                <input
-                  name="accessCode"
-                  autoComplete="organization"
-                  className="field-input"
-                  required
-                  disabled={pending}
-                />
-              </label>
-            ) : null}
-            <label className="field-label">
-              {copy.email}
-              <input
-                name="email"
-                type="email"
-                autoComplete="username"
-                className="field-input"
-                required
-                disabled={pending}
-              />
-            </label>
-            {errorText ? (
-              <p role="alert" className="type-label text-destructive">
-                {errorText}
-              </p>
-            ) : null}
-            <Button type="submit" className="touch-target" disabled={pending}>
-              {pending ? copy.sending : copy.sendReset}
-            </Button>
-          </form>
-
-          <p className="type-label mt-[var(--space-4)]">
-            <Link
-              href={sessionConfig.loginPath}
-              className="text-primary underline-offset-4 hover:underline"
-            >
-              {copy.backToSignIn}
-            </Link>
-          </p>
-        </div>
-      </section>
-    </div>
+      <p className="type-label mt-[var(--space-4)]">
+        <Link
+          href={sessionConfig.loginPath}
+          className="text-primary underline-offset-4 hover:underline"
+        >
+          {copy.backToSignIn}
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

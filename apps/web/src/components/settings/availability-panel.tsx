@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -174,9 +175,7 @@ export function AvailabilityPanel({ doctorId }: { doctorId: string }) {
   if (status === 'error' || !data) {
     return (
       <div className="cluster">
-        <p role="alert" className="type-label text-destructive">
-          {loadError}
-        </p>
+        <Alert tone="danger">{loadError}</Alert>
         <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
           {copy.retry}
         </Button>

@@ -5,7 +5,17 @@ const AUTH_LINK_HEADERS = [
   { key: 'Cache-Control', value: 'no-store' },
 ];
 
+/**
+ * `page.dev.tsx` files (the UI kit gallery) are pages only outside production builds: in a production
+ * build the extension is not in the list, so the route does not exist and its code is never bundled.
+ */
+const PAGE_EXTENSIONS =
+  process.env.NODE_ENV === 'production'
+    ? ['tsx', 'ts', 'jsx', 'js']
+    : ['dev.tsx', 'tsx', 'ts', 'jsx', 'js'];
+
 const nextConfig: NextConfig = {
+  pageExtensions: PAGE_EXTENSIONS,
   // The browser-test stack (e2e/test-stack.cjs) builds into its own folder so it never touches the
   // .next folder of a dev server that is already running.
   distDir: process.env.NEXT_DIST_DIR || '.next',

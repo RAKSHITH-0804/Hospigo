@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
+import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { getTerms, saveTerms } from '@/lib/indigo/library';
@@ -59,7 +61,7 @@ export function IndigoTerminology({
 
   return (
     <div className="section-stack content-container-inner">
-      <h1 className="type-heading font-medium">{copy.consoleTitle}</h1>
+      <PageHeader title={copy.consoleTitle} />
       <p className="type-label text-muted-foreground">{copy.consoleHint}</p>
       <SelectField
         label={copy.chooseHospital}
@@ -91,11 +93,7 @@ export function IndigoTerminology({
         <Button type="button" disabled={busy || !hospitalId} onClick={() => void save()}>
           {busy ? copy.saving : copy.save}
         </Button>
-        {notice ? (
-          <p role={notice.ok ? 'status' : 'alert'} className="type-small">
-            {notice.text}
-          </p>
-        ) : null}
+        {notice ? <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert> : null}
       </div>
     </div>
   );

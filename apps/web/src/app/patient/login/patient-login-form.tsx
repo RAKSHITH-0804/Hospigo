@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { AuthLayout } from '@/components/auth/auth-layout';
 import { Button } from '@/components/ui/button';
 import { sessionConfig } from '@/config/session';
 import { maskPhoneForDisplay } from '@/lib/auth/phone-display';
@@ -149,128 +150,114 @@ export function PatientLoginForm() {
   }
 
   return (
-    <div className="login-page">
-      <section className="login-brand-panel">
-        <p className="type-label font-medium tracking-wide">Hospigo</p>
-        <div className="login-brand-copy">
-          <h1 className="type-title max-w-[var(--size-form-card-max)] font-medium leading-tight">
-            {sessionConfig.patientBrandTitle}
-          </h1>
-          <p className="type-label mt-[var(--space-3)] text-login-brand-foreground/80">
-            {sessionConfig.patientBrandSubtitle}
-          </p>
-        </div>
-        <div aria-hidden="true" />
-      </section>
+    <AuthLayout
+      headline={sessionConfig.patientBrandTitle}
+      subtitle={sessionConfig.patientBrandSubtitle}
+    >
+      <h2 className="type-heading mb-[var(--space-3)] font-medium">
+        {step === 'phone'
+          ? sessionConfig.patientStepPhoneHeading
+          : sessionConfig.patientStepCodeHeading}
+      </h2>
 
-      <section className="login-form-panel">
-        <div className="login-form-card">
-          <h2 className="type-heading mb-[var(--space-3)] font-medium">
-            {step === 'phone'
-              ? sessionConfig.patientStepPhoneHeading
-              : sessionConfig.patientStepCodeHeading}
-          </h2>
+      {signedOutNotice && step === 'phone' ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="type-label mb-[var(--space-3)] text-muted-foreground"
+        >
+          {signedOutNotice}
+        </p>
+      ) : null}
 
-          {signedOutNotice && step === 'phone' ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="type-label mb-[var(--space-3)] text-muted-foreground"
-            >
-              {signedOutNotice}
+      {step === 'phone' ? (
+        <form className="login-form" onSubmit={onPhoneSubmit} noValidate>
+          <label className="field-label" htmlFor="patient-phone">
+            {sessionConfig.patientPhoneLabel}
+            <input
+              id="patient-phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              className="field-input"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              required
+              disabled={pending}
+            />
+          </label>
+          {errorText ? (
+            <p role="alert" aria-live="assertive" className="type-label text-destructive">
+              {errorText}
             </p>
           ) : null}
-
-          {step === 'phone' ? (
-            <form className="login-form" onSubmit={onPhoneSubmit} noValidate>
-              <label className="field-label" htmlFor="patient-phone">
-                {sessionConfig.patientPhoneLabel}
-                <input
-                  id="patient-phone"
-                  name="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  className="field-input"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  required
-                  disabled={pending}
-                />
-              </label>
-              {errorText ? (
-                <p role="alert" aria-live="assertive" className="type-label text-destructive">
-                  {errorText}
-                </p>
-              ) : null}
-              <Button type="submit" className="touch-target" disabled={pending}>
-                {pending ? sessionConfig.patientSendingLabel : sessionConfig.patientSendCodeLabel}
-              </Button>
-            </form>
-          ) : (
-            <form className="login-form" onSubmit={onCodeSubmit} noValidate>
-              {notice ? (
-                <p role="status" aria-live="polite" className="type-label text-muted-foreground">
-                  {notice}
-                </p>
-              ) : null}
-              <label className="field-label" htmlFor="patient-otp">
-                {sessionConfig.patientCodeLabel}
-                <input
-                  id="patient-otp"
-                  ref={codeInputRef}
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  className="field-input"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  maxLength={sessionConfig.patientOtpCodeLength}
-                  required
-                  disabled={pending}
-                />
-              </label>
-              {errorText ? (
-                <p role="alert" aria-live="assertive" className="type-label text-destructive">
-                  {errorText}
-                </p>
-              ) : null}
-              <Button type="submit" className="touch-target" disabled={pending}>
-                {pending ? sessionConfig.patientVerifyingLabel : sessionConfig.patientVerifyLabel}
-              </Button>
-              <div className="stack-tight mt-[var(--space-3)]">
-                <p role="status" aria-live="polite" className="type-label text-muted-foreground">
-                  {resendAfterSec > 0 ? countdownLabel : null}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="touch-target"
-                  disabled={pending || resendAfterSec > 0}
-                  onClick={() => {
-                    void onResend();
-                  }}
-                >
-                  {sessionConfig.patientResendLabel}
-                </Button>
-                <button
-                  type="button"
-                  className="type-label text-primary underline-offset-4 hover:underline"
-                  disabled={pending}
-                  onClick={() => {
-                    setStep('phone');
-                    setCode('');
-                    setError(null);
-                    setNotice(null);
-                  }}
-                >
-                  {sessionConfig.patientChangeNumberLabel}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </section>
-    </div>
+          <Button type="submit" className="touch-target" disabled={pending}>
+            {pending ? sessionConfig.patientSendingLabel : sessionConfig.patientSendCodeLabel}
+          </Button>
+        </form>
+      ) : (
+        <form className="login-form" onSubmit={onCodeSubmit} noValidate>
+          {notice ? (
+            <p role="status" aria-live="polite" className="type-label text-muted-foreground">
+              {notice}
+            </p>
+          ) : null}
+          <label className="field-label" htmlFor="patient-otp">
+            {sessionConfig.patientCodeLabel}
+            <input
+              id="patient-otp"
+              ref={codeInputRef}
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              className="field-input"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              maxLength={sessionConfig.patientOtpCodeLength}
+              required
+              disabled={pending}
+            />
+          </label>
+          {errorText ? (
+            <p role="alert" aria-live="assertive" className="type-label text-destructive">
+              {errorText}
+            </p>
+          ) : null}
+          <Button type="submit" className="touch-target" disabled={pending}>
+            {pending ? sessionConfig.patientVerifyingLabel : sessionConfig.patientVerifyLabel}
+          </Button>
+          <div className="stack-tight mt-[var(--space-3)]">
+            <p role="status" aria-live="polite" className="type-label text-muted-foreground">
+              {resendAfterSec > 0 ? countdownLabel : null}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              disabled={pending || resendAfterSec > 0}
+              onClick={() => {
+                void onResend();
+              }}
+            >
+              {sessionConfig.patientResendLabel}
+            </Button>
+            <button
+              type="button"
+              className="type-label text-primary underline-offset-4 hover:underline"
+              disabled={pending}
+              onClick={() => {
+                setStep('phone');
+                setCode('');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              {sessionConfig.patientChangeNumberLabel}
+            </button>
+          </div>
+        </form>
+      )}
+    </AuthLayout>
   );
 }
