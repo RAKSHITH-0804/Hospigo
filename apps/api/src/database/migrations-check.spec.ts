@@ -1,6 +1,9 @@
 import {
   behindMessage,
+  changedMigrations,
   compareMigrations,
+  diskChecksum,
+  migrationChecksum,
   MIGRATE_COMMAND,
   migrationFolders,
 } from './migrations-check';
@@ -36,5 +39,23 @@ describe('migrations check', () => {
     const folders = migrationFolders();
     expect(folders.length).toBeGreaterThan(10);
     expect(folders).toContain('20261129095000_print_library_terminology');
+  });
+
+  it('a migration edited after it was applied counts as behind: same name, different file', () => {
+    const onDisk = migrationChecksum('CREATE TABLE a (); GRANT UPDATE ON a TO app;');
+    const applied = [
+      { name: '20261129095000_x', checksum: migrationChecksum('CREATE TABLE a ();') },
+      { name: '20261129096000_y', checksum: onDisk },
+    ];
+    const changed = changedMigrations(applied, (name) =>
+      name === '20261129095000_x' ? onDisk : name === '20261129096000_y' ? onDisk : null,
+    );
+    expect(changed).toEqual(['20261129095000_x']);
+    // a migration of another branch (not in this code) is not "changed"
+    expect(changedMigrations(applied, () => null)).toEqual([]);
+    const text = behindMessage([], changed);
+    expect(text).toContain('edited after they were applied');
+    expect(text).toContain('npm run dev:reset');
+    expect(diskChecksum('20261129095000_print_library_terminology')).toMatch(/^[0-9a-f]{64}$/);
   });
 });

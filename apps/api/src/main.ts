@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
   // the database must have every migration of this code: say so loudly (development refuses to start)
   const migrations = await checkMigrations(config.get('DATABASE_URL_OWNER', { infer: true }));
   if (migrations.status === 'behind') {
-    console.error(behindMessage(migrations.missing));
+    console.error(behindMessage(migrations.missing, migrations.changed));
     if (nodeEnv === 'development') {
       process.exit(1);
     }

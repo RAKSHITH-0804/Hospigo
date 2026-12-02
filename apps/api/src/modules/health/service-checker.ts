@@ -17,7 +17,7 @@ export interface HealthDetails {
   status: 'ok' | 'degraded';
   checkedAt: string;
   /** ok: the database has every migration of this code. behind: it does not (run the migrate command). unknown: not checked. */
-  migrations: { status: 'ok' | 'behind' | 'unknown'; missing: string[] };
+  migrations: { status: 'ok' | 'behind' | 'unknown'; missing: string[]; changed?: string[] };
   services: {
     postgres: ServiceHealth;
     redis: ServiceHealth;

@@ -42,7 +42,7 @@ export class HealthService {
       return {
         status,
         checkedAt: new Date().toISOString(),
-        migrations: { status: state.status, missing: state.missing },
+        migrations: { status: state.status, missing: state.missing, changed: state.changed ?? [] },
         services,
       };
     } catch (error) {
@@ -50,7 +50,7 @@ export class HealthService {
       return {
         status: 'degraded',
         checkedAt,
-        migrations: { status: 'unknown', missing: [] },
+        migrations: { status: 'unknown', missing: [], changed: [] },
         services: {
           postgres: down,
           redis: down,
