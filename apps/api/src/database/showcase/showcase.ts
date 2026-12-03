@@ -167,18 +167,21 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     branchIds[branch.code] = saved.id;
   }
   const mainBranchId = branchIds[hospital.branches.find((b) => b.isMain)!.code]!;
-  const opd = await prisma.module.findUniqueOrThrow({ where: { code: 'OPD' } });
-  await prisma.hospitalModuleSubscription.upsert({
-    where: { tenantId_moduleId: { tenantId, moduleId: opd.id } },
-    create: { tenantId, moduleId: opd.id },
-    update: { isActive: true },
-  });
-  for (const branchId of Object.values(branchIds)) {
-    await prisma.branchModule.upsert({
-      where: { tenantId_branchId_moduleId: { tenantId, branchId, moduleId: opd.id } },
-      create: { tenantId, branchId, moduleId: opd.id, enabledByIndigo: true },
-      update: { isActive: true, enabledByIndigo: true },
+  // the modules of this hospital (OPD always; the others as the hospital is described), on in every branch
+  for (const moduleCode of hospital.moduleCodes) {
+    const module = await prisma.module.findUniqueOrThrow({ where: { code: moduleCode } });
+    await prisma.hospitalModuleSubscription.upsert({
+      where: { tenantId_moduleId: { tenantId, moduleId: module.id } },
+      create: { tenantId, moduleId: module.id },
+      update: { isActive: true },
     });
+    for (const branchId of Object.values(branchIds)) {
+      await prisma.branchModule.upsert({
+        where: { tenantId_branchId_moduleId: { tenantId, branchId, moduleId: module.id } },
+        create: { tenantId, branchId, moduleId: module.id, enabledByIndigo: true },
+        update: { isActive: true, enabledByIndigo: true },
+      });
+    }
   }
   const system = await ensureSystemRolesForTenant(prisma, tenantId);
   const domain = `${hospital.slug}.example.org`;
@@ -273,6 +276,38 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     nurses.push(person);
   }
 
+  // Pharmacy (only where the module is on): a Pharmacist at the main branch and a PharmacyAdmin at every
+  // branch, from the same starting sets as the Roles screen, and the suppliers of the pharmacy
+  if (hospital.moduleCodes.includes('PHARMACY')) {
+    for (const [index, person] of hospital.pharmacyPeople.entries()) {
+      const isAdmin = person.role === 'PHARMACY_ADMIN';
+      const user = await upsertUser(
+        prisma,
+        tenantId,
+        `${isAdmin ? 'PA' : 'PH'}${String(index + 1).padStart(3, '0')}`,
+        `${slugOf(person.name)}@${domain}`,
+        person.name,
+        staffPassword,
+      );
+      await giveRole(
+        prisma,
+        tenantId,
+        user.id,
+        roleIds[person.role]!,
+        'BRANCH',
+        isAdmin ? Object.values(branchIds) : [mainBranchId],
+      );
+    }
+    for (const supplier of hospital.suppliers) {
+      const { code, ...fields } = supplier;
+      await prisma.pharmacySupplier.upsert({
+        where: { tenantId_code: { tenantId, code } },
+        create: { tenantId, code, ...fields },
+        update: { ...fields, active: true },
+      });
+    }
+  }
+
   // the starter masters (payment modes, vitals fields, number series, OPD rules, registration item)
   await runHospitalStarter(prisma, { ...defaultStarterOptions(hospital.code), dryRun: false });
   // the registration fee and the test prices
@@ -325,12 +360,7 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     const saved = await prisma.medicine.upsert({
       where: { tenantId_code: { tenantId, code: medicine.code } },
       create: { tenantId, ...medicine },
-      update: {
-        name: medicine.name,
-        composition: medicine.composition,
-        form: medicine.form,
-        active: true,
-      },
+      update: { ...medicine, active: true },
     });
     medicineIds.push(saved.id);
   }
@@ -678,3 +708,5 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
 }
 
 export { SYSTEM_ROLE_CODES };
+
+export { setupHospital as setupShowcaseHospital };

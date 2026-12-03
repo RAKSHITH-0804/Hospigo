@@ -141,16 +141,16 @@ Tick a line only when you saw the result. If a line fails, write the line number
 ## I. Phase 2.1b (roles and access)
 
 1. Sign-in page: there is one form and no Indigo HQ tab. With the access code of a hospital the hospital staff sign in as before.
-2. (Phase 2.2: HQ never enters a hospital, steps 2 to 4 changed.) Sign in with an EMPTY access code as `hq.admin@indigo.example.org`: **Hospitals** lists the real hospitals and there is NO Enter button.
+2. (Phase 2.2: HQ never enters a hospital, steps 2 to 4 changed.) Sign in with an EMPTY access code as `anil.deshmukh@indigo.example.org`: **Hospitals** lists the real hospitals and there is NO Enter button.
 3. Sign out. As the hospital Super Admin: Settings, Staff lists no HQ person, and Settings has no **Indigo access** page.
-4. As `hq.staff@indigo.example.org` only the assigned hospitals are listed, with no access codes and no Onboard page; there is no way into a hospital.
+4. As `divya.menon@indigo.example.org` only the assigned hospitals are listed, with no access codes and no Onboard page; there is no way into a hospital.
 5. As an Admin of two branches (give one person two branches in Settings, Staff): the branch switcher shows only those two branches.
 6. Doctor: complete a consultation. As the SuperAdmin or an Admin open the same visit's consultation page: **Changes to this note** shows the form; change the diagnosis, write a reason, save: the page shows **Amended (version 1)**, the history shows who and why, and the printed patient report and prescription show Amended. The doctor can no longer change the note.
 7. Doctor: open a patient another doctor saw: press **Show the history**: every visit in every branch is listed, read-only. (Opening it is recorded; the hospital SuperAdmin can read the Indigo log through the API.)
 
 ## J. Phase 2.1e (Indigo console)
 
-1. Sign in with an empty access code as `hq.admin@indigo.example.org`: **Hospitals** shows every hospital with its status, branches with access codes, modules (no Enter hospital button: HQ never enters a hospital). The menu has Hospitals, Onboard hospital and Indigo employees.
+1. Sign in with an empty access code as `anil.deshmukh@indigo.example.org`: **Hospitals** shows every hospital with its status, branches with access codes, modules (no Enter hospital button: HQ never enters a hospital). The menu has Hospitals, Onboard hospital and Indigo employees.
 2. Switch a module on for a demo hospital and press **Save modules**; a hospital user of that hospital (sign in with their access code) sees the module in the menu. OPD cannot be switched off.
 3. **Onboard hospital**: fill the form with a new code, a branch with an access code (at least 6 letters, digits or dashes), a SuperAdmin name and email; the next page shows the access codes, the one-time password of the SuperAdmin and the starter command. Run the starter command for that hospital, then sign in with the access code and the one-time password; the SuperAdmin must change the password.
 4. **Indigo employees**: add an employee (a one-time password is shown once), tick the hospitals he may enter, save. Sign in as that employee: only those hospitals are listed, with no access codes, and no Onboard page.
@@ -190,7 +190,7 @@ Write down every line that failed, with the role, the page and what you saw. Do 
 
 Start: stop the servers, `npm run dev:reset` (several minutes), start both dev servers, open `http://127.0.0.1:3001`. Passwords: `docs/guides/dev-accounts.md`, `docs/guides/demo-script.md`. Do the Phase 2.1 sections (A to J) in the same round.
 
-**HQ Admin** (`hq.admin@indigo.example.org`, access code empty)
+**HQ Admin** (`anil.deshmukh@indigo.example.org`, access code empty)
 
 1. After sign-in the HQ home opens: three cards (Hospitals 2, HQ Staff accounts, System health "All systems up") and a table with Visits today and Last activity. No Enter button anywhere. Typing `/app` in the address bar sends you away.
 2. **Open** a hospital: tabs Overview (five counts), Branches (access codes), Modules, Print design and logo, Terminology, Super Admin.
@@ -199,7 +199,7 @@ Start: stop the servers, `npm run dev:reset` (several minutes), start both dev s
 5. **HQ Staff**: add a person (password shown once), tick "See the hospitals" and "See counts", tick the hospitals, save. **Activity log** lists each change with your name.
 6. **Onboard hospital**: 3 steps (details and branches; access codes, Super Admin; modules), then the result page with the one-time password. The new hospital appears in the table.
 
-**HQ Staff** (`hq.staff@indigo.example.org`) 7. The menu has no Onboard, HQ Staff or Activity log. Only the assigned hospitals are listed, no access codes. Tabs without a tick show no buttons (for example Super Admin has no reset button, Print has disabled buttons).
+**HQ Staff** (`divya.menon@indigo.example.org`) 7. The menu has no Onboard, HQ Staff or Activity log. Only the assigned hospitals are listed, no access codes. Tabs without a tick show no buttons (for example Super Admin has no reset button, Print has disabled buttons).
 
 **Super Admin** (Nandavana `ramesh.kulkarni@nandavana.example.org`) 8. Dashboard: "Good morning/afternoon/evening, Ramesh Kulkarni", KPI cards, **Attention required** (requests, vitals, waits over 30 minutes), charts. The link **All my branches** shows the combined numbers; **Only this branch** goes back. 9. OPD queue: a **Wait time** column; **All my branches** adds the branch name under each patient. Refund requests: **All my branches** adds a Branch column; approve a request of another branch: it is decided in that branch. 10. Settings: there is no "Indigo access" page. Staff: open an Admin: the box "Works in" says it is the branches this Admin may operate; give two branches and save.
 

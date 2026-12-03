@@ -8,7 +8,6 @@ import {
 import type { NumberSeriesFormat } from '../../src/modules/opd-masters/number-series-format';
 import { ensureSystemRolesForTenant } from './reference';
 import { seedDevPatients } from './dev-patients';
-import { seedDevPharmacyStaff } from './pharmacy-dev';
 
 /** Mock OPD counts — named constants, not magic numbers in loops. */
 const MOCK_DOCTOR_COUNT: Record<string, number> = {
@@ -246,13 +245,6 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     });
     if (hospitalSeed.code === 'DEMO_NORTH') {
       await seedDemoNorthCustomPatientFields(prisma, hospital.id);
-    }
-    if (enabledCodes.has('PHARMACY')) {
-      await seedDevPharmacyStaff(
-        prisma,
-        { tenantId: hospital.id, mainBranchId: branchIds.MAIN!, staffPassword, emailDomain },
-        { upsertUser, ensureMembership, ensureBranchRole },
-      );
     }
   }
 
@@ -1043,7 +1035,7 @@ function requiredEnv(key: string): string {
   return value;
 }
 
-async function upsertUser(
+export async function upsertUser(
   prisma: PrismaClient,
   input: {
     tenantId: string;
@@ -1079,7 +1071,7 @@ async function upsertUser(
   });
 }
 
-async function ensureMembership(
+export async function ensureMembership(
   prisma: PrismaClient,
   tenantId: string,
   userId: string,
@@ -1115,7 +1107,7 @@ async function ensureHospitalRole(
   });
 }
 
-async function ensureBranchRole(
+export async function ensureBranchRole(
   prisma: PrismaClient,
   tenantId: string,
   userId: string,

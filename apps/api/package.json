@@ -14,6 +14,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
+    "prisma:seed-fixtures": "tsx prisma/seed-fixtures.ts",
+    "prisma:seed-browser-people": "tsx scripts/seed-browser-people.ts",
     "prisma:seed-showcase": "tsx scripts/seed-showcase.ts",
     "hospital:starter": "tsx scripts/hospital-starter.ts",
     "roles:upgrade": "tsx scripts/upgrade-system-roles.ts",

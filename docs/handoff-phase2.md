@@ -1,6 +1,10 @@
 # Hospigo: handoff for the next chat
 
-## CURRENT STATE (read this first; last updated 3 Dec 2026, Pharmacy P1-2 built)
+## CURRENT STATE (read this first; last updated 4 Dec 2026, dev seed cleanup built)
+
+**DEV SEED CLEANUP is BUILT on `chore/dev-seed-cleanup` (from `develop` at `e75854e`), committed locally, NOT pushed.** `prisma:seed` is reference data only; the test fixtures are `prisma:seed-fixtures` (`hospigo_test` only); the development database is built only by `npm run dev:reset`, which now also makes the Nandavana Pharmacist (Lakshmi Prabhu), PharmacyAdmin (Mahesh Shetty), five suppliers and medicine master fields. After merging, the owner runs `npm run dev:reset` (see "Before you reset" in `docs/guides/dev-commands.md`). Decisions: `docs/decisions/decisions-dev-seed-cleanup.md`. Pharmacy P1-2 (suppliers) was merged as PR 73; next Pharmacy step is P1-3.
+
+### Earlier state (P1-2, 3 Dec 2026)
 
 **PHARMACY P1-2 (suppliers) is BUILT on `feature/pharmacy-suppliers` (from `develop` at `33636c0`, after P1-1 was merged as PR 72), committed locally, NOT pushed.** One migration `20261203110000_pharmacy_suppliers` (applied to `hospigo_test` only; the owner applies it to the dev database with `npm run prisma:migrate -w @hospigo/api`, then runs the reference seed so the `SUPPLIERS` upload type exists). Decisions: `docs/decisions/decisions-p1-2.md`; API: `docs/reference/api-pharmacy.md`. **Next: P1-3 generic stock records and engine, after this PR is merged.**
 

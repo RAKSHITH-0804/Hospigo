@@ -137,8 +137,14 @@ export async function chooseDesigns(
   }
 }
 
+/** The two Indigo people of the development database (names are invented; emails use a reserved domain). */
+export const SHOWCASE_INDIGO_PEOPLE = [
+  { email: 'anil.deshmukh@indigo.example.org', displayName: 'Anil Deshmukh', indigoRole: 'OWNER' },
+  { email: 'divya.menon@indigo.example.org', displayName: 'Divya Menon', indigoRole: 'EMPLOYEE' },
+] as const;
+
 /**
- * The HQ demo people: the HQ Admin (every hospital) and HQ Staff assigned
+ * The Indigo people: the HQ Admin (every hospital) and HQ Staff assigned
  * to both showcase hospitals. The password is the name SEED_INDIGO_PASSWORD (else the staff password) in .env.
  */
 export async function seedShowcaseIndigo(
@@ -147,25 +153,18 @@ export async function seedShowcaseIndigo(
 ): Promise<void> {
   const password = process.env.SEED_INDIGO_PASSWORD || process.env.SEED_STAFF_PASSWORD;
   if (!password) {
-    console.log('No SEED_INDIGO_PASSWORD or SEED_STAFF_PASSWORD: no HQ demo people.');
+    console.log('No SEED_INDIGO_PASSWORD or SEED_STAFF_PASSWORD: no Indigo people.');
     return;
   }
   const passwordHash = await argon2.hash(password);
-  for (const person of [
-    { email: 'hq.admin@indigo.example.org', displayName: 'HQ Admin', indigoRole: 'OWNER' },
-    {
-      email: 'hq.staff@indigo.example.org',
-      displayName: 'HQ Staff',
-      indigoRole: 'EMPLOYEE',
-    },
-  ]) {
+  for (const person of SHOWCASE_INDIGO_PEOPLE) {
     const row = await prisma.hqUser.upsert({
       where: { email: person.email },
       create: { ...person, passwordHash, mustChangePassword: false, passwordChangedAt: new Date() },
       update: { ...person, passwordHash, mustChangePassword: false, isActive: true },
     });
     if (person.indigoRole === 'EMPLOYEE') {
-      // the demo HQ Staff may see the hospitals and the counts (an HQ Admin changes the ticks)
+      // this HQ Staff member may see the hospitals and the counts (an HQ Admin changes the ticks)
       await prisma.hqUserPermission.createMany({
         data: ['hq.hospitals.view', 'hq.monitor'].map((permission) => ({
           hqUserId: row.id,

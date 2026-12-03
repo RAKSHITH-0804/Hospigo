@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-04 — Dev seed cleanup (branch `chore/dev-seed-cleanup`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** `npm run prisma:seed-fixtures` (the test fixtures; refuses any database except `hospigo_test`, guard in `src/config/fixture-seed-guard.ts`); `npm run prisma:seed-browser-people` (the Pharmacist and PharmacyAdmin the browser and Postman tests sign in as; same guard); in the showcase (`dev:reset`): the modules of each hospital as data (Nandavana: OPD, IPD, Lab, Radiology, Online booking, Pharmacy), a Pharmacist (Lakshmi Prabhu) and a PharmacyAdmin (Mahesh Shetty) at Nandavana, five suppliers, the medicine master fields on the 30 medicines; a "Before you reset" checklist in `docs/guides/dev-commands.md`.
+- **Changed:** `npm run prisma:seed` is reference data only (no hospital, person or patient, anywhere); `e2e:fresh` seeds through the two new commands; the two Indigo people of the development database are Anil Deshmukh and Divya Menon (`firstname.lastname@indigo.example.org`); `docs/guides/dev-accounts.md` rewritten for the real-named hospitals; `CLAUDE.md` and `.cursor/rules/hospigo.mdc` carry the dev-data rule; staging checklist, e2e and Postman guides and the three Pharmacy Postman descriptions corrected.
+- **Removed:** `seedDevPharmacyStaff` and its file `prisma/seeds/pharmacy-dev.ts` (the fixtures no longer create a Pharmacy login).
+- **Database (migrations, roles, RLS):** none.
+- **New .env keys (names only):** none.
+- **Tests:** API 1319 to 1346 (106 to 109 suites: guard 16, showcase data 6, showcase setup 5); web 2126 (188 suites) unchanged; browser 114 passed, 10 skipped unchanged; Postman p1-0 (14 requests, 16 assertions), medicines (49, 82) and suppliers (40, 65) 0 failed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-dev-seed-cleanup.md`.
+- **Follow-ups and open items:** the owner runs `npm run dev:reset` after merging (removes the Demo hospitals from `hospigo`); the test fixtures still carry Demo, Mock and Seed words in `hospigo_test` (renaming them is a separate job).
+
 ## 2026-12-03 — Pharmacy P1-2, suppliers (branch `feature/pharmacy-suppliers`)
 
 - **Commit hash(es):** unverified (not committed yet)

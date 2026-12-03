@@ -56,11 +56,11 @@ Or in Postman: the `Health` request (`GET {{baseUrl}}/health`).
 
 ```
 npm run prisma:migrate -w @hospigo/api
-NODE_ENV=development npm run prisma:seed -w @hospigo/api
+npm run prisma:seed -w @hospigo/api
 ```
 
 - The migrate command applies pending migrations (it prints "No pending migrations to apply" when up to date).
-- The seed needs `NODE_ENV=development`. It is safe to run twice: the patient seed skips when a hospital already has 60 patients.
+- `prisma:seed` writes REFERENCE data only (modules, permission codes, upload types, role templates). It creates no hospital, person or patient, in any database, and is safe to run twice. Development data comes from `npm run dev:reset` (below); the test fixtures from `npm run prisma:seed-fixtures`, which only ever writes to `hospigo_test`.
 
 ### Dev database: `npm run dev:reset` (Phase 2.2)
 
@@ -70,7 +70,19 @@ The dev database `hospigo` holds ONLY the two realistic hospitals (Nandavana Mul
 npm run dev:reset
 ```
 
-It drops and recreates `hospigo` (and drops the old `hospigo_demo` if it is still there), migrates it, runs the reference seed and the showcase seed. It never touches `hospigo_test` (Jest, Newman and the browser tests keep their `DEMO_*` fixtures there; `npm run e2e:fresh` rebuilds that one). Then start `npm run dev -w @hospigo/api` and `npm run dev -w @hospigo/web`. Logins: `docs/guides/demo-script.md`. You can delete the `DATABASE_URL_DEMO` and `DATABASE_URL_OWNER_DEMO` lines from your `.env`; nothing reads them any more.
+It drops and recreates `hospigo` (and drops the old `hospigo_demo` if it is still there), migrates it, runs the reference seed and the showcase seed. It never touches `hospigo_test` (Jest, Newman and the browser tests keep their test fixtures there; `npm run e2e:fresh` rebuilds that one). Then start `npm run dev -w @hospigo/api` and `npm run dev -w @hospigo/web`. Logins: `docs/guides/demo-script.md`. You can delete the `DATABASE_URL_DEMO` and `DATABASE_URL_OWNER_DEMO` lines from your `.env`; nothing reads them any more.
+
+### Before you reset (checklist)
+
+`npm run dev:reset` DROPS the database `hospigo`. Everything in it is gone, including what you typed by hand. Before you run it:
+
+1. **Stop** `npm run dev -w @hospigo/api` and `npm run dev -w @hospigo/web` (a running API holds the database open).
+2. **Check the name:** the command works on `hospigo` only. Look at `DATABASE_URL_OWNER` in `.env` (`/hospigo`, not another name).
+3. **Anything you want to keep?** A hospital made by hand in HQ (for example a real client you onboarded), staff or settings you changed, medicines and suppliers you typed. Write them down; they are not coming back. Modules you switched on or off by hand return to what `showcase-data.ts` says.
+4. **Passwords:** `SEED_SUPERADMIN_PASSWORD`, `SEED_BRANCH_ADMIN_PASSWORD`, `SEED_STAFF_PASSWORD` and `SEED_INDIGO_PASSWORD` must be set in `.env`; every login goes back to those values.
+5. **Test data is separate:** `hospigo_test` is never touched by the reset (and the fixtures are never written to `hospigo`).
+6. **Time:** several minutes (the 60-day history goes through the real routes). Do not interrupt it.
+7. **After it:** start both servers and sign in with a login of `docs/guides/dev-accounts.md`. Run `npm run roles:upgrade -w @hospigo/api` (dry run) only if you later pull new permission codes.
 
 ### The database must match the code
 
@@ -121,13 +133,13 @@ The last number on a `LISTENING` line is the process id (PID). In Git Bash the d
 
 More collections (committed in `postman/collections/`, no secrets inside; the environment file stays on your PC): `hospigo-3d-branch-switch`, `hospigo-4a-opd-visit-billing`, `hospigo-5a-doctor-queue`, `hospigo-5a1-split-payment`, `hospigo-6a-investigations-refunds`, `hospigo-7-reports-print-templates` (report, CSV, print templates; its Setup removes leftover branch and hospital receipt templates) and `hospigo-7b-settings` (OPD rules, registration fields, patient number format; it restores what it changes and registers one patient) and `hospigo-7c-doctor-profile` (doctor profile, Admin corrections, the copy kept on a completed prescription; restores the profile; makes one paid visit) and `hospigo-7e-pictures` (hospital logo and doctor signature: refusals, upload of a 30-byte WebP written as text, who may look, removal; accepts a demo hospital that already has a logo (logos cannot be deleted), removes what it makes; pictures stay on record by design) and `hospigo-7d-staff-roles` (staff list, add, change, switch off and on, roles, staff code format, My profile refusals; makes ONE test role and ONE test person that stay switched off, reused by later runs; puts the code format back). They need the `Hospigo Local` environment (`staffPassword`, `superadminPassword`).
 
-After a pull or a seed change, run the dev seed again so roles get new permissions: `$env:NODE_ENV="development"; npm run prisma:seed -w @hospigo/api` (PowerShell), then restart both servers.
+After a pull that adds permission codes, run `npm run prisma:seed -w @hospigo/api` (reference data) and then `npm run roles:upgrade -w @hospigo/api -- --apply` (dry run first, without `--apply`): that gives the Super Admin and Admin of the hospitals you already have the new codes. Then restart both servers. The Postman collections sign in as the test fixtures, so run them against the isolated test stack.
 
 Access tokens last 15 minutes. Each collection logs in by itself. Exact steps for the isolated test stack (fresh database, order, spacing): `docs/guides/postman-run.md`.
 
-## 12. Demo logins
+## 12. Dev logins
 
-- Access codes: `demo-north-main`, `demo-north-east`, `demo-south-main`, `demo-south-west`.
+- Access codes: `nandavana-hubballi`, `nandavana-dharwad`, `sagarika-mangaluru`, `sagarika-udupi`.
 - Accounts and roles: `docs/guides/dev-accounts.md`.
 - Passwords come from `.env` (`SEED_SUPERADMIN_PASSWORD`, `SEED_BRANCH_ADMIN_PASSWORD`, `SEED_STAFF_PASSWORD`). Never paste them into chats.
 

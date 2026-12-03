@@ -39,3 +39,4 @@ Monorepo, npm workspaces: `apps/api` (NestJS, Prisma, PostgreSQL) and `apps/web`
 - Tests: `npm test -w @hospigo/api`, `npm test -w @hospigo/web`, `npm run lint`, `npm run format:check`.
 - Use your own test database and ports: see `docs/guides/postman-run.md`.
 - Update `docs/CHANGELOG.md` and the tracker after every step. Never put secrets in a file.
+- **Dev data (Rakshith, 3 Dec 2026):** the development database `hospigo` is built ONLY by `npm run dev:reset`. `npm run prisma:seed` writes reference data only (no hospital, person or patient). `npm run prisma:seed-fixtures` and `npm run prisma:seed-browser-people` are for `hospigo_test` only and refuse any other database. Nothing a person sees in dev data (hospital, branch, staff, doctor, patient, medicine or supplier names, emails) may say Demo, Test, Dev, Mock or Seed: use realistic Indian names and `firstname.lastname@<hospital>.example.org` emails. The internal `is_test` flag stays.
