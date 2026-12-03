@@ -14,6 +14,7 @@ import {
   IMPORT_AUDIT,
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
+  IMPORT_PHARMACY_ONLY_TYPES,
   IMPORT_PHARMACY_TYPES,
   IMPORT_PRICE_TYPES,
   IMPORT_SAMPLE_ROWS,
@@ -120,23 +121,32 @@ export class ImportsService {
    * opd.masters.write may use every list (the price lists also need opd.prices.write). A person with only
    * pharmacy.masters.write may use the lists in IMPORT_PHARMACY_TYPES (medicines) and nothing else.
    */
-  private async assertMayUse(actor: Actor, type: ImportTypeCode): Promise<void> {
-    if (await this.access.can('opd.masters.write', actor.branchId, 'OPD')) {
-      if (
-        IMPORT_PRICE_TYPES.includes(type) &&
-        !(await this.access.can('opd.prices.write', actor.branchId, 'OPD'))
-      ) {
-        throw opdError(403, OpdErrorCode.FORBIDDEN);
+  /**
+   * The routes let in anyone with opd.masters.write OR pharmacy.masters.write; this decides per list.
+   * opd.masters.write may use the OPD lists and medicines (the price lists also need opd.prices.write).
+   * pharmacy.masters.write may use the lists in IMPORT_PHARMACY_TYPES (medicines, suppliers). The lists in
+   * IMPORT_PHARMACY_ONLY_TYPES (suppliers) are NOT opened by opd.masters.write.
+   */
+  private async allowedTypes(actor: Actor): Promise<Set<ImportTypeCode>> {
+    const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
+    const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
+    const mayPharmacy = await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY');
+    const allowed = new Set<ImportTypeCode>();
+    for (const type of IMPORT_TYPE_CODES) {
+      const pharmacyOnly = IMPORT_PHARMACY_ONLY_TYPES.includes(type);
+      const viaOpd = mayOpd && !pharmacyOnly && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
+      const viaPharmacy = mayPharmacy && IMPORT_PHARMACY_TYPES.includes(type);
+      if (viaOpd || viaPharmacy) {
+        allowed.add(type);
       }
-      return;
     }
-    if (
-      IMPORT_PHARMACY_TYPES.includes(type) &&
-      (await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY'))
-    ) {
-      return;
+    return allowed;
+  }
+
+  private async assertMayUse(actor: Actor, type: ImportTypeCode): Promise<void> {
+    if (!(await this.allowedTypes(actor)).has(type)) {
+      throw opdError(403, OpdErrorCode.FORBIDDEN);
     }
-    throw opdError(403, OpdErrorCode.FORBIDDEN);
   }
 
   // ---------------------------------------------------------------------------- templates
@@ -429,22 +439,10 @@ export class ImportsService {
     actor: Actor,
     query: { page: number; pageSize: number },
   ): Promise<{ items: BatchView[]; total: number; page: number; pageSize: number }> {
-    // The price types are hidden from people who may not change prices; a Pharmacy-only person sees
-    // the pharmacy lists only.
-    const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
-    const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
-    const mayPharmacy = await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY');
+    const allowed = await this.allowedTypes(actor);
     const where: Prisma.ImportBatchWhereInput = {
       tenantId: actor.tenantId,
-      importType: {
-        code: {
-          in: IMPORT_TYPE_CODES.filter((t) =>
-            mayOpd
-              ? mayPrice || !IMPORT_PRICE_TYPES.includes(t)
-              : mayPharmacy && IMPORT_PHARMACY_TYPES.includes(t),
-          ),
-        },
-      },
+      importType: { code: { in: [...allowed] } },
     };
     return this.tenantDb.withTenant(async (tx) => {
       const [total, batches] = await Promise.all([
@@ -803,6 +801,61 @@ export class ImportsService {
           schedule: existing.schedule,
           hsnCode: existing.hsnCode,
           reorderLevel: existing.reorderLevel,
+        },
+        priceVersion: false,
+      };
+    }
+
+    if (data.kind === 'SUPPLIERS') {
+      const existing = await tx.pharmacySupplier.findUnique({
+        where: { tenantId_code: { tenantId, code: data.code } },
+      });
+      // Missing = leave as it is (a new supplier gets none, and is active).
+      const extra = {
+        ...(data.contactPerson !== undefined ? { contactPerson: data.contactPerson } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.gstin !== undefined ? { gstin: data.gstin } : {}),
+        ...(data.drugLicenceNo !== undefined ? { drugLicenceNo: data.drugLicenceNo } : {}),
+        ...(data.active !== undefined ? { active: data.active } : {}),
+      };
+      if (!existing) {
+        const created = await tx.pharmacySupplier.create({
+          data: { tenantId, code: data.code, name: data.name, ...extra },
+        });
+        return {
+          action: 'CREATE',
+          entityType: 'pharmacy_supplier',
+          entityId: created.id,
+          previous: {},
+          priceVersion: false,
+        };
+      }
+      const same =
+        existing.name === data.name &&
+        (Object.entries(extra) as Array<[keyof typeof existing, unknown]>).every(
+          ([key, value]) => existing[key] === value,
+        );
+      if (!same) {
+        await tx.pharmacySupplier.update({
+          where: { id: existing.id },
+          data: { name: data.name, ...extra },
+        });
+      }
+      return {
+        action: same ? 'NONE' : 'UPDATE',
+        entityType: 'pharmacy_supplier',
+        entityId: existing.id,
+        previous: {
+          name: existing.name,
+          contactPerson: existing.contactPerson,
+          phone: existing.phone,
+          email: existing.email,
+          address: existing.address,
+          gstin: existing.gstin,
+          drugLicenceNo: existing.drugLicenceNo,
+          active: existing.active,
         },
         priceVersion: false,
       };

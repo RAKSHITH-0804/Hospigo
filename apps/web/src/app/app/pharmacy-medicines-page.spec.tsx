@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import PharmacyPage from './pharmacy/page';
 import PharmacyUploadPage from './pharmacy/upload/page';
 import { staffCopy } from '@/config/staff-copy';
@@ -29,6 +29,11 @@ jest.mock('@/lib/pharmacy/client', () => ({
   createMedicine: jest.fn(),
   updateMedicine: jest.fn(),
   setMedicineBranch: jest.fn(),
+}));
+jest.mock('@/lib/pharmacy/supplier-client', () => ({
+  listSuppliers: jest.fn(),
+  createSupplier: jest.fn(),
+  updateSupplier: jest.fn(),
 }));
 jest.mock('@/lib/imports/client', () => ({
   listImports: jest.fn(),
@@ -68,10 +73,33 @@ const medicines = {
   branches: [{ id: 'b-main', code: 'MAIN', name: 'Main', canEdit: true }],
 };
 
+const suppliers = {
+  items: [
+    {
+      id: 's1',
+      code: 'SUP001',
+      name: 'Acme Distributors',
+      contactPerson: null,
+      phone: null,
+      email: null,
+      address: null,
+      gstin: null,
+      drugLicenceNo: null,
+      active: true,
+    },
+  ],
+  total: 1,
+  page: 1,
+  pageSize: 25,
+};
+
 beforeEach(() => {
   redirectMock.mockClear();
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({ status: 'ok', data: medicines });
+  fetchMock.mockImplementation(async (path: string) => ({
+    status: 'ok',
+    data: path === '/pharmacy/suppliers' ? suppliers : medicines,
+  }));
 });
 
 describe('Pharmacy page, Medicines tab (P1-1)', () => {
@@ -110,6 +138,48 @@ describe('Pharmacy page, Medicines tab (P1-1)', () => {
   });
 });
 
+describe('Pharmacy page, Suppliers tab (P1-2)', () => {
+  it('shows a Suppliers tab next to Medicines, with the first page of the list fetched on the server', async () => {
+    permissions = ['pharmacy.masters.read'];
+    render(await PharmacyPage());
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      copy.tabs.medicines,
+      copy.tabs.suppliers,
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith('/pharmacy/suppliers');
+    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    expect(screen.getByText('Acme Distributors')).toBeTruthy();
+    // read only: no Add, no Upload
+    expect(screen.queryByRole('button', { name: copy.suppliers.add })).toBeNull();
+    expect(screen.queryByRole('link', { name: copy.suppliers.upload })).toBeNull();
+  });
+
+  it('a person who may write also gets Add and Upload on the Suppliers tab', async () => {
+    permissions = ['pharmacy.masters.read', 'pharmacy.masters.write'];
+    render(await PharmacyPage());
+    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    expect(screen.getByRole('button', { name: copy.suppliers.add })).toBeTruthy();
+    expect(screen.getByRole('link', { name: copy.suppliers.upload })).toBeTruthy();
+  });
+
+  it('a supplier list that cannot be loaded is said so on its tab', async () => {
+    permissions = ['pharmacy.masters.read'];
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/pharmacy/suppliers' ? { status: 'error' } : { status: 'ok', data: medicines },
+    );
+    render(await PharmacyPage());
+    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
+  });
+
+  it('without masters.read there is no tab at all and neither list is asked for', async () => {
+    permissions = ['pharmacy.stock.read'];
+    render(await PharmacyPage());
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('Pharmacy upload page (P1-1)', () => {
   it('sends a person without masters.write back to the dashboard', async () => {
     permissions = ['pharmacy.masters.read'];
@@ -117,7 +187,7 @@ describe('Pharmacy upload page (P1-1)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('offers the medicines list and nothing else, with a way back', async () => {
+  it('offers the two Pharmacy lists and nothing else, with a way back', async () => {
     permissions = ['pharmacy.masters.write'];
     fetchMock.mockResolvedValue({
       status: 'ok',
@@ -128,7 +198,8 @@ describe('Pharmacy upload page (P1-1)', () => {
       '/app/pharmacy',
     );
     const select = screen.getByLabelText(staffCopy.imports.typeLabel) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.value)).toEqual(['MEDICINES']);
+    // the two Pharmacy lists, and none of the OPD lists
+    expect([...select.options].map((o) => o.value)).toEqual(['MEDICINES', 'SUPPLIERS']);
     expect(screen.getByRole('link', { name: staffCopy.imports.sample }).getAttribute('href')).toBe(
       '/api/staff/imports/templates/MEDICINES',
     );

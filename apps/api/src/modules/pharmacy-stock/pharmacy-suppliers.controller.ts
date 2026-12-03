@@ -1,0 +1,121 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { RequirePermission } from '../access/permission.decorators';
+import { TokenKinds } from '../auth/token-kinds.decorator';
+import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
+import { isHospitalTokenType } from '../auth/token.types';
+import type { PharmacyActor } from './pharmacy-medicines.service';
+import { PHARMACY_SUPPLIERS_CONFIG as C } from './pharmacy-suppliers.config';
+import { PharmacySuppliersService } from './pharmacy-suppliers.service';
+import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+
+type HttpReq = { auth?: AccessClaims };
+type HttpRes = { setHeader: (name: string, value: string) => unknown };
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Hospital, branch and user come ONLY from the verified token, never from the request. */
+function actorOf(req: HttpReq): PharmacyActor {
+  if (!req.auth || !isHospitalTokenType(req.auth.tokenType)) {
+    throw new UnauthorizedException('Hospital token required');
+  }
+  const claims = req.auth as HospitalAccessClaims;
+  return { tenantId: claims.tenantId, userId: claims.userId, branchId: claims.branchId };
+}
+
+function idOf(value: string): string {
+  if (!C.idPattern.test(value)) {
+    throw new BadRequestException('id is not valid');
+  }
+  return value;
+}
+
+function positiveInt(raw: string | undefined, fallback: number, max: number): number {
+  const n = Number(raw);
+  return !raw || !Number.isInteger(n) || n < 1 ? fallback : Math.min(n, max);
+}
+
+/**
+ * Pharmacy P1-2: the supplier master. Reading needs pharmacy.masters.read, changing needs
+ * pharmacy.masters.write; the module switch must be on for the branch.
+ */
+@ApiTags('pharmacy')
+@ApiBearerAuth()
+@Controller('pharmacy/suppliers')
+@TokenKinds('HOSPITAL')
+@ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
+export class PharmacySuppliersController {
+  constructor(private readonly suppliers: PharmacySuppliersService) {}
+
+  @Get()
+  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @ApiOperation({
+    summary: 'The suppliers of the hospital (search by name, code or contact; filter active)',
+  })
+  async list(
+    @Req() req: HttpReq,
+    @Query('q') q?: string,
+    @Query('active') active?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.suppliers.list(actorOf(req), {
+      q: typeof q === 'string' ? q : undefined,
+      active: typeof active === 'string' ? active : undefined,
+      page: positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
+      pageSize: positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
+    });
+  }
+
+  @Get('export')
+  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @ApiOperation({
+    summary: 'The whole supplier list as an Excel file (same columns as the upload)',
+  })
+  async export(@Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    const bytes = await this.suppliers.exportXlsx(actorOf(req));
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', 'attachment; filename="suppliers.xlsx"');
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(bytes);
+  }
+
+  @Get(':id')
+  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @ApiOperation({ summary: 'One supplier' })
+  async one(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.suppliers.one(actorOf(req), idOf(id));
+  }
+
+  @Post()
+  @HttpCode(201)
+  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @ApiOperation({ summary: 'Add a supplier (the code is chosen now and never changes)' })
+  async create(@Req() req: HttpReq, @Body() body: unknown) {
+    return this.suppliers.create(actorOf(req), body);
+  }
+
+  @Put(':id')
+  @HttpCode(200)
+  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @ApiOperation({
+    summary: 'Change a supplier or switch it off or on (never deleted; the code cannot change)',
+  })
+  async update(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.suppliers.update(actorOf(req), idOf(id), body);
+  }
+}

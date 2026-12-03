@@ -164,10 +164,10 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await page.goto('/app/pharmacy');
   await page.getByRole('link', { name: m.upload }).click();
   await expect(page).toHaveURL(/\/app\/pharmacy\/upload$/);
-  // only the medicines list is offered, and the sample file is a real Excel file
-  await expect(page.getByLabel(copy.imports.typeLabel).locator('option')).toHaveText([
-    copy.imports.types.MEDICINES!,
-  ]);
+  // only the two Pharmacy lists are offered (never the OPD lists), and the sample file is a real Excel file
+  await expect(
+    page.getByLabel(copy.imports.typeLabel, { exact: true }).locator('option'),
+  ).toHaveText([copy.imports.types.MEDICINES!, copy.imports.types.SUPPLIERS!]);
   const sample = await page.request.get('/api/staff/imports/templates/MEDICINES');
   expect(sample.status()).toBe(200);
   expect((await sample.body()).subarray(0, 2).toString()).toBe('PK');
@@ -222,7 +222,9 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await expect(page.getByText(copy.imports.states.checked)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(copy.imports.rowReasons.PACK_SIZE_INVALID!)).toBeVisible();
   await page.getByRole('button', { name: copy.imports.approve }).click();
-  await expect(page.getByText(copy.imports.states.approved)).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('region', { name: /^This upload/ }).getByText(copy.imports.states.approved),
+  ).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: copy.imports.save }).click();
   await expect(
     page.getByRole('region', { name: /^This upload/ }).getByText(copy.imports.states.saved),

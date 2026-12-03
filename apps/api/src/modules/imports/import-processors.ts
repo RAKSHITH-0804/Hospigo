@@ -4,6 +4,7 @@ import { isRealDate } from '../opd-prices/local-date';
 import { planPriceChange } from '../opd-prices/price-plan';
 import type { PriceVisitType } from '../opd-prices/opd-prices.config';
 import type { ChargeItemCategoryCode } from '../masters-admin/test-categories.config';
+import { PHARMACY_SUPPLIERS_CONFIG as SUPPLIER_LIMITS } from '../pharmacy-stock/pharmacy-suppliers.config';
 import {
   PHARMACY_MEDICINES_CONFIG as MEDICINE_LIMITS,
   isMedicineSchedule,
@@ -62,7 +63,20 @@ export type MedicineData = {
   hsnCode?: string;
   reorderLevel?: number;
 };
-export type RowData = TestData | FeeData | MedicineData;
+export type SupplierData = {
+  kind: 'SUPPLIERS';
+  code: string;
+  name: string;
+  /** A field that is MISSING means "leave it as it is" (a blank cell); a new supplier gets none or active. */
+  contactPerson?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  gstin?: string;
+  drugLicenceNo?: string;
+  active?: boolean;
+};
+export type RowData = TestData | FeeData | MedicineData | SupplierData;
 
 export type PreparedRow = {
   rowNumber: number;
@@ -117,6 +131,20 @@ export type ImportContext = {
       schedule: MedicineScheduleCode;
       hsnCode: string | null;
       reorderLevel: number;
+    }
+  >;
+  suppliers: Map<
+    string,
+    {
+      id: string;
+      name: string;
+      contactPerson: string | null;
+      phone: string | null;
+      email: string | null;
+      address: string | null;
+      gstin: string | null;
+      drugLicenceNo: string | null;
+      active: boolean;
     }
   >;
 };
@@ -507,6 +535,84 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
 }
 
+/** Optional text cell of a supplier: blank = not given (undefined, so an existing supplier is left as it is). */
+function optionalSupplierText(
+  cell: RawCell,
+  max: number,
+): { ok: true; value: string | undefined } | { ok: false; reason: string } {
+  const t = textOf(cell, max);
+  if (!t.ok) return t;
+  return { ok: true, value: t.value === '' ? undefined : t.value };
+}
+
+function prepareSupplier(row: ParsedSheet['rows'][number], ctx: ImportContext): PreparedRow {
+  const c = row.cells;
+  const raw = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, jsonSafe(v)]));
+  const fail = (field: string, reason: string, key = ''): PreparedRow => ({
+    rowNumber: row.rowNumber,
+    matchKey: key || `row-${row.rowNumber}`,
+    raw,
+    issue: { reason, field },
+    action: null,
+    data: null,
+  });
+  const problem = firstCellProblem(c);
+  if (problem) return fail(problem.field, problem.reason);
+  const code = codeOf(c.code ?? null, SUPPLIER_LIMITS.codeMax);
+  if (!code.ok) return fail('code', code.reason);
+  const name = textOf(c.name ?? null, SUPPLIER_LIMITS.nameMax);
+  if (!name.ok) return fail('name', name.reason, code.value);
+  if (name.value === '') return fail('name', 'NAME_REQUIRED', code.value);
+  const contact = optionalSupplierText(c.contactPerson ?? null, SUPPLIER_LIMITS.contactPersonMax);
+  if (!contact.ok) return fail('contactPerson', contact.reason, code.value);
+  const phone = optionalSupplierText(c.phone ?? null, SUPPLIER_LIMITS.phoneMax);
+  if (!phone.ok) return fail('phone', phone.reason, code.value);
+  if (phone.value !== undefined && !SUPPLIER_LIMITS.phonePattern.test(phone.value)) {
+    return fail('phone', 'PHONE_INVALID', code.value);
+  }
+  const email = optionalSupplierText(c.email ?? null, SUPPLIER_LIMITS.emailMax);
+  if (!email.ok) return fail('email', email.reason, code.value);
+  if (email.value !== undefined && !SUPPLIER_LIMITS.emailPattern.test(email.value)) {
+    return fail('email', 'EMAIL_INVALID', code.value);
+  }
+  const address = optionalSupplierText(c.address ?? null, SUPPLIER_LIMITS.addressMax);
+  if (!address.ok) return fail('address', address.reason, code.value);
+  const gstin = optionalSupplierText(c.gstin ?? null, SUPPLIER_LIMITS.gstinMax);
+  if (!gstin.ok) return fail('gstin', gstin.reason, code.value);
+  const licence = optionalSupplierText(c.drugLicenceNo ?? null, SUPPLIER_LIMITS.drugLicenceMax);
+  if (!licence.ok) return fail('drugLicenceNo', licence.reason, code.value);
+  // Active: a blank cell is "not given" (a new supplier is active; an existing one is left as it is).
+  const activeGiven = c.active !== null && c.active !== undefined && String(c.active).trim() !== '';
+  const active = activeGiven ? activeOf(c.active ?? null) : null;
+  if (active && !active.ok) return fail('active', active.reason, code.value);
+  const data: SupplierData = {
+    kind: 'SUPPLIERS',
+    code: code.value,
+    name: name.value,
+    ...(contact.value !== undefined ? { contactPerson: contact.value } : {}),
+    ...(phone.value !== undefined ? { phone: phone.value } : {}),
+    ...(email.value !== undefined ? { email: email.value } : {}),
+    ...(address.value !== undefined ? { address: address.value } : {}),
+    ...(gstin.value !== undefined ? { gstin: gstin.value } : {}),
+    ...(licence.value !== undefined ? { drugLicenceNo: licence.value } : {}),
+    ...(active && active.ok ? { active: active.value } : {}),
+  };
+  const existing = ctx.suppliers.get(code.value);
+  const action: RowAction = !existing
+    ? 'CREATE'
+    : existing.name !== data.name ||
+        (data.contactPerson !== undefined && existing.contactPerson !== data.contactPerson) ||
+        (data.phone !== undefined && existing.phone !== data.phone) ||
+        (data.email !== undefined && existing.email !== data.email) ||
+        (data.address !== undefined && existing.address !== data.address) ||
+        (data.gstin !== undefined && existing.gstin !== data.gstin) ||
+        (data.drugLicenceNo !== undefined && existing.drugLicenceNo !== data.drugLicenceNo) ||
+        (data.active !== undefined && existing.active !== data.active)
+      ? 'UPDATE'
+      : 'NONE';
+  return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
+}
+
 /**
  * Checks every row. A row with a problem becomes an exception and is never saved. Rows that repeat
  * a code in the file are ALL exceptions (nobody can tell which one is meant), and a doctor needs
@@ -518,7 +624,13 @@ export function prepareRows(
   ctx: ImportContext,
 ): PreparedRow[] {
   const prepare =
-    type === 'TESTS' ? prepareTest : type === 'DOCTOR_FEES' ? prepareFee : prepareMedicine;
+    type === 'TESTS'
+      ? prepareTest
+      : type === 'DOCTOR_FEES'
+        ? prepareFee
+        : type === 'SUPPLIERS'
+          ? prepareSupplier
+          : prepareMedicine;
   const rows = sheet.rows.map((row) => prepare(row, ctx));
 
   // Only rows that are fine on their own can make each other ambiguous (a row that is already an
@@ -593,12 +705,32 @@ export async function loadContext(
     doctorBranches: new Set(),
     feeScope,
     medicines: new Map(),
+    suppliers: new Map(),
   };
   const textCell = (cell: RawCell | undefined): string | null => {
     if (typeof cell === 'string') return cell.trim();
     if (typeof cell === 'number' && Number.isFinite(cell)) return String(cell);
     return null;
   };
+  if (type === 'SUPPLIERS') {
+    const codes = [
+      ...new Set(sheet.rows.map((r) => textCell(r.cells.code)).filter((c): c is string => !!c)),
+    ];
+    const found = await tx.pharmacySupplier.findMany({ where: { tenantId, code: { in: codes } } });
+    for (const m of found) {
+      ctx.suppliers.set(m.code, {
+        id: m.id,
+        name: m.name,
+        contactPerson: m.contactPerson,
+        phone: m.phone,
+        email: m.email,
+        address: m.address,
+        gstin: m.gstin,
+        drugLicenceNo: m.drugLicenceNo,
+        active: m.active,
+      });
+    }
+  }
   if (type === 'TESTS' || type === 'MEDICINES') {
     const codes = [
       ...new Set(sheet.rows.map((r) => textCell(r.cells.code)).filter((c): c is string => !!c)),

@@ -20,6 +20,7 @@ import {
 } from '@/lib/imports/client';
 import { batchProblemText, importErrorMessage } from '@/lib/imports/errors';
 import {
+  IMPORT_PHARMACY_ONLY_TYPES,
   IMPORT_PRICE_TYPES,
   IMPORT_TYPES,
   type ImportAction,
@@ -87,7 +88,8 @@ export function ImportsScreen({
 }) {
   const types = IMPORT_TYPES.filter(
     (t) =>
-      (allowPrices || !IMPORT_PRICE_TYPES.includes(t)) && (!onlyTypes || onlyTypes.includes(t)),
+      (allowPrices || !IMPORT_PRICE_TYPES.includes(t)) &&
+      (onlyTypes ? onlyTypes.includes(t) : !IMPORT_PHARMACY_ONLY_TYPES.includes(t)),
   );
   const [type, setType] = useState<ImportType>(types[0] ?? 'MEDICINES');
   const [file, setFile] = useState<File | null>(null);

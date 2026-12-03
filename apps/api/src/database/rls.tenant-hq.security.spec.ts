@@ -581,6 +581,12 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     });
     sampleB.pharmacy_branch_medicines = branchMedicine.id;
 
+    // Pharmacy P1-2: the supplier master.
+    const supplier = await prisma.pharmacySupplier.create({
+      data: { tenantId: tenantB, code: `ISO_SUP_${stamp}`, name: 'Isolation supplier' },
+    });
+    sampleB.pharmacy_suppliers = supplier.id;
+
     const vitals = await prisma.vitalsField.create({
       data: {
         tenantId: tenantB,

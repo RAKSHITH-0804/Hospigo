@@ -3,7 +3,7 @@ import { staffRoute } from '@/lib/auth/staff-route';
 
 type Context = { params: Promise<{ type: string }> };
 
-const TYPES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES'];
+const TYPES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'];
 
 /** GET /api/staff/imports/templates/:type: the sample Excel file for one kind of list. */
 export async function GET(_request: Request, context: Context) {
