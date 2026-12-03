@@ -802,6 +802,31 @@ describe('pharmacy stock tables, rules and triggers (hospigo_test)', () => {
     });
   });
 
+  describe('pharmacy settings', () => {
+    it('one row per hospital, days between 1 and 730, no delete for the application login, isolated by hospital', async () => {
+      const insert = (tenant: string, days: number) =>
+        ownerClient.query(
+          `INSERT INTO pharmacy_settings (id, tenant_id, expiring_soon_days, updated_at) VALUES ($1, $2, $3, now())`,
+          [uniq('ps'), tenant, days],
+        );
+      await expect(insert(A.tenant, 0)).rejects.toThrow(/expiring_soon_days_chk/);
+      await expect(insert(A.tenant, 731)).rejects.toThrow(/expiring_soon_days_chk/);
+      await insert(A.tenant, 730);
+      await expect(insert(A.tenant, 30)).rejects.toThrow(/duplicate key|unique/);
+      const asB = await withTenant(
+        app,
+        B.tenant,
+        async () =>
+          (await app.query(`SELECT 1 FROM pharmacy_settings WHERE tenant_id = $1`, [A.tenant]))
+            .rowCount,
+      );
+      expect(asB).toBe(0);
+      await expect(
+        withTenant(app, A.tenant, () => app.query(`DELETE FROM pharmacy_settings`)),
+      ).rejects.toThrow(/permission denied/);
+    });
+  });
+
   // ------------------------------------------------------------------------------------------ reconcile
   describe('reconcile', () => {
     it('is empty after normal movements and shows a difference if the cache were ever tampered with', async () => {

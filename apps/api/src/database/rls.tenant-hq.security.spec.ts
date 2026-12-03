@@ -588,6 +588,11 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     });
     sampleB.pharmacy_suppliers = supplier.id;
 
+    // Pharmacy P1-4a: the hospital's Pharmacy settings.
+    sampleB.pharmacy_settings = (
+      await prisma.pharmacySettings.create({ data: { tenantId: tenantB, expiringSoonDays: 45 } })
+    ).id;
+
     // Pharmacy P1-3: a goods receipt with one line, its batch and its movement (made by the engine itself).
     const stockMedicine = await prisma.medicine.create({
       data: {
