@@ -41,6 +41,7 @@ beforeEach(() => {
 
 describe('Pharmacy home (P1-0)', () => {
   it('renders the empty home with the words from the copy file and no numbers', async () => {
+    permissions = ['pharmacy.prescriptions.print']; // a Pharmacy permission with no tab yet
     render(await PharmacyPage());
     expect(screen.getByRole('heading', { name: copy.title })).toBeTruthy();
     expect(screen.getByText(copy.emptyTitle)).toBeTruthy();

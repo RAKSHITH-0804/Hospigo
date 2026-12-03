@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-04 — Pharmacy P1-4b, stock screens (branch `feature/pharmacy-p1-4b-stock-screens`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** the Stock tab of the Pharmacy page (On the shelf, Batches, Receipts), the Receive goods form with a live preview from the API, a batch window with history and a small "Correct this batch" form, the expiring-soon days field, Next route handlers under `/api/staff/pharmacy/stock`, the copy file `staff-copy/pharmacy-stock.ts`, realistic stock in the Nandavana dev data (8 supplier invoices through the real route), the Playwright spec `e2e/pharmacy-stock.spec.ts`.
+- **Changed:** the Pharmacy page tests that used `pharmacy.stock.read` for "no tab" now use another permission; the Suppliers e2e test expects three tabs.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** none.
+- **New .env keys (names only):** none.
+- **Tests:** web 2130 to 2165 (188 to 191 suites); API 1511 to 1512 (showcase setup spec +1 case); Playwright stock spec 8 tests; lint, format and TypeScript clean.
+- **Decisions:** `docs/decisions/decisions-p1-4b.md`.
+- **Follow-ups and open items:** GRN numbers; selling and billing; write-off, supplier return and transfer screens; labeled phone cards for empty cells; the docs say the Nandavana PharmacyAdmin is `PA001` but the data holds `PA002`.
+
 ## 2026-12-04 — Pharmacy P1-4a, stock API (branch `feature/pharmacy-p1-4a-stock-api`)
 
 - **Commit hash(es):** unverified (see the branch)

@@ -1,8 +1,10 @@
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
+import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
 import { requireKind } from '@/lib/auth/guards';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharmacy/stock-types';
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 
@@ -40,6 +42,22 @@ export default async function PharmacyPage() {
           initial={suppliers.status === 'ok' ? suppliers.data : null}
           initialErrorCode={suppliers.status === 'ok' ? null : serverErrorCode(suppliers)}
           canWrite={may('pharmacy.masters.write')}
+        />
+      ),
+    });
+  }
+
+  if (may('pharmacy.stock.read')) {
+    const overview = await fetchStaffOnServer<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
+    tabs.push({
+      value: 'stock',
+      content: (
+        <StockScreen
+          initial={overview.status === 'ok' ? overview.data : null}
+          initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
+          canReceive={may('pharmacy.stock.receive')}
+          canAdjust={may('pharmacy.stock.adjust')}
+          canSettings={may('pharmacy.settings.write')}
         />
       ),
     });
