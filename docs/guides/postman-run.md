@@ -32,6 +32,8 @@ Some collections leave state that hospital users cannot remove (a design chosen 
 
 The login routes allow about 20 requests a minute per address and every collection logs in several times. **Wait 65 seconds between collections.** Do not lower the rate limit and do not run two collections at the same time (they share one database).
 
+Pharmacy P1-0 adds `p1-0-pharmacy-access` (health route, Pharmacist and PharmacyAdmin logins, no OPD access); it needs the dev seed of this step (demo Pharmacist logins) and can be run on its own after `e2e:fresh`.
+
 ## 4. Newman (run from the repository root; the logo fixture path is relative to it)
 
 ```powershell

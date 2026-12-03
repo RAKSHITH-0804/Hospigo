@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-03 — Pharmacy P1-0, scaffold, roles and access (branch `feature/pharmacy-scaffold`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** 15 `pharmacy.*` permission codes (`seeds/modules/pharmacy.ts`); role templates Pharmacist and PharmacyAdmin (`pharmacy-stock/pharmacy-roles.ts`); empty API module `pharmacy-stock` with `GET /pharmacy/health` (module switch plus `pharmacy.stock.read`); empty Pharmacy home `/app/pharmacy` with the module switch and a Pharmacy-permission guard; sign-in landing page `/app/landing` (replace redirect) and `landingPathFor` (Pharmacy-only staff land on the Pharmacy home); a sidebar module entry shows only when the module is on AND the person holds a permission of the module (`permissionPrefix` in each module's nav config: OPD and Pharmacy; placeholder modules without codes follow the module switch, a test guards that); `docs/modules/pharmacy/` with the approved plan PDF and a README of phases P1 to P6; owner script `roles:upgrade` (`scripts/upgrade-system-roles.ts`); demo logins `pharmacist1@` and `pharmacyadmin1@demo-north.example.test` (`seeds/pharmacy-dev.ts`); browser spec `e2e/pharmacy-landing.spec.ts`; Postman collection `hospigo-p1-0-pharmacy-access`.
+- **Changed:** a person with no `opd.*` permission (a Pharmacist) no longer sees the OPD queue entry; sign-in goes to `/app/landing` (then `/app` for everyone except Pharmacy-only staff); `shellNavFromEnabledModules` takes an optional permissions list; `staff.config.ts` adds the two templates (one line); `staff.endpoints.spec.ts` expects the two new templates.
+- **Removed:** the "Coming later" placeholder on `/app/pharmacy`.
+- **Database (migrations, roles, RLS):** none. New permission codes reach Super Admin and Admin of new hospitals through `ensureSystemRolesForTenant`; existing hospitals get them from the new owner script `npm run roles:upgrade` (dry run by default, `--apply` adds; system roles only, only adds, audit with codes only).
+- **New .env keys (names only):** `WEB_LANDING_HOSPITAL` (optional, default `/app/landing`).
+- **Tests:** API 1175 to 1216 (97 to 100 suites), web 2042 (measured on clean develop) to 2070 (179 to 183 suites); browser 100 passed, 10 skipped (opt-in screenshots); Postman p1-0: 14 requests, 16 assertions, 0 failed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-p1-0.md`.
+- **Follow-ups and open items:** when IPD, Lab, Radiology or Online booking get their first permission code, set their `permissionPrefix` (a test fails until then); run `roles:upgrade` on every deploy that adds codes.
+
 ## 2026-12-03 — Phase 3 groundwork, run 2, part 2 — charge item category for Radiology (branch `feature/charge-item-category`)
 
 - **Commit hash(es):** unverified (not committed yet)

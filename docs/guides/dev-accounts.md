@@ -76,6 +76,17 @@ Invented emails only. Roles Receptionist / Nurse / Doctor get `opd.masters.read`
 
 Doctor 1 at DEMO_NORTH has availability switch off; one DEMO_SOUTH doctor has leave for tomorrow (IST). Login still uses the branch access codes above.
 
+## Pharmacy demo staff (Pharmacy P1-0; same `SEED_STAFF_PASSWORD`)
+
+Made by the dev seed for the demo hospital that has Pharmacy switched on (`DEMO_NORTH`); the roles come from the same Pharmacist and PharmacyAdmin starting sets a Super Admin can pick in Staff and Roles (`apps/api/prisma/seeds/pharmacy-dev.ts`).
+
+| Role          | Email                                    | Access code       | Password env var      | Lands on        |
+| ------------- | ---------------------------------------- | ----------------- | --------------------- | --------------- |
+| Pharmacist    | `pharmacist1@demo-north.example.test`    | `demo-north-main` | `SEED_STAFF_PASSWORD` | `/app/pharmacy` |
+| PharmacyAdmin | `pharmacyadmin1@demo-north.example.test` | `demo-north-main` | `SEED_STAFF_PASSWORD` | `/app/pharmacy` |
+
+Convention (all demo users): email `<role><number>@<hospital>.example.test`, the main-branch access code, and the password is the one in `.env` named in the table (staff roles share `SEED_STAFF_PASSWORD`; the passwords themselves are never in the repo). Re-run the dev seed to get them.
+
 ## Useful to know
 
 - **Open the web app at exactly the host in** `APP_URL` (`http://127.0.0.1:3001` in dev). Cookies are per host, and the Origin check compares against `APP_URL`.

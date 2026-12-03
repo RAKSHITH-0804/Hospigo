@@ -1,4 +1,5 @@
 /** Limits and fixed lists of the staff and roles screens. One place, no magic numbers. */
+import { PHARMACY_ROLE_TEMPLATES } from '../pharmacy-stock/pharmacy-roles';
 
 export const STAFF_LIMITS = {
   nameMax: 100,
@@ -123,4 +124,5 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'patients.history.view_all',
     ],
   },
+  ...PHARMACY_ROLE_TEMPLATES,
 ];

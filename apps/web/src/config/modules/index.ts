@@ -27,9 +27,13 @@ export type ShellNavItem = { href: string; label: string; icon?: string };
 
 /**
  * Build sidebar items: Dashboard first, then enabled modules present in the mapping.
- * Unknown codes are skipped (no hardcoding of a full hospital menu).
+ * Unknown codes are skipped (no hardcoding of a full hospital menu). Pass the person's permissions
+ * and an entry that needs one (Pharmacy) is hidden from anyone without it.
  */
-export function shellNavFromEnabledModules(modules: EnabledModuleRef[]): ShellNavItem[] {
+export function shellNavFromEnabledModules(
+  modules: EnabledModuleRef[],
+  permissions?: readonly string[],
+): ShellNavItem[] {
   const items: ShellNavItem[] = [
     { href: '/app', label: staffCopy.nav.dashboard, icon: 'dashboard' },
   ];
@@ -40,6 +44,14 @@ export function shellNavFromEnabledModules(modules: EnabledModuleRef[]): ShellNa
       continue;
     }
     if (seenHrefs.has(cfg.href)) {
+      continue;
+    }
+    // A module with a permission prefix shows only to people holding one (when the caller knows them).
+    if (
+      cfg.permissionPrefix &&
+      permissions &&
+      !permissions.some((p) => p.startsWith(cfg.permissionPrefix as string))
+    ) {
       continue;
     }
     seenHrefs.add(cfg.href);

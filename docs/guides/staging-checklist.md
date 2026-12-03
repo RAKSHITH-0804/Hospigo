@@ -34,6 +34,17 @@ Use before first live or staging promote. Names only — fill values in the envi
 - Production API **refuses to start** if any hospital has `isTest=true`.
 - Do not run `SEED_*` passwords in production env files.
 
+## Deploy order (every deploy)
+
+1. Install and migrate: `npm ci`, then `npm run prisma:migrate -w @hospigo/api` (applies pending migrations only).
+2. **Reference seed** (modules and permission codes; outside development it writes no hospitals and no users): `npm run prisma:seed -w @hospigo/api`.
+3. **Roles upgrade, after the seed** (owner login). A new permission code reaches the Super Admin and Admin roles of hospitals that already exist ONLY through this step. First the dry run, which prints per hospital what it would add and changes nothing:
+   `npm run roles:upgrade -w @hospigo/api`
+   Read the list, then apply (only adds missing codes to the two system roles, never removes, never touches a custom role, safe to run twice, writes an audit entry per hospital):
+   `npm run roles:upgrade -w @hospigo/api -- --apply`
+   One hospital only: add `--hospital CODE`.
+4. Start the API and the web app.
+
 ## Swagger
 
 - Off when `NODE_ENV=production` (no `/docs`).
