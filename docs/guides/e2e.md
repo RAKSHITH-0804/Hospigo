@@ -30,7 +30,7 @@ npm run e2e
 **Against an isolated stack** that never touches your dev servers or dev database (API 3100 and web 3101 on `hospigo_test`, built into its own folder `apps/web/.next-e2e`):
 
 ```powershell
-$env:NODE_ENV="development"; $env:DATABASE_URL_OWNER=$env:DATABASE_URL_OWNER_TEST; npm run prisma:seed -w @hospigo/api   # once; fake demo hospitals only
+npm run e2e:fresh   # rebuilds hospigo_test, seeds the test fixtures (prisma:seed-fixtures) and the Pharmacy logins of the browser tests; hospigo_test only
 npm run build -w @hospigo/api
 npm run e2e:stack          # leave it running in its own terminal
 $env:E2E_BASE_URL="http://127.0.0.1:3101"; npm run e2e

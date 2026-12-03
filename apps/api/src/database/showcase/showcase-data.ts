@@ -28,7 +28,203 @@ export type ShowcaseHospital = {
   receptionists: string[];
   nurses: string[];
   doctors: ShowcaseDoctor[];
+  /** The modules switched on for every branch (OPD is always among them). */
+  moduleCodes: string[];
+  /** The Pharmacist and PharmacyAdmin made from the role templates (only where PHARMACY is on). */
+  pharmacyPeople: ShowcasePharmacyPerson[];
+  suppliers: ShowcaseSupplier[];
 };
+
+/** What a medicine master row carries besides its name (Pharmacy P1-1): all invented makers, no real brand owners. */
+type MedicineDetail = {
+  strength: string | null;
+  unit: string;
+  packSize: number;
+  manufacturer: string;
+  schedule: 'NONE' | 'H';
+  reorderLevel: number;
+};
+const MAKERS = {
+  kaveri: 'Kaveri Lifesciences',
+  sahyadri: 'Sahyadri Pharma',
+  malabar: 'Malabar Remedies',
+  deccan: 'Deccan Healthcare',
+  narmada: 'Narmada Formulations',
+} as const;
+const tab = (
+  strength: string,
+  maker: keyof typeof MAKERS,
+  schedule: 'NONE' | 'H' = 'NONE',
+  reorderLevel = 100,
+): MedicineDetail => ({
+  strength,
+  unit: 'TABLET',
+  packSize: 10,
+  manufacturer: MAKERS[maker],
+  schedule,
+  reorderLevel,
+});
+const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
+  PARA500: tab('500 mg', 'kaveri', 'NONE', 200),
+  DOLO650: tab('650 mg', 'sahyadri', 'NONE', 200),
+  AZI500: tab('500 mg', 'deccan', 'H', 60),
+  AMOXCLAV: tab('625 mg', 'malabar', 'H', 60),
+  CETRIZ10: tab('10 mg', 'narmada', 'NONE', 100),
+  PANTO40: tab('40 mg', 'kaveri', 'H', 120),
+  ORS: {
+    strength: null,
+    unit: 'SACHET',
+    packSize: 1,
+    manufacturer: MAKERS.narmada,
+    schedule: 'NONE',
+    reorderLevel: 150,
+  },
+  METF500: tab('500 mg', 'sahyadri', 'H', 150),
+  AMLO5: tab('5 mg', 'deccan', 'H', 150),
+  TELMI40: tab('40 mg', 'malabar', 'H', 120),
+  ATORVA10: tab('10 mg', 'kaveri', 'H', 120),
+  IBU400: tab('400 mg', 'narmada', 'NONE', 100),
+  DICLO50: tab('50 mg', 'deccan', 'H', 100),
+  CALD3: tab('500 mg and 250 IU', 'sahyadri', 'NONE', 100),
+  BCOMP: {
+    strength: null,
+    unit: 'CAPSULE',
+    packSize: 10,
+    manufacturer: MAKERS.malabar,
+    schedule: 'NONE',
+    reorderLevel: 100,
+  },
+  ASPIRIN75: tab('75 mg', 'kaveri', 'NONE', 100),
+  COUGHSYR: {
+    strength: '100 ml',
+    unit: 'BOTTLE',
+    packSize: 1,
+    manufacturer: MAKERS.narmada,
+    schedule: 'NONE',
+    reorderLevel: 30,
+  },
+  SALBUT: {
+    strength: '100 mcg per puff',
+    unit: 'PIECE',
+    packSize: 1,
+    manufacturer: MAKERS.deccan,
+    schedule: 'H',
+    reorderLevel: 20,
+  },
+  MONTEL10: tab('10 mg', 'sahyadri', 'H', 80),
+  FOLIC5: tab('5 mg', 'malabar', 'NONE', 100),
+  IRON: tab('100 mg iron and 0.5 mg folic acid', 'kaveri', 'NONE', 100),
+  OFLOX: {
+    strength: '0.3 percent, 5 ml',
+    unit: 'BOTTLE',
+    packSize: 1,
+    manufacturer: MAKERS.deccan,
+    schedule: 'H',
+    reorderLevel: 20,
+  },
+  CARBOXY: {
+    strength: '0.5 percent, 10 ml',
+    unit: 'BOTTLE',
+    packSize: 1,
+    manufacturer: MAKERS.sahyadri,
+    schedule: 'NONE',
+    reorderLevel: 20,
+  },
+  NASAL: {
+    strength: '0.1 percent, 10 ml',
+    unit: 'BOTTLE',
+    packSize: 1,
+    manufacturer: MAKERS.narmada,
+    schedule: 'NONE',
+    reorderLevel: 20,
+  },
+  CLOBET: {
+    strength: '0.05 percent, 20 g',
+    unit: 'TUBE',
+    packSize: 1,
+    manufacturer: MAKERS.malabar,
+    schedule: 'H',
+    reorderLevel: 20,
+  },
+  DOMPER: tab('10 mg', 'kaveri', 'H', 100),
+  LOPERA: {
+    strength: '2 mg',
+    unit: 'CAPSULE',
+    packSize: 10,
+    manufacturer: MAKERS.deccan,
+    schedule: 'NONE',
+    reorderLevel: 60,
+  },
+  GLIMEP1: tab('1 mg', 'sahyadri', 'H', 100),
+  CLOPID75: tab('75 mg', 'malabar', 'H', 100),
+  METOP25: tab('25 mg', 'deccan', 'H', 100),
+};
+
+/** The suppliers of the Pharmacy of a showcase hospital: invented companies, realistic-looking numbers. */
+export type ShowcaseSupplier = {
+  code: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  gstin: string;
+  drugLicenceNo: string;
+};
+export type ShowcasePharmacyPerson = { name: string; role: 'PHARMACIST' | 'PHARMACY_ADMIN' };
+
+export const NANDAVANA_SUPPLIERS: ShowcaseSupplier[] = [
+  {
+    code: 'SUP001',
+    name: 'Sahyadri Medical Distributors',
+    contactPerson: 'Ganesh Hebbar',
+    phone: '0836 2301 4455',
+    email: 'orders@sahyadri-medical.example.org',
+    address: 'Plot 21, APMC Yard, Gokul Road, Hubballi, Karnataka 580030',
+    gstin: '29AABCS4521K1Z7',
+    drugLicenceNo: 'KA-HBL-20B-114562 / 21B-114563',
+  },
+  {
+    code: 'SUP002',
+    name: 'Malnad Pharma Agencies',
+    contactPerson: 'Vasudha Bhat',
+    phone: '08182 2650 21',
+    email: 'sales@malnad-pharma.example.org',
+    address: '8, Savalanga Road, Shivamogga, Karnataka 577201',
+    gstin: '29AAFCM7712D1ZQ',
+    drugLicenceNo: 'KA-SMG-20B-091873 / 21B-091874',
+  },
+  {
+    code: 'SUP003',
+    name: 'Deccan Surgical and Pharma Supplies',
+    contactPerson: 'Imran Pasha',
+    phone: '080 2299 0178',
+    email: 'accounts@deccan-surgical.example.org',
+    address: '42, 3rd Cross, Chickpet, Bengaluru, Karnataka 560053',
+    gstin: '29AAECD3308P1ZK',
+    drugLicenceNo: 'KA-BLR-20B-203391 / 21B-203392',
+  },
+  {
+    code: 'SUP004',
+    name: 'Kaveri Lifesciences Private Limited',
+    contactPerson: 'Divya Raghavan',
+    phone: '080 4123 5567',
+    email: 'institutional@kaveri-lifesciences.example.org',
+    address: '17, Peenya Industrial Area, Phase 2, Bengaluru, Karnataka 560058',
+    gstin: '29AABCK9084M1Z2',
+    drugLicenceNo: 'KA-MFG-25/2014 / 28D/2014',
+  },
+  {
+    code: 'SUP005',
+    name: 'Dharwad Wholesale Drugs',
+    contactPerson: 'Mallikarjun Hiremath',
+    phone: '0836 2447 802',
+    email: 'dwdrugs@dharwad-wholesale.example.org',
+    address: '5, Subhash Road, Dharwad, Karnataka 580001',
+    gstin: '29ADKPH2276L1ZV',
+    drugLicenceNo: 'KA-DWD-20B-077120 / 21B-077121',
+  },
+];
 
 export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
   {
@@ -48,6 +244,12 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { code: 'HUBBALLI', name: 'Hubballi Main', accessCode: 'nandavana-hubballi', isMain: true },
       { code: 'DHARWAD', name: 'Dharwad Clinic', accessCode: 'nandavana-dharwad', isMain: false },
     ],
+    moduleCodes: ['OPD', 'IPD', 'LAB', 'RADIOLOGY', 'ONLINE_BOOKING', 'PHARMACY'],
+    pharmacyPeople: [
+      { name: 'Lakshmi Prabhu', role: 'PHARMACIST' },
+      { name: 'Mahesh Shetty', role: 'PHARMACY_ADMIN' },
+    ],
+    suppliers: NANDAVANA_SUPPLIERS,
     superAdmin: 'Ramesh Kulkarni',
     admin: 'Shobha Patil',
     receptionists: ['Anitha Gowda', 'Mohammed Irfan'],
@@ -112,6 +314,9 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { code: 'UDUPI', name: 'Udupi Clinic', accessCode: 'sagarika-udupi', isMain: false },
     ],
     superAdmin: 'Lakshmi Prabhu',
+    moduleCodes: ['OPD'],
+    pharmacyPeople: [],
+    suppliers: [],
     admin: "Joseph D'Souza",
     receptionists: ['Pooja Shetty', 'Abdul Rahim'],
     nurses: ['Sister Reshma Pinto', 'Deepa Bhat'],
@@ -333,7 +538,7 @@ export const ADVICE = [
   'Review with reports.',
 ];
 
-export const MEDICINES: Array<{ code: string; name: string; composition: string; form: string }> = [
+const BASE_MEDICINES: Array<{ code: string; name: string; composition: string; form: string }> = [
   {
     code: 'PARA500',
     name: 'Paracetamol 500 mg',
@@ -480,3 +685,8 @@ export const TESTS: Array<{ code: string; name: string; price: number }> = [
   { code: 'OCT', name: 'OCT retina', price: 1200 },
   { code: 'PTA', name: 'Pure tone audiometry', price: 500 },
 ];
+
+export const MEDICINES = BASE_MEDICINES.map((medicine) => ({
+  ...medicine,
+  ...(MEDICINE_DETAILS[medicine.code] ?? {}),
+}));

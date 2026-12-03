@@ -1,99 +1,83 @@
 # Dev accounts (local development only)
 
-Fake accounts created by the dev seed (`npm run prisma:seed -w @hospigo/api`, runs only when `NODE_ENV=development`) and by the HQ admin script. They exist only in local dev databases. **Production gets reference data only: no hospitals, no users, no HQ account until a real HQ admin is created on the server.**
+The development database `hospigo` is built by **`npm run dev:reset`** and holds two invented hospitals with Indian names, **Nandavana Multispeciality Hospital** (Hubballi) and **Sagarika Heart and Eye Centre** (Mangaluru), plus two Indigo people. Nobody in it is real. **Production gets reference data only: no hospitals, no users, no HQ account until a real HQ admin is created on the server.**
 
-Passwords are never written in this repo. Seed passwords come from `.env` (see below).
+Passwords are never written in this repo. They come from `.env` (table below). The test fixtures (Demo-named clinics for Jest, Postman and the browser tests) live **only in `hospigo_test`** and are not described here; see the last section.
 
 ## Access codes (staff login only, never shown to patients)
 
-| Hospital          | Branch      | Access code       |
-| ----------------- | ----------- | ----------------- |
-| Demo North Clinic | Main Branch | `demo-north-main` |
-| Demo North Clinic | East branch | `demo-north-east` |
-| Demo South Clinic | Main Branch | `demo-south-main` |
-| Demo South Clinic | West branch | `demo-south-west` |
+| Hospital                           | Branch         | Access code          | Modules on                                         |
+| ---------------------------------- | -------------- | -------------------- | -------------------------------------------------- |
+| Nandavana Multispeciality Hospital | Hubballi Main  | `nandavana-hubballi` | OPD, IPD, Lab, Radiology, Online booking, Pharmacy |
+| Nandavana Multispeciality Hospital | Dharwad Clinic | `nandavana-dharwad`  | the same                                           |
+| Sagarika Heart and Eye Centre      | Mangaluru Main | `sagarika-mangaluru` | OPD                                                |
+| Sagarika Heart and Eye Centre      | Udupi Clinic   | `sagarika-udupi`     | OPD                                                |
 
-## Hospital staff (Hospital staff tab: access code, email, password)
+A person can sign in only with the code of a branch they are assigned to. Any other code gives the same generic error as a wrong password.
 
-| Email                                 | Works with access code               | Role                                                            | Password env var             |
-| ------------------------------------- | ------------------------------------ | --------------------------------------------------------------- | ---------------------------- |
-| `superadmin@demo-north.example.test`  | `demo-north-main`                    | SUPER_ADMIN                                                     | `SEED_SUPERADMIN_PASSWORD`   |
-| `branchadmin@demo-north.example.test` | `demo-north-main`                    | BRANCH_ADMIN                                                    | `SEED_BRANCH_ADMIN_PASSWORD` |
-| `staff@demo-north.example.test`       | `demo-north-main`, `demo-north-east` | SUPER_ADMIN (hospital scope) plus branch admin on both branches | `SEED_STAFF_PASSWORD`        |
-| `mustchange@demo-north.example.test`  | `demo-north-main`                    | BRANCH_ADMIN, forced password change                            | `SEED_STAFF_PASSWORD`        |
-| `superadmin@demo-south.example.test`  | `demo-south-main`                    | SUPER_ADMIN                                                     | `SEED_SUPERADMIN_PASSWORD`   |
-| `branchadmin@demo-south.example.test` | `demo-south-main`                    | BRANCH_ADMIN                                                    | `SEED_BRANCH_ADMIN_PASSWORD` |
-| `staff@demo-south.example.test`       | `demo-south-main`, `demo-south-west` | SUPER_ADMIN (hospital scope) plus branch admin on both branches | `SEED_STAFF_PASSWORD`        |
-| `mustchange@demo-south.example.test`  | `demo-south-main`                    | BRANCH_ADMIN, forced password change                            | `SEED_STAFF_PASSWORD`        |
+## Passwords (names of the variables in `.env`)
 
-A user can log in only with the code of a branch they are assigned to. Any other code gives the same generic error as a wrong password.
+| Who                                                           | Variable                                            |
+| ------------------------------------------------------------- | --------------------------------------------------- |
+| Super Admin of a hospital                                     | `SEED_SUPERADMIN_PASSWORD`                          |
+| Admin (branch admin) of a hospital                            | `SEED_BRANCH_ADMIN_PASSWORD`                        |
+| Every other staff member (doctor, nurse, reception, Pharmacy) | `SEED_STAFF_PASSWORD`                               |
+| The two Indigo people                                         | `SEED_INDIGO_PASSWORD` (else `SEED_STAFF_PASSWORD`) |
 
-## OPD mock staff (Phase 2; same `SEED_STAFF_PASSWORD`)
+Email convention: `firstname.lastname@<hospital>.example.org` (`nandavana`, `sagarika`, `indigo`). `example.org` is reserved for examples and can never receive mail.
 
-Invented emails only. Login uses the Access Code of the branch the user is assigned to; any other code gives the same generic error.
+## Nandavana Multispeciality Hospital (sign in at `/login`)
 
-| Hospital   | Role         | Email                                           | Access code       | Checked 16 Nov 2026                                     |
-| ---------- | ------------ | ----------------------------------------------- | ----------------- | ------------------------------------------------------- |
-| DEMO_NORTH | Receptionist | `receptionist1@demo-north.example.test`         | `demo-north-main` | Yes; refused on `demo-north-east` and `demo-south-main` |
-| DEMO_NORTH | Receptionist | `receptionist2@demo-north.example.test`         | `demo-north-main` | Yes                                                     |
-| DEMO_NORTH | Nurse        | `nurse1@demo-north.example.test`                | `demo-north-main` | Yes                                                     |
-| DEMO_NORTH | Nurse        | `nurse2@demo-north.example.test`                | `demo-north-main` | Yes                                                     |
-| DEMO_NORTH | Doctor       | `doctor1@demo-north.example.test`               | `demo-north-main` | Yes                                                     |
-| DEMO_NORTH | Doctor       | `doctor2@` to `doctor5@demo-north.example.test` | `demo-north-main` | Not individually checked                                |
-| DEMO_SOUTH | Receptionist | `receptionist1@demo-south.example.test`         | `demo-south-main` | Yes                                                     |
-| DEMO_SOUTH | Receptionist | `receptionist2@demo-south.example.test`         | `demo-south-main` | Not individually checked                                |
-| DEMO_SOUTH | Nurse        | `nurse1@demo-south.example.test`                | `demo-south-main` | Yes                                                     |
-| DEMO_SOUTH | Nurse        | `nurse2@demo-south.example.test`                | `demo-south-main` | Not individually checked                                |
-| DEMO_SOUTH | Doctor       | `doctor1@` to `doctor3@demo-south.example.test` | `demo-south-main` | Not individually checked                                |
+| Code  | Name                  | Email                                     | Role                                | Access code(s)                            |
+| ----- | --------------------- | ----------------------------------------- | ----------------------------------- | ----------------------------------------- |
+| SA001 | Ramesh Kulkarni       | `ramesh.kulkarni@nandavana.example.org`   | Super Admin (hospital)              | `nandavana-hubballi`                      |
+| AD001 | Shobha Patil          | `shobha.patil@nandavana.example.org`      | Admin (branch admin, both branches) | `nandavana-hubballi`, `nandavana-dharwad` |
+| RC001 | Anitha Gowda          | `anitha.gowda@nandavana.example.org`      | Receptionist                        | `nandavana-hubballi`                      |
+| RC002 | Mohammed Irfan        | `mohammed.irfan@nandavana.example.org`    | Receptionist                        | `nandavana-hubballi`                      |
+| NU001 | Sister Mercy Thomas   | `mercy.thomas@nandavana.example.org`      | Nurse                               | `nandavana-hubballi`                      |
+| NU002 | Kavitha Nayak         | `kavitha.nayak@nandavana.example.org`     | Nurse                               | `nandavana-hubballi`                      |
+| DR001 | Dr. Vinayak Hegde     | `vinayak.hegde@nandavana.example.org`     | Doctor, General Medicine            | `nandavana-hubballi`                      |
+| DR002 | Dr. Meenakshi Iyer    | `meenakshi.iyer@nandavana.example.org`    | Doctor, Paediatrics                 | `nandavana-hubballi`                      |
+| DR003 | Dr. Suresh Naik       | `suresh.naik@nandavana.example.org`       | Doctor, Orthopaedics                | `nandavana-hubballi`                      |
+| DR004 | Dr. Farhana Sheikh    | `farhana.sheikh@nandavana.example.org`    | Doctor, Gynaecology                 | `nandavana-hubballi`                      |
+| DR005 | Dr. Prakash Deshpande | `prakash.deshpande@nandavana.example.org` | Doctor, ENT                         | `nandavana-hubballi`                      |
+| PH001 | Lakshmi Prabhu        | `lakshmi.prabhu@nandavana.example.org`    | **Pharmacist** (Pharmacy only)      | `nandavana-hubballi`                      |
+| PA001 | Mahesh Shetty         | `mahesh.shetty@nandavana.example.org`     | **PharmacyAdmin** (Pharmacy only)   | `nandavana-hubballi`, `nandavana-dharwad` |
 
-What each role gets (from `GET /auth/me`, checked for Receptionist and Nurse):
+The Pharmacist and the PharmacyAdmin hold only `pharmacy.*` permissions (the Pharmacist and PharmacyAdmin starting sets of the Roles screen), so they land on `/app/pharmacy` after sign-in. The PharmacyAdmin may add and change medicines and suppliers; the Pharmacist may only read them. Nandavana also holds 30 medicines with strength, unit, pack size, maker, schedule and reorder level, and five suppliers.
 
-- Receptionist: `patients.registry.read`, `patients.registry.write`, `opd.masters.read` (no Settings item).
-- Nurse: `patients.registry.read`, `opd.masters.read`.
-- Doctor: same as Nurse in the seed (not yet checked with `/auth/me`).
-- After Step 5a (re-run the dev seed to get them): Nurse also gets `opd.queue.read`, `opd.vitals.read`, `opd.vitals.write`, `opd.notes.read`; Doctor gets those plus `opd.notes.write`.
+## Sagarika Heart and Eye Centre
 
-Doctor 1 at DEMO_NORTH has the availability switch off; one DEMO_SOUTH doctor has leave for tomorrow (IST).
+| Code  | Name                 | Email                                   | Role                                | Access code(s)                         |
+| ----- | -------------------- | --------------------------------------- | ----------------------------------- | -------------------------------------- |
+| SA001 | Lakshmi Prabhu       | `lakshmi.prabhu@sagarika.example.org`   | Super Admin (hospital)              | `sagarika-mangaluru`                   |
+| AD001 | Joseph D'Souza       | `joseph.d.souza@sagarika.example.org`   | Admin (branch admin, both branches) | `sagarika-mangaluru`, `sagarika-udupi` |
+| RC001 | Pooja Shetty         | `pooja.shetty@sagarika.example.org`     | Receptionist                        | `sagarika-mangaluru`                   |
+| RC002 | Abdul Rahim          | `abdul.rahim@sagarika.example.org`      | Receptionist                        | `sagarika-mangaluru`                   |
+| NU001 | Sister Reshma Pinto  | `reshma.pinto@sagarika.example.org`     | Nurse                               | `sagarika-mangaluru`                   |
+| NU002 | Deepa Bhat           | `deepa.bhat@sagarika.example.org`       | Nurse                               | `sagarika-mangaluru`                   |
+| DR001 | Dr. Narayan Rao      | `narayan.rao@sagarika.example.org`      | Doctor                              | `sagarika-mangaluru`                   |
+| DR002 | Dr. Sunitha Kamath   | `sunitha.kamath@sagarika.example.org`   | Doctor                              | `sagarika-mangaluru`                   |
+| DR003 | Dr. Anil Menon       | `anil.menon@sagarika.example.org`       | Doctor                              | `sagarika-mangaluru`                   |
+| DR004 | Dr. Rukmini Bhandary | `rukmini.bhandary@sagarika.example.org` | Doctor                              | `sagarika-mangaluru`                   |
+
+Sagarika has no Pharmacy, so it has no Pharmacy people. (The Super Admin of Sagarika and the Pharmacist of Nandavana happen to share a first and last name; they are different people in different hospitals.)
 
 ## Indigo HQ (Indigo HQ tab: email and password, no access code)
 
-No HQ user is seeded. Create a demo one on your local dev database:
+| Name          | Email                              | Role                                                                                             |
+| ------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Anil Deshmukh | `anil.deshmukh@indigo.example.org` | HQ Admin (owner): sees every hospital, creates hospitals, switches modules, makes HQ Staff       |
+| Divya Menon   | `divya.menon@indigo.example.org`   | HQ Staff: sees only the hospitals an HQ Admin assigned (Nandavana and Sagarika), no access codes |
 
-```
-npm run create-hq-admin -w @hospigo/api -- <email>
-```
-
-The script prints a random one-time password once (copy it from the terminal, never into chat or Git). The first login forces a password change. Example email used in dev: `hqdemo@indigo-demo.example.test`.
-
-## OPD mock staff (Phase 2 Step 2; same `SEED_STAFF_PASSWORD`)
-
-Invented emails only. Roles Receptionist / Nurse / Doctor get `opd.masters.read` (not price/settings write).
-
-| Hospital code | Emails                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| DEMO_NORTH    | `doctor1@…` … `doctor5@demo-north.example.test`; `receptionist1@…` / `receptionist2@…`; `nurse1@…` / `nurse2@demo-north.example.test` |
-| DEMO_SOUTH    | `doctor1@…` … `doctor3@demo-south.example.test`; `receptionist1@…` / `receptionist2@…`; `nurse1@…` / `nurse2@demo-south.example.test` |
-
-Doctor 1 at DEMO_NORTH has availability switch off; one DEMO_SOUTH doctor has leave for tomorrow (IST). Login still uses the branch access codes above.
-
-## Pharmacy demo staff (Pharmacy P1-0; same `SEED_STAFF_PASSWORD`)
-
-Made by the dev seed for the demo hospital that has Pharmacy switched on (`DEMO_NORTH`); the roles come from the same Pharmacist and PharmacyAdmin starting sets a Super Admin can pick in Staff and Roles (`apps/api/prisma/seeds/pharmacy-dev.ts`).
-
-| Role          | Email                                    | Access code       | Password env var      | Lands on        |
-| ------------- | ---------------------------------------- | ----------------- | --------------------- | --------------- |
-| Pharmacist    | `pharmacist1@demo-north.example.test`    | `demo-north-main` | `SEED_STAFF_PASSWORD` | `/app/pharmacy` |
-| PharmacyAdmin | `pharmacyadmin1@demo-north.example.test` | `demo-north-main` | `SEED_STAFF_PASSWORD` | `/app/pharmacy` |
-
-Convention (all demo users): email `<role><number>@<hospital>.example.test`, the main-branch access code, and the password is the one in `.env` named in the table (staff roles share `SEED_STAFF_PASSWORD`; the passwords themselves are never in the repo). Re-run the dev seed to get them.
+Sign in with the access code left empty. HQ never enters a hospital. To make one more HQ Admin on your own machine: `npm run create-hq-admin -w @hospigo/api -- <email>` (prints a one-time password once; copy it from the terminal, never into chat or Git).
 
 ## Useful to know
 
 - **Open the web app at exactly the host in** `APP_URL` (`http://127.0.0.1:3001` in dev). Cookies are per host, and the Origin check compares against `APP_URL`.
 - **Lockout:** 5 failed logins for the same code and email within 15 minutes lock that pair for 15 minutes, with the same generic error. All limits are in `apps/api/src/modules/auth/auth.config.ts`.
-- **Reset:** re-running the dev seed resets every seeded user's password to its `SEED_`* value and turns the forced change back on for the `mustchange@` users. It does not touch HQ users.
-- **Postman:** a "Hospigo Local" environment holds `baseUrl` and the passwords as current values. Never use Initial values for passwords.
-- **Dual roles:** staff@demo-north.example.test and staff@demo-south.example.test ("Seed Staff Dual") hold two roles on purpose, so the user menu shows two badges.
+- **Rebuild:** `npm run dev:reset` drops and recreates the database, so every password goes back to its `.env` value. Read the checklist in `docs/guides/dev-commands.md` ("Before you reset") first.
+- **Postman:** a "Hospigo Local" environment holds `baseUrl` and the passwords as current values. Never use Initial values for passwords. The committed collections sign in as the test fixtures (below), so run them against the isolated test stack (`docs/guides/postman-run.md`), not against this database.
 
 ## Check the real data
 
@@ -107,31 +91,6 @@ ORDER BY h.name, b.is_main DESC;
 
 If this differs from the tables above, the seed was changed, so update this file.
 
-## Step 5b click path accounts
+## The test fixtures live only in `hospigo_test`
 
-For the nurse and doctor screens use `nurse1@demo-north.example.test` and `doctor2@demo-north.example.test` (access code `demo-north-main`), plus `receptionist1@demo-north.example.test` to create the visits. Re-run the dev seed once after pulling Step 5a so these roles hold the queue, vitals and notes permissions. Doctor 1 has the availability switch off, so use doctor 2 to 5.
-
-After Step 5b the dev Receptionist role also holds `opd.queue.read`: reception sees the whole branch queue (read only). Re-run the dev seed to get it.
-
-## Step 7c additions
-
-- After re-running the dev seed: the Doctor role also gets `opd.doctors.own` (My profile); SuperAdmin and Branch Admin get `opd.doctors.read` and `opd.doctors.write` (the Doctors settings page). SuperAdmin and Branch Admin never get `opd.doctors.own` (they have no doctor profile).
-- Demo doctors have FAKE profile details (qualifications, speciality, `DEMO-REG-000n`) so the prescription has something to print, except **doctor 2** of each hospital, which stays empty to show the reminder. The seed fills details only while empty, so it never overwrites what you typed.
-
-## Step 7d additions
-
-- After `npm run prisma:migrate -w @hospigo/api` and the dev seed: the Branch Admin role no longer holds `role.write` (only the SuperAdmin makes roles). New people added on the Staff page get a random password and an activation email; the activation link sets their own password. Test people made by the Postman 7d collection use `pm7d.test@demo-north.example.test` (switched off at the end).
-- My profile is open to every demo login, including Receptionist and Nurse; Staff and Roles appear only for people with `user.read` or `role.read` (both Admin roles).
-
-## Step 7e additions
-
-- After `npm run prisma:migrate -w @hospigo/api` and a restart (no seed change): the SuperAdmin of a demo hospital uploads the logo (Settings, Logo); Doctors upload their own signature or stamp in My profile; Receptionist and Nurse can only see the logo through the printed documents. Test pictures made by the Postman 7e collection are removed at its end (they stay on record).
-
-## HQ people (Phase 2.2; the sign-in form with an EMPTY access code)
-
-HQ (Indigo, the software owners) never enters a hospital. When `SEED_INDIGO_PASSWORD` is set in `.env` (the showcase seed falls back to `SEED_STAFF_PASSWORD`), the seeds create two fake HQ accounts (never in production):
-
-- `hq.admin@indigo.example.org`: HQ Admin, sees every hospital, creates hospitals, switches modules, makes HQ Staff.
-- `hq.staff@indigo.example.org`: HQ Staff, sees only the hospitals an HQ Admin assigned (in the test database: Demo North), no access codes, cannot create hospitals.
-
-Both use that password. Sign in with the access code left empty: the Hospitals page opens; there is no Enter button. In Postman add `indigoPassword` to the Hospigo Local environment. The old accounts `owner@indigo-demo.example.test` and `employee@indigo-demo.example.test` are gone.
+The Jest, Postman and browser tests need fixed hospitals, logins and ids. They are made by `npm run prisma:seed-fixtures -w @hospigo/api` (called by `npm run e2e:fresh`), which **refuses any database except `hospigo_test`** (or `hospigo_test_<suffix>`), and the two Pharmacy logins of the browser tests by `npm run prisma:seed-browser-people -w @hospigo/api` (same guard). Never run them against `hospigo`; the development database is built only by `npm run dev:reset`. `npm run prisma:seed` writes reference data only (modules, permission codes, upload types, role templates) and no hospital, person or patient, in any database.

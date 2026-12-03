@@ -146,7 +146,7 @@ if (process.env.SHOT_HQ !== '0' && process.env.SEED_INDIGO_PASSWORD) {
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel('Email').fill('hq.admin@indigo.example.org');
+  await page.getByLabel('Email').fill('anil.deshmukh@indigo.example.org');
   await page.getByLabel('Password', { exact: true }).fill(process.env.SEED_INDIGO_PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/\/admin/, { timeout: 30000 });

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo P1-0: Pharmacy access (health route)",
-    "description": "Pharmacy P1-0. Run the demo seed first so the demo Super Admin holds the Pharmacy permissions (NODE_ENV=development npm run prisma:seed -w @hospigo/api, or npm run dev:reset). Also uses the demo Pharmacist and PharmacyAdmin (same staffPassword). Needs the environment: baseUrl, staffPassword, superadminPassword. No token, no password and no key is stored here.",
+    "description": "Pharmacy P1-0. Run npm run e2e:fresh first (it rebuilds hospigo_test, seeds the test fixtures and creates the Pharmacist and PharmacyAdmin logins), then start npm run e2e:stack and point baseUrl at the isolated API. It signs in as the test fixtures, so it does not run against the development database. Also uses the Pharmacist and PharmacyAdmin (same staffPassword). Needs the environment: baseUrl, staffPassword, superadminPassword. No token, no password and no key is stored here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

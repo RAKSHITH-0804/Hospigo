@@ -56,6 +56,7 @@ Self-review at every review gate: after your code and tests are done, do a separ
 - Web forms are client components calling Next route handlers (no server actions). Route handlers return JSON 401/403 and never redirect. The API enforces permissions (deny by default); never rely on the web side for security.
 - Use the screen well (Rakshith, 21 Nov): no big empty areas and no long scrolling that is not needed. Wide screens get blocks side by side (auto-fit grids), narrow screens stack them; headings, hints and messages stay compact (no reserved blank lines unless a jump would hurt); detail goes in a hover tip or the help block. Check phone, tablet and wide widths. This applies to every page, new and old.
 - No fake numbers, mock tiles or placeholder data on real screens.
+- **Dev data (Rakshith, 3 Dec 2026):** the development database `hospigo` is built ONLY by `npm run dev:reset`. `npm run prisma:seed` writes reference data only (no hospital, person or patient). `npm run prisma:seed-fixtures` and `npm run prisma:seed-browser-people` are for `hospigo_test` only and refuse any other database. Nothing a person sees in dev data (hospital, branch, staff, doctor, patient, medicine or supplier names, emails) may say Demo, Test, Dev, Mock or Seed: use realistic Indian names and `firstname.lastname@<hospital>.example.org` emails. The internal `is_test` flag stays.
 - Sukshema Hospital is only a reference example. Never bend the product to it. Do not touch MedicoERP.
 - Module boundaries: the lint rule `no-restricted-imports` (`.eslintrc.json`) is strict only for the future `pharmacy-*` and `radiology-*` folders (they may import `common`, `database`, `access`, `opd-*`, `patients`, `auth`, `images`, never each other). The same strict rule is NOT enforced yet for the old modules, which import each other freely; do not refactor that without a decision.
 - Do not delete or weaken existing tests. Update them only when behaviour deliberately changes.
@@ -63,8 +64,8 @@ Self-review at every review gate: after your code and tests are done, do a separ
 
 ## Dev environment
 
-- Windows, Git Bash, npm workspaces. Commands and demo logins: `docs/guides/dev-commands.md`, `docs/guides/dev-accounts.md`.
+- Windows, Git Bash, npm workspaces. Commands and dev logins: `docs/guides/dev-commands.md`, `docs/guides/dev-accounts.md`.
 - Servers from the repo root: `npm run dev -w @hospigo/api` (port 3000), `npm run dev -w @hospigo/web` (port 3001). Open the web app at `http://127.0.0.1:3001` (never `localhost`).
 - Tests: `npm test -w @hospigo/api`, `npm test -w @hospigo/web`. Lint: `npm run lint`. Format: `npm run format:check`.
-- Never ask for or paste passwords or tokens; they live in `.env`. In a browser use only the demo accounts, and Rakshith logs in himself.
+- Never ask for or paste passwords or tokens; they live in `.env`. In a browser use only the dev accounts of `docs/guides/dev-accounts.md`, and Rakshith logs in himself.
 - Only one agent edits the repo at a time (do not run another coding tool on the same folder).

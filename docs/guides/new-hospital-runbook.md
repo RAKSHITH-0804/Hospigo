@@ -16,7 +16,7 @@ The script **checks** items 1, 3 and 5 and stops with a plain message if one is 
 
 ## 2. How a hospital is created today
 
-There is no script for it. The dev seed (`apps/api/prisma/seeds/dev-tenants.ts`, function `seedDevTenants`) is the only code that does it, for the two demo hospitals, and it is the pattern to follow:
+There is no script for it. The test fixture seed (`apps/api/prisma/seeds/dev-tenants.ts`, function `seedDevTenants`, run by `npm run prisma:seed-fixtures` on `hospigo_test` only) is the only code that does it, for the two test clinics, and it is the pattern to follow:
 
 1. `hospital.create` (real hospital: `isTest: false`).
 2. `ensureSystemRolesForTenant(prisma, hospitalId)` from `prisma/seeds/reference.ts` (SuperAdmin and Branch Admin with their permission lists).
