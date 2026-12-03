@@ -4,18 +4,18 @@ The approved plan is [Hospigo_Pharmacy_Module_Plan_Revised.pdf](Hospigo_Pharmacy
 
 ## Phases (plan, section 11)
 
-| Phase      | Content                                                                                                                                                                                                              | Needs the manager? | Status                  |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------- |
-| P1         | Stock foundation in 5 PRs: **P1-0 scaffold with roles and access**, P1-1 medicine master (per hospital, composition field), P1-2 suppliers, P1-3 generic stock records and engine, P1-4 receive stock and stock list | No                 | **Current: P1-0 built** |
-| P1b        | Purchase orders and receiving against an order; supplier price history                                                                                                                                               | No                 | Next after P1           |
-| P1c        | Stock transfer between branches with In Transit; opening stock import                                                                                                                                                | No                 | Later                   |
-| P2a        | Prescription inbox (with view log) and prescription printing                                                                                                                                                         | No                 | Later                   |
-| Billing PR | Bills without a visit, customer link, GST fields (effective-dated), discount, invoice series, payment modes with reference numbers                                                                                   | Yes                | Waits for the manager   |
-| P2b        | Dispense with stock, receipt and dosage labels                                                                                                                                                                       | After billing PR   | Later                   |
-| P3         | Counter sale, customers, purchase history, counters and cash close                                                                                                                                                   | After billing PR   | Later                   |
-| P4         | Returns with disposition, adjustment and stock audit screens, supplier returns, reports, alerts, dead stock, reorder suggestions, snapshots                                                                          | After P3           | Later                   |
-| P5         | Pharmacy bill and GST invoice print                                                                                                                                                                                  | After billing PR   | Later                   |
-| P6         | Stock check for the doctor: quantity available while prescribing (expired not counted, doctor's own branch); permission tick box, small read-only link from OPD to Pharmacy, only if Pharmacy is on                  | After main work    | Later                   |
+| Phase      | Content                                                                                                                                                                                                              | Needs the manager? | Status                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------- |
+| P1         | Stock foundation in 5 PRs: **P1-0 scaffold with roles and access**, P1-1 medicine master (per hospital, composition field), P1-2 suppliers, P1-3 generic stock records and engine, P1-4 receive stock and stock list | No                 | **Current: P1-1 built** (P1-0 merged) |
+| P1b        | Purchase orders and receiving against an order; supplier price history                                                                                                                                               | No                 | Next after P1                         |
+| P1c        | Stock transfer between branches with In Transit; opening stock import                                                                                                                                                | No                 | Later                                 |
+| P2a        | Prescription inbox (with view log) and prescription printing                                                                                                                                                         | No                 | Later                                 |
+| Billing PR | Bills without a visit, customer link, GST fields (effective-dated), discount, invoice series, payment modes with reference numbers                                                                                   | Yes                | Waits for the manager                 |
+| P2b        | Dispense with stock, receipt and dosage labels                                                                                                                                                                       | After billing PR   | Later                                 |
+| P3         | Counter sale, customers, purchase history, counters and cash close                                                                                                                                                   | After billing PR   | Later                                 |
+| P4         | Returns with disposition, adjustment and stock audit screens, supplier returns, reports, alerts, dead stock, reorder suggestions, snapshots                                                                          | After P3           | Later                                 |
+| P5         | Pharmacy bill and GST invoice print                                                                                                                                                                                  | After billing PR   | Later                                 |
+| P6         | Stock check for the doctor: quantity available while prescribing (expired not counted, doctor's own branch); permission tick box, small read-only link from OPD to Pharmacy, only if Pharmacy is on                  | After main work    | Later                                 |
 
 P1, P1b, P1c and P2a can start while the manager answers.
 
@@ -27,12 +27,20 @@ P1, P1b, P1c and P2a can start while the manager answers.
 - An empty Pharmacy home at `/app/pharmacy` (module switch plus any Pharmacy permission), and a sign-in landing page (`/app/landing`) that sends Pharmacy-only staff there.
 - Pharmacy shows in the sidebar only for people holding a Pharmacy permission.
 
+## What P1-1 gave us (medicine master)
+
+- `medicines` gained strength, unit, pack size, manufacturer, schedule (a label), HSN code and reorder level (migration `20261203100000_pharmacy_medicine_master`); existing rows got the defaults, OPD is unchanged.
+- The branch subset: table `pharmacy_branch_medicines`, no row = on in every branch, a row with `enabled = false` hides the medicine in that branch.
+- API `/pharmacy/medicines` (list, one, add, change, branch switch, export) in the `pharmacy-stock` module; reference: `docs/reference/api-pharmacy.md`.
+- Excel upload of medicines with the seven new optional columns (an old file still works; a blank cell leaves an existing medicine as it is) and a Pharmacy upload page; the shared upload accepts `opd.masters.write` OR `pharmacy.masters.write`.
+- A Medicines tab on the Pharmacy page. Decisions: `docs/decisions/decisions-p1-1.md`.
+
 ## Rules for every later Pharmacy step
 
 - Quantity in the smallest unit; `medicines.pack_size`; receive accepts packs or units and converts on the server; cost and MRP per pack in paise, unit price derived and never stored rounded.
 - Supplier lives on the goods receipt and the movement, not on the batch.
 - Movement types from the start: PURCHASE, SALE, RETURN, ADJUSTMENT, EXPIRED, WRITE_OFF, SUPPLIER_RETURN, TRANSFER_OUT, TRANSFER_IN.
 - Batch quantity is trigger-maintained with a reconcile view; never negative; movements are append-only.
-- The medicine master is one list per hospital; each branch enables its own subset, like lab tests (check how tests do this before P1-1).
+- The medicine master is one list per hospital; each branch can switch medicines off for itself (opt-out rows). Lab tests have no such subset today, so the pattern is new in P1-1.
 - HSN code is an optional text field in P1; GST rates come with the billing PR.
 - Pharmacy code never imports Radiology code (lint enforces it for `pharmacy-*` folders).

@@ -1,0 +1,646 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { SettingsHelp } from '@/components/settings/settings-help';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { InputField, SelectField } from '@/components/ui/field';
+import { FilterTabs } from '@/components/ui/filter-tabs';
+import { Modal } from '@/components/ui/modal';
+import { Pagination } from '@/components/ui/pagination';
+import { SearchBox } from '@/components/ui/search-box';
+import { ErrorState } from '@/components/states/error-state';
+import { settingsScreenConfig, staffScreenConfig } from '@/config/settings';
+import { staffCopy } from '@/config/staff-copy';
+import { errorMessageFor } from '@/lib/patients/client';
+import {
+  createMedicine,
+  listMedicines,
+  setMedicineBranch,
+  updateMedicine,
+} from '@/lib/pharmacy/client';
+import { pharmacyErrorMessage } from '@/lib/pharmacy/errors';
+import {
+  PHARMACY_MEDICINE_ROUTES,
+  type MedicineActiveFilter,
+  type MedicineBranchFilter,
+  type MedicineInput,
+  type MedicineRow,
+  type MedicinesResponse,
+} from '@/lib/pharmacy/types';
+
+const copy = staffCopy.pharmacy.medicines;
+const paging = staffCopy.pagination;
+
+type Flash = { kind: 'ok' | 'error'; text: string } | null;
+
+const wordFor = (map: Record<string, string>, code: string): string => map[code] ?? code;
+
+type Draft = {
+  code: string;
+  name: string;
+  composition: string;
+  form: string;
+  strength: string;
+  unit: string;
+  packSize: string;
+  manufacturer: string;
+  schedule: string;
+  hsnCode: string;
+  reorderLevel: string;
+  active: boolean;
+};
+
+const EMPTY_DRAFT: Draft = {
+  code: '',
+  name: '',
+  composition: '',
+  form: '',
+  strength: '',
+  unit: '',
+  packSize: '1',
+  manufacturer: '',
+  schedule: 'NONE',
+  hsnCode: '',
+  reorderLevel: '0',
+  active: true,
+};
+
+const draftOf = (row: MedicineRow): Draft => ({
+  code: row.code,
+  name: row.name,
+  composition: row.composition ?? '',
+  form: row.form ?? '',
+  strength: row.strength ?? '',
+  unit: row.unit ?? '',
+  packSize: String(row.packSize),
+  manufacturer: row.manufacturer ?? '',
+  schedule: row.schedule,
+  hsnCode: row.hsnCode ?? '',
+  reorderLevel: String(row.reorderLevel),
+  active: row.active,
+});
+
+const blankToNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
+
+/** A whole number typed in a box; anything else is sent as NaN-free garbage the API refuses with a reason. */
+const wholeNumber = (text: string): number => {
+  const t = text.trim();
+  return /^\d{1,9}$/.test(t) ? Number(t) : -1;
+};
+
+function inputOf(draft: Draft, adding: boolean): MedicineInput {
+  return {
+    ...(adding ? { code: draft.code.trim() } : {}),
+    name: draft.name.trim(),
+    composition: blankToNull(draft.composition),
+    form: blankToNull(draft.form),
+    strength: blankToNull(draft.strength),
+    unit: draft.unit === '' ? null : draft.unit,
+    packSize: wholeNumber(draft.packSize),
+    manufacturer: blankToNull(draft.manufacturer),
+    schedule: draft.schedule,
+    hsnCode: blankToNull(draft.hsnCode),
+    reorderLevel: wholeNumber(draft.reorderLevel),
+    active: draft.active,
+  };
+}
+
+/**
+ * Pharmacy, Medicines: the medicine list of the hospital. Search, filter (active, schedule, available in a
+ * branch), add one, edit one (and switch it on or off per branch), upload a list or download it. The API
+ * checks the permission and every value; the units and schedules come from the API's answer and this
+ * screen only adds words for them.
+ */
+export function MedicinesScreen({
+  initial,
+  initialErrorCode,
+  canWrite,
+  activeBranchId,
+}: {
+  initial: MedicinesResponse | null;
+  initialErrorCode: string | null;
+  canWrite: boolean;
+  activeBranchId: string;
+}) {
+  const [data, setData] = useState(initial);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState<MedicineActiveFilter>('');
+  const [schedule, setSchedule] = useState('');
+  const [branchEnabled, setBranchEnabled] = useState<MedicineBranchFilter>('');
+  const [branchId, setBranchId] = useState(activeBranchId);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [listError, setListError] = useState<string | null>(
+    initial ? null : initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError,
+  );
+  const [reloadTick, setReloadTick] = useState(0);
+  const [flash, setFlash] = useState<Flash>(null);
+  const [editing, setEditing] = useState<MedicineRow | 'new' | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const busy = useRef(false);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (flash?.kind !== 'ok') {
+      return;
+    }
+    const timer = setTimeout(() => setFlash(null), settingsScreenConfig.savedMessageMs);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
+  // Search, filters, page and a saved change ask the API again (after a short pause while typing).
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(
+      () => {
+        setLoading(true);
+        setListError(null);
+        void listMedicines({ q: q.trim(), active, schedule, branchEnabled, branchId, page }).then(
+          (result) => {
+            if (!live) {
+              return;
+            }
+            setLoading(false);
+            if (result.ok) {
+              setData(result.data);
+            } else {
+              setListError(errorMessageFor(result.code));
+            }
+          },
+        );
+      },
+      q ? staffScreenConfig.searchDebounceMs : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, active, schedule, branchEnabled, branchId, page, reloadTick]);
+
+  function openEdit(row: MedicineRow) {
+    setFlash(null);
+    setEditing(row);
+    setDraft(draftOf(row));
+    setDialogError(null);
+  }
+
+  function openAdd() {
+    setFlash(null);
+    setEditing('new');
+    setDraft(EMPTY_DRAFT);
+    setDialogError(null);
+  }
+
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setDialogError(null);
+  };
+
+  async function onSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current || !editing) {
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    setDialogError(null);
+    const adding = editing === 'new';
+    const body = inputOf(draft, adding);
+    const result = adding
+      ? await createMedicine(body)
+      : await updateMedicine((editing as MedicineRow).id, body);
+    busy.current = false;
+    setSaving(false);
+    if (!result.ok) {
+      setDialogError(pharmacyErrorMessage(result));
+      return;
+    }
+    setEditing(null);
+    setFlash({ kind: 'ok', text: adding ? copy.added : copy.saved });
+    setReloadTick((n) => n + 1);
+  }
+
+  async function onBranchToggle(row: MedicineRow, branch: string, on: boolean) {
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
+    setSwitching(branch);
+    setDialogError(null);
+    const result = await setMedicineBranch(row.id, branch, on);
+    busy.current = false;
+    setSwitching(null);
+    if (!result.ok) {
+      setDialogError(pharmacyErrorMessage(result));
+      return;
+    }
+    setEditing(result.data);
+    setFlash({ kind: 'ok', text: copy.branchSaved });
+    setReloadTick((n) => n + 1);
+  }
+
+  if (!data) {
+    return (
+      <ErrorState
+        message={listError ?? copy.loadError}
+        onRetry={() => setReloadTick((n) => n + 1)}
+      />
+    );
+  }
+
+  const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
+  const columns: DataTableColumn<MedicineRow>[] = [
+    {
+      id: 'name',
+      header: copy.columns.name,
+      cell: (r) => (
+        <div className="flex flex-col">
+          <span className="type-label-strong">{r.name}</span>
+          <span className="type-small text-muted-foreground">
+            {r.code}
+            {r.composition ? ` · ${r.composition}` : ''}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'strength',
+      header: copy.columns.strength,
+      hideOnPhone: true,
+      cell: (r) => [r.strength, r.form].filter(Boolean).join(' · ') || copy.none,
+    },
+    {
+      id: 'pack',
+      header: copy.columns.pack,
+      hideOnPhone: true,
+      cell: (r) => (
+        <div className="flex flex-col">
+          <span>{r.unit ? wordFor(copy.units, r.unit) : copy.none}</span>
+          <span className="type-small text-muted-foreground">
+            {copy.packOf.replace('{n}', String(r.packSize))}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'schedule',
+      header: copy.columns.schedule,
+      hideOnPhone: true,
+      cell: (r) =>
+        r.schedule === 'NONE' ? (
+          copy.none
+        ) : (
+          <Badge variant="warning">{wordFor(copy.schedules, r.schedule)}</Badge>
+        ),
+    },
+    {
+      id: 'reorder',
+      header: copy.columns.reorder,
+      hideOnPhone: true,
+      cell: (r) => String(r.reorderLevel),
+    },
+    {
+      id: 'status',
+      header: copy.columns.status,
+      cell: (r) => (
+        <div className="flex flex-col gap-1">
+          <Badge variant={r.active ? 'success' : 'neutral'}>
+            {r.active ? copy.statusActive : copy.statusInactive}
+          </Badge>
+          {r.disabledBranchIds.length > 0 ? (
+            <span className="type-small text-muted-foreground">
+              {copy.branchesOff.replace('{n}', String(r.disabledBranchIds.length))}
+            </span>
+          ) : null}
+        </div>
+      ),
+    },
+    ...(canWrite
+      ? [
+          {
+            id: 'actions',
+            header: '',
+            cell: (r: MedicineRow) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-haspopup="dialog"
+                aria-label={`${r.name}: ${copy.edit}`}
+                onClick={() => openEdit(r)}
+              >
+                {copy.edit}
+              </Button>
+            ),
+          } satisfies DataTableColumn<MedicineRow>,
+        ]
+      : []),
+  ];
+
+  const statusItems = (['', 'true', 'false'] as const).map((value) => ({
+    value,
+    label: wordFor(copy.status, value),
+  }));
+  const editingRow = editing && editing !== 'new' ? editing : null;
+  // The dialog shows the freshest state of the branch switches (the list reloads behind it).
+  const liveRow = editingRow
+    ? (data.items.find((r) => r.id === editingRow.id) ?? editingRow)
+    : null;
+
+  return (
+    <div className="section-stack">
+      <div className="cluster-between">
+        <div className="cluster">
+          {canWrite ? (
+            <>
+              <Button type="button" onClick={openAdd}>
+                {copy.add}
+              </Button>
+              <a
+                className="type-label text-primary underline-offset-4 hover:underline"
+                href="/app/pharmacy/upload"
+              >
+                {copy.upload}
+              </a>
+            </>
+          ) : null}
+          <a
+            className="type-label text-primary underline-offset-4 hover:underline"
+            href={PHARMACY_MEDICINE_ROUTES.export}
+          >
+            {copy.download}
+          </a>
+        </div>
+      </div>
+
+      <div className="cluster-end">
+        <FilterTabs
+          label={copy.statusLabel}
+          items={statusItems}
+          value={active}
+          onChange={(value) => {
+            setActive(value as MedicineActiveFilter);
+            setPage(1);
+          }}
+        />
+        <SearchBox
+          label={copy.searchLabel}
+          placeholder={copy.searchPlaceholder}
+          value={q}
+          maxLength={60}
+          onChange={(event) => {
+            setQ(event.target.value);
+            setPage(1);
+          }}
+        />
+        <SelectField
+          label={copy.scheduleLabel}
+          value={schedule}
+          onChange={(event) => {
+            setSchedule(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">{copy.scheduleAll}</option>
+          {data.schedules.map((s) => (
+            <option key={s} value={s}>
+              {wordFor(copy.schedules, s)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label={copy.branchFilterLabel}
+          value={branchEnabled}
+          onChange={(event) => {
+            setBranchEnabled(event.target.value as MedicineBranchFilter);
+            setPage(1);
+          }}
+        >
+          {(['', 'yes', 'no'] as const).map((value) => (
+            <option key={value} value={value}>
+              {wordFor(copy.branchFilter, value)}
+            </option>
+          ))}
+        </SelectField>
+        {branchEnabled !== '' ? (
+          <SelectField
+            label={copy.branchPickLabel}
+            value={branchId}
+            onChange={(event) => {
+              setBranchId(event.target.value);
+              setPage(1);
+            }}
+          >
+            {data.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </SelectField>
+        ) : null}
+      </div>
+
+      {flash && !editing ? (
+        <p
+          role={flash.kind === 'error' ? 'alert' : 'status'}
+          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+        >
+          {flash.text}
+        </p>
+      ) : null}
+      {listError ? (
+        <Alert tone="danger">
+          {listError}{' '}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setReloadTick((n) => n + 1)}
+          >
+            {copy.retry}
+          </Button>
+        </Alert>
+      ) : null}
+
+      {data.items.length === 0 ? (
+        <p className="type-label text-muted-foreground">
+          {q || active || schedule || branchEnabled ? copy.empty : copy.emptyAll}
+        </p>
+      ) : (
+        <div aria-busy={loading || undefined}>
+          <DataTable<MedicineRow>
+            ariaLabel={copy.title}
+            columns={columns}
+            rows={data.items}
+            stackOnPhone
+          />
+        </div>
+      )}
+      <Pagination
+        page={data.page}
+        totalPages={totalPages}
+        total={data.total}
+        previousLabel={paging.previous}
+        nextLabel={paging.next}
+        pageOfLabel={paging.pageOf}
+        totalLabel={paging.total}
+        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+      />
+
+      <SettingsHelp pageId="pharmacy-medicines" page={copy.help} />
+
+      {editing ? (
+        <Modal
+          title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
+          onClose={() => setEditing(null)}
+        >
+          <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
+            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
+            {flash?.kind === 'ok' ? (
+              <p role="status" className="type-label text-foreground">
+                {flash.text}
+              </p>
+            ) : null}
+            <fieldset disabled={saving} className="section-stack">
+              <div className="settings-columns">
+                <InputField
+                  label={copy.labels.code}
+                  hint={copy.hints.code}
+                  value={draft.code}
+                  maxLength={40}
+                  disabled={editingRow !== null}
+                  onChange={(event) => set('code', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.name}
+                  value={draft.name}
+                  maxLength={150}
+                  onChange={(event) => set('name', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.composition}
+                  value={draft.composition}
+                  maxLength={300}
+                  onChange={(event) => set('composition', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.form}
+                  value={draft.form}
+                  maxLength={60}
+                  onChange={(event) => set('form', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.strength}
+                  value={draft.strength}
+                  maxLength={60}
+                  onChange={(event) => set('strength', event.target.value)}
+                />
+                <SelectField
+                  label={copy.labels.unit}
+                  value={draft.unit}
+                  onChange={(event) => set('unit', event.target.value)}
+                >
+                  <option value="">{copy.unitChoose}</option>
+                  {data.units.map((u) => (
+                    <option key={u} value={u}>
+                      {wordFor(copy.units, u)}
+                    </option>
+                  ))}
+                </SelectField>
+                <InputField
+                  label={copy.labels.packSize}
+                  hint={copy.hints.packSize}
+                  inputMode="numeric"
+                  value={draft.packSize}
+                  maxLength={6}
+                  onChange={(event) => set('packSize', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.manufacturer}
+                  value={draft.manufacturer}
+                  maxLength={120}
+                  onChange={(event) => set('manufacturer', event.target.value)}
+                />
+                <SelectField
+                  label={copy.labels.schedule}
+                  hint={copy.hints.schedule}
+                  value={draft.schedule}
+                  onChange={(event) => set('schedule', event.target.value)}
+                >
+                  {data.schedules.map((s) => (
+                    <option key={s} value={s}>
+                      {wordFor(copy.schedules, s)}
+                    </option>
+                  ))}
+                </SelectField>
+                <InputField
+                  label={copy.labels.hsnCode}
+                  hint={copy.hints.hsnCode}
+                  value={draft.hsnCode}
+                  maxLength={20}
+                  onChange={(event) => set('hsnCode', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.reorderLevel}
+                  hint={copy.hints.reorderLevel}
+                  inputMode="numeric"
+                  value={draft.reorderLevel}
+                  maxLength={8}
+                  onChange={(event) => set('reorderLevel', event.target.value)}
+                />
+              </div>
+              <Checkbox
+                checked={draft.active}
+                onChange={(event) => set('active', event.target.checked)}
+                label={copy.labels.active}
+                hint={copy.hints.active}
+              />
+            </fieldset>
+
+            {liveRow ? (
+              <fieldset className="section-stack" disabled={saving || switching !== null}>
+                <legend className="type-label-strong">{copy.branchesTitle}</legend>
+                <p className="type-small text-muted-foreground">{copy.branchesHint}</p>
+                {data.branches.map((b) => (
+                  <Checkbox
+                    key={b.id}
+                    checked={!liveRow.disabledBranchIds.includes(b.id)}
+                    disabled={!b.canEdit}
+                    onChange={(event) => void onBranchToggle(liveRow, b.id, event.target.checked)}
+                    label={copy.branchOn.replace('{name}', b.name)}
+                  />
+                ))}
+              </fieldset>
+            ) : null}
+
+            <div className="settings-actions">
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => setEditing(null)}
+              >
+                {copy.cancel}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

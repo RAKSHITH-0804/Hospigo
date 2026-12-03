@@ -4,6 +4,12 @@ import { isRealDate } from '../opd-prices/local-date';
 import { planPriceChange } from '../opd-prices/price-plan';
 import type { PriceVisitType } from '../opd-prices/opd-prices.config';
 import type { ChargeItemCategoryCode } from '../masters-admin/test-categories.config';
+import {
+  PHARMACY_MEDICINES_CONFIG as MEDICINE_LIMITS,
+  isMedicineSchedule,
+  isMedicineUnit,
+  type MedicineScheduleCode,
+} from '../pharmacy-stock/pharmacy-medicines.config';
 import { categoryProblem } from '../masters-admin/test-categories.rules';
 import { IMPORT_LIMITS, type ImportTypeCode } from './import.config';
 import type { ParsedSheet, RawCell } from './xlsx-file';
@@ -44,6 +50,17 @@ export type MedicineData = {
   composition: string | null;
   form: string | null;
   active: boolean;
+  /**
+   * Pharmacy P1-1. A field that is MISSING here means "leave it as it is" (a blank cell, a column the file
+   * does not have, or a batch read before P1-1); a new medicine then gets the default.
+   */
+  strength?: string;
+  unit?: string;
+  packSize?: number;
+  manufacturer?: string;
+  schedule?: MedicineScheduleCode;
+  hsnCode?: string;
+  reorderLevel?: number;
 };
 export type RowData = TestData | FeeData | MedicineData;
 
@@ -87,7 +104,20 @@ export type ImportContext = {
   feeScope: { wide: boolean; branches: ReadonlySet<string> };
   medicines: Map<
     string,
-    { id: string; name: string; composition: string | null; form: string | null; active: boolean }
+    {
+      id: string;
+      name: string;
+      composition: string | null;
+      form: string | null;
+      active: boolean;
+      strength: string | null;
+      unit: string | null;
+      packSize: number;
+      manufacturer: string | null;
+      schedule: MedicineScheduleCode;
+      hsnCode: string | null;
+      reorderLevel: number;
+    }
   >;
 };
 
@@ -213,6 +243,21 @@ function visitTypeOf(cell: RawCell): Read<PriceVisitType> {
     if (t === 'NEW' || t === 'FOLLOW_UP') return { ok: true, value: t };
   }
   return { ok: false, reason: 'VISIT_TYPE_INVALID' };
+}
+
+/** A whole number in a range; a blank cell is "not given" (null). Text like "10" is accepted, "10.5" is not. */
+function wholeOf(cell: RawCell, min: number, max: number, reason: string): Read<number | null> {
+  if (cell === null) return { ok: true, value: null };
+  let n: number;
+  if (typeof cell === 'number') n = cell;
+  else if (typeof cell === 'string') {
+    const t = cell.trim();
+    if (t === '') return { ok: true, value: null };
+    if (!/^\d{1,9}$/.test(t)) return { ok: false, reason };
+    n = Number(t);
+  } else return { ok: false, reason };
+  if (!Number.isInteger(n) || n < min || n > max) return { ok: false, reason };
+  return { ok: true, value: n };
 }
 
 function codeOf(cell: RawCell, max: number): Read<string> {
@@ -402,6 +447,32 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
   if (!form.ok) return fail('form', form.reason, code.value);
   const active = activeOf(c.active ?? null);
   if (!active.ok) return fail('active', active.reason, code.value);
+  // Pharmacy P1-1 columns: blank = not given = unchanged (a new medicine gets the default).
+  const strength = textOf(c.strength ?? null, MEDICINE_LIMITS.strengthMax);
+  if (!strength.ok) return fail('strength', strength.reason, code.value);
+  const unit = textOf(c.unit ?? null, 40);
+  if (!unit.ok) return fail('unit', unit.reason, code.value);
+  const unitCode = unit.value.toUpperCase();
+  if (unitCode !== '' && !isMedicineUnit(unitCode)) return fail('unit', 'UNIT_INVALID', code.value);
+  const packSize = wholeOf(c.packSize ?? null, 1, MEDICINE_LIMITS.packSizeMax, 'PACK_SIZE_INVALID');
+  if (!packSize.ok) return fail('packSize', packSize.reason, code.value);
+  const manufacturer = textOf(c.manufacturer ?? null, MEDICINE_LIMITS.manufacturerMax);
+  if (!manufacturer.ok) return fail('manufacturer', manufacturer.reason, code.value);
+  const schedule = textOf(c.schedule ?? null, 20);
+  if (!schedule.ok) return fail('schedule', schedule.reason, code.value);
+  const scheduleCode = schedule.value.toUpperCase();
+  if (scheduleCode !== '' && !isMedicineSchedule(scheduleCode)) {
+    return fail('schedule', 'SCHEDULE_INVALID', code.value);
+  }
+  const hsn = textOf(c.hsnCode ?? null, MEDICINE_LIMITS.hsnMax);
+  if (!hsn.ok) return fail('hsnCode', hsn.reason, code.value);
+  const reorder = wholeOf(
+    c.reorderLevel ?? null,
+    0,
+    MEDICINE_LIMITS.reorderLevelMax,
+    'REORDER_LEVEL_INVALID',
+  );
+  if (!reorder.ok) return fail('reorderLevel', reorder.reason, code.value);
   const data: MedicineData = {
     kind: 'MEDICINES',
     code: code.value,
@@ -409,6 +480,13 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     composition: composition.value || null,
     form: form.value || null,
     active: active.value,
+    ...(strength.value !== '' ? { strength: strength.value } : {}),
+    ...(unitCode !== '' ? { unit: unitCode } : {}),
+    ...(packSize.value !== null ? { packSize: packSize.value } : {}),
+    ...(manufacturer.value !== '' ? { manufacturer: manufacturer.value } : {}),
+    ...(scheduleCode !== '' ? { schedule: scheduleCode as MedicineScheduleCode } : {}),
+    ...(hsn.value !== '' ? { hsnCode: hsn.value } : {}),
+    ...(reorder.value !== null ? { reorderLevel: reorder.value } : {}),
   };
   const existing = ctx.medicines.get(code.value);
   const action: RowAction = !existing
@@ -416,7 +494,14 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     : existing.name !== data.name ||
         (existing.composition ?? null) !== data.composition ||
         (existing.form ?? null) !== data.form ||
-        existing.active !== data.active
+        existing.active !== data.active ||
+        (data.strength !== undefined && existing.strength !== data.strength) ||
+        (data.unit !== undefined && existing.unit !== data.unit) ||
+        (data.packSize !== undefined && existing.packSize !== data.packSize) ||
+        (data.manufacturer !== undefined && existing.manufacturer !== data.manufacturer) ||
+        (data.schedule !== undefined && existing.schedule !== data.schedule) ||
+        (data.hsnCode !== undefined && existing.hsnCode !== data.hsnCode) ||
+        (data.reorderLevel !== undefined && existing.reorderLevel !== data.reorderLevel)
       ? 'UPDATE'
       : 'NONE';
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
@@ -527,6 +612,13 @@ export async function loadContext(
           composition: m.composition,
           form: m.form,
           active: m.active,
+          strength: m.strength,
+          unit: m.unit,
+          packSize: m.packSize,
+          manufacturer: m.manufacturer,
+          schedule: m.schedule,
+          hsnCode: m.hsnCode,
+          reorderLevel: m.reorderLevel,
         });
       }
     } else {

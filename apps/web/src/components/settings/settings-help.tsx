@@ -11,8 +11,16 @@ const copy = staffCopy.settings.help;
  * what is good to know, in plain words. It is CLOSED when the page opens (only people with a doubt
  * need it); "Show help" opens it and "Hide" closes it. Nothing is stored.
  */
-export function SettingsHelp({ pageId }: { pageId: string }) {
-  const page = copy.pages[pageId];
+export type HelpPage = {
+  what: string;
+  steps: readonly string[];
+  example: string;
+  good: readonly string[];
+};
+
+/** `page` lets a module bring its own help text (from its own copy file); the labels stay shared. */
+export function SettingsHelp({ pageId, page: own }: { pageId: string; page?: HelpPage }) {
+  const page = own ?? copy.pages[pageId];
   const [open, setOpen] = useState(false);
 
   if (!page) {

@@ -16,5 +16,18 @@ export const importScreenConfig = {
 export const importValueColumns = {
   TESTS: ['code', 'name', 'price', 'startDate', 'active'],
   DOCTOR_FEES: ['doctorCode', 'visitType', 'amount', 'startDate'],
-  MEDICINES: ['code', 'name', 'composition', 'form', 'active'],
+  MEDICINES: [
+    'code',
+    'name',
+    'composition',
+    'form',
+    'active',
+    'strength',
+    'unit',
+    'packSize',
+    'manufacturer',
+    'schedule',
+    'hsnCode',
+    'reorderLevel',
+  ],
 } as const;

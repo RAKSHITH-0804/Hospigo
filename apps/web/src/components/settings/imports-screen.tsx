@@ -77,12 +77,18 @@ export function ImportsScreen({
   initial,
   initialErrorCode,
   allowPrices,
+  onlyTypes,
 }: {
   initial: ImportListResponse | null;
   initialErrorCode: string | null;
   allowPrices: boolean;
+  /** Offer only these lists (the Pharmacy page offers medicines and nothing else). */
+  onlyTypes?: readonly ImportType[];
 }) {
-  const types = IMPORT_TYPES.filter((t) => allowPrices || !IMPORT_PRICE_TYPES.includes(t));
+  const types = IMPORT_TYPES.filter(
+    (t) =>
+      (allowPrices || !IMPORT_PRICE_TYPES.includes(t)) && (!onlyTypes || onlyTypes.includes(t)),
+  );
   const [type, setType] = useState<ImportType>(types[0] ?? 'MEDICINES');
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);

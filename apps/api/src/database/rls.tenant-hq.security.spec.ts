@@ -575,6 +575,12 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     });
     sampleB.medicines = medicine.id;
 
+    // Pharmacy P1-1: the branch subset of the medicine list.
+    const branchMedicine = await prisma.pharmacyBranchMedicine.create({
+      data: { tenantId: tenantB, branchId: branchB, medicineId: medicine.id, enabled: false },
+    });
+    sampleB.pharmacy_branch_medicines = branchMedicine.id;
+
     const vitals = await prisma.vitalsField.create({
       data: {
         tenantId: tenantB,

@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-03 — Pharmacy P1-1, medicine master (branch `feature/pharmacy-medicine-master`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** migration `20261203100000_pharmacy_medicine_master` (enum `medicine_schedule`; `medicines` gains strength, unit, pack_size, manufacturer, schedule, hsn_code, reorder_level; new table `pharmacy_branch_medicines`); API `GET|POST /pharmacy/medicines`, `GET|PUT /pharmacy/medicines/:id`, `PUT /pharmacy/medicines/:id/branches/:branchId`, `GET /pharmacy/medicines/export`; allowed units and schedules in `pharmacy-medicines.config.ts`; `@RequireAnyPermission`; MEDICINES upload with seven optional columns and an xlsx export; a Medicines tab on the Pharmacy page, an upload page `/app/pharmacy/upload`; Postman collection `hospigo-pharmacy-medicines`; browser spec `e2e/pharmacy-medicines.spec.ts`.
+- **Changed:** the shared upload routes accept `opd.masters.write` OR `pharmacy.masters.write` (a Pharmacy-only person may use the MEDICINES list only); the MEDICINES sample file has seven more columns; `SettingsHelp` takes an optional own page; `ImportsScreen` takes an optional list of types; the isolated browser-test stack allows 300 sign-ins a minute (`AUTH_IP_RATE_LIMIT_PER_MIN`, test stack only) because the suite signs in more often than the default limit; the Pharmacy page shows tabs (a Pharmacist now sees the Medicines tab instead of the empty home, `pharmacy-landing` browser test updated).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one migration. New columns carry defaults for every existing row (pack_size 1, schedule NONE, reorder_level 0) with CHECK constraints; the new table has forced RLS, composite foreign keys, SELECT/INSERT/UPDATE for the app login and nothing for HQ, patient or security. Applied to `hospigo_test` only; the dev database command is in the PR text.
+- **New .env keys (names only):** none.
+- **Tests:** API 1216 to 1273 (100 to 103 suites); web 2070 to 2103 (183 to 186 suites); browser 100 to 107 passed, 10 skipped (opt-in screenshots); Postman `hospigo-pharmacy-medicines`: 49 requests, 82 assertions, 0 failed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-p1-1.md` (branch subset is a new opt-out table because lab tests have none; blank cell leaves the new columns unchanged; OPD doctor picker ignores the branch subset).
+- **Follow-ups and open items:** P1-2 suppliers next (after this PR is merged). The Excel upload matches codes exactly while Add matches case-insensitively. Unit text has no database check (the API list decides).
+
 ## 2026-12-03 — Pharmacy P1-0, scaffold, roles and access (branch `feature/pharmacy-scaffold`)
 
 - **Commit hash(es):** unverified (not committed yet)

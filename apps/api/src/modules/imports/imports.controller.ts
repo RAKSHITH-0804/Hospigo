@@ -20,13 +20,13 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
-import { IMPORT_LIMITS, XLSX_CONTENT_TYPE } from './import.config';
+import { IMPORT_LIMITS, IMPORT_ROUTE_PERMISSIONS, XLSX_CONTENT_TYPE } from './import.config';
 import { ImportsService } from './imports.service';
 
 type HttpReq = { auth?: AccessClaims };
@@ -80,7 +80,8 @@ export class ImportUploadInterceptor extends ReadOneFile implements NestIntercep
 
 /**
  * Excel upload of the masters (Step 8b, part C). Admin and SuperAdmin only
- * (opd.masters.write; the price lists also need opd.prices.write, checked inside).
+ * (opd.masters.write; the price lists also need opd.prices.write, checked inside). The MEDICINES list may
+ * also be uploaded with pharmacy.masters.write (Pharmacy P1-1); every other list stays OPD only.
  */
 @ApiTags('imports')
 @Controller('imports')
@@ -91,12 +92,16 @@ export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 
   @Get('templates/:type')
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({
     summary: 'A sample Excel file for one kind of list (TESTS, DOCTOR_FEES, MEDICINES)',
   })
-  async template(@Param('type') type: string, @Res({ passthrough: true }) res: HttpRes) {
-    const bytes = await this.imports.template(type);
+  async template(
+    @Req() req: HttpReq,
+    @Param('type') type: string,
+    @Res({ passthrough: true }) res: HttpRes,
+  ) {
+    const bytes = await this.imports.template(actorOf(req), type);
     res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
     res.setHeader(
       'Content-Disposition',
@@ -108,7 +113,7 @@ export class ImportsController {
 
   @Post(':type/upload')
   @HttpCode(202)
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @UseInterceptors(ImportUploadInterceptor)
   @ApiOperation({
     summary:
@@ -123,7 +128,7 @@ export class ImportsController {
   }
 
   @Get()
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'The upload batches of the hospital, newest first' })
   async list(
     @Req() req: HttpReq,
@@ -141,14 +146,14 @@ export class ImportsController {
   }
 
   @Get(':id')
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'One batch and its status (ask again while a run is going)' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {
     return this.imports.getBatch(actorOf(req), idOf(id));
   }
 
   @Get(':id/rows')
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'The rows of a batch (status EXCEPTION lists the problems)' })
   async rows(
     @Req() req: HttpReq,
@@ -173,7 +178,7 @@ export class ImportsController {
 
   @Post(':id/approve')
   @HttpCode(200)
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'Approve a previewed batch (rows with problems stay out)' })
   async approve(@Req() req: HttpReq, @Param('id') id: string) {
     return this.imports.approve(actorOf(req), idOf(id));
@@ -181,7 +186,7 @@ export class ImportsController {
 
   @Post(':id/post')
   @HttpCode(202)
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({
     summary:
       'Save an approved batch to the masters (in the background, all or nothing). After this a batch is final: a correction is a new upload.',
@@ -192,7 +197,7 @@ export class ImportsController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  @RequirePermission('opd.masters.write', { module: 'OPD' })
+  @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'Cancel a batch that has not been posted (nothing was saved)' })
   async cancel(@Req() req: HttpReq, @Param('id') id: string) {
     return this.imports.cancel(actorOf(req), idOf(id));

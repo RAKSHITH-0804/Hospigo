@@ -13,6 +13,16 @@ export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
 /** Permission that changes prices: needed on top of opd.masters.write for these types. */
 export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_FEES'];
 
+/**
+ * Who may use the upload routes. Every type needs opd.masters.write, EXCEPT MEDICINES, which Pharmacy staff
+ * (pharmacy.masters.write) may upload too. The route lets either through; ImportsService decides per type.
+ */
+export const IMPORT_ROUTE_PERMISSIONS = [
+  { code: 'opd.masters.write', module: 'OPD' },
+  { code: 'pharmacy.masters.write', module: 'PHARMACY' },
+] as const;
+export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES'];
+
 export const IMPORT_TEMPLATE_VERSION = 'v1';
 
 export const XLSX_CONTENT_TYPE =
@@ -175,6 +185,51 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
       required: false,
       example: 'Yes',
     },
+    // Pharmacy P1-1: all optional, so older files without them still work. A blank cell on an existing
+    // medicine leaves that field unchanged.
+    {
+      key: 'strength',
+      header: 'Strength',
+      aliases: ['strength'],
+      required: false,
+      example: '500 mg',
+    },
+    { key: 'unit', header: 'Unit', aliases: ['unit', 'uom'], required: false, example: 'TABLET' },
+    {
+      key: 'packSize',
+      header: 'Pack size',
+      aliases: ['packsize', 'pack', 'packqty'],
+      required: false,
+      example: 10,
+    },
+    {
+      key: 'manufacturer',
+      header: 'Manufacturer',
+      aliases: ['manufacturer', 'company', 'mfr', 'brand'],
+      required: false,
+      example: 'Generic Pharma',
+    },
+    {
+      key: 'schedule',
+      header: 'Schedule',
+      aliases: ['schedule', 'drugschedule'],
+      required: false,
+      example: 'NONE',
+    },
+    {
+      key: 'hsnCode',
+      header: 'HSN code',
+      aliases: ['hsncode', 'hsn'],
+      required: false,
+      example: '3004',
+    },
+    {
+      key: 'reorderLevel',
+      header: 'Reorder level',
+      aliases: ['reorderlevel', 'reorder', 'minstock'],
+      required: false,
+      example: 50,
+    },
   ],
 };
 
@@ -195,6 +250,13 @@ export const IMPORT_SAMPLE_ROWS: Record<
       composition: 'Paracetamol',
       form: 'Tablet',
       active: 'Yes',
+      strength: '500 mg',
+      unit: 'TABLET',
+      packSize: 10,
+      manufacturer: 'Generic Pharma',
+      schedule: 'NONE',
+      hsnCode: '3004',
+      reorderLevel: 50,
     },
   ],
 };
