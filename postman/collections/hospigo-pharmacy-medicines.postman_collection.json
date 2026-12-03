@@ -466,7 +466,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"packSize\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
+              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -490,7 +490,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('fields as sent, defaults for the rest', () => { const b = pm.response.json(); pm.expect(b.packSize).to.eql(10); pm.expect(b.schedule).to.eql('H'); pm.expect(b.active).to.eql(true); pm.expect(b.manufacturer).to.eql(null); pm.expect(b.disabledBranchIds).to.eql([]); });",
+                  "pm.test('fields as sent, defaults for the rest', () => { const b = pm.response.json(); pm.expect(b.unitsPerPack).to.eql(10); pm.expect(b.schedule).to.eql('H'); pm.expect(b.active).to.eql(true); pm.expect(b.manufacturer).to.eql(null); pm.expect(b.disabledBranchIds).to.eql([]); });",
                   "pm.collectionVariables.set('medId', pm.response.json().id);"
                 ]
               }
@@ -523,7 +523,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"packSize\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
+              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -585,7 +585,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('defaults', () => { const b = pm.response.json(); pm.expect(b.packSize).to.eql(1); pm.expect(b.schedule).to.eql('NONE'); pm.expect(b.reorderLevel).to.eql(0); });"
+                  "pm.test('defaults', () => { const b = pm.response.json(); pm.expect(b.unitsPerPack).to.eql(1); pm.expect(b.schedule).to.eql('NONE'); pm.expect(b.reorderLevel).to.eql(0); });"
                 ]
               }
             }
@@ -738,7 +738,7 @@
           ]
         },
         {
-          "name": "Pack size 0 is refused",
+          "name": "Units per pack 0 is refused",
           "request": {
             "method": "POST",
             "header": [
@@ -763,7 +763,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}-X\",\"name\":\"x\",\"packSize\":0}",
+              "raw": "{\"code\":\"{{medCode}}-X\",\"name\":\"x\",\"unitsPerPack\":0}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -778,14 +778,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Pack size 0 is refused', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('packSize'); pm.expect(b.reason).to.eql('OUT_OF_RANGE'); });"
+                  "pm.test('Units per pack 0 is refused', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('unitsPerPack'); pm.expect(b.reason).to.eql('OUT_OF_RANGE'); });"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Pack size 1.5 is refused",
+          "name": "Units per pack 1.5 is refused",
           "request": {
             "method": "POST",
             "header": [
@@ -810,7 +810,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}-X\",\"name\":\"x\",\"packSize\":1.5}",
+              "raw": "{\"code\":\"{{medCode}}-X\",\"name\":\"x\",\"unitsPerPack\":1.5}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -825,7 +825,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Pack size 1.5 is refused', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('packSize'); pm.expect(b.reason).to.eql('NUMBER_INVALID'); });"
+                  "pm.test('Units per pack 1.5 is refused', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('unitsPerPack'); pm.expect(b.reason).to.eql('NUMBER_INVALID'); });"
                 ]
               }
             }
@@ -1120,7 +1120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\":\"Postman Amoxicillin forte\",\"packSize\":20}",
+              "raw": "{\"name\":\"Postman Amoxicillin forte\",\"unitsPerPack\":20}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1135,7 +1135,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('Postman Amoxicillin forte'); pm.expect(b.packSize).to.eql(20); });"
+                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('Postman Amoxicillin forte'); pm.expect(b.unitsPerPack).to.eql(20); });"
                 ]
               }
             }
@@ -2162,6 +2162,248 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('only medicines', () => pm.response.json().items.forEach(b => pm.expect(b.type).to.eql('MEDICINES')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 Pack structure",
+      "item": [
+        {
+          "name": "Three levels: 15 per strip, 10 strips per box, sold loose",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharmAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"{{medCode}}-PK\", \"name\": \"Postman boxed\", \"unit\": \"TABLET\", \"unitsPerPack\": 15, \"packUnit\": \"STRIP\", \"packsPerBox\": 10}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('levels kept', () => { const b = pm.response.json(); pm.expect(b.unitsPerPack).to.eql(15); pm.expect(b.packUnit).to.eql('STRIP'); pm.expect(b.packsPerBox).to.eql(10); pm.expect(b.canBeSoldLoose).to.eql(true); });",
+                  "pm.collectionVariables.set('packId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A single-unit pack cannot be sold loose",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharmAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"{{medCode}}-PL\", \"name\": \"x\", \"unitsPerPack\": 1, \"canBeSoldLoose\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('canBeSoldLoose LOOSE_NEEDS_MANY_UNITS', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('canBeSoldLoose'); pm.expect(b.reason).to.eql('LOOSE_NEEDS_MANY_UNITS'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A pack name outside the list is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharmAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"{{medCode}}-PU\", \"name\": \"x\", \"packUnit\": \"BUCKET\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('packUnit PACK_UNIT_INVALID', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('packUnit'); pm.expect(b.reason).to.eql('PACK_UNIT_INVALID'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Packs per box 0 is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharmAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/medicines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "medicines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"{{medCode}}-PB\", \"name\": \"x\", \"packsPerBox\": 0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('packsPerBox OUT_OF_RANGE', () => { const b = pm.response.json(); pm.expect(b.field).to.eql('packsPerBox'); pm.expect(b.reason).to.eql('OUT_OF_RANGE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The box level can be cleared with null",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharmAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/medicines/{{packId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "medicines",
+                "{{packId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"packsPerBox\": null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('cleared', () => pm.expect(pm.response.json().packsPerBox).to.eql(null));"
                 ]
               }
             }

@@ -14,7 +14,7 @@ All routes need a hospital token and the `PHARMACY` module switched on for the b
 
 ## Medicine
 
-`id`, `code`, `name`, `composition`, `form`, `active`, `strength`, `unit` (a code from `units`), `packSize` (whole number from 1), `manufacturer`, `schedule` (NONE, H, H1, NARCOTIC; a label only), `hsnCode` (optional text), `reorderLevel` (whole number from 0, hospital-wide), `disabledBranchIds` (branches where it is switched off; no entry = on everywhere).
+`id`, `code`, `name`, `composition`, `form`, `active`, `strength`, `unit` (a code from `units`), `unitsPerPack` (units in one pack, whole number from 1; was `packSize`), `packsPerBox` (optional, from 1), `packUnit` (optional, a code from `packUnits`: the name of the pack), `canBeSoldLoose` (a pack of several units only), `manufacturer`, `schedule` (NONE, H, H1, NARCOTIC; a label only), `hsnCode` (optional text), `reorderLevel` (whole number from 0, hospital-wide), `disabledBranchIds` (branches where it is switched off; no entry = on everywhere).
 
 ## List query
 
@@ -31,7 +31,7 @@ All routes need a hospital token and the `PHARMACY` module switched on for the b
 
 ## Excel upload of medicines
 
-Uses the shared `/imports` routes (type `MEDICINES`). The routes accept `opd.masters.write` OR `pharmacy.masters.write`; a person with only the pharmacy permission may use the MEDICINES list and nothing else. Columns: Code, Name, Composition, Form, Active, then optional Strength, Unit, Pack size, Manufacturer, Schedule, HSN code, Reorder level. A blank cell on an existing medicine leaves that new detail unchanged. Rejected rows become exceptions with a `field` and a `reason` (`UNIT_INVALID`, `PACK_SIZE_INVALID`, `SCHEDULE_INVALID`, `REORDER_LEVEL_INVALID`, `TOO_LONG`, `FORMULA_NOT_ALLOWED`, ...).
+Uses the shared `/imports` routes (type `MEDICINES`). The routes accept `opd.masters.write` OR `pharmacy.masters.write`; a person with only the pharmacy permission may use the MEDICINES list and nothing else. Columns: Code, Name, Composition, Form, Active, then optional Strength, Unit, Units per pack (the heading Pack size still works), Manufacturer, Schedule, HSN code, Reorder level, Packs per box, Pack unit, Sold loose. A blank cell on an existing medicine leaves that new detail unchanged. Rejected rows become exceptions with a `field` and a `reason` (`UNIT_INVALID`, `PACK_SIZE_INVALID`, `SCHEDULE_INVALID`, `REORDER_LEVEL_INVALID`, `TOO_LONG`, `FORMULA_NOT_ALLOWED`, ...).
 
 ## Suppliers (P1-2)
 
@@ -46,3 +46,7 @@ Uses the shared `/imports` routes (type `MEDICINES`). The routes accept `opd.mas
 Supplier: `id`, `code`, `name`, `contactPerson`, `phone`, `email`, `address`, `gstin` (free text, no format check), `drugLicenceNo` (free text), `active`. Errors are the same `PHARMACY_INVALID` (extra reasons `PHONE_INVALID`, `EMAIL_INVALID`), `PHARMACY_NOT_FOUND` and `PHARMACY_CONFLICT` (`CODE_USED`) as for medicines.
 
 Excel: import type `SUPPLIERS` through the shared `/imports` routes (columns Code, Name, then optional Contact person, Phone, Email, Address, GSTIN, Drug licence no, Active; a blank cell on an existing supplier leaves it as it is). Only `pharmacy.masters.write` may use it: `opd.masters.write` does not open this list. The `SUPPLIERS` row of the import type catalog comes from the reference seed.
+
+## Pack structure (P1-1b)
+
+A medicine has up to three levels: the **unit** (`unit`: tablet, ml ...), the **pack** (`unitsPerPack` units, named by `packUnit`) and an optional **box** (`packsPerBox` packs). Stock is always kept in the smallest unit; entry as box or pack is converted on the server (`units = entered x packsPerBox x unitsPerPack` for a box, `x unitsPerPack` for a pack). `canBeSoldLoose` is only a flag for now (selling comes later); it is true by default for a new medicine whose pack holds more than one unit, and a pack of one unit can never be sold loose. A refused structure change is 409 `PACK_STRUCTURE_LOCKED` (wired when the stock tables exist). Extra refusals: `LOOSE_NEEDS_MANY_UNITS`, `PACK_UNIT_INVALID`, `LOOSE_INVALID`.

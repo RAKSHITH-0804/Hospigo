@@ -2732,7 +2732,7 @@ export const coreCopy = {
       DOCTOR_FEES:
         'Columns: Doctor code, Visit type (NEW or FOLLOW_UP), Fee. Start date and Branch code are optional. Leave Branch code empty for the hospital-wide fee of the doctor, or type a branch code for the fee of that branch only (an Admin may use only the code of their own branch). Every doctor needs a NEW row (or one already saved). A FOLLOW_UP row is optional: without it a follow-up costs the new-visit fee.',
       MEDICINES:
-        'Columns: Code, Name. Composition, Form, Active, Strength, Unit, Pack size, Manufacturer, Schedule, HSN code and Reorder level are optional. For a medicine that already exists, an empty Strength, Unit, Pack size, Manufacturer, Schedule, HSN code or Reorder level cell leaves that detail as it is.',
+        'Columns: Code, Name. Composition, Form, Active, Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code and Reorder level are optional. (An old file with the heading Pack size still works.) For a medicine that already exists, an empty Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code or Reorder level cell leaves that detail as it is.',
       SUPPLIERS:
         'Columns: Code, Name. Contact person, Phone, Email, Address, GSTIN, Drug licence no and Active are optional. For a supplier that already exists, an empty optional cell leaves that detail as it is.',
     } as Record<string, string>,
@@ -2783,7 +2783,10 @@ export const coreCopy = {
       form: 'Form',
       strength: 'Strength',
       unit: 'Unit',
-      packSize: 'Pack size',
+      unitsPerPack: 'Units per pack',
+      packsPerBox: 'Packs per box',
+      packUnit: 'Pack unit',
+      canBeSoldLoose: 'Sold loose',
       manufacturer: 'Manufacturer',
       schedule: 'Schedule',
       hsnCode: 'HSN code',
@@ -2825,7 +2828,12 @@ export const coreCopy = {
       CELL_ERROR: 'The cell holds an error.',
       ACTIVE_INVALID: 'Active must be Yes or No.',
       UNIT_INVALID: 'The unit is not one of the allowed units. Use the sample file for the list.',
-      PACK_SIZE_INVALID: 'The pack size must be a whole number of at least 1.',
+      UNITS_PER_PACK_INVALID: 'The units per pack must be a whole number of at least 1.',
+      PACKS_PER_BOX_INVALID: 'The packs per box must be a whole number of at least 1.',
+      PACK_UNIT_INVALID:
+        'The pack unit must be one of the allowed names (for example STRIP or BOTTLE). Use the sample file for the list.',
+      LOOSE_INVALID: 'Sold loose must be Yes or No.',
+      LOOSE_NEEDS_MANY_UNITS: 'A pack of one unit cannot be sold loose.',
       SCHEDULE_INVALID: 'The schedule must be NONE, H, H1 or NARCOTIC.',
       PHONE_INVALID: 'A phone number may use digits, plus, brackets, dash, dot and spaces only.',
       EMAIL_INVALID: 'That is not an email address (for example name@company.com).',

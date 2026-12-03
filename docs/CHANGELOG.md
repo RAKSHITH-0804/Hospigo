@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-04 — Pharmacy P1-1b, medicine pack structure (branch `feature/pharmacy-p1-1b-pack-structure`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** migration `20261203120000_pharmacy_medicine_pack_structure` (`packs_per_box`, `pack_unit`, `can_be_sold_loose`); `packUnits` list in `GET /pharmacy/medicines`; three Excel columns (Packs per box, Pack unit, Sold loose); pack name, box and loose fields in the medicine form; the hook for the pack-structure lock.
+- **Changed:** `pack_size` is now `units_per_pack` everywhere (old Excel heading Pack size still read).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one migration (rename, three columns, two CHECKs; grants restated). Existing rows: loose = units per pack above 1.
+- **New .env keys (names only):** none.
+- **Tests:** API 1346 to 1361 (109 to 110 suites); web 2126 to 2130 (188 suites); Postman medicines 54 requests, 92 assertions, 0 failed; browser pharmacy specs 12 passed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-p1-1b.md`.
+- **Follow-ups and open items:** the lock after stock is wired in P1-3.
+
 ## 2026-12-04 — Dev seed cleanup (branch `chore/dev-seed-cleanup`)
 
 - **Commit hash(es):** unverified (not committed yet)

@@ -9,6 +9,7 @@ import {
   PHARMACY_MEDICINES_CONFIG as MEDICINE_LIMITS,
   isMedicineSchedule,
   isMedicineUnit,
+  isPackUnit,
   type MedicineScheduleCode,
 } from '../pharmacy-stock/pharmacy-medicines.config';
 import { categoryProblem } from '../masters-admin/test-categories.rules';
@@ -57,11 +58,15 @@ export type MedicineData = {
    */
   strength?: string;
   unit?: string;
-  packSize?: number;
+  unitsPerPack?: number;
   manufacturer?: string;
   schedule?: MedicineScheduleCode;
   hsnCode?: string;
   reorderLevel?: number;
+  /** Pharmacy P1-1b: the box level, the pack name and the loose flag (missing = leave as it is). */
+  packsPerBox?: number;
+  packUnit?: string;
+  canBeSoldLoose?: boolean;
 };
 export type SupplierData = {
   kind: 'SUPPLIERS';
@@ -126,11 +131,14 @@ export type ImportContext = {
       active: boolean;
       strength: string | null;
       unit: string | null;
-      packSize: number;
+      unitsPerPack: number;
       manufacturer: string | null;
       schedule: MedicineScheduleCode;
       hsnCode: string | null;
       reorderLevel: number;
+      packsPerBox: number | null;
+      packUnit: string | null;
+      canBeSoldLoose: boolean;
     }
   >;
   suppliers: Map<
@@ -482,8 +490,13 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
   if (!unit.ok) return fail('unit', unit.reason, code.value);
   const unitCode = unit.value.toUpperCase();
   if (unitCode !== '' && !isMedicineUnit(unitCode)) return fail('unit', 'UNIT_INVALID', code.value);
-  const packSize = wholeOf(c.packSize ?? null, 1, MEDICINE_LIMITS.packSizeMax, 'PACK_SIZE_INVALID');
-  if (!packSize.ok) return fail('packSize', packSize.reason, code.value);
+  const unitsPerPack = wholeOf(
+    c.unitsPerPack ?? null,
+    1,
+    MEDICINE_LIMITS.unitsPerPackMax,
+    'UNITS_PER_PACK_INVALID',
+  );
+  if (!unitsPerPack.ok) return fail('unitsPerPack', unitsPerPack.reason, code.value);
   const manufacturer = textOf(c.manufacturer ?? null, MEDICINE_LIMITS.manufacturerMax);
   if (!manufacturer.ok) return fail('manufacturer', manufacturer.reason, code.value);
   const schedule = textOf(c.schedule ?? null, 20);
@@ -501,6 +514,41 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     'REORDER_LEVEL_INVALID',
   );
   if (!reorder.ok) return fail('reorderLevel', reorder.reason, code.value);
+  const packsPerBox = wholeOf(
+    c.packsPerBox ?? null,
+    1,
+    MEDICINE_LIMITS.packsPerBoxMax,
+    'PACKS_PER_BOX_INVALID',
+  );
+  if (!packsPerBox.ok) return fail('packsPerBox', packsPerBox.reason, code.value);
+  const packUnitText = textOf(c.packUnit ?? null, 40);
+  if (!packUnitText.ok) return fail('packUnit', packUnitText.reason, code.value);
+  const packUnitCode = packUnitText.value.toUpperCase();
+  if (packUnitCode !== '' && !isPackUnit(packUnitCode)) {
+    return fail('packUnit', 'PACK_UNIT_INVALID', code.value);
+  }
+  const looseGiven =
+    c.canBeSoldLoose !== null &&
+    c.canBeSoldLoose !== undefined &&
+    String(c.canBeSoldLoose).trim() !== '';
+  const loose = looseGiven ? activeOf(c.canBeSoldLoose ?? null) : null;
+  if (loose && !loose.ok) return fail('canBeSoldLoose', 'LOOSE_INVALID', code.value);
+  const existingRow = ctx.medicines.get(code.value);
+  // the units per pack the row ends with (given, else what the medicine has, else 1 for a new one)
+  const finalUnits = unitsPerPack.value ?? existingRow?.unitsPerPack ?? 1;
+  if (loose && loose.ok && loose.value && finalUnits <= 1) {
+    return fail('canBeSoldLoose', 'LOOSE_NEEDS_MANY_UNITS', code.value);
+  }
+  // not given: a new medicine is sold loose when its pack holds several units; an existing one keeps its
+  // setting, except that a single-unit pack cannot be sold loose
+  const looseValue: boolean | undefined =
+    loose && loose.ok
+      ? loose.value
+      : !existingRow
+        ? finalUnits > 1
+        : finalUnits <= 1 && existingRow.canBeSoldLoose
+          ? false
+          : undefined;
   const data: MedicineData = {
     kind: 'MEDICINES',
     code: code.value,
@@ -510,11 +558,14 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     active: active.value,
     ...(strength.value !== '' ? { strength: strength.value } : {}),
     ...(unitCode !== '' ? { unit: unitCode } : {}),
-    ...(packSize.value !== null ? { packSize: packSize.value } : {}),
+    ...(unitsPerPack.value !== null ? { unitsPerPack: unitsPerPack.value } : {}),
     ...(manufacturer.value !== '' ? { manufacturer: manufacturer.value } : {}),
     ...(scheduleCode !== '' ? { schedule: scheduleCode as MedicineScheduleCode } : {}),
     ...(hsn.value !== '' ? { hsnCode: hsn.value } : {}),
     ...(reorder.value !== null ? { reorderLevel: reorder.value } : {}),
+    ...(packsPerBox.value !== null ? { packsPerBox: packsPerBox.value } : {}),
+    ...(packUnitCode !== '' ? { packUnit: packUnitCode } : {}),
+    ...(looseValue !== undefined ? { canBeSoldLoose: looseValue } : {}),
   };
   const existing = ctx.medicines.get(code.value);
   const action: RowAction = !existing
@@ -525,11 +576,14 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
         existing.active !== data.active ||
         (data.strength !== undefined && existing.strength !== data.strength) ||
         (data.unit !== undefined && existing.unit !== data.unit) ||
-        (data.packSize !== undefined && existing.packSize !== data.packSize) ||
+        (data.unitsPerPack !== undefined && existing.unitsPerPack !== data.unitsPerPack) ||
         (data.manufacturer !== undefined && existing.manufacturer !== data.manufacturer) ||
         (data.schedule !== undefined && existing.schedule !== data.schedule) ||
         (data.hsnCode !== undefined && existing.hsnCode !== data.hsnCode) ||
-        (data.reorderLevel !== undefined && existing.reorderLevel !== data.reorderLevel)
+        (data.reorderLevel !== undefined && existing.reorderLevel !== data.reorderLevel) ||
+        (data.packsPerBox !== undefined && existing.packsPerBox !== data.packsPerBox) ||
+        (data.packUnit !== undefined && existing.packUnit !== data.packUnit) ||
+        (data.canBeSoldLoose !== undefined && existing.canBeSoldLoose !== data.canBeSoldLoose)
       ? 'UPDATE'
       : 'NONE';
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
@@ -746,11 +800,14 @@ export async function loadContext(
           active: m.active,
           strength: m.strength,
           unit: m.unit,
-          packSize: m.packSize,
+          unitsPerPack: m.unitsPerPack,
           manufacturer: m.manufacturer,
           schedule: m.schedule,
           hsnCode: m.hsnCode,
           reorderLevel: m.reorderLevel,
+          packsPerBox: m.packsPerBox,
+          packUnit: m.packUnit,
+          canBeSoldLoose: m.canBeSoldLoose,
         });
       }
     } else {

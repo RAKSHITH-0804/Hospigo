@@ -27,6 +27,9 @@ test.afterAll(async () => {
   await pharmacist.close();
 });
 
+const packText = (pack: string, units: number, packsPerBox: number) =>
+  `${m.packLine.replace('{pack}', pack).replace('{n}', String(units))} · ${m.boxLine.replace('{n}', String(packsPerBox))} · ${m.soldLoose}`;
+
 const rowOf = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
 
@@ -50,7 +53,11 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
   await dialog.getByLabel(m.labels.name, { exact: true }).fill(name);
   await dialog.getByLabel(m.labels.strength, { exact: true }).fill('500 mg');
   await dialog.getByLabel(m.labels.unit, { exact: true }).selectOption({ label: m.units.CAPSULE });
-  await dialog.getByLabel(m.labels.packSize, { exact: true }).fill('10');
+  await dialog.getByLabel(m.labels.unitsPerPack, { exact: true }).fill('10');
+  await dialog
+    .getByLabel(m.labels.packUnit, { exact: true })
+    .selectOption({ label: m.packUnits.STRIP });
+  await dialog.getByLabel(m.labels.packsPerBox, { exact: true }).fill('10');
   await dialog
     .getByLabel(m.labels.schedule, { exact: true })
     .selectOption({ label: m.schedules.H });
@@ -64,7 +71,8 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
   const row = rowOf(page, name);
   await expect(row).toBeVisible();
   await expect(row.getByText(m.units.CAPSULE!)).toBeVisible();
-  await expect(row.getByText(m.packOf.replace('{n}', '10'))).toBeVisible();
+  // three levels: capsules, a strip of 10, a box of 10 strips, sold loose (it follows the units per pack)
+  await expect(row.getByText(packText('Strip', 10, 10))).toBeVisible();
   await expect(row.getByText(m.schedules.H!)).toBeVisible();
 
   // the same code twice is refused with a plain reason
@@ -80,16 +88,16 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
   await expect(dialog.getByLabel(m.labels.code, { exact: true })).toBeDisabled();
   const renamed = `${name} forte`;
   await dialog.getByLabel(m.labels.name, { exact: true }).fill(renamed);
-  await dialog.getByLabel(m.labels.packSize, { exact: true }).fill('20');
+  await dialog.getByLabel(m.labels.unitsPerPack, { exact: true }).fill('20');
   await dialog.getByRole('button', { name: m.save }).click();
   await expect(page.getByText(m.saved)).toBeVisible();
-  await expect(rowOf(page, renamed).getByText(m.packOf.replace('{n}', '20'))).toBeVisible();
+  await expect(rowOf(page, renamed).getByText(packText('Strip', 20, 10))).toBeVisible();
 
   // a bad pack size is explained and nothing is saved
   await rowOf(page, renamed)
     .getByRole('button', { name: new RegExp(m.edit) })
     .click();
-  await dialog.getByLabel(m.labels.packSize, { exact: true }).fill('0');
+  await dialog.getByLabel(m.labels.unitsPerPack, { exact: true }).fill('0');
   await dialog.getByRole('button', { name: m.save }).click();
   await expect(dialog.getByText(m.errors.reasons.OUT_OF_RANGE!)).toBeVisible();
   await dialog.getByRole('button', { name: m.cancel }).click();
@@ -186,7 +194,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
     'Active',
     'Strength',
     'Unit',
-    'Pack size',
+    'Units per pack',
     'Manufacturer',
     'Schedule',
     'HSN code',
@@ -220,7 +228,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await page.getByRole('button', { name: copy.imports.upload }).click();
   // the preview: two rows can be saved, one has a problem and is left out
   await expect(page.getByText(copy.imports.states.checked)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(copy.imports.rowReasons.PACK_SIZE_INVALID!)).toBeVisible();
+  await expect(page.getByText(copy.imports.rowReasons.UNITS_PER_PACK_INVALID!)).toBeVisible();
   await page.getByRole('button', { name: copy.imports.approve }).click();
   await expect(
     page.getByRole('region', { name: /^This upload/ }).getByText(copy.imports.states.approved),
@@ -235,7 +243,11 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await search(page, good);
   const row = rowOf(page, `E2E Uploaded ${good}`);
   await expect(row).toBeVisible();
-  await expect(row.getByText(m.packOf.replace('{n}', '15'))).toBeVisible();
+  await expect(
+    row.getByText(
+      `${m.packLine.replace('{pack}', m.packDefault).replace('{n}', '15')} · ${m.soldLoose}`,
+    ),
+  ).toBeVisible();
   await expect(row.getByText(m.schedules.H!)).toBeVisible();
   await search(page, old);
   await expect(rowOf(page, `E2E Old style ${old}`)).toBeVisible();

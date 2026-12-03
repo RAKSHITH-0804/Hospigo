@@ -39,7 +39,7 @@ export type ShowcaseHospital = {
 type MedicineDetail = {
   strength: string | null;
   unit: string;
-  packSize: number;
+  unitsPerPack: number;
   manufacturer: string;
   schedule: 'NONE' | 'H';
   reorderLevel: number;
@@ -59,7 +59,7 @@ const tab = (
 ): MedicineDetail => ({
   strength,
   unit: 'TABLET',
-  packSize: 10,
+  unitsPerPack: 10,
   manufacturer: MAKERS[maker],
   schedule,
   reorderLevel,
@@ -74,7 +74,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   ORS: {
     strength: null,
     unit: 'SACHET',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.narmada,
     schedule: 'NONE',
     reorderLevel: 150,
@@ -89,7 +89,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   BCOMP: {
     strength: null,
     unit: 'CAPSULE',
-    packSize: 10,
+    unitsPerPack: 10,
     manufacturer: MAKERS.malabar,
     schedule: 'NONE',
     reorderLevel: 100,
@@ -98,7 +98,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   COUGHSYR: {
     strength: '100 ml',
     unit: 'BOTTLE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.narmada,
     schedule: 'NONE',
     reorderLevel: 30,
@@ -106,7 +106,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   SALBUT: {
     strength: '100 mcg per puff',
     unit: 'PIECE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.deccan,
     schedule: 'H',
     reorderLevel: 20,
@@ -117,7 +117,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   OFLOX: {
     strength: '0.3 percent, 5 ml',
     unit: 'BOTTLE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.deccan,
     schedule: 'H',
     reorderLevel: 20,
@@ -125,7 +125,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   CARBOXY: {
     strength: '0.5 percent, 10 ml',
     unit: 'BOTTLE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.sahyadri,
     schedule: 'NONE',
     reorderLevel: 20,
@@ -133,7 +133,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   NASAL: {
     strength: '0.1 percent, 10 ml',
     unit: 'BOTTLE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.narmada,
     schedule: 'NONE',
     reorderLevel: 20,
@@ -141,7 +141,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   CLOBET: {
     strength: '0.05 percent, 20 g',
     unit: 'TUBE',
-    packSize: 1,
+    unitsPerPack: 1,
     manufacturer: MAKERS.malabar,
     schedule: 'H',
     reorderLevel: 20,
@@ -150,7 +150,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
   LOPERA: {
     strength: '2 mg',
     unit: 'CAPSULE',
-    packSize: 10,
+    unitsPerPack: 10,
     manufacturer: MAKERS.deccan,
     schedule: 'NONE',
     reorderLevel: 60,

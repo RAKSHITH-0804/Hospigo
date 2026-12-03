@@ -2,6 +2,7 @@ import {
   PHARMACY_MEDICINES_CONFIG as C,
   isMedicineSchedule,
   isMedicineUnit,
+  isPackUnit,
 } from './pharmacy-medicines.config';
 import type { MedicineScheduleCode } from './pharmacy-medicines.config';
 
@@ -21,7 +22,10 @@ export type MedicineFields = {
   form: string | null;
   strength: string | null;
   unit: string | null;
-  packSize: number;
+  unitsPerPack: number;
+  packsPerBox: number | null;
+  packUnit: string | null;
+  canBeSoldLoose: boolean;
   manufacturer: string | null;
   schedule: MedicineScheduleCode;
   hsnCode: string | null;
@@ -39,7 +43,10 @@ const KNOWN = new Set([
   'form',
   'strength',
   'unit',
-  'packSize',
+  'unitsPerPack',
+  'packsPerBox',
+  'packUnit',
+  'canBeSoldLoose',
   'manufacturer',
   'schedule',
   'hsnCode',
@@ -121,7 +128,29 @@ function readFields(r: Record<string, unknown>): Partial<MedicineFields> {
     }
     out.schedule = r.schedule;
   }
-  if ('packSize' in r) out.packSize = wholeNumber(r.packSize, 'packSize', 1, C.packSizeMax);
+  if ('packsPerBox' in r) {
+    out.packsPerBox =
+      r.packsPerBox === null
+        ? null
+        : wholeNumber(r.packsPerBox, 'packsPerBox', 1, C.packsPerBoxMax);
+  }
+  if ('packUnit' in r) {
+    if (r.packUnit === null) {
+      out.packUnit = null;
+    } else if (typeof r.packUnit === 'string' && isPackUnit(r.packUnit)) {
+      out.packUnit = r.packUnit;
+    } else {
+      throw new MedicineRuleError('packUnit', 'PACK_UNIT_INVALID');
+    }
+  }
+  if ('canBeSoldLoose' in r) {
+    if (typeof r.canBeSoldLoose !== 'boolean') {
+      throw new MedicineRuleError('canBeSoldLoose', 'LOOSE_INVALID');
+    }
+    out.canBeSoldLoose = r.canBeSoldLoose;
+  }
+  if ('unitsPerPack' in r)
+    out.unitsPerPack = wholeNumber(r.unitsPerPack, 'unitsPerPack', 1, C.unitsPerPackMax);
   if ('reorderLevel' in r) {
     out.reorderLevel = wholeNumber(r.reorderLevel, 'reorderLevel', 0, C.reorderLevelMax);
   }
@@ -144,6 +173,9 @@ export function parseMedicineCreate(body: unknown): MedicineCreate {
   }
   if (!('name' in r)) throw new MedicineRuleError('name', 'NAME_REQUIRED');
   const f = readFields(r);
+  if (f.canBeSoldLoose === true && (f.unitsPerPack ?? 1) <= 1) {
+    throw new MedicineRuleError('canBeSoldLoose', 'LOOSE_NEEDS_MANY_UNITS');
+  }
   return {
     code,
     name: f.name as string,
@@ -151,7 +183,11 @@ export function parseMedicineCreate(body: unknown): MedicineCreate {
     form: f.form ?? null,
     strength: f.strength ?? null,
     unit: f.unit ?? null,
-    packSize: f.packSize ?? 1,
+    unitsPerPack: f.unitsPerPack ?? 1,
+    packsPerBox: f.packsPerBox ?? null,
+    packUnit: f.packUnit ?? null,
+    // not given: a pack of several units may be broken, a single-unit pack may not
+    canBeSoldLoose: f.canBeSoldLoose ?? (f.unitsPerPack ?? 1) > 1,
     manufacturer: f.manufacturer ?? null,
     schedule: f.schedule ?? 'NONE',
     hsnCode: f.hsnCode ?? null,

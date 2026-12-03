@@ -22,6 +22,22 @@ export const PHARMACY_MEDICINE_UNITS = [
 ] as const;
 export type MedicineUnitCode = (typeof PHARMACY_MEDICINE_UNITS)[number];
 
+/**
+ * The names a pack may have (the middle level: unit, PACK, box). The API is the one place that knows the list;
+ * the web gets it in the list answer and only adds the words.
+ */
+export const PHARMACY_PACK_UNITS = [
+  'STRIP',
+  'BLISTER',
+  'BOTTLE',
+  'VIAL',
+  'TUBE',
+  'SACHET',
+  'AMPOULE',
+  'PACK',
+] as const;
+export type PackUnitCode = (typeof PHARMACY_PACK_UNITS)[number];
+
 /** A label only for now: nothing in the system changes because of the schedule. */
 export const PHARMACY_MEDICINE_SCHEDULES = ['NONE', 'H', 'H1', 'NARCOTIC'] as const;
 export type MedicineScheduleCode = (typeof PHARMACY_MEDICINE_SCHEDULES)[number];
@@ -37,7 +53,8 @@ export const PHARMACY_MEDICINES_CONFIG = {
   manufacturerMax: 120,
   hsnMax: 20,
   /** Largest pack size and reorder level (far above any real value; keeps the number in range). */
-  packSizeMax: 100_000,
+  unitsPerPackMax: 100_000,
+  packsPerBoxMax: 10_000,
   reorderLevelMax: 10_000_000,
   listDefaultPageSize: 25,
   listMaxPageSize: 100,
@@ -60,12 +77,19 @@ export const PHARMACY_MEDICINE_EXPORT_COLUMNS = [
   { key: 'active', header: 'Active' },
   { key: 'strength', header: 'Strength' },
   { key: 'unit', header: 'Unit' },
-  { key: 'packSize', header: 'Pack size' },
+  { key: 'unitsPerPack', header: 'Units per pack' },
   { key: 'manufacturer', header: 'Manufacturer' },
   { key: 'schedule', header: 'Schedule' },
   { key: 'hsnCode', header: 'HSN code' },
   { key: 'reorderLevel', header: 'Reorder level' },
+  { key: 'packsPerBox', header: 'Packs per box' },
+  { key: 'packUnit', header: 'Pack unit' },
+  { key: 'canBeSoldLoose', header: 'Sold loose' },
 ] as const;
+
+export function isPackUnit(value: string): value is PackUnitCode {
+  return (PHARMACY_PACK_UNITS as readonly string[]).includes(value);
+}
 
 export function isMedicineUnit(value: string): value is MedicineUnitCode {
   return (PHARMACY_MEDICINE_UNITS as readonly string[]).includes(value);

@@ -17,7 +17,12 @@ export type MedicineRow = {
   strength: string | null;
   /** A code from the API list (`units` of the list answer); the screen only adds words. */
   unit: string | null;
-  packSize: number;
+  unitsPerPack: number;
+  /** Optional box level: packs in one box. */
+  packsPerBox: number | null;
+  /** A code from the API list (`packUnits` of the list answer): the name of the pack. */
+  packUnit: string | null;
+  canBeSoldLoose: boolean;
   manufacturer: string | null;
   /** A code from the API list (`schedules` of the list answer). */
   schedule: string;
@@ -35,6 +40,7 @@ export type MedicinesResponse = {
   page: number;
   pageSize: number;
   units: string[];
+  packUnits: string[];
   schedules: string[];
   branches: PharmacyBranch[];
 };
@@ -47,7 +53,10 @@ export type MedicineInput = {
   form: string | null;
   strength: string | null;
   unit: string | null;
-  packSize: number;
+  unitsPerPack: number;
+  packsPerBox: number | null;
+  packUnit: string | null;
+  canBeSoldLoose: boolean;
   manufacturer: string | null;
   schedule: string;
   hsnCode: string | null;

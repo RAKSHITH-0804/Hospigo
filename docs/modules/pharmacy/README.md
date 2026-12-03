@@ -41,6 +41,11 @@ P1, P1b, P1c and P2a can start while the manager answers.
 - API `/pharmacy/suppliers` (list, one, add, change, export); reference: `docs/reference/api-pharmacy.md`.
 - Excel upload (type `SUPPLIERS`, only with `pharmacy.masters.write`) and download; a Suppliers tab next to Medicines. Decisions: `docs/decisions/decisions-p1-2.md`.
 
+## What P1-1b gave us (pack structure)
+
+- A medicine has three levels: unit, pack (`units_per_pack`, named by `pack_unit`) and an optional box (`packs_per_box`), plus a `can_be_sold_loose` flag (migration `20261203120000_pharmacy_medicine_pack_structure`). Stock is always kept in the smallest unit.
+- The pack structure cannot change once a medicine has stock (the lock is wired in P1-3).
+
 ## Rules for every later Pharmacy step
 
 - Quantity in the smallest unit; `medicines.pack_size`; receive accepts packs or units and converts on the server; cost and MRP per pack in paise, unit price derived and never stored rounded.

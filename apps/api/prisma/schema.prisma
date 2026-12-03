@@ -382,20 +382,20 @@ model Branch {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital               Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branchModules          BranchModule[]
-  userBranches           UserBranch[]
-  roleAssignmentBranches RoleAssignmentBranch[]
-  printTemplates         PrintTemplate[]
-  printValues            PrintValue[]
-  doctorFees             DoctorFee[]
-  auditLogs              AuditLog[]
-  authSessions           AuthSession[]
-  registeredPatients     Patient[]
-  importBatches          ImportBatch[]
-  doctorTimings          DoctorTiming[]
-  tokenCounters          TokenCounter[]
-  opdVisits              OpdVisit[]
+  hospital                Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchModules           BranchModule[]
+  userBranches            UserBranch[]
+  roleAssignmentBranches  RoleAssignmentBranch[]
+  printTemplates          PrintTemplate[]
+  printValues             PrintValue[]
+  doctorFees              DoctorFee[]
+  auditLogs               AuditLog[]
+  authSessions            AuthSession[]
+  registeredPatients      Patient[]
+  importBatches           ImportBatch[]
+  doctorTimings           DoctorTiming[]
+  tokenCounters           TokenCounter[]
+  opdVisits               OpdVisit[]
   pharmacyBranchMedicines PharmacyBranchMedicine[]
 
   @@unique([tenantId, id])
@@ -1290,27 +1290,33 @@ enum MedicineSchedule {
 }
 
 model Medicine {
-  id          String           @id @default(cuid())
-  tenantId    String           @map("tenant_id")
-  code        String
-  name        String
-  composition String?
-  form        String?
-  active      Boolean          @default(true)
+  id             String           @id @default(cuid())
+  tenantId       String           @map("tenant_id")
+  code           String
+  name           String
+  composition    String?
+  form           String?
+  active         Boolean          @default(true)
   /// Pharmacy P1-1 (all optional or defaulted, so OPD and old rows keep working).
-  strength     String?
+  strength       String?
   /// A code from the API list (PHARMACY_MEDICINE_UNITS); the words are in the web copy file.
-  unit         String?
+  unit           String?
   /// Units (for example tablets) in one pack; stock is kept in the smallest unit.
-  packSize     Int              @default(1) @map("pack_size")
-  manufacturer String?
-  schedule     MedicineSchedule @default(NONE)
+  unitsPerPack   Int              @default(1) @map("units_per_pack")
+  /// Optional box level: packs in one box (stock is kept in the smallest unit).
+  packsPerBox    Int?             @map("packs_per_box")
+  /// The name of the pack (a code from the API list: STRIP, BOTTLE ...).
+  packUnit       String?          @map("pack_unit")
+  /// One unit may be sold out of a pack (selling comes later; this is the flag only).
+  canBeSoldLoose Boolean          @default(false) @map("can_be_sold_loose")
+  manufacturer   String?
+  schedule       MedicineSchedule @default(NONE)
   /// Optional text. No GST rate yet (billing PR).
-  hsnCode      String?          @map("hsn_code")
+  hsnCode        String?          @map("hsn_code")
   /// Hospital-wide level at which the medicine counts as low.
-  reorderLevel Int              @default(0) @map("reorder_level")
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reorderLevel   Int              @default(0) @map("reorder_level")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital          Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prescriptionItems PrescriptionItem[]
@@ -1367,7 +1373,6 @@ model PharmacyBranchMedicine {
   @@index([tenantId, medicineId])
   @@map("pharmacy_branch_medicines")
 }
-
 
 model VitalsField {
   id           String          @id @default(cuid())

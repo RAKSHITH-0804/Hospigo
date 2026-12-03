@@ -73,7 +73,7 @@ describe('showcase data (development database)', () => {
       expect(m).toEqual(
         expect.objectContaining({
           unit: expect.any(String),
-          packSize: expect.any(Number),
+          unitsPerPack: expect.any(Number),
           manufacturer: expect.any(String),
           schedule: expect.stringMatching(/^(NONE|H|H1|NARCOTIC)$/),
           reorderLevel: expect.any(Number),
@@ -87,7 +87,7 @@ describe('showcase data (development database)', () => {
           form: m.form,
           strength: m.strength,
           unit: m.unit,
-          packSize: m.packSize,
+          unitsPerPack: m.unitsPerPack,
           manufacturer: m.manufacturer,
           schedule: m.schedule,
           reorderLevel: m.reorderLevel,

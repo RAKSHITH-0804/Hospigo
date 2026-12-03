@@ -739,11 +739,14 @@ export class ImportsService {
       const extra = {
         ...(data.strength !== undefined ? { strength: data.strength } : {}),
         ...(data.unit !== undefined ? { unit: data.unit } : {}),
-        ...(data.packSize !== undefined ? { packSize: data.packSize } : {}),
+        ...(data.unitsPerPack !== undefined ? { unitsPerPack: data.unitsPerPack } : {}),
         ...(data.manufacturer !== undefined ? { manufacturer: data.manufacturer } : {}),
         ...(data.schedule !== undefined ? { schedule: data.schedule } : {}),
         ...(data.hsnCode !== undefined ? { hsnCode: data.hsnCode } : {}),
         ...(data.reorderLevel !== undefined ? { reorderLevel: data.reorderLevel } : {}),
+        ...(data.packsPerBox !== undefined ? { packsPerBox: data.packsPerBox } : {}),
+        ...(data.packUnit !== undefined ? { packUnit: data.packUnit } : {}),
+        ...(data.canBeSoldLoose !== undefined ? { canBeSoldLoose: data.canBeSoldLoose } : {}),
       };
       if (!existing) {
         const created = await tx.medicine.create({
@@ -796,11 +799,14 @@ export class ImportsService {
           active: existing.active,
           strength: existing.strength,
           unit: existing.unit,
-          packSize: existing.packSize,
+          unitsPerPack: existing.unitsPerPack,
           manufacturer: existing.manufacturer,
           schedule: existing.schedule,
           hsnCode: existing.hsnCode,
           reorderLevel: existing.reorderLevel,
+          packsPerBox: existing.packsPerBox,
+          packUnit: existing.packUnit,
+          canBeSoldLoose: existing.canBeSoldLoose,
         },
         priceVersion: false,
       };

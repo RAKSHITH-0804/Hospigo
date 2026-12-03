@@ -46,7 +46,12 @@ type Draft = {
   form: string;
   strength: string;
   unit: string;
-  packSize: string;
+  unitsPerPack: string;
+  packsPerBox: string;
+  packUnit: string;
+  canBeSoldLoose: boolean;
+  /** True once the person has ticked or unticked Sold loose: until then it follows the units per pack. */
+  looseTouched: boolean;
   manufacturer: string;
   schedule: string;
   hsnCode: string;
@@ -61,7 +66,11 @@ const EMPTY_DRAFT: Draft = {
   form: '',
   strength: '',
   unit: '',
-  packSize: '1',
+  unitsPerPack: '1',
+  packsPerBox: '',
+  packUnit: '',
+  canBeSoldLoose: false,
+  looseTouched: false,
   manufacturer: '',
   schedule: 'NONE',
   hsnCode: '',
@@ -76,7 +85,11 @@ const draftOf = (row: MedicineRow): Draft => ({
   form: row.form ?? '',
   strength: row.strength ?? '',
   unit: row.unit ?? '',
-  packSize: String(row.packSize),
+  unitsPerPack: String(row.unitsPerPack),
+  packsPerBox: row.packsPerBox === null ? '' : String(row.packsPerBox),
+  packUnit: row.packUnit ?? '',
+  canBeSoldLoose: row.canBeSoldLoose,
+  looseTouched: true,
   manufacturer: row.manufacturer ?? '',
   schedule: row.schedule,
   hsnCode: row.hsnCode ?? '',
@@ -100,7 +113,10 @@ function inputOf(draft: Draft, adding: boolean): MedicineInput {
     form: blankToNull(draft.form),
     strength: blankToNull(draft.strength),
     unit: draft.unit === '' ? null : draft.unit,
-    packSize: wholeNumber(draft.packSize),
+    unitsPerPack: wholeNumber(draft.unitsPerPack),
+    packsPerBox: draft.packsPerBox.trim() === '' ? null : wholeNumber(draft.packsPerBox),
+    packUnit: draft.packUnit === '' ? null : draft.packUnit,
+    canBeSoldLoose: draft.canBeSoldLoose && wholeNumber(draft.unitsPerPack) > 1,
     manufacturer: blankToNull(draft.manufacturer),
     schedule: draft.schedule,
     hsnCode: blankToNull(draft.hsnCode),
@@ -288,7 +304,14 @@ export function MedicinesScreen({
         <div className="flex flex-col">
           <span>{r.unit ? wordFor(copy.units, r.unit) : copy.none}</span>
           <span className="type-small text-muted-foreground">
-            {copy.packOf.replace('{n}', String(r.packSize))}
+            {copy.packLine
+              .replace(
+                '{pack}',
+                r.packUnit ? wordFor(copy.packUnits, r.packUnit) : copy.packDefault,
+              )
+              .replace('{n}', String(r.unitsPerPack))}
+            {r.packsPerBox ? ` · ${copy.boxLine.replace('{n}', String(r.packsPerBox))}` : ''}
+            {r.canBeSoldLoose ? ` · ${copy.soldLoose}` : ''}
           </span>
         </div>
       ),
@@ -560,12 +583,40 @@ export function MedicinesScreen({
                   ))}
                 </SelectField>
                 <InputField
-                  label={copy.labels.packSize}
-                  hint={copy.hints.packSize}
+                  label={copy.labels.unitsPerPack}
+                  hint={copy.hints.unitsPerPack}
                   inputMode="numeric"
-                  value={draft.packSize}
+                  value={draft.unitsPerPack}
                   maxLength={6}
-                  onChange={(event) => set('packSize', event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDraft((d) => ({
+                      ...d,
+                      unitsPerPack: value,
+                      canBeSoldLoose: d.looseTouched ? d.canBeSoldLoose : wholeNumber(value) > 1,
+                    }));
+                    setDialogError(null);
+                  }}
+                />
+                <SelectField
+                  label={copy.labels.packUnit}
+                  value={draft.packUnit}
+                  onChange={(event) => set('packUnit', event.target.value)}
+                >
+                  <option value="">{copy.unitChoose}</option>
+                  {data.packUnits.map((u) => (
+                    <option key={u} value={u}>
+                      {wordFor(copy.packUnits, u)}
+                    </option>
+                  ))}
+                </SelectField>
+                <InputField
+                  label={copy.labels.packsPerBox}
+                  hint={copy.hints.packsPerBox}
+                  inputMode="numeric"
+                  value={draft.packsPerBox}
+                  maxLength={5}
+                  onChange={(event) => set('packsPerBox', event.target.value)}
                 />
                 <InputField
                   label={copy.labels.manufacturer}
@@ -601,6 +652,19 @@ export function MedicinesScreen({
                   onChange={(event) => set('reorderLevel', event.target.value)}
                 />
               </div>
+              <Checkbox
+                checked={draft.canBeSoldLoose && wholeNumber(draft.unitsPerPack) > 1}
+                disabled={wholeNumber(draft.unitsPerPack) <= 1}
+                onChange={(event) =>
+                  setDraft((d) => ({
+                    ...d,
+                    canBeSoldLoose: event.target.checked,
+                    looseTouched: true,
+                  }))
+                }
+                label={copy.labels.canBeSoldLoose}
+                hint={copy.hints.canBeSoldLoose}
+              />
               <Checkbox
                 checked={draft.active}
                 onChange={(event) => set('active', event.target.checked)}
