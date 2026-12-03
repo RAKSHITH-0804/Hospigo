@@ -1,6 +1,10 @@
 # Hospigo: handoff for the next chat
 
-## CURRENT STATE (read this first; last updated 2 Dec 2026, Step 2.4 in progress)
+## CURRENT STATE (read this first; last updated 3 Dec 2026, Pharmacy P1-0 built)
+
+**PHARMACY P1-0 (scaffold, roles and access) is BUILT and APPROVED on `feature/pharmacy-scaffold`, committed locally, NOT pushed** (3 Dec 2026, from `develop` at `d577a69`). Plan: `docs/modules/pharmacy/Hospigo_Pharmacy_Module_Plan_Revised.pdf`; phases: `docs/modules/pharmacy/README.md`; decisions, self-review and the follow-up round: `docs/decisions/decisions-p1-0.md`. No table, no migration. **Counts:** API 1175 to 1216, web 2042 (measured on clean develop) to 2060, browser 100 passed (10 skipped, opt-in screenshots), Postman p1-0 14 requests and 16 assertions green, lint and format clean. **Existing hospitals** get new permission codes through the owner script `npm run roles:upgrade -w @hospigo/api` (dry run by default, `-- --apply`), run after the seed on every deploy that adds codes (`docs/guides/staging-checklist.md`). Demo logins: `pharmacist1@` and `pharmacyadmin1@demo-north.example.test`, code `demo-north-main`, `SEED_STAFF_PASSWORD`. **OPEN:** the OPD sidebar entry still shows to a Pharmacist (needs a decision). **NEXT:** Rakshith pushes P1-0, then P1-1 (medicine master, per hospital, branch subset like lab tests; check how tests do it first). The older Step 2.4 state below is still valid.
+
+### Earlier state (2 Dec 2026, Step 2.4)
 
 Everything below this section is history. Where it disagrees with this section, this section is right. **Do not redo anything listed as done.**
 

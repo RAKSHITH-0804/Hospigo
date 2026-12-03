@@ -14,7 +14,10 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // the hospital's own words for a few menu entries (Indigo sets them; standard words otherwise)
   const terms = await hospitalTerms(session.id);
   enterTerms(terms);
-  const moduleItems = shellNavFromEnabledModules(session.enabledModules ?? []).map((item) =>
+  const moduleItems = shellNavFromEnabledModules(
+    session.enabledModules ?? [],
+    session.permissions ?? [],
+  ).map((item) =>
     item.href === '/app/opd' ? { ...item, label: termOr(terms, 'queue', item.label) } : item,
   );
   // Dashboard first, then Patients, then clinical modules, then Settings last.

@@ -8,6 +8,7 @@ import {
 import type { NumberSeriesFormat } from '../../src/modules/opd-masters/number-series-format';
 import { ensureSystemRolesForTenant } from './reference';
 import { seedDevPatients } from './dev-patients';
+import { seedDevPharmacyStaff } from './pharmacy-dev';
 
 /** Mock OPD counts — named constants, not magic numbers in loops. */
 const MOCK_DOCTOR_COUNT: Record<string, number> = {
@@ -245,6 +246,13 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     });
     if (hospitalSeed.code === 'DEMO_NORTH') {
       await seedDemoNorthCustomPatientFields(prisma, hospital.id);
+    }
+    if (enabledCodes.has('PHARMACY')) {
+      await seedDevPharmacyStaff(
+        prisma,
+        { tenantId: hospital.id, mainBranchId: branchIds.MAIN!, staffPassword, emailDomain },
+        { upsertUser, ensureMembership, ensureBranchRole },
+      );
     }
   }
 

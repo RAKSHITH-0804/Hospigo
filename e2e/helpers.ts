@@ -3,7 +3,8 @@ import { expect } from '@playwright/test';
 import { staffCopy } from '../apps/web/src/config/staff-copy';
 
 /** The seeded demo users (fake hospitals; see docs/guides/dev-accounts.md). Passwords come from .env. */
-export type DemoRole = 'reception' | 'nurse' | 'doctor' | 'superadmin' | 'branchadmin';
+export type DemoRole =
+  'reception' | 'nurse' | 'doctor' | 'superadmin' | 'branchadmin' | 'pharmacist' | 'pharmacyadmin';
 
 const ACCOUNTS: Record<
   DemoRole,
@@ -37,6 +38,16 @@ const ACCOUNTS: Record<
     email: 'branchadmin@demo-north.example.test',
     accessCode: 'demo-north-main',
     passwordEnv: 'SEED_BRANCH_ADMIN_PASSWORD',
+  },
+  pharmacist: {
+    email: 'pharmacist1@demo-north.example.test',
+    accessCode: 'demo-north-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  pharmacyadmin: {
+    email: 'pharmacyadmin1@demo-north.example.test',
+    accessCode: 'demo-north-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
   },
 };
 

@@ -66,3 +66,15 @@ Without a registration price and a doctor fee, the first visit is refused with `
 ## 5. Doctor availability (optional)
 
 A new doctor is **available at once** (the switch defaults to on) and has no weekly times and no leave, so reception can pick the doctor straight away. To change this, an Admin opens Settings, Doctors and presses **Availability** on the doctor: the switch (off stops the doctor being picked), the weekly times per branch (they only warn at the desk) and leave days (they stop the doctor being picked on those days).
+
+## 6. After a deploy that adds permission codes (existing hospitals)
+
+A hospital created through the console or the seeds gets every current permission code on its Super Admin and Admin roles. A hospital that already exists does not: nothing gives it a code that was added to the catalog later (for example the Pharmacy codes) until the upgrade script runs. Run it with the owner login, after the reference seed:
+
+```powershell
+npm run roles:upgrade -w @hospigo/api                       # dry run: prints per hospital, changes nothing
+npm run roles:upgrade -w @hospigo/api -- --apply            # adds the missing codes
+npm run roles:upgrade -w @hospigo/api -- --hospital CODE    # one hospital only
+```
+
+Rules: only the Super Admin and Admin system roles are touched; codes are only added, never removed or switched; custom roles are never read; running it twice adds nothing the second time; each hospital gets one audit entry that lists permission codes only. A hospital whose system role is missing is reported with a warning and is not repaired by this script. The same step is in `docs/guides/staging-checklist.md` (Deploy order).

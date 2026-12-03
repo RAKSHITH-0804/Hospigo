@@ -411,6 +411,9 @@ describe('staff and roles (HTTP)', () => {
         'RECEPTIONIST',
         'NURSE',
         'DOCTOR',
+        // Step P1-0: the two starting sets of the Pharmacy module
+        'PHARMACIST',
+        'PHARMACY_ADMIN',
       ]);
       for (const t of templates.body.items) {
         expect(t.permissionCodes.length).toBeGreaterThan(3);

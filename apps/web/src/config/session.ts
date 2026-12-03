@@ -22,6 +22,8 @@ export type SessionConfig = {
   trustForwardedHeaders: boolean;
   homeHq: string;
   homeHospital: string;
+  /** Where sign-in sends a hospital user; that page picks the home by permission (Pharmacy-only staff). */
+  landingHospital: string;
   loginPath: string;
   changePasswordPath: string;
   forgotPasswordPath: string;
@@ -99,6 +101,7 @@ const DEFAULTS = {
   trustForwardedHeaders: false,
   homeHq: '/admin',
   homeHospital: '/app',
+  landingHospital: '/app/landing',
   loginPath: '/login',
   changePasswordPath: '/change-password',
   forgotPasswordPath: '/forgot-password',
@@ -264,6 +267,7 @@ export function loadSessionConfig(
     ),
     homeHq: strEnv(env, 'WEB_HOME_HQ', DEFAULTS.homeHq),
     homeHospital: strEnv(env, 'WEB_HOME_HOSPITAL', DEFAULTS.homeHospital),
+    landingHospital: strEnv(env, 'WEB_LANDING_HOSPITAL', DEFAULTS.landingHospital),
     loginPath: strEnv(env, 'WEB_LOGIN_PATH', DEFAULTS.loginPath),
     changePasswordPath: strEnv(env, 'WEB_CHANGE_PASSWORD_PATH', DEFAULTS.changePasswordPath),
     forgotPasswordPath: strEnv(env, 'WEB_FORGOT_PASSWORD_PATH', DEFAULTS.forgotPasswordPath),

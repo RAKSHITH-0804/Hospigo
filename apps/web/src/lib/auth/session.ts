@@ -49,3 +49,8 @@ export async function currentPathname(): Promise<string> {
 export function homeForKind(kind: AuthKind): string {
   return kind === 'HQ' ? sessionConfig.homeHq : sessionConfig.homeHospital;
 }
+
+/** Where a person goes right after sign-in (HQ: its console; hospital: the landing page that picks). */
+export function landingForKind(kind: AuthKind): string {
+  return kind === 'HQ' ? sessionConfig.homeHq : sessionConfig.landingHospital;
+}

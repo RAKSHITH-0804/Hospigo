@@ -79,7 +79,7 @@ export default function LoginPage() {
         router.refresh();
         return;
       }
-      router.replace(indigo ? sessionConfig.homeHq : sessionConfig.homeHospital);
+      router.replace(indigo ? sessionConfig.homeHq : sessionConfig.landingHospital);
       router.refresh();
     } catch {
       setError('unavailable');

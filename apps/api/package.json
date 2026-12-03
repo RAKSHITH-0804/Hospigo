@@ -16,6 +16,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:seed-showcase": "tsx scripts/seed-showcase.ts",
     "hospital:starter": "tsx scripts/hospital-starter.ts",
+    "roles:upgrade": "tsx scripts/upgrade-system-roles.ts",
     "create-hq-admin": "tsx scripts/create-hq-admin.ts",
     "send-activation": "tsx scripts/send-activation.ts"
   },
