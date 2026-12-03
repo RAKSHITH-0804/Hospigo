@@ -19,7 +19,12 @@ describe('Pharmacy in the sidebar', () => {
   });
 
   it('does not touch the other entries', () => {
-    expect(hrefs([])).toEqual(['/app', '/app/opd']);
+    expect(hrefs(['opd.queue.read'])).toEqual(['/app', '/app/opd']);
+    expect(hrefs(['opd.queue.read', 'pharmacy.stock.read'])).toEqual([
+      '/app',
+      '/app/opd',
+      '/app/pharmacy',
+    ]);
   });
 
   it('is hidden when the module is off for the branch', () => {

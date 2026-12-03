@@ -295,7 +295,8 @@ describe('shell frame', () => {
   it('orders nav Dashboard then Patients then modules', async () => {
     requireKindMock.mockResolvedValue(
       hospitalSession({
-        permissions: ['patients.registry.read'],
+        // the OPD entry needs an OPD permission (the sidebar rule): a person who sees the queue holds one
+        permissions: ['patients.registry.read', 'opd.queue.read'],
         enabledModules: [{ code: 'OPD', name: 'OPD' }],
       }),
     );

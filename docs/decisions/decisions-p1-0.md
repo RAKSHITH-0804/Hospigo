@@ -70,9 +70,14 @@ Verdict: the new code is safe to approve. The one decision (how existing hospita
 4. **Browser and Postman runs.** `npm run e2e:fresh`, the isolated stack, then the whole browser suite: 100 passed, 10 skipped (the opt-in screenshot specs), 0 failed. Postman `hospigo-p1-0-pharmacy-access` (reseeded first, Newman against the isolated stack): 14 requests, 16 assertions, 0 failed. The collection now also logs in the demo Pharmacist and PharmacyAdmin and checks that they reach no patient, doctor, refund or report route.
 5. **Web test baseline measured, not derived:** clean `develop` (`d577a69`) in a separate worktree: 2042 tests, 179 suites. (The earlier derived figure, 2043, was one too high.)
 
-## Known gap (not changed here)
+## Sidebar rule for every module entry (decided by Rakshith, built in the second follow-up)
 
-The sidebar entry of the OPD module follows the module switch only, so a Pharmacist still sees the "OPD queue" menu entry; opening it shows the no-access message, and the API refuses every OPD call (tested). Hiding it would mean giving the OPD entry a permission prefix, which changes the menu for every non-Pharmacy role without an OPD permission. Needs a decision before it is done.
+A sidebar module entry shows only when the module is on for the branch AND the person holds at least one permission that belongs to the module. The prefix of each module's codes is in its own nav config (`config/modules/opd.ts`: `opd.`, `config/modules/pharmacy.ts`: `pharmacy.`), the check is in `shellNavFromEnabledModules`, and no role name is used anywhere.
+
+- **What changed for people:** a Pharmacist no longer sees "OPD queue"; anyone with no `opd.*` permission loses the OPD entry (opening it only ever showed the no-access message, and the API refused every call). Super Admin, Admin, Doctor, Nurse and Receptionist hold `opd.*` and see exactly the same entries as before.
+- **Modules with no permission codes yet** (IPD, Lab, Radiology, Online booking: placeholder pages) cannot have a prefix, because nobody can hold a code that does not exist; hiding them would hide them from the Super Admin too. They stay on the module switch alone and count as the "shared entries" every user sees. A test (`config/modules/nav-permissions.spec.ts`) reads the API catalog and fails the day one of these modules gets its first code without declaring its prefix, so the rule cannot be forgotten. A Pharmacist at `DEMO_NORTH` therefore still sees "IPD wards" (module on there), a placeholder.
+- **Tests:** `nav-permissions.spec.ts` (9): Super Admin and Admin see all six entries; Doctor, Nurse and Receptionist (taken from the real role templates) see OPD and the shared entries, no Pharmacy; a Pharmacist sees Pharmacy and the shared entries, not OPD; a role with no permission for a module does not see it; a module that is off is never shown; every starting set matches the rule; the guard above. Browser: the Pharmacist test asserts OPD queue and Patients are absent, and the receptionist and Super Admin tests assert OPD queue is shown.
+- **Existing tests changed on purpose (2):** two fixtures gave a receptionist-like person only patient permissions and expected an OPD entry (`shell-frame.spec.tsx`, `shell.spec.tsx`); they now also hold `opd.queue.read`, as a real receptionist does.
 
 ## Not done
 

@@ -47,7 +47,10 @@ jest.mock('@/lib/auth/guards', () => ({
             { code: 'PHARMACY', name: 'Pharmacy' },
           ]
         : [],
-    permissions: kind === 'HOSPITAL' ? ['patients.registry.read', 'patients.registry.write'] : [],
+    permissions:
+      kind === 'HOSPITAL'
+        ? ['patients.registry.read', 'patients.registry.write', 'opd.queue.read']
+        : [],
   })),
 }));
 

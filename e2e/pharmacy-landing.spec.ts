@@ -15,9 +15,9 @@ test('a Pharmacist (only pharmacy permissions) lands on the Pharmacy home', asyn
   await expect(page.getByRole('heading', { name: home.title })).toBeVisible();
   await expect(page.getByText(home.emptyTitle)).toBeVisible();
   await expect(pharmacyLink(page).first()).toBeVisible();
-  // no Patients entry (that needs a patient permission); the OPD module entry follows the module
-  // switch only today, a known gap listed in docs/decisions/decisions-p1-0.md
+  // the menu holds Pharmacy and nothing of OPD or patients (a module entry needs a permission of it)
   await expect(page.getByRole('link', { name: copy.nav.patients, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: copy.nav.opdQueue, exact: true })).toHaveCount(0);
   await close();
 });
 
@@ -64,6 +64,9 @@ test('a receptionist lands on the dashboard and does not see Pharmacy', async ({
   const { page, close } = await signedIn(browser, 'reception');
   await expect(page).toHaveURL(/\/app$/);
   await expect(pharmacyLink(page)).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: copy.nav.opdQueue, exact: true }).first(),
+  ).toBeVisible();
   // typing the address is refused kindly: back to the dashboard with a notice, no Pharmacy page
   await page.goto('/app/pharmacy');
   await expect(page).toHaveURL(/\/app(\?|$)/);
@@ -77,6 +80,9 @@ test('the Super Admin keeps the dashboard and sees Pharmacy (all codes, module o
   const { page, close } = await signedIn(browser, 'superadmin');
   await expect(page).toHaveURL(/\/app$/);
   await expect(pharmacyLink(page).first()).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: copy.nav.opdQueue, exact: true }).first(),
+  ).toBeVisible();
   await pharmacyLink(page).first().click();
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
   await expect(page.getByRole('heading', { name: home.title })).toBeVisible();
