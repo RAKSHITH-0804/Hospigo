@@ -1,6 +1,10 @@
 # Hospigo: handoff for the next chat
 
-## CURRENT STATE (read this first; last updated 3 Dec 2026, Pharmacy P1-1 built)
+## CURRENT STATE (read this first; last updated 3 Dec 2026, Pharmacy P1-2 built)
+
+**PHARMACY P1-2 (suppliers) is BUILT on `feature/pharmacy-suppliers` (from `develop` at `33636c0`, after P1-1 was merged as PR 72), committed locally, NOT pushed.** One migration `20261203110000_pharmacy_suppliers` (applied to `hospigo_test` only; the owner applies it to the dev database with `npm run prisma:migrate -w @hospigo/api`, then runs the reference seed so the `SUPPLIERS` upload type exists). Decisions: `docs/decisions/decisions-p1-2.md`; API: `docs/reference/api-pharmacy.md`. **Next: P1-3 generic stock records and engine, after this PR is merged.**
+
+### Earlier state (P1-1, 3 Dec 2026)
 
 **PHARMACY P1-1 (medicine master) is BUILT on `feature/pharmacy-medicine-master` (from `develop` at `3799fe1`, after P1-0 was merged as PR 71), committed locally, NOT pushed.** One migration `20261203100000_pharmacy_medicine_master` (applied to `hospigo_test` only; the owner applies it to the dev database with `npm run prisma:migrate -w @hospigo/api`). Decisions: `docs/decisions/decisions-p1-1.md`; API: `docs/reference/api-pharmacy.md`. **Next: wait for "merged", then P1-2 suppliers on `feature/pharmacy-suppliers` (table `pharmacy_suppliers`, API, Excel, Suppliers tab).** Do not start P1-2 before that.
 

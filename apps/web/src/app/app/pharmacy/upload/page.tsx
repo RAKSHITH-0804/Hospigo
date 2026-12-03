@@ -33,7 +33,7 @@ export default async function PharmacyUploadPage() {
         initial={batches.status === 'ok' ? batches.data : null}
         initialErrorCode={batches.status === 'ok' ? null : serverErrorCode(batches)}
         allowPrices={false}
-        onlyTypes={['MEDICINES']}
+        onlyTypes={['MEDICINES', 'SUPPLIERS']}
       />
     </div>
   );

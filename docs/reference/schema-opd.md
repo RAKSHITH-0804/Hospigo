@@ -485,3 +485,7 @@ Database checks: `charge_items_modality_chk` (RADIOLOGY needs a modality of 1 to
 | medicines.reorder_level | integer, NOT NULL, default 0, CHECK >= 0                       | Hospital-wide                                                      |
 
 New table `pharmacy_branch_medicines` (tenant_id, branch_id, medicine_id, enabled default true, stamps): the branch subset. No row means the medicine is on in every branch; a row with `enabled = false` hides it in that branch. Unique per hospital, branch and medicine; composite foreign keys to `branches` and `medicines` (so a branch or medicine of another hospital is impossible). Forced RLS and its policy; `SELECT, INSERT, UPDATE` for the app login (no delete), `ALL` for the owner, nothing for HQ, patient or security.
+
+## Pharmacy P1-2 addition (migration `20261203110000_pharmacy_suppliers`)
+
+New table `pharmacy_suppliers`: tenant_id, code, name, contact_person, phone, email, address, gstin (optional text, no format check), drug_licence_no (optional text), active (default true), stamps. Unique per hospital on `code` and on `id`. Never deleted, only switched off. Forced RLS and its policy; `SELECT, INSERT, UPDATE` for the app login (no delete), `ALL` for the owner, nothing for HQ, patient or security.

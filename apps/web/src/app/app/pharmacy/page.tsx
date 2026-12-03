@@ -1,11 +1,13 @@
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
+import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
 import { requireKind } from '@/lib/auth/guards';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 
 /**
- * Pharmacy home (P1-1): one tab per list the person may use. The layout already checked the module
+ * Pharmacy home (P1-1, P1-2): one tab per list the person may use. The layout already checked the module
  * switch and a Pharmacy permission; each tab needs its own permission, and the API still decides every
  * call. The first page of a list is fetched here so the page paints with data.
  */
@@ -15,7 +17,11 @@ export default async function PharmacyPage() {
   const tabs: PharmacyTab[] = [];
 
   if (may('pharmacy.masters.read')) {
-    const medicines = await fetchStaffOnServer<MedicinesResponse>(API_PHARMACY_MEDICINES);
+    // Medicines and suppliers are asked for together (one wait, not two).
+    const [medicines, suppliers] = await Promise.all([
+      fetchStaffOnServer<MedicinesResponse>(API_PHARMACY_MEDICINES),
+      fetchStaffOnServer<SuppliersResponse>(API_PHARMACY_SUPPLIERS),
+    ]);
     tabs.push({
       value: 'medicines',
       content: (
@@ -24,6 +30,16 @@ export default async function PharmacyPage() {
           initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
           canWrite={may('pharmacy.masters.write')}
           activeBranchId={session.activeBranchId ?? ''}
+        />
+      ),
+    });
+    tabs.push({
+      value: 'suppliers',
+      content: (
+        <SuppliersScreen
+          initial={suppliers.status === 'ok' ? suppliers.data : null}
+          initialErrorCode={suppliers.status === 'ok' ? null : serverErrorCode(suppliers)}
+          canWrite={may('pharmacy.masters.write')}
         />
       ),
     });

@@ -8,10 +8,12 @@ export const IMPORT_ROUTES = {
   template: '/api/staff/imports/templates',
 } as const;
 
-export const IMPORT_TYPES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES'] as const;
+export const IMPORT_TYPES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'] as const;
 export type ImportType = (typeof IMPORT_TYPES)[number];
 /** The lists that change prices (they need the price permission as well). */
 export const IMPORT_PRICE_TYPES: readonly ImportType[] = ['TESTS', 'DOCTOR_FEES'];
+/** Lists that belong to Pharmacy alone: shown only where a screen asks for them (opd.masters.write does not open them). */
+export const IMPORT_PHARMACY_ONLY_TYPES: readonly ImportType[] = ['SUPPLIERS'];
 
 export type ImportBatch = {
   id: string;

@@ -30,4 +30,15 @@ export const importValueColumns = {
     'hsnCode',
     'reorderLevel',
   ],
+  SUPPLIERS: [
+    'code',
+    'name',
+    'contactPerson',
+    'phone',
+    'email',
+    'address',
+    'gstin',
+    'drugLicenceNo',
+    'active',
+  ],
 } as const;

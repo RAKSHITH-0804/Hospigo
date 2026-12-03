@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-03 — Pharmacy P1-2, suppliers (branch `feature/pharmacy-suppliers`)
+
+- **Commit hash(es):** unverified (not committed yet)
+- **Added:** migration `20261203110000_pharmacy_suppliers` (table `pharmacy_suppliers`); API `GET|POST /pharmacy/suppliers`, `GET|PUT /pharmacy/suppliers/:id`, `GET /pharmacy/suppliers/export`; import type `SUPPLIERS` (Excel upload) and an xlsx export; a Suppliers tab on the Pharmacy page; Postman collection `hospigo-pharmacy-suppliers`; browser spec `e2e/pharmacy-suppliers.spec.ts`.
+- **Changed:** the upload page `/app/pharmacy/upload` offers medicines and suppliers; the import service decides per list who may use it (`allowedTypes`): suppliers need `pharmacy.masters.write` and are not opened by `opd.masters.write`; `ImportsScreen` hides Pharmacy-only lists unless asked; the Pharmacy page fetches the two lists together.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one migration, one new table with forced RLS and its policy; SELECT/INSERT/UPDATE for the app login (no delete), ALL for the owner, nothing for HQ, patient or security. Applied to `hospigo_test` only; the dev database command is in the PR text. The import type row `SUPPLIERS` comes from the reference seed (run it on deploy).
+- **New .env keys (names only):** none.
+- **Tests:** API 1273 to 1319 (103 to 106 suites); web 2103 to 2126 (186 to 188 suites); browser 107 to 114 passed, 10 skipped (opt-in screenshots); Postman `hospigo-pharmacy-suppliers`: 40 requests, 65 assertions, 0 failed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-p1-2.md` (the code is typed, as for the other masters; suppliers are Pharmacy-only for the upload; Excel built in this PR).
+- **Follow-ups and open items:** P1-3 (generic stock records and engine) next. GSTIN and drug licence have no format check yet. The Excel upload matches codes exactly while Add matches case-insensitively.
+
 ## 2026-12-03 — Pharmacy P1-1, medicine master (branch `feature/pharmacy-medicine-master`)
 
 - **Commit hash(es):** unverified (not committed yet)

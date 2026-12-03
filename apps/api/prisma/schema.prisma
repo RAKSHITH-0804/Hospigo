@@ -321,6 +321,7 @@ model Hospital {
   doctorFees                DoctorFee[]
   medicines                 Medicine[]
   pharmacyBranchMedicines   PharmacyBranchMedicine[]
+  pharmacySuppliers         PharmacySupplier[]
   vitalsFields              VitalsField[]
   paymentModes              PaymentMode[]
   opdSettings               OpdSettings[]
@@ -1319,6 +1320,31 @@ model Medicine {
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("medicines")
+}
+
+/// Pharmacy P1-2: the companies the pharmacy buys from. Never deleted, only switched off.
+model PharmacySupplier {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  code          String
+  name          String
+  contactPerson String?  @map("contact_person")
+  phone         String?
+  email         String?
+  address       String?
+  /// Optional text; no format check yet.
+  gstin         String?
+  drugLicenceNo String?  @map("drug_licence_no")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("pharmacy_suppliers")
 }
 
 /// Pharmacy P1-1: the branch subset of the medicine list. NO row = enabled in every branch; a row with

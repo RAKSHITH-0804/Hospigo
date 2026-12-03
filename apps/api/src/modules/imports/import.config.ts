@@ -1,6 +1,6 @@
 /** Step 8b, part C: Excel upload of the masters. No UI text here (the web has its own copy file). */
 
-export const IMPORT_TYPE_CODES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES'] as const;
+export const IMPORT_TYPE_CODES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'] as const;
 export type ImportTypeCode = (typeof IMPORT_TYPE_CODES)[number];
 
 /** Names kept in the catalog (import_types); the screen shows its own words. */
@@ -8,6 +8,7 @@ export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
   TESTS: 'Tests and prices',
   DOCTOR_FEES: 'Doctor fees',
   MEDICINES: 'Medicines',
+  SUPPLIERS: 'Suppliers',
 };
 
 /** Permission that changes prices: needed on top of opd.masters.write for these types. */
@@ -21,7 +22,9 @@ export const IMPORT_ROUTE_PERMISSIONS = [
   { code: 'opd.masters.write', module: 'OPD' },
   { code: 'pharmacy.masters.write', module: 'PHARMACY' },
 ] as const;
-export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES'];
+export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES', 'SUPPLIERS'];
+/** Lists that belong to Pharmacy alone: opd.masters.write does NOT open them, pharmacy.masters.write does. */
+export const IMPORT_PHARMACY_ONLY_TYPES: readonly ImportTypeCode[] = ['SUPPLIERS'];
 
 export const IMPORT_TEMPLATE_VERSION = 'v1';
 
@@ -231,6 +234,66 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
       example: 50,
     },
   ],
+  // Pharmacy P1-2. Every optional column: a blank cell on an existing supplier leaves that detail as it is.
+  SUPPLIERS: [
+    {
+      key: 'code',
+      header: 'Code',
+      aliases: ['code', 'suppliercode'],
+      required: true,
+      example: 'SUP001',
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      aliases: ['name', 'suppliername'],
+      required: true,
+      example: 'Acme Pharma Distributors',
+    },
+    {
+      key: 'contactPerson',
+      header: 'Contact person',
+      aliases: ['contactperson', 'contact'],
+      required: false,
+      example: 'R. Kumar',
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      aliases: ['phone', 'mobile'],
+      required: false,
+      example: '+91 98765 43210',
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      aliases: ['email'],
+      required: false,
+      example: 'orders@acme.example',
+    },
+    {
+      key: 'address',
+      header: 'Address',
+      aliases: ['address'],
+      required: false,
+      example: '12 Market Road',
+    },
+    { key: 'gstin', header: 'GSTIN', aliases: ['gstin', 'gst'], required: false, example: '' },
+    {
+      key: 'drugLicenceNo',
+      header: 'Drug licence no',
+      aliases: ['druglicenceno', 'druglicence', 'licence', 'dlno'],
+      required: false,
+      example: '',
+    },
+    {
+      key: 'active',
+      header: 'Active',
+      aliases: ['active', 'status'],
+      required: false,
+      example: 'Yes',
+    },
+  ],
 };
 
 /** A second sample row, so the template shows both visit types of a doctor. */
@@ -257,6 +320,19 @@ export const IMPORT_SAMPLE_ROWS: Record<
       schedule: 'NONE',
       hsnCode: '3004',
       reorderLevel: 50,
+    },
+  ],
+  SUPPLIERS: [
+    {
+      code: 'SUP001',
+      name: 'Acme Pharma Distributors',
+      contactPerson: 'R. Kumar',
+      phone: '+91 98765 43210',
+      email: 'orders@acme.example',
+      address: '12 Market Road',
+      gstin: '',
+      drugLicenceNo: '',
+      active: 'Yes',
     },
   ],
 };

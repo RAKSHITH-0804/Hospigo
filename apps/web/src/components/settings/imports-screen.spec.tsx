@@ -120,6 +120,28 @@ describe('ImportsScreen', () => {
     ).toEqual([copy.types.TESTS, copy.types.DOCTOR_FEES, copy.types.MEDICINES]);
   });
 
+  it('the Pharmacy lists (suppliers) are offered only where a screen asks for them, never in the OPD settings', () => {
+    const options = (el: HTMLElement) =>
+      [...(within(el).getByLabelText(copy.typeLabel) as HTMLSelectElement).options].map(
+        (o) => o.value,
+      );
+    const opd = render(<ImportsScreen initial={list([])} initialErrorCode={null} allowPrices />);
+    expect(options(opd.container)).toEqual(['TESTS', 'DOCTOR_FEES', 'MEDICINES']);
+    opd.unmount();
+    const pharmacy = render(
+      <ImportsScreen
+        initial={list([])}
+        initialErrorCode={null}
+        allowPrices={false}
+        onlyTypes={['MEDICINES', 'SUPPLIERS']}
+      />,
+    );
+    expect(options(pharmacy.container)).toEqual(['MEDICINES', 'SUPPLIERS']);
+    expect(screen.getByRole('link', { name: copy.sample }).getAttribute('href')).toBe(
+      '/api/staff/imports/templates/MEDICINES',
+    );
+  });
+
   it('shows the sample file link of the chosen list, the hint, and the empty history', () => {
     render(<ImportsScreen initial={list([])} initialErrorCode={null} allowPrices />);
     const link = screen.getByRole('link', { name: copy.sample });
