@@ -471,3 +471,17 @@ Row level security is enabled and forced on `staff_code_settings` (policy `staff
 | charge_items.modality | text, nullable                                                    | A code from the API list (XRAY, USG, CT, MRI, OTHER); the API validates the words |
 
 Database checks: `charge_items_modality_chk` (RADIOLOGY needs a modality of 1 to 40 characters, LAB has none) and `charge_items_radiology_is_test_chk` (only kind INVESTIGATION may be RADIOLOGY). New index `charge_items_category_idx (tenant_id, category)`. Grants are the table-level ones that already existed (`hospigo_app`: SELECT, INSERT, UPDATE; `hospigo_owner`: ALL); `hospigo_hq`, `hospigo_patient` and `hospigo_security` have none, proven by a privilege test.
+
+## Pharmacy P1-1 addition (migration `20261203100000_pharmacy_medicine_master`)
+
+| Column                  | Type                                                           | Notes                                                              |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| medicines.strength      | text, nullable                                                 | For example `500 mg`                                               |
+| medicines.unit          | text, nullable                                                 | A code from the API list (TABLET, CAPSULE, ML, ...); API validates |
+| medicines.pack_size     | integer, NOT NULL, default 1, CHECK >= 1                       | Units (for example tablets) in one pack                            |
+| medicines.manufacturer  | text, nullable                                                 |                                                                    |
+| medicines.schedule      | enum medicine_schedule (NONE, H, H1, NARCOTIC), NOT NULL, NONE | A label only                                                       |
+| medicines.hsn_code      | text, nullable                                                 | Optional; no GST rate yet                                          |
+| medicines.reorder_level | integer, NOT NULL, default 0, CHECK >= 0                       | Hospital-wide                                                      |
+
+New table `pharmacy_branch_medicines` (tenant_id, branch_id, medicine_id, enabled default true, stamps): the branch subset. No row means the medicine is on in every branch; a row with `enabled = false` hides it in that branch. Unique per hospital, branch and medicine; composite foreign keys to `branches` and `medicines` (so a branch or medicine of another hospital is impossible). Forced RLS and its policy; `SELECT, INSERT, UPDATE` for the app login (no delete), `ALL` for the owner, nothing for HQ, patient or security.

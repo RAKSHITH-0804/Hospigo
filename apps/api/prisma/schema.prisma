@@ -320,6 +320,7 @@ model Hospital {
   chargeItemPrices          ChargeItemPrice[]
   doctorFees                DoctorFee[]
   medicines                 Medicine[]
+  pharmacyBranchMedicines   PharmacyBranchMedicine[]
   vitalsFields              VitalsField[]
   paymentModes              PaymentMode[]
   opdSettings               OpdSettings[]
@@ -394,6 +395,7 @@ model Branch {
   doctorTimings          DoctorTiming[]
   tokenCounters          TokenCounter[]
   opdVisits              OpdVisit[]
+  pharmacyBranchMedicines PharmacyBranchMedicine[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1276,25 +1278,70 @@ model DoctorFee {
   @@map("doctor_fees")
 }
 
+/// Pharmacy P1-1: a label only (no rule follows from it yet).
+enum MedicineSchedule {
+  NONE
+  H
+  H1
+  NARCOTIC
+
+  @@map("medicine_schedule")
+}
+
 model Medicine {
-  id          String   @id @default(cuid())
-  tenantId    String   @map("tenant_id")
+  id          String           @id @default(cuid())
+  tenantId    String           @map("tenant_id")
   code        String
   name        String
   composition String?
   form        String?
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  active      Boolean          @default(true)
+  /// Pharmacy P1-1 (all optional or defaulted, so OPD and old rows keep working).
+  strength     String?
+  /// A code from the API list (PHARMACY_MEDICINE_UNITS); the words are in the web copy file.
+  unit         String?
+  /// Units (for example tablets) in one pack; stock is kept in the smallest unit.
+  packSize     Int              @default(1) @map("pack_size")
+  manufacturer String?
+  schedule     MedicineSchedule @default(NONE)
+  /// Optional text. No GST rate yet (billing PR).
+  hsnCode      String?          @map("hsn_code")
+  /// Hospital-wide level at which the medicine counts as low.
+  reorderLevel Int              @default(0) @map("reorder_level")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital          Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hospital          Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prescriptionItems PrescriptionItem[]
+  branchSettings    PharmacyBranchMedicine[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("medicines")
 }
+
+/// Pharmacy P1-1: the branch subset of the medicine list. NO row = enabled in every branch; a row with
+/// enabled=false hides the medicine in that branch.
+model PharmacyBranchMedicine {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  branchId   String   @map("branch_id")
+  medicineId String   @map("medicine_id")
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  medicine Medicine @relation(fields: [tenantId, medicineId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, medicineId])
+  @@index([tenantId, medicineId])
+  @@map("pharmacy_branch_medicines")
+}
+
 
 model VitalsField {
   id           String          @id @default(cuid())

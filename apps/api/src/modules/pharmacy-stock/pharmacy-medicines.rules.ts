@@ -1,0 +1,185 @@
+import {
+  PHARMACY_MEDICINES_CONFIG as C,
+  isMedicineSchedule,
+  isMedicineUnit,
+} from './pharmacy-medicines.config';
+import type { MedicineScheduleCode } from './pharmacy-medicines.config';
+
+/** A refusal of one field, in plain codes. The service turns it into a 400. */
+export class MedicineRuleError extends Error {
+  constructor(
+    readonly field: string,
+    readonly reason: string,
+  ) {
+    super(`${field}: ${reason}`);
+  }
+}
+
+export type MedicineFields = {
+  name: string;
+  composition: string | null;
+  form: string | null;
+  strength: string | null;
+  unit: string | null;
+  packSize: number;
+  manufacturer: string | null;
+  schedule: MedicineScheduleCode;
+  hsnCode: string | null;
+  reorderLevel: number;
+  active: boolean;
+};
+export type MedicineCreate = MedicineFields & { code: string };
+/** Only the fields that were sent. `code` is kept only to refuse a change of it. */
+export type MedicinePatch = Partial<MedicineFields> & { code?: string };
+
+const KNOWN = new Set([
+  'code',
+  'name',
+  'composition',
+  'form',
+  'strength',
+  'unit',
+  'packSize',
+  'manufacturer',
+  'schedule',
+  'hsnCode',
+  'reorderLevel',
+  'active',
+]);
+
+function objectOf(body: unknown): Record<string, unknown> {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new MedicineRuleError('body', 'BODY_INVALID');
+  }
+  const record = body as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!KNOWN.has(key)) {
+      throw new MedicineRuleError(key, 'FIELD_UNKNOWN');
+    }
+  }
+  return record;
+}
+
+function text(value: unknown, field: string, max: number): string {
+  if (typeof value !== 'string') {
+    throw new MedicineRuleError(field, 'TEXT_INVALID');
+  }
+  const t = value.trim();
+  if (t.length > max) {
+    throw new MedicineRuleError(field, 'TOO_LONG');
+  }
+  return t;
+}
+
+/** Optional text: null or a blank string means "none". */
+function optionalText(value: unknown, field: string, max: number): string | null {
+  if (value === null) {
+    return null;
+  }
+  const t = text(value, field, max);
+  return t === '' ? null : t;
+}
+
+function wholeNumber(value: unknown, field: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw new MedicineRuleError(field, 'NUMBER_INVALID');
+  }
+  if (value < min || value > max) {
+    throw new MedicineRuleError(field, 'OUT_OF_RANGE');
+  }
+  return value;
+}
+
+/** Reads the fields that are present (shared by create and update). */
+function readFields(r: Record<string, unknown>): Partial<MedicineFields> {
+  const out: Partial<MedicineFields> = {};
+  if ('name' in r) {
+    const name = text(r.name, 'name', C.nameMax);
+    if (name === '') throw new MedicineRuleError('name', 'NAME_REQUIRED');
+    out.name = name;
+  }
+  if ('composition' in r)
+    out.composition = optionalText(r.composition, 'composition', C.compositionMax);
+  if ('form' in r) out.form = optionalText(r.form, 'form', C.formMax);
+  if ('strength' in r) out.strength = optionalText(r.strength, 'strength', C.strengthMax);
+  if ('manufacturer' in r) {
+    out.manufacturer = optionalText(r.manufacturer, 'manufacturer', C.manufacturerMax);
+  }
+  if ('hsnCode' in r) out.hsnCode = optionalText(r.hsnCode, 'hsnCode', C.hsnMax);
+  if ('unit' in r) {
+    if (r.unit === null) {
+      out.unit = null;
+    } else if (typeof r.unit === 'string' && isMedicineUnit(r.unit)) {
+      out.unit = r.unit;
+    } else {
+      throw new MedicineRuleError('unit', 'UNIT_INVALID');
+    }
+  }
+  if ('schedule' in r) {
+    if (typeof r.schedule !== 'string' || !isMedicineSchedule(r.schedule)) {
+      throw new MedicineRuleError('schedule', 'SCHEDULE_INVALID');
+    }
+    out.schedule = r.schedule;
+  }
+  if ('packSize' in r) out.packSize = wholeNumber(r.packSize, 'packSize', 1, C.packSizeMax);
+  if ('reorderLevel' in r) {
+    out.reorderLevel = wholeNumber(r.reorderLevel, 'reorderLevel', 0, C.reorderLevelMax);
+  }
+  if ('active' in r) {
+    if (typeof r.active !== 'boolean') throw new MedicineRuleError('active', 'ACTIVE_INVALID');
+    out.active = r.active;
+  }
+  return out;
+}
+
+export function parseMedicineCreate(body: unknown): MedicineCreate {
+  const r = objectOf(body);
+  if (!('code' in r) || typeof r.code !== 'string') {
+    throw new MedicineRuleError('code', 'CODE_REQUIRED');
+  }
+  const code = r.code.trim();
+  if (code === '') throw new MedicineRuleError('code', 'CODE_REQUIRED');
+  if (code.length > C.codeMax || !C.codePattern.test(code)) {
+    throw new MedicineRuleError('code', 'CODE_INVALID');
+  }
+  if (!('name' in r)) throw new MedicineRuleError('name', 'NAME_REQUIRED');
+  const f = readFields(r);
+  return {
+    code,
+    name: f.name as string,
+    composition: f.composition ?? null,
+    form: f.form ?? null,
+    strength: f.strength ?? null,
+    unit: f.unit ?? null,
+    packSize: f.packSize ?? 1,
+    manufacturer: f.manufacturer ?? null,
+    schedule: f.schedule ?? 'NONE',
+    hsnCode: f.hsnCode ?? null,
+    reorderLevel: f.reorderLevel ?? 0,
+    active: f.active ?? true,
+  };
+}
+
+export function parseMedicinePatch(body: unknown): MedicinePatch {
+  const r = objectOf(body);
+  const patch: MedicinePatch = readFields(r);
+  if ('code' in r) {
+    if (typeof r.code !== 'string') throw new MedicineRuleError('code', 'CODE_INVALID');
+    patch.code = r.code.trim();
+  }
+  if (Object.keys(patch).length === 0) {
+    throw new MedicineRuleError('body', 'NOTHING_TO_CHANGE');
+  }
+  return patch;
+}
+
+export function parseBranchToggle(body: unknown): { enabled: boolean } {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new MedicineRuleError('body', 'BODY_INVALID');
+  }
+  const r = body as Record<string, unknown>;
+  const extra = Object.keys(r).filter((k) => k !== 'enabled');
+  if (extra.length > 0) throw new MedicineRuleError(extra[0]!, 'FIELD_UNKNOWN');
+  if (typeof r.enabled !== 'boolean') throw new MedicineRuleError('enabled', 'ENABLED_INVALID');
+  return { enabled: r.enabled };
+}

@@ -14,6 +14,7 @@ import {
   IMPORT_AUDIT,
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
+  IMPORT_PHARMACY_TYPES,
   IMPORT_PRICE_TYPES,
   IMPORT_SAMPLE_ROWS,
   IMPORT_TEMPLATE_VERSION,
@@ -114,22 +115,37 @@ export class ImportsService {
 
   // ----------------------------------------------------------------------------- permission
 
+  /**
+   * The routes let in anyone with opd.masters.write OR pharmacy.masters.write; this decides per list.
+   * opd.masters.write may use every list (the price lists also need opd.prices.write). A person with only
+   * pharmacy.masters.write may use the lists in IMPORT_PHARMACY_TYPES (medicines) and nothing else.
+   */
   private async assertMayUse(actor: Actor, type: ImportTypeCode): Promise<void> {
-    // The route needs opd.masters.write; prices are a second permission.
-    if (
-      IMPORT_PRICE_TYPES.includes(type) &&
-      !(await this.access.can('opd.prices.write', actor.branchId, 'OPD'))
-    ) {
-      throw opdError(403, OpdErrorCode.FORBIDDEN);
+    if (await this.access.can('opd.masters.write', actor.branchId, 'OPD')) {
+      if (
+        IMPORT_PRICE_TYPES.includes(type) &&
+        !(await this.access.can('opd.prices.write', actor.branchId, 'OPD'))
+      ) {
+        throw opdError(403, OpdErrorCode.FORBIDDEN);
+      }
+      return;
     }
+    if (
+      IMPORT_PHARMACY_TYPES.includes(type) &&
+      (await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY'))
+    ) {
+      return;
+    }
+    throw opdError(403, OpdErrorCode.FORBIDDEN);
   }
 
   // ---------------------------------------------------------------------------- templates
 
-  async template(typeCode: string): Promise<Buffer> {
+  async template(actor: Actor, typeCode: string): Promise<Buffer> {
     if (!isImportType(typeCode)) {
       throw opdError(404, OpdErrorCode.IMPORT_NOT_FOUND);
     }
+    await this.assertMayUse(actor, typeCode);
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Data');
     const columns = IMPORT_COLUMNS[typeCode];
@@ -413,12 +429,21 @@ export class ImportsService {
     actor: Actor,
     query: { page: number; pageSize: number },
   ): Promise<{ items: BatchView[]; total: number; page: number; pageSize: number }> {
-    // The price types are hidden from people who may not change prices.
-    const mayPrice = await this.access.can('opd.prices.write', actor.branchId, 'OPD');
+    // The price types are hidden from people who may not change prices; a Pharmacy-only person sees
+    // the pharmacy lists only.
+    const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
+    const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
+    const mayPharmacy = await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY');
     const where: Prisma.ImportBatchWhereInput = {
       tenantId: actor.tenantId,
       importType: {
-        code: { in: IMPORT_TYPE_CODES.filter((t) => mayPrice || !IMPORT_PRICE_TYPES.includes(t)) },
+        code: {
+          in: IMPORT_TYPE_CODES.filter((t) =>
+            mayOpd
+              ? mayPrice || !IMPORT_PRICE_TYPES.includes(t)
+              : mayPharmacy && IMPORT_PHARMACY_TYPES.includes(t),
+          ),
+        },
       },
     };
     return this.tenantDb.withTenant(async (tx) => {
@@ -712,6 +737,16 @@ export class ImportsService {
       const existing = await tx.medicine.findUnique({
         where: { tenantId_code: { tenantId, code: data.code } },
       });
+      // Pharmacy P1-1 fields: missing = leave as it is (a new medicine gets the column default).
+      const extra = {
+        ...(data.strength !== undefined ? { strength: data.strength } : {}),
+        ...(data.unit !== undefined ? { unit: data.unit } : {}),
+        ...(data.packSize !== undefined ? { packSize: data.packSize } : {}),
+        ...(data.manufacturer !== undefined ? { manufacturer: data.manufacturer } : {}),
+        ...(data.schedule !== undefined ? { schedule: data.schedule } : {}),
+        ...(data.hsnCode !== undefined ? { hsnCode: data.hsnCode } : {}),
+        ...(data.reorderLevel !== undefined ? { reorderLevel: data.reorderLevel } : {}),
+      };
       if (!existing) {
         const created = await tx.medicine.create({
           data: {
@@ -721,6 +756,7 @@ export class ImportsService {
             composition: data.composition,
             form: data.form,
             active: data.active,
+            ...extra,
           },
         });
         return {
@@ -735,7 +771,10 @@ export class ImportsService {
         existing.name === data.name &&
         (existing.composition ?? null) === data.composition &&
         (existing.form ?? null) === data.form &&
-        existing.active === data.active;
+        existing.active === data.active &&
+        (Object.entries(extra) as Array<[keyof typeof existing, unknown]>).every(
+          ([key, value]) => existing[key] === value,
+        );
       if (!same) {
         await tx.medicine.update({
           where: { id: existing.id },
@@ -744,6 +783,7 @@ export class ImportsService {
             composition: data.composition,
             form: data.form,
             active: data.active,
+            ...extra,
           },
         });
       }
@@ -756,6 +796,13 @@ export class ImportsService {
           composition: existing.composition,
           form: existing.form,
           active: existing.active,
+          strength: existing.strength,
+          unit: existing.unit,
+          packSize: existing.packSize,
+          manufacturer: existing.manufacturer,
+          schedule: existing.schedule,
+          hsnCode: existing.hsnCode,
+          reorderLevel: existing.reorderLevel,
         },
         priceVersion: false,
       };

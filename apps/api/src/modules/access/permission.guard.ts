@@ -80,6 +80,35 @@ export class PermissionGuard implements CanActivate {
       throw new ForbiddenException(FORBIDDEN_BODY);
     }
 
+    if (permission.anyOf) {
+      const branchId = ctx.activeBranchId;
+      // Any ONE alternative that passes (module on AND permission held) lets the caller in.
+      for (const option of permission.anyOf) {
+        const moduleOn =
+          !option.module || (await this.access.moduleEnabled(ctx.activeBranchId, option.module));
+        if (moduleOn && (await this.access.can(option.code, ctx.activeBranchId, option.module))) {
+          return true;
+        }
+      }
+      // Say "module off" only when EVERY alternative is off; otherwise it is a plain refusal.
+      const states = await Promise.all(
+        permission.anyOf.map((o) =>
+          o.module ? this.access.moduleEnabled(branchId, o.module) : true,
+        ),
+      );
+      if (states.every((on) => !on)) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'MODULE_OFF',
+          module: permission.anyOf[0]!.module,
+          message: 'This module is switched off for this branch.',
+          error: 'Forbidden',
+        });
+      }
+      this.logger.warn('Permission denied for any-of route');
+      throw new ForbiddenException(FORBIDDEN_BODY);
+    }
+
     if (permission.module) {
       const moduleOn = await this.access.moduleEnabled(ctx.activeBranchId, permission.module);
       if (!moduleOn) {

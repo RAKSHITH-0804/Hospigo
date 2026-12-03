@@ -1,0 +1,47 @@
+'use client';
+
+import { Pill } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { EmptyState } from '@/components/states/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { TabPanel, Tabs } from '@/components/ui/tabs';
+import { staffCopy } from '@/config/staff-copy';
+
+const copy = staffCopy.pharmacy;
+
+export type PharmacyTab = { value: string; content: ReactNode };
+
+/**
+ * The Pharmacy page: a header and one tab per list the person may use. Tabs are decided on the server
+ * (permission), so the content of a tab the person may not see is never sent. With no tab the honest
+ * empty state of P1-0 stays.
+ */
+export function PharmacyHome({ tabs }: { tabs: readonly PharmacyTab[] }) {
+  const [current, setCurrent] = useState(tabs[0]?.value ?? '');
+  return (
+    <div className="section-stack content-container-inner">
+      <PageHeader title={copy.home.title} description={copy.home.description} />
+      {tabs.length === 0 ? (
+        <EmptyState
+          title={copy.home.emptyTitle}
+          description={copy.home.emptyDescription}
+          icon={<Pill className="size-5" />}
+        />
+      ) : (
+        <>
+          <Tabs
+            idBase="pharmacy"
+            items={tabs.map((t) => ({ value: t.value, label: copy.tabs[t.value] ?? t.value }))}
+            value={current}
+            onChange={setCurrent}
+          />
+          {tabs.map((t) => (
+            <TabPanel key={t.value} idBase="pharmacy" when={t.value} value={current}>
+              {t.content}
+            </TabPanel>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}

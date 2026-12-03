@@ -52,6 +52,8 @@ const common = {
   DATABASE_URL_OWNER: testUrl('DATABASE_URL_OWNER_TEST', 'DATABASE_URL_OWNER'),
   DATABASE_URL_HQ: testUrl('DATABASE_URL_HQ'),
   DATABASE_URL_PATIENT: testUrl('DATABASE_URL_PATIENT'),
+  // The browser suite signs in many times a minute from one address; this stack is for tests only.
+  AUTH_IP_RATE_LIMIT_PER_MIN: process.env.AUTH_IP_RATE_LIMIT_PER_MIN || '300',
 };
 
 const api = spawn('node', [path.join(root, 'apps/api/dist/main.js')], {
