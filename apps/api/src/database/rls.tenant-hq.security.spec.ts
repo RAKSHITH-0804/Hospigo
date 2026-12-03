@@ -2,6 +2,7 @@ import 'dotenv/config';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import type { Client } from 'pg';
+import { StockEngine } from '../modules/pharmacy-stock/engine/stock-engine.service';
 import { createOwnerPrisma, createPgClient, GLOBAL_TABLES, withTenant } from './db-test.util';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
@@ -528,7 +529,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         doctorProfileId: doctorProfile.id,
         fromDate: new Date('2030-02-01T00:00:00.000Z'),
         toDate: new Date('2030-02-02T00:00:00.000Z'),
-        requestedBy: sampleB.users!,
+        requestedBy: sampleB.users,
       },
     });
     sampleB.doctor_leave_requests = leaveRequest.id;
@@ -586,6 +587,48 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       data: { tenantId: tenantB, code: `ISO_SUP_${stamp}`, name: 'Isolation supplier' },
     });
     sampleB.pharmacy_suppliers = supplier.id;
+
+    // Pharmacy P1-3: a goods receipt with one line, its batch and its movement (made by the engine itself).
+    const stockMedicine = await prisma.medicine.create({
+      data: {
+        tenantId: tenantB,
+        code: `ISO_STK_${stamp}`,
+        name: 'Isolation stock medicine',
+        unitsPerPack: 10,
+      },
+    });
+    const received = await prisma.$transaction((tx) =>
+      new StockEngine().receiveGoods(
+        tx,
+        { tenantId: tenantB, branchId: branchB, userId: sampleB.users, today: '2026-12-04' },
+        {
+          supplierId: supplier.id,
+          supplierInvoiceNo: `ISO-${stamp}`,
+          receivedDate: '2026-12-01',
+          idempotencyKey: `iso-grn-${stamp}-key`,
+          lines: [
+            {
+              medicineId: stockMedicine.id,
+              batchNumber: `ISO${stamp}`.toUpperCase(),
+              expiryDate: '2030-12-31',
+              enteredUnit: 'PACK',
+              enteredQuantity: 3,
+              freeQuantity: 0,
+              enteredPricePaise: 1000,
+              mrpPerPackPaise: 2000,
+            },
+          ],
+        },
+      ),
+    );
+    sampleB.pharmacy_goods_receipts = received.receipt.id;
+    sampleB.pharmacy_goods_receipt_lines = (
+      await prisma.pharmacyGoodsReceiptLine.findFirstOrThrow({
+        where: { receiptId: received.receipt.id },
+      })
+    ).id;
+    sampleB.pharmacy_stock_batches = received.lines[0]!.batchId;
+    sampleB.pharmacy_stock_movements = received.lines[0]!.movementId;
 
     const vitals = await prisma.vitalsField.create({
       data: {
@@ -660,7 +703,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           doctorProfileId: sampleB.doctor_profiles!,
           visitType: 'NEW',
           visitDate: new Date('2030-01-01T00:00:00.000Z'),
-          createdBy: sampleB.users!,
+          createdBy: sampleB.users,
         },
       });
       const bill = await tx.bill.create({
@@ -673,7 +716,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           subtotalPaise: 1100,
           totalPaise: 1100,
           idempotencyKey: `ISO_BILL_KEY_${stamp}`,
-          createdBy: sampleB.users!,
+          createdBy: sampleB.users,
         },
       });
       await tx.billLine.create({
@@ -712,7 +755,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           branchId: branchB,
           receiptNumber: `ISO_RCPT_${stamp}`,
           totalPaise: 1100,
-          issuedBy: sampleB.users!,
+          issuedBy: sampleB.users,
           idempotencyKey: `ISO_RCPT_KEY_${stamp}`,
         },
       });
@@ -724,7 +767,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           receiptId: receipt.id,
           paymentModeId: sampleB.payment_modes!,
           amountPaise: 1100,
-          receivedBy: sampleB.users!,
+          receivedBy: sampleB.users,
           idempotencyKey: `ISO_PAY_KEY_${stamp}`,
         },
       });
@@ -780,7 +823,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         unit: vitalsField.unit,
         valueKind: vitalsField.valueKind,
         ...(vitalsField.valueKind === 'NUMBER' ? { valueNumber: 72 } : { valueText: 'normal' }),
-        recordedBy: sampleB.users!,
+        recordedBy: sampleB.users,
       },
     });
     sampleB.visit_vitals = reading.id;
@@ -867,7 +910,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           subtotalPaise: 500,
           totalPaise: 500,
           idempotencyKey: `ISO_IBILL_KEY_${stamp}`,
-          createdBy: sampleB.users!,
+          createdBy: sampleB.users,
         },
       });
       const line = await tx.billLine.create({
@@ -888,7 +931,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         data: {
           status: 'BILLED',
           billLineId: line.id,
-          resolvedBy: sampleB.users!,
+          resolvedBy: sampleB.users,
           resolvedAt: new Date(),
         },
       });
@@ -899,7 +942,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           branchId: branchB,
           receiptNumber: `ISO_IRCPT_${stamp}`,
           totalPaise: 500,
-          issuedBy: sampleB.users!,
+          issuedBy: sampleB.users,
           idempotencyKey: `ISO_IRCPT_KEY_${stamp}`,
         },
       });
@@ -911,7 +954,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           receiptId: receipt.id,
           paymentModeId: sampleB.payment_modes!,
           amountPaise: 500,
-          receivedBy: sampleB.users!,
+          receivedBy: sampleB.users,
           idempotencyKey: `ISO_IPAY_KEY_${stamp}`,
         },
       });
@@ -924,7 +967,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           requestType: 'REFUND',
           amountPaise: 200,
           reason: 'ISO refund',
-          requestedBy: sampleB.users!,
+          requestedBy: sampleB.users,
           idempotencyKey: `ISO_RF_KEY_${stamp}`,
         },
       });
@@ -960,8 +1003,8 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         tenantId: tenantB,
         docType: 'RECEIPT',
         paper: 'A5',
-        createdBy: sampleB.users!,
-        updatedBy: sampleB.users!,
+        createdBy: sampleB.users,
+        updatedBy: sampleB.users,
       },
     });
     sampleB.print_templates = printTemplate.id;
@@ -973,8 +1016,8 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         key: 'iso_value',
         label: 'Iso',
         value: 'iso',
-        createdBy: sampleB.users!,
-        updatedBy: sampleB.users!,
+        createdBy: sampleB.users,
+        updatedBy: sampleB.users,
       },
     });
     sampleB.print_values = printValue.id;
@@ -995,7 +1038,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         height: 20,
         sha256: 'd'.repeat(64),
         storageKey: 'images/rls-sample',
-        createdBy: sampleB.users!,
+        createdBy: sampleB.users,
       },
     });
     sampleB.stored_images = storedImage.id;
@@ -1010,7 +1053,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         versionNo: 1,
         reason: 'sample reason',
         snapshot: {},
-        editedBy: sampleB.users!,
+        editedBy: sampleB.users,
       },
     });
     sampleB.consultation_versions = version.id;
@@ -1018,13 +1061,13 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       data: {
         tenantId: tenantB,
         branchId: branchB,
-        viewerUserId: sampleB.users!,
+        viewerUserId: sampleB.users,
         patientId: sampleB.patients!,
       },
     });
     sampleB.patient_view_log = viewed.id;
     const entered = await prisma.indigoAccessLog.create({
-      data: { tenantId: tenantB, hqUserId: 'sample-hq', userId: sampleB.users!, action: 'ENTER' },
+      data: { tenantId: tenantB, hqUserId: 'sample-hq', userId: sampleB.users, action: 'ENTER' },
     });
     sampleB.indigo_access_log = entered.id;
     const term = await prisma.terminologyOverride.create({

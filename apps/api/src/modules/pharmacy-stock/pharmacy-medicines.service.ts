@@ -19,6 +19,7 @@ import {
   type MedicinePatch,
 } from './pharmacy-medicines.rules';
 import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+import { lockMedicineBranch } from './engine/stock-locks';
 import { conflict, forbidden, invalid, notFound, parsed } from './pharmacy-errors';
 
 export type PharmacyActor = { tenantId: string; userId: string; branchId: string };
@@ -190,16 +191,16 @@ export class PharmacyMedicinesService {
   }
 
   /**
-   * HOOK for the pack-structure lock. Until the stock tables exist (P1-3) no medicine has a stock batch, so
-   * this is always false. P1-3 replaces the body with a lookup in pharmacy_stock_batches (any batch of the
-   * medicine, in any branch, whatever its quantity), and the database refuses the same change in a trigger.
+   * The pack-structure lock: a medicine with any stock batch (in any branch, whatever its quantity) cannot change
+   * its unit, units per pack or packs per box. A different pack is a new medicine entry. The database refuses the
+   * same change in a trigger (medicines_pack_structure_lock), so no other path can get around it.
    */
   protected async hasStockBatches(
-    _tx: TenantTx,
-    _tenantId: string,
-    _medicineId: string,
+    tx: TenantTx,
+    tenantId: string,
+    medicineId: string,
   ): Promise<boolean> {
-    return false;
+    return (await tx.pharmacyStockBatch.count({ where: { tenantId, medicineId }, take: 1 })) > 0;
   }
 
   async create(actor: PharmacyActor, body: unknown): Promise<MedicineView> {
@@ -329,6 +330,8 @@ export class PharmacyMedicinesService {
     allowed: string[],
   ): Promise<void> {
     await this.tenantDb.withTenant(async (tx) => {
+      // one at a time with a receipt of the same medicine in this branch (see stock-locks.ts)
+      await lockMedicineBranch(tx, actor.tenantId, branchId, id);
       const medicine = await tx.medicine.findFirst({
         where: { id, tenantId: actor.tenantId },
         select: { id: true },

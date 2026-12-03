@@ -18,6 +18,14 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'HQ monitoring and Super Admin reset call fixed SECURITY DEFINER functions (counts only, list and reset of Super Admins) through the HQ login, values bound as parameters',
   ],
   [
+    'modules/pharmacy-stock/engine/stock-engine.service.ts',
+    'Stock engine: batch row locks (FOR UPDATE, first expiry first), on-hand sums and the reconcile view read, all on the caller TenantDb tx, tenant and branch filtered, values as parameters',
+  ],
+  [
+    'modules/pharmacy-stock/engine/stock-locks.ts',
+    'One advisory lock per hospital, branch and medicine on the caller TenantDb tx (transaction scoped, released at commit)',
+  ],
+  [
     'modules/indigo/indigo-console.service.ts',
     'Onboarding calls the fixed hq_create_first_superadmin function through the HQ login, values bound as parameters',
   ],

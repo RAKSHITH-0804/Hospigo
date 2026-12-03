@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
+import { StockEngine } from './engine/stock-engine.service';
 import { PharmacyMedicinesController } from './pharmacy-medicines.controller';
 import { PharmacyMedicinesService } from './pharmacy-medicines.service';
 import { PharmacyStockController } from './pharmacy-stock.controller';
@@ -10,6 +11,8 @@ import { PharmacySuppliersService } from './pharmacy-suppliers.service';
 @Module({
   imports: [AccessModule],
   controllers: [PharmacyStockController, PharmacyMedicinesController, PharmacySuppliersController],
-  providers: [PharmacyMedicinesService, PharmacySuppliersService],
+  providers: [PharmacyMedicinesService, PharmacySuppliersService, StockEngine],
+  // the engine is module-agnostic: Stores and Inventory import it from here
+  exports: [StockEngine],
 })
 export class PharmacyStockModule {}

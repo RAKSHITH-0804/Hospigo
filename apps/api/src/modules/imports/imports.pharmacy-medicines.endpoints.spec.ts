@@ -434,6 +434,63 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       });
     });
 
+    it('a medicine that already has stock keeps its pack structure: a changed pack is an exception, a name change still saves', async () => {
+      const c = code();
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([
+              ['Code', 'Name', 'Units per pack', 'Packs per box'],
+              [c, 'Stocked', 10, 4],
+            ]),
+          )
+        ).id,
+      );
+      const med = await row(c);
+      await owner.pharmacyStockBatch.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: A.main,
+          medicineId: med.id,
+          batchNumber: `IMP${Date.now().toString(36)}`.toUpperCase(),
+          expiryDate: new Date('2031-01-31T00:00:00Z'),
+          unitsPerPack: 10,
+          packsPerBox: 4,
+          costPerPackPaise: 100,
+          mrpPerPackPaise: 200,
+        },
+      });
+      const header = ['Code', 'Name', 'Units per pack', 'Packs per box'];
+      const changed = await uploaded(t.pharmacyAdmin, await xlsx([header, [c, 'Stocked', 20, 4]]));
+      expect(changed).toMatchObject({ validRows: 0, exceptionRows: 1 });
+      const rows = await rowsOf(t.pharmacyAdmin, changed.id);
+      expect({ field: rows[0]!.field, reason: rows[0]!.reason }).toEqual({
+        field: 'unitsPerPack',
+        reason: 'PACK_STRUCTURE_LOCKED',
+      });
+      const boxChanged = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([header, [c, 'Stocked', 10, 5]]),
+      );
+      expect((await rowsOf(t.pharmacyAdmin, boxChanged.id))[0]).toMatchObject({
+        field: 'packsPerBox',
+        reason: 'PACK_STRUCTURE_LOCKED',
+      });
+      const fine = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([header, [c, 'Stocked renamed', 10, 4]]),
+      );
+      expect(fine).toMatchObject({ validRows: 1, exceptionRows: 0 });
+      await post(t.pharmacyAdmin, fine.id);
+      expect(await row(c)).toMatchObject({
+        name: 'Stocked renamed',
+        unitsPerPack: 10,
+        packsPerBox: 4,
+      });
+    });
+
     it('a new file creates with every column, accepts letter case, numbers as text, and a code made of digits', async () => {
       const c = code();
       const batch = await uploaded(
