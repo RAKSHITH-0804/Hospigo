@@ -32,7 +32,7 @@ Selling and billing, GST, discounts and offers, purchase orders, transfer screen
 
 ## Follow-ups noticed
 
-- On a phone the shelf cards show a dash for empty "Expiring soon / Expired / Earliest expiry" cells without a label. Harmless; a card layout with labels would be nicer.
+- On a phone the shelf cards still show a bare dash for empty cells (a screen reader now hears "Column: none"); a card layout with visible labels would be nicer.
 - The receive form is a modal; with many items a full page might be easier. Decide after Rakshith has used it.
 - The browser date picker uses the browser's day for "Received on"; the API still refuses a date in the future in the hospital's day.
-- The `docs/guides/dev-accounts.md` and the Nandavana PharmacyAdmin number: the admin is `PA002` in the data (the code counts the position in the Pharmacy people list); the docs table says `PA001`. Not changed here.
+- Fixed in the follow-up commit: the Nandavana PharmacyAdmin is `PA002` (the code counts the position in the Pharmacy people list: Lakshmi Prabhu is `PH001`, Mahesh Shetty `PA002`); `dev-accounts.md` now says so. The browser-test PharmacyAdmin `PA001` (`seed-browser-people.ts`) is a different person in the test database.

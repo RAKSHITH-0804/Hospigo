@@ -39,7 +39,7 @@
 - **New .env keys (names only):** none.
 - **Tests:** web 2130 to 2165 (188 to 191 suites); API 1511 to 1512 (showcase setup spec +1 case); Playwright stock spec 8 tests; lint, format and TypeScript clean.
 - **Decisions:** `docs/decisions/decisions-p1-4b.md`.
-- **Follow-ups and open items:** GRN numbers; selling and billing; write-off, supplier return and transfer screens; labeled phone cards for empty cells; the docs say the Nandavana PharmacyAdmin is `PA001` but the data holds `PA002`.
+- **Follow-ups and open items:** GRN numbers; selling and billing; write-off, supplier return and transfer screens; the docs number of the Nandavana PharmacyAdmin was corrected to `PA002`; empty shelf cells now carry a screen-reader label.
 
 ## 2026-12-04 — Pharmacy P1-4a, stock API (branch `feature/pharmacy-p1-4a-stock-api`)
 

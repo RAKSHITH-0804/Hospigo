@@ -4,7 +4,7 @@ import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import { seedReferenceData } from '../../../prisma/seeds/reference';
 import { FakeClock } from '../../common/clock';
-import { createOwnerPrisma, requireTestDatabaseUrl } from '../db-test.util';
+import { assertTestDatabaseEnv, createOwnerPrisma, requireTestDatabaseUrl } from '../db-test.util';
 import { bootApp, prepareTestEnv } from '../hospital-test-kit';
 import { setupShowcaseHospital } from './showcase';
 import { SHOWCASE_HOSPITALS } from './showcase-data';
@@ -12,6 +12,7 @@ import { seedShowcaseStock } from './showcase-stock';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../../.env') });
 prepareTestEnv(); // the app booted by the stock test must talk to hospigo_test, never to hospigo
+assertTestDatabaseEnv(); // and this spec refuses to run at all if any URL is not the test database
 
 /**
  * What npm run dev:reset sets up for each showcase hospital, run here on the TEST database (never the

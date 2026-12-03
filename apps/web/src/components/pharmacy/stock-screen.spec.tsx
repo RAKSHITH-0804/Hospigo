@@ -160,6 +160,19 @@ describe('StockScreen shelf view', () => {
     expect(within(table).getByText(copy.shelf.inactive)).toBeTruthy();
   });
 
+  it('an empty cell shows a dash to the eye and "Column: none" to a screen reader', () => {
+    renderScreen({}, [shelfRow({ earliestExpiry: null })]);
+    const table = screen.getByRole('table', { name: copy.views.shelf });
+    for (const column of [
+      copy.shelf.columns.expiringSoon,
+      copy.shelf.columns.expired,
+      copy.shelf.columns.earliest,
+    ]) {
+      expect(within(table).getByText(copy.emptyCell.replace('{column}', column))).toBeTruthy();
+    }
+    expect(table.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThanOrEqual(3);
+  });
+
   it('without a way to receive there is no Receive goods button and no settings field', () => {
     renderScreen({ canReceive: false, canAdjust: false, canSettings: false });
     expect(screen.queryByRole('button', { name: copy.receive.button })).toBeNull();

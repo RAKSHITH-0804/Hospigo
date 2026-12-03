@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ReceiveGoodsModal } from '@/components/pharmacy/receive-goods-modal';
 import { StockBatchModal, STATUS_VARIANT } from '@/components/pharmacy/stock-batch-modal';
 import { StockReceiptModal } from '@/components/pharmacy/stock-receipt-modal';
@@ -333,6 +333,23 @@ export function StockScreen({
   );
 }
 
+/** A dash for the eye and "Column: none" for a screen reader (a card on a phone has no header row to read). */
+function EmptyCell({ column }: { column: string }) {
+  return (
+    <>
+      <span aria-hidden="true">{copy.none}</span>
+      <span className="sr-only">{copy.emptyCell.replace('{column}', column)}</span>
+    </>
+  );
+}
+
+function unitsOrEmpty(units: number, structure: OverviewRow, column: string): ReactNode {
+  if (units === 0) {
+    return <EmptyCell column={column} />;
+  }
+  return totalUnitsText(units, structure);
+}
+
 function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
   const c = copy.shelf.columns;
   return [
@@ -362,20 +379,21 @@ function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
       id: 'expiring',
       header: c.expiringSoon,
       hideOnPhone: true,
-      cell: (r) => (r.expiringUnits > 0 ? totalUnitsText(r.expiringUnits, r) : copy.none),
+      cell: (r) => unitsOrEmpty(r.expiringUnits, r, c.expiringSoon),
     },
     {
       id: 'expired',
       header: c.expired,
       hideOnPhone: true,
-      cell: (r) => (r.expiredUnits > 0 ? totalUnitsText(r.expiredUnits, r) : copy.none),
+      cell: (r) => unitsOrEmpty(r.expiredUnits, r, c.expired),
     },
     {
       id: 'earliest',
       header: c.earliest,
       hideOnPhone: true,
       nowrap: true,
-      cell: (r) => (r.earliestExpiry ? dateText(r.earliestExpiry) : copy.none),
+      cell: (r) =>
+        r.earliestExpiry ? dateText(r.earliestExpiry) : <EmptyCell column={c.earliest} />,
     },
     {
       id: 'status',
@@ -442,7 +460,11 @@ function batchColumns(
             header: c.cost,
             hideOnPhone: true,
             cell: (r: BatchRow) =>
-              r.costPerPackPaise === undefined ? copy.none : formatPaise(r.costPerPackPaise),
+              r.costPerPackPaise === undefined ? (
+                <EmptyCell column={c.cost} />
+              ) : (
+                formatPaise(r.costPerPackPaise)
+              ),
           } satisfies DataTableColumn<BatchRow>,
         ]
       : []),

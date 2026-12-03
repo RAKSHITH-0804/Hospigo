@@ -36,6 +36,8 @@ export const pharmacyStockCopy = {
   emptyBatches: 'There are no batches yet. Receive goods to start.',
   emptyReceipts: 'No goods have been received yet.',
   none: '—',
+  /** What a screen reader says for an empty cell that shows only a dash. */
+  emptyCell: '{column}: none',
   /** Words for a quantity: boxes, packs (named by the pack name) and single units. */
   box: 'box',
   boxes: 'boxes',

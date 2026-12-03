@@ -42,7 +42,7 @@ Email convention: `firstname.lastname@<hospital>.example.org` (`nandavana`, `sag
 | DR004 | Dr. Farhana Sheikh    | `farhana.sheikh@nandavana.example.org`    | Doctor, Gynaecology                 | `nandavana-hubballi`                      |
 | DR005 | Dr. Prakash Deshpande | `prakash.deshpande@nandavana.example.org` | Doctor, ENT                         | `nandavana-hubballi`                      |
 | PH001 | Lakshmi Prabhu        | `lakshmi.prabhu@nandavana.example.org`    | **Pharmacist** (Pharmacy only)      | `nandavana-hubballi`                      |
-| PA001 | Mahesh Shetty         | `mahesh.shetty@nandavana.example.org`     | **PharmacyAdmin** (Pharmacy only)   | `nandavana-hubballi`, `nandavana-dharwad` |
+| PA002 | Mahesh Shetty         | `mahesh.shetty@nandavana.example.org`     | **PharmacyAdmin** (Pharmacy only)   | `nandavana-hubballi`, `nandavana-dharwad` |
 
 The Pharmacist and the PharmacyAdmin hold only `pharmacy.*` permissions (the Pharmacist and PharmacyAdmin starting sets of the Roles screen), so they land on `/app/pharmacy` after sign-in. The PharmacyAdmin may add and change medicines and suppliers; the Pharmacist may only read them. The Stock tab shows the stock of Nandavana (made by `npm run dev:reset`: eight supplier invoices, every medicine in one batch, a few low and a few expiring soon). The Pharmacist can receive goods and sees cost prices; only the PharmacyAdmin can correct a batch or change the expiring-soon days. Nandavana also holds 30 medicines with strength, unit, pack size, maker, schedule and reorder level, and five suppliers.
 
