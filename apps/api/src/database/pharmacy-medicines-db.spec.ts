@@ -74,12 +74,12 @@ describe('pharmacy medicine master: migration, RLS and privileges (hospigo_test)
         [`old${stamp}`, A.id, `OLD_${stamp}`],
       );
       const r = await ownerClient.query(
-        `SELECT pack_size, schedule::text AS schedule, reorder_level, strength, unit, manufacturer, hsn_code
+        `SELECT units_per_pack, schedule::text AS schedule, reorder_level, strength, unit, manufacturer, hsn_code
            FROM medicines WHERE id = $1`,
         [`old${stamp}`],
       );
       expect(r.rows[0]).toEqual({
-        pack_size: 1,
+        units_per_pack: 1,
         schedule: 'NONE',
         reorder_level: 0,
         strength: null,
@@ -95,20 +95,76 @@ describe('pharmacy medicine master: migration, RLS and privileges (hospigo_test)
           ownerClient.query(`UPDATE medicines SET ${set} WHERE id = $1`, [A.medicine]),
         ).rejects.toThrow();
       };
-      await bad('pack_size = 0');
-      await bad('pack_size = -5');
+      await bad('units_per_pack = 0');
+      await bad('units_per_pack = -5');
       await bad('reorder_level = -1');
       await bad(`schedule = 'X'::medicine_schedule`);
       // the good values are accepted
       await ownerClient.query(
-        `UPDATE medicines SET pack_size = 10, reorder_level = 0, schedule = 'H1' WHERE id = $1`,
+        `UPDATE medicines SET units_per_pack = 10, reorder_level = 0, schedule = 'H1' WHERE id = $1`,
         [A.medicine],
       );
       const r = await ownerClient.query(
-        `SELECT pack_size, schedule::text AS s FROM medicines WHERE id = $1`,
+        `SELECT units_per_pack, schedule::text AS s FROM medicines WHERE id = $1`,
         [A.medicine],
       );
-      expect(r.rows[0]).toEqual({ pack_size: 10, s: 'H1' });
+      expect(r.rows[0]).toEqual({ units_per_pack: 10, s: 'H1' });
+    });
+  });
+
+  describe('pack structure (P1-1b)', () => {
+    it('a row written the old way gets: no box level, no pack name, loose only if the pack holds several units', async () => {
+      await ownerClient.query(
+        `INSERT INTO medicines (id, tenant_id, code, name, updated_at, units_per_pack) VALUES ($1, $2, $3, 'Old pack', now(), 1)`,
+        [`oldpk${stamp}`, A.id, `OLDPK_${stamp}`],
+      );
+      const r = await ownerClient.query(
+        `SELECT units_per_pack, packs_per_box, pack_unit, can_be_sold_loose FROM medicines WHERE id = $1`,
+        [`oldpk${stamp}`],
+      );
+      expect(r.rows[0]).toEqual({
+        units_per_pack: 1,
+        packs_per_box: null,
+        pack_unit: null,
+        can_be_sold_loose: false,
+      });
+    });
+
+    it('a packs-per-box below 1 is refused, and so is loose selling of a single-unit pack', async () => {
+      const bad = async (set: string) => {
+        await expect(
+          ownerClient.query(`UPDATE medicines SET ${set} WHERE id = $1`, [A.medicine]),
+        ).rejects.toThrow();
+      };
+      await bad('packs_per_box = 0');
+      await bad('packs_per_box = -3');
+      await bad('units_per_pack = 1, can_be_sold_loose = true');
+      await ownerClient.query(
+        `UPDATE medicines SET units_per_pack = 15, packs_per_box = 10, pack_unit = 'STRIP', can_be_sold_loose = true WHERE id = $1`,
+        [A.medicine],
+      );
+      const r = await ownerClient.query(
+        `SELECT units_per_pack, packs_per_box, pack_unit, can_be_sold_loose FROM medicines WHERE id = $1`,
+        [A.medicine],
+      );
+      expect(r.rows[0]).toEqual({
+        units_per_pack: 15,
+        packs_per_box: 10,
+        pack_unit: 'STRIP',
+        can_be_sold_loose: true,
+      });
+    });
+
+    it('the application login may read and write the new columns, and HQ may not', async () => {
+      for (const column of ['units_per_pack', 'packs_per_box', 'pack_unit', 'can_be_sold_loose']) {
+        const r = await ownerClient.query(
+          `SELECT has_column_privilege('hospigo_app', 'medicines', $1, 'SELECT') AS s,
+                  has_column_privilege('hospigo_app', 'medicines', $1, 'UPDATE') AS u,
+                  has_column_privilege('hospigo_hq', 'medicines', $1, 'SELECT') AS hq`,
+          [column],
+        );
+        expect({ column, ...r.rows[0] }).toEqual({ column, s: true, u: true, hq: false });
+      }
     });
   });
 
@@ -187,16 +243,17 @@ describe('pharmacy medicine master: migration, RLS and privileges (hospigo_test)
         async () =>
           (
             await app.query(
-              `UPDATE medicines SET pack_size = 99, reorder_level = 5 WHERE id = $1`,
+              `UPDATE medicines SET units_per_pack = 99, reorder_level = 5 WHERE id = $1`,
               [B.medicine],
             )
           ).rowCount,
       );
       expect(updated).toBe(0);
-      const stillOne = await ownerClient.query(`SELECT pack_size FROM medicines WHERE id = $1`, [
-        B.medicine,
-      ]);
-      expect(stillOne.rows[0]).toEqual({ pack_size: 1 });
+      const stillOne = await ownerClient.query(
+        `SELECT units_per_pack FROM medicines WHERE id = $1`,
+        [B.medicine],
+      );
+      expect(stillOne.rows[0]).toEqual({ units_per_pack: 1 });
       // an unset hospital cannot write at all
       await expect(
         withTenant(app, null, () =>
@@ -238,7 +295,7 @@ describe('pharmacy medicine master: migration, RLS and privileges (hospigo_test)
       for (const column of [
         'strength',
         'unit',
-        'pack_size',
+        'units_per_pack',
         'manufacturer',
         'schedule',
         'hsn_code',

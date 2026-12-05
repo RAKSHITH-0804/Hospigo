@@ -138,14 +138,14 @@ describe('showcase hospital setup (hospigo_test)', () => {
       for (const m of rows) {
         expect(m.unit).toBeTruthy();
         expect(m.manufacturer).toBeTruthy();
-        expect(m.packSize).toBeGreaterThanOrEqual(1);
+        expect(m.unitsPerPack).toBeGreaterThanOrEqual(1);
         expect(m.reorderLevel).toBeGreaterThan(0);
       }
       const paracetamol = rows.find((m) => m.code === 'PARA500')!;
       expect(paracetamol).toMatchObject({
         strength: '500 mg',
         unit: 'TABLET',
-        packSize: 10,
+        unitsPerPack: 10,
         schedule: 'NONE',
       });
       expect(rows.find((m) => m.code === 'AZI500')!.schedule).toBe('H');

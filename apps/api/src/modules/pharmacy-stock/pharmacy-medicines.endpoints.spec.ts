@@ -194,7 +194,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         name: 'Zeta listed',
         strength: '5 mg',
         unit: 'TABLET',
-        packSize: 10,
+        unitsPerPack: 10,
       });
       const res = await http()
         .get('/pharmacy/medicines')
@@ -218,7 +218,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         name: 'Zeta listed',
         strength: '5 mg',
         unit: 'TABLET',
-        packSize: 10,
+        unitsPerPack: 10,
         schedule: 'NONE',
         reorderLevel: 0,
         active: true,
@@ -284,7 +284,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       expect(res.status).toBe(201);
       expect(res.body).toMatchObject({
         code: c,
-        packSize: 1,
+        unitsPerPack: 1,
         schedule: 'NONE',
         reorderLevel: 0,
         active: true,
@@ -309,7 +309,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         form: 'Capsule',
         strength: '500 mg',
         unit: 'CAPSULE',
-        packSize: 10,
+        unitsPerPack: 10,
         manufacturer: 'Acme',
         schedule: 'H',
         hsnCode: '30041010',
@@ -321,7 +321,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         name: 'Amoxicillin 500',
         composition: 'Amoxicillin',
         unit: 'CAPSULE',
-        packSize: 10,
+        unitsPerPack: 10,
         schedule: 'H',
         hsnCode: '30041010',
         reorderLevel: 40,
@@ -391,11 +391,11 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       await bad({ ...ok, unit: 'BUCKETS' }, 'unit', 'UNIT_INVALID');
       await bad({ ...ok, unit: 'tablet' }, 'unit', 'UNIT_INVALID');
       await bad({ ...ok, schedule: 'X' }, 'schedule', 'SCHEDULE_INVALID');
-      await bad({ ...ok, packSize: 0 }, 'packSize', 'OUT_OF_RANGE');
-      await bad({ ...ok, packSize: -1 }, 'packSize', 'OUT_OF_RANGE');
-      await bad({ ...ok, packSize: 1.5 }, 'packSize', 'NUMBER_INVALID');
-      await bad({ ...ok, packSize: '10' }, 'packSize', 'NUMBER_INVALID');
-      await bad({ ...ok, packSize: 1e9 }, 'packSize', 'OUT_OF_RANGE');
+      await bad({ ...ok, unitsPerPack: 0 }, 'unitsPerPack', 'OUT_OF_RANGE');
+      await bad({ ...ok, unitsPerPack: -1 }, 'unitsPerPack', 'OUT_OF_RANGE');
+      await bad({ ...ok, unitsPerPack: 1.5 }, 'unitsPerPack', 'NUMBER_INVALID');
+      await bad({ ...ok, unitsPerPack: '10' }, 'unitsPerPack', 'NUMBER_INVALID');
+      await bad({ ...ok, unitsPerPack: 1e9 }, 'unitsPerPack', 'OUT_OF_RANGE');
       await bad({ ...ok, reorderLevel: -1 }, 'reorderLevel', 'OUT_OF_RANGE');
       await bad({ ...ok, reorderLevel: 2.5 }, 'reorderLevel', 'NUMBER_INVALID');
       await bad({ ...ok, active: 'yes' }, 'active', 'ACTIVE_INVALID');
@@ -429,11 +429,11 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       const res = await http()
         .put(`/pharmacy/medicines/${med.id}`)
         .set(auth(t.pharmacyAdmin))
-        .send({ name: 'Brand New Name', packSize: 30, schedule: 'H1' });
+        .send({ name: 'Brand New Name', unitsPerPack: 30, schedule: 'H1' });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
         name: 'Brand New Name',
-        packSize: 30,
+        unitsPerPack: 30,
         schedule: 'H1',
         manufacturer: 'Hidden Maker',
       });
@@ -443,7 +443,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       });
       expect(audit.at(-1)!.metadata).toEqual({
         kind: 'UPDATE',
-        changed: ['name', 'packSize', 'schedule'],
+        changed: ['name', 'schedule', 'unitsPerPack'],
       });
       expect(JSON.stringify(audit)).not.toMatch(/Brand New Name|Hidden Maker/);
     });
@@ -457,7 +457,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         const res = await http()
           .put(`/pharmacy/medicines/${med.id}`)
           .set(auth(t.pharmacyAdmin))
-          .send({ name: 'Steady', packSize: 1 });
+          .send({ name: 'Steady', unitsPerPack: 1 });
         expect(res.status).toBe(200);
       }
       expect(await owner.auditLog.count({ where: { tenantId: A.tenant, entityId: med.id } })).toBe(
@@ -494,7 +494,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
           .set(auth(t.pharmacyAdmin))
           .send(body as object);
       expect((await put(med.id, {})).body.reason).toBe('NOTHING_TO_CHANGE');
-      expect((await put(med.id, { packSize: 0 })).status).toBe(400);
+      expect((await put(med.id, { unitsPerPack: 0 })).status).toBe(400);
       expect((await put(med.id, { unit: 'NOPE' })).status).toBe(400);
       expect((await put(med.id, { name: '' })).body.reason).toBe('NAME_REQUIRED');
       expect((await put(med.id, { tenantId: B.tenant })).status).toBe(400);
@@ -533,7 +533,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
         http()
           .put(`/pharmacy/medicines/${med.id}`)
           .set(auth(t.pharmacyAdmin))
-          .send({ packSize: 5 }),
+          .send({ unitsPerPack: 5 }),
         http()
           .put(`/pharmacy/medicines/${med.id}`)
           .set(auth(t.pharmacyAdmin))
@@ -545,7 +545,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       ]);
       expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
       const row = await owner.medicine.findUniqueOrThrow({ where: { id: med.id } });
-      expect(row).toMatchObject({ packSize: 5, reorderLevel: 7, active: false });
+      expect(row).toMatchObject({ unitsPerPack: 5, reorderLevel: 7, active: false });
     });
   });
 

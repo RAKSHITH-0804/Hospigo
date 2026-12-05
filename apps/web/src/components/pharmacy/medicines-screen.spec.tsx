@@ -25,7 +25,10 @@ const row = (over: Partial<MedicineRow> = {}): MedicineRow => ({
   active: true,
   strength: '500 mg',
   unit: 'TABLET',
-  packSize: 10,
+  unitsPerPack: 10,
+  packsPerBox: 10,
+  packUnit: 'STRIP',
+  canBeSoldLoose: true,
   manufacturer: 'Acme',
   schedule: 'NONE',
   hsnCode: null,
@@ -43,7 +46,10 @@ const narcotic = row({
   schedule: 'NARCOTIC',
   active: false,
   unit: 'AMPOULE',
-  packSize: 5,
+  unitsPerPack: 5,
+  packsPerBox: null,
+  packUnit: 'PACK',
+  canBeSoldLoose: false,
   disabledBranchIds: ['b-west'],
 });
 const response = (
@@ -55,6 +61,7 @@ const response = (
   page: 1,
   pageSize: 25,
   units: ['TABLET', 'AMPOULE', 'FUTUREUNIT'],
+  packUnits: ['STRIP', 'PACK', 'FUTUREPACK'],
   schedules: ['NONE', 'H', 'H1', 'NARCOTIC'],
   branches: [
     { id: 'b-main', code: 'MAIN', name: 'Main branch', canEdit: true },
@@ -88,7 +95,16 @@ describe('MedicinesScreen', () => {
     expect(within(table).getByText(/PCM500 · Paracetamol/)).toBeTruthy();
     expect(within(table).getByText('500 mg · Tablet')).toBeTruthy();
     expect(within(table).getByText(copy.units.TABLET!)).toBeTruthy();
-    expect(within(table).getByText(copy.packOf.replace('{n}', '10'))).toBeTruthy();
+    expect(
+      within(table).getByText(
+        `${copy.packLine.replace('{pack}', copy.packUnits.STRIP!).replace('{n}', '10')} · ${copy.boxLine.replace('{n}', '10')} · ${copy.soldLoose}`,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(table).getByText(
+        copy.packLine.replace('{pack}', copy.packUnits.PACK!).replace('{n}', '5'),
+      ),
+    ).toBeTruthy();
     expect(within(table).getByText(copy.schedules.NARCOTIC!)).toBeTruthy();
     expect(within(table).getByText('50')).toBeTruthy();
     expect(within(table).getByText(copy.statusActive)).toBeTruthy();
@@ -226,7 +242,7 @@ describe('MedicinesScreen', () => {
         target: { value: ' Cetirizine ' },
       });
       fireEvent.change(unit, { target: { value: 'TABLET' } });
-      fireEvent.change(within(dialog).getByLabelText(copy.labels.packSize), {
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
         target: { value: '15' },
       });
       fireEvent.change(within(dialog).getByLabelText(copy.labels.schedule), {
@@ -244,7 +260,10 @@ describe('MedicinesScreen', () => {
           form: null,
           strength: null,
           unit: 'TABLET',
-          packSize: 15,
+          unitsPerPack: 15,
+          packsPerBox: null,
+          packUnit: null,
+          canBeSoldLoose: true,
           manufacturer: null,
           schedule: 'H',
           hsnCode: null,
@@ -284,7 +303,7 @@ describe('MedicinesScreen', () => {
         ok: false,
         status: 400,
         code: 'PHARMACY_INVALID',
-        field: 'packSize',
+        field: 'unitsPerPack',
         reason: 'OUT_OF_RANGE',
       });
       fireEvent.click(screen.getByRole('button', { name: copy.add }));
@@ -293,14 +312,106 @@ describe('MedicinesScreen', () => {
         target: { value: 'X1' },
       });
       fireEvent.change(within(dialog).getByLabelText(copy.labels.name), { target: { value: 'X' } });
-      fireEvent.change(within(dialog).getByLabelText(copy.labels.packSize), {
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
         target: { value: '1.5' },
       });
       fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
       await waitFor(() =>
-        expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ packSize: -1 })),
+        expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ unitsPerPack: -1 })),
       );
       expect(await within(dialog).findByText(copy.errors.reasons.OUT_OF_RANGE!)).toBeTruthy();
+    });
+  });
+
+  describe('Pack structure', () => {
+    const open = () => {
+      renderScreen();
+      fireEvent.click(screen.getByRole('button', { name: copy.add }));
+      return screen.getByRole('dialog');
+    };
+    const loose = (dialog: HTMLElement) =>
+      within(dialog).getByLabelText(
+        new RegExp(`^${copy.labels.canBeSoldLoose}`),
+      ) as HTMLInputElement;
+
+    it('offers the pack names the API sent (a name with no words shows its code) and the box level', () => {
+      const dialog = open();
+      const pack = within(dialog).getByLabelText(copy.labels.packUnit) as HTMLSelectElement;
+      expect([...pack.options].map((o) => o.textContent)).toEqual([
+        copy.unitChoose,
+        copy.packUnits.STRIP,
+        copy.packUnits.PACK,
+        'FUTUREPACK',
+      ]);
+      expect(within(dialog).getByLabelText(copy.labels.packsPerBox)).toBeTruthy();
+    });
+
+    it('Sold loose follows the units per pack until the person touches it, and is off for a single unit', () => {
+      const dialog = open();
+      expect(loose(dialog).checked).toBe(false);
+      expect(loose(dialog).disabled).toBe(true);
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
+        target: { value: '10' },
+      });
+      expect(loose(dialog).disabled).toBe(false);
+      expect(loose(dialog).checked).toBe(true);
+      fireEvent.click(loose(dialog));
+      expect(loose(dialog).checked).toBe(false);
+      // touched: it no longer follows
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
+        target: { value: '12' },
+      });
+      expect(loose(dialog).checked).toBe(false);
+      // back to one unit: off and disabled again
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
+        target: { value: '1' },
+      });
+      expect(loose(dialog).disabled).toBe(true);
+    });
+
+    it('sends the three levels: 15 per strip, 10 strips per box, loose', async () => {
+      const dialog = open();
+      createMock.mockResolvedValue({ ok: true, data: row() });
+      listMock.mockResolvedValue({ ok: true, data: response([row()]) });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.code), {
+        target: { value: 'BOX1' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.name), {
+        target: { value: 'Boxed' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.unitsPerPack), {
+        target: { value: '15' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.packUnit), {
+        target: { value: 'STRIP' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.packsPerBox), {
+        target: { value: '10' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
+      await waitFor(() =>
+        expect(createMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            unitsPerPack: 15,
+            packUnit: 'STRIP',
+            packsPerBox: 10,
+            canBeSoldLoose: true,
+          }),
+        ),
+      );
+    });
+
+    it('explains a refused structure change (the medicine already has stock)', async () => {
+      renderScreen();
+      updateMock.mockResolvedValue({
+        ok: false,
+        status: 409,
+        code: 'PHARMACY_CONFLICT',
+        reason: 'PACK_STRUCTURE_LOCKED',
+      });
+      fireEvent.click(screen.getByRole('button', { name: `Paracetamol 500: ${copy.edit}` }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.save }));
+      expect(await screen.findByText(copy.errors.conflicts.PACK_STRUCTURE_LOCKED!)).toBeTruthy();
     });
   });
 
@@ -328,7 +439,7 @@ describe('MedicinesScreen', () => {
       expect(body).not.toHaveProperty('code');
       expect(body).toMatchObject({
         name: 'Paracetamol 650',
-        packSize: 10,
+        unitsPerPack: 10,
         unit: 'TABLET',
         active: true,
       });

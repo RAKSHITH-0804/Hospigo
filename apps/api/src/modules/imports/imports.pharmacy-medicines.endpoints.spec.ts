@@ -23,11 +23,14 @@ const NEW_HEAD = [
   ...OLD_HEAD,
   'Strength',
   'Unit',
-  'Pack size',
+  'Units per pack',
   'Manufacturer',
   'Schedule',
   'HSN code',
   'Reorder level',
+  'Packs per box',
+  'Pack unit',
+  'Sold loose',
 ];
 
 /**
@@ -260,7 +263,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
   });
 
   describe('the file', () => {
-    it('the template carries the seven new optional columns after the old five', async () => {
+    it('the template carries the ten new optional columns after the old five', async () => {
       const res = await http()
         .get('/imports/templates/MEDICINES')
         .set(auth(t.pharmacyAdmin))
@@ -290,7 +293,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       expect(first).toMatchObject({ totalRows: 2, validRows: 2, exceptionRows: 0 });
       expect((await post(t.pharmacyAdmin, first.id)).postedRows).toBe(2);
       expect(await row(c1)).toMatchObject({
-        packSize: 1,
+        unitsPerPack: 1,
         schedule: 'NONE',
         reorderLevel: 0,
         unit: null,
@@ -303,7 +306,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
         data: {
           strength: '500 mg',
           unit: 'TABLET',
-          packSize: 10,
+          unitsPerPack: 10,
           manufacturer: 'Acme',
           schedule: 'H',
           hsnCode: '3004',
@@ -321,11 +324,113 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
         name: 'Paracetamol 650',
         strength: '500 mg',
         unit: 'TABLET',
-        packSize: 10,
+        unitsPerPack: 10,
         manufacturer: 'Acme',
         schedule: 'H',
         hsnCode: '3004',
         reorderLevel: 40,
+      });
+    });
+
+    it('an OLD file with the heading Pack size still reads it as the units per pack, and the new box and loose columns work', async () => {
+      const c = code();
+      const batch = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([
+          ['Code', 'Name', 'Pack size', 'Packs per box', 'Pack unit', 'Sold loose'],
+          [c, 'Old heading', 15, 10, 'strip', 'yes'],
+        ]),
+      );
+      expect(batch).toMatchObject({ validRows: 1, exceptionRows: 0 });
+      await post(t.pharmacyAdmin, batch.id);
+      expect(await row(c)).toMatchObject({
+        unitsPerPack: 15,
+        packsPerBox: 10,
+        packUnit: 'STRIP',
+        canBeSoldLoose: true,
+      });
+    });
+
+    it('a new medicine from a file is sold loose when its pack holds several units; an existing one keeps its setting', async () => {
+      const several = code();
+      const single = code();
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([
+              ['Code', 'Name', 'Units per pack'],
+              [several, 'Several', 10],
+              [single, 'Single', 1],
+            ]),
+          )
+        ).id,
+      );
+      expect((await row(several)).canBeSoldLoose).toBe(true);
+      expect((await row(single)).canBeSoldLoose).toBe(false);
+      // sold loose switched off by hand stays off when the file does not mention it
+      await owner.medicine.update({
+        where: { tenantId_code: { tenantId: A.tenant, code: several } },
+        data: { canBeSoldLoose: false },
+      });
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([
+              ['Code', 'Name', 'Units per pack'],
+              [several, 'Several', 12],
+            ]),
+          )
+        ).id,
+      );
+      expect(await row(several)).toMatchObject({ unitsPerPack: 12, canBeSoldLoose: false });
+      // a file that moves an existing medicine to one unit per pack switches loose off by itself
+      await owner.medicine.update({
+        where: { tenantId_code: { tenantId: A.tenant, code: several } },
+        data: { canBeSoldLoose: true },
+      });
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([
+              ['Code', 'Name', 'Units per pack'],
+              [several, 'Several', 1],
+            ]),
+          )
+        ).id,
+      );
+      expect(await row(several)).toMatchObject({ unitsPerPack: 1, canBeSoldLoose: false });
+    });
+
+    it('bad box and loose values become exceptions', async () => {
+      const mk = (patch: Record<number, unknown>) => {
+        const base: unknown[] = [code(), 'Bad box', 10, '', '', ''];
+        for (const [i, v] of Object.entries(patch)) base[Number(i)] = v;
+        return base;
+      };
+      const cases: Array<[unknown[], string, string]> = [
+        [mk({ 3: 0 }), 'packsPerBox', 'PACKS_PER_BOX_INVALID'],
+        [mk({ 3: 2.5 }), 'packsPerBox', 'PACKS_PER_BOX_INVALID'],
+        [mk({ 4: 'bucket' }), 'packUnit', 'PACK_UNIT_INVALID'],
+        [mk({ 5: 'maybe' }), 'canBeSoldLoose', 'LOOSE_INVALID'],
+        [[code(), 'Single loose', 1, '', '', 'Yes'], 'canBeSoldLoose', 'LOOSE_NEEDS_MANY_UNITS'],
+      ];
+      const batch = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([
+          ['Code', 'Name', 'Units per pack', 'Packs per box', 'Pack unit', 'Sold loose'],
+          ...cases.map((c) => c[0]),
+        ]),
+      );
+      expect(batch).toMatchObject({ validRows: 0, exceptionRows: cases.length });
+      const rows = await rowsOf(t.pharmacyAdmin, batch.id);
+      cases.forEach(([, field, reason], i) => {
+        expect({ field: rows[i]!.field, reason: rows[i]!.reason }).toEqual({ field, reason });
       });
     });
 
@@ -356,7 +461,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       expect(await row(c)).toMatchObject({
         strength: '10 mg',
         unit: 'TABLET',
-        packSize: 15,
+        unitsPerPack: 15,
         manufacturer: 'Acme Labs',
         schedule: 'H1',
         hsnCode: '30049099',
@@ -388,7 +493,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       expect(await row(c)).toMatchObject({
         strength: '5 mg',
         unit: 'ML',
-        packSize: 20,
+        unitsPerPack: 20,
         manufacturer: 'Keeper',
         schedule: 'NARCOTIC',
         hsnCode: '1234',
@@ -403,7 +508,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       await post(t.pharmacyAdmin, some.id);
       expect(await row(c)).toMatchObject({
         strength: '5 mg',
-        packSize: 25,
+        unitsPerPack: 25,
         reorderLevel: 0,
         manufacturer: 'Keeper',
       });
@@ -417,10 +522,10 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       };
       const cases: Array<[string, unknown[], string, string]> = [
         ['unit', mk({ 6: 'BUCKETS' }), 'unit', 'UNIT_INVALID'],
-        ['pack size zero', mk({ 7: 0 }), 'packSize', 'PACK_SIZE_INVALID'],
-        ['pack size decimal', mk({ 7: 2.5 }), 'packSize', 'PACK_SIZE_INVALID'],
-        ['pack size negative', mk({ 7: -3 }), 'packSize', 'PACK_SIZE_INVALID'],
-        ['pack size text', mk({ 7: 'ten' }), 'packSize', 'PACK_SIZE_INVALID'],
+        ['pack size zero', mk({ 7: 0 }), 'unitsPerPack', 'UNITS_PER_PACK_INVALID'],
+        ['pack size decimal', mk({ 7: 2.5 }), 'unitsPerPack', 'UNITS_PER_PACK_INVALID'],
+        ['pack size negative', mk({ 7: -3 }), 'unitsPerPack', 'UNITS_PER_PACK_INVALID'],
+        ['pack size text', mk({ 7: 'ten' }), 'unitsPerPack', 'UNITS_PER_PACK_INVALID'],
         ['schedule', mk({ 9: 'X' }), 'schedule', 'SCHEDULE_INVALID'],
         ['reorder negative', mk({ 11: -1 }), 'reorderLevel', 'REORDER_LEVEL_INVALID'],
         ['reorder decimal', mk({ 11: 1.5 }), 'reorderLevel', 'REORDER_LEVEL_INVALID'],
@@ -563,6 +668,9 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
         'H1',
         '3004',
         '6',
+        '',
+        '',
+        'Yes',
       ]);
       expect(rows.some((r) => r[0] === inB)).toBe(false);
       // text starting with "=" stays text, never a formula

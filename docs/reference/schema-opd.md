@@ -489,3 +489,12 @@ New table `pharmacy_branch_medicines` (tenant_id, branch_id, medicine_id, enable
 ## Pharmacy P1-2 addition (migration `20261203110000_pharmacy_suppliers`)
 
 New table `pharmacy_suppliers`: tenant_id, code, name, contact_person, phone, email, address, gstin (optional text, no format check), drug_licence_no (optional text), active (default true), stamps. Unique per hospital on `code` and on `id`. Never deleted, only switched off. Forced RLS and its policy; `SELECT, INSERT, UPDATE` for the app login (no delete), `ALL` for the owner, nothing for HQ, patient or security.
+
+## Pharmacy P1-1b addition (migration `20261203120000_pharmacy_medicine_pack_structure`)
+
+| Column                      | Type                             | Notes                                                                                     |
+| --------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
+| medicines.units_per_pack    | integer, NOT NULL, default 1     | Renamed from `pack_size`; values kept; CHECK >= 1                                         |
+| medicines.packs_per_box     | integer, nullable, CHECK >= 1    | Optional box level                                                                        |
+| medicines.pack_unit         | text, nullable                   | The name of the pack, a code from the API list                                            |
+| medicines.can_be_sold_loose | boolean, NOT NULL, default false | Existing rows: true when `units_per_pack > 1`. CHECK: not loose when `units_per_pack = 1` |

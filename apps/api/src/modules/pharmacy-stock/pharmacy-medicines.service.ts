@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import type { Prisma } from '../../generated/prisma';
-import { TenantDb } from '../../database/tenant-db';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import {
   PHARMACY_MEDICINE_EXPORT_COLUMNS,
   PHARMACY_MEDICINE_SCHEDULES,
   PHARMACY_MEDICINE_UNITS,
+  PHARMACY_PACK_UNITS,
   PHARMACY_MEDICINES_AUDIT as AUDIT,
   PHARMACY_MEDICINES_CONFIG as C,
   isMedicineSchedule,
@@ -31,7 +32,10 @@ export type MedicineView = {
   active: boolean;
   strength: string | null;
   unit: string | null;
-  packSize: number;
+  unitsPerPack: number;
+  packsPerBox: number | null;
+  packUnit: string | null;
+  canBeSoldLoose: boolean;
   manufacturer: string | null;
   schedule: string;
   hsnCode: string | null;
@@ -70,7 +74,10 @@ function view(r: Row): MedicineView {
     active: r.active,
     strength: r.strength,
     unit: r.unit,
-    packSize: r.packSize,
+    unitsPerPack: r.unitsPerPack,
+    packsPerBox: r.packsPerBox,
+    packUnit: r.packUnit,
+    canBeSoldLoose: r.canBeSoldLoose,
     manufacturer: r.manufacturer,
     schedule: r.schedule,
     hsnCode: r.hsnCode,
@@ -165,6 +172,7 @@ export class PharmacyMedicinesService {
         page,
         pageSize,
         units: [...PHARMACY_MEDICINE_UNITS],
+        packUnits: [...PHARMACY_PACK_UNITS],
         schedules: [...PHARMACY_MEDICINE_SCHEDULES],
         branches: branches.map((b) => ({ ...b, canEdit: canEdit.includes(b.id) })),
       };
@@ -179,6 +187,19 @@ export class PharmacyMedicinesService {
       });
       return row ? view(row) : notFound();
     });
+  }
+
+  /**
+   * HOOK for the pack-structure lock. Until the stock tables exist (P1-3) no medicine has a stock batch, so
+   * this is always false. P1-3 replaces the body with a lookup in pharmacy_stock_batches (any batch of the
+   * medicine, in any branch, whatever its quantity), and the database refuses the same change in a trigger.
+   */
+  protected async hasStockBatches(
+    _tx: TenantTx,
+    _tenantId: string,
+    _medicineId: string,
+  ): Promise<boolean> {
+    return false;
   }
 
   async create(actor: PharmacyActor, body: unknown): Promise<MedicineView> {
@@ -230,6 +251,23 @@ export class PharmacyMedicinesService {
         return invalid('code', 'CODE_CANNOT_CHANGE');
       }
       const { code: _code, ...fields } = patch;
+      // The loose flag follows the pack: one unit per pack cannot be sold loose.
+      const nextUnits = fields.unitsPerPack ?? row.unitsPerPack;
+      if (fields.canBeSoldLoose === true && nextUnits <= 1) {
+        return invalid('canBeSoldLoose', 'LOOSE_NEEDS_MANY_UNITS');
+      }
+      if (nextUnits <= 1 && fields.canBeSoldLoose === undefined && row.canBeSoldLoose) {
+        fields.canBeSoldLoose = false;
+      }
+      // The pack STRUCTURE (unit, units per pack, packs per box) cannot change once the medicine has
+      // stock: a different structure is a new medicine entry (the lock is wired to the stock tables in P1-3).
+      const structureChanges =
+        (fields.unit !== undefined && fields.unit !== row.unit) ||
+        (fields.unitsPerPack !== undefined && fields.unitsPerPack !== row.unitsPerPack) ||
+        (fields.packsPerBox !== undefined && fields.packsPerBox !== row.packsPerBox);
+      if (structureChanges && (await this.hasStockBatches(tx, actor.tenantId, id))) {
+        return conflict('PACK_STRUCTURE_LOCKED');
+      }
       const changed = (Object.keys(fields) as Array<keyof typeof fields>)
         .filter((k) => fields[k] !== row[k])
         .sort();
@@ -371,7 +409,10 @@ export class PharmacyMedicinesService {
         active: m.active ? 'Yes' : 'No',
         strength: m.strength,
         unit: m.unit,
-        packSize: m.packSize,
+        unitsPerPack: m.unitsPerPack,
+        packsPerBox: m.packsPerBox,
+        packUnit: m.packUnit,
+        canBeSoldLoose: m.canBeSoldLoose ? 'Yes' : 'No',
         manufacturer: m.manufacturer,
         schedule: m.schedule,
         hsnCode: m.hsnCode,
