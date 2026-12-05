@@ -403,6 +403,41 @@ describe('pharmacy stock tables, rules and triggers (hospigo_test)', () => {
       expect(await qty(id)).toBe(10);
     });
 
+    it('the application login cannot write the quantity even after setting the flag, and cannot touch identity, cost, MRP, expiry or pack columns', async () => {
+      const id = await stocked(A, 10);
+      // (a) the flag from the application login: the trigger depth check still refuses
+      await expect(
+        withTenant(app, A.tenant, async () => {
+          await app.query(`SELECT set_config('hospigo.stock_update', 'on', true)`);
+          await app.query(
+            `UPDATE pharmacy_stock_batches SET quantity_on_hand = 999 WHERE id = $1`,
+            [id],
+          );
+        }),
+      ).rejects.toThrow(/maintained by stock movements/);
+      // (b) every other column: refused by privilege (no column grant), before any trigger
+      for (const set of [
+        `expiry_date = '2036-01-01'`,
+        `mrp_per_pack_paise = 5`,
+        `cost_per_pack_paise = 5`,
+        `batch_number = 'NEWNAME'`,
+        `units_per_pack = 20`,
+        `packs_per_box = 3`,
+        `branch_id = '${A.second}'`,
+        `medicine_id = '${A.medicines.thirty}'`,
+        `tenant_id = '${B.tenant}'`,
+        `id = 'other-id'`,
+        `created_at = now()`,
+      ]) {
+        await expect(
+          withTenant(app, A.tenant, () =>
+            app.query(`UPDATE pharmacy_stock_batches SET ${set} WHERE id = $1`, [id]),
+          ),
+        ).rejects.toThrow(/permission denied/);
+      }
+      expect(await qty(id)).toBe(10);
+    });
+
     it('a movement changes the cache by exactly its quantity and records the balance after', async () => {
       const id = await stocked(A, 10);
       expect((await mv(A, { id }, 'SALE', -3)).rows[0].quantity_after).toBe(7);
