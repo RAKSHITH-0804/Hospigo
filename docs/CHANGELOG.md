@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P2a(b), prescription printing (branch `feature/pharmacy-p2a-prescription-print`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** `GET /pharmacy/prescriptions/:id/print-data` (patient, doctor as completed, medicines with the pharmacy marks; writes a PRINT row to the view log); the page `/app/pharmacy/prescriptions/:id/print`, which prints through the hospital's existing PRESCRIPTION template; a Print link in the prescription window; Postman checks.
+- **Changed:** finding and opening a prescription (list and open routes, and the Prescriptions tab) is now also open to people who hold `pharmacy.prescriptions.print`, so a person with only the print tick can find what to print. Three old page specs that used the print tick as "a Pharmacy permission with no tab" now use `pharmacy.reports.read`.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** none. No new permission code; `roles:upgrade` is not needed. No `print-templates` file changed (the template routes only need a signed-in person).
+- **New .env keys (names only):** none.
+- **Tests:** API 1604 to 1609 (121 suites; new: print route 5); web 2200 to 2209 (197 suites; new: print page and helpers 6, inbox 1, page 1, back-rule fix); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p2a-prescription-print.md`.
+- **Follow-ups and open items:** the PRINT row is written when the print page opens (not when the paper comes out); dosage labels and the pharmacy receipt come with dispensing and billing.
+
 ## 2026-12-06 — Pharmacy P2a(a), prescription inbox (branch `feature/pharmacy-p2a-prescription-inbox`)
 
 - **Commit hash(es):** unverified (see the branch)

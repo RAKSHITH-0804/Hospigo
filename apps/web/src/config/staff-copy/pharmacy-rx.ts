@@ -53,7 +53,8 @@ export const pharmacyRxCopy = {
     validity: 'Stays open {n} days (an admin setting)',
     advice: 'Advice',
     close: 'Close',
-    opened: 'Opening this prescription is recorded.',
+    opened: 'Opening or printing this prescription is recorded.',
+    print: 'Print prescription',
     columns: {
       medicine: 'Medicine',
       dose: 'Dose',

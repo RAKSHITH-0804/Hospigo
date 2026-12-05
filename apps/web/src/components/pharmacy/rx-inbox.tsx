@@ -61,10 +61,12 @@ type View = 'inbox' | 'log';
  */
 export function RxInbox({
   canMark,
+  canPrint,
   canLog,
   canSettings,
 }: {
   canMark: boolean;
+  canPrint: boolean;
   canLog: boolean;
   canSettings: boolean;
 }) {
@@ -301,7 +303,13 @@ export function RxInbox({
       )}
 
       {openId ? (
-        <RxModal id={openId} canMark={canMark} onClose={() => setOpenId(null)} onChanged={reload} />
+        <RxModal
+          id={openId}
+          canMark={canMark}
+          canPrint={canPrint}
+          onClose={() => setOpenId(null)}
+          onChanged={reload}
+        />
       ) : null}
     </div>
   );
@@ -349,11 +357,13 @@ function RxCard({ row, onOpen }: { row: RxRow; onOpen: () => void }) {
 function RxModal({
   id,
   canMark,
+  canPrint,
   onClose,
   onChanged,
 }: {
   id: string;
   canMark: boolean;
+  canPrint: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -498,6 +508,16 @@ function RxModal({
           </p>
           {flash ? <Alert tone="danger">{flash}</Alert> : null}
           <div className="cluster">
+            {canPrint ? (
+              <a
+                className="type-label text-primary underline-offset-4 hover:underline"
+                href={`/app/pharmacy/prescriptions/${encodeURIComponent(detail.consultationId)}/print`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {copy.detail.print}
+              </a>
+            ) : null}
             <Button type="button" variant="ghost" onClick={onClose}>
               {copy.detail.close}
             </Button>

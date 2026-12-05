@@ -72,12 +72,13 @@ export default async function PharmacyPage() {
     });
   }
 
-  if (may('pharmacy.inbox.read')) {
+  if (may('pharmacy.inbox.read') || may('pharmacy.prescriptions.print')) {
     tabs.unshift({
       value: 'inbox',
       content: (
         <RxInbox
           canMark={may('pharmacy.dispense.write') || may('pharmacy.prescriptions.print')}
+          canPrint={may('pharmacy.prescriptions.print')}
           canLog={may('pharmacy.settings.write')}
           canSettings={may('pharmacy.settings.write')}
         />

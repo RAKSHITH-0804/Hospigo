@@ -80,7 +80,7 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
   });
 
   it('without stock.read there is no Stock tab and the overview is never asked for', async () => {
-    permissions = ['pharmacy.prescriptions.print'];
+    permissions = ['pharmacy.reports.read'];
     render(await PharmacyPage());
     expect(screen.queryByRole('tab')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -116,5 +116,14 @@ describe('Pharmacy page, Prescriptions tab (P2a)', () => {
     permissions = ['pharmacy.stock.read'];
     render(await PharmacyPage());
     expect(screen.queryByRole('tab', { name: copy.tabs.inbox! })).toBeNull();
+  });
+});
+
+describe('Pharmacy page, print holders (P2a)', () => {
+  it('a person with only the print tick gets the Prescriptions tab, without the log or the settings', async () => {
+    permissions = ['pharmacy.prescriptions.print'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('tab', { name: copy.tabs.inbox! })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.rx.views.log! })).toBeNull();
   });
 });
