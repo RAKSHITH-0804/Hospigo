@@ -988,6 +988,47 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         data: { tenantId: tenantB, financialYear: 2026, lastNumber: 1 },
       })
     ).id;
+    // Pharmacy P4(b): a supplier return and a stock audit, each with one line.
+    const supplierReturn = await prisma.pharmacySupplierReturn.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        supplierId: supplier.id,
+        createdBy: sampleB.users,
+        idempotencyKey: `iso-return-${stamp}-key`,
+        requestHash: 'h'.repeat(64),
+      },
+    });
+    sampleB.pharmacy_supplier_returns = supplierReturn.id;
+    sampleB.pharmacy_supplier_return_lines = (
+      await prisma.pharmacySupplierReturnLine.create({
+        data: {
+          tenantId: tenantB,
+          returnId: supplierReturn.id,
+          lineNo: 1,
+          medicineId: sourceBatch.medicineId,
+          batchId: sourceBatch.id,
+          quantityUnits: 1,
+          reason: 'Damaged',
+        },
+      })
+    ).id;
+    const stockAudit = await prisma.pharmacyStockAudit.create({
+      data: { tenantId: tenantB, branchId: branchB, createdBy: sampleB.users },
+    });
+    sampleB.pharmacy_stock_audits = stockAudit.id;
+    sampleB.pharmacy_stock_audit_lines = (
+      await prisma.pharmacyStockAuditLine.create({
+        data: {
+          tenantId: tenantB,
+          auditId: stockAudit.id,
+          lineNo: 1,
+          medicineId: sourceBatch.medicineId,
+          batchId: sourceBatch.id,
+          systemUnits: sourceBatch.quantityOnHand,
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {
