@@ -940,6 +940,54 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         data: { tenantId: tenantB, branchId: branchB, kind: 'TRANSFER_DIFFERENCE' },
       })
     ).id;
+
+    // Pharmacy P1b: a purchase order with one line, the link to the receipt line, and a counter.
+    const poLineMedicine = sourceBatch.medicineId;
+    const purchaseOrder = await prisma.pharmacyPurchaseOrder.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        supplierId: supplier.id,
+        number: `ISO/PO/${stamp}`,
+        financialYear: 2026,
+        createdBy: sampleB.users,
+      },
+    });
+    sampleB.pharmacy_purchase_orders = purchaseOrder.id;
+    const poLine = await prisma.pharmacyPurchaseOrderLine.create({
+      data: {
+        tenantId: tenantB,
+        poId: purchaseOrder.id,
+        lineNo: 1,
+        medicineId: poLineMedicine,
+        enteredUnit: 'PACK',
+        enteredQuantity: 1,
+        orderedUnits: 10,
+      },
+    });
+    sampleB.pharmacy_purchase_order_lines = poLine.id;
+    const receiptLine = await prisma.pharmacyGoodsReceiptLine.findFirstOrThrow({
+      where: { tenantId: tenantB, medicineId: poLineMedicine },
+    });
+    await prisma.pharmacyPurchaseOrder.update({
+      where: { tenantId_id: { tenantId: tenantB, id: purchaseOrder.id } },
+      data: { status: 'SENT', sentBy: sampleB.users, sentAt: new Date() },
+    });
+    sampleB.pharmacy_po_receipt_lines = (
+      await prisma.pharmacyPoReceiptLine.create({
+        data: {
+          tenantId: tenantB,
+          poLineId: poLine.id,
+          receiptLineId: receiptLine.id,
+          quantityUnits: 1,
+        },
+      })
+    ).id;
+    sampleB.pharmacy_po_counters = (
+      await prisma.pharmacyPoCounter.create({
+        data: { tenantId: tenantB, financialYear: 2026, lastNumber: 1 },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {
