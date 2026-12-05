@@ -45,9 +45,10 @@ describe('Pharmacy permission catalog and starting sets', () => {
     }
   });
 
-  it('follows the plan: the Pharmacist cannot correct stock, write off, audit, edit masters, approve returns, see reports or change settings', () => {
+  it('follows the plan: the Pharmacist can correct stock but cannot receive goods, write off, audit, edit masters, approve returns, see reports or change settings', () => {
+    expect(PHARMACIST_PERMISSIONS).toContain('pharmacy.stock.adjust');
     for (const code of [
-      'pharmacy.stock.adjust',
+      'pharmacy.stock.receive',
       'pharmacy.stock.writeoff',
       'pharmacy.stock.audit',
       'pharmacy.masters.write',

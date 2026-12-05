@@ -11,13 +11,13 @@ export const PHARMACIST_PERMISSIONS: readonly string[] = [
   'pharmacy.customers.read',
   'pharmacy.prescriptions.print',
   'pharmacy.stock.read',
-  'pharmacy.stock.receive',
+  'pharmacy.stock.adjust',
   'pharmacy.masters.read',
 ];
 
 export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
   ...PHARMACIST_PERMISSIONS,
-  'pharmacy.stock.adjust',
+  'pharmacy.stock.receive',
   'pharmacy.stock.writeoff',
   'pharmacy.stock.audit',
   'pharmacy.masters.write',
@@ -35,14 +35,14 @@ export const PHARMACY_ROLE_TEMPLATES: ReadonlyArray<{
   {
     key: 'PHARMACIST',
     name: 'Pharmacist',
-    description: 'Dispenses, sells at the counter, receives and sees stock',
+    description: 'Dispenses, sells at the counter, sees stock and corrects a batch with a reason',
     permissions: PHARMACIST_PERMISSIONS,
   },
   {
     key: 'PHARMACY_ADMIN',
     name: 'Pharmacy Admin',
     description:
-      'Everything a Pharmacist does, plus stock corrections, masters, reports and settings',
+      'Everything a Pharmacist does, plus receiving goods and cost prices, write-offs, masters, reports and settings',
     permissions: PHARMACY_ADMIN_PERMISSIONS,
   },
 ];

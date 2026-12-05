@@ -164,7 +164,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('each route needs its own permission', async () => {
       const allowed: Record<string, string[]> = {
         readOnly: ['read'],
-        pharmacist: ['read', 'receive'],
+        pharmacist: ['read', 'adjust'],
         admin: ['read', 'receive', 'adjust', 'settings'],
       };
       for (const [who, perms] of Object.entries(allowed)) {
@@ -188,7 +188,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10, packsPerBox: 7 });
       const res = await http()
         .post('/pharmacy/stock/receipts/preview')
-        .set(as(t.pharmacist))
+        .set(as(t.admin))
         .send({ lines: [line(med.id)] });
       expect(res.status).toBe(200);
       expect(res.body.totalPaise).toBe(400_000);
@@ -207,10 +207,10 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('preview warns when the MRP is below the cost, and when the batch exists with another MRP or expiry', async () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10, packsPerBox: 7 });
       const l = line(med.id);
-      await receive(t.pharmacist, receiptBody([l]));
+      await receive(t.admin, receiptBody([l]));
       const res = await http()
         .post('/pharmacy/stock/receipts/preview')
-        .set(as(t.pharmacist))
+        .set(as(t.admin))
         .send({ lines: [{ ...l, mrpPerPackPaise: 100, expiry: '11/2030' }] });
       expect(res.body.lines[0].warnings).toMatchObject({
         mrpBelowCost: true,
@@ -226,7 +226,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         line(med.id, { enteredUnit: 'PACK', enteredQuantity: 50, enteredPricePaise: 1_000 }),
       ]);
       const k = key('grn');
-      const first = await receive(t.pharmacist, body, k);
+      const first = await receive(t.admin, body, k);
       expect(first.status).toBe(201);
       expect(first.body).toMatchObject({ replay: false, totalPaise: 50_000 });
       expect(first.body.lines[0]).toMatchObject({
@@ -234,10 +234,10 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         packsPerBox: 10,
         unitsPerPack: 15,
       });
-      const again = await receive(t.pharmacist, body, k);
+      const again = await receive(t.admin, body, k);
       expect(again.status).toBe(201);
       expect(again.body).toMatchObject({ replay: true, id: first.body.id });
-      const list = await batchesOf(t.pharmacist, { medicineId: med.id });
+      const list = await batchesOf(t.admin, { medicineId: med.id });
       expect(list.total).toBe(1);
       // 750 tablets, 15 per strip, 10 strips per box = 5 boxes, 0 strips, 0 tablets
       expect(list.items[0]).toMatchObject({
@@ -248,7 +248,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       });
       const detail = await http()
         .get(`/pharmacy/stock/batches/${list.items[0].id}`)
-        .set(as(t.pharmacist));
+        .set(as(t.admin));
       expect(detail.body.movements).toHaveLength(1);
       expect(detail.body.movements[0]).toMatchObject({
         type: 'PURCHASE',
@@ -260,7 +260,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('the key may travel in the body; no key at all is refused; the same key for other content is refused', async () => {
       const med = await addMedicine(t.admin);
       const noKey = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK' })]),
         null,
       );
@@ -272,9 +272,9 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       });
       const k = key('body');
       const body = receiptBody([line(med.id, { enteredUnit: 'PACK' })], { idempotencyKey: k });
-      expect((await receive(t.pharmacist, body, null)).status).toBe(201);
+      expect((await receive(t.admin, body, null)).status).toBe(201);
       const other = { ...body, note: 'a different receipt' };
-      const reused = await receive(t.pharmacist, other, null);
+      const reused = await receive(t.admin, other, null);
       expect(reused.status).toBe(409);
       expect(reused.body).toMatchObject({
         code: 'PHARMACY_CONFLICT',
@@ -285,7 +285,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('free goods add stock and no cost; MM/YYYY becomes the last day of the month; a cost of Rs 0 is accepted', async () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10, packsPerBox: 7 });
       const res = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredQuantity: 4, freeQuantity: 1, expiry: '02/2028' })]),
       );
       expect(res.status).toBe(201);
@@ -297,7 +297,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         expiryDate: '2028-02-29',
       });
       const free = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredQuantity: 0, freeQuantity: 2, enteredPricePaise: 0 })]),
       );
       expect(free.status).toBe(201);
@@ -312,8 +312,8 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
           supplierInvoiceNo: invoice,
           ...over,
         });
-      expect((await receive(t.pharmacist, mk({}))).status).toBe(201);
-      const dup = await receive(t.pharmacist, mk({ supplierInvoiceNo: invoice.toLowerCase() }));
+      expect((await receive(t.admin, mk({}))).status).toBe(201);
+      const dup = await receive(t.admin, mk({ supplierInvoiceNo: invoice.toLowerCase() }));
       expect(dup.status).toBe(409);
       expect(dup.body).toMatchObject({ reason: 'DUPLICATE_INVOICE', field: 'supplierInvoiceNo' });
       // the hospital day is 5 Dec 2026, so April 2027 is in the future: the next-year rule is covered in the engine spec
@@ -324,19 +324,16 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const invoice = `RACE-${tag()}`;
       const l = line(med.id, { enteredUnit: 'PACK', enteredQuantity: 3 });
       const two = await Promise.all([
-        receive(t.pharmacist, receiptBody([l], { supplierInvoiceNo: invoice })),
+        receive(t.admin, receiptBody([l], { supplierInvoiceNo: invoice })),
         receive(
-          t.pharmacist,
+          t.admin,
           receiptBody([line(med.id, { enteredUnit: 'PACK' })], { supplierInvoiceNo: invoice }),
         ),
       ]);
       expect(two.map((r) => r.status).sort()).toEqual([201, 409]);
       const same = key('same');
       const body = receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: 2 })]);
-      const both = await Promise.all([
-        receive(t.pharmacist, body, same),
-        receive(t.pharmacist, body, same),
-      ]);
+      const both = await Promise.all([receive(t.admin, body, same), receive(t.admin, body, same)]);
       expect(both.every((r) => r.status === 201 || r.status === 409)).toBe(true);
       expect(both.filter((r) => r.status === 201 && r.body.replay === false)).toHaveLength(1);
       const stock = await batchesOf(t.admin, { medicineId: med.id, filter: 'all' });
@@ -350,11 +347,11 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('a different MRP for an existing batch is refused (409) with the line; a different cost is fine', async () => {
       const med = await addMedicine(t.admin);
       const l = line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1 });
-      await receive(t.pharmacist, receiptBody([l]));
-      const mrp = await receive(t.pharmacist, receiptBody([{ ...l, mrpPerPackPaise: 99_999 }]));
+      await receive(t.admin, receiptBody([l]));
+      const mrp = await receive(t.admin, receiptBody([{ ...l, mrpPerPackPaise: 99_999 }]));
       expect(mrp.status).toBe(409);
       expect(mrp.body).toMatchObject({ reason: 'MRP_MISMATCH', field: 'lines.0.mrp' });
-      const cost = await receive(t.pharmacist, receiptBody([{ ...l, enteredPricePaise: 77_777 }]));
+      const cost = await receive(t.admin, receiptBody([{ ...l, enteredPricePaise: 77_777 }]));
       expect(cost.status).toBe(201);
     });
 
@@ -457,7 +454,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         ['body not an object', [] as never, 'body', 'BODY_INVALID'],
       ];
       for (const [name, body, field, reason] of cases) {
-        const res = await receive(t.pharmacist, body as Record<string, unknown>);
+        const res = await receive(t.admin, body as Record<string, unknown>);
         expect({
           name,
           status: res.status,
@@ -478,16 +475,16 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const l = line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1 });
       // 5 Dec is today in the hospital (server clock says 4 Dec 20:00 UTC)
       expect(
-        (await receive(t.pharmacist, receiptBody([l], { receivedDate: '2026-12-05' }))).status,
+        (await receive(t.admin, receiptBody([l], { receivedDate: '2026-12-05' }))).status,
       ).toBe(201);
       // a pack that expired on 4 Dec cannot be received; one expiring today (5 Dec) can
       const gone = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([{ ...l, batchNumber: `OLD${tag()}`, expiry: '2026-12-04' }]),
       );
       expect(gone.body).toMatchObject({ reason: 'EXPIRED_STOCK_CANNOT_BE_RECEIVED' });
       const today = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([{ ...l, batchNumber: `TOD${tag()}`, expiry: TODAY }]),
       );
       expect(today.status).toBe(201);
@@ -501,14 +498,14 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       await owner.pharmacyBranchMedicine.create({
         data: { tenantId: A.tenant, branchId: A.main, medicineId: off.id, enabled: false },
       });
-      expect((await receive(t.pharmacist, receiptBody([l(dead.id)]))).body).toMatchObject({
+      expect((await receive(t.admin, receiptBody([l(dead.id)]))).body).toMatchObject({
         reason: 'MEDICINE_INACTIVE',
       });
-      expect((await receive(t.pharmacist, receiptBody([l(off.id)]))).body).toMatchObject({
+      expect((await receive(t.admin, receiptBody([l(off.id)]))).body).toMatchObject({
         reason: 'MEDICINE_OFF_FOR_BRANCH',
       });
       const ok = await addMedicine(t.admin, { unitsPerPack: 10 });
-      const other = await receive(t.pharmacist, receiptBody([l(ok.id)], { supplierId: supplierB }));
+      const other = await receive(t.admin, receiptBody([l(ok.id)], { supplierId: supplierB }));
       expect(other.status).toBe(400);
       expect(other.body).toMatchObject({ field: 'supplierId', reason: 'SUPPLIER_NOT_FOUND' });
     });
@@ -517,14 +514,14 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       const invoice = `FIND-${tag()}`;
       const made = await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: 2 })], {
           supplierInvoiceNo: invoice,
         }),
       );
       const list = await http()
         .get('/pharmacy/stock/receipts')
-        .set(as(t.pharmacist))
+        .set(as(t.admin))
         .query({ q: invoice.toLowerCase() });
       expect(list.body.total).toBe(1);
       expect(list.body.items[0]).toMatchObject({
@@ -533,9 +530,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         lineCount: 1,
         totalPaise: 200_000,
       });
-      const one = await http()
-        .get(`/pharmacy/stock/receipts/${made.body.id}`)
-        .set(as(t.pharmacist));
+      const one = await http().get(`/pharmacy/stock/receipts/${made.body.id}`).set(as(t.admin));
       expect(one.body.lines[0]).toMatchObject({ medicineName: med.name, quantityUnits: 20 });
       const theirs = await http().get(`/pharmacy/stock/receipts/${made.body.id}`).set(as(t.adminB));
       expect(theirs.status).toBe(404);
@@ -547,27 +542,25 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
   });
 
   // ------------------------------------------------------------------------------------------ cost rule
-  describe('cost prices are for people who may receive or adjust stock', () => {
-    it('a read-only person sees stock, MRP and history but no cost anywhere; a pharmacist and an admin see it', async () => {
+  describe('cost prices are for people who may receive stock', () => {
+    it('cost prices are for people who may receive stock: not for a read-only person and not for a pharmacist who may only correct', async () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: 5 })]),
       );
-      const asReadOnly = await batchesOf(t.readOnly, { medicineId: med.id });
-      expect(asReadOnly.canSeeCost).toBe(false);
-      expect(asReadOnly.items[0]).toHaveProperty('mrpPerPackPaise', 20_000);
-      expect(asReadOnly.items[0]).not.toHaveProperty('costPerPackPaise');
-      const detail = await http()
-        .get(`/pharmacy/stock/batches/${asReadOnly.items[0].id}`)
-        .set(as(t.readOnly));
-      expect(JSON.stringify(detail.body)).not.toMatch(/costPerPackPaise|lineTotal|enteredPrice/);
-      expect(detail.body.movements).toHaveLength(1);
-      for (const who of [t.pharmacist, t.admin]) {
+      for (const who of [t.readOnly, t.pharmacist]) {
         const list = await batchesOf(who, { medicineId: med.id });
-        expect(list.canSeeCost).toBe(true);
-        expect(list.items[0].costPerPackPaise).toBe(100_000);
+        expect(list.canSeeCost).toBe(false);
+        expect(list.items[0]).toHaveProperty('mrpPerPackPaise', 20_000);
+        expect(list.items[0]).not.toHaveProperty('costPerPackPaise');
+        const detail = await http().get(`/pharmacy/stock/batches/${list.items[0].id}`).set(as(who));
+        expect(JSON.stringify(detail.body)).not.toMatch(/costPerPackPaise|lineTotal|enteredPrice/);
+        expect(detail.body.movements).toHaveLength(1);
       }
+      const list = await batchesOf(t.admin, { medicineId: med.id });
+      expect(list.canSeeCost).toBe(true);
+      expect(list.items[0].costPerPackPaise).toBe(100_000);
     });
   });
 
@@ -588,7 +581,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const empty = await mk('empty');
       const put = (m: { id: string }, expiry: string, packs = 5) =>
         receive(
-          t.pharmacist,
+          t.admin,
           receiptBody([line(m.id, { enteredUnit: 'PACK', enteredQuantity: packs, expiry })]),
         );
       await put(low, '12/2030');
@@ -668,7 +661,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       const put = (n: string, expiry: string) =>
         receive(
-          t.pharmacist,
+          t.admin,
           receiptBody([
             line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1, expiry, batchNumber: n }),
           ]),
@@ -699,7 +692,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('another hospital sees none of this hospital stock, and cannot open or correct its batches', async () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1 })]),
       );
       const mine = await batchesOf(t.admin, { medicineId: med.id });
@@ -727,7 +720,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     const stocked = async (packs = 5) => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: packs })]),
       );
       return {
@@ -799,9 +792,20 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
       ).toBe(10);
     });
 
+    it('a pharmacist may correct a batch (and the answer carries no cost) but cannot receive goods or read receipts', async () => {
+      const { batch } = await stocked(5);
+      const fixed = await adjust(t.pharmacist, batch.id, { delta: -3, reason: 'Counted again' });
+      expect(fixed.status).toBe(200);
+      expect(fixed.body.quantityUnits).toBe(47);
+      expect(JSON.stringify(fixed.body)).not.toMatch(/costPerPackPaise|lineTotal|enteredPrice/);
+      const med = await addMedicine(t.admin, { unitsPerPack: 10 });
+      expect((await receive(t.pharmacist, receiptBody([line(med.id)]))).status).toBe(403);
+      expect((await http().get('/pharmacy/stock/receipts').set(as(t.pharmacist))).status).toBe(403);
+    });
+
     it('needs the adjust permission, a key, and a batch of this branch (404 otherwise)', async () => {
       const { batch } = await stocked();
-      expect((await adjust(t.pharmacist, batch.id, { delta: -1, reason: 'x' })).status).toBe(403);
+      expect((await adjust(t.readOnly, batch.id, { delta: -1, reason: 'x' })).status).toBe(403);
       expect(
         (await adjust(t.admin, batch.id, { delta: -1, reason: 'x' }, null)).body,
       ).toMatchObject({ reason: 'KEY_REQUIRED' });
@@ -863,7 +867,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
     it('a new value is saved, audited and used by the lists; bad values are refused', async () => {
       const med = await addMedicine(t.admin, { unitsPerPack: 10 });
       await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([
           line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1, expiry: plusDays(TODAY, 100) }),
         ]),
@@ -915,7 +919,7 @@ describe('Pharmacy stock routes (HTTP, hospigo_test)', () => {
         ).status,
       ).toBe(200);
       await receive(
-        t.pharmacist,
+        t.admin,
         receiptBody([line(med.id, { enteredUnit: 'PACK', enteredQuantity: 1 })]),
       );
       const locked = await http()

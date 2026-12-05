@@ -29,6 +29,16 @@
 
 ## Unreleased
 
+## 2026-12-05 — Pharmacy role change (branch `feature/pharmacy-p1-4b-stock-screens`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** tests that the application login cannot write the stock quantity even with the flag set and cannot change identity, cost, MRP, expiry or pack columns; a test of the hospital-zone helper; Postman checks for the new roles.
+- **Changed:** the Pharmacist template holds `pharmacy.stock.adjust` instead of `pharmacy.stock.receive` (PharmacyAdmin holds both); cost prices are tied to `pharmacy.stock.receive` only; the Receipts view is shown only to people who may receive; the engine spec uses the real hospital day (a fixed date went stale once the clock passed it).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** none. Role templates apply only to roles made after this change; `roles:upgrade` is not needed.
+- **New .env keys (names only):** none.
+- **Decisions:** `docs/decisions/decisions-p1-4b.md` (item 4).
+
 ## 2026-12-04 — Pharmacy P1-4b, stock screens (branch `feature/pharmacy-p1-4b-stock-screens`)
 
 - **Commit hash(es):** unverified (see the branch)

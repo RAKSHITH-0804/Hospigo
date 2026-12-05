@@ -4,7 +4,7 @@ import { copy, signedIn } from './helpers';
 /**
  * Pharmacy P1-4b: the Stock tab. A PharmacyAdmin makes a supplier and a medicine, receives goods in boxes,
  * sees the stock on the shelf and in a batch, corrects the batch with a reason, and a repeat of the same
- * supplier invoice is refused in words. A Pharmacist may receive but cannot correct a batch or change the settings.
+ * supplier invoice is refused in words. A Pharmacist may correct a batch but cannot receive, see receipts or cost, or change the settings.
  * The tab fits phone, tablet and wide screens. Everything is made with codes of its own, so runs never collide.
  */
 const s = copy.pharmacy.stock;
@@ -135,22 +135,28 @@ test('the batch shows its history, and a correction with a reason changes the qu
   await expect(dialog.getByText('360 tablets in all')).toBeVisible();
 });
 
-test('a Pharmacist may receive goods and sees cost, but has no correction form and no settings field', async () => {
+test('a Pharmacist may correct a batch but cannot receive goods, see receipts, see cost or change the settings', async () => {
   const page = pharmacist.page;
   await openStock(page);
-  await expect(page.getByRole('button', { name: s.receive.button })).toBeVisible();
+  await expect(page.getByRole('button', { name: s.receive.button })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: s.views.receipts })).toHaveCount(0);
   await expect(page.getByLabel(s.settings.label)).toHaveCount(0);
   await page.getByRole('button', { name: s.views.batches }).click();
   await page.getByRole('searchbox', { name: s.searchLabel }).fill(`LOT${suffix}`);
   await expect(page.getByText(`LOT${suffix}`).first()).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: s.batches.columns.cost })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: s.batches.columns.cost })).toHaveCount(0);
   await page
     .getByRole('button', { name: /Open batch/ })
     .first()
     .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(s.batch.historyTitle)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: s.batch.adjustSave })).toHaveCount(0);
+  await expect(dialog.getByText(s.batch.facts.cost, { exact: true })).toHaveCount(0);
+  await dialog.getByLabel(/Quantity \(single/).fill('10');
+  await dialog.getByLabel(s.batch.adjustReason).fill('Recount by the pharmacist');
+  await dialog.getByRole('button', { name: s.batch.adjustSave }).click();
+  await expect(dialog.getByText(s.batch.adjustSaved)).toBeVisible();
+  await expect(dialog.getByText('350 tablets in all')).toBeVisible();
 });
 
 for (const [label, width, height] of [

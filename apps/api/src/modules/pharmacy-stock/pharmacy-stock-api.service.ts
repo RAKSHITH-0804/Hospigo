@@ -44,7 +44,7 @@ function statusOf(qty: number, expiry: string, today: string, soon: number): Sto
 /**
  * The stock routes of the Pharmacy (P1-4a): what is on the shelf, the batches, receiving goods, correcting a batch
  * and the one setting. Hospital, branch and user come from the verified token only. Every stock change goes through
- * the stock engine. Cost prices are left out of the answer unless the caller may receive or adjust stock.
+ * the stock engine. Cost prices are left out of the answer unless the caller may receive stock.
  */
 @Injectable()
 export class PharmacyStockApiService {
@@ -57,7 +57,7 @@ export class PharmacyStockApiService {
 
   // ------------------------------------------------------------------------------------------ helpers
 
-  /** Cost prices are for people who may receive or adjust stock (checked on THIS branch, module on). */
+  /** Cost prices are for people who may receive stock (checked on THIS branch, module on). */
   private async canSeeCost(actor: PharmacyActor): Promise<boolean> {
     for (const code of PHARMACY_COST_PERMISSIONS) {
       if (await this.access.can(code, actor.branchId, PHARMACY_MODULE_CODE)) return true;

@@ -12,7 +12,7 @@ The **Stock** tab of the Pharmacy page. Three views (On the shelf, Batches, Rece
 2. Press **Receive goods**: pick a supplier, type an invoice number, add an item (search a medicine, batch number, expiry `12/2031`, Received as box, quantity 2, price per box, MRP per pack). The total appears under the items. Save.
 3. Open **Batches**, press Open on the new batch: see the history; correct it by 5 units with a reason; see the new quantity and the "Corrected" row.
 4. Try the same invoice number again: it is refused in words.
-5. Sign in as the Pharmacist: Receive goods is there and cost is visible, but there is no correction form and no days field. Look at phone, tablet and wide widths.
+5. Sign in as the Pharmacist: there is a correction form in the batch window, but no Receive goods button, no Receipts view, no cost and no days field. Look at phone, tablet and wide widths.
 
 ## Self-review (screens only; the API and database were reviewed in PR 2 and PR 3)
 
@@ -30,7 +30,7 @@ The **Stock** tab of the Pharmacy page. Three views (On the shelf, Batches, Rece
 
 **Not covered by tests:** a very long list of items in the receive form; a screen-reader pass; the phone card layout shows unlabeled dashes for empty cells (a follow-up).
 
-**Verdict: safe to approve.** Decisions for Rakshith: see `decisions-p1-4b.md` (Pharmacist can receive and sees cost; modal receive form; showcase stock).
+**Verdict: safe to approve.** Decisions for Rakshith: see `decisions-p1-4b.md` (the Pharmacist can correct a batch but not receive and sees no cost; cost is tied to the receive permission; modal receive form; showcase stock).
 
 ## Tests (before to after)
 

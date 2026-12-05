@@ -173,6 +173,13 @@ describe('StockScreen shelf view', () => {
     expect(table.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('a person who may correct but not receive gets no Receipts view (the API would refuse it)', () => {
+    renderScreen({ canReceive: false, canAdjust: true, canSettings: false });
+    expect(screen.getByRole('button', { name: copy.views.shelf! })).toBeTruthy();
+    expect(screen.getByRole('button', { name: copy.views.batches! })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.views.receipts! })).toBeNull();
+  });
+
   it('without a way to receive there is no Receive goods button and no settings field', () => {
     renderScreen({ canReceive: false, canAdjust: false, canSettings: false });
     expect(screen.queryByRole('button', { name: copy.receive.button })).toBeNull();

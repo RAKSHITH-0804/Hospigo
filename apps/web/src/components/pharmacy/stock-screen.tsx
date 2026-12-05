@@ -172,7 +172,11 @@ export function StockScreen({
   const slot = view === 'shelf' ? shelf : view === 'batches' ? batches : receipts;
   const data = slot.data;
 
-  const viewItems = VIEWS.map((value) => ({ value, label: copy.views[value] ?? value }));
+  // The receipts list needs the receive permission (the API refuses it otherwise), so only those people get the view.
+  const viewItems = VIEWS.filter((value) => value !== 'receipts' || canReceive).map((value) => ({
+    value,
+    label: copy.views[value] ?? value,
+  }));
   const filterItems =
     view === 'shelf'
       ? OVERVIEW_FILTERS.map((value) => ({ value, label: copy.overviewFilters[value] ?? value }))
