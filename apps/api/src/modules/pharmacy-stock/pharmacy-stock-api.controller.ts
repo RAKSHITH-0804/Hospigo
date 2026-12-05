@@ -13,7 +13,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
@@ -98,6 +98,19 @@ export class PharmacyStockApiController {
       page: numberOf(page),
       pageSize: numberOf(pageSize),
     });
+  }
+
+  @Get('availability')
+  @RequireAnyPermission([
+    { code: P.check, module: PHARMACY_MODULE_CODE },
+    { code: P.read, module: PHARMACY_MODULE_CODE },
+  ])
+  @ApiOperation({
+    summary:
+      'The quantity of each asked medicine that can be sold in THIS branch today (expired stock not counted): the doctor stock check',
+  })
+  availability(@Req() req: HttpReq, @Query('medicineIds') medicineIds?: string) {
+    return this.stock.availability(actorOf(req), text(medicineIds));
   }
 
   @Get('batches')

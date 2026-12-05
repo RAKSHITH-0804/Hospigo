@@ -18,8 +18,9 @@ const pharmacyCatalog = PERMISSIONS.map((p) => p.code).filter((c) =>
 
 /** Step P1-0: the permission catalog and the two starting sets of the Pharmacy module (no database). */
 describe('Pharmacy permission catalog and starting sets', () => {
-  it('has the 15 codes of the approved plan, each with a description, all under the pharmacy prefix', () => {
-    expect(pharmacyCatalog).toHaveLength(15);
+  it('has the 15 codes of the approved plan plus the doctor stock check, each with a description, all under the pharmacy prefix', () => {
+    expect(pharmacyCatalog).toHaveLength(16);
+    expect(pharmacyCatalog).toContain('pharmacy.stock.check');
     for (const code of pharmacyCatalog) {
       expect(code).toMatch(/^pharmacy\.[a-z]+\.[a-z]+$/);
     }
