@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-04 — Pharmacy P1-3, stock tables, rules and engine (branch `feature/pharmacy-p1-3-stock-engine`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** migrations `20261203130000_pharmacy_stock_tables` and `20261203140000_pharmacy_stock_rules` (goods receipts, receipt lines, stock batches, stock movements, reconcile view, SQL helpers and triggers); the stock engine (`pharmacy-stock/engine/`); the pack-structure lock after stock (API 409, Excel exception row, database trigger).
+- **Changed:** `PharmacyMedicinesService.hasStockBatches` is a real lookup; the branch on/off switch takes the same advisory lock as receiving.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** four forced-RLS tables, append-only triggers, quantity cache guard, deferred receipt proof, column-level UPDATE on the cache column for row locking only.
+- **New .env keys (names only):** none.
+- **Tests:** API 1361 to 1480 (110 to 113 suites); web 2130 unchanged; lint, format and build clean.
+- **Decisions:** `docs/decisions/decisions-p1-3.md`.
+- **Follow-ups and open items:** routes and screens (P1-4a, P1-4b); GRN numbers; opening-stock import; selling and billing.
+
 ## 2026-12-04 — Pharmacy P1-1b, medicine pack structure (branch `feature/pharmacy-p1-1b-pack-structure`)
 
 - **Commit hash(es):** unverified (not committed yet)

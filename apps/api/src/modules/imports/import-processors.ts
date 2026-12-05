@@ -139,6 +139,8 @@ export type ImportContext = {
       packsPerBox: number | null;
       packUnit: string | null;
       canBeSoldLoose: boolean;
+      /** the medicine has a stock batch: its pack structure can no longer change */
+      hasStock: boolean;
     }
   >;
   suppliers: Map<
@@ -568,6 +570,23 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     ...(looseValue !== undefined ? { canBeSoldLoose: looseValue } : {}),
   };
   const existing = ctx.medicines.get(code.value);
+  // a medicine that has stock keeps its pack structure (a different pack is a new medicine)
+  if (
+    existing?.hasStock &&
+    ((data.unit !== undefined && data.unit !== existing.unit) ||
+      (data.unitsPerPack !== undefined && data.unitsPerPack !== existing.unitsPerPack) ||
+      (data.packsPerBox !== undefined && data.packsPerBox !== existing.packsPerBox))
+  ) {
+    return fail(
+      data.unitsPerPack !== undefined && data.unitsPerPack !== existing.unitsPerPack
+        ? 'unitsPerPack'
+        : data.packsPerBox !== undefined && data.packsPerBox !== existing.packsPerBox
+          ? 'packsPerBox'
+          : 'unit',
+      'PACK_STRUCTURE_LOCKED',
+      code.value,
+    );
+  }
   const action: RowAction = !existing
     ? 'CREATE'
     : existing.name !== data.name ||
@@ -791,6 +810,16 @@ export async function loadContext(
     ];
     if (type === 'MEDICINES') {
       const found = await tx.medicine.findMany({ where: { tenantId, code: { in: codes } } });
+      const stocked = found.length
+        ? new Set(
+            (
+              await tx.pharmacyStockBatch.groupBy({
+                by: ['medicineId'],
+                where: { tenantId, medicineId: { in: found.map((m) => m.id) } },
+              })
+            ).map((g) => g.medicineId),
+          )
+        : new Set<string>();
       for (const m of found) {
         ctx.medicines.set(m.code, {
           id: m.id,
@@ -808,6 +837,7 @@ export async function loadContext(
           packsPerBox: m.packsPerBox,
           packUnit: m.packUnit,
           canBeSoldLoose: m.canBeSoldLoose,
+          hasStock: stocked.has(m.id),
         });
       }
     } else {

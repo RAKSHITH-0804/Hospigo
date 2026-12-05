@@ -50,3 +50,7 @@ Excel: import type `SUPPLIERS` through the shared `/imports` routes (columns Cod
 ## Pack structure (P1-1b)
 
 A medicine has up to three levels: the **unit** (`unit`: tablet, ml ...), the **pack** (`unitsPerPack` units, named by `packUnit`) and an optional **box** (`packsPerBox` packs). Stock is always kept in the smallest unit; entry as box or pack is converted on the server (`units = entered x packsPerBox x unitsPerPack` for a box, `x unitsPerPack` for a pack). `canBeSoldLoose` is only a flag for now (selling comes later); it is true by default for a new medicine whose pack holds more than one unit, and a pack of one unit can never be sold loose. A refused structure change is 409 `PACK_STRUCTURE_LOCKED` (wired when the stock tables exist). Extra refusals: `LOOSE_NEEDS_MANY_UNITS`, `PACK_UNIT_INVALID`, `LOOSE_INVALID`.
+
+## Stock engine (P1-3, no routes yet)
+
+The engine (`apps/api/src/modules/pharmacy-stock/engine/`) is a service the later routes (P1-4a), selling and Stores call inside a tenant transaction. Methods: `receive`, `receiveGoods`, `issue` (first expiry first), `issueFromBatch`, `writeOff`, `restore`, `adjust`, `onHand`, `reconcile`. Every write takes an idempotency key. Refusals are `StockEngineError` with a code and the field at fault; the HTTP layer (P1-4a) maps them. A change to a medicine's `unit`, `unitsPerPack` or `packsPerBox` after it has any stock batch is now `409 PACK_STRUCTURE_LOCKED` on `PUT /pharmacy/medicines/:id`, and an exception row (`PACK_STRUCTURE_LOCKED`) in the Excel upload.

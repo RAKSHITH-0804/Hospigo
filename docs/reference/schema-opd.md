@@ -498,3 +498,16 @@ New table `pharmacy_suppliers`: tenant_id, code, name, contact_person, phone, em
 | medicines.packs_per_box     | integer, nullable, CHECK >= 1    | Optional box level                                                                        |
 | medicines.pack_unit         | text, nullable                   | The name of the pack, a code from the API list                                            |
 | medicines.can_be_sold_loose | boolean, NOT NULL, default false | Existing rows: true when `units_per_pack > 1`. CHECK: not loose when `units_per_pack = 1` |
+
+## Pharmacy P1-3 addition (migrations `20261203130000_pharmacy_stock_tables`, `20261203140000_pharmacy_stock_rules`)
+
+Four tenant tables, all with forced row level security. The application login holds SELECT and INSERT (plus a column-level UPDATE on `pharmacy_stock_batches.quantity_on_hand` that only lets it lock rows; a guard trigger refuses every write of that column); the owner holds everything; HQ, security and patient logins hold nothing.
+
+| Table                          | Holds                                                                                                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pharmacy_goods_receipts`      | One row per supplier receipt: branch, supplier, `supplier_invoice_no`, `invoice_no_key` (lower case), `financial_year`, `received_date`, `total_paise`, `idempotency_key`, `request_hash` |
+| `pharmacy_goods_receipt_lines` | One row per line: medicine, batch, movement, entered unit and quantity, free quantity, structure snapshot, paid/free/total units, entered price, line total, cost and MRP per pack        |
+| `pharmacy_stock_batches`       | One per hospital, branch, medicine and batch number: expiry, structure snapshot, first cost, MRP, `quantity_on_hand` (a cache kept by trigger)                                            |
+| `pharmacy_stock_movements`     | Append-only truth: type, signed `quantity_delta`, `quantity_after`, cost snapshot, reason, optional receipt, optional open reference (type and id), user, `idempotency_key`               |
+
+Movement types: PURCHASE, TRANSFER_IN, RETURN (plus), SALE, TRANSFER_OUT, WRITE_OFF, EXPIRED, SUPPLIER_RETURN (minus), ADJUSTMENT (either, reason required). Functions: `pharmacy_scale_paise`, `pharmacy_entry_factor`, `pharmacy_financial_year`, `pharmacy_is_expired`, `pharmacy_zone`, `pharmacy_assert_tenant`. View: `pharmacy_stock_reconcile` (security invoker). Rules in `docs/decisions/decisions-p1-3.md`.

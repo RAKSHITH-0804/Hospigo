@@ -158,4 +158,50 @@ describe('Pharmacy medicine pack structure (HTTP, hospigo_test)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ unit: 'CAPSULE', unitsPerPack: 20, packsPerBox: 6 });
   });
+  it('once the medicine has a stock batch the structure is locked (409), while name, loose flag and the same values are still accepted', async () => {
+    const med = (
+      await create({ unit: 'TABLET', unitsPerPack: 10, packsPerBox: 4, canBeSoldLoose: true })
+    ).body as { id: string };
+    await owner.pharmacyStockBatch.create({
+      data: {
+        tenantId: A.tenant,
+        branchId: A.main,
+        medicineId: med.id,
+        batchNumber: `LOCK${Date.now().toString(36)}`.toUpperCase(),
+        expiryDate: new Date('2031-01-31T00:00:00Z'),
+        unitsPerPack: 10,
+        packsPerBox: 4,
+        costPerPackPaise: 100,
+        mrpPerPackPaise: 200,
+      },
+    });
+    for (const change of [
+      { unitsPerPack: 20 },
+      { packsPerBox: 5 },
+      { packsPerBox: null },
+      { unit: 'CAPSULE' },
+    ]) {
+      const res = await put(med.id, change);
+      expect({ change, status: res.status, reason: res.body.reason }).toEqual({
+        change,
+        status: 409,
+        reason: 'PACK_STRUCTURE_LOCKED',
+      });
+    }
+    // nothing changed
+    const same = await put(med.id, { unit: 'TABLET', unitsPerPack: 10, packsPerBox: 4 });
+    expect(same.status).toBe(200);
+    const renamed = await put(med.id, {
+      name: 'Renamed after stock',
+      canBeSoldLoose: false,
+      packUnit: 'STRIP',
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({
+      name: 'Renamed after stock',
+      canBeSoldLoose: false,
+      unitsPerPack: 10,
+      packsPerBox: 4,
+    });
+  });
 });

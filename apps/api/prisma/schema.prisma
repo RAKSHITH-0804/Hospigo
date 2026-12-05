@@ -322,6 +322,10 @@ model Hospital {
   medicines                 Medicine[]
   pharmacyBranchMedicines   PharmacyBranchMedicine[]
   pharmacySuppliers         PharmacySupplier[]
+  pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
+  pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
+  pharmacyStockBatches      PharmacyStockBatch[]
+  pharmacyStockMovements    PharmacyStockMovement[]
   vitalsFields              VitalsField[]
   paymentModes              PaymentMode[]
   opdSettings               OpdSettings[]
@@ -397,6 +401,8 @@ model Branch {
   tokenCounters           TokenCounter[]
   opdVisits               OpdVisit[]
   pharmacyBranchMedicines PharmacyBranchMedicine[]
+  pharmacyGoodsReceipts   PharmacyGoodsReceipt[]
+  pharmacyStockBatches    PharmacyStockBatch[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1318,9 +1324,11 @@ model Medicine {
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital          Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hospital          Hospital                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prescriptionItems PrescriptionItem[]
   branchSettings    PharmacyBranchMedicine[]
+  stockBatches      PharmacyStockBatch[]
+  receiptLines      PharmacyGoodsReceiptLine[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1345,12 +1353,166 @@ model PharmacySupplier {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hospital Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receipts PharmacyGoodsReceipt[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("pharmacy_suppliers")
+}
+
+/// Pharmacy P1-3: the nine kinds of stock movement. The sign of the quantity follows the type (a database CHECK).
+enum PharmacyStockMovementType {
+  PURCHASE
+  SALE
+  RETURN
+  ADJUSTMENT
+  EXPIRED
+  WRITE_OFF
+  SUPPLIER_RETURN
+  TRANSFER_OUT
+  TRANSFER_IN
+
+  @@map("pharmacy_stock_movement_type")
+}
+
+/// How a receipt line was entered: per box, per pack or per single unit.
+enum PharmacyEntryUnit {
+  BOX
+  PACK
+  UNIT
+
+  @@map("pharmacy_entry_unit")
+}
+
+/// Pharmacy P1-3: goods in from a supplier. Append-only (nothing is edited or deleted; a correction is a new entry).
+model PharmacyGoodsReceipt {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  branchId          String   @map("branch_id")
+  supplierId        String   @map("supplier_id")
+  supplierInvoiceNo String   @map("supplier_invoice_no")
+  /// lower case of the invoice number: the same one twice in a financial year is refused
+  invoiceNoKey      String   @map("invoice_no_key")
+  /// April to March, as the year it starts in
+  financialYear     Int      @map("financial_year")
+  receivedDate      DateTime @map("received_date") @db.Date
+  note              String?
+  totalPaise        Int      @map("total_paise")
+  createdBy         String   @map("created_by")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  idempotencyKey    String   @map("idempotency_key")
+  requestHash       String   @map("request_hash")
+
+  hospital  Hospital                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  supplier  PharmacySupplier           @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  lines     PharmacyGoodsReceiptLine[]
+  movements PharmacyStockMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, supplierId, invoiceNoKey, financialYear])
+  @@map("pharmacy_goods_receipts")
+}
+
+/// Pharmacy P1-3: one batch of one medicine in one branch. quantity_on_hand is only a CACHE of the movements.
+model PharmacyStockBatch {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  branchId         String   @map("branch_id")
+  medicineId       String   @map("medicine_id")
+  /// trimmed and upper case
+  batchNumber      String   @map("batch_number")
+  /// the LAST day the pack may be issued (a pack marked 12/2027 is stored as 2027-12-31)
+  expiryDate       DateTime @map("expiry_date") @db.Date
+  unitsPerPack     Int      @map("units_per_pack")
+  packsPerBox      Int?     @map("packs_per_box")
+  /// of the first receipt; every movement keeps its own cost
+  costPerPackPaise Int      @map("cost_per_pack_paise")
+  mrpPerPackPaise  Int      @map("mrp_per_pack_paise")
+  quantityOnHand   Int      @default(0) @map("quantity_on_hand")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital  Hospital                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  medicine  Medicine                   @relation(fields: [tenantId, medicineId], references: [tenantId, id], onDelete: Restrict)
+  movements PharmacyStockMovement[]
+  lines     PharmacyGoodsReceiptLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, medicineId, batchNumber])
+  @@unique([tenantId, id, branchId, medicineId])
+  @@map("pharmacy_stock_batches")
+}
+
+/// Pharmacy P1-3: the permanent, append-only record of every change of stock.
+model PharmacyStockMovement {
+  id               String                    @id @default(cuid())
+  tenantId         String                    @map("tenant_id")
+  branchId         String                    @map("branch_id")
+  medicineId       String                    @map("medicine_id")
+  batchId          String                    @map("batch_id")
+  movementType     PharmacyStockMovementType @map("movement_type")
+  /// smallest unit; positive in, negative out
+  quantityDelta    Int                       @map("quantity_delta")
+  /// the batch quantity after this movement (set by the trigger)
+  quantityAfter    Int                       @default(0) @map("quantity_after")
+  costPerPackPaise Int                       @map("cost_per_pack_paise")
+  unitsPerPack     Int                       @map("units_per_pack")
+  reason           String?
+  receiptId        String?                   @map("receipt_id")
+  /// open reference (a sale line, a transfer, a Stores issue): the engine knows nothing about what it points at
+  referenceType    String?                   @map("reference_type")
+  referenceId      String?                   @map("reference_id")
+  createdBy        String                    @map("created_by")
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  idempotencyKey   String                    @map("idempotency_key")
+
+  hospital Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batch    PharmacyStockBatch    @relation(fields: [tenantId, batchId, branchId, medicineId], references: [tenantId, id, branchId, medicineId], onDelete: Restrict)
+  receipt  PharmacyGoodsReceipt? @relation(fields: [tenantId, receiptId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@map("pharmacy_stock_movements")
+}
+
+/// Pharmacy P1-3: one line of a goods receipt (append-only).
+model PharmacyGoodsReceiptLine {
+  id                String            @id @default(cuid())
+  tenantId          String            @map("tenant_id")
+  receiptId         String            @map("receipt_id")
+  lineNo            Int               @map("line_no")
+  medicineId        String            @map("medicine_id")
+  batchId           String            @map("batch_id")
+  movementId        String            @map("movement_id")
+  batchNumber       String            @map("batch_number")
+  expiryDate        DateTime          @map("expiry_date") @db.Date
+  enteredUnit       PharmacyEntryUnit @map("entered_unit")
+  enteredQuantity   Int               @map("entered_quantity")
+  freeQuantity      Int               @default(0) @map("free_quantity")
+  unitsPerPack      Int               @map("units_per_pack")
+  packsPerBox       Int?              @map("packs_per_box")
+  paidUnits         Int               @map("paid_units")
+  freeUnits         Int               @map("free_units")
+  quantityUnits     Int               @map("quantity_units")
+  /// per box, per pack or per unit, as on the invoice
+  enteredPricePaise Int               @map("entered_price_paise")
+  lineTotalPaise    Int               @map("line_total_paise")
+  costPerPackPaise  Int               @map("cost_per_pack_paise")
+  mrpPerPackPaise   Int               @map("mrp_per_pack_paise")
+
+  hospital Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receipt  PharmacyGoodsReceipt @relation(fields: [tenantId, receiptId], references: [tenantId, id], onDelete: Restrict)
+  batch    PharmacyStockBatch   @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+  medicine Medicine             @relation(fields: [tenantId, medicineId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, receiptId, lineNo])
+  @@unique([tenantId, movementId])
+  @@map("pharmacy_goods_receipt_lines")
 }
 
 /// Pharmacy P1-1: the branch subset of the medicine list. NO row = enabled in every branch; a row with

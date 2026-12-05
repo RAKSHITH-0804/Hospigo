@@ -2833,6 +2833,8 @@ export const coreCopy = {
       PACK_UNIT_INVALID:
         'The pack unit must be one of the allowed names (for example STRIP or BOTTLE). Use the sample file for the list.',
       LOOSE_INVALID: 'Sold loose must be Yes or No.',
+      PACK_STRUCTURE_LOCKED:
+        'This medicine already has stock, so its unit, units per pack and packs per box cannot change. Add the new pack as a new medicine.',
       LOOSE_NEEDS_MANY_UNITS: 'A pack of one unit cannot be sold loose.',
       SCHEDULE_INVALID: 'The schedule must be NONE, H, H1 or NARCOTIC.',
       PHONE_INVALID: 'A phone number may use digits, plus, brackets, dash, dot and spaces only.',
