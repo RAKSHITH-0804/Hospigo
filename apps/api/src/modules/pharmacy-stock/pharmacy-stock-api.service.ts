@@ -1,0 +1,630 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma';
+import { CLOCK, type Clock } from '../../common/clock';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
+import { breakdownUnits, type StockBreakdown } from './engine/stock-display';
+import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-engine.service';
+import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
+import { computeReceiptLine } from './engine/stock-money';
+import { hospitalToday, hospitalZone } from './engine/stock-time';
+import { invalid, notFound, parsed } from './pharmacy-errors';
+import type { PharmacyActor } from './pharmacy-medicines.service';
+import {
+  PHARMACY_COST_PERMISSIONS,
+  PHARMACY_STOCK_API_CONFIG as C,
+  PHARMACY_STOCK_AUDIT as AUDIT,
+  type BatchFilter,
+  type OverviewFilter,
+} from './pharmacy-stock-api.config';
+import { asHttp, stockHttpError } from './pharmacy-stock-api.errors';
+import { parseAdjust, parsePreview, parseReceipt, parseSettings } from './pharmacy-stock-api.rules';
+import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+import { StockEngineError } from './engine/stock-errors';
+
+export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY';
+
+const iso = (d: Date): string => d.toISOString().slice(0, 10);
+const clampPage = (n: number | undefined): number =>
+  Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : 1), 1);
+const clampSize = (n: number | undefined): number =>
+  Math.min(
+    Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : C.listDefaultPageSize), 1),
+    C.listMaxPageSize,
+  );
+/** A search text made safe for ILIKE: the percent, underscore and backslash lose their meaning. */
+const likeOf = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+function statusOf(qty: number, expiry: string, today: string, soon: number): StockStatus {
+  if (qty === 0) return 'EMPTY';
+  if (isExpired(expiry, today)) return 'EXPIRED';
+  return isNearExpiry(expiry, today, soon) ? 'EXPIRING_SOON' : 'OK';
+}
+
+/**
+ * The stock routes of the Pharmacy (P1-4a): what is on the shelf, the batches, receiving goods, correcting a batch
+ * and the one setting. Hospital, branch and user come from the verified token only. Every stock change goes through
+ * the stock engine. Cost prices are left out of the answer unless the caller may receive or adjust stock.
+ */
+@Injectable()
+export class PharmacyStockApiService {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly access: AccessService,
+    private readonly engine: StockEngine,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  // ------------------------------------------------------------------------------------------ helpers
+
+  /** Cost prices are for people who may receive or adjust stock (checked on THIS branch, module on). */
+  private async canSeeCost(actor: PharmacyActor): Promise<boolean> {
+    for (const code of PHARMACY_COST_PERMISSIONS) {
+      if (await this.access.can(code, actor.branchId, PHARMACY_MODULE_CODE)) return true;
+    }
+    return false;
+  }
+
+  private async soonDaysOf(tx: TenantTx, tenantId: string): Promise<number> {
+    const row = await tx.pharmacySettings.findUnique({
+      where: { tenantId },
+      select: { expiringSoonDays: true },
+    });
+    return row?.expiringSoonDays ?? C.expiringSoonDefaultDays;
+  }
+
+  /** The engine context: hospital day in the hospital zone, and the expiring-soon setting. */
+  private async ctxOf(tx: TenantTx, actor: PharmacyActor): Promise<StockCtx> {
+    const zone = await hospitalZone(tx, actor.tenantId);
+    return {
+      tenantId: actor.tenantId,
+      branchId: actor.branchId,
+      userId: actor.userId,
+      today: hospitalToday(this.clock.now(), zone),
+      expiringSoonDays: await this.soonDaysOf(tx, actor.tenantId),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------ settings
+
+  async getSettings(actor: PharmacyActor) {
+    return this.tenantDb.withTenant(async (tx) => ({
+      expiringSoonDays: await this.soonDaysOf(tx, actor.tenantId),
+      defaultDays: C.expiringSoonDefaultDays,
+      minDays: C.expiringSoonMinDays,
+      maxDays: C.expiringSoonMaxDays,
+    }));
+  }
+
+  async putSettings(actor: PharmacyActor, body: unknown) {
+    const input = parsed(() => parseSettings(body));
+    await this.tenantDb.withTenant(async (tx) => {
+      const before = await this.soonDaysOf(tx, actor.tenantId);
+      if (before === input.expiringSoonDays) return;
+      await tx.pharmacySettings.upsert({
+        where: { tenantId: actor.tenantId },
+        create: { tenantId: actor.tenantId, expiringSoonDays: input.expiringSoonDays },
+        update: { expiringSoonDays: input.expiringSoonDays },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId: actor.tenantId,
+          actorUserId: actor.userId,
+          action: AUDIT.settings.action,
+          entityType: AUDIT.settings.entityType,
+          entityId: actor.tenantId,
+          reason: 'Pharmacy settings changed',
+          metadata: { changed: ['expiringSoonDays'] },
+        },
+      });
+    });
+    return this.getSettings(actor);
+  }
+
+  // ------------------------------------------------------------------------------------------ overview
+
+  /** One row per medicine for this branch: sellable, expired and expiring-soon units, earliest expiry. */
+  async overview(
+    actor: PharmacyActor,
+    query: { q?: string; filter?: string; page?: number; pageSize?: number },
+  ) {
+    const filter = (query.filter ?? 'all') as OverviewFilter;
+    if (!C.overviewFilters.includes(filter)) return invalid('filter', 'FILTER_INVALID');
+    const q = (query.q ?? '').trim().slice(0, C.searchMaxLength);
+    const pageSize = clampSize(query.pageSize);
+    const page = clampPage(query.page);
+    return this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const soonEnd = new Date(
+        Date.parse(`${ctx.today}T00:00:00Z`) + ctx.expiringSoonDays! * 86_400_000,
+      );
+      const soonDate = iso(soonEnd);
+      const search = q
+        ? Prisma.sql`AND (m.name ILIKE ${likeOf(q)} OR m.code ILIKE ${likeOf(q)})`
+        : Prisma.empty;
+      const having = {
+        all: Prisma.empty,
+        low: Prisma.sql`AND reorder_level > 0 AND sellable_units <= reorder_level`,
+        out: Prisma.sql`AND sellable_units = 0`,
+        expiring: Prisma.sql`AND expiring_units > 0`,
+        expired: Prisma.sql`AND expired_units > 0`,
+      }[filter];
+      const rows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          code: string;
+          name: string;
+          unit: string | null;
+          unitsPerPack: number;
+          packsPerBox: number | null;
+          packUnit: string | null;
+          reorderLevel: number;
+          active: boolean;
+          sellableUnits: number;
+          expiredUnits: number;
+          expiringUnits: number;
+          earliestExpiry: string | null;
+          total: number;
+        }>
+      >`WITH agg AS (
+          SELECT m.id, m.code, m.name, m.unit, m.units_per_pack AS "unitsPerPack",
+                 m.packs_per_box AS "packsPerBox", m.pack_unit AS "packUnit",
+                 m.reorder_level AS reorder_level, m.active,
+                 (m.active AND NOT EXISTS (
+                    SELECT 1 FROM pharmacy_branch_medicines pb
+                     WHERE pb.tenant_id = m.tenant_id AND pb.branch_id = ${actor.branchId}
+                       AND pb.medicine_id = m.id AND NOT pb.enabled)) AS shown,
+                 coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${ctx.today}::date), 0)::int AS sellable_units,
+                 coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date < ${ctx.today}::date), 0)::int AS expired_units,
+                 coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${ctx.today}::date
+                                                           AND b.expiry_date <= ${soonDate}::date), 0)::int AS expiring_units,
+                 (min(b.expiry_date) FILTER (WHERE b.quantity_on_hand > 0))::text AS earliest_expiry
+            FROM medicines m
+            LEFT JOIN pharmacy_stock_batches b
+              ON b.tenant_id = m.tenant_id AND b.medicine_id = m.id AND b.branch_id = ${actor.branchId}
+           WHERE m.tenant_id = ${actor.tenantId} ${search}
+           GROUP BY m.id)
+        SELECT id, code, name, unit, "unitsPerPack", "packsPerBox", "packUnit",
+               reorder_level AS "reorderLevel", active,
+               sellable_units AS "sellableUnits", expired_units AS "expiredUnits",
+               expiring_units AS "expiringUnits", earliest_expiry AS "earliestExpiry",
+               (count(*) OVER ())::int AS total
+          FROM agg
+         WHERE (shown OR sellable_units + expired_units > 0) ${having}
+         ORDER BY name, id
+         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+      return {
+        today: ctx.today,
+        expiringSoonDays: ctx.expiringSoonDays,
+        page,
+        pageSize,
+        total: rows[0]?.total ?? 0,
+        items: rows.map((r) => ({
+          medicineId: r.id,
+          code: r.code,
+          name: r.name,
+          unit: r.unit,
+          unitsPerPack: r.unitsPerPack,
+          packsPerBox: r.packsPerBox,
+          packUnit: r.packUnit,
+          active: r.active,
+          reorderLevel: r.reorderLevel,
+          sellableUnits: r.sellableUnits,
+          sellable: breakdownUnits(r.sellableUnits, r.unitsPerPack, r.packsPerBox),
+          expiredUnits: r.expiredUnits,
+          expiringUnits: r.expiringUnits,
+          earliestExpiry: r.earliestExpiry,
+          belowReorder: r.reorderLevel > 0 && r.sellableUnits <= r.reorderLevel,
+          outOfStock: r.sellableUnits === 0,
+        })),
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------ batches
+
+  private batchView(
+    b: {
+      id: string;
+      medicineId: string;
+      batchNumber: string;
+      expiryDate: Date;
+      unitsPerPack: number;
+      packsPerBox: number | null;
+      costPerPackPaise: number;
+      mrpPerPackPaise: number;
+      quantityOnHand: number;
+      createdAt: Date;
+      medicine: { code: string; name: string; unit: string | null; packUnit: string | null };
+    },
+    ctx: StockCtx,
+    cost: boolean,
+  ) {
+    const expiry = iso(b.expiryDate);
+    const status = statusOf(b.quantityOnHand, expiry, ctx.today, ctx.expiringSoonDays!);
+    const breakdown: StockBreakdown = breakdownUnits(
+      b.quantityOnHand,
+      b.unitsPerPack,
+      b.packsPerBox,
+    );
+    return {
+      id: b.id,
+      medicineId: b.medicineId,
+      medicineCode: b.medicine.code,
+      medicineName: b.medicine.name,
+      unit: b.medicine.unit,
+      packUnit: b.medicine.packUnit,
+      unitsPerPack: b.unitsPerPack,
+      packsPerBox: b.packsPerBox,
+      batchNumber: b.batchNumber,
+      expiryDate: expiry,
+      daysToExpiry: daysToExpiry(expiry, ctx.today),
+      quantityUnits: b.quantityOnHand,
+      breakdown,
+      mrpPerPackPaise: b.mrpPerPackPaise,
+      ...(cost ? { costPerPackPaise: b.costPerPackPaise } : {}),
+      status,
+      expired: status === 'EXPIRED',
+      nearExpiry: status === 'EXPIRING_SOON',
+      createdAt: b.createdAt,
+    };
+  }
+
+  async batches(
+    actor: PharmacyActor,
+    query: {
+      q?: string;
+      medicineId?: string;
+      filter?: string;
+      page?: number;
+      pageSize?: number;
+    },
+  ) {
+    const filter = (query.filter ?? 'available') as BatchFilter;
+    if (!C.batchFilters.includes(filter)) return invalid('filter', 'FILTER_INVALID');
+    if (query.medicineId !== undefined && !C.idPattern.test(query.medicineId)) {
+      return invalid('medicineId', 'ID_INVALID');
+    }
+    const q = (query.q ?? '').trim().slice(0, C.searchMaxLength);
+    const pageSize = clampSize(query.pageSize);
+    const page = clampPage(query.page);
+    const cost = await this.canSeeCost(actor);
+    return this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const soonDate = iso(
+        new Date(Date.parse(`${ctx.today}T00:00:00Z`) + ctx.expiringSoonDays! * 86_400_000),
+      );
+      const today = new Date(`${ctx.today}T00:00:00Z`);
+      const byFilter: Record<BatchFilter, Prisma.PharmacyStockBatchWhereInput> = {
+        all: {},
+        available: { quantityOnHand: { gt: 0 } },
+        empty: { quantityOnHand: 0 },
+        expired: { quantityOnHand: { gt: 0 }, expiryDate: { lt: today } },
+        expiring: {
+          quantityOnHand: { gt: 0 },
+          expiryDate: { gte: today, lte: new Date(`${soonDate}T00:00:00Z`) },
+        },
+      };
+      const where: Prisma.PharmacyStockBatchWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        ...(query.medicineId ? { medicineId: query.medicineId } : {}),
+        ...byFilter[filter],
+        ...(q
+          ? {
+              OR: [
+                { batchNumber: { contains: q.toUpperCase() } },
+                { medicine: { name: { contains: q, mode: 'insensitive' } } },
+                { medicine: { code: { contains: q, mode: 'insensitive' } } },
+              ],
+            }
+          : {}),
+      };
+      const [total, rows] = await Promise.all([
+        tx.pharmacyStockBatch.count({ where }),
+        tx.pharmacyStockBatch.findMany({
+          where,
+          orderBy: [{ expiryDate: 'asc' }, { medicine: { name: 'asc' } }, { id: 'asc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          include: { medicine: { select: { code: true, name: true, unit: true, packUnit: true } } },
+        }),
+      ]);
+      return {
+        today: ctx.today,
+        expiringSoonDays: ctx.expiringSoonDays,
+        canSeeCost: cost,
+        page,
+        pageSize,
+        total,
+        items: rows.map((b) => this.batchView(b, ctx, cost)),
+      };
+    });
+  }
+
+  async batch(actor: PharmacyActor, id: string) {
+    const cost = await this.canSeeCost(actor);
+    return this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const b = await tx.pharmacyStockBatch.findFirst({
+        where: { id, tenantId: actor.tenantId, branchId: actor.branchId },
+        include: { medicine: { select: { code: true, name: true, unit: true, packUnit: true } } },
+      });
+      if (!b) return notFound();
+      const moves = await tx.pharmacyStockMovement.findMany({
+        where: { tenantId: actor.tenantId, batchId: b.id },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: C.historyLimit,
+      });
+      const users = await tx.user.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          id: { in: [...new Set(moves.map((m) => m.createdBy))] },
+        },
+        select: { id: true, displayName: true },
+      });
+      const names = new Map(users.map((u) => [u.id, u.displayName]));
+      return {
+        ...this.batchView(b, ctx, cost),
+        canSeeCost: cost,
+        movements: moves.map((m) => ({
+          id: m.id,
+          type: m.movementType,
+          quantityDelta: m.quantityDelta,
+          quantityAfter: m.quantityAfter,
+          reason: m.reason,
+          referenceType: m.referenceType,
+          referenceId: m.referenceId,
+          receiptId: m.receiptId,
+          ...(cost ? { costPerPackPaise: m.costPerPackPaise } : {}),
+          createdAt: m.createdAt,
+          createdBy: names.get(m.createdBy) ?? null,
+        })),
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------ adjust
+
+  /** A correction of one batch (plus or minus), with a written reason. Shown in the batch history. */
+  async adjust(actor: PharmacyActor, id: string, body: unknown, headerKey: string | null) {
+    const input = parsed(() => parseAdjust(body));
+    const key = headerKey ?? input.idempotencyKey;
+    if (!key) return invalid('idempotencyKey', 'KEY_REQUIRED');
+    await this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const result = await asHttp(() =>
+        this.engine.adjust(tx, ctx, {
+          batchId: id,
+          delta: input.delta,
+          reason: input.reason,
+          idempotencyKey: key,
+        }),
+      );
+      if (!result.replay) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: actor.tenantId,
+            actorUserId: actor.userId,
+            action: AUDIT.adjust.action,
+            entityType: AUDIT.adjust.entityType,
+            entityId: id,
+            reason: 'Pharmacy stock corrected',
+            metadata: { kind: 'ADJUST', direction: input.delta > 0 ? 'PLUS' : 'MINUS' },
+          },
+        });
+      }
+    });
+    return this.batch(actor, id);
+  }
+
+  // ------------------------------------------------------------------------------------------ receipts
+
+  /** The arithmetic of a receipt as the form shows it, with nothing written. */
+  async preview(actor: PharmacyActor, body: unknown) {
+    const input = parsed(() => parsePreview(body));
+    return this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const ids = [...new Set(input.lines.map((l) => l.medicineId))];
+      const medicines = await tx.medicine.findMany({
+        where: { tenantId: actor.tenantId, id: { in: ids } },
+        select: { id: true, unitsPerPack: true, packsPerBox: true, active: true },
+      });
+      const byId = new Map(medicines.map((m) => [m.id, m]));
+      let totalPaise = 0;
+      const lines = [];
+      for (const [i, line] of input.lines.entries()) {
+        const medicine = byId.get(line.medicineId);
+        if (!medicine) return invalid(`lines.${i}.medicineId`, 'MEDICINE_NOT_FOUND');
+        let math;
+        try {
+          math = computeReceiptLine(medicine, line);
+        } catch (error) {
+          if (error instanceof StockEngineError) {
+            throw stockHttpError(
+              new StockEngineError(
+                error.code,
+                `lines.${i}.${error.field ?? 'line'}`,
+                error.details,
+              ),
+            );
+          }
+          throw error;
+        }
+        const batchNumber = line.batchNumber.trim().toUpperCase();
+        const existing = await tx.pharmacyStockBatch.findFirst({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            medicineId: medicine.id,
+            batchNumber,
+          },
+          select: { expiryDate: true, mrpPerPackPaise: true },
+        });
+        totalPaise += math.lineTotalPaise;
+        lines.push({
+          lineNo: i + 1,
+          medicineId: medicine.id,
+          unitsPerPack: medicine.unitsPerPack,
+          packsPerBox: medicine.packsPerBox,
+          expiryDate: line.expiryDate,
+          paidUnits: math.paidUnits,
+          freeUnits: math.freeUnits,
+          quantityUnits: math.quantityUnits,
+          breakdown: breakdownUnits(
+            math.quantityUnits,
+            medicine.unitsPerPack,
+            medicine.packsPerBox,
+          ),
+          lineTotalPaise: math.lineTotalPaise,
+          costPerPackPaise: math.costPerPackPaise,
+          mrpPerPackPaise: math.mrpPerPackPaise,
+          warnings: {
+            mrpBelowCost: math.mrpBelowCost,
+            medicineInactive: !medicine.active,
+            expired: isExpired(line.expiryDate, ctx.today),
+            batchExists: !!existing,
+            expiryDiffersFromBatch: !!existing && iso(existing.expiryDate) !== line.expiryDate,
+            mrpDiffersFromBatch: !!existing && existing.mrpPerPackPaise !== line.mrpPerPackPaise,
+          },
+        });
+      }
+      return { today: ctx.today, totalPaise, lines };
+    });
+  }
+
+  private receiptView(r: ReceiptResult) {
+    return { replay: r.replay, ...r.receipt, lines: r.lines };
+  }
+
+  async receive(actor: PharmacyActor, body: unknown, headerKey: string | null) {
+    const input = parsed(() => parseReceipt(body));
+    const key = headerKey ?? input.idempotencyKey;
+    if (!key) return invalid('idempotencyKey', 'KEY_REQUIRED');
+    const result = await this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const done = await asHttp(() =>
+        this.engine.receiveGoods(tx, ctx, {
+          supplierId: input.supplierId,
+          supplierInvoiceNo: input.supplierInvoiceNo,
+          receivedDate: input.receivedDate,
+          note: input.note,
+          idempotencyKey: key,
+          lines: input.lines,
+        }),
+      );
+      if (!done.replay) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: actor.tenantId,
+            actorUserId: actor.userId,
+            action: AUDIT.receipt.action,
+            entityType: AUDIT.receipt.entityType,
+            entityId: done.receipt.id,
+            reason: 'Pharmacy goods received',
+            metadata: { kind: 'RECEIPT', lines: done.lines.length },
+          },
+        });
+      }
+      return done;
+    });
+    return this.receiptView(result);
+  }
+
+  async receipts(
+    actor: PharmacyActor,
+    query: { q?: string; supplierId?: string; page?: number; pageSize?: number },
+  ) {
+    if (query.supplierId !== undefined && !C.idPattern.test(query.supplierId)) {
+      return invalid('supplierId', 'ID_INVALID');
+    }
+    const q = (query.q ?? '').trim().slice(0, C.searchMaxLength);
+    const pageSize = clampSize(query.pageSize);
+    const page = clampPage(query.page);
+    return this.tenantDb.withTenant(async (tx) => {
+      const where: Prisma.PharmacyGoodsReceiptWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        ...(query.supplierId ? { supplierId: query.supplierId } : {}),
+        ...(q ? { supplierInvoiceNo: { contains: q, mode: 'insensitive' } } : {}),
+      };
+      const [total, rows] = await Promise.all([
+        tx.pharmacyGoodsReceipt.count({ where }),
+        tx.pharmacyGoodsReceipt.findMany({
+          where,
+          orderBy: [{ receivedDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          include: {
+            supplier: { select: { code: true, name: true } },
+            _count: { select: { lines: true } },
+          },
+        }),
+      ]);
+      return {
+        page,
+        pageSize,
+        total,
+        items: rows.map((r) => ({
+          id: r.id,
+          supplierId: r.supplierId,
+          supplierCode: r.supplier.code,
+          supplierName: r.supplier.name,
+          supplierInvoiceNo: r.supplierInvoiceNo,
+          receivedDate: iso(r.receivedDate),
+          totalPaise: r.totalPaise,
+          lineCount: r._count.lines,
+          createdAt: r.createdAt,
+        })),
+      };
+    });
+  }
+
+  async receipt(actor: PharmacyActor, id: string) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const r = await tx.pharmacyGoodsReceipt.findFirst({
+        where: { id, tenantId: actor.tenantId, branchId: actor.branchId },
+        include: {
+          supplier: { select: { code: true, name: true } },
+          lines: {
+            orderBy: { lineNo: 'asc' },
+            include: { medicine: { select: { code: true, name: true } } },
+          },
+        },
+      });
+      if (!r) return notFound();
+      return {
+        id: r.id,
+        supplierId: r.supplierId,
+        supplierCode: r.supplier.code,
+        supplierName: r.supplier.name,
+        supplierInvoiceNo: r.supplierInvoiceNo,
+        receivedDate: iso(r.receivedDate),
+        note: r.note,
+        totalPaise: r.totalPaise,
+        createdAt: r.createdAt,
+        lines: r.lines.map((l) => ({
+          lineNo: l.lineNo,
+          medicineId: l.medicineId,
+          medicineCode: l.medicine.code,
+          medicineName: l.medicine.name,
+          batchId: l.batchId,
+          batchNumber: l.batchNumber,
+          expiryDate: iso(l.expiryDate),
+          enteredUnit: l.enteredUnit,
+          enteredQuantity: l.enteredQuantity,
+          freeQuantity: l.freeQuantity,
+          unitsPerPack: l.unitsPerPack,
+          packsPerBox: l.packsPerBox,
+          paidUnits: l.paidUnits,
+          freeUnits: l.freeUnits,
+          quantityUnits: l.quantityUnits,
+          enteredPricePaise: l.enteredPricePaise,
+          lineTotalPaise: l.lineTotalPaise,
+          costPerPackPaise: l.costPerPackPaise,
+          mrpPerPackPaise: l.mrpPerPackPaise,
+        })),
+      };
+    });
+  }
+}

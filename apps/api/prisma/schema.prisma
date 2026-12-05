@@ -322,6 +322,7 @@ model Hospital {
   medicines                 Medicine[]
   pharmacyBranchMedicines   PharmacyBranchMedicine[]
   pharmacySuppliers         PharmacySupplier[]
+  pharmacySettings          PharmacySettings?
   pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
   pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
   pharmacyStockBatches      PharmacyStockBatch[]
@@ -2391,4 +2392,19 @@ model TerminologyOverride {
 
   @@unique([tenantId, key])
   @@map("terminology_overrides")
+}
+
+/// Pharmacy P1-4a: the hospital's Pharmacy settings (one row per hospital, made on first save).
+model PharmacySettings {
+  id               String   @id @default(cuid())
+  tenantId         String   @unique @map("tenant_id")
+  /// Days before expiry that a batch counts as "expiring soon" (1 to 730; no row = 90).
+  expiringSoonDays Int      @default(90) @map("expiring_soon_days")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_settings")
 }

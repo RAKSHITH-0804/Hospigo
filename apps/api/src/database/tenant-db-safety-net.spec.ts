@@ -22,6 +22,10 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'Stock engine: batch row locks (FOR UPDATE, first expiry first), on-hand sums and the reconcile view read, all on the caller TenantDb tx, tenant and branch filtered, values as parameters',
   ],
   [
+    'modules/pharmacy-stock/pharmacy-stock-api.service.ts',
+    'Stock overview (one grouped read of medicines and batches, tenant and branch filtered, values as parameters) on the TenantDb tx, so row level security applies',
+  ],
+  [
     'modules/pharmacy-stock/engine/stock-locks.ts',
     'One advisory lock per hospital, branch and medicine on the caller TenantDb tx (transaction scoped, released at commit)',
   ],

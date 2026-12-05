@@ -51,6 +51,25 @@ Excel: import type `SUPPLIERS` through the shared `/imports` routes (columns Cod
 
 A medicine has up to three levels: the **unit** (`unit`: tablet, ml ...), the **pack** (`unitsPerPack` units, named by `packUnit`) and an optional **box** (`packsPerBox` packs). Stock is always kept in the smallest unit; entry as box or pack is converted on the server (`units = entered x packsPerBox x unitsPerPack` for a box, `x unitsPerPack` for a pack). `canBeSoldLoose` is only a flag for now (selling comes later); it is true by default for a new medicine whose pack holds more than one unit, and a pack of one unit can never be sold loose. A refused structure change is 409 `PACK_STRUCTURE_LOCKED` (wired when the stock tables exist). Extra refusals: `LOOSE_NEEDS_MANY_UNITS`, `PACK_UNIT_INVALID`, `LOOSE_INVALID`.
 
-## Stock engine (P1-3, no routes yet)
+## Stock engine (P1-3)
 
 The engine (`apps/api/src/modules/pharmacy-stock/engine/`) is a service the later routes (P1-4a), selling and Stores call inside a tenant transaction. Methods: `receive`, `receiveGoods`, `issue` (first expiry first), `issueFromBatch`, `writeOff`, `restore`, `adjust`, `onHand`, `reconcile`. Every write takes an idempotency key. Refusals are `StockEngineError` with a code and the field at fault; the HTTP layer (P1-4a) maps them. A change to a medicine's `unit`, `unitsPerPack` or `packsPerBox` after it has any stock batch is now `409 PACK_STRUCTURE_LOCKED` on `PUT /pharmacy/medicines/:id`, and an exception row (`PACK_STRUCTURE_LOCKED`) in the Excel upload.
+
+## Stock routes (P1-4a)
+
+All under `/pharmacy/stock`. Writes take an `Idempotency-Key` header (or the body field `idempotencyKey`); no key is a 400 `KEY_REQUIRED`. Bodies are strict (unknown fields are refused). Details and reasons: `docs/decisions/decisions-p1-4a.md`.
+
+| Route                                     | Permission                | What it does                                                                               |
+| ----------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /pharmacy/stock/settings`            | `pharmacy.stock.read`     | `expiringSoonDays` (default 90), `defaultDays`, `minDays`, `maxDays`                       |
+| `PUT /pharmacy/stock/settings`            | `pharmacy.settings.write` | Body `{ "expiringSoonDays": 1 to 730 }`                                                    |
+| `GET /pharmacy/stock/overview`            | `pharmacy.stock.read`     | One row per medicine; `q`, `filter` (all, low, expiring, expired, out), `page`, `pageSize` |
+| `GET /pharmacy/stock/batches`             | `pharmacy.stock.read`     | `q`, `medicineId`, `filter` (available, expiring, expired, empty, all), `page`, `pageSize` |
+| `GET /pharmacy/stock/batches/:id`         | `pharmacy.stock.read`     | One batch with `movements` (newest 100)                                                    |
+| `POST /pharmacy/stock/batches/:id/adjust` | `pharmacy.stock.adjust`   | Body `{ "delta": whole number not 0, "reason": text }`                                     |
+| `POST /pharmacy/stock/receipts/preview`   | `pharmacy.stock.receive`  | Body `{ "lines": [...] }`; the arithmetic, nothing saved                                   |
+| `POST /pharmacy/stock/receipts`           | `pharmacy.stock.receive`  | Body `{ supplierId, supplierInvoiceNo, receivedDate, note?, lines }` (201)                 |
+| `GET /pharmacy/stock/receipts`            | `pharmacy.stock.receive`  | `q` (invoice number), `supplierId`, `page`, `pageSize`                                     |
+| `GET /pharmacy/stock/receipts/:id`        | `pharmacy.stock.receive`  | One receipt with its lines                                                                 |
+
+A receipt line: `medicineId`, `batchNumber`, `expiry` (`MM/YYYY`, `YYYY-MM` or `YYYY-MM-DD`), `enteredUnit` (`BOX`, `PACK`, `UNIT`), `enteredQuantity`, `freeQuantity` (optional), `enteredPricePaise` (per entered unit), `mrpPerPackPaise`. Every quantity is also returned with `breakdown` `{ boxes, packs, units }`. Cost fields (`costPerPackPaise`) are left out unless the caller holds `pharmacy.stock.receive` or `pharmacy.stock.adjust`. Errors: 400 `PHARMACY_INVALID` (`field`, `reason`), 409 `PHARMACY_CONFLICT` (`reason`, optional `field`, `details`), 404 `PHARMACY_NOT_FOUND`.
