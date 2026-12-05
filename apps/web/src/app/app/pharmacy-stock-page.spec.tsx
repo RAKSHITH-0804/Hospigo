@@ -1,0 +1,73 @@
+import { render, screen } from '@testing-library/react';
+import PharmacyPage from './pharmacy/page';
+import { staffCopy } from '@/config/staff-copy';
+
+let permissions: string[] = [];
+const fetchMock = jest.fn();
+
+jest.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT:${to}`);
+  },
+  RedirectType: { push: 'push', replace: 'replace' },
+}));
+jest.mock('@/lib/auth/guards', () => ({
+  requireKind: jest.fn(async () => ({ kind: 'HOSPITAL', permissions, activeBranchId: 'b-main' })),
+}));
+jest.mock('@/lib/patients/server', () => ({
+  fetchStaffOnServer: (...a: unknown[]) => fetchMock(...a),
+  serverErrorCode: () => 'UNAVAILABLE',
+}));
+jest.mock('@/lib/pharmacy/stock-client', () => ({
+  listOverview: jest.fn(),
+  listBatches: jest.fn(),
+  listReceipts: jest.fn(),
+  getBatch: jest.fn(),
+  adjustBatch: jest.fn(),
+  getReceipt: jest.fn(),
+  previewReceipt: jest.fn(),
+  saveReceipt: jest.fn(),
+  saveStockSettings: jest.fn(),
+}));
+
+const copy = staffCopy.pharmacy;
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue({
+    status: 'ok',
+    data: { today: '2026-12-04', expiringSoonDays: 90, page: 1, pageSize: 25, total: 0, items: [] },
+  });
+});
+
+describe('Pharmacy page, Stock tab (P1-4b)', () => {
+  it('a person with stock.read gets the Stock tab and the overview is asked for on the server', async () => {
+    permissions = ['pharmacy.stock.read'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('tab', { name: copy.tabs.stock! })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/pharmacy/stock/overview');
+    expect(screen.queryByRole('button', { name: copy.stock.receive.button })).toBeNull();
+    expect(screen.queryByLabelText(copy.stock.settings.label)).toBeNull();
+  });
+
+  it('receive and settings permissions show their controls, nothing more', async () => {
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive', 'pharmacy.settings.write'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('button', { name: copy.stock.receive.button })).toBeTruthy();
+    expect(screen.getByLabelText(copy.stock.settings.label)).toBeTruthy();
+  });
+
+  it('without stock.read there is no Stock tab and the overview is never asked for', async () => {
+    permissions = ['pharmacy.prescriptions.print'];
+    render(await PharmacyPage());
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a failed first load shows the calm error, not a crash', async () => {
+    permissions = ['pharmacy.stock.read'];
+    fetchMock.mockResolvedValue({ status: 'error' });
+    render(await PharmacyPage());
+    expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
+  });
+});

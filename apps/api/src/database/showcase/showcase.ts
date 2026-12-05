@@ -6,6 +6,7 @@ import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { PrismaClient } from '../../generated/prisma';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { seedApprovals } from './showcase-approvals';
+import { seedShowcaseStock } from './showcase-stock';
 import { chooseDesigns, seedLibrary, seedShowcaseIndigo } from './showcase-library';
 import { ensureSystemRolesForTenant, SYSTEM_ROLE_CODES } from '../system-roles';
 import { defaultStarterOptions, runHospitalStarter } from '../hospital-starter/hospital-starter';
@@ -702,6 +703,7 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
       console.log(`${setup.hospital.name}: ${made.visits} visits, ${made.refunds} refunds.`);
     }
     await seedApprovals(app, tokens, prisma, setups);
+    await seedShowcaseStock(app, tokens, prisma, setups);
   } finally {
     await app.close();
   }

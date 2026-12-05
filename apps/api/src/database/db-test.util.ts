@@ -45,6 +45,30 @@ export function requireTestDatabaseUrl(): string {
   return url;
 }
 
+/**
+ * For specs that boot the WHOLE app (every database URL matters, not only the test one): refuses to go on
+ * unless the application, owner, HQ and patient URLs all point at the test database. Call it after
+ * prepareTestEnv() and before the app is built, so a spec can never reach the development database `hospigo`.
+ */
+export function assertTestDatabaseEnv(env: NodeJS.ProcessEnv = process.env): void {
+  const expected = testDbName();
+  for (const key of [
+    'DATABASE_URL',
+    'DATABASE_URL_OWNER',
+    'DATABASE_URL_HQ',
+    'DATABASE_URL_PATIENT',
+  ]) {
+    const raw = env[key];
+    if (!raw) {
+      throw new Error(`${key} is not set; refusing to start a spec that boots the app`);
+    }
+    const name = new URL(raw).pathname.replace(/^\//, '');
+    if (name !== expected) {
+      throw new Error(`Refusing: ${key} points at "${name}", not the test database ${expected}`);
+    }
+  }
+}
+
 export function createAppPrisma(): PrismaClient {
   const adapter = new PrismaPg(appPoolConfig(requireTestDatabaseUrl()));
   return new PrismaClient({ adapter });

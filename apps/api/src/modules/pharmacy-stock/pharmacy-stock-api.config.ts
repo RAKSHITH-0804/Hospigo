@@ -30,11 +30,8 @@ export const PHARMACY_STOCK_PERMISSIONS = {
   settings: 'pharmacy.settings.write',
 } as const;
 
-/** Who may see cost prices: anyone who may receive or adjust stock (decision 4). Enforced in the API answer. */
-export const PHARMACY_COST_PERMISSIONS = [
-  PHARMACY_STOCK_PERMISSIONS.receive,
-  PHARMACY_STOCK_PERMISSIONS.adjust,
-] as const;
+/** Who may see cost prices: only people who may receive stock (the buying side; changed from "receive or adjust" when the Pharmacist got adjust instead of receive). Enforced in the API answer. */
+export const PHARMACY_COST_PERMISSIONS = [PHARMACY_STOCK_PERMISSIONS.receive] as const;
 
 export const PHARMACY_STOCK_AUDIT = {
   receipt: { action: 'PHARMACY_GOODS_RECEIPT', entityType: 'pharmacy_goods_receipts' },

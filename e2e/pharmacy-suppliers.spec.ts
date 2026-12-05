@@ -42,7 +42,11 @@ test('the Pharmacy page has a Suppliers tab next to Medicines', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
   const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveText([copy.pharmacy.tabs.medicines!, copy.pharmacy.tabs.suppliers!]);
+  await expect(tabs).toHaveText([
+    copy.pharmacy.tabs.medicines!,
+    copy.pharmacy.tabs.suppliers!,
+    copy.pharmacy.tabs.stock!,
+  ]);
 });
 
 test('a PharmacyAdmin adds a supplier, edits it, switches it off and finds it by filter', async () => {

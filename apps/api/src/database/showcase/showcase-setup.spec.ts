@@ -1,12 +1,18 @@
+import 'reflect-metadata';
 import 'dotenv/config';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import { seedReferenceData } from '../../../prisma/seeds/reference';
-import { createOwnerPrisma, requireTestDatabaseUrl } from '../db-test.util';
+import { FakeClock } from '../../common/clock';
+import { assertTestDatabaseEnv, createOwnerPrisma, requireTestDatabaseUrl } from '../db-test.util';
+import { bootApp, prepareTestEnv } from '../hospital-test-kit';
 import { setupShowcaseHospital } from './showcase';
 import { SHOWCASE_HOSPITALS } from './showcase-data';
+import { seedShowcaseStock } from './showcase-stock';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../../.env') });
+prepareTestEnv(); // the app booted by the stock test must talk to hospigo_test, never to hospigo
+assertTestDatabaseEnv(); // and this spec refuses to run at all if any URL is not the test database
 
 /**
  * What npm run dev:reset sets up for each showcase hospital, run here on the TEST database (never the
@@ -20,6 +26,7 @@ describe('showcase hospital setup (hospigo_test)', () => {
   const owner = createOwnerPrisma();
   const original = { ...process.env };
   const tenants: Record<string, string> = {};
+  const setups: Awaited<ReturnType<typeof setupShowcaseHospital>>[] = [];
 
   beforeAll(async () => {
     process.env.SEED_SUPERADMIN_PASSWORD = 'Showcase-super-1!';
@@ -29,6 +36,7 @@ describe('showcase hospital setup (hospigo_test)', () => {
     for (const hospital of SHOWCASE_HOSPITALS) {
       const setup = await setupShowcaseHospital(owner, hospital);
       tenants[hospital.code] = setup.tenantId;
+      setups.push(setup);
     }
   });
 
@@ -149,6 +157,28 @@ describe('showcase hospital setup (hospigo_test)', () => {
         schedule: 'NONE',
       });
       expect(rows.find((m) => m.code === 'AZI500')!.schedule).toBe('H');
+    }
+  });
+  it('the showcase stock is made through the real route: a believable shelf, and a second run adds nothing', async () => {
+    const { app, tokens } = await bootApp(new FakeClock(new Date()));
+    try {
+      await seedShowcaseStock(app, tokens, owner, setups);
+      const tenantId = tenants.NANDAVANA!;
+      const receipts = await owner.pharmacyGoodsReceipt.count({ where: { tenantId } });
+      expect(receipts).toBe(8);
+      const batches = await owner.pharmacyStockBatch.findMany({ where: { tenantId } });
+      const medicines = await owner.medicine.count({ where: { tenantId, active: true } });
+      expect(batches.length).toBe(medicines); // every medicine has one batch
+      expect(batches.every((b) => b.quantityOnHand > 0)).toBe(true);
+      expect(batches.some((b) => b.quantityOnHand < 40)).toBe(true); // some are low
+      // the other hospital has no Pharmacy, so no stock
+      expect(
+        await owner.pharmacyGoodsReceipt.count({ where: { tenantId: tenants.SAGARIKA! } }),
+      ).toBe(0);
+      await seedShowcaseStock(app, tokens, owner, setups);
+      expect(await owner.pharmacyGoodsReceipt.count({ where: { tenantId } })).toBe(8);
+    } finally {
+      await app.close();
     }
   });
 });
