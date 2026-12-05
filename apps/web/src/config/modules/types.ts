@@ -11,4 +11,6 @@ export type ModuleNavConfig = {
    * declares no prefix gains codes, so the first code of a module forces its prefix to be set.
    */
   permissionPrefix?: string;
+  /** Codes with the prefix that do NOT open the module's section (for example a check used from another module). */
+  permissionIgnore?: readonly string[];
 };

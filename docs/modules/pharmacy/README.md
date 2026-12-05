@@ -75,3 +75,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P1b gave us (purchase orders)
 
 - Tables `pharmacy_purchase_orders`, `pharmacy_purchase_order_lines`, `pharmacy_po_receipt_lines`, `pharmacy_po_counters`; routes `/pharmacy/purchase-orders` and the supplier price history; the **Purchase orders** tab. Approval before sending is a setting (off), the number format is a setting. Decisions: `docs/decisions/decisions-p1b-purchase-orders.md`.
+
+## What P6 gave us (doctor stock check)
+
+- Permission `pharmacy.stock.check`, route `/pharmacy/stock/availability`, and a read-only stock line in the OPD prescription box (only when Pharmacy is on). Decisions: `docs/decisions/decisions-p6-doctor-stock-check.md`.

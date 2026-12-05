@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P6, doctor stock check (branch `feature/pharmacy-p6-doctor-stock-check`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** `GET /pharmacy/stock/availability` (the quantity of the asked medicines that can be sold in the caller's own branch today, expired stock not counted, quantity only); a new permission code `pharmacy.stock.check` (a tick box for doctors); a read-only line "In stock here: ..." under a picked medicine in the OPD prescription box, shown only when Pharmacy is on for the branch and the doctor holds the tick; Postman collection `hospigo-pharmacy-stock-check`.
+- **Changed:** the Pharmacy permission catalog now has 16 codes (two tests that counted 15 were updated on purpose); the PharmacyAdmin starting set holds the new code; the doctor tick alone does not open the Pharmacy section (nav and page ignore it).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** none. A new reference row (permission code) needs `npm run prisma:seed` on each database; **`npm run roles:upgrade` is needed** so existing PharmacyAdmin roles get the new tick (SuperAdmin and Admin get all Pharmacy codes automatically). No OPD table is read or written by the new route; the OPD change is web only.
+- **New .env keys (names only):** none.
+- **Tests:** API 1694 to 1703 (127 suites; new: availability endpoint spec 9; two catalog tests now say 16); web 2249 to 2260 (207 suites; new: hint 4, editor 3, route 2, nav 1, consult page 1); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p6-doctor-stock-check.md`.
+- **Follow-ups and open items:** giving the Doctor role the new tick by default (a role template change); a stock hint in the amend panel; showing the nearest branch that has the stock.
+
 ## 2026-12-06 — Pharmacy P1b, purchase orders (branch `feature/pharmacy-p1b-purchase-orders`)
 
 - **Commit hash(es):** unverified (see the branch)

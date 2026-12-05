@@ -35,6 +35,15 @@ describe('Pharmacy in the sidebar', () => {
     expect(items.map((i) => i.href)).not.toContain('/app/pharmacy');
   });
 
+  it('the doctor stock check tick alone does not open the Pharmacy section or its entry', () => {
+    expect(hasPharmacyPermission(['pharmacy.stock.check'])).toBe(false);
+    expect(hasPharmacyPermission(['opd.notes.write', 'pharmacy.stock.check'])).toBe(false);
+    expect(hrefs(['opd.notes.write', 'pharmacy.stock.check'])).not.toContain('/app/pharmacy');
+    // with another Pharmacy permission the entry shows as before
+    expect(hasPharmacyPermission(['pharmacy.stock.check', 'pharmacy.stock.read'])).toBe(true);
+    expect(hrefs(['pharmacy.stock.check', 'pharmacy.stock.read'])).toContain('/app/pharmacy');
+  });
+
   it('hasPharmacyPermission needs the exact prefix', () => {
     expect(hasPharmacyPermission(['pharmacy.reports.read'])).toBe(true);
     expect(hasPharmacyPermission(['opd.visits.read'])).toBe(false);

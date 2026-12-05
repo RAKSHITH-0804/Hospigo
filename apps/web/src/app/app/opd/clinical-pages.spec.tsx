@@ -297,3 +297,25 @@ describe('consultation page', () => {
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
   });
 });
+
+describe('consult page, the stock check in the prescription box', () => {
+  const withModules = (permissions: string[], modules: string[]) => ({
+    ...session(permissions),
+    enabledModules: modules.map((code) => ({ code, name: code })),
+  });
+  const check = async (permissions: string[], modules: string[]) => {
+    sessionMock.mockResolvedValue(withModules(permissions, modules));
+    fetchMock.mockResolvedValue(ok(makeConsult()));
+    const view = render(await ConsultPage(params('visit-1')));
+    const value = propsOf('consult').canCheckStock;
+    view.unmount();
+    return value;
+  };
+  it('is on only when Pharmacy is on for the branch AND the doctor holds the tick', async () => {
+    const doctor = ['opd.notes.read', 'opd.notes.write'];
+    expect(await check([...doctor, 'pharmacy.stock.check'], ['OPD', 'PHARMACY'])).toBe(true);
+    expect(await check([...doctor, 'pharmacy.stock.check'], ['OPD'])).toBe(false);
+    expect(await check(doctor, ['OPD', 'PHARMACY'])).toBe(false);
+    expect(await check([...doctor, 'pharmacy.stock.read'], ['OPD', 'PHARMACY'])).toBe(false);
+  });
+});

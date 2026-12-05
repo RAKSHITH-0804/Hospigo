@@ -50,7 +50,9 @@ export function shellNavFromEnabledModules(
     if (
       cfg.permissionPrefix &&
       permissions &&
-      !permissions.some((p) => p.startsWith(cfg.permissionPrefix as string))
+      !permissions.some(
+        (p) => p.startsWith(cfg.permissionPrefix as string) && !cfg.permissionIgnore?.includes(p),
+      )
     ) {
       continue;
     }
