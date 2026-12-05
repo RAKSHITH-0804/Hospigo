@@ -29,6 +29,19 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P1c(b), opening stock import (branch `feature/pharmacy-p1c-opening-import`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** the Opening stock tab (Excel template, upload with a preview and row errors in words, errors-only download, approve, undo as a whole, past imports); routes under `/pharmacy/stock/opening-imports`; migration `20261204090000_pharmacy_opening_import`; Postman collection `hospigo-pharmacy-opening-import`.
+- **Changed:** the stock engine accepts an optional `reference` on `receiveGoods` and `adjust` (existing callers unchanged); `postFileOnce` in the web imports client is generic; two helpers of `xlsx-file.ts` are exported.
+- **CI (separate PR, branch `ci/faster-ci`, not stacked):** CI now runs once per pull request (no run for a plain push to a feature branch), caches Prisma engines and the Next build cache, and skips the heavy steps for docs-only pull requests while the job `ci` still finishes green. Before merging it, remove `ci (push)` from the required checks (steps in `docs/plans/pr-ci-faster.md`).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** two tables, `pharmacy_opening_imports` and `pharmacy_opening_import_rows`, forced RLS, no delete for the application login, a trigger that allows only PREVIEW to POSTED to UNDONE, a partial unique index (one posted import per branch and financial year). No new permission code; `roles:upgrade` is not needed.
+- **New .env keys (names only):** none.
+- **Tests:** API 1519 to 1570 tests (118 suites; new: endpoint 12, rules 31, DB 8); web 2167 to 2182 (193 suites; new: panel 8, routes 6, page 1); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p1c-opening-import.md`.
+- **Follow-ups and open items:** Playwright test for the tab; paging of the past-imports list; "replace existing batch" mode.
+
 ## 2026-12-05 — Pharmacy role change (branch `feature/pharmacy-p1-4b-stock-screens`)
 
 - **Commit hash(es):** unverified (see the branch)

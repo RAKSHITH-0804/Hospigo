@@ -55,3 +55,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 - The medicine master is one list per hospital; each branch can switch medicines off for itself (opt-out rows). Lab tests have no such subset today, so the pattern is new in P1-1.
 - HSN code is an optional text field in P1; GST rates come with the billing PR.
 - Pharmacy code never imports Radiology code (lint enforces it for `pharmacy-*` folders).
+
+## What P1c(b) gave us (opening stock import)
+
+- Tables `pharmacy_opening_imports` and `pharmacy_opening_import_rows` (migration `20261204090000_pharmacy_opening_import`); routes `/pharmacy/stock/opening-imports`; the **Opening stock** tab. One posted import per branch and financial year; undo as a whole while the stock has not moved. Decisions: `docs/decisions/decisions-p1c-opening-import.md`.

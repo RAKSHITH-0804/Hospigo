@@ -137,7 +137,8 @@ export type ParsedSheet = {
   rows: Array<{ rowNumber: number; cells: Record<string, RawCell> }>;
 };
 
-export const normalizeHeader = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const normalizeHeader = (value: string): string =>
+  value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export function cellValue(value: ExcelJS.CellValue): RawCell {
   if (value === null || value === undefined) {

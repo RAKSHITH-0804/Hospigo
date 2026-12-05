@@ -30,6 +30,18 @@ jest.mock('@/lib/pharmacy/stock-client', () => ({
   saveStockSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/pharmacy/opening-client', () => ({
+  listOpeningImports: jest.fn(async () => ({
+    ok: true,
+    data: { total: 0, page: 1, pageSize: 25, items: [] },
+  })),
+  getOpeningImport: jest.fn(),
+  uploadOpeningImport: jest.fn(),
+  approveOpeningImport: jest.fn(),
+  undoOpeningImport: jest.fn(),
+  openingErrorsHref: (id: string) => id,
+}));
+
 const copy = staffCopy.pharmacy;
 
 beforeEach(() => {
@@ -69,5 +81,17 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
     fetchMock.mockResolvedValue({ status: 'error' });
     render(await PharmacyPage());
     expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
+  });
+});
+
+describe('Pharmacy page, Opening stock tab (P1c)', () => {
+  it('only a person who may receive stock gets the Opening stock tab', async () => {
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
+    const first = render(await PharmacyPage());
+    expect(screen.queryByRole('tab', { name: copy.tabs.opening! })).toBeNull();
+    first.unmount();
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('tab', { name: copy.tabs.opening! })).toBeTruthy();
   });
 });
