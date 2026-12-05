@@ -6,6 +6,7 @@ import { config as loadEnv } from 'dotenv';
 import { StockEngine, type ReceiptRequest, type StockCtx } from './stock-engine.service';
 import { StockEngineError } from './stock-errors';
 import { lockMedicineBranch } from './stock-locks';
+import { hospitalToday, hospitalZone } from './stock-time';
 import { addMedicine, makeStockWorld, plusDays, uniq, type StockWorld } from './stock-fixture';
 import {
   asHospital,
@@ -17,7 +18,9 @@ import {
 
 loadEnv({ path: path.resolve(__dirname, '../../../../../../.env') });
 
-const TODAY = '2026-12-04';
+// The engine takes the day from its caller, but the database backstop for expired stock uses the real clock, so
+// the spec's "today" is the real hospital day (a fixed date went stale the day after it was written).
+const TODAY = hospitalToday(new Date(), 'Asia/Kolkata');
 const engine = new StockEngine();
 /** stock that arrives without a purchase receipt (a transfer in); a PURCHASE always belongs to a receipt */
 const receiveIn = (
@@ -774,7 +777,9 @@ describe('stock engine (hospigo_test)', () => {
     it('refuses an empty receipt, a future date, a duplicate batch line, bad numbers, an unknown or inactive supplier', async () => {
       const req = request(A);
       expect(await codeOf(receive(A, { ...req, lines: [] }))).toBe('NO_LINES');
-      expect(await codeOf(receive(A, { ...req, receivedDate: '2026-12-05' }))).toBe('DATE_INVALID');
+      expect(await codeOf(receive(A, { ...req, receivedDate: plusDays(TODAY, 1) }))).toBe(
+        'DATE_INVALID',
+      );
       expect(await codeOf(receive(A, { ...req, receivedDate: '2026-02-30' }))).toBe('DATE_INVALID');
       expect(await codeOf(receive(A, { ...req, supplierInvoiceNo: '   ' }))).toBe(
         'INVOICE_INVALID',
@@ -900,6 +905,19 @@ describe('stock engine (hospigo_test)', () => {
         owner.medicine.update({ where: { id: med }, data: { packsPerBox: null } }),
       ).rejects.toThrow(/pack_structure_locked/);
       await owner.medicine.update({ where: { id: med }, data: { name: 'Renamed is fine' } });
+    });
+  });
+
+  describe('hospitalZone (the TypeScript helper)', () => {
+    it('a hospital with no OPD settings row gets Asia/Kolkata; a hospital with a row uses its own zone', async () => {
+      expect(await owner.opdSettings.findUnique({ where: { tenantId: A.tenant } })).toBeNull();
+      expect(await run(A, (tx) => hospitalZone(tx, A.tenant))).toBe('Asia/Kolkata');
+      await owner.opdSettings.create({
+        data: { tenantId: B.tenant, timezone: 'America/New_York' },
+      });
+      expect(await run(B, (tx) => hospitalZone(tx, B.tenant))).toBe('America/New_York');
+      // still the default for the hospital without a row
+      expect(await run(A, (tx) => hospitalZone(tx, A.tenant))).toBe('Asia/Kolkata');
     });
   });
 });
