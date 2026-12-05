@@ -899,6 +899,47 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+
+    // Pharmacy P1c(a): a transfer between two branches of B (made by the engine), one line, and a notice.
+    const eastB = await prisma.branch.create({
+      data: { tenantId: tenantB, code: 'EAST', name: 'East', accessCode: `iso-b-east-${stamp}` },
+    });
+    const sourceBatch = await prisma.pharmacyStockBatch.findFirstOrThrow({
+      where: { tenantId: tenantB },
+    });
+    const transfer = await prisma.pharmacyTransfer.create({
+      data: {
+        tenantId: tenantB,
+        fromBranchId: branchB,
+        toBranchId: eastB.id,
+        sentBy: sampleB.users,
+        idempotencyKey: `iso-transfer-${stamp}-key`,
+        requestHash: 'h'.repeat(64),
+      },
+    });
+    sampleB.pharmacy_transfers = transfer.id;
+    sampleB.pharmacy_transfer_lines = (
+      await prisma.pharmacyTransferLine.create({
+        data: {
+          tenantId: tenantB,
+          transferId: transfer.id,
+          lineNo: 1,
+          medicineId: sourceBatch.medicineId,
+          sourceBatchId: sourceBatch.id,
+          batchNumber: sourceBatch.batchNumber,
+          expiryDate: sourceBatch.expiryDate,
+          unitsPerPack: sourceBatch.unitsPerPack,
+          costPerPackPaise: sourceBatch.costPerPackPaise,
+          mrpPerPackPaise: sourceBatch.mrpPerPackPaise,
+          quantitySent: 1,
+        },
+      })
+    ).id;
+    sampleB.pharmacy_notices = (
+      await prisma.pharmacyNotice.create({
+        data: { tenantId: tenantB, branchId: branchB, kind: 'TRANSFER_DIFFERENCE' },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {
