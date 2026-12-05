@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P1c(a), branch transfers (branch `feature/pharmacy-p1c-branch-transfers`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** the Transfers tab (send stock to another branch, In Transit, the receiving branch confirms what arrived, a shortfall is flagged to both branches, a list of what was sent and what is coming, notices on the tab); routes under `/pharmacy/transfers` and `/pharmacy/notices`; modules `pharmacy-transfers` and `pharmacy-notices` (the smallest notification: an in-app row per branch); migration `20261204120000_pharmacy_transfers_and_notices`; Postman collection `hospigo-pharmacy-transfers`.
+- **Changed:** nothing existing; the stock engine's TRANSFER_OUT and TRANSFER_IN are used as they are.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** three tables, `pharmacy_transfers`, `pharmacy_transfer_lines` and `pharmacy_notices`, forced RLS, no delete for the application login, triggers that allow a transfer to change once (IN_TRANSIT to RECEIVED or RECEIVED_WITH_DIFFERENCE), a line's received quantity to be set once, and a notice to be marked read once. No new permission code (send and confirm need `pharmacy.stock.adjust`); `roles:upgrade` is not needed.
+- **New .env keys (names only):** none.
+- **Tests:** API 1609 to 1637 (123 suites; new: endpoint 21, DB 7); web 2209 to 2226 (200 suites; new: screen 8, errors 3, routes 5, page 1); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p1c-branch-transfers.md`.
+- **Follow-ups and open items:** no cancel (a reverse transfer instead); a transfer number; transfers of a medicine by chosen batch; email for notices.
+
 ## 2026-12-06 — Pharmacy P2a(b), prescription printing (branch `feature/pharmacy-p2a-prescription-print`)
 
 - **Commit hash(es):** unverified (see the branch)

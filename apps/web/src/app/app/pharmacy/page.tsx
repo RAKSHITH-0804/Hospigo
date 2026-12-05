@@ -1,4 +1,5 @@
 import { RxInbox } from '@/components/pharmacy/rx-inbox';
+import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
@@ -83,6 +84,13 @@ export default async function PharmacyPage() {
           canSettings={may('pharmacy.settings.write')}
         />
       ),
+    });
+  }
+
+  if (may('pharmacy.stock.adjust')) {
+    tabs.push({
+      value: 'transfers',
+      content: <TransfersScreen activeBranchId={session.activeBranchId ?? ''} />,
     });
   }
 

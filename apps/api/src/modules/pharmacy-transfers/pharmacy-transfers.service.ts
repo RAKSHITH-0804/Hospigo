@@ -150,6 +150,7 @@ export class PharmacyTransfersService {
           medicineName: m?.name ?? null,
           unit: m?.unit ?? null,
           packUnit: m?.packUnit ?? null,
+          packsPerBox: m?.packsPerBox ?? null,
           unitsPerPack: l.unitsPerPack,
           batchNumber: l.batchNumber,
           expiryDate: iso(l.expiryDate),
