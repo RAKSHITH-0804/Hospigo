@@ -1,3 +1,4 @@
+import { PurchaseOrdersScreen } from '@/components/pharmacy/purchase-orders-screen';
 import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
@@ -81,6 +82,18 @@ export default async function PharmacyPage() {
           canMark={may('pharmacy.dispense.write') || may('pharmacy.prescriptions.print')}
           canPrint={may('pharmacy.prescriptions.print')}
           canLog={may('pharmacy.settings.write')}
+          canSettings={may('pharmacy.settings.write')}
+        />
+      ),
+    });
+  }
+
+  if (may('pharmacy.stock.receive')) {
+    tabs.push({
+      value: 'orders',
+      content: (
+        <PurchaseOrdersScreen
+          canApprove={may('pharmacy.settings.write')}
           canSettings={may('pharmacy.settings.write')}
         />
       ),

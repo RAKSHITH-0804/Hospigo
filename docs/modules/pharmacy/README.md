@@ -71,3 +71,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P1c(a) gave us (branch transfers)
 
 - Tables `pharmacy_transfers`, `pharmacy_transfer_lines`, `pharmacy_notices`; routes `/pharmacy/transfers` and `/pharmacy/notices`; the **Transfers** tab. In Transit until the receiving branch confirms; a shortfall is flagged to both branches. Decisions: `docs/decisions/decisions-p1c-branch-transfers.md`.
+
+## What P1b gave us (purchase orders)
+
+- Tables `pharmacy_purchase_orders`, `pharmacy_purchase_order_lines`, `pharmacy_po_receipt_lines`, `pharmacy_po_counters`; routes `/pharmacy/purchase-orders` and the supplier price history; the **Purchase orders** tab. Approval before sending is a setting (off), the number format is a setting. Decisions: `docs/decisions/decisions-p1b-purchase-orders.md`.

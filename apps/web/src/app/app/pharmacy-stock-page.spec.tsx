@@ -30,6 +30,27 @@ jest.mock('@/lib/pharmacy/stock-client', () => ({
   saveStockSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/pharmacy/po-client', () => ({
+  listOrders: jest.fn(async () => ({
+    ok: true,
+    data: { page: 1, pageSize: 25, total: 0, items: [] },
+  })),
+  getOrder: jest.fn(),
+  createOrder: jest.fn(),
+  changeOrder: jest.fn(),
+  orderAction: jest.fn(),
+  receiveAgainstOrder: jest.fn(),
+  getPriceHistory: jest.fn(),
+  getOrderSettings: jest.fn(async () => ({
+    ok: true,
+    data: {
+      poRequiresApproval: false,
+      poNumberFormat: 'PO/{FY}/{SEQ}',
+      poNumberFormatDefault: 'PO/{FY}/{SEQ}',
+    },
+  })),
+  saveOrderSettings: jest.fn(),
+}));
 jest.mock('@/lib/pharmacy/transfer-client', () => ({
   listTransfers: jest.fn(async () => ({
     ok: true,
@@ -152,5 +173,17 @@ describe('Pharmacy page, Transfers tab (P1c)', () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
     render(await PharmacyPage());
     expect(screen.getByRole('tab', { name: copy.tabs.transfers! })).toBeTruthy();
+  });
+});
+
+describe('Pharmacy page, Purchase orders tab (P1b)', () => {
+  it('only a person who may receive stock gets the Purchase orders tab', async () => {
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
+    const first = render(await PharmacyPage());
+    expect(screen.queryByRole('tab', { name: copy.tabs.orders! })).toBeNull();
+    first.unmount();
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('tab', { name: copy.tabs.orders! })).toBeTruthy();
   });
 });
