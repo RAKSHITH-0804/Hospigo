@@ -65,6 +65,14 @@ export class PharmacyStockApiService {
     return false;
   }
 
+  private async rxDaysOf(tx: TenantTx, tenantId: string): Promise<number> {
+    const row = await tx.pharmacySettings.findUnique({
+      where: { tenantId },
+      select: { prescriptionValidDays: true },
+    });
+    return row?.prescriptionValidDays ?? C.prescriptionValidDefaultDays;
+  }
+
   private async soonDaysOf(tx: TenantTx, tenantId: string): Promise<number> {
     const row = await tx.pharmacySettings.findUnique({
       where: { tenantId },
@@ -93,18 +101,34 @@ export class PharmacyStockApiService {
       defaultDays: C.expiringSoonDefaultDays,
       minDays: C.expiringSoonMinDays,
       maxDays: C.expiringSoonMaxDays,
+      prescriptionValidDays: await this.rxDaysOf(tx, actor.tenantId),
+      prescriptionValidDefaultDays: C.prescriptionValidDefaultDays,
+      prescriptionValidMinDays: C.prescriptionValidMinDays,
+      prescriptionValidMaxDays: C.prescriptionValidMaxDays,
     }));
   }
 
   async putSettings(actor: PharmacyActor, body: unknown) {
     const input = parsed(() => parseSettings(body));
     await this.tenantDb.withTenant(async (tx) => {
-      const before = await this.soonDaysOf(tx, actor.tenantId);
-      if (before === input.expiringSoonDays) return;
+      const soonBefore = await this.soonDaysOf(tx, actor.tenantId);
+      const rxBefore = await this.rxDaysOf(tx, actor.tenantId);
+      const changed: string[] = [];
+      if (input.expiringSoonDays !== undefined && input.expiringSoonDays !== soonBefore) {
+        changed.push('expiringSoonDays');
+      }
+      if (input.prescriptionValidDays !== undefined && input.prescriptionValidDays !== rxBefore) {
+        changed.push('prescriptionValidDays');
+      }
+      if (changed.length === 0) return;
+      const next = {
+        expiringSoonDays: input.expiringSoonDays ?? soonBefore,
+        prescriptionValidDays: input.prescriptionValidDays ?? rxBefore,
+      };
       await tx.pharmacySettings.upsert({
         where: { tenantId: actor.tenantId },
-        create: { tenantId: actor.tenantId, expiringSoonDays: input.expiringSoonDays },
-        update: { expiringSoonDays: input.expiringSoonDays },
+        create: { tenantId: actor.tenantId, ...next },
+        update: next,
       });
       await tx.auditLog.create({
         data: {
@@ -114,7 +138,7 @@ export class PharmacyStockApiService {
           entityType: AUDIT.settings.entityType,
           entityId: actor.tenantId,
           reason: 'Pharmacy settings changed',
-          metadata: { changed: ['expiringSoonDays'] },
+          metadata: { changed },
         },
       });
     });
