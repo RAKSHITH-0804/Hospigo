@@ -511,3 +511,7 @@ Four tenant tables, all with forced row level security. The application login ho
 | `pharmacy_stock_movements`     | Append-only truth: type, signed `quantity_delta`, `quantity_after`, cost snapshot, reason, optional receipt, optional open reference (type and id), user, `idempotency_key`               |
 
 Movement types: PURCHASE, TRANSFER_IN, RETURN (plus), SALE, TRANSFER_OUT, WRITE_OFF, EXPIRED, SUPPLIER_RETURN (minus), ADJUSTMENT (either, reason required). Functions: `pharmacy_scale_paise`, `pharmacy_entry_factor`, `pharmacy_financial_year`, `pharmacy_is_expired`, `pharmacy_zone`, `pharmacy_assert_tenant`. View: `pharmacy_stock_reconcile` (security invoker). Rules in `docs/decisions/decisions-p1-3.md`.
+
+## Pharmacy P1-4a addition (migration `20261203150000_pharmacy_settings`)
+
+New table `pharmacy_settings`: tenant_id (unique), `expiring_soon_days` (integer, default 90, CHECK 1 to 730), stamps. One row per hospital, made on first save; no row means 90. Forced RLS; the application login holds SELECT, INSERT, UPDATE (never DELETE).

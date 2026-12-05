@@ -767,7 +767,15 @@ export class StockEngine {
     const computed = request.lines.map((line, i) => {
       const medicine = byId.get(line.medicineId);
       if (!medicine) throw new StockEngineError('MEDICINE_NOT_FOUND', `lines.${i}.medicineId`);
-      const batchNumber = normalizeBatchNumber(line.batchNumber);
+      let batchNumber: string;
+      try {
+        batchNumber = normalizeBatchNumber(line.batchNumber);
+      } catch (error) {
+        if (error instanceof StockEngineError) {
+          throw new StockEngineError(error.code, `lines.${i}.batchNumber`, error.details);
+        }
+        throw error;
+      }
       const pair = `${medicine.id}|${batchNumber}`;
       if (seen.has(pair))
         throw new StockEngineError('DUPLICATE_BATCH_IN_RECEIPT', `lines.${i}.batchNumber`);

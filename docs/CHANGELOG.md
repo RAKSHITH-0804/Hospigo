@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-04 — Pharmacy P1-4a, stock API (branch `feature/pharmacy-p1-4a-stock-api`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** `/pharmacy/stock` routes (settings, overview, batches, batch history, adjust, receipt preview, receive, receipts list and one); migration `20261203150000_pharmacy_settings` (the days for "expiring soon"); Postman collection `hospigo-pharmacy-stock`.
+- **Changed:** an invalid batch number in a receipt line now names its line.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one table, `pharmacy_settings`, forced RLS, no delete.
+- **New .env keys (names only):** none.
+- **Tests:** API 1480 to 1511 (113 to 114 suites); web 2130 unchanged; Postman stock collection 35 requests, 60 assertions, 0 failed; lint and format clean.
+- **Decisions:** `docs/decisions/decisions-p1-4a.md`.
+- **Follow-ups and open items:** screens (P1-4b); GRN numbers; selling and billing.
+
 ## 2026-12-04 — Pharmacy P1-3, stock tables, rules and engine (branch `feature/pharmacy-p1-3-stock-engine`)
 
 - **Commit hash(es):** unverified (see the branch)
