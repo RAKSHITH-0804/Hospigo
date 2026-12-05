@@ -30,6 +30,16 @@ jest.mock('@/lib/pharmacy/stock-client', () => ({
   saveStockSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/pharmacy/rx-client', () => ({
+  listPrescriptions: jest.fn(async () => ({
+    ok: true,
+    data: { today: '2026-12-05', validDays: 3, page: 1, pageSize: 25, total: 0, items: [] },
+  })),
+  getPrescription: jest.fn(),
+  markLine: jest.fn(),
+  listViewLog: jest.fn(),
+  saveValidDays: jest.fn(),
+}));
 jest.mock('@/lib/pharmacy/opening-client', () => ({
   listOpeningImports: jest.fn(async () => ({
     ok: true,
@@ -93,5 +103,18 @@ describe('Pharmacy page, Opening stock tab (P1c)', () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
     render(await PharmacyPage());
     expect(screen.getByRole('tab', { name: copy.tabs.opening! })).toBeTruthy();
+  });
+});
+
+describe('Pharmacy page, Prescriptions tab (P2a)', () => {
+  it('the Prescriptions tab comes first for a person with inbox.read, and not without it', async () => {
+    permissions = ['pharmacy.inbox.read', 'pharmacy.stock.read'];
+    const first = render(await PharmacyPage());
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs[0]).toBe(copy.tabs.inbox);
+    first.unmount();
+    permissions = ['pharmacy.stock.read'];
+    render(await PharmacyPage());
+    expect(screen.queryByRole('tab', { name: copy.tabs.inbox! })).toBeNull();
   });
 });

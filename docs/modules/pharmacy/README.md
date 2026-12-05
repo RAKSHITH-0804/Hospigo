@@ -59,3 +59,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P1c(b) gave us (opening stock import)
 
 - Tables `pharmacy_opening_imports` and `pharmacy_opening_import_rows` (migration `20261204090000_pharmacy_opening_import`); routes `/pharmacy/stock/opening-imports`; the **Opening stock** tab. One posted import per branch and financial year; undo as a whole while the stock has not moved. Decisions: `docs/decisions/decisions-p1c-opening-import.md`.
+
+## What P2a(a) gave us (prescription inbox)
+
+- Module `pharmacy-prescriptions`, tables `pharmacy_rx_line_states` and `pharmacy_rx_view_log`, routes `/pharmacy/prescriptions`, the **Prescriptions** tab; validity days as a pharmacy setting. Decisions: `docs/decisions/decisions-p2a-prescription-inbox.md`.
