@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { ageParts } from '../../common/age';
 import { Prisma } from '../../generated/prisma';
 import { localDate, startOfLocalDay } from '../opd-prices/local-date';
 import { conflict, invalid, notFound } from '../pharmacy-stock/pharmacy-errors';
@@ -193,14 +194,34 @@ export class PharmacyPrescriptionsService {
         id: true,
         completedAt: true,
         advice: true,
-        doctor: { select: { printedName: true, user: { select: { displayName: true } } } },
+        doctorDetails: true,
+        _count: { select: { versions: true } },
+        doctor: {
+          select: {
+            printedName: true,
+            department: true,
+            qualifications: true,
+            speciality: true,
+            registrationNo: true,
+            user: { select: { displayName: true } },
+          },
+        },
         visit: {
           select: {
             id: true,
+            visitDate: true,
             tokenNo: true,
             tokenDate: true,
             patient: {
-              select: { id: true, name: true, uhid: true, phone: true, gender: true },
+              select: {
+                id: true,
+                name: true,
+                uhid: true,
+                phone: true,
+                gender: true,
+                dateOfBirth: true,
+                dobIsEstimated: true,
+              },
             },
           },
         },
@@ -305,6 +326,73 @@ export class PharmacyPrescriptionsService {
         patientId,
         action,
       },
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------ print
+
+  /**
+   * What the prescription copy needs (header, patient, doctor as completed, the medicines with the pharmacy marks).
+   * The doctor's details are the copy taken when the note was completed. Writes one PRINT row to the view log.
+   */
+  async printData(actor: PharmacyActor, consultationId: string) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const { c, body, day } = await this.detailOf(tx, actor, consultationId);
+      const copy =
+        c.doctorDetails && typeof c.doctorDetails === 'object' && !Array.isArray(c.doctorDetails)
+          ? (c.doctorDetails as Record<string, unknown>)
+          : null;
+      const text = (v: unknown): string | null =>
+        typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+      const name = text(copy?.name) ?? c.doctor.user.displayName;
+      const printedName = text(copy?.printedName) ?? (copy ? null : text(c.doctor.printedName));
+      const dob = c.visit.patient.dateOfBirth;
+      const today = new Date(`${day.today}T00:00:00.000Z`);
+      const age = dob
+        ? ageParts(
+            { year: dob.getUTCFullYear(), month: dob.getUTCMonth() + 1, day: dob.getUTCDate() },
+            {
+              year: today.getUTCFullYear(),
+              month: today.getUTCMonth() + 1,
+              day: today.getUTCDate(),
+            },
+          )
+        : null;
+      await this.logView(tx, actor, c.id, c.visit.patient.id, 'PRINT');
+      return {
+        consultationId: c.id,
+        status: body.status,
+        amended: c._count.versions > 0,
+        visitDate: c.visit.visitDate.toISOString().slice(0, 10),
+        token: body.token,
+        patient: {
+          name: body.patient.name,
+          uhid: body.patient.uhid,
+          gender: body.patient.gender,
+          ageYears: age ? age.years : null,
+          age,
+          dobIsEstimated: c.visit.patient.dobIsEstimated,
+        },
+        doctor: {
+          printName: printedName ?? name,
+          department: text(copy?.department) ?? (copy ? null : text(c.doctor.department)),
+          qualifications:
+            text(copy?.qualifications) ?? (copy ? null : text(c.doctor.qualifications)),
+          speciality: text(copy?.speciality) ?? (copy ? null : text(c.doctor.speciality)),
+          registrationNo:
+            text(copy?.registrationNo) ?? (copy ? null : text(c.doctor.registrationNo)),
+          signatureImageId: text(copy?.signatureImageId),
+        },
+        lines: body.lines.map((l) => ({
+          lineNo: l.lineNo,
+          medicineName: l.medicineName,
+          dose: l.dose,
+          frequency: l.frequency,
+          duration: l.duration,
+          instructions: l.instructions,
+          state: l.state,
+        })),
+      };
     });
   }
 
