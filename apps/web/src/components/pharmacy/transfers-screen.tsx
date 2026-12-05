@@ -82,7 +82,10 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
       }
     });
     void listNotices().then((result) => {
-      if (!cancelled && result.ok) setNotices(result.data.items);
+      if (!cancelled && result.ok) {
+        // the other kinds of notice belong to the Stock changes tab
+        setNotices(result.data.items.filter((n) => n.kind === 'TRANSFER_DIFFERENCE'));
+      }
     });
     return () => {
       cancelled = true;

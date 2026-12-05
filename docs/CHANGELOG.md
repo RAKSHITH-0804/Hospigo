@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P4(b), remaining stock screens (branch `feature/pharmacy-p4b-stock-screens`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** a **Stock changes** tab in the Pharmacy page with write-off (reason required), disposal of expired stock, supplier returns (kept apart from a write-off) and the stock audit (count sheet, differences, approve as adjustments, cancel); routes `POST /pharmacy/stock/write-offs`, `POST /pharmacy/stock/disposals`, `POST|GET /pharmacy/stock/supplier-returns` (and `/:id`), `POST|GET /pharmacy/stock/audits` (and `/:id`), `PUT /pharmacy/stock/audits/:id/counts`, `POST /pharmacy/stock/audits/:id/approve|cancel`; every action writes a branch notice, and the existing batch correction (`adjust`) now writes one too; Postman collection `hospigo-pharmacy-stock-changes`.
+- **Changed:** the Transfers tab now shows only transfer notices (other kinds belong to Stock changes).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** two migrations, `20261204140000_pharmacy_supplier_returns` (2 tables, append-only) and `20261204150000_pharmacy_stock_audits` (2 tables, one open audit per branch, guard triggers); all four tables have `tenant_id`, forced RLS and explicit GRANTs (no DELETE). No new permission codes (uses `pharmacy.stock.writeoff`, `pharmacy.stock.adjust`, `pharmacy.stock.audit`), so no `roles:upgrade`.
+- **New .env keys (names only):** none.
+- **Tests:** API 1703 to 1741 tests (127 to 130 suites). Web 2260 to 2276 tests (207 to 210 suites).
+- **Decisions:** `docs/decisions/decisions-p4b-stock-screens.md`.
+- **Follow-ups and open items:** a PDF or print of the audit sheet; audit by shelf location; partial approval of an audit; a reason list for write-offs; Playwright.
+
 ## 2026-12-06 — Pharmacy P6, doctor stock check (branch `feature/pharmacy-p6-doctor-stock-check`)
 
 - **Commit hash(es):** unverified (see the branch)
