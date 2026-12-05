@@ -635,6 +635,32 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     sampleB.pharmacy_stock_batches = received.lines[0]!.batchId;
     sampleB.pharmacy_stock_movements = received.lines[0]!.movementId;
 
+    // Pharmacy P1c(b): an opening-stock import with one row.
+    const openingImport = await prisma.pharmacyOpeningImport.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        fileName: 'opening.xlsx',
+        fileSha256: 'a'.repeat(64),
+        totalRows: 1,
+        errorRows: 1,
+        createdBy: sampleB.users,
+      },
+    });
+    sampleB.pharmacy_opening_imports = openingImport.id;
+    sampleB.pharmacy_opening_import_rows = (
+      await prisma.pharmacyOpeningImportRow.create({
+        data: {
+          tenantId: tenantB,
+          importId: openingImport.id,
+          rowNumber: 2,
+          raw: {},
+          errorCode: 'MEDICINE_NOT_FOUND',
+          errorField: 'code',
+        },
+      })
+    ).id;
+
     const vitals = await prisma.vitalsField.create({
       data: {
         tenantId: tenantB,

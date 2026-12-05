@@ -323,6 +323,8 @@ model Hospital {
   pharmacyBranchMedicines   PharmacyBranchMedicine[]
   pharmacySuppliers         PharmacySupplier[]
   pharmacySettings          PharmacySettings?
+  pharmacyOpeningImports    PharmacyOpeningImport[]
+  pharmacyOpeningImportRows PharmacyOpeningImportRow[]
   pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
   pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
   pharmacyStockBatches      PharmacyStockBatch[]
@@ -403,6 +405,7 @@ model Branch {
   opdVisits               OpdVisit[]
   pharmacyBranchMedicines PharmacyBranchMedicine[]
   pharmacyGoodsReceipts   PharmacyGoodsReceipt[]
+  pharmacyOpeningImports  PharmacyOpeningImport[]
   pharmacyStockBatches    PharmacyStockBatch[]
 
   @@unique([tenantId, id])
@@ -2407,4 +2410,59 @@ model PharmacySettings {
 
   @@unique([tenantId, id])
   @@map("pharmacy_settings")
+}
+
+/// Pharmacy P1c(b): one uploaded opening-stock file. PREVIEW (nothing posted), POSTED, UNDONE; one POSTED per branch and year.
+model PharmacyOpeningImport {
+  id         String    @id @default(cuid())
+  tenantId   String    @map("tenant_id")
+  branchId   String    @map("branch_id")
+  status     String    @default("PREVIEW")
+  /// Financial year (start year) it was posted for; empty until posted.
+  period     Int?
+  fileName   String    @map("file_name")
+  fileSha256 String    @map("file_sha256")
+  totalRows  Int       @map("total_rows")
+  errorRows  Int       @map("error_rows")
+  totalPaise BigInt    @default(0) @map("total_paise")
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  postedBy   String?   @map("posted_by")
+  postedAt   DateTime? @map("posted_at") @db.Timestamptz(3)
+  undoneBy   String?   @map("undone_by")
+  undoneAt   DateTime? @map("undone_at") @db.Timestamptz(3)
+
+  hospital Hospital                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  rows     PharmacyOpeningImportRow[]
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_opening_imports")
+}
+
+/// One row of an opening-stock preview, with its error if it has one. Never changed after the preview.
+model PharmacyOpeningImportRow {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  importId          String    @map("import_id")
+  rowNumber         Int       @map("row_number")
+  /// The cells as the file had them (text).
+  raw               Json      @map("raw")
+  medicineCode      String?   @map("medicine_code")
+  medicineId        String?   @map("medicine_id")
+  batchNumber       String?   @map("batch_number")
+  expiryDate        DateTime? @map("expiry_date") @db.Date
+  enteredUnit       String?   @map("entered_unit")
+  enteredQuantity   Int?      @map("entered_quantity")
+  enteredPricePaise Int?      @map("entered_price_paise")
+  mrpPerPackPaise   Int?      @map("mrp_per_pack_paise")
+  errorCode         String?   @map("error_code")
+  errorField        String?   @map("error_field")
+
+  hospital Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  import   PharmacyOpeningImport @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, importId, rowNumber], map: "pharmacy_opening_import_rows_row_key")
+  @@map("pharmacy_opening_import_rows")
 }
