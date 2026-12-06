@@ -76,7 +76,7 @@ A receipt line: `medicineId`, `batchNumber`, `expiry` (`MM/YYYY`, `YYYY-MM` or `
 
 ## Opening stock import (P1c(b))
 
-All under `/pharmacy/stock/opening-imports`. The branch is the token's branch; an import of another branch or hospital is a 404. Preparing needs `pharmacy.stock.receive`, approving and undoing need `pharmacy.stock.adjust`. Needs the Pharmacy module on.
+All under `/pharmacy/stock/opening-imports`. The branch is the token's branch; an import of another branch or hospital is a 404. Preparing needs `pharmacy.stock.receive`, approving and undoing need `pharmacy.stock.import` (a PharmacyAdmin tick; the Pharmacist does not hold it). Needs the Pharmacy module on.
 
 | Route                                               | Permission               | What it does                                                                                                                                         |
 | --------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,8 +85,8 @@ All under `/pharmacy/stock/opening-imports`. The branch is the token's branch; a
 | `GET ...` (`page`)                                  | `pharmacy.stock.receive` | The imports of this branch, newest first.                                                                                                            |
 | `GET .../:id` (`filter=errors`, `page`, `pageSize`) | `pharmacy.stock.receive` | One import: status, counts, `postedForPeriod`, rows with `errorCode` and `errorField`.                                                               |
 | `GET .../:id/errors`                                | `pharmacy.stock.receive` | Only the rows with a problem, as an Excel file.                                                                                                      |
-| `POST .../:id/approve`                              | `pharmacy.stock.adjust`  | Posts the stock through the engine (PURCHASE, reference OPENING_IMPORT). 409: HAS_ERRORS, ALREADY_POSTED_FOR_PERIOD, ALREADY_UNDONE. Safe to repeat. |
-| `POST .../:id/undo`                                 | `pharmacy.stock.adjust`  | Undoes the whole import (ADJUSTMENT, reference OPENING_IMPORT_UNDO). 409 STOCK_ALREADY_MOVED when any of the stock moved; nothing changes.           |
+| `POST .../:id/approve`                              | `pharmacy.stock.import`  | Posts the stock through the engine (PURCHASE, reference OPENING_IMPORT). 409: HAS_ERRORS, ALREADY_POSTED_FOR_PERIOD, ALREADY_UNDONE. Safe to repeat. |
+| `POST .../:id/undo`                                 | `pharmacy.stock.import`  | Undoes the whole import (ADJUSTMENT, reference OPENING_IMPORT_UNDO). 409 STOCK_ALREADY_MOVED when any of the stock moved; nothing changes.           |
 
 Row reasons: CODE_REQUIRED, MEDICINE_NOT_FOUND, MEDICINE_INACTIVE, MEDICINE_OFF_FOR_BRANCH, BATCH_NUMBER_INVALID, EXPIRY_INVALID, EXPIRED, QUANTITY_INVALID, UNIT_INVALID, ENTRY_UNIT_NOT_AVAILABLE, COST_INVALID, MRP_INVALID, LINE_TOO_LARGE, DUPLICATE_BATCH_IN_FILE, EXPIRY_MISMATCH, MRP_MISMATCH, PACK_STRUCTURE_CHANGED, FORMULA_NOT_ALLOWED.
 

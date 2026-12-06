@@ -20,6 +20,7 @@ export const PHARMACY_PERMISSION = {
   stockWriteoff: 'pharmacy.stock.writeoff',
   stockAudit: 'pharmacy.stock.audit',
   stockCheck: 'pharmacy.stock.check',
+  stockImport: 'pharmacy.stock.import',
   mastersRead: 'pharmacy.masters.read',
   mastersWrite: 'pharmacy.masters.write',
   returnsApprove: 'pharmacy.returns.approve',

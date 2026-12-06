@@ -29,6 +29,11 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy review fixes: stock.import (branch `feature/pharmacy-review-fixes`)
+
+- **Changed:** approving and undoing an opening stock import now need the new permission `pharmacy.stock.import` (a whole-branch stock change). Upload, preview and the list stay on `pharmacy.stock.receive`. The PharmacyAdmin starting set holds it; the Pharmacist does not.
+- **Database (migrations, roles, RLS):** no migration. **Run `npm run prisma:seed` on each database (adds the code) and `npm run roles:upgrade` so existing PharmacyAdmin roles get the new tick** (SuperAdmin and Admin get every Pharmacy code automatically; `npm run dev:reset` covers the dev data).
+
 ## 2026-12-06 — Pharmacy hardening (branch `feature/pharmacy-hardening`)
 
 - **Commit hash(es):** unverified (see the branch)

@@ -57,7 +57,7 @@ type Flash = { tone: 'success' | 'danger'; text: string } | null;
 
 /**
  * Pharmacy, Opening stock: upload the Excel file, read the preview, approve (post) or undo as a whole.
- * Uploading needs pharmacy.stock.receive; approving and undoing need pharmacy.stock.adjust. The API decides
+ * Uploading needs pharmacy.stock.receive; approving and undoing need pharmacy.stock.import. The API decides
  * every permission and every number; this panel only asks and shows.
  */
 export function OpeningStockPanel({ canPost }: { canPost: boolean }) {

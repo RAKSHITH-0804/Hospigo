@@ -17,6 +17,10 @@ export const permissions: readonly { code: string; description: string }[] = [
   { code: 'pharmacy.stock.writeoff', description: 'Write off damaged or expired stock' },
   { code: 'pharmacy.stock.audit', description: 'Approve a stock audit as an adjustment' },
   {
+    code: 'pharmacy.stock.import',
+    description: 'Approve (post) or undo an opening stock import',
+  },
+  {
     code: 'pharmacy.stock.check',
     description:
       'See the quantity available in this branch while prescribing (quantity only, no batches or prices)',
