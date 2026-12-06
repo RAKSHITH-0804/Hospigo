@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.service';
 import { breakdownUnits, type StockBreakdown } from './engine/stock-display';
 import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-engine.service';
 import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
@@ -53,6 +54,7 @@ export class PharmacyStockApiService {
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
     private readonly engine: StockEngine,
+    private readonly notices: PharmacyNoticesService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -536,6 +538,13 @@ export class PharmacyStockApiService {
             reason: 'Pharmacy stock corrected',
             metadata: { kind: 'ADJUST', direction: input.delta > 0 ? 'PLUS' : 'MINUS' },
           },
+        });
+        await this.notices.create(tx, {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          kind: 'STOCK_ADJUSTMENT',
+          reference: { type: 'pharmacy_stock_batches', id },
+          details: { units: Math.abs(input.delta), plus: input.delta > 0 },
         });
       }
     });

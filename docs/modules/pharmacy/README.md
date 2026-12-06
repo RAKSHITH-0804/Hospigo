@@ -79,3 +79,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P6 gave us (doctor stock check)
 
 - Permission `pharmacy.stock.check`, route `/pharmacy/stock/availability`, and a read-only stock line in the OPD prescription box (only when Pharmacy is on). Decisions: `docs/decisions/decisions-p6-doctor-stock-check.md`.
+
+## What P4(b) gave us (remaining stock screens)
+
+- A Stock changes tab: write-off, expired disposal, supplier returns and the stock audit, through the stock engine, each telling the branch. Tables `pharmacy_supplier_returns(+_lines)` and `pharmacy_stock_audits(+_lines)`. Decisions: `docs/decisions/decisions-p4b-stock-screens.md`.

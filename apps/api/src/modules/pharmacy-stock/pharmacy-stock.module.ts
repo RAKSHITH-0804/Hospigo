@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CLOCK, SystemClock } from '../../common/clock';
 import { AccessModule } from '../access/access.module';
+import { PharmacyNoticesModule } from '../pharmacy-notices/pharmacy-notices.module';
 import { StockEngine } from './engine/stock-engine.service';
 import { PharmacyMedicinesController } from './pharmacy-medicines.controller';
 import { PharmacyMedicinesService } from './pharmacy-medicines.service';
@@ -12,7 +13,7 @@ import { PharmacySuppliersService } from './pharmacy-suppliers.service';
 
 /** Pharmacy stock engine. P1-0: health route. P1-1: the medicine master. P1-2: the supplier master. P1-4a: the stock routes. */
 @Module({
-  imports: [AccessModule],
+  imports: [AccessModule, PharmacyNoticesModule],
   controllers: [
     PharmacyStockController,
     PharmacyMedicinesController,

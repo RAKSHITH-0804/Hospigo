@@ -38,6 +38,10 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'Purchase orders: the order number counter (one INSERT ... ON CONFLICT upsert per hospital and year) and the order row lock (SELECT ... FOR UPDATE, tenant, branch and id filtered), values as parameters, on the caller TenantDb tx, so row level security applies',
   ],
   [
+    'modules/pharmacy-stock-actions/pharmacy-stock-actions.service.ts',
+    'Stock audit list: one grouped count of the lines of the audits on the page (tenant filtered, ids and tenant as parameters) on the caller TenantDb tx, so row level security applies',
+  ],
+  [
     'modules/pharmacy-stock/engine/stock-locks.ts',
     'One advisory lock per hospital, branch and medicine on the caller TenantDb tx (transaction scoped, released at commit)',
   ],

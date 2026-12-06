@@ -29,6 +29,26 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P4(b) audit fixes (branch `feature/pharmacy-p4b-stock-screens`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Changed:** the stock audit approval now posts `counted - the system quantity stored when the count was typed` (new column `pharmacy_stock_audit_lines.count_system_quantity`, migration `20261204155000_pharmacy_audit_count_snapshot`); a batch that moved after its count blocks the approval until it is counted again (Recount); an audit can start for a selection (name or code, form, letters); the audit list returns summaries only.
+- **Fixed:** the first approval rule could take a sale off twice (audit finding H1); the wording "two people" for an audit is withdrawn (two permissions, one person may hold both).
+- **Database (migrations, roles, RLS):** one migration (one column, one check, one grant). No new table, so no new RLS entry.
+- **Decisions:** `docs/decisions/decisions-p4b-stock-screens.md` (points 2, 3, 4 and 11).
+
+## 2026-12-06 — Pharmacy P4(b), remaining stock screens (branch `feature/pharmacy-p4b-stock-screens`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** a **Stock changes** tab in the Pharmacy page with write-off (reason required), disposal of expired stock, supplier returns (kept apart from a write-off) and the stock audit (count sheet, differences, approve as adjustments, cancel); routes `POST /pharmacy/stock/write-offs`, `POST /pharmacy/stock/disposals`, `POST|GET /pharmacy/stock/supplier-returns` (and `/:id`), `POST|GET /pharmacy/stock/audits` (and `/:id`), `PUT /pharmacy/stock/audits/:id/counts`, `POST /pharmacy/stock/audits/:id/approve|cancel`; every action writes a branch notice, and the existing batch correction (`adjust`) now writes one too; Postman collection `hospigo-pharmacy-stock-changes`.
+- **Changed:** the Transfers tab now shows only transfer notices (other kinds belong to Stock changes).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** two migrations, `20261204140000_pharmacy_supplier_returns` (2 tables, append-only) and `20261204150000_pharmacy_stock_audits` (2 tables, one open audit per branch, guard triggers); all four tables have `tenant_id`, forced RLS and explicit GRANTs (no DELETE). No new permission codes (uses `pharmacy.stock.writeoff`, `pharmacy.stock.adjust`, `pharmacy.stock.audit`), so no `roles:upgrade`.
+- **New .env keys (names only):** none.
+- **Tests:** API 1703 to 1747 tests (127 to 130 suites). Web 2260 to 2279 tests (207 to 210 suites).
+- **Decisions:** `docs/decisions/decisions-p4b-stock-screens.md`.
+- **Follow-ups and open items:** a PDF or print of the audit sheet; audit by shelf location; partial approval of an audit; a reason list for write-offs; Playwright.
+
 ## 2026-12-06 — Pharmacy P6, doctor stock check (branch `feature/pharmacy-p6-doctor-stock-check`)
 
 - **Commit hash(es):** unverified (see the branch)

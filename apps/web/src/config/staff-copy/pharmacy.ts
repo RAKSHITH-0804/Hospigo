@@ -1,3 +1,4 @@
+import { pharmacyActionsCopy } from './pharmacy-actions';
 import { pharmacyOpeningCopy } from './pharmacy-opening';
 import { pharmacyOrdersCopy } from './pharmacy-orders';
 import { pharmacyRxCopy } from './pharmacy-rx';
@@ -25,12 +26,14 @@ export const pharmacyCopy = {
     inbox: 'Prescriptions',
     transfers: 'Transfers',
     orders: 'Purchase orders',
+    changes: 'Stock changes',
   } as Record<string, string>,
   stock: pharmacyStockCopy,
   opening: pharmacyOpeningCopy,
   rx: pharmacyRxCopy,
   transfers: pharmacyTransfersCopy,
   orders: pharmacyOrdersCopy,
+  actions: pharmacyActionsCopy,
   /** The doctor's stock check under a medicine in the prescription box. */
   availability: {
     checking: 'Checking stock…',

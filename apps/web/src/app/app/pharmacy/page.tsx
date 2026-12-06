@@ -4,6 +4,7 @@ import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
+import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
 import { requireKind } from '@/lib/auth/guards';
@@ -104,6 +105,19 @@ export default async function PharmacyPage() {
     tabs.push({
       value: 'transfers',
       content: <TransfersScreen activeBranchId={session.activeBranchId ?? ''} />,
+    });
+  }
+
+  if (may('pharmacy.stock.writeoff') || may('pharmacy.stock.adjust')) {
+    tabs.push({
+      value: 'changes',
+      content: (
+        <StockChangesScreen
+          canWriteOff={may('pharmacy.stock.writeoff')}
+          canCount={may('pharmacy.stock.adjust')}
+          canAudit={may('pharmacy.stock.audit')}
+        />
+      ),
     });
   }
 
