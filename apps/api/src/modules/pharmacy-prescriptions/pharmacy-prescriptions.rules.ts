@@ -6,6 +6,7 @@ import {
   type RxStatus,
   type RxStoredState,
 } from './pharmacy-prescriptions.config';
+import { isoDate } from '../pharmacy-stock/engine/stock-time';
 
 /** The pure rules of the prescription inbox: days, states, the phone mask and the search. No database. */
 
@@ -18,7 +19,7 @@ const dayNumber = (date: string): number => {
 /** A date YYYY-MM-DD moved by whole days. */
 export function addDays(date: string, days: number): string {
   const t = new Date((dayNumber(date) + days) * DAY_MS);
-  return t.toISOString().slice(0, 10);
+  return isoDate(t);
 }
 
 /**

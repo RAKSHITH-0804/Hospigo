@@ -1,7 +1,8 @@
 import { isExpired, parseExpiryInput } from '../pharmacy-stock/engine/stock-expiry';
 import { normalizeBatchNumber } from '../pharmacy-stock/engine/stock-engine.service';
 import type { EntryUnit } from '../pharmacy-stock/engine/stock-money';
-import type { OpeningColumnKey } from './opening-stock.config';
+import { isoDate } from '../pharmacy-stock/engine/stock-time';
+import { OPENING_STOCK_CONFIG, type OpeningColumnKey } from './opening-stock.config';
 import type { RawCell } from './xlsx-file';
 
 /** The pure rules of one opening-stock row (no database): what a cell may hold and what it becomes. */
@@ -30,9 +31,9 @@ const isMarked = (v: RawCell): boolean =>
 /** The cell as plain text for the stored copy (what the errors-only file shows back). */
 export function rawText(v: RawCell): string {
   if (v === null) return '';
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return isoDate(v);
   if (typeof v === 'object') return '';
-  return String(v).slice(0, 200);
+  return String(v).slice(0, OPENING_STOCK_CONFIG.cellTextMax);
 }
 
 /** Rupees as typed (a number or text such as "12.50") to paise; at most two decimals; null when it is not that. */
@@ -59,7 +60,7 @@ export function expiryOf(v: RawCell): string | null {
   try {
     if (v instanceof Date) {
       if (Number.isNaN(v.getTime())) return null;
-      return parseExpiryInput(v.toISOString().slice(0, 10));
+      return parseExpiryInput(isoDate(v));
     }
     if (typeof v !== 'string') return null;
     const text = v.trim();

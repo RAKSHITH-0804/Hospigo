@@ -8,7 +8,7 @@ import { breakdownUnits, type StockBreakdown } from './engine/stock-display';
 import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-engine.service';
 import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
 import { computeReceiptLine } from './engine/stock-money';
-import { hospitalToday, hospitalZone } from './engine/stock-time';
+import { hospitalToday, hospitalZone, isoDate as iso } from './engine/stock-time';
 import { PO_NUMBER_FORMAT_DEFAULT } from './pharmacy-po-number';
 import { invalid, notFound, parsed } from './pharmacy-errors';
 import type { PharmacyActor } from './pharmacy-medicines.service';
@@ -26,7 +26,6 @@ import { StockEngineError } from './engine/stock-errors';
 
 export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY';
 
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
 const clampPage = (n: number | undefined): number =>
   Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : 1), 1);
 const clampSize = (n: number | undefined): number =>

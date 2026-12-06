@@ -1,3 +1,4 @@
+import { PHARMACY_PERMISSION } from './pharmacy-stock.config';
 /**
  * Starting sets for the Pharmacy module (plan, section 2). They are only ticked-box lists a
  * SuperAdmin can start a role from; no code ever checks a role name, only the permission codes.
@@ -5,26 +6,26 @@
  * (see system-roles.ts).
  */
 export const PHARMACIST_PERMISSIONS: readonly string[] = [
-  'pharmacy.inbox.read',
-  'pharmacy.dispense.write',
-  'pharmacy.sales.write',
-  'pharmacy.customers.read',
-  'pharmacy.prescriptions.print',
-  'pharmacy.stock.read',
-  'pharmacy.stock.adjust',
-  'pharmacy.masters.read',
+  PHARMACY_PERMISSION.inboxRead,
+  PHARMACY_PERMISSION.dispenseWrite,
+  PHARMACY_PERMISSION.salesWrite,
+  PHARMACY_PERMISSION.customersRead,
+  PHARMACY_PERMISSION.prescriptionsPrint,
+  PHARMACY_PERMISSION.stockRead,
+  PHARMACY_PERMISSION.stockAdjust,
+  PHARMACY_PERMISSION.mastersRead,
 ];
 
 export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
   ...PHARMACIST_PERMISSIONS,
-  'pharmacy.stock.receive',
-  'pharmacy.stock.writeoff',
-  'pharmacy.stock.audit',
-  'pharmacy.stock.check',
-  'pharmacy.masters.write',
-  'pharmacy.returns.approve',
-  'pharmacy.reports.read',
-  'pharmacy.settings.write',
+  PHARMACY_PERMISSION.stockReceive,
+  PHARMACY_PERMISSION.stockWriteoff,
+  PHARMACY_PERMISSION.stockAudit,
+  PHARMACY_PERMISSION.stockCheck,
+  PHARMACY_PERMISSION.mastersWrite,
+  PHARMACY_PERMISSION.returnsApprove,
+  PHARMACY_PERMISSION.reportsRead,
+  PHARMACY_PERMISSION.settingsWrite,
 ];
 
 export const PHARMACY_ROLE_TEMPLATES: ReadonlyArray<{

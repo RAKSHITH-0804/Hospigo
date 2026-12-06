@@ -16,6 +16,7 @@ import {
   fetchTemplate,
   readTemplate,
 } from '@/lib/print/server';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 
 const copy = staffCopy.print.prescription;
 
@@ -32,7 +33,7 @@ export default async function PharmacyPrescriptionPrintPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireKind('HOSPITAL');
-  if (!(session.permissions ?? []).includes('pharmacy.prescriptions.print')) {
+  if (!(session.permissions ?? []).includes(PHARMACY_PERMISSION.prescriptionsPrint)) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const { id } = await params;

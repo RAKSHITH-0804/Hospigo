@@ -1,3 +1,4 @@
+import { PHARMACY_PERMISSION } from './pharmacy-stock.config';
 /** Pharmacy P1-4a: the stock routes. No UI text here (the web has its own copy file). */
 export const PHARMACY_STOCK_API_CONFIG = {
   idPattern: /^[A-Za-z0-9_-]{1,64}$/,
@@ -29,12 +30,12 @@ export type BatchFilter = (typeof PHARMACY_STOCK_API_CONFIG.batchFilters)[number
 
 /** Permissions the stock routes use (one place, so the cost rule and the routes cannot drift apart). */
 export const PHARMACY_STOCK_PERMISSIONS = {
-  read: 'pharmacy.stock.read',
-  receive: 'pharmacy.stock.receive',
-  adjust: 'pharmacy.stock.adjust',
-  settings: 'pharmacy.settings.write',
+  read: PHARMACY_PERMISSION.stockRead,
+  receive: PHARMACY_PERMISSION.stockReceive,
+  adjust: PHARMACY_PERMISSION.stockAdjust,
+  settings: PHARMACY_PERMISSION.settingsWrite,
   /** The doctor's stock check: the quantity available while prescribing (own branch, quantity only). */
-  check: 'pharmacy.stock.check',
+  check: PHARMACY_PERMISSION.stockCheck,
 } as const;
 
 /** Who may see cost prices: only people who may receive stock (the buying side; changed from "receive or adjust" when the Pharmacist got adjust instead of receive). Enforced in the API answer. */

@@ -7,7 +7,7 @@ import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.ser
 import { breakdownUnits } from '../pharmacy-stock/engine/stock-display';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
-import { hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
+import { hospitalToday, hospitalZone, isoDate as iso } from '../pharmacy-stock/engine/stock-time';
 import {
   PharmacyErrorCode,
   invalid,
@@ -30,9 +30,9 @@ import {
   parseSupplierReturn,
   parseWriteOff,
 } from './pharmacy-stock-actions.rules';
+import { PHARMACY_JOB_TIMEOUT_MS } from '../pharmacy-stock/pharmacy-stock.config';
 
-const LONG_JOB = { timeoutMs: 60_000 } as const;
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
+const LONG_JOB = { timeoutMs: PHARMACY_JOB_TIMEOUT_MS.standard } as const;
 const conflictAt = (reason: string, field?: string, extra?: Record<string, unknown>): never => {
   throw pharmacyError(409, PharmacyErrorCode.CONFLICT, {
     reason,

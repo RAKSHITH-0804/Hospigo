@@ -6,7 +6,12 @@ import { breakdownUnits } from '../pharmacy-stock/engine/stock-display';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
 import { entryFactor } from '../pharmacy-stock/engine/stock-money';
-import { financialYearOf, hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
+import {
+  financialYearOf,
+  hospitalToday,
+  hospitalZone,
+  isoDate as iso,
+} from '../pharmacy-stock/engine/stock-time';
 import {
   PharmacyErrorCode,
   invalid,
@@ -29,9 +34,9 @@ import {
   parseUpdate,
   type PoBody,
 } from './pharmacy-purchase-orders.rules';
+import { PHARMACY_JOB_TIMEOUT_MS } from '../pharmacy-stock/pharmacy-stock.config';
 
-const LONG_JOB = { timeoutMs: 60_000 } as const;
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
+const LONG_JOB = { timeoutMs: PHARMACY_JOB_TIMEOUT_MS.standard } as const;
 const conflictAt = (reason: string, field?: string, extra?: Record<string, unknown>): never => {
   throw pharmacyError(409, PharmacyErrorCode.CONFLICT, {
     reason,

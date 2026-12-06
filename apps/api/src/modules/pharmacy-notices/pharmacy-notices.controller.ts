@@ -15,13 +15,13 @@ import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { PharmacyActor } from '../pharmacy-stock/pharmacy-medicines.service';
-import { PHARMACY_MODULE_CODE } from '../pharmacy-stock/pharmacy-stock.config';
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 import { PharmacyNoticesService } from './pharmacy-notices.service';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
 /** The people who may adjust stock in a branch are the ones who see its notices. */
-const NOTICE_PERMISSION = 'pharmacy.stock.adjust';
+const NOTICE_PERMISSION = PHARMACY_PERMISSION.stockAdjust;
 
 function actorOf(req: HttpReq): PharmacyActor {
   if (!req.auth || !isHospitalTokenType(req.auth.tokenType)) {

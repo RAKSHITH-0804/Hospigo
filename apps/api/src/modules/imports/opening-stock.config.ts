@@ -1,3 +1,4 @@
+import { PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 /** Pharmacy P1c(b): opening stock import. No screen text here (the web has its own copy file). */
 
 export const OPENING_STOCK_CONFIG = {
@@ -5,6 +6,10 @@ export const OPENING_STOCK_CONFIG = {
   maxRows: 2000,
   chunkSize: 200,
   listPageSize: 25,
+  /** longest file name, row text and medicine code that are kept */
+  fileNameMax: 200,
+  cellTextMax: 200,
+  codeMax: 60,
   rowsPageSize: 50,
   rowsMaxPageSize: 200,
   referenceType: 'OPENING_IMPORT',
@@ -19,9 +24,9 @@ export const OPENING_STOCK_CONFIG = {
 
 export const OPENING_STOCK_PERMISSIONS = {
   /** template, upload, preview, list, errors file */
-  prepare: 'pharmacy.stock.receive',
+  prepare: PHARMACY_PERMISSION.stockReceive,
   /** approve (post) and undo: a stock correction */
-  post: 'pharmacy.stock.adjust',
+  post: PHARMACY_PERMISSION.stockAdjust,
 } as const;
 
 export const OPENING_STOCK_AUDIT = {

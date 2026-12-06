@@ -13,6 +13,7 @@ import { formatDateOnly } from '@/lib/patients/format';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import type { PoDetail } from '@/lib/pharmacy/po-types';
 import { breakdownText } from '@/lib/pharmacy/stock-format';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 
 const copy = staffCopy.pharmacy.orders.printPage;
 
@@ -28,7 +29,7 @@ export default async function PurchaseOrderPrintPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireKind('HOSPITAL');
-  if (!(session.permissions ?? []).includes('pharmacy.stock.receive')) {
+  if (!(session.permissions ?? []).includes(PHARMACY_PERMISSION.stockReceive)) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const { id } = await params;

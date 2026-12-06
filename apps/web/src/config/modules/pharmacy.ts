@@ -1,5 +1,6 @@
 import { staffCopy } from '@/config/staff-copy';
 import type { ModuleNavConfig } from './types';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 
 /** Every Pharmacy permission code starts with this (the API catalog has the full list). */
 export const PHARMACY_PERMISSION_PREFIX = 'pharmacy.';
@@ -8,7 +9,7 @@ export const PHARMACY_PERMISSION_PREFIX = 'pharmacy.';
  * The doctor's stock check is used from the prescription box in OPD. It does not open the Pharmacy section: a
  * doctor who holds only this tick has no Pharmacy page to go to.
  */
-export const PHARMACY_STOCK_CHECK_PERMISSION = 'pharmacy.stock.check';
+export const PHARMACY_STOCK_CHECK_PERMISSION = PHARMACY_PERMISSION.stockCheck;
 const NOT_A_SECTION: readonly string[] = [PHARMACY_STOCK_CHECK_PERMISSION];
 
 /** True when the person holds at least one Pharmacy permission that opens the Pharmacy section. */

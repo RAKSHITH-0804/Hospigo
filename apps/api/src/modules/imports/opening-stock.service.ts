@@ -7,7 +7,12 @@ import { Prisma } from '../../generated/prisma';
 import { computeReceiptLine } from '../pharmacy-stock/engine/stock-money';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
-import { financialYearOf, hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
+import {
+  financialYearOf,
+  hospitalToday,
+  hospitalZone,
+  isoDate as iso,
+} from '../pharmacy-stock/engine/stock-time';
 import { conflict, invalid, notFound } from '../pharmacy-stock/pharmacy-errors';
 import type { PharmacyActor } from '../pharmacy-stock/pharmacy-medicines.service';
 import { asHttp } from '../pharmacy-stock/pharmacy-stock-api.errors';
@@ -22,9 +27,9 @@ import {
 import { parseOpeningRow, rawText } from './opening-stock.rules';
 import { readOpeningSheet } from './opening-stock.sheet';
 import { ImportFileError, inspectXlsx } from './xlsx-file';
+import { PHARMACY_JOB_TIMEOUT_MS } from '../pharmacy-stock/pharmacy-stock.config';
 
-const LONG_JOB = { timeoutMs: 120_000 } as const;
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
+const LONG_JOB = { timeoutMs: PHARMACY_JOB_TIMEOUT_MS.import } as const;
 
 type ImportRow = Prisma.PharmacyOpeningImportGetPayload<object>;
 
@@ -113,8 +118,9 @@ export class OpeningStockService {
       throw error;
     }
     const fileName =
-      (file?.originalname ?? 'opening-stock.xlsx').replace(/[\r\n]/g, ' ').slice(0, 200) ||
-      'opening-stock.xlsx';
+      (file?.originalname ?? 'opening-stock.xlsx')
+        .replace(/[\r\n]/g, ' ')
+        .slice(0, C.fileNameMax) || 'opening-stock.xlsx';
     const sha256 = createHash('sha256').update(buffer).digest('hex');
 
     return this.tenantDb.withTenant(async (tx) => {
@@ -168,7 +174,7 @@ export class OpeningStockService {
         );
         const base = { tenantId: actor.tenantId, importId: '', rowNumber: r.rowNumber, raw };
         const parsedRow = parseOpeningRow(r.cells, ctx.today);
-        const code = rawText(r.cells.code).trim().slice(0, 60) || null;
+        const code = rawText(r.cells.code).trim().slice(0, C.codeMax) || null;
         if (!parsedRow.ok) {
           out.push({
             ...base,

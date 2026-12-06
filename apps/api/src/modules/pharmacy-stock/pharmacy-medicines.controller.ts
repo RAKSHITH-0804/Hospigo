@@ -20,7 +20,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import { PHARMACY_MEDICINES_CONFIG as C } from './pharmacy-medicines.config';
 import { PharmacyMedicinesService, type PharmacyActor } from './pharmacy-medicines.service';
-import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -61,7 +61,7 @@ export class PharmacyMedicinesController {
   constructor(private readonly medicines: PharmacyMedicinesService) {}
 
   @Get()
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary:
       'The medicines of the hospital (search by name or code; filter active, schedule, enabled in a branch), with the allowed units and schedules',
@@ -88,7 +88,7 @@ export class PharmacyMedicinesController {
   }
 
   @Get('export')
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'The whole medicine list as an Excel file (same columns as the upload)',
   })
@@ -101,7 +101,7 @@ export class PharmacyMedicinesController {
   }
 
   @Get(':id')
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'One medicine' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {
     return this.medicines.one(actorOf(req), idOf(id));
@@ -109,7 +109,7 @@ export class PharmacyMedicinesController {
 
   @Post()
   @HttpCode(201)
-  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersWrite, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'Add a medicine (the code is chosen now and never changes)' })
   async create(@Req() req: HttpReq, @Body() body: unknown) {
     return this.medicines.create(actorOf(req), body);
@@ -117,7 +117,7 @@ export class PharmacyMedicinesController {
 
   @Put(':id')
   @HttpCode(200)
-  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersWrite, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'Change a medicine or switch it off or on (never deleted; the code cannot change)',
   })
@@ -127,7 +127,7 @@ export class PharmacyMedicinesController {
 
   @Put(':id/branches/:branchId')
   @HttpCode(200)
-  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersWrite, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'Switch a medicine on or off for one branch (no row = on everywhere)' })
   async setBranch(
     @Req() req: HttpReq,

@@ -8,7 +8,7 @@ import { breakdownUnits } from '../pharmacy-stock/engine/stock-display';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
 import { entryFactor } from '../pharmacy-stock/engine/stock-money';
-import { hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
+import { hospitalToday, hospitalZone, isoDate as iso } from '../pharmacy-stock/engine/stock-time';
 import {
   PharmacyErrorCode,
   invalid,
@@ -18,7 +18,10 @@ import {
 } from '../pharmacy-stock/pharmacy-errors';
 import type { PharmacyActor } from '../pharmacy-stock/pharmacy-medicines.service';
 import { asHttp } from '../pharmacy-stock/pharmacy-stock-api.errors';
-import { PHARMACY_MODULE_CODE } from '../pharmacy-stock/pharmacy-stock.config';
+import {
+  PHARMACY_MODULE_CODE,
+  PHARMACY_JOB_TIMEOUT_MS,
+} from '../pharmacy-stock/pharmacy-stock.config';
 import {
   PHARMACY_TRANSFERS_CONFIG as C,
   PHARMACY_TRANSFER_AUDIT as AUDIT,
@@ -28,8 +31,7 @@ import {
 } from './pharmacy-transfers.config';
 import { parseReceive, parseTransfer } from './pharmacy-transfers.rules';
 
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
-const LONG_JOB = { timeoutMs: 60_000 } as const;
+const LONG_JOB = { timeoutMs: PHARMACY_JOB_TIMEOUT_MS.standard } as const;
 const conflictAt = (reason: string, field?: string, extra?: Record<string, unknown>): never => {
   throw pharmacyError(409, PharmacyErrorCode.CONFLICT, {
     reason,

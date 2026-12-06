@@ -528,7 +528,7 @@ function OrderFormModal({
             label={f.expected}
             value={expected}
             maxLength={10}
-            placeholder="YYYY-MM-DD"
+            placeholder={copy.datePlaceholder}
             onChange={(e) => setExpected(e.target.value)}
           />
         </div>
@@ -983,7 +983,7 @@ function DeliveryModal({
             label={r.date}
             value={date}
             maxLength={10}
-            placeholder="YYYY-MM-DD"
+            placeholder={copy.datePlaceholder}
             onChange={(e) => {
               touch();
               setDate(e.target.value);

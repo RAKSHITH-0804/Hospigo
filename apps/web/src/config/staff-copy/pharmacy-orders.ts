@@ -1,5 +1,6 @@
 /** Staff copy of the purchase orders (P1b). Part of the Pharmacy module copy; wired in by pharmacy.ts. */
 export const pharmacyOrdersCopy = {
+  datePlaceholder: 'YYYY-MM-DD',
   title: 'Purchase orders',
   description:
     'Order medicines from a supplier, print the order, and receive the delivery against it. A delivery can come in parts.',

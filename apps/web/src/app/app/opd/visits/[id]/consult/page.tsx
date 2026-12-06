@@ -13,6 +13,7 @@ import type { VisitTestsResponse } from '@/lib/opd/tests-types';
 import { apiConsultationPath, apiVisitTestsPath, apiVisitVitalsPath } from '@/lib/opd/server';
 import { errorMessageFor } from '@/lib/patients/client';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 
 const copy = staffCopy.opd.clinical;
 const QUEUE_PATH = '/app/opd';
@@ -28,7 +29,7 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
   const canOrderTests = permissions.includes('opd.investigations.order');
   // read-only stock hint in the prescription box: only when Pharmacy is on and the doctor holds the tick
   const canCheckStock =
-    permissions.includes('pharmacy.stock.check') &&
+    permissions.includes(PHARMACY_PERMISSION.stockCheck) &&
     (session.enabledModules ?? []).some((m) => m.code === 'PHARMACY');
   const [consult, vitals, tests] = await Promise.all([
     fetchStaffOnServer<ConsultationResponse>(apiConsultationPath(id)),
