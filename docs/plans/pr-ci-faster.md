@@ -25,6 +25,10 @@ If you merge first, this PR waits forever for `ci (push)`, which no longer runs 
 
 Stacked PRs must keep `develop` as their base, otherwise they get no CI run.
 
+## Added after the independent review: no cancelled run on develop
+
+`cancel-in-progress` is now `${{ github.event_name == 'pull_request' }}`: a newer push to a pull request still replaces its older run (saves minutes), but two quick merges into `develop` no longer cancel the first merge's run, so every merge gets a full run. Nothing else in the file changed.
+
 ## Tests and checklist
 
 - No code or test change. `prettier --check` passes on the file.
