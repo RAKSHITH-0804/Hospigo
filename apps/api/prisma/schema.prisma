@@ -325,6 +325,8 @@ model Hospital {
   pharmacySettings          PharmacySettings?
   pharmacyOpeningImports    PharmacyOpeningImport[]
   pharmacyOpeningImportRows PharmacyOpeningImportRow[]
+  pharmacyRxLineStates      PharmacyRxLineState[]
+  pharmacyRxViewLogs        PharmacyRxViewLog[]
   pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
   pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
   pharmacyStockBatches      PharmacyStockBatch[]
@@ -2399,12 +2401,14 @@ model TerminologyOverride {
 
 /// Pharmacy P1-4a: the hospital's Pharmacy settings (one row per hospital, made on first save).
 model PharmacySettings {
-  id               String   @id @default(cuid())
-  tenantId         String   @unique @map("tenant_id")
+  id                    String   @id @default(cuid())
+  tenantId              String   @unique @map("tenant_id")
   /// Days before expiry that a batch counts as "expiring soon" (1 to 730; no row = 90).
-  expiringSoonDays Int      @default(90) @map("expiring_soon_days")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  expiringSoonDays      Int      @default(90) @map("expiring_soon_days")
+  /// Days a prescription stays open in the pharmacy inbox (1 to 30; no row = 3).
+  prescriptionValidDays Int      @default(3) @map("prescription_valid_days")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -2465,4 +2469,38 @@ model PharmacyOpeningImportRow {
   @@unique([tenantId, id])
   @@unique([tenantId, importId, rowNumber], map: "pharmacy_opening_import_rows_row_key")
   @@map("pharmacy_opening_import_rows")
+}
+
+/// Pharmacy P2a(a): what the pharmacy did with one prescription line. No row = Pending; Expired is worked out, never stored.
+model PharmacyRxLineState {
+  id                 String   @id @default(cuid())
+  tenantId           String   @map("tenant_id")
+  branchId           String   @map("branch_id")
+  prescriptionItemId String   @map("prescription_item_id")
+  state              String
+  markedBy           String   @map("marked_by")
+  markedAt           DateTime @default(now()) @map("marked_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, prescriptionItemId], map: "pharmacy_rx_line_states_item_key")
+  @@map("pharmacy_rx_line_states")
+}
+
+/// Pharmacy P2a(a): who opened or printed which prescription (DPDP). Insert only.
+model PharmacyRxViewLog {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  branchId       String   @map("branch_id")
+  viewerUserId   String   @map("viewer_user_id")
+  consultationId String   @map("consultation_id")
+  patientId      String   @map("patient_id")
+  action         String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_rx_view_log")
 }

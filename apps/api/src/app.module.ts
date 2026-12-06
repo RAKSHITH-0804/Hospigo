@@ -28,6 +28,7 @@ import { OpdReportsModule } from './modules/opd-reports/opd-reports.module';
 import { PrintTemplatesModule } from './modules/print-templates/print-templates.module';
 import { OpdVisitsModule } from './modules/opd-visits/opd-visits.module';
 import { PatientsModule } from './modules/patients/patients.module';
+import { PharmacyPrescriptionsModule } from './modules/pharmacy-prescriptions/pharmacy-prescriptions.module';
 import { PharmacyStockModule } from './modules/pharmacy-stock/pharmacy-stock.module';
 import { StorageModule } from './modules/storage/storage.module';
 
@@ -60,6 +61,7 @@ import { StorageModule } from './modules/storage/storage.module';
     OpdInvestigationsModule,
     OpdRefundsModule,
     PharmacyStockModule,
+    PharmacyPrescriptionsModule,
     DashboardModule,
     TerminologyModule,
     OpdPricesModule,

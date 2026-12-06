@@ -874,6 +874,31 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.prescription_items = item.id;
+
+    // Pharmacy P2a(a): a mark on that prescription line and a view-log row.
+    sampleB.pharmacy_rx_line_states = (
+      await prisma.pharmacyRxLineState.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          prescriptionItemId: item.id,
+          state: 'NOT_TAKEN',
+          markedBy: sampleB.users,
+        },
+      })
+    ).id;
+    sampleB.pharmacy_rx_view_log = (
+      await prisma.pharmacyRxViewLog.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          viewerUserId: sampleB.users,
+          consultationId: note.id,
+          patientId: sampleB.patients!,
+          action: 'OPEN',
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

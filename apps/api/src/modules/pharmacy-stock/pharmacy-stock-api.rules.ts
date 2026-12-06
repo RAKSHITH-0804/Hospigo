@@ -130,11 +130,26 @@ export function parseAdjust(body: unknown): {
   };
 }
 
-export function parseSettings(body: unknown): { expiringSoonDays: number } {
-  const o = objectOf(body, ['expiringSoonDays']);
-  const days = whole(o.expiringSoonDays, 'expiringSoonDays');
-  if (days < C.expiringSoonMinDays || days > C.expiringSoonMaxDays) {
-    err('expiringSoonDays', 'DAYS_OUT_OF_RANGE');
+export function parseSettings(body: unknown): {
+  expiringSoonDays?: number;
+  prescriptionValidDays?: number;
+} {
+  const o = objectOf(body, ['expiringSoonDays', 'prescriptionValidDays']);
+  const out: { expiringSoonDays?: number; prescriptionValidDays?: number } = {};
+  // at least one setting is needed; with none the answer names the first one
+  if (o.expiringSoonDays !== undefined || o.prescriptionValidDays === undefined) {
+    const days = whole(o.expiringSoonDays, 'expiringSoonDays');
+    if (days < C.expiringSoonMinDays || days > C.expiringSoonMaxDays) {
+      err('expiringSoonDays', 'DAYS_OUT_OF_RANGE');
+    }
+    out.expiringSoonDays = days;
   }
-  return { expiringSoonDays: days };
+  if (o.prescriptionValidDays !== undefined) {
+    const days = whole(o.prescriptionValidDays, 'prescriptionValidDays');
+    if (days < C.prescriptionValidMinDays || days > C.prescriptionValidMaxDays) {
+      err('prescriptionValidDays', 'DAYS_OUT_OF_RANGE');
+    }
+    out.prescriptionValidDays = days;
+  }
+  return out;
 }

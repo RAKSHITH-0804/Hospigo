@@ -1,3 +1,4 @@
+import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
@@ -68,6 +69,19 @@ export default async function PharmacyPage() {
     tabs.push({
       value: 'opening',
       content: <OpeningStockPanel canPost={may('pharmacy.stock.adjust')} />,
+    });
+  }
+
+  if (may('pharmacy.inbox.read')) {
+    tabs.unshift({
+      value: 'inbox',
+      content: (
+        <RxInbox
+          canMark={may('pharmacy.dispense.write') || may('pharmacy.prescriptions.print')}
+          canLog={may('pharmacy.settings.write')}
+          canSettings={may('pharmacy.settings.write')}
+        />
+      ),
     });
   }
 

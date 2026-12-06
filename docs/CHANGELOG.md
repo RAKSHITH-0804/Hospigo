@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P2a(a), prescription inbox (branch `feature/pharmacy-p2a-prescription-inbox`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** the Prescriptions tab (cards with masked phone, token, doctor, days left; search by name, token, phone or UHID; open one; mark a line Not taken, Bought outside or back to Pending; the view log; the days setting); routes under `/pharmacy/prescriptions`; module `pharmacy-prescriptions`; migrations `20261204100000_pharmacy_settings_rx_days` and `20261204110000_pharmacy_rx_lines_and_view_log`; Postman collection `hospigo-pharmacy-prescription-inbox`.
+- **Changed:** `GET` and `PUT /pharmacy/stock/settings` also carry `prescriptionValidDays` (1 to 30, default 3); the old `expiringSoonDays` body still works.
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** one column on `pharmacy_settings`; two tables, `pharmacy_rx_line_states` and `pharmacy_rx_view_log` (insert only), forced RLS, no delete for the application login, a trigger that keeps a mark in the branch of its line. No new permission code; `roles:upgrade` is not needed. No OPD table is written.
+- **New .env keys (names only):** none.
+- **Tests:** API 1570 to 1604 (121 suites; new: endpoint 21, rules 8, DB 5); web 2182 to 2200 (196 suites; new: inbox 9, helpers 3, routes 5, page 1); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p2a-prescription-inbox.md`.
+- **Follow-ups and open items:** dispensing sets Given and Partly given later; printing is the next PR; lists read at most 1000 prescriptions of the window.
+
 ## 2026-12-06 — Pharmacy P1c(b), opening stock import (branch `feature/pharmacy-p1c-opening-import`)
 
 - **Commit hash(es):** unverified (see the branch)
