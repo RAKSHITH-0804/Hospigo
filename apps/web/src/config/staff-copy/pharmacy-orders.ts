@@ -163,6 +163,12 @@ export const pharmacyOrdersCopy = {
   errors: {
     notFound: 'This order is not available to this branch.',
     reasons: {
+      ID_INVALID: 'That reference is not valid. Reload and try again.',
+      FILTER_INVALID: 'That filter is not available. Reload and try again.',
+      STATUS_INVALID: 'That status is not available. Reload and try again.',
+      BOX_INVALID: 'That choice is not available. Reload and try again.',
+      BOOLEAN_INVALID: 'Choose yes or no.',
+      TOO_MANY: 'There are too many items in one request.',
       SUPPLIER_NOT_FOUND: 'That supplier is not available.',
       MEDICINE_NOT_FOUND: 'A medicine on the list is not available.',
       DUPLICATE_MEDICINE: 'A medicine can be on an order only once.',

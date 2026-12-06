@@ -9,7 +9,7 @@ import {
 
 /** Browser calls to the Next route handlers of the Suppliers tab. Tokens never reach the browser. */
 
-export type SuppliersQuery = { q: string; active: SupplierActiveFilter; page: number };
+type SuppliersQuery = { q: string; active: SupplierActiveFilter; page: number };
 
 export function listSuppliers(
   query: SuppliersQuery,

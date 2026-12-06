@@ -160,6 +160,14 @@ export const pharmacyCopy = {
     branchSaved: 'Branch availability saved.',
     errors: {
       reasons: {
+        ID_INVALID: 'That reference is not valid. Reload and try again.',
+        FILTER_INVALID: 'That filter is not available. Reload and try again.',
+        STATUS_INVALID: 'That status is not available. Reload and try again.',
+        BOX_INVALID: 'That choice is not available. Reload and try again.',
+        BOOLEAN_INVALID: 'Choose yes or no.',
+        TOO_MANY: 'There are too many items in one request.',
+        BRANCH_REQUIRED: 'Choose a branch.',
+        BRANCH_ENABLED_INVALID: 'Choose switched on or switched off.',
         CODE_REQUIRED: 'Type a code.',
         CODE_INVALID:
           'The code may use letters, digits, dot, dash and underscore only, up to 40 characters.',
@@ -259,6 +267,14 @@ export const pharmacyCopy = {
     },
     errors: {
       reasons: {
+        ID_INVALID: 'That reference is not valid. Reload and try again.',
+        FILTER_INVALID: 'That filter is not available. Reload and try again.',
+        STATUS_INVALID: 'That status is not available. Reload and try again.',
+        BOX_INVALID: 'That choice is not available. Reload and try again.',
+        BOOLEAN_INVALID: 'Choose yes or no.',
+        TOO_MANY: 'There are too many items in one request.',
+        BRANCH_REQUIRED: 'Choose a branch.',
+        BRANCH_ENABLED_INVALID: 'Choose switched on or switched off.',
         CODE_REQUIRED: 'Type a code.',
         CODE_INVALID:
           'The code may use letters, digits, dot, dash and underscore only, up to 40 characters.',

@@ -84,6 +84,7 @@ export function StockScreen({
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [openReceipt, setOpenReceipt] = useState<string | null>(null);
   const [days, setDays] = useState(String(initial?.expiringSoonDays ?? ''));
+  const [savingDays, setSavingDays] = useState(false);
   const first = useRef(true);
 
   useEffect(() => {
@@ -159,7 +160,10 @@ export function StockScreen({
       });
       return;
     }
+    if (savingDays) return;
+    setSavingDays(true);
     const result = await saveStockSettings(n);
+    setSavingDays(false);
     if (!result.ok) {
       setFlash({ kind: 'error', text: stockErrorMessage(result) });
       return;
@@ -311,8 +315,8 @@ export function StockScreen({
             maxLength={4}
             onChange={(event) => setDays(event.target.value)}
           />
-          <Button type="submit" variant="outline">
-            {copy.settings.save}
+          <Button type="submit" variant="outline" disabled={savingDays}>
+            {savingDays ? copy.settings.saving : copy.settings.save}
           </Button>
         </form>
       ) : null}

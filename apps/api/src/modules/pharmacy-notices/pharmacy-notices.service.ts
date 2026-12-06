@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
 import { notFound } from '../pharmacy-stock/pharmacy-errors';
@@ -13,7 +14,10 @@ export const PHARMACY_NOTICE_PAGE_SIZE = 25;
  */
 @Injectable()
 export class PharmacyNoticesService {
-  constructor(private readonly tenantDb: TenantDb) {}
+  constructor(
+    private readonly tenantDb: TenantDb,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
   /** Writes a notice on the caller's transaction (so it exists only if the change it is about was kept). */
   async create(
@@ -93,7 +97,7 @@ export class PharmacyNoticesService {
       if (found.readAt === null) {
         await tx.pharmacyNotice.update({
           where: { tenantId_id: { tenantId: actor.tenantId, id } },
-          data: { readBy: actor.userId, readAt: new Date() },
+          data: { readBy: actor.userId, readAt: this.clock.now() },
         });
       }
       return { id, read: true };

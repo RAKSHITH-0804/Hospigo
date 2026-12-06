@@ -161,6 +161,14 @@ export const pharmacyActionsCopy = {
   errors: {
     notFound: 'This item is not available to this branch.',
     reasons: {
+      ID_INVALID: 'That reference is not valid. Reload and try again.',
+      FILTER_INVALID: 'That filter is not available. Reload and try again.',
+      STATUS_INVALID: 'That status is not available. Reload and try again.',
+      BOX_INVALID: 'That choice is not available. Reload and try again.',
+      BOOLEAN_INVALID: 'Choose yes or no.',
+      TOO_MANY: 'There are too many items in one request.',
+      LETTER_INVALID: 'Choose a letter from A to Z.',
+      NO_MEDICINES: 'Choose at least one medicine, or leave the selection empty.',
       REQUIRED: 'Write the reason.',
       NUMBER_INVALID: 'Type a whole number.',
       TOO_LONG: 'That text is too long.',
@@ -176,6 +184,7 @@ export const pharmacyActionsCopy = {
       FIELD_UNKNOWN: 'The request was not understood. Reload and try again.',
     } as Record<string, string>,
     conflicts: {
+      BATCH_MOVED: 'The batch moved while this was being saved. Reload and count it again.',
       INSUFFICIENT_STOCK: 'There is not that much stock in the batch.',
       NOT_EXPIRED: 'This batch has not expired. Use a write-off for a loss.',
       NOTHING_TO_DISPOSE: 'This batch has nothing left to dispose of.',

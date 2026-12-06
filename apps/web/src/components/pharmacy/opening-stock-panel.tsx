@@ -36,7 +36,7 @@ const VARIANT: Record<OpeningStatus, BadgeVariant> = {
 };
 
 /** The calm sentence for a refused request (never upstream text). */
-export function openingErrorMessage(error: PatientsApiError): string {
+function openingErrorMessage(error: PatientsApiError): string {
   if (error.code === 'IMPORT_FILE_INVALID' || error.code === 'PHARMACY_INVALID') {
     return (error.reason ? copy.fileReasons[error.reason] : undefined) ?? copy.fallback;
   }

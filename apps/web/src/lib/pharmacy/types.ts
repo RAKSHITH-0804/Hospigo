@@ -32,7 +32,7 @@ export type MedicineRow = {
   disabledBranchIds: string[];
 };
 
-export type PharmacyBranch = { id: string; code: string; name: string; canEdit: boolean };
+type PharmacyBranch = { id: string; code: string; name: string; canEdit: boolean };
 
 export type MedicinesResponse = {
   items: MedicineRow[];

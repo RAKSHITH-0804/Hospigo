@@ -1,6 +1,6 @@
 /** Pharmacy stock (P1-4b): the shapes of the API answers and the route paths. */
 
-export const API_PHARMACY_STOCK = '/pharmacy/stock';
+const API_PHARMACY_STOCK = '/pharmacy/stock';
 export const API_PHARMACY_STOCK_OVERVIEW = `${API_PHARMACY_STOCK}/overview`;
 
 export const PHARMACY_STOCK_ROUTES = {
