@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { InputField } from '@/components/ui/field';
+import { InputField, SelectField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -23,6 +23,7 @@ import {
 import type {
   AuditDetail,
   AuditLine,
+  AuditSelection,
   AuditStatus,
   AuditSummary,
   Paged,
@@ -33,6 +34,14 @@ const copy = staffCopy.pharmacy.actions.audit;
 const paging = staffCopy.pagination;
 const none = staffCopy.pharmacy.actions.none;
 const WHOLE = /^\d{1,7}$/;
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const EMPTY_SELECTION: AuditSelection = {
+  note: '',
+  q: '',
+  category: '',
+  letterFrom: '',
+  letterTo: '',
+};
 const VARIANT: Record<AuditStatus, BadgeVariant> = {
   OPEN: 'info',
   APPROVED: 'success',
@@ -55,7 +64,7 @@ export function StockAuditPanel({
   const [error, setError] = useState(false);
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  const [selection, setSelection] = useState<AuditSelection>(EMPTY_SELECTION);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -83,7 +92,7 @@ export function StockAuditPanel({
   async function onStart() {
     setBusy(true);
     setMessage(null);
-    const result = await startAudit(note);
+    const result = await startAudit(selection);
     setBusy(false);
     if (!result.ok) {
       // an audit may already be open (started by someone else): the list below then shows it
@@ -91,7 +100,7 @@ export function StockAuditPanel({
       setTick((n) => n + 1);
       return;
     }
-    setNote('');
+    setSelection(EMPTY_SELECTION);
     reload();
     setOpenId(result.data.id);
   }
@@ -163,16 +172,65 @@ export function StockAuditPanel({
           </Button>
         </Alert>
       ) : (
-        <div className="cluster-end">
-          <InputField
-            label={copy.note}
-            value={note}
-            maxLength={300}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <Button type="button" onClick={() => void onStart()} disabled={busy}>
-            {busy ? copy.starting : copy.start}
-          </Button>
+        <div className="section-stack">
+          <h3 className="type-label-strong">{copy.selectionTitle}</h3>
+          <p className="type-small text-muted-foreground">{copy.selectionHint}</p>
+          <div className="cluster-end">
+            <InputField
+              label={copy.selectionSearch}
+              value={selection.q}
+              maxLength={60}
+              onChange={(event) => setSelection((x) => ({ ...x, q: event.target.value }))}
+            />
+            <InputField
+              label={copy.selectionCategory}
+              value={selection.category}
+              maxLength={60}
+              onChange={(event) => setSelection((x) => ({ ...x, category: event.target.value }))}
+            />
+            <SelectField
+              label={copy.selectionFrom}
+              value={selection.letterFrom}
+              onChange={(event) =>
+                setSelection((x) => ({
+                  ...x,
+                  letterFrom: event.target.value,
+                  letterTo: event.target.value ? x.letterTo : '',
+                }))
+              }
+            >
+              <option value="">{copy.selectionAny}</option>
+              {LETTERS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label={copy.selectionTo}
+              value={selection.letterTo}
+              disabled={!selection.letterFrom}
+              onChange={(event) => setSelection((x) => ({ ...x, letterTo: event.target.value }))}
+            >
+              <option value="">{copy.selectionAny}</option>
+              {LETTERS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="cluster-end">
+            <InputField
+              label={copy.note}
+              value={selection.note}
+              maxLength={300}
+              onChange={(event) => setSelection((x) => ({ ...x, note: event.target.value }))}
+            />
+            <Button type="button" onClick={() => void onStart()} disabled={busy}>
+              {busy ? copy.starting : copy.start}
+            </Button>
+          </div>
         </div>
       )}
       {message ? <Alert tone="danger">{message}</Alert> : null}
@@ -251,7 +309,11 @@ function AuditModal({
   const isOpen = audit?.status === 'OPEN';
   const pending = Object.entries(typed).filter(([lineId, text]) => {
     const line = audit?.lines.find((l) => l.id === lineId);
-    return line && text.trim() !== '' && text.trim() !== String(line.countedUnits ?? '');
+    return (
+      line &&
+      text.trim() !== '' &&
+      (line.movedSince || text.trim() !== String(line.countedUnits ?? ''))
+    );
   });
 
   async function onSave(): Promise<boolean> {
@@ -315,7 +377,18 @@ function AuditModal({
           {l.movedSince && isOpen ? (
             <>
               {' '}
-              <Badge variant="warning">{copy.movedSince}</Badge>
+              <Badge variant="warning">{copy.movedSince}</Badge>{' '}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setTyped((t) => ({ ...t, [l.id]: '' }));
+                  document.getElementById(`count-${l.id}`)?.focus();
+                }}
+              >
+                {copy.recount}
+              </Button>
             </>
           ) : null}
         </>
@@ -343,7 +416,11 @@ function AuditModal({
             hideLabel
             inputMode="numeric"
             maxLength={7}
-            value={typed[l.id] ?? (l.countedUnits === null ? '' : String(l.countedUnits))}
+            id={`count-${l.id}`}
+            placeholder={l.movedSince ? copy.recountPlaceholder : undefined}
+            value={
+              typed[l.id] ?? (l.countedUnits === null || l.movedSince ? '' : String(l.countedUnits))
+            }
             onChange={(event) => setTyped((t) => ({ ...t, [l.id]: event.target.value }))}
           />
         ) : l.countedUnits === null ? (
@@ -387,6 +464,11 @@ function AuditModal({
               : ''}
           </p>
           <DataTable columns={columns} rows={audit.lines} ariaLabel={copy.openTitle} />
+          {isOpen && audit.movedCount > 0 ? (
+            <Alert tone="warning">
+              {copy.movedWarning.replace('{n}', String(audit.movedCount))}
+            </Alert>
+          ) : null}
           {isOpen && canAudit ? (
             <p className="type-small text-muted-foreground">{copy.approveNote}</p>
           ) : null}
@@ -403,7 +485,7 @@ function AuditModal({
                   type="button"
                   variant="outline"
                   onClick={() => void onApprove()}
-                  disabled={busy !== null}
+                  disabled={busy !== null || audit.movedCount > 0}
                 >
                   {busy === 'approve' ? copy.approving : copy.approve}
                 </Button>

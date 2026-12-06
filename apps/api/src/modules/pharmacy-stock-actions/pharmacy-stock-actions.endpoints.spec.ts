@@ -650,21 +650,73 @@ describe('Pharmacy stock actions (HTTP, hospigo_test)', () => {
       expect((await startAudit(t.adminMain, { medicineIds: [m.id] })).status).toBe(201);
     });
 
-    it('keeps a sale made after the count began: the difference is posted, not the counted total', async () => {
+    it('a sale made BEFORE the count is typed is not taken off twice (the H1 case)', async () => {
       const m = await addMedicine();
       const b = await stock(m.id, 2); // 20
       const a = await audit([m.id]);
       expect((await writeOff(b, 5, 'Sold meanwhile')).status).toBe(201); // 15 now
       const lineId = a.lines[0]!.id;
-      await count(t.adminMain, a.id, [{ lineId, countedUnits: 18 }]); // counted 18 of the 20 it began with: minus 2
+      // the shelf really holds 15: counted 15 against the 15 the system holds now, no difference
+      await count(t.adminMain, a.id, [{ lineId, countedUnits: 15 }]);
       const view = await http().get(`/pharmacy/stock/audits/${a.id}`).set(as(t.adminMain));
-      expect(view.body.lines[0]).toMatchObject({ movedSince: true, difference: -2 });
+      expect(view.body.lines[0]).toMatchObject({
+        systemUnits: 20,
+        countSystemQuantity: 15,
+        countedUnits: 15,
+        difference: 0,
+        movedSince: false,
+      });
+      expect(view.body).toMatchObject({ differenceLines: 0, movedCount: 0 });
       const done = await approve(t.adminMain, a.id);
       expect(done.status).toBe(200);
-      expect(await onHand(b)).toBe(13); // 15 - 2, the write-off of 5 is kept
+      expect(done.body).toMatchObject({ status: 'APPROVED', linesChanged: 0 });
+      expect(await onHand(b)).toBe(15); // not 10
+      expect((await movements(b)).filter((x) => x.movementType === 'ADJUSTMENT')).toHaveLength(0);
     });
 
-    it('posts nothing when a difference cannot be applied, and the audit stays open', async () => {
+    it('a count that differs posts exactly that difference from the stored quantity', async () => {
+      const m = await addMedicine();
+      const b = await stock(m.id, 2); // 20
+      const a = await audit([m.id]);
+      await writeOff(b, 5, 'Sold meanwhile'); // 15
+      await count(t.adminMain, a.id, [{ lineId: a.lines[0]!.id, countedUnits: 13 }]); // 2 missing
+      expect((await approve(t.adminMain, a.id)).status).toBe(200);
+      expect(await onHand(b)).toBe(13);
+      expect((await movements(b)).at(-1)).toMatchObject({
+        movementType: 'ADJUSTMENT',
+        quantityDelta: -2,
+      });
+    });
+
+    it('a sale AFTER the count blocks that line until it is counted again; a recount then approves', async () => {
+      const m = await addMedicine();
+      const b = await stock(m.id, 2); // 20
+      const a = await audit([m.id]);
+      const lineId = a.lines[0]!.id;
+      await count(t.adminMain, a.id, [{ lineId, countedUnits: 18 }]); // snapshot 20
+      expect((await writeOff(b, 5, 'Sold after the count')).status).toBe(201); // 15 now
+      const view = await http().get(`/pharmacy/stock/audits/${a.id}`).set(as(t.adminMain));
+      expect(view.body.lines[0]).toMatchObject({ movedSince: true, countSystemQuantity: 20 });
+      expect(view.body.movedCount).toBe(1);
+      const refused = await approve(t.adminMain, a.id);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({
+        reason: 'STOCK_MOVED_SINCE_COUNT',
+        field: 'lines.0.countedUnits',
+      });
+      expect(await onHand(b)).toBe(15); // nothing posted
+      expect(
+        (await owner.pharmacyStockAudit.findFirstOrThrow({ where: { id: a.id } })).status,
+      ).toBe('OPEN');
+      // recount (the same number is fine: it stores a new snapshot), then approve
+      await count(t.adminMain, a.id, [{ lineId, countedUnits: 13 }]);
+      const again = await http().get(`/pharmacy/stock/audits/${a.id}`).set(as(t.adminMain));
+      expect(again.body.lines[0]).toMatchObject({ movedSince: false, countSystemQuantity: 15 });
+      expect((await approve(t.adminMain, a.id)).status).toBe(200);
+      expect(await onHand(b)).toBe(13);
+    });
+
+    it('posts nothing for any line while one line is moved, and counting the same number again clears it', async () => {
       const m1 = await addMedicine();
       const m2 = await addMedicine();
       const b1 = await stock(m1.id, 2);
@@ -673,23 +725,21 @@ describe('Pharmacy stock actions (HTTP, hospigo_test)', () => {
       const lines = await owner.pharmacyStockAuditLine.findMany({ where: { auditId: a.id } });
       const l1 = lines.find((l) => l.batchId === b1)!.id;
       const l2 = lines.find((l) => l.batchId === b2)!.id;
-      await writeOff(b2, 18, 'Gone meanwhile'); // 2 left
       await count(t.adminMain, a.id, [
         { lineId: l1, countedUnits: 25 }, // plus 5, fine
-        { lineId: l2, countedUnits: 0 }, // minus 20 but only 2 left
+        { lineId: l2, countedUnits: 20 }, // no difference
       ]);
+      await writeOff(b2, 18, 'Gone after the count'); // 2 left: moved
       const res = await approve(t.adminMain, a.id);
       expect(res.status).toBe(409);
       expect(res.body.reason).toBe('STOCK_MOVED_SINCE_COUNT');
-      expect(await onHand(b1)).toBe(20); // the plus was not posted
+      expect(await onHand(b1)).toBe(20); // the plus of the other line was not posted
       expect(await onHand(b2)).toBe(2);
-      const row = await owner.pharmacyStockAudit.findFirstOrThrow({ where: { id: a.id } });
-      expect(row.status).toBe('OPEN');
-      // the person fixes the count and approves
-      await count(t.adminMain, a.id, [{ lineId: l2, countedUnits: 19 }]);
+      // counting the moved line again, even with the number it had, stores the new snapshot
+      await count(t.adminMain, a.id, [{ lineId: l2, countedUnits: 2 }]);
       expect((await approve(t.adminMain, a.id)).status).toBe(200);
       expect(await onHand(b1)).toBe(25);
-      expect(await onHand(b2)).toBe(1);
+      expect(await onHand(b2)).toBe(2);
     });
 
     it('refuses to approve an audit with nothing counted, and it stays open', async () => {
@@ -755,6 +805,69 @@ describe('Pharmacy stock actions (HTTP, hospigo_test)', () => {
         200,
       );
     });
+
+    it('the list holds summaries only (no lines), with the counts; the lines come with one audit', async () => {
+      const m = await addMedicine();
+      await stock(m.id, 1);
+      const a = await audit([m.id]);
+      await count(t.adminMain, a.id, [{ lineId: a.lines[0]!.id, countedUnits: 9 }]);
+      const list = await http().get('/pharmacy/stock/audits').set(as(t.adminMain));
+      const row = list.body.items.find((x: { id: string }) => x.id === a.id);
+      expect(row).toMatchObject({
+        lineCount: 1,
+        countedCount: 1,
+        differenceLines: 1,
+        status: 'OPEN',
+      });
+      expect(row).not.toHaveProperty('lines');
+      const one = await http().get(`/pharmacy/stock/audits/${a.id}`).set(as(t.adminMain));
+      expect(one.body.lines).toHaveLength(1);
+    });
+
+    it('starts for a selection: a name or code search, a form, a letter range; an empty selection is refused', async () => {
+      const tagText = tag();
+      const make = async (name: string, form: string) =>
+        (
+          await http()
+            .post('/pharmacy/medicines')
+            .set(as(t.adminMain))
+            .send({
+              code: `SEL${tag()}`,
+              name: `${name} ${tagText}`,
+              form,
+              unitsPerPack: 10,
+              packsPerBox: 5,
+            })
+        ).body as { id: string };
+      const alpha = await make('Alpha', 'Tablet');
+      const delta = await make('Delta', 'Syrup');
+      const zeta = await make('Zeta', 'Tablet');
+      for (const m of [alpha, delta, zeta]) await stock(m.id, 1);
+      const startWith = async (body: object) => {
+        const res = await startAudit(t.adminMain, body);
+        const ids =
+          res.status === 201
+            ? [...new Set(res.body.lines.map((l: { medicineId: string }) => l.medicineId))]
+            : [];
+        if (res.status === 201) await cancel(t.adminMain, res.body.id);
+        return { status: res.status, ids };
+      };
+      expect(await startWith({ q: tagText, letterFrom: 'A', letterTo: 'D' })).toEqual({
+        status: 201,
+        ids: expect.arrayContaining([alpha.id, delta.id]),
+      });
+      const byLetters = await startWith({ q: tagText, letterFrom: 'A', letterTo: 'D' });
+      expect(byLetters.ids).not.toContain(zeta.id);
+      const byForm = await startWith({ q: tagText, category: 'tablet' });
+      expect(byForm.ids.sort()).toEqual([alpha.id, zeta.id].sort());
+      const one = await startWith({ q: `Delta ${tagText}` });
+      expect(one.ids).toEqual([delta.id]);
+      const none = await startAudit(t.adminMain, { q: `nosuchmedicine${tagText}` });
+      expect(none.status).toBe(409);
+      expect(none.body.reason).toBe('NOTHING_TO_COUNT');
+      expect((await startAudit(t.adminMain, { letterFrom: '1' })).status).toBe(400);
+      expect((await startAudit(t.adminMain, { letterTo: 'C' })).status).toBe(400);
+    });
   });
 
   describe('a correction of one batch', () => {
@@ -765,7 +878,23 @@ describe('Pharmacy stock actions (HTTP, hospigo_test)', () => {
         delta: -2,
         reason: 'Count correction',
       });
-      expect(res.status).toBeLessThan(300);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: b, quantityUnits: 8 });
+      const notices = await owner.pharmacyNotice.findMany({
+        where: { tenantId: A.tenant, kind: 'STOCK_ADJUSTMENT', referenceId: b },
+      });
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toMatchObject({
+        branchId: A.main,
+        referenceType: 'pharmacy_stock_batches',
+      });
+      expect(notices[0]!.details).toEqual({ units: 2, plus: false });
+      // a refused correction writes no notice
+      const refused = await post(`/pharmacy/stock/batches/${b}/adjust`, t.adminMain, {
+        delta: -99,
+        reason: 'Too much',
+      });
+      expect(refused.status).toBe(409);
       expect(
         await owner.pharmacyNotice.count({
           where: { tenantId: A.tenant, kind: 'STOCK_ADJUSTMENT', referenceId: b },

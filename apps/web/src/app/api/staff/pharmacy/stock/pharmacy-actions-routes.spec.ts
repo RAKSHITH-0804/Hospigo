@@ -90,7 +90,7 @@ describe('stock change routes of the web app', () => {
 
   it('a write from another origin, without JSON or without a session is refused before the API', async () => {
     const other = await writeOff(write('POST', {}, { Origin: 'https://evil.example' }));
-    expect(other.status).toBe(403);
+    expect([other.status, await other.json()]).toEqual([403, { code: 'UNKNOWN' }]);
     const noJson = await writeOff(
       new Request(`${ORIGIN}/x`, {
         method: 'POST',
@@ -98,9 +98,9 @@ describe('stock change routes of the web app', () => {
         body: 'x',
       }),
     );
-    expect(noJson.status).toBeGreaterThanOrEqual(400);
+    expect([noJson.status, await noJson.json()]).toEqual([415, { code: 'UNKNOWN' }]);
     const array = await writeOff(write('POST', [1]));
-    expect(array.status).toBe(400);
+    expect([array.status, await array.json()]).toEqual([400, { code: 'UNKNOWN' }]);
     expect(callStaffApiMock).not.toHaveBeenCalled();
     hasAccessCookie = false;
     const noSession = await writeOff(write('POST', {}));

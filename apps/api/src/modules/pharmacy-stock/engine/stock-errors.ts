@@ -4,6 +4,7 @@
  */
 export type StockErrorCode =
   | 'INSUFFICIENT_STOCK'
+  | 'BATCH_MOVED'
   | 'EXPIRY_MISMATCH'
   | 'MRP_MISMATCH'
   | 'PACK_STRUCTURE_CHANGED'

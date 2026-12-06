@@ -2731,16 +2731,18 @@ model PharmacyStockAudit {
 
 /// One batch on a stock audit: what the system held when it began and what was counted.
 model PharmacyStockAuditLine {
-  id           String    @id @default(cuid())
-  tenantId     String    @map("tenant_id")
-  auditId      String    @map("audit_id")
-  lineNo       Int       @map("line_no")
-  medicineId   String    @map("medicine_id")
-  batchId      String    @map("batch_id")
-  systemUnits  Int       @map("system_units")
-  countedUnits Int?      @map("counted_units")
-  countedBy    String?   @map("counted_by")
-  countedAt    DateTime? @map("counted_at") @db.Timestamptz(3)
+  id                  String    @id @default(cuid())
+  tenantId            String    @map("tenant_id")
+  auditId             String    @map("audit_id")
+  lineNo              Int       @map("line_no")
+  medicineId          String    @map("medicine_id")
+  batchId             String    @map("batch_id")
+  systemUnits         Int       @map("system_units")
+  countedUnits        Int?      @map("counted_units")
+  /// the batch quantity the system held when the count was typed; the approval posts counted minus this
+  countSystemQuantity Int?      @map("count_system_quantity")
+  countedBy           String?   @map("counted_by")
+  countedAt           DateTime? @map("counted_at") @db.Timestamptz(3)
 
   hospital Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   audit    PharmacyStockAudit @relation(fields: [tenantId, auditId], references: [tenantId, id], onDelete: Cascade)

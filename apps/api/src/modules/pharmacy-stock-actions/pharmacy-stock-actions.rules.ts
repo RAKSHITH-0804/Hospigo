@@ -104,8 +104,21 @@ export function parseSupplierReturn(body: unknown): ReturnInput {
   };
 }
 
+const letterOf = (v: unknown, field: string): string | null => {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string' || !/^[A-Za-z]$/.test(v)) return err(field, 'LETTER_INVALID');
+  return v.toUpperCase();
+};
+
 export function parseAuditStart(body: unknown) {
-  const o = objectOf(body ?? {}, ['note', 'medicineIds']);
+  const o = objectOf(body ?? {}, [
+    'note',
+    'medicineIds',
+    'q',
+    'category',
+    'letterFrom',
+    'letterTo',
+  ]);
   let medicineIds: string[] | null = null;
   if (o.medicineIds !== undefined && o.medicineIds !== null) {
     if (!Array.isArray(o.medicineIds) || o.medicineIds.length === 0) {
@@ -114,7 +127,17 @@ export function parseAuditStart(body: unknown) {
     if (o.medicineIds.length > C.maxAuditMedicines) return err('medicineIds', 'TOO_MANY');
     medicineIds = [...new Set(o.medicineIds.map((id, i) => idOf(id, `medicineIds.${i}`)))];
   }
-  return { note: optionalText(o.note, 'note', C.noteMax), medicineIds };
+  const letterFrom = letterOf(o.letterFrom, 'letterFrom');
+  const letterTo = letterOf(o.letterTo, 'letterTo');
+  if (letterTo && !letterFrom) return err('letterFrom', 'REQUIRED');
+  return {
+    note: optionalText(o.note, 'note', C.noteMax),
+    medicineIds,
+    q: optionalText(o.q, 'q', C.selectionTextMax),
+    category: optionalText(o.category, 'category', C.selectionTextMax),
+    letterFrom,
+    letterTo,
+  };
 }
 
 export function parseCounts(body: unknown) {

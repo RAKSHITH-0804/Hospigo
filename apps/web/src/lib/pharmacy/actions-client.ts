@@ -3,6 +3,7 @@ import {
   PHARMACY_ACTION_ROUTES as R,
   type ActionResult,
   type AuditDetail,
+  type AuditSelection,
   type AuditSummary,
   type Paged,
   type ReturnDetail,
@@ -57,10 +58,16 @@ export const listReturns = (page: number): Promise<PatientsApiResult<Paged<Retur
 export const getReturn = (id: string): Promise<PatientsApiResult<ReturnDetail>> =>
   patientsApi<ReturnDetail>(idPath(R.returns, id));
 
-export const startAudit = (note: string): Promise<PatientsApiResult<AuditDetail>> =>
+export const startAudit = (selection: AuditSelection): Promise<PatientsApiResult<AuditDetail>> =>
   patientsApi<AuditDetail>(R.audits, {
     method: 'POST',
-    body: note.trim() ? { note: note.trim() } : {},
+    body: {
+      ...(selection.note.trim() ? { note: selection.note.trim() } : {}),
+      ...(selection.q.trim() ? { q: selection.q.trim() } : {}),
+      ...(selection.category.trim() ? { category: selection.category.trim() } : {}),
+      ...(selection.letterFrom ? { letterFrom: selection.letterFrom } : {}),
+      ...(selection.letterTo ? { letterTo: selection.letterTo } : {}),
+    },
   });
 
 export const listAudits = (page: number): Promise<PatientsApiResult<Paged<AuditSummary>>> =>

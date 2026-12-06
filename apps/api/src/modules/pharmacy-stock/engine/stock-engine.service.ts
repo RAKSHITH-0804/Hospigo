@@ -614,6 +614,8 @@ export class StockEngine {
       reason: string;
       idempotencyKey: string;
       reference?: MovementReference;
+      /** When given, the correction is refused (BATCH_MOVED) if the locked batch no longer holds exactly this quantity. */
+      expectedQuantity?: number;
     },
   ): Promise<{ movementId: string; quantityAfter: number; replay: boolean }> {
     const key = checkKey(input.idempotencyKey);
@@ -638,6 +640,11 @@ export class StockEngine {
     if (replayed)
       return { movementId: replayed.id, quantityAfter: replayed.quantityAfter, replay: true };
     const batch = await this.lockBatch(tx, ctx, input.batchId);
+    if (input.expectedQuantity !== undefined && batch.quantityOnHand !== input.expectedQuantity) {
+      throw new StockEngineError('BATCH_MOVED', 'expectedQuantity', {
+        available: batch.quantityOnHand,
+      });
+    }
     if (batch.quantityOnHand + input.delta < 0) {
       throw new StockEngineError('INSUFFICIENT_STOCK', 'delta', {
         available: batch.quantityOnHand,

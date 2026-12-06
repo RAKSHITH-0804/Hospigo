@@ -84,7 +84,24 @@ describe('pharmacy stock actions: request rules', () => {
   });
 
   it('an audit start may be empty; a medicine list must be a non-empty list of ids', () => {
-    expect(parseAuditStart(undefined)).toEqual({ note: null, medicineIds: null });
+    expect(parseAuditStart(undefined)).toEqual({
+      note: null,
+      medicineIds: null,
+      q: null,
+      category: null,
+      letterFrom: null,
+      letterTo: null,
+    });
+    expect(
+      parseAuditStart({ q: ' para ', category: 'Tablet', letterFrom: 'c', letterTo: 'f' }),
+    ).toMatchObject({
+      q: 'para',
+      category: 'Tablet',
+      letterFrom: 'C',
+      letterTo: 'F',
+    });
+    fails(() => parseAuditStart({ letterFrom: '12' }), 'letterFrom', 'LETTER_INVALID');
+    fails(() => parseAuditStart({ letterTo: 'C' }), 'letterFrom', 'REQUIRED');
     expect(parseAuditStart({ medicineIds: ['a', 'a', 'b'] }).medicineIds).toEqual(['a', 'b']);
     fails(() => parseAuditStart({ medicineIds: [] }), 'medicineIds', 'NO_MEDICINES');
   });

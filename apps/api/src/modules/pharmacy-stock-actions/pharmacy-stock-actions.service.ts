@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.service';
@@ -38,6 +39,14 @@ const conflictAt = (reason: string, field?: string, extra?: Record<string, unkno
     ...(field ? { field } : {}),
     ...(extra ?? {}),
   });
+};
+/** 'C','F' -> ['C','D','E','F'] (the first letters of medicine names a selection covers). */
+const lettersBetween = (from: string, to: string): string[] => {
+  const a = from.toUpperCase().charCodeAt(0);
+  const b = to.toUpperCase().charCodeAt(0);
+  const out: string[] = [];
+  for (let c = Math.min(a, b); c <= Math.max(a, b); c++) out.push(String.fromCharCode(c));
+  return out;
 };
 const keyOk = (key: string): boolean => key.length >= 8 && key.length <= 70 && !/\s|#/.test(key);
 
@@ -456,7 +465,7 @@ export class PharmacyStockActionsService {
       cancelledAt: a.cancelledAt,
       lineCount: a.lines.length,
       countedCount: counted.length,
-      differenceLines: counted.filter((l) => l.countedUnits !== l.systemUnits).length,
+      differenceLines: counted.filter((l) => l.countedUnits !== l.countSystemQuantity).length,
       linesChanged: a.linesChanged,
       unitsPlus: a.unitsPlus,
       unitsMinus: a.unitsMinus,
@@ -475,8 +484,15 @@ export class PharmacyStockActionsService {
       },
     });
     const byId = new Map(batches.map((b) => [b.id, b]));
+    const movedCount = a.lines.filter((l) => {
+      const b = byId.get(l.batchId);
+      return (
+        l.countedUnits !== null && b !== undefined && b.quantityOnHand !== l.countSystemQuantity
+      );
+    }).length;
     return {
       ...head,
+      movedCount,
       lines: a.lines.map((l) => {
         const b = byId.get(l.batchId);
         return {
@@ -493,9 +509,15 @@ export class PharmacyStockActionsService {
           expiryDate: b ? iso(b.expiryDate) : null,
           systemUnits: l.systemUnits,
           countedUnits: l.countedUnits,
-          difference: l.countedUnits === null ? null : l.countedUnits - l.systemUnits,
-          // the shelf moved since the audit began (a sale, a receipt ...): the approval keeps those movements
-          movedSince: b ? b.quantityOnHand !== l.systemUnits : false,
+          countSystemQuantity: l.countSystemQuantity,
+          // counted minus what the system held when the count was typed
+          difference:
+            l.countedUnits === null || l.countSystemQuantity === null
+              ? null
+              : l.countedUnits - l.countSystemQuantity,
+          // the batch moved after this count was typed (a sale, a receipt ...): the line must be counted again
+          movedSince:
+            l.countedUnits !== null && b ? b.quantityOnHand !== l.countSystemQuantity : false,
         };
       }),
     };
@@ -509,12 +531,43 @@ export class PharmacyStockActionsService {
         select: { id: true },
       });
       if (open) return conflictAt('AUDIT_ALREADY_OPEN', undefined, { auditId: open.id });
+      let medicineIds = input.medicineIds;
+      if (input.q || input.category || input.letterFrom) {
+        // a selection: medicines by name or code, by form (category) and/or by the first letter of the name
+        const letters = input.letterFrom
+          ? lettersBetween(input.letterFrom, input.letterTo ?? input.letterFrom)
+          : null;
+        const and: Prisma.MedicineWhereInput[] = [];
+        if (input.q) {
+          and.push({
+            OR: [
+              { name: { contains: input.q, mode: 'insensitive' } },
+              { code: { contains: input.q, mode: 'insensitive' } },
+            ],
+          });
+        }
+        if (input.category) and.push({ form: { equals: input.category, mode: 'insensitive' } });
+        if (letters) {
+          and.push({ OR: letters.map((l) => ({ name: { startsWith: l, mode: 'insensitive' } })) });
+        }
+        const found = await tx.medicine.findMany({
+          where: {
+            tenantId: actor.tenantId,
+            ...(medicineIds ? { id: { in: medicineIds } } : {}),
+            AND: and,
+          },
+          select: { id: true },
+          take: C.maxSelectionMedicines,
+        });
+        medicineIds = found.map((m) => m.id);
+        if (medicineIds.length === 0) return conflictAt('NOTHING_TO_COUNT');
+      }
       const batches = await tx.pharmacyStockBatch.findMany({
         where: {
           tenantId: actor.tenantId,
           branchId: actor.branchId,
           quantityOnHand: { gt: 0 },
-          ...(input.medicineIds ? { medicineId: { in: input.medicineIds } } : {}),
+          ...(medicineIds ? { medicineId: { in: medicineIds } } : {}),
         },
         orderBy: [{ medicineId: 'asc' }, { expiryDate: 'asc' }, { id: 'asc' }],
         select: { id: true, medicineId: true, quantityOnHand: true },
@@ -557,6 +610,7 @@ export class PharmacyStockActionsService {
     }, LONG_JOB);
   }
 
+  /** The audits of this branch as summaries: counts only, no lines (the lines load when one audit is opened). */
   async listAudits(actor: PharmacyActor, page = 1) {
     const take = C.listPageSize;
     return this.tenantDb.withTenant(async (tx) => {
@@ -568,11 +622,34 @@ export class PharmacyStockActionsService {
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (Math.max(page, 1) - 1) * take,
           take,
-          select: { id: true },
         }),
       ]);
-      const items = [];
-      for (const r of rows) items.push(await this.auditView(tx, actor, r.id, false));
+      const sums =
+        rows.length === 0
+          ? []
+          : await tx.$queryRaw<
+              Array<{ audit_id: string; lines: number; counted: number; differences: number }>
+            >`SELECT audit_id, count(*)::int AS lines, count(counted_units)::int AS counted,
+                     (count(*) FILTER (WHERE counted_units IS NOT NULL AND counted_units <> count_system_quantity))::int
+                       AS differences
+                FROM pharmacy_stock_audit_lines
+               WHERE tenant_id = ${actor.tenantId} AND audit_id IN (${Prisma.join(rows.map((r) => r.id))})
+               GROUP BY audit_id`;
+      const sumOf = new Map(sums.map((x) => [x.audit_id, x]));
+      const items = rows.map((a) => ({
+        id: a.id,
+        status: a.status as AuditStatus,
+        note: a.note,
+        createdAt: a.createdAt,
+        approvedAt: a.approvedAt,
+        cancelledAt: a.cancelledAt,
+        lineCount: sumOf.get(a.id)?.lines ?? 0,
+        countedCount: sumOf.get(a.id)?.counted ?? 0,
+        differenceLines: sumOf.get(a.id)?.differences ?? 0,
+        linesChanged: a.linesChanged,
+        unitsPlus: a.unitsPlus,
+        unitsMinus: a.unitsMinus,
+      }));
       return { page: Math.max(page, 1), pageSize: take, total, items };
     });
   }
@@ -604,9 +681,23 @@ export class PharmacyStockActionsService {
           auditId: id,
           id: { in: input.lines.map((l) => l.lineId) },
         },
-        select: { id: true },
+        select: { id: true, batchId: true },
       });
       const known = new Set(lines.map((l) => l.id));
+      // what the system holds for each of these batches right now: stored with the count it belongs to
+      const batchOfLine = new Map(lines.map((l) => [l.id, l.batchId]));
+      const held = new Map(
+        (
+          await tx.pharmacyStockBatch.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              id: { in: lines.map((l) => l.batchId) },
+            },
+            select: { id: true, quantityOnHand: true },
+          })
+        ).map((b) => [b.id, b.quantityOnHand]),
+      );
       const missing = input.lines.findIndex((l) => !known.has(l.lineId));
       if (missing >= 0) return invalid(`lines.${missing}.lineId`, 'LINE_NOT_FOUND');
       const now = this.clock.now();
@@ -614,7 +705,12 @@ export class PharmacyStockActionsService {
         try {
           await tx.pharmacyStockAuditLine.update({
             where: { tenantId_id: { tenantId: actor.tenantId, id: l.lineId } },
-            data: { countedUnits: l.countedUnits, countedBy: actor.userId, countedAt: now },
+            data: {
+              countedUnits: l.countedUnits,
+              countSystemQuantity: held.get(batchOfLine.get(l.lineId)!) ?? 0,
+              countedBy: actor.userId,
+              countedAt: now,
+            },
           });
         } catch (error) {
           // an approval that ran at the same moment finished the audit first
@@ -629,9 +725,12 @@ export class PharmacyStockActionsService {
   }
 
   /**
-   * Approves the audit: every counted line whose count differs from what the system held when the audit began is posted
-   * as an ADJUSTMENT of exactly that difference (so a sale made since the count is kept, not undone). If a batch cannot
-   * take its difference (it would go below zero) nothing is posted. A second approval answers with the finished audit.
+   * Approves the audit. Every counted line is posted as an ADJUSTMENT of counted minus the quantity the system held
+   * WHEN THAT COUNT WAS TYPED (stored on the line), so a sale or receipt made before the count is typed is never taken
+   * off twice. A line whose batch has moved since its count was typed is refused until it is counted again: nothing is
+   * posted at all (409 STOCK_MOVED_SINCE_COUNT, field lines.N.countedUnits). The batch quantity is checked again under
+   * the batch lock when the adjustment is made, so a sale at the same moment cannot slip in. A second approval answers
+   * with the finished audit.
    */
   async approveAudit(actor: PharmacyActor, id: string) {
     return this.tenantDb.withTenant(async (tx) => {
@@ -658,8 +757,29 @@ export class PharmacyStockActionsService {
         where: { tenantId: actor.tenantId, auditId: id },
         orderBy: { lineNo: 'asc' },
       });
-      const counted = lines.filter((l) => l.countedUnits !== null);
+      const counted = lines.filter(
+        (l) => l.countedUnits !== null && l.countSystemQuantity !== null,
+      );
       if (counted.length === 0) return conflictAt('NOTHING_COUNTED');
+      const held = new Map(
+        (
+          await tx.pharmacyStockBatch.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              id: { in: counted.map((l) => l.batchId) },
+            },
+            select: { id: true, quantityOnHand: true },
+          })
+        ).map((b) => [b.id, b.quantityOnHand]),
+      );
+      // refuse the whole approval while any counted line has moved since it was counted
+      const movedAt = lines.findIndex(
+        (l) => l.countedUnits !== null && (held.get(l.batchId) ?? -1) !== l.countSystemQuantity,
+      );
+      if (movedAt >= 0) {
+        return conflictAt('STOCK_MOVED_SINCE_COUNT', `lines.${movedAt}.countedUnits`);
+      }
       const reference = { type: C.referenceAudit, id };
       let changed = 0;
       let plus = 0;
@@ -668,8 +788,8 @@ export class PharmacyStockActionsService {
       for (const [index, l] of [...lines.entries()].sort((a, b) =>
         a[1].batchId.localeCompare(b[1].batchId),
       )) {
-        if (l.countedUnits === null) continue;
-        const diff = l.countedUnits - l.systemUnits;
+        if (l.countedUnits === null || l.countSystemQuantity === null) continue;
+        const diff = l.countedUnits - l.countSystemQuantity;
         if (diff === 0) continue;
         try {
           await this.engine.adjust(tx, ctx, {
@@ -678,15 +798,12 @@ export class PharmacyStockActionsService {
             reason: C.auditReason,
             reference,
             idempotencyKey: `audit-${id}-${l.id}`,
+            expectedQuantity: l.countSystemQuantity,
           });
         } catch (error) {
-          if (error instanceof StockEngineError && error.code === 'INSUFFICIENT_STOCK') {
-            // the shelf moved so much since the count that this difference cannot be posted; nothing is posted
-            return conflictAt(
-              'STOCK_MOVED_SINCE_COUNT',
-              `lines.${index}.countedUnits`,
-              error.details,
-            );
+          if (error instanceof StockEngineError && error.code === 'BATCH_MOVED') {
+            // a sale or receipt made it between the check above and the batch lock: nothing is posted
+            return conflictAt('STOCK_MOVED_SINCE_COUNT', `lines.${index}.countedUnits`);
           }
           if (error instanceof StockEngineError) {
             return asHttp(() =>

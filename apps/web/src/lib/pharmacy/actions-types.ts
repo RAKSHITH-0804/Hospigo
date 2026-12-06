@@ -90,10 +90,22 @@ export type AuditLine = {
   expiryDate: string | null;
   systemUnits: number;
   countedUnits: number | null;
+  /** what the system held when this count was typed; the approval posts counted minus this */
+  countSystemQuantity: number | null;
   difference: number | null;
+  /** the batch moved after this count was typed: the line must be counted again */
   movedSince: boolean;
 };
 
-export type AuditDetail = AuditSummary & { lines: AuditLine[] };
+export type AuditDetail = AuditSummary & { lines: AuditLine[]; movedCount: number };
+
+/** Which batches a new audit covers (all with stock when empty). */
+export type AuditSelection = {
+  note: string;
+  q: string;
+  category: string;
+  letterFrom: string;
+  letterTo: string;
+};
 
 export type Paged<T> = { page: number; pageSize: number; total: number; items: T[] };

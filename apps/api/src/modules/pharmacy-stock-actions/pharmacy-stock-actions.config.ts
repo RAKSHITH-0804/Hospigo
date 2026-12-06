@@ -9,6 +9,9 @@ export const PHARMACY_ACTIONS_CONFIG = {
   maxCountLines: 500,
   maxAuditBatches: 2000,
   maxAuditMedicines: 200,
+  /** medicines a name, form or letter selection may match before the batches are looked up */
+  maxSelectionMedicines: 5000,
+  selectionTextMax: 60,
   listPageSize: 25,
   referenceReturn: 'SUPPLIER_RETURN',
   referenceAudit: 'STOCK_AUDIT',

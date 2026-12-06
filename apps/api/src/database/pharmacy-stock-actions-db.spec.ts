@@ -243,7 +243,7 @@ describe('pharmacy supplier return and stock audit tables (hospigo_test)', () =>
       for (const c of ['branch_id', 'created_by', 'note', 'tenant_id', 'created_at']) {
         expect(await colPriv('pharmacy_stock_audits', c)).toBe(false);
       }
-      for (const c of ['counted_units', 'counted_by', 'counted_at']) {
+      for (const c of ['counted_units', 'counted_by', 'counted_at', 'count_system_quantity']) {
         expect(await colPriv('pharmacy_stock_audit_lines', c)).toBe(true);
       }
       for (const c of ['system_units', 'batch_id', 'audit_id', 'line_no']) {
@@ -343,7 +343,7 @@ describe('pharmacy supplier return and stock audit tables (hospigo_test)', () =>
       const bB = await batchOf(B);
       const line = await auditLine(B, open, bB);
       await ownerClient.query(
-        `UPDATE pharmacy_stock_audit_lines SET counted_units = 7, counted_by = $2, counted_at = now() WHERE id = $1`,
+        `UPDATE pharmacy_stock_audit_lines SET counted_units = 7, count_system_quantity = 10, counted_by = $2, counted_at = now() WHERE id = $1`,
         [line, B.userId],
       );
       await expect(
@@ -358,17 +358,82 @@ describe('pharmacy supplier return and stock audit tables (hospigo_test)', () =>
       ).rejects.toThrow(/counted_chk/); // a count carries who and when
       await expect(
         ownerClient.query(
-          `UPDATE pharmacy_stock_audit_lines SET counted_units = -1, counted_by = $2, counted_at = now() WHERE id = $1`,
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = -1, count_system_quantity = 10, counted_by = $2, counted_at = now() WHERE id = $1`,
           [line, B.userId],
         ),
       ).rejects.toThrow(/counted_chk/);
       await setStatus(open, cancelSql, [B.userId]);
       await expect(
         ownerClient.query(
-          `UPDATE pharmacy_stock_audit_lines SET counted_units = 8, counted_by = $2, counted_at = now() WHERE id = $1`,
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = 8, count_system_quantity = 10, counted_by = $2, counted_at = now() WHERE id = $1`,
           [line, B.userId],
         ),
       ).rejects.toThrow(/only while the audit is open/);
+    });
+
+    it('a count carries the system quantity it was typed against, or neither', async () => {
+      const b = await batchOf(A);
+      const a = await audit(A);
+      const line = await auditLine(A, a, b);
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, counted_by = $2, counted_at = now() WHERE id = $1`,
+          [line, A.userId],
+        ),
+      ).rejects.toThrow(/snapshot_chk/);
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_stock_audit_lines SET count_system_quantity = 10 WHERE id = $1`,
+          [line],
+        ),
+      ).rejects.toThrow(/snapshot_chk/);
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, count_system_quantity = -1, counted_by = $2, counted_at = now() WHERE id = $1`,
+          [line, A.userId],
+        ),
+      ).rejects.toThrow(/snapshot_chk/);
+      await ownerClient.query(
+        `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, count_system_quantity = 10, counted_by = $2, counted_at = now() WHERE id = $1`,
+        [line, A.userId],
+      );
+      // the application login may write the new column, inside its own hospital only
+      await withTenant(app, A.tenant, () =>
+        app.query(
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = 6, count_system_quantity = 11, counted_by = $2, counted_at = now() WHERE id = $1`,
+          [line, A.userId],
+        ),
+      );
+      const asB = await withTenant(app, B.tenant, () =>
+        app.query(
+          `UPDATE pharmacy_stock_audit_lines SET counted_units = 7, count_system_quantity = 12, counted_by = $2, counted_at = now() WHERE id = $1`,
+          [line, B.userId],
+        ),
+      );
+      expect(asB.rowCount).toBe(0);
+    });
+
+    it('a line cannot point at a batch or an audit of another hospital (composite foreign keys)', async () => {
+      const bA = await batchOf(A);
+      const bB = await batchOf(B);
+      const auditA = await audit(A);
+      const auditB = await audit(B);
+      // another hospital's batch (or medicine) on my audit
+      await expect(auditLine(A, auditA, bB)).rejects.toThrow(/foreign key|_fkey/);
+      // my hospital on another hospital's audit
+      await expect(auditLine(A, auditB, bA)).rejects.toThrow(
+        /foreign key|_fkey|only while the audit is open/,
+      );
+      // nor can the application login insert such a line as hospital A
+      await expect(
+        withTenant(app, A.tenant, () =>
+          app.query(
+            `INSERT INTO pharmacy_stock_audit_lines (id, tenant_id, audit_id, line_no, medicine_id, batch_id, system_units)
+             VALUES ($1, $2, $3, 9, $4, $5, 1)`,
+            [uniq('al'), A.tenant, auditA, bB.medicineId, bB.id],
+          ),
+        ),
+      ).rejects.toThrow(/foreign key|_fkey/);
     });
 
     it('a batch appears once on an audit and a line number once', async () => {

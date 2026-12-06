@@ -90,6 +90,7 @@ const line = (over: Partial<AuditLine> = {}): AuditLine => ({
   expiryDate: '2031-12-31',
   systemUnits: 20,
   countedUnits: null,
+  countSystemQuantity: null,
   difference: null,
   movedSince: false,
   ...over,
@@ -107,6 +108,7 @@ const audit = (over: Partial<AuditDetail> = {}): AuditDetail => ({
   linesChanged: null,
   unitsPlus: null,
   unitsMinus: null,
+  movedCount: 0,
   lines: [line()],
   ...over,
 });
@@ -327,9 +329,87 @@ describe('Stock changes screen', () => {
       listAuditsMock.mockResolvedValue(auditList([]));
       await toAudit();
       fireEvent.click(await screen.findByRole('button', { name: copy.audit.start }));
-      await waitFor(() => expect(startMock).toHaveBeenCalledWith(''));
+      await waitFor(() =>
+        expect(startMock).toHaveBeenCalledWith({
+          note: '',
+          q: '',
+          category: '',
+          letterFrom: '',
+          letterTo: '',
+        }),
+      );
       expect(await screen.findByRole('dialog')).toBeTruthy();
       expect(await screen.findByLabelText(/Counted: Paracetamol LOT1/)).toBeTruthy();
+    });
+
+    it('starts an audit for a selection: a name, a form and a range of letters', async () => {
+      startMock.mockResolvedValue(ok(audit()));
+      getAuditMock.mockResolvedValue(ok(audit()));
+      await toAudit();
+      fireEvent.change(await screen.findByLabelText(copy.audit.selectionSearch), {
+        target: { value: 'para' },
+      });
+      fireEvent.change(screen.getByLabelText(copy.audit.selectionCategory), {
+        target: { value: 'Tablet' },
+      });
+      fireEvent.change(screen.getByLabelText(copy.audit.selectionFrom), { target: { value: 'C' } });
+      fireEvent.change(screen.getByLabelText(copy.audit.selectionTo), { target: { value: 'F' } });
+      fireEvent.click(screen.getByRole('button', { name: copy.audit.start }));
+      await waitFor(() =>
+        expect(startMock).toHaveBeenCalledWith({
+          note: '',
+          q: 'para',
+          category: 'Tablet',
+          letterFrom: 'C',
+          letterTo: 'F',
+        }),
+      );
+    });
+
+    it('points to the selection when the audit would be too big', async () => {
+      startMock.mockResolvedValue(fail({ code: 'PHARMACY_CONFLICT', reason: 'TOO_MANY_BATCHES' }));
+      await toAudit();
+      fireEvent.click(await screen.findByRole('button', { name: copy.audit.start }));
+      expect(await screen.findByText(copy.errors.conflicts.TOO_MANY_BATCHES!)).toBeTruthy();
+      expect(copy.errors.conflicts.TOO_MANY_BATCHES).toMatch(/narrower selection/);
+    });
+
+    it('marks a batch that moved after its count, blocks approval, and a recount is sent even with the same number', async () => {
+      const moved = audit({
+        countedCount: 1,
+        differenceLines: 0,
+        movedCount: 1,
+        lines: [
+          line({ countedUnits: 15, countSystemQuantity: 15, difference: 0, movedSince: true }),
+        ],
+      });
+      listAuditsMock.mockResolvedValue(auditList([moved]));
+      getAuditMock.mockResolvedValue(ok(moved));
+      countsMock.mockResolvedValue(
+        ok(
+          audit({
+            countedCount: 1,
+            lines: [line({ countedUnits: 15, countSystemQuantity: 12, difference: 3 })],
+          }),
+        ),
+      );
+      await toAudit();
+      fireEvent.click((await screen.findAllByRole('button', { name: copy.audit.open }))[0]!);
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByText(copy.audit.movedSince)).toBeTruthy();
+      expect(within(dialog).getByText(copy.audit.movedWarning.replace('{n}', '1'))).toBeTruthy();
+      expect(
+        (within(dialog).getByRole('button', { name: copy.audit.approve }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+      const input = within(dialog).getByLabelText(/Counted: Paracetamol LOT1/) as HTMLInputElement;
+      expect(input.value).toBe(''); // it has to be counted again, not kept
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.audit.recount }));
+      fireEvent.change(input, { target: { value: '15' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.audit.saveCounts }));
+      await waitFor(() =>
+        expect(countsMock).toHaveBeenCalledWith('a1', [{ lineId: 'l1', countedUnits: 15 }]),
+      );
     });
 
     it('saves only what was typed, refuses a bad count, and blocks approval until saved', async () => {
