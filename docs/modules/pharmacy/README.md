@@ -67,3 +67,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P2a(b) gave us (prescription printing)
 
 - `print-data` route, the pharmacy print page on the existing PRESCRIPTION template, print holders can find and open prescriptions. Decisions: `docs/decisions/decisions-p2a-prescription-print.md`.
+
+## What P1c(a) gave us (branch transfers)
+
+- Tables `pharmacy_transfers`, `pharmacy_transfer_lines`, `pharmacy_notices`; routes `/pharmacy/transfers` and `/pharmacy/notices`; the **Transfers** tab. In Transit until the receiving branch confirms; a shortfall is flagged to both branches. Decisions: `docs/decisions/decisions-p1c-branch-transfers.md`.

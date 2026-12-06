@@ -30,6 +30,21 @@ jest.mock('@/lib/pharmacy/stock-client', () => ({
   saveStockSettings: jest.fn(),
 }));
 
+jest.mock('@/lib/pharmacy/transfer-client', () => ({
+  listTransfers: jest.fn(async () => ({
+    ok: true,
+    data: { page: 1, pageSize: 25, total: 0, items: [] },
+  })),
+  listNotices: jest.fn(async () => ({
+    ok: true,
+    data: { page: 1, pageSize: 25, total: 0, unread: 0, items: [] },
+  })),
+  getTransfer: jest.fn(),
+  sendTransfer: jest.fn(),
+  receiveTransfer: jest.fn(),
+  listDestinations: jest.fn(),
+  markNoticeRead: jest.fn(),
+}));
 jest.mock('@/lib/pharmacy/rx-client', () => ({
   listPrescriptions: jest.fn(async () => ({
     ok: true,
@@ -125,5 +140,17 @@ describe('Pharmacy page, print holders (P2a)', () => {
     render(await PharmacyPage());
     expect(screen.getByRole('tab', { name: copy.tabs.inbox! })).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.rx.views.log! })).toBeNull();
+  });
+});
+
+describe('Pharmacy page, Transfers tab (P1c)', () => {
+  it('only a person who may adjust stock gets the Transfers tab, and the stock tab alone does not give it', async () => {
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
+    const first = render(await PharmacyPage());
+    expect(screen.queryByRole('tab', { name: copy.tabs.transfers! })).toBeNull();
+    first.unmount();
+    permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
+    render(await PharmacyPage());
+    expect(screen.getByRole('tab', { name: copy.tabs.transfers! })).toBeTruthy();
   });
 });

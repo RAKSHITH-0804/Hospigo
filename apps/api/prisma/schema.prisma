@@ -327,6 +327,9 @@ model Hospital {
   pharmacyOpeningImportRows PharmacyOpeningImportRow[]
   pharmacyRxLineStates      PharmacyRxLineState[]
   pharmacyRxViewLogs        PharmacyRxViewLog[]
+  pharmacyTransfers         PharmacyTransfer[]
+  pharmacyTransferLines     PharmacyTransferLine[]
+  pharmacyNotices           PharmacyNotice[]
   pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
   pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
   pharmacyStockBatches      PharmacyStockBatch[]
@@ -2503,4 +2506,70 @@ model PharmacyRxViewLog {
 
   @@unique([tenantId, id])
   @@map("pharmacy_rx_view_log")
+}
+
+/// Pharmacy P1c(a): a stock transfer between two branches. Charged to the sender at once; IN_TRANSIT until the receiving branch confirms.
+model PharmacyTransfer {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  fromBranchId   String    @map("from_branch_id")
+  toBranchId     String    @map("to_branch_id")
+  status         String    @default("IN_TRANSIT")
+  note           String?
+  sentBy         String    @map("sent_by")
+  sentAt         DateTime  @default(now()) @map("sent_at") @db.Timestamptz(3)
+  receivedBy     String?   @map("received_by")
+  receivedAt     DateTime? @map("received_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key")
+  requestHash    String    @map("request_hash")
+
+  hospital Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines    PharmacyTransferLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_transfers_key_key")
+  @@map("pharmacy_transfers")
+}
+
+/// One batch of one medicine on a transfer, as it left the sender. The received quantity is set once, when the receiver confirms.
+model PharmacyTransferLine {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  transferId       String   @map("transfer_id")
+  lineNo           Int      @map("line_no")
+  medicineId       String   @map("medicine_id")
+  sourceBatchId    String   @map("source_batch_id")
+  batchNumber      String   @map("batch_number")
+  expiryDate       DateTime @map("expiry_date") @db.Date
+  unitsPerPack     Int      @map("units_per_pack")
+  costPerPackPaise Int      @map("cost_per_pack_paise")
+  mrpPerPackPaise  Int      @map("mrp_per_pack_paise")
+  quantitySent     Int      @map("quantity_sent")
+  quantityReceived Int?     @map("quantity_received")
+
+  hospital Hospital         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transfer PharmacyTransfer @relation(fields: [tenantId, transferId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, transferId, lineNo], map: "pharmacy_transfer_lines_line_key")
+  @@map("pharmacy_transfer_lines")
+}
+
+/// Pharmacy P1c(a): a small in-app message for a branch. Only the read mark changes.
+model PharmacyNotice {
+  id            String    @id @default(cuid())
+  tenantId      String    @map("tenant_id")
+  branchId      String    @map("branch_id")
+  kind          String
+  referenceType String?   @map("reference_type")
+  referenceId   String?   @map("reference_id")
+  details       Json      @default("{}")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readBy        String?   @map("read_by")
+  readAt        DateTime? @map("read_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_notices")
 }
