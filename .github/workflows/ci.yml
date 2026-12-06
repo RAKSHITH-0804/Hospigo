@@ -1,10 +1,11 @@
 name: CI
 
+# Runs on pull requests and on pushes to develop only (no run for a plain push to a feature branch:
+# the pull request run covers it, so a push no longer costs two runs).
 on:
   push:
     branches:
       - develop
-      - 'feature/**'
   pull_request:
     branches:
       - develop
@@ -16,7 +17,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer push to a pull request replaces its older run; a push to develop is never cancelled, so every merge gets
+  # its own full run
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -51,14 +54,50 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history on pull requests so the changed-files step below can compare with the base.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+
+      # Docs-only pull requests skip the heavy steps below but the job still finishes green, so the
+      # required check named "ci" is never left pending. Any doubt (error, other file) runs everything.
+      - name: Detect docs-only change
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          code=true
+          if [ "${EVENT}" = "pull_request" ]; then
+            if files="$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null)" && [ -n "${files}" ]; then
+              if ! echo "${files}" | grep -Ev '^(docs/.*|[^/]+\.md)$' | grep -q .; then
+                code=false
+              fi
+            fi
+          fi
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          echo "Heavy steps will run: ${code}"
 
       - name: Setup Node
+        if: steps.changes.outputs.code == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
 
+      - name: Cache Prisma engines and Next build cache
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/prisma
+            apps/web/.next/cache
+          key: build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/web/src/**', 'apps/web/package.json') }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            build-${{ runner.os }}-
+
       - name: Generate CI secrets and write .env
+        if: steps.changes.outputs.code == 'true'
         run: |
           set -euo pipefail
 
@@ -182,7 +221,7 @@ jobs:
           EOF
 
       - name: Migration order check (pull requests only)
-        if: github.event_name == 'pull_request'
+        if: steps.changes.outputs.code == 'true' && github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -191,24 +230,31 @@ jobs:
           node scripts/ci/check-migration-order.mjs "origin/${BASE_REF}"
 
       - name: Install dependencies
+        if: steps.changes.outputs.code == 'true'
         run: npm ci
 
       - name: Lint
+        if: steps.changes.outputs.code == 'true'
         run: npm run lint
 
       - name: Format check
+        if: steps.changes.outputs.code == 'true'
         run: npm run format:check
 
       - name: Build API
+        if: steps.changes.outputs.code == 'true'
         run: npm run build -w @hospigo/api
 
       - name: Create Postgres roles and databases
+        if: steps.changes.outputs.code == 'true'
         run: node scripts/db/create-roles.mjs
 
       - name: Test API
+        if: steps.changes.outputs.code == 'true'
         run: npm test -w @hospigo/api
 
       - name: Start compiled API and check /health
+        if: steps.changes.outputs.code == 'true'
         run: |
           set -euo pipefail
           log_file="${RUNNER_TEMP}/api-start.log"
@@ -233,9 +279,11 @@ jobs:
           wait "${api_pid}" || true
 
       - name: Build web
+        if: steps.changes.outputs.code == 'true'
         run: npm run build -w @hospigo/web
 
       - name: Test web
+        if: steps.changes.outputs.code == 'true'
         run: npm test -w @hospigo/web
 
   audit:
