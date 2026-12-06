@@ -167,3 +167,7 @@ The tick `pharmacy.stock.check` alone opens no other stock route and no Pharmacy
 | `POST /pharmacy/stock/audits/:id/cancel`                                                                                    | `pharmacy.stock.audit`    | Cancels an open audit; nothing is posted.                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Notice kinds written (shown to the people who may adjust stock in the branch): STOCK_WRITE_OFF, STOCK_DISPOSAL, STOCK_ADJUSTMENT (also for the single-batch correction), SUPPLIER_RETURN, STOCK_AUDIT. Audit rows hold counts and words only, never the reason text.
+
+## Purchase order creation key (hardening)
+
+`POST /pharmacy/purchase-orders` needs an `Idempotency-Key` header (or `idempotencyKey` in the body, 8 to 80 characters, no spaces), unique per hospital. The same key with the same request answers the same order with `replay: true` (201); the same key with another request or from another branch is 409 IDEMPOTENCY_KEY_REUSED; no key is 400 KEY_REQUIRED, a bad key 400 KEY_INVALID.

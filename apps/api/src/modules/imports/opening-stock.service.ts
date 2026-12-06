@@ -432,10 +432,20 @@ export class OpeningStockService {
           }),
         );
       }
-      const posted = await tx.pharmacyOpeningImport.update({
-        where: { tenantId_id: { tenantId: actor.tenantId, id } },
-        data: { status: 'POSTED', period, postedBy: actor.userId, postedAt: this.clock.now() },
-      });
+      let posted;
+      try {
+        posted = await tx.pharmacyOpeningImport.update({
+          where: { tenantId_id: { tenantId: actor.tenantId, id } },
+          data: { status: 'POSTED', period, postedBy: actor.userId, postedAt: this.clock.now() },
+        });
+      } catch (error) {
+        // two different files approved at the same moment for the same branch and year: the unique index lets one win;
+        // this one answers 409 (the whole transaction, stock included, is rolled back as the error leaves)
+        if ((error as { code?: string } | null)?.code === 'P2002') {
+          return conflict('ALREADY_POSTED_FOR_PERIOD');
+        }
+        throw error;
+      }
       await tx.auditLog.create({
         data: {
           tenantId: actor.tenantId,

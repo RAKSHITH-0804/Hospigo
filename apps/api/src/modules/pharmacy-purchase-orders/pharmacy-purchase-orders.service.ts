@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
@@ -278,9 +278,50 @@ export class PharmacyPurchaseOrdersService {
     );
   }
 
-  async create(actor: PharmacyActor, body: unknown) {
+  async create(actor: PharmacyActor, body: unknown, headerKey: string | null) {
     const input = parsed(() => parseCreate(body));
+    const key = headerKey ?? input.idempotencyKey;
+    if (!key) return invalid('idempotencyKey', 'KEY_REQUIRED');
+    if (key.length < C.keyMin || key.length > C.keyMax || /\s/.test(key)) {
+      return invalid('idempotencyKey', 'KEY_INVALID');
+    }
+    const hash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          branch: actor.branchId,
+          supplierId: input.supplierId,
+          note: input.note,
+          expectedDate: input.expectedDate,
+          lines: input.lines,
+        }),
+      )
+      .digest('hex');
+    try {
+      return await this.createOnce(actor, input, key, hash);
+    } catch (error) {
+      // two identical requests at the same moment: the unique key lets one win, the other answers with that order
+      if ((error as { code?: string } | null)?.code !== 'P2002') throw error;
+      return this.createOnce(actor, input, key, hash);
+    }
+  }
+
+  private async createOnce(
+    actor: PharmacyActor,
+    input: ReturnType<typeof parseCreate>,
+    key: string,
+    hash: string,
+  ) {
     return this.tenantDb.withTenant(async (tx) => {
+      const existing = await tx.pharmacyPurchaseOrder.findUnique({
+        where: { tenantId_idempotencyKey: { tenantId: actor.tenantId, idempotencyKey: key } },
+        select: { id: true, branchId: true, requestHash: true },
+      });
+      if (existing) {
+        if (existing.branchId !== actor.branchId || existing.requestHash !== hash) {
+          return conflictAt('IDEMPOTENCY_KEY_REUSED', 'idempotencyKey');
+        }
+        return { replay: true, ...(await this.viewOf(tx, actor.tenantId, existing.id)) };
+      }
       const ctx = await this.ctxOf(tx, actor);
       const planned = await this.plan(tx, actor, input);
       const fy = financialYearOf(ctx.today);
@@ -295,6 +336,8 @@ export class PharmacyPurchaseOrdersService {
           note: input.note,
           expectedDate: input.expectedDate ? new Date(`${input.expectedDate}T00:00:00.000Z`) : null,
           createdBy: actor.userId,
+          idempotencyKey: key,
+          requestHash: hash,
         },
         select: { id: true },
       });
@@ -316,7 +359,7 @@ export class PharmacyPurchaseOrdersService {
         kind: 'CREATE',
         lines: planned.length,
       });
-      return this.viewOf(tx, actor.tenantId, po.id);
+      return { replay: false, ...(await this.viewOf(tx, actor.tenantId, po.id)) };
     }, LONG_JOB);
   }
 

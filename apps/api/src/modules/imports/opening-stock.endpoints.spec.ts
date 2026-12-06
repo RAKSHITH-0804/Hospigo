@@ -487,4 +487,22 @@ describe('Pharmacy opening stock import (HTTP, hospigo_test)', () => {
       expect((await batchesOf(t.admin, m.id)).items).toHaveLength(0);
     });
   });
+
+  describe('hardening: two files for the same year', () => {
+    it('two different files approved at the same moment: one posts, the other is a clear 409 and posts nothing', async () => {
+      const m1 = await addMedicine(t.admin);
+      const m2 = await addMedicine(t.admin);
+      const p1 = await upload(t.admin, await xlsx([row(m1.code)]));
+      const p2 = await upload(t.admin, await xlsx([row(m2.code)]));
+      const res = await Promise.all([approve(t.admin, p1.body.id), approve(t.admin, p2.body.id)]);
+      expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+      const loser = res.find((r) => r.status === 409)!;
+      expect(loser.body.reason).toBe('ALREADY_POSTED_FOR_PERIOD');
+      const q1 = (await batchesOf(t.admin, m1.id)).items[0]?.quantityUnits ?? 0;
+      const q2 = (await batchesOf(t.admin, m2.id)).items[0]?.quantityUnits ?? 0;
+      expect([q1, q2].sort((a, b) => a - b)).toEqual([0, 40]); // the stock of only one file exists
+      const winner = res[0]!.status === 200 ? p1 : p2;
+      expect((await undo(t.admin, winner.body.id)).status).toBe(200); // free the year for later tests
+    });
+  });
 });

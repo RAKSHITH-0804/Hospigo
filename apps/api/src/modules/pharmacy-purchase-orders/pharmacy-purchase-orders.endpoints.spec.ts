@@ -74,11 +74,15 @@ describe('Pharmacy purchase orders (HTTP, hospigo_test)', () => {
     enteredQuantity: 3,
     ...over,
   });
+  let poKeySeq = 0;
+  const poKey = () => `po-${stamp}-${(poKeySeq += 1)}-key`;
+  const postPo = (token: string, body: Record<string, unknown>, k: string | null = poKey()) => {
+    const r = http().post(PO).set(as(token));
+    if (k) r.set('Idempotency-Key', k);
+    return r.send(body);
+  };
   const create = (token: string, lines: unknown[], over: Record<string, unknown> = {}) =>
-    http()
-      .post(PO)
-      .set(as(token))
-      .send({ supplierId: supplier, lines, ...over });
+    postPo(token, { supplierId: supplier, lines, ...over });
   const made = async (lines?: unknown[], token = t.buyer) => {
     const m = await addMedicine();
     const res = await create(token, lines ?? [line(m.id)]);
@@ -272,7 +276,7 @@ describe('Pharmacy purchase orders (HTTP, hospigo_test)', () => {
       const before = await owner.pharmacyPurchaseOrder.count({ where: { tenantId: A.tenant } });
       const noBox = await addMedicine(t.admin, { packsPerBox: null });
       const refuse = async (body: Record<string, unknown>, status: number) => {
-        const res = await http().post(PO).set(as(t.buyer)).send(body);
+        const res = await postPo(t.buyer, body);
         expect({ status: res.status, reason: res.body.reason }).toMatchObject({ status });
         return res;
       };
@@ -305,14 +309,9 @@ describe('Pharmacy purchase orders (HTTP, hospigo_test)', () => {
       // a switched-off supplier
       const dead = await addSupplier();
       await http().put(`/pharmacy/suppliers/${dead}`).set(as(t.admin)).send({ active: false });
-      expect(
-        (
-          await http()
-            .post(PO)
-            .set(as(t.buyer))
-            .send({ supplierId: dead, lines: [line(m.id)] })
-        ).body.reason,
-      ).toBe('SUPPLIER_INACTIVE');
+      expect((await postPo(t.buyer, { supplierId: dead, lines: [line(m.id)] })).body.reason).toBe(
+        'SUPPLIER_INACTIVE',
+      );
     });
 
     it('an order belongs to its branch: another branch and another hospital cannot see or touch it', async () => {
@@ -822,6 +821,67 @@ describe('Pharmacy purchase orders (HTTP, hospigo_test)', () => {
         ['PHARMACY_PO_CREATE', 'PHARMACY_PO_RECEIVE', 'PHARMACY_PO_STATUS'].sort(),
       );
       expect(JSON.stringify(rows)).not.toMatch(/Secretname|urgent/);
+    });
+  });
+
+  describe('hardening: creating an order is safe to repeat', () => {
+    it('the same key and request answers the same order; another request with that key is refused; a missing or odd key is a 400', async () => {
+      const m = await addMedicine();
+      const k = poKey();
+      const body = { supplierId: supplier, lines: [line(m.id)] };
+      const first = await postPo(t.buyer, body, k);
+      expect(first.status).toBe(201);
+      expect(first.body.replay).toBe(false);
+      const again = await postPo(t.buyer, body, k);
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({
+        replay: true,
+        id: first.body.id,
+        number: first.body.number,
+      });
+      expect(
+        await owner.pharmacyPurchaseOrder.count({
+          where: { tenantId: A.tenant, idempotencyKey: k },
+        }),
+      ).toBe(1);
+      const other = await postPo(t.buyer, { ...body, note: 'changed after the first call' }, k);
+      expect(other.status).toBe(409);
+      expect(other.body.reason).toBe('IDEMPOTENCY_KEY_REUSED');
+      const none = await postPo(t.buyer, body, null);
+      expect([none.status, none.body.reason]).toEqual([400, 'KEY_REQUIRED']);
+      const odd = await postPo(t.buyer, body, 'a b');
+      expect([odd.status, odd.body.reason]).toEqual([400, 'KEY_INVALID']);
+      // the key can also travel in the body
+      const inBody = await http()
+        .post(PO)
+        .set(as(t.buyer))
+        .send({ ...body, idempotencyKey: poKey() });
+      expect(inBody.status).toBe(201);
+    });
+
+    it('two identical requests at the same moment make one order', async () => {
+      const m = await addMedicine();
+      const k = poKey();
+      const body = { supplierId: supplier, lines: [line(m.id)] };
+      const [a, b] = await Promise.all([postPo(t.buyer, body, k), postPo(t.buyer, body, k)]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      expect(a.body.id).toBe(b.body.id);
+      expect([a.body.replay, b.body.replay].sort()).toEqual([false, true]);
+      expect(
+        await owner.pharmacyPurchaseOrder.count({
+          where: { tenantId: A.tenant, idempotencyKey: k },
+        }),
+      ).toBe(1);
+    });
+
+    it('another branch cannot replay or take over the key', async () => {
+      const m = await addMedicine();
+      const k = poKey();
+      const body = { supplierId: supplier, lines: [line(m.id)] };
+      expect((await postPo(t.buyer, body, k)).status).toBe(201);
+      const east = await postPo(t.adminEast, body, k);
+      expect(east.status).toBe(409);
+      expect(east.body.reason).toBe('IDEMPOTENCY_KEY_REUSED');
     });
   });
 });

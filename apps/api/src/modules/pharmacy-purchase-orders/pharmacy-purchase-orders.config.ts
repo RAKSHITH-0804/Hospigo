@@ -2,6 +2,8 @@
 export const PHARMACY_PO_CONFIG = {
   idPattern: /^[A-Za-z0-9_-]{1,64}$/,
   keyHeader: 'idempotency-key',
+  keyMin: 8,
+  keyMax: 80,
   noteMax: 300,
   maxLines: 200,
   listPageSize: 25,

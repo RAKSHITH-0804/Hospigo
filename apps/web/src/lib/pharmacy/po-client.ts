@@ -30,8 +30,11 @@ export function listOrders(query: {
 export const getOrder = (id: string): Promise<PatientsApiResult<PoDetail>> =>
   patientsApi<PoDetail>(`${R.list}/${encodeURIComponent(id)}`);
 
-export const createOrder = (body: PoBodyInput): Promise<PatientsApiResult<PoDetail>> =>
-  patientsApi<PoDetail>(R.list, { method: 'POST', body });
+export const createOrder = (
+  body: PoBodyInput,
+  idempotencyKey: string,
+): Promise<PatientsApiResult<PoDetail>> =>
+  patientsApi<PoDetail>(R.list, { method: 'POST', body: { ...body, idempotencyKey } });
 
 export const changeOrder = (id: string, body: PoBodyInput): Promise<PatientsApiResult<PoDetail>> =>
   patientsApi<PoDetail>(`${R.list}/${encodeURIComponent(id)}`, { method: 'PUT', body });

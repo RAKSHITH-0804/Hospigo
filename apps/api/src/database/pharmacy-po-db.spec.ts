@@ -43,8 +43,8 @@ describe('pharmacy purchase order tables (hospigo_test)', () => {
     const sent = ['SENT', 'PART_RECEIVED', 'RECEIVED'].includes(status);
     await ownerClient.query(
       `INSERT INTO pharmacy_purchase_orders (id, tenant_id, branch_id, supplier_id, number, financial_year, status,
-         created_by, sent_by, sent_at, cancelled_by, cancelled_at)
-       VALUES ($1, $2, $3, $4, $5, 2026, $6, $7, $8, $9, $10, $11)`,
+         created_by, sent_by, sent_at, cancelled_by, cancelled_at, idempotency_key, request_hash)
+       VALUES ($1, $2, $3, $4, $5, 2026, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         id,
         w.tenant,
@@ -57,6 +57,8 @@ describe('pharmacy purchase order tables (hospigo_test)', () => {
         sent ? new Date() : null,
         status === 'CANCELLED' ? w.userId : null,
         status === 'CANCELLED' ? new Date() : null,
+        `${id}-key`,
+        'h'.repeat(64),
       ],
     );
     return id;
@@ -427,6 +429,111 @@ describe('pharmacy purchase order tables (hospigo_test)', () => {
         po_requires_approval: false,
         po_number_format: 'PO/{FY}/{SEQ}',
       });
+    });
+  });
+
+  describe('hardening: receipt links are append-only; the key of an order', () => {
+    it('a receipt link is never changed, deleted or truncated, owner included', async () => {
+      const po = await order(A);
+      const pl = await orderLine(A, po);
+      await ownerClient.query(
+        `UPDATE pharmacy_purchase_orders SET status = 'SENT', sent_by = $2, sent_at = now() WHERE id = $1`,
+        [po, A.userId],
+      );
+      const rl = await receiptLine(A, A.medicines.boxed);
+      await link(A, pl, rl, 1);
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_po_receipt_lines SET quantity_units = 2 WHERE po_line_id = $1`,
+          [pl],
+        ),
+      ).rejects.toThrow(/never changed or deleted/);
+      await expect(
+        ownerClient.query(`DELETE FROM pharmacy_po_receipt_lines WHERE po_line_id = $1`, [pl]),
+      ).rejects.toThrow(/never changed or deleted/);
+      await expect(ownerClient.query(`TRUNCATE pharmacy_po_receipt_lines`)).rejects.toThrow(
+        /cannot be truncated/,
+      );
+      const left = await ownerClient.query(
+        `SELECT quantity_units FROM pharmacy_po_receipt_lines WHERE po_line_id = $1`,
+        [pl],
+      );
+      expect(left.rows).toEqual([{ quantity_units: 1 }]);
+    });
+
+    it('an order has a key unique per hospital, a request hash, and neither ever changes', async () => {
+      const id = await order(A);
+      const row = (
+        await ownerClient.query(
+          `SELECT idempotency_key, request_hash FROM pharmacy_purchase_orders WHERE id = $1`,
+          [id],
+        )
+      ).rows[0];
+      await expect(
+        ownerClient.query(
+          `INSERT INTO pharmacy_purchase_orders (id, tenant_id, branch_id, supplier_id, number, financial_year, created_by, idempotency_key, request_hash)
+           VALUES ($1, $2, $3, $4, $5, 2026, $6, $7, $8)`,
+          [
+            uniq('po'),
+            A.tenant,
+            A.main,
+            A.supplierId,
+            uniq('PO/'),
+            A.userId,
+            row.idempotency_key,
+            'h'.repeat(64),
+          ],
+        ),
+      ).rejects.toThrow(/idempotency_key|duplicate/);
+      // another hospital may use the same key
+      await ownerClient.query(
+        `INSERT INTO pharmacy_purchase_orders (id, tenant_id, branch_id, supplier_id, number, financial_year, created_by, idempotency_key, request_hash)
+         VALUES ($1, $2, $3, $4, $5, 2026, $6, $7, $8)`,
+        [
+          uniq('po'),
+          B.tenant,
+          B.main,
+          B.supplierId,
+          uniq('PO/'),
+          B.userId,
+          row.idempotency_key,
+          'h'.repeat(64),
+        ],
+      );
+      await expect(
+        ownerClient.query(
+          `INSERT INTO pharmacy_purchase_orders (id, tenant_id, branch_id, supplier_id, number, financial_year, created_by, idempotency_key, request_hash)
+           VALUES ($1, $2, $3, $4, $5, 2026, $6, 'short', $7)`,
+          [uniq('po'), A.tenant, A.main, A.supplierId, uniq('PO/'), A.userId, 'h'.repeat(64)],
+        ),
+      ).rejects.toThrow(/key_chk/);
+      await expect(
+        ownerClient.query(
+          `INSERT INTO pharmacy_purchase_orders (id, tenant_id, branch_id, supplier_id, number, financial_year, created_by, idempotency_key, request_hash)
+           VALUES ($1, $2, $3, $4, $5, 2026, $6, $7, 'tooshort')`,
+          [
+            uniq('po'),
+            A.tenant,
+            A.main,
+            A.supplierId,
+            uniq('PO/'),
+            A.userId,
+            uniq('k') + '-key-xx',
+          ],
+        ),
+      ).rejects.toThrow(/hash_chk/);
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_purchase_orders SET idempotency_key = 'changed-key-0001' WHERE id = $1`,
+          [id],
+        ),
+      ).rejects.toThrow(/identity, number and creator never change/);
+      await expect(
+        ownerClient.query(`UPDATE pharmacy_purchase_orders SET request_hash = $2 WHERE id = $1`, [
+          id,
+          'f'.repeat(64),
+        ]),
+      ).rejects.toThrow(/identity, number and creator never change/);
     });
   });
 });
