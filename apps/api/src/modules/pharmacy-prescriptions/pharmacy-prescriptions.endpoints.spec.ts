@@ -947,10 +947,14 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
     it('open prescriptions beyond the first 1000 newer ones still appear, and the totals are real', async () => {
       const template = await makeRx(A, { lines: 1 });
       expect((await mark(t.admin, template.itemIds[0]!, 'NOT_TAKEN')).status).toBe(200); // completed, not open
-      const olderOpen = await makeRx(A, {
-        lines: 1,
-        completedAt: new Date('2026-12-04T19:00:00Z'),
-      });
+      const olderOpen = await makeRx(
+        A,
+        {
+          lines: 1,
+          completedAt: new Date('2026-12-04T19:00:00Z'),
+        },
+        120_000,
+      );
       const before = (await list(t.admin, { filter: 'all' })).body.total as number;
       const tag = await bulkCopies(template, 1005, TODAY_NOON);
       // 1005 newer, completed prescriptions; the old open one is older than all of them

@@ -7,10 +7,11 @@ import {
   PharmacySupplierPricesController,
 } from './pharmacy-purchase-orders.controller';
 import { PharmacyPurchaseOrdersService } from './pharmacy-purchase-orders.service';
+import { AuthModule } from '../auth/auth.module';
 
 /** Pharmacy P1b: purchase orders, receiving against an order, and the supplier price history. */
 @Module({
-  imports: [AccessModule, PharmacyStockModule],
+  imports: [AuthModule, AccessModule, PharmacyStockModule],
   controllers: [PharmacyPurchaseOrdersController, PharmacySupplierPricesController],
   providers: [{ provide: CLOCK, useClass: SystemClock }, PharmacyPurchaseOrdersService],
 })

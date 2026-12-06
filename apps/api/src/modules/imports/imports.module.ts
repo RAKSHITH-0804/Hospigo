@@ -9,9 +9,10 @@ import { ImportsController } from './imports.controller';
 import { ImportsService } from './imports.service';
 import { OpeningStockController } from './opening-stock.controller';
 import { OpeningStockService } from './opening-stock.service';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [PatientsModule, AccessModule, OpdPricesModule, PharmacyStockModule],
+  imports: [AuthModule, PatientsModule, AccessModule, OpdPricesModule, PharmacyStockModule],
   controllers: [ImportsController, OpeningStockController],
   providers: [
     { provide: CLOCK, useClass: SystemClock },

@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
@@ -22,6 +23,7 @@ import {
   PHARMACY_RX_PERMISSIONS as P,
 } from './pharmacy-prescriptions.config';
 import { PharmacyPrescriptionsService } from './pharmacy-prescriptions.service';
+import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -59,6 +61,7 @@ const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : un
 @ApiTags('pharmacy')
 @ApiBearerAuth()
 @Controller('pharmacy/prescriptions')
+@UseGuards(PharmacyRateLimitGuard)
 @TokenKinds('HOSPITAL')
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class PharmacyPrescriptionsController {

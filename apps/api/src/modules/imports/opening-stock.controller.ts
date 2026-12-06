@@ -12,6 +12,7 @@ import {
   UploadedFile,
   UseInterceptors,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequirePermission } from '../access/permission.decorators';
@@ -25,6 +26,10 @@ import { XLSX_CONTENT_TYPE } from './import.config';
 import { ImportUploadInterceptor } from './imports.controller';
 import { OPENING_STOCK_PERMISSIONS as P } from './opening-stock.config';
 import { OpeningStockService } from './opening-stock.service';
+import {
+  PharmacyRateLimitGuard,
+  PharmacyRateClass,
+} from '../pharmacy-stock/pharmacy-rate-limit.guard';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -65,12 +70,14 @@ function sendXlsx(res: HttpRes, name: string, bytes: Buffer): StreamableFile {
 @ApiTags('pharmacy')
 @ApiBearerAuth()
 @Controller('pharmacy/stock/opening-imports')
+@UseGuards(PharmacyRateLimitGuard)
 @TokenKinds('HOSPITAL')
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class OpeningStockController {
   constructor(private readonly opening: OpeningStockService) {}
 
   @Get('template')
+  @PharmacyRateClass('export')
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'The Excel template for the opening stock' })
   async template(@Res({ passthrough: true }) res: HttpRes) {
@@ -78,6 +85,7 @@ export class OpeningStockController {
   }
 
   @Post()
+  @PharmacyRateClass('upload')
   @HttpCode(201)
   @RequirePermission(P.prepare, MODULE)
   @UseInterceptors(ImportUploadInterceptor)
@@ -111,6 +119,7 @@ export class OpeningStockController {
   }
 
   @Get(':id/errors')
+  @PharmacyRateClass('export')
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'Only the rows with a problem, as an Excel file' })
   async errors(

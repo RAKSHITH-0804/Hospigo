@@ -5,10 +5,11 @@ import { PharmacyNoticesModule } from '../pharmacy-notices/pharmacy-notices.modu
 import { PharmacyStockModule } from '../pharmacy-stock/pharmacy-stock.module';
 import { PharmacyTransfersController } from './pharmacy-transfers.controller';
 import { PharmacyTransfersService } from './pharmacy-transfers.service';
+import { AuthModule } from '../auth/auth.module';
 
 /** Pharmacy P1c(a): stock transfer between branches, through the stock engine. */
 @Module({
-  imports: [AccessModule, PharmacyStockModule, PharmacyNoticesModule],
+  imports: [AuthModule, AccessModule, PharmacyStockModule, PharmacyNoticesModule],
   controllers: [PharmacyTransfersController],
   providers: [{ provide: CLOCK, useClass: SystemClock }, PharmacyTransfersService],
 })

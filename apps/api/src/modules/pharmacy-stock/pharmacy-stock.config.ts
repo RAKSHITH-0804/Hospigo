@@ -32,3 +32,16 @@ export const PHARMACY_HEALTH_PERMISSION = PHARMACY_PERMISSION.stockRead;
 
 /** Time a long Pharmacy transaction (a receipt, a posting, an audit) may take before it is stopped, in milliseconds. */
 export const PHARMACY_JOB_TIMEOUT_MS = { standard: 60_000, import: 120_000 } as const;
+
+/**
+ * Rate limits of the Pharmacy routes, per person (the user of the token) and per minute. A write is any POST, PUT or PATCH;
+ * an upload is a file sent in; an export is an Excel file built for download. Reading lists is not limited here. Each
+ * limit can be changed with the environment key named next to it (a number).
+ */
+export const PHARMACY_RATE_LIMITS = {
+  windowMs: 60_000,
+  write: { perMinute: 120, env: 'PHARMACY_RATE_LIMIT_WRITE_PER_MIN' },
+  upload: { perMinute: 10, env: 'PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN' },
+  export: { perMinute: 20, env: 'PHARMACY_RATE_LIMIT_EXPORT_PER_MIN' },
+} as const;
+export type PharmacyRateKind = 'write' | 'upload' | 'export';

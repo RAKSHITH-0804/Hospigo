@@ -5,10 +5,11 @@ import { PharmacyNoticesModule } from '../pharmacy-notices/pharmacy-notices.modu
 import { PharmacyStockModule } from '../pharmacy-stock/pharmacy-stock.module';
 import { PharmacyStockActionsController } from './pharmacy-stock-actions.controller';
 import { PharmacyStockActionsService } from './pharmacy-stock-actions.service';
+import { AuthModule } from '../auth/auth.module';
 
 /** Pharmacy P4(b): write-off, expired disposal, supplier returns and the stock audit, through the stock engine. */
 @Module({
-  imports: [AccessModule, PharmacyStockModule, PharmacyNoticesModule],
+  imports: [AuthModule, AccessModule, PharmacyStockModule, PharmacyNoticesModule],
   controllers: [PharmacyStockActionsController],
   providers: [{ provide: CLOCK, useClass: SystemClock }, PharmacyStockActionsService],
 })
