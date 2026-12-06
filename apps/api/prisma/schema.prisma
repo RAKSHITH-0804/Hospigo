@@ -287,79 +287,83 @@ model Hospital {
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  settings                  HospitalSetting[]
-  branches                  Branch[]
-  subscriptions             HospitalModuleSubscription[]
-  branchModules             BranchModule[]
-  users                     User[]
-  userBranches              UserBranch[]
-  roles                     Role[]
-  rolePermissions           RolePermission[]
-  roleAssignments           RoleAssignment[]
-  roleAssignmentBranches    RoleAssignmentBranch[]
-  auditLogs                 AuditLog[]
-  authSessions              AuthSession[]
-  actionTokens              AuthActionToken[]
-  patients                  Patient[]
-  patientIdentifiers        PatientIdentifier[]
-  patientCustomFields       PatientCustomField[]
-  patientCustomFieldOptions PatientCustomFieldOption[]
-  patientCustomFieldValues  PatientCustomFieldValue[]
-  patientFieldSettings      PatientFieldSetting[]
-  uhidFormatConfigs         UhidFormatConfig[]
-  uhidFormatBlocks          UhidFormatBlock[]
-  uhidCounters              UhidCounter[]
-  importBatches             ImportBatch[]
-  importBatchRows           ImportBatchRow[]
-  importExceptions          ImportException[]
-  doctorProfiles            DoctorProfile[]
-  doctorTimings             DoctorTiming[]
-  doctorLeaves              DoctorLeave[]
-  doctorLeaveRequests       DoctorLeaveRequest[]
-  chargeItems               ChargeItem[]
-  chargeItemPrices          ChargeItemPrice[]
-  doctorFees                DoctorFee[]
-  medicines                 Medicine[]
-  pharmacyBranchMedicines   PharmacyBranchMedicine[]
-  pharmacySuppliers         PharmacySupplier[]
-  pharmacySettings          PharmacySettings?
-  pharmacyOpeningImports    PharmacyOpeningImport[]
-  pharmacyOpeningImportRows PharmacyOpeningImportRow[]
-  pharmacyRxLineStates      PharmacyRxLineState[]
-  pharmacyRxViewLogs        PharmacyRxViewLog[]
-  pharmacyTransfers         PharmacyTransfer[]
-  pharmacyTransferLines     PharmacyTransferLine[]
-  pharmacyNotices           PharmacyNotice[]
-  pharmacyGoodsReceipts     PharmacyGoodsReceipt[]
-  pharmacyGoodsReceiptLines PharmacyGoodsReceiptLine[]
-  pharmacyStockBatches      PharmacyStockBatch[]
-  pharmacyStockMovements    PharmacyStockMovement[]
-  vitalsFields              VitalsField[]
-  paymentModes              PaymentMode[]
-  opdSettings               OpdSettings[]
-  numberSeriesSettings      NumberSeriesSettings[]
-  numberSeries              NumberSeries[]
-  tokenCounters             TokenCounter[]
-  opdVisits                 OpdVisit[]
-  bills                     Bill[]
-  billLines                 BillLine[]
-  payments                  Payment[]
-  receipts                  Receipt[]
-  ledgerEntries             LedgerEntry[]
-  patientRegistrationFees   PatientRegistrationFee[]
-  consultations             Consultation[]
-  consultationAddenda       ConsultationAddendum[]
-  visitVitals               VisitVitals[]
-  prescriptionItems         PrescriptionItem[]
-  investigationOrders       InvestigationOrder[]
-  refundRequests            RefundRequest[]
-  refunds                   Refund[]
-  printTemplates            PrintTemplate[]
-  printValues               PrintValue[]
-  staffCodeSettings         StaffCodeSettings?
-  storedImages              StoredImage[]
-  printLibraryAssignments   PrintLibraryAssignment[]
-  terminologyOverrides      TerminologyOverride[]
+  settings                   HospitalSetting[]
+  branches                   Branch[]
+  subscriptions              HospitalModuleSubscription[]
+  branchModules              BranchModule[]
+  users                      User[]
+  userBranches               UserBranch[]
+  roles                      Role[]
+  rolePermissions            RolePermission[]
+  roleAssignments            RoleAssignment[]
+  roleAssignmentBranches     RoleAssignmentBranch[]
+  auditLogs                  AuditLog[]
+  authSessions               AuthSession[]
+  actionTokens               AuthActionToken[]
+  patients                   Patient[]
+  patientIdentifiers         PatientIdentifier[]
+  patientCustomFields        PatientCustomField[]
+  patientCustomFieldOptions  PatientCustomFieldOption[]
+  patientCustomFieldValues   PatientCustomFieldValue[]
+  patientFieldSettings       PatientFieldSetting[]
+  uhidFormatConfigs          UhidFormatConfig[]
+  uhidFormatBlocks           UhidFormatBlock[]
+  uhidCounters               UhidCounter[]
+  importBatches              ImportBatch[]
+  importBatchRows            ImportBatchRow[]
+  importExceptions           ImportException[]
+  doctorProfiles             DoctorProfile[]
+  doctorTimings              DoctorTiming[]
+  doctorLeaves               DoctorLeave[]
+  doctorLeaveRequests        DoctorLeaveRequest[]
+  chargeItems                ChargeItem[]
+  chargeItemPrices           ChargeItemPrice[]
+  doctorFees                 DoctorFee[]
+  medicines                  Medicine[]
+  pharmacyBranchMedicines    PharmacyBranchMedicine[]
+  pharmacySuppliers          PharmacySupplier[]
+  pharmacySettings           PharmacySettings?
+  pharmacyOpeningImports     PharmacyOpeningImport[]
+  pharmacyOpeningImportRows  PharmacyOpeningImportRow[]
+  pharmacyRxLineStates       PharmacyRxLineState[]
+  pharmacyRxViewLogs         PharmacyRxViewLog[]
+  pharmacyTransfers          PharmacyTransfer[]
+  pharmacyTransferLines      PharmacyTransferLine[]
+  pharmacyNotices            PharmacyNotice[]
+  pharmacyPurchaseOrders     PharmacyPurchaseOrder[]
+  pharmacyPurchaseOrderLines PharmacyPurchaseOrderLine[]
+  pharmacyPoReceiptLines     PharmacyPoReceiptLine[]
+  pharmacyPoCounters         PharmacyPoCounter[]
+  pharmacyGoodsReceipts      PharmacyGoodsReceipt[]
+  pharmacyGoodsReceiptLines  PharmacyGoodsReceiptLine[]
+  pharmacyStockBatches       PharmacyStockBatch[]
+  pharmacyStockMovements     PharmacyStockMovement[]
+  vitalsFields               VitalsField[]
+  paymentModes               PaymentMode[]
+  opdSettings                OpdSettings[]
+  numberSeriesSettings       NumberSeriesSettings[]
+  numberSeries               NumberSeries[]
+  tokenCounters              TokenCounter[]
+  opdVisits                  OpdVisit[]
+  bills                      Bill[]
+  billLines                  BillLine[]
+  payments                   Payment[]
+  receipts                   Receipt[]
+  ledgerEntries              LedgerEntry[]
+  patientRegistrationFees    PatientRegistrationFee[]
+  consultations              Consultation[]
+  consultationAddenda        ConsultationAddendum[]
+  visitVitals                VisitVitals[]
+  prescriptionItems          PrescriptionItem[]
+  investigationOrders        InvestigationOrder[]
+  refundRequests             RefundRequest[]
+  refunds                    Refund[]
+  printTemplates             PrintTemplate[]
+  printValues                PrintValue[]
+  staffCodeSettings          StaffCodeSettings?
+  storedImages               StoredImage[]
+  printLibraryAssignments    PrintLibraryAssignment[]
+  terminologyOverrides       TerminologyOverride[]
 
   @@map("hospitals")
 }
@@ -2410,6 +2414,10 @@ model PharmacySettings {
   expiringSoonDays      Int      @default(90) @map("expiring_soon_days")
   /// Days a prescription stays open in the pharmacy inbox (1 to 30; no row = 3).
   prescriptionValidDays Int      @default(3) @map("prescription_valid_days")
+  /// Purchase orders: send only after an approval (off by default).
+  poRequiresApproval    Boolean  @default(false) @map("po_requires_approval")
+  /// The order number format; {FY} is the financial year, {SEQ} or {SEQ:n} the running number.
+  poNumberFormat        String   @default("PO/{FY}/{SEQ}") @map("po_number_format")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2572,4 +2580,83 @@ model PharmacyNotice {
 
   @@unique([tenantId, id])
   @@map("pharmacy_notices")
+}
+
+/// Pharmacy P1b: an order to a supplier for one branch. DRAFT, PENDING_APPROVAL, SENT, PART_RECEIVED, RECEIVED or CANCELLED.
+model PharmacyPurchaseOrder {
+  id            String    @id @default(cuid())
+  tenantId      String    @map("tenant_id")
+  branchId      String    @map("branch_id")
+  supplierId    String    @map("supplier_id")
+  number        String
+  financialYear Int       @map("financial_year")
+  status        String    @default("DRAFT")
+  note          String?
+  expectedDate  DateTime? @map("expected_date") @db.Date
+  createdBy     String    @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvedBy    String?   @map("approved_by")
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(3)
+  sentBy        String?   @map("sent_by")
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
+  cancelledBy   String?   @map("cancelled_by")
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(3)
+
+  hospital Hospital                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines    PharmacyPurchaseOrderLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number], map: "pharmacy_purchase_orders_number_key")
+  @@map("pharmacy_purchase_orders")
+}
+
+/// One medicine on an order. Removed by a flag (never deleted); changes only while the order is a DRAFT.
+model PharmacyPurchaseOrderLine {
+  id                 String  @id @default(cuid())
+  tenantId           String  @map("tenant_id")
+  poId               String  @map("po_id")
+  lineNo             Int     @map("line_no")
+  medicineId         String  @map("medicine_id")
+  enteredUnit        String  @map("entered_unit")
+  enteredQuantity    Int     @map("entered_quantity")
+  orderedUnits       Int     @map("ordered_units")
+  expectedPricePaise Int?    @map("expected_price_paise")
+  removed            Boolean @default(false)
+
+  hospital Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order    PharmacyPurchaseOrder @relation(fields: [tenantId, poId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, poId, lineNo], map: "pharmacy_purchase_order_lines_line_key")
+  @@map("pharmacy_purchase_order_lines")
+}
+
+/// The link from an order line to the goods receipt line that delivered it.
+model PharmacyPoReceiptLine {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  poLineId      String   @map("po_line_id")
+  receiptLineId String   @map("receipt_line_id")
+  quantityUnits Int      @map("quantity_units")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, receiptLineId], map: "pharmacy_po_receipt_lines_receipt_key")
+  @@map("pharmacy_po_receipt_lines")
+}
+
+/// The last order number used for a hospital and financial year.
+model PharmacyPoCounter {
+  id            String @id @default(cuid())
+  tenantId      String @map("tenant_id")
+  financialYear Int    @map("financial_year")
+  lastNumber    Int    @map("last_number")
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, financialYear], map: "pharmacy_po_counters_year_key")
+  @@map("pharmacy_po_counters")
 }

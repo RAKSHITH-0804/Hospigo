@@ -29,6 +29,18 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy P1b, purchase orders (branch `feature/pharmacy-p1b-purchase-orders`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Added:** the Purchase orders tab (create an order, the button "Add all low-stock medicines", change a draft, send, approval when the setting is on, cancel, close a partly delivered order, print the order from the browser, receive a delivery against the order with partial deliveries and several batches, price history per medicine); routes under `/pharmacy/purchase-orders` and `GET /pharmacy/medicines/:id/supplier-prices`; two settings (`poRequiresApproval`, off by default, and `poNumberFormat`, default `PO/{FY}/{SEQ}`) on `/pharmacy/stock/settings`; migration `20261204130000_pharmacy_purchase_orders`; Postman collection `hospigo-pharmacy-purchase-orders`.
+- **Changed:** nothing existing (goods receipts are used as they are; the link to an order is a new table).
+- **Removed:** nothing.
+- **Database (migrations, roles, RLS):** four tables, `pharmacy_purchase_orders`, `pharmacy_purchase_order_lines`, `pharmacy_po_receipt_lines`, `pharmacy_po_counters`, forced RLS, no delete for the application login; triggers for the status path, draft-only edits, and "never more than ordered" (with a row lock); two columns on `pharmacy_settings`. No new permission code (the buying side is `pharmacy.stock.receive`, approval is `pharmacy.settings.write`); `roles:upgrade` is not needed.
+- **New .env keys (names only):** none.
+- **Tests:** API 1637 to 1694 (126 suites; new: endpoint 23, DB 11, number format spec); web 2226 to 2249 (204 suites; new: screen 10, errors 3, routes 5, print page 3, page 1); lint, format and TypeScript clean. Playwright not added.
+- **Decisions:** `docs/decisions/decisions-p1b-purchase-orders.md`.
+- **Follow-ups and open items:** manager question Q10 stays open (approval default off, number format a setting); sending by email; supplier price table is a query for now.
+
 ## 2026-12-06 — Pharmacy P1c(a), branch transfers (branch `feature/pharmacy-p1c-branch-transfers`)
 
 - **Commit hash(es):** unverified (see the branch)

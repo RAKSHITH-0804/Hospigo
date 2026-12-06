@@ -8,6 +8,7 @@ import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-e
 import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
 import { computeReceiptLine } from './engine/stock-money';
 import { hospitalToday, hospitalZone } from './engine/stock-time';
+import { PO_NUMBER_FORMAT_DEFAULT } from './pharmacy-po-number';
 import { invalid, notFound, parsed } from './pharmacy-errors';
 import type { PharmacyActor } from './pharmacy-medicines.service';
 import {
@@ -65,6 +66,21 @@ export class PharmacyStockApiService {
     return false;
   }
 
+  /** The purchase order settings (no row: approval off and the default number format). */
+  private async poSettingsOf(
+    tx: TenantTx,
+    tenantId: string,
+  ): Promise<{ poRequiresApproval: boolean; poNumberFormat: string }> {
+    const row = await tx.pharmacySettings.findUnique({
+      where: { tenantId },
+      select: { poRequiresApproval: true, poNumberFormat: true },
+    });
+    return {
+      poRequiresApproval: row?.poRequiresApproval ?? false,
+      poNumberFormat: row?.poNumberFormat ?? PO_NUMBER_FORMAT_DEFAULT,
+    };
+  }
+
   private async rxDaysOf(tx: TenantTx, tenantId: string): Promise<number> {
     const row = await tx.pharmacySettings.findUnique({
       where: { tenantId },
@@ -102,6 +118,8 @@ export class PharmacyStockApiService {
       minDays: C.expiringSoonMinDays,
       maxDays: C.expiringSoonMaxDays,
       prescriptionValidDays: await this.rxDaysOf(tx, actor.tenantId),
+      ...(await this.poSettingsOf(tx, actor.tenantId)),
+      poNumberFormatDefault: PO_NUMBER_FORMAT_DEFAULT,
       prescriptionValidDefaultDays: C.prescriptionValidDefaultDays,
       prescriptionValidMinDays: C.prescriptionValidMinDays,
       prescriptionValidMaxDays: C.prescriptionValidMaxDays,
@@ -120,10 +138,22 @@ export class PharmacyStockApiService {
       if (input.prescriptionValidDays !== undefined && input.prescriptionValidDays !== rxBefore) {
         changed.push('prescriptionValidDays');
       }
+      const poBefore = await this.poSettingsOf(tx, actor.tenantId);
+      if (
+        input.poRequiresApproval !== undefined &&
+        input.poRequiresApproval !== poBefore.poRequiresApproval
+      ) {
+        changed.push('poRequiresApproval');
+      }
+      if (input.poNumberFormat !== undefined && input.poNumberFormat !== poBefore.poNumberFormat) {
+        changed.push('poNumberFormat');
+      }
       if (changed.length === 0) return;
       const next = {
         expiringSoonDays: input.expiringSoonDays ?? soonBefore,
         prescriptionValidDays: input.prescriptionValidDays ?? rxBefore,
+        poRequiresApproval: input.poRequiresApproval ?? poBefore.poRequiresApproval,
+        poNumberFormat: input.poNumberFormat ?? poBefore.poNumberFormat,
       };
       await tx.pharmacySettings.upsert({
         where: { tenantId: actor.tenantId },

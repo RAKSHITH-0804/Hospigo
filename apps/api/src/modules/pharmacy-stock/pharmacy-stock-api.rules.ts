@@ -4,6 +4,7 @@ import type { EntryUnit } from './engine/stock-money';
 import type { ReceiptLineRequest } from './engine/stock-engine.service';
 import { parseExpiryInput } from './engine/stock-expiry';
 import { StockEngineError } from './engine/stock-errors';
+import { isValidPoFormat } from './pharmacy-po-number';
 
 /** Shape and type checks of the stock request bodies. The engine and the database check the rest. */
 
@@ -133,11 +134,35 @@ export function parseAdjust(body: unknown): {
 export function parseSettings(body: unknown): {
   expiringSoonDays?: number;
   prescriptionValidDays?: number;
+  poRequiresApproval?: boolean;
+  poNumberFormat?: string;
 } {
-  const o = objectOf(body, ['expiringSoonDays', 'prescriptionValidDays']);
-  const out: { expiringSoonDays?: number; prescriptionValidDays?: number } = {};
+  const o = objectOf(body, [
+    'expiringSoonDays',
+    'prescriptionValidDays',
+    'poRequiresApproval',
+    'poNumberFormat',
+  ]);
+  const out: {
+    expiringSoonDays?: number;
+    prescriptionValidDays?: number;
+    poRequiresApproval?: boolean;
+    poNumberFormat?: string;
+  } = {};
+  if (o.poRequiresApproval !== undefined) {
+    if (typeof o.poRequiresApproval !== 'boolean') err('poRequiresApproval', 'BOOLEAN_INVALID');
+    out.poRequiresApproval = o.poRequiresApproval as boolean;
+  }
+  if (o.poNumberFormat !== undefined) {
+    if (!isValidPoFormat(o.poNumberFormat)) err('poNumberFormat', 'FORMAT_INVALID');
+    out.poNumberFormat = o.poNumberFormat as string;
+  }
   // at least one setting is needed; with none the answer names the first one
-  if (o.expiringSoonDays !== undefined || o.prescriptionValidDays === undefined) {
+  const others =
+    o.prescriptionValidDays !== undefined ||
+    out.poRequiresApproval !== undefined ||
+    out.poNumberFormat !== undefined;
+  if (o.expiringSoonDays !== undefined || !others) {
     const days = whole(o.expiringSoonDays, 'expiringSoonDays');
     if (days < C.expiringSoonMinDays || days > C.expiringSoonMaxDays) {
       err('expiringSoonDays', 'DAYS_OUT_OF_RANGE');
