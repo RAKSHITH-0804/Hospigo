@@ -22,6 +22,7 @@ import {
   lineStatus,
   maskPhone,
   parseSearch,
+  RX_TERMINAL_STATES,
   prescriptionStatus,
 } from './pharmacy-prescriptions.rules';
 import { isoDate } from '../pharmacy-stock/engine/stock-time';
@@ -88,28 +89,56 @@ export class PharmacyPrescriptionsService {
       const back = day.validDays + (filter === 'all' ? C.expiredLookbackDays : 0);
       const from = startOfLocalDay(addDays(day.today, -back), day.zone);
 
-      const or: Prisma.OpdVisitWhereInput[] = [];
       if (search?.matchesNothing) {
         return { today: day.today, validDays: day.validDays, page, pageSize, total: 0, items: [] };
       }
+      // Every filter runs in the database BEFORE paging, so the total is real and nothing is cut off silently.
+      // The search uses strpos (no wildcards), so a typed % or _ means itself.
+      const conds: Prisma.Sql[] = [];
       if (search) {
-        or.push({ patient: { name: { contains: search.q, mode: 'insensitive' } } });
-        or.push({ patient: { uhid: { contains: search.q, mode: 'insensitive' } } });
-        if (search.phoneDigits) or.push({ patient: { phone: { contains: search.phoneDigits } } });
+        const parts = [
+          Prisma.sql`strpos(lower(p.name), lower(${search.q})) > 0`,
+          Prisma.sql`strpos(lower(p.uhid), lower(${search.q})) > 0`,
+        ];
+        if (search.phoneDigits) parts.push(Prisma.sql`strpos(p.phone, ${search.phoneDigits}) > 0`);
         if (search.tokenNo !== null) {
-          or.push({ tokenNo: search.tokenNo, tokenDate: new Date(`${day.today}T00:00:00.000Z`) });
+          parts.push(
+            Prisma.sql`(v.token_no = ${search.tokenNo} AND v.token_date = ${day.today}::date)`,
+          );
         }
+        conds.push(Prisma.sql`AND (${Prisma.join(parts, ' OR ')})`);
       }
-      const rows = await tx.consultation.findMany({
+      if (filter === 'open') {
+        // open or partly dispensed: at least one line is not yet Given, Not taken or Bought outside
+        conds.push(Prisma.sql`AND EXISTS (
+          SELECT 1 FROM prescription_items i
+            LEFT JOIN pharmacy_rx_line_states s ON s.tenant_id = i.tenant_id AND s.prescription_item_id = i.id
+           WHERE i.tenant_id = c.tenant_id AND i.consultation_id = c.id
+             AND COALESCE(s.state, 'PENDING') NOT IN (${Prisma.join([...RX_TERMINAL_STATES])}))`);
+      }
+      const where = Prisma.sql`FROM consultations c
+          JOIN opd_visits v ON v.tenant_id = c.tenant_id AND v.id = c.visit_id
+          JOIN patients p ON p.tenant_id = v.tenant_id AND p.id = v.patient_id
+         WHERE c.tenant_id = ${actor.tenantId} AND c.branch_id = ${actor.branchId}
+           AND c.status = 'COMPLETED' AND c.completed_at >= ${from}
+           AND EXISTS (SELECT 1 FROM prescription_items pi
+                        WHERE pi.tenant_id = c.tenant_id AND pi.consultation_id = c.id)
+           ${conds.length > 0 ? Prisma.join(conds, ' ') : Prisma.empty}`;
+      const [counted] = await tx.$queryRaw<
+        Array<{ total: number }>
+      >`SELECT count(*)::int AS total ${where}`;
+      const total = counted?.total ?? 0;
+      const pageIds = (
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT c.id ${where}
+          ORDER BY c.completed_at DESC, c.id DESC
+          LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`
+      ).map((r) => r.id);
+      const found = await tx.consultation.findMany({
         where: {
           tenantId: actor.tenantId,
           branchId: actor.branchId,
-          status: 'COMPLETED',
-          completedAt: { gte: from },
-          ...(or.length > 0 ? { visit: { OR: or } } : {}),
+          id: { in: pageIds },
         },
-        orderBy: { completedAt: 'desc' },
-        take: C.candidateCap,
         select: {
           id: true,
           completedAt: true,
@@ -125,6 +154,8 @@ export class PharmacyPrescriptionsService {
           prescriptionItems: { select: { id: true } },
         },
       });
+      const byId = new Map(found.map((r) => [r.id, r]));
+      const rows = pageIds.map((id) => byId.get(id)).filter((r) => r !== undefined);
       const itemIds = rows.flatMap((r) => r.prescriptionItems.map((i) => i.id));
       const marks = await tx.pharmacyRxLineState.findMany({
         where: { tenantId: actor.tenantId, prescriptionItemId: { in: itemIds } },
@@ -165,16 +196,15 @@ export class PharmacyPrescriptionsService {
             },
             doctorName: r.doctor.printedName?.trim() || r.doctor.user.displayName,
           };
-        })
-        .filter((r) => filter === 'all' || r.status === 'OPEN' || r.status === 'PARTLY_DISPENSED');
+        });
 
       return {
         today: day.today,
         validDays: day.validDays,
         page,
         pageSize,
-        total: all.length,
-        items: all.slice((page - 1) * pageSize, page * pageSize),
+        total,
+        items: all,
       };
     });
   }

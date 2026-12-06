@@ -886,4 +886,109 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       ).toBe(1);
     });
   });
+
+  describe('review fix: no silent cap, every filter before paging', () => {
+    /** Copies one prescription (patient, visit, note, one line, its mark) N times in SQL: a branch with a big day. */
+    async function bulkCopies(template: Made, count: number, completedAt: Date) {
+      const run = (sql: string, ...params: unknown[]) => owner.$executeRawUnsafe(sql, ...params);
+      const clone = (table: string, set: string) =>
+        `INSERT INTO ${table} SELECT (jsonb_populate_record(NULL::${table}, to_jsonb(t) || ${set})).* FROM ${table} t, generate_series(1, $2::int) g WHERE t.id = $1`;
+      // The OPD guard triggers (a visit starts as AWAITING_PAYMENT ...) are switched off for the copy only: Jest runs one
+      // worker, and this is the test database. The copies are finished prescriptions as the doctor's screen leaves them.
+      const OPD = ['opd_visits', 'consultations', 'prescription_items'];
+      for (const table of OPD) await run(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
+      try {
+        return await copyAll();
+      } finally {
+        for (const table of OPD) await run(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
+      }
+      async function copyAll() {
+        const tag = uniq('BK');
+        await run(
+          clone('patients', `jsonb_build_object('id', '${tag}p' || g, 'uhid', '${tag}' || g)`),
+          template.patientId,
+          count,
+        );
+        await run(
+          clone(
+            'opd_visits',
+            `jsonb_build_object('id', '${tag}v' || g, 'patient_id', '${tag}p' || g, 'token_no', 700000 + g)`,
+          ),
+          template.visitId,
+          count,
+        );
+        await run(
+          clone(
+            'consultations',
+            `jsonb_build_object('id', '${tag}c' || g, 'visit_id', '${tag}v' || g, 'completed_at', '${completedAt.toISOString()}')`,
+          ),
+          template.consultationId,
+          count,
+        );
+        await run(
+          clone(
+            'prescription_items',
+            `jsonb_build_object('id', '${tag}i' || g, 'visit_id', '${tag}v' || g, 'consultation_id', '${tag}c' || g)`,
+          ),
+          template.itemIds[0],
+          count,
+        );
+        await run(
+          `INSERT INTO pharmacy_rx_line_states SELECT (jsonb_populate_record(NULL::pharmacy_rx_line_states,
+           to_jsonb(t) || jsonb_build_object('id', '${tag}s' || g, 'prescription_item_id', '${tag}i' || g))).*
+         FROM pharmacy_rx_line_states t, generate_series(1, $2::int) g WHERE t.prescription_item_id = $1`,
+          template.itemIds[0],
+          count,
+        );
+        return tag;
+      }
+    }
+
+    it('open prescriptions beyond the first 1000 newer ones still appear, and the totals are real', async () => {
+      const template = await makeRx(A, { lines: 1 });
+      expect((await mark(t.admin, template.itemIds[0]!, 'NOT_TAKEN')).status).toBe(200); // completed, not open
+      const olderOpen = await makeRx(A, {
+        lines: 1,
+        completedAt: new Date('2026-12-04T19:00:00Z'),
+      });
+      const before = (await list(t.admin, { filter: 'all' })).body.total as number;
+      const tag = await bulkCopies(template, 1005, TODAY_NOON);
+      // 1005 newer, completed prescriptions; the old open one is older than all of them
+      const open1 = await list(t.admin, { pageSize: '100' });
+      expect(ids(open1)).toContain(olderOpen.consultationId);
+      expect(ids(open1).some((id) => id.startsWith(tag))).toBe(false); // completed ones are not "open"
+      const all = await list(t.admin, { filter: 'all', pageSize: '100' });
+      expect(all.body.total).toBe(before + 1005);
+      // boundary: the last page holds exactly the rest, and a page past the end is empty with the same total
+      const pages = Math.ceil(all.body.total / 100);
+      const last = await list(t.admin, { filter: 'all', pageSize: '100', page: String(pages) });
+      expect(last.body.items).toHaveLength(all.body.total - (pages - 1) * 100);
+      const beyond = await list(t.admin, {
+        filter: 'all',
+        pageSize: '100',
+        page: String(pages + 1),
+      });
+      expect([beyond.body.items.length, beyond.body.total]).toEqual([0, all.body.total]);
+      // the oldest bulk row and the old open one are reachable by paging and by search
+      const seen = new Set<string>();
+      for (let page = 1; page <= pages; page += 1) {
+        for (const id of ids(
+          await list(t.admin, { filter: 'all', pageSize: '100', page: String(page) }),
+        )) {
+          seen.add(id);
+        }
+      }
+      expect(seen.size).toBe(all.body.total); // no duplicate and no gap between pages
+      expect(seen.has(olderOpen.consultationId)).toBe(true);
+      const found = await list(t.admin, { q: olderOpen.name });
+      expect(ids(found)).toEqual([olderOpen.consultationId]);
+      // branch scope: the east branch sees none of them
+      const east = await list(t.adminEast, { filter: 'all', pageSize: '100' });
+      expect(ids(east).some((id) => id.startsWith(tag))).toBe(false);
+      expect(east.body.total).toBeLessThan(all.body.total);
+      // the other hospital neither
+      const other = await list(t.adminB, { filter: 'all', pageSize: '100' });
+      expect(ids(other).some((id) => id.startsWith(tag))).toBe(false);
+    });
+  });
 });

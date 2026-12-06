@@ -42,6 +42,10 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'Stock audit list: one grouped count of the lines of the audits on the page (tenant filtered, ids and tenant as parameters) on the caller TenantDb tx, so row level security applies',
   ],
   [
+    'modules/pharmacy-prescriptions/pharmacy-prescriptions.service.ts',
+    'Prescription inbox: one read of consultations, visits, patients and the line states with every filter and the paging in SQL (tenant and branch filtered, all values as parameters, search by strpos so there are no wildcards), on the caller TenantDb tx, so row level security applies',
+  ],
+  [
     'modules/pharmacy-stock/engine/stock-locks.ts',
     'One advisory lock per hospital, branch and medicine on the caller TenantDb tx (transaction scoped, released at commit)',
   ],
