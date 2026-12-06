@@ -63,3 +63,7 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P2a(a) gave us (prescription inbox)
 
 - Module `pharmacy-prescriptions`, tables `pharmacy_rx_line_states` and `pharmacy_rx_view_log`, routes `/pharmacy/prescriptions`, the **Prescriptions** tab; validity days as a pharmacy setting. Decisions: `docs/decisions/decisions-p2a-prescription-inbox.md`.
+
+## What P2a(b) gave us (prescription printing)
+
+- `print-data` route, the pharmacy print page on the existing PRESCRIPTION template, print holders can find and open prescriptions. Decisions: `docs/decisions/decisions-p2a-prescription-print.md`.

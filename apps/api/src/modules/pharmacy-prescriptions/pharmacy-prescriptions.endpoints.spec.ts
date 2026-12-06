@@ -340,6 +340,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       ['get', '/pharmacy/prescriptions/abc123', 'inbox'],
       ['get', '/pharmacy/prescriptions/view-log', 'log'],
       ['put', '/pharmacy/prescriptions/lines/abc123/state', 'mark'],
+      ['get', '/pharmacy/prescriptions/abc123/print-data', 'print'],
     ];
     const call = (method: string, url: string, token?: string) => {
       const r = (http() as unknown as Record<string, (u: string) => request.Test>)[method]!(url);
@@ -359,9 +360,10 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
     it('each route needs its own permission', async () => {
       const allowed: Record<string, string[]> = {
         inboxOnly: ['inbox'],
-        printOnly: ['mark'],
-        pharmacist: ['inbox', 'mark'],
-        admin: ['inbox', 'mark', 'log'],
+        // a person who may print must also be able to find and open the prescription
+        printOnly: ['inbox', 'mark', 'print'],
+        pharmacist: ['inbox', 'mark', 'print'],
+        admin: ['inbox', 'mark', 'print', 'log'],
       };
       for (const [who, perms] of Object.entries(allowed)) {
         for (const [method, url, needs] of routes) {
@@ -562,7 +564,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
     it('does not log the list, a refusal or a prescription that is not found', async () => {
       const rx = await makeRx(A);
       await list(t.admin, { q: rx.name });
-      await open(t.printOnly, rx.consultationId); // no inbox permission: 403
+      await open(t.receptionist, rx.consultationId); // no pharmacy permission: 403
       await open(t.adminB, rx.consultationId); // other hospital: 404
       await open(t.adminEast, rx.consultationId); // other branch: 404
       expect(
@@ -747,6 +749,96 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
     });
   });
 
+  describe('print data', () => {
+    const printData = (token: string, id: string) =>
+      http().get(`/pharmacy/prescriptions/${id}/print-data`).set(as(token));
+
+    it('gives the copy what it needs and writes one PRINT row per call', async () => {
+      const rx = await makeRx(A, { lines: 3 });
+      await mark(t.admin, rx.itemIds[0]!, 'BOUGHT_OUTSIDE');
+      const res = await printData(t.printOnly, rx.consultationId);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        consultationId: rx.consultationId,
+        status: 'OPEN',
+        amended: false,
+        visitDate: '2026-12-05',
+        patient: { name: rx.name, uhid: rx.uhid, ageYears: null },
+        doctor: { printName: 'Dr. A. Rao' },
+      });
+      expect(res.body.token).toMatch(/^T\d+$/);
+      expect(
+        res.body.lines.map((l: { lineNo: number; state: string }) => [l.lineNo, l.state]),
+      ).toEqual([
+        [1, 'BOUGHT_OUTSIDE'],
+        [2, 'PENDING'],
+        [3, 'PENDING'],
+      ]);
+      // no phone number on the copy
+      expect(JSON.stringify(res.body)).not.toContain(rx.phone);
+      await printData(t.pharmacist, rx.consultationId);
+      const rows = await owner.pharmacyRxViewLog.findMany({
+        where: { tenantId: A.tenant, consultationId: rx.consultationId },
+      });
+      expect(rows.map((r) => r.action)).toEqual(['PRINT', 'PRINT']);
+    });
+
+    it('a person who may only print can find, open and print, and the copy of an expired prescription still prints', async () => {
+      const rx = await makeRx(A, { completedAt: new Date('2026-12-01T06:30:00Z') });
+      const found = await list(t.printOnly, { filter: 'all', q: rx.name });
+      expect(ids(found)).toEqual([rx.consultationId]);
+      expect((await open(t.printOnly, rx.consultationId)).status).toBe(200);
+      const res = await printData(t.printOnly, rx.consultationId);
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('EXPIRED');
+    });
+
+    it('shows a corrected prescription as amended', async () => {
+      const rx = await makeRx(A);
+      await owner.consultationVersion.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: A.main,
+          consultationId: rx.consultationId,
+          visitId: rx.visitId,
+          versionNo: 1,
+          reason: 'Dose corrected',
+          snapshot: {},
+          editedBy: userA,
+        },
+      });
+      expect((await printData(t.admin, rx.consultationId)).body.amended).toBe(true);
+    });
+
+    it('another branch, another hospital, a draft, a made-up id and a person without the print tick are refused', async () => {
+      const rx = await makeRx(A);
+      const draft = await makeRx(A, { draft: true });
+      expect((await printData(t.adminEast, rx.consultationId)).status).toBe(404);
+      expect((await printData(t.adminB, rx.consultationId)).status).toBe(404);
+      expect((await printData(t.admin, draft.consultationId)).status).toBe(404);
+      expect((await printData(t.admin, 'nosuchprescription')).status).toBe(404);
+      expect((await printData(t.admin, 'bad id!')).status).toBe(400);
+      expect((await printData(t.inboxOnly, rx.consultationId)).status).toBe(403);
+      expect((await printData(t.receptionist, rx.consultationId)).status).toBe(403);
+      expect((await printData(t.nobody, rx.consultationId)).status).toBe(403);
+      expect(
+        await owner.pharmacyRxViewLog.count({
+          where: { tenantId: A.tenant, consultationId: rx.consultationId },
+        }),
+      ).toBe(0);
+    });
+
+    it('shows the prints in the view log with the word Printed', async () => {
+      const rx = await makeRx(A);
+      await printData(t.pharmacist, rx.consultationId);
+      const log = await http().get('/pharmacy/prescriptions/view-log').set(as(t.admin));
+      const mine = (log.body.items as Array<{ consultationId: string; action: string }>).find(
+        (i) => i.consultationId === rx.consultationId,
+      );
+      expect(mine?.action).toBe('PRINT');
+    });
+  });
+
   describe('OPD is only read', () => {
     it('no OPD row changes while the inbox lists, opens and marks', async () => {
       const rx = await makeRx(A);
@@ -763,6 +855,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       const before = await snap();
       await list(t.admin, { q: rx.name });
       await open(t.admin, rx.consultationId);
+      await http().get(`/pharmacy/prescriptions/${rx.consultationId}/print-data`).set(as(t.admin));
       await mark(t.admin, rx.itemIds[0]!, 'BOUGHT_OUTSIDE');
       await mark(t.admin, rx.itemIds[0]!, 'PENDING');
       expect(await snap()).toBe(before);

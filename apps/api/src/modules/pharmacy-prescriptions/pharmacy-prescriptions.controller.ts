@@ -25,6 +25,11 @@ import { PharmacyPrescriptionsService } from './pharmacy-prescriptions.service';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
+/** Finding and opening a prescription is for the inbox and for people who may print it (they must find it first). */
+const FIND = [
+  { code: P.inbox, module: PHARMACY_MODULE_CODE },
+  { code: P.print, module: PHARMACY_MODULE_CODE },
+] as const;
 
 /** Hospital, branch and user come ONLY from the verified token, never from the request. */
 function actorOf(req: HttpReq): PharmacyActor {
@@ -46,7 +51,8 @@ const numberOf = (raw: string | undefined): number | undefined => {
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 /**
- * Pharmacy P2a(a): the prescription inbox. Reading needs pharmacy.inbox.read. Marking a line Not taken or Bought
+ * Pharmacy P2a: the prescription inbox and its print data. Finding and opening needs pharmacy.inbox.read or
+ * pharmacy.prescriptions.print; print-data needs pharmacy.prescriptions.print. Marking a line Not taken or Bought
  * outside needs pharmacy.dispense.write or pharmacy.prescriptions.print. The view log needs
  * pharmacy.settings.write. Nothing here changes an OPD table.
  */
@@ -59,7 +65,7 @@ export class PharmacyPrescriptionsController {
   constructor(private readonly rx: PharmacyPrescriptionsService) {}
 
   @Get()
-  @RequirePermission(P.inbox, MODULE)
+  @RequireAnyPermission(FIND)
   @ApiOperation({
     summary: 'The prescriptions of this branch (search by name, token, phone or UHID)',
   })
@@ -98,8 +104,18 @@ export class PharmacyPrescriptionsController {
     return this.rx.markLine(actorOf(req), idOf(itemId), state);
   }
 
+  @Get(':id/print-data')
+  @RequirePermission(P.print, MODULE)
+  @ApiOperation({
+    summary:
+      'What the prescription copy needs (patient, doctor as completed, medicines with their marks). Written to the view log as a print.',
+  })
+  printData(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.rx.printData(actorOf(req), idOf(id));
+  }
+
   @Get(':id')
-  @RequirePermission(P.inbox, MODULE)
+  @RequireAnyPermission(FIND)
   @ApiOperation({ summary: 'Open one prescription (written to the view log)' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
     return this.rx.open(actorOf(req), idOf(id));

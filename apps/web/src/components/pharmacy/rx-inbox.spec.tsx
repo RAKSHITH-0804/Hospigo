@@ -93,7 +93,7 @@ beforeEach(() => {
 
 describe('RxInbox', () => {
   it('shows a card with the masked phone, the token and the days left', async () => {
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     expect(await screen.findByText('Asha Rao')).toBeTruthy();
     expect(screen.getByText(/••••••3210/)).toBeTruthy();
     expect(screen.getByText(/Token T12/)).toBeTruthy();
@@ -124,7 +124,7 @@ describe('RxInbox', () => {
         }),
       ]),
     );
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     await screen.findByText('Today Person');
     expect(screen.getByText(copy.expires.today)).toBeTruthy();
     expect(screen.getByText(copy.expires.tomorrow)).toBeTruthy();
@@ -134,7 +134,7 @@ describe('RxInbox', () => {
   it('searches after a short pause and asks the API with the text and the filter', async () => {
     jest.useFakeTimers();
     try {
-      render(<RxInbox canMark canLog={false} canSettings={false} />);
+      render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
       await act(async () => {
         await jest.advanceTimersByTimeAsync(10);
       });
@@ -159,7 +159,7 @@ describe('RxInbox', () => {
       ok: true,
       data: { id: 'l1', state: 'BOUGHT_OUTSIDE', status: 'BOUGHT_OUTSIDE' },
     });
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('9876543210')).toBeTruthy();
@@ -179,7 +179,7 @@ describe('RxInbox', () => {
 
   it('without the mark permission there are no mark buttons', async () => {
     getMock.mockResolvedValue(detail());
-    render(<RxInbox canMark={false} canLog={false} canSettings={false} />);
+    render(<RxInbox canMark={false} canPrint={false} canLog={false} canSettings={false} />);
     fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('Paracetamol');
@@ -190,7 +190,7 @@ describe('RxInbox', () => {
 
   it('an expired prescription offers no marks, and a refusal shows in words', async () => {
     getMock.mockResolvedValue(detail({ status: 'EXPIRED', expiresInDays: -1 }));
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('Paracetamol');
@@ -207,7 +207,7 @@ describe('RxInbox', () => {
       code: 'PHARMACY_CONFLICT',
       reason: 'LINE_ALREADY_GIVEN',
     });
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(
@@ -219,7 +219,7 @@ describe('RxInbox', () => {
   });
 
   it('the view log and the days setting only appear for people who may use them', async () => {
-    const first = render(<RxInbox canMark canLog={false} canSettings={false} />);
+    const first = render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     await screen.findByText('Asha Rao');
     expect(screen.queryByRole('button', { name: copy.views.log! })).toBeNull();
     expect(screen.queryByLabelText(copy.settings.label)).toBeNull();
@@ -244,7 +244,7 @@ describe('RxInbox', () => {
       },
     });
     daysMock.mockResolvedValue({ ok: true, data: { prescriptionValidDays: 5 } });
-    render(<RxInbox canMark canLog canSettings />);
+    render(<RxInbox canMark canPrint canLog canSettings />);
     await screen.findByText('Asha Rao');
     const input = screen.getByLabelText(copy.settings.label) as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe('3'));
@@ -260,9 +260,22 @@ describe('RxInbox', () => {
     expect(screen.getByText(copy.log.actions.OPEN!)).toBeTruthy();
   });
 
+  it('the print link needs the print permission and goes to the pharmacy print page', async () => {
+    getMock.mockResolvedValue(detail());
+    const withPrint = render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
+    const link = await screen.findByRole('link', { name: copy.detail.print });
+    expect(link.getAttribute('href')).toBe('/app/pharmacy/prescriptions/c1/print');
+    withPrint.unmount();
+    render(<RxInbox canMark canPrint={false} canLog={false} canSettings={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: copy.card.open }));
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('link', { name: copy.detail.print })).toBeNull();
+  });
+
   it('shows the empty message and a load error with a retry', async () => {
     listMock.mockResolvedValueOnce({ ok: false, status: 500, code: 'UNAVAILABLE' });
-    render(<RxInbox canMark canLog={false} canSettings={false} />);
+    render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     const retry = await screen.findByRole('button', { name: staffCopy.states.retry });
     listMock.mockResolvedValue(list([]));
     fireEvent.click(retry);

@@ -17,6 +17,7 @@ export const BACK_RULES: ReadonlyArray<readonly [RegExp, string | null]> = [
   [/^\/app\/opd\/visits\/[^/]+\/[^/]+$/, '/app/opd'],
   [/^\/app\/opd\/[^/]+$/, '/app/opd'],
   [/^\/app\/opd$/, '/app'],
+  [/^\/app\/pharmacy\/prescriptions\/[^/]+\/print$/, '/app/pharmacy'],
   [/^\/app\/patients\/new$/, '/app/patients'],
   [/^\/app\/patients\/[^/]+\/visits\/new$/, '/app/patients'],
   [/^\/app\/patients\/[^/]+\/[^/]+$/, '/app/patients'],

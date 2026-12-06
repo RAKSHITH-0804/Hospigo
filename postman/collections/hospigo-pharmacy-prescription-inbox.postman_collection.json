@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo Pharmacy P2a(a): Prescription inbox",
-    "description": "Pharmacy P2a(a): who may call the prescription inbox routes, the list shape, search and filter checks, the validity setting and the 404 and 400 answers. Opening and marking real prescriptions needs doctor data and is proved by apps/api/src/modules/pharmacy-prescriptions/pharmacy-prescriptions.endpoints.spec.ts. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here.",
+    "description": "Pharmacy P2a(a): who may call the prescription inbox routes, the list shape, search and filter checks, the validity setting and the 404 and 400 answers. Print data, opening and marking real prescriptions need doctor data and is proved by apps/api/src/modules/pharmacy-prescriptions/pharmacy-prescriptions.endpoints.spec.ts. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -341,6 +341,76 @@
           ]
         },
         {
+          "name": "Receptionist (no Pharmacy permission) cannot get print data",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/nosuchprescription/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "nosuchprescription",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacist may print: an unknown prescription is a 404, not a 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/nosuchprescription/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "nosuchprescription",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Pharmacist may mark: an unknown line is a 404, not a 403",
           "request": {
             "method": "PUT",
@@ -601,6 +671,76 @@
                 "pharmacy",
                 "prescriptions",
                 "bad%20id%21"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Print data: an unknown prescription is a 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/nosuchprescription/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "nosuchprescription",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Print data: an id with odd characters is a 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/bad%20id%21/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "bad%20id%21",
+                "print-data"
               ]
             }
           },
