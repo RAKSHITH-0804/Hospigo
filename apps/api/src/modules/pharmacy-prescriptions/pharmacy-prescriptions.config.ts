@@ -1,3 +1,4 @@
+import { PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 /** Pharmacy P2a(a): the prescription inbox. No screen text here (the web has its own copy file). */
 export const PHARMACY_RX_CONFIG = {
   idPattern: /^[A-Za-z0-9_-]{1,64}$/,
@@ -38,11 +39,11 @@ export const RX_MARKABLE_STATES: readonly RxStoredState[] = [
 ];
 
 export const PHARMACY_RX_PERMISSIONS = {
-  inbox: 'pharmacy.inbox.read',
-  dispense: 'pharmacy.dispense.write',
-  print: 'pharmacy.prescriptions.print',
+  inbox: PHARMACY_PERMISSION.inboxRead,
+  dispense: PHARMACY_PERMISSION.dispenseWrite,
+  print: PHARMACY_PERMISSION.prescriptionsPrint,
   /** the view log is for people who run the pharmacy settings */
-  log: 'pharmacy.settings.write',
+  log: PHARMACY_PERMISSION.settingsWrite,
 } as const;
 
 export const PHARMACY_RX_AUDIT = {

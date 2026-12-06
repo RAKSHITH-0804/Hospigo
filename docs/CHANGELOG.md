@@ -29,6 +29,13 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy hardening (branch `feature/pharmacy-hardening`)
+
+- **Commit hash(es):** unverified (see the branch)
+- **Changed:** creating a purchase order needs an idempotency key (same key and request replays the order, another request is 409); a second opening import approved at the same moment for the same branch and year answers 409 ALREADY_POSTED_FOR_PERIOD.
+- **Database (migrations, roles, RLS):** `20261204160000_pharmacy_hardening` (composite foreign keys for the opening import people and medicine, stricter import status guard, transfer lines change only while in transit), `20261204161000_pharmacy_append_only` (view log, PO receipt links and posted opening-import rows refuse UPDATE, DELETE and TRUNCATE, owner included), `20261204162000_pharmacy_po_idempotency` (key and hash on purchase orders). No new table, no grant change.
+- **Decisions:** `docs/decisions/decisions-hardening.md` (includes the note on the race that appears when billing sets GIVEN).
+
 ## 2026-12-06 — Pharmacy P4(b) audit fixes (branch `feature/pharmacy-p4b-stock-screens`)
 
 - **Commit hash(es):** unverified (see the branch)

@@ -1,3 +1,4 @@
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PrintStage } from '@/components/print/print-sheet';
@@ -16,6 +17,7 @@ import {
   fetchTemplate,
   readTemplate,
 } from '@/lib/print/server';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 
 const copy = staffCopy.print.prescription;
 
@@ -32,7 +34,7 @@ export default async function PharmacyPrescriptionPrintPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireKind('HOSPITAL');
-  if (!(session.permissions ?? []).includes('pharmacy.prescriptions.print')) {
+  if (!(session.permissions ?? []).includes(PHARMACY_PERMISSION.prescriptionsPrint)) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const { id } = await params;
@@ -73,7 +75,7 @@ export default async function PharmacyPrescriptionPrintPage({
       images={{ LOGO: logoImageId, SIGNATURE: data.data.doctor.signatureImageId }}
       title={copy.pageTitle}
       description={`${data.data.patient.name} · ${data.data.patient.uhid}`}
-      backHref="/app/pharmacy"
+      backHref={pharmacyTabHref('inbox')}
       printLabel={copy.print}
     />
   );

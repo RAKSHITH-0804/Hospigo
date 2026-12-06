@@ -1,5 +1,6 @@
 import { staffCopy } from '@/config/staff-copy';
 import type { StockBreakdown } from './stock-types';
+import { moneyConfig } from '@/config/money';
 
 const copy = staffCopy.pharmacy.stock;
 const meds = staffCopy.pharmacy.medicines;
@@ -39,7 +40,7 @@ export function breakdownText(b: StockBreakdown, s: StockStructure): string {
 /** "1,234 tablets in all" for the hover/second line. */
 export function totalUnitsText(n: number, s: StockStructure): string {
   return copy.totalUnits
-    .replace('{n}', new Intl.NumberFormat('en-IN').format(n))
+    .replace('{n}', new Intl.NumberFormat(moneyConfig.locale).format(n))
     .replace('{unit}', plural(unitWord(s.unit), n));
 }
 

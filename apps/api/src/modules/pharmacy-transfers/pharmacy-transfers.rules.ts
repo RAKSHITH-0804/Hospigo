@@ -84,7 +84,7 @@ export type ReceiveInput = { lines: Array<{ lineId: string; quantityReceived: nu
 export function parseReceive(body: unknown): ReceiveInput {
   const o = objectOf(body, ['lines']);
   if (!Array.isArray(o.lines) || o.lines.length === 0) return err('lines', 'NO_LINES');
-  if (o.lines.length > 500) return err('lines', 'TOO_MANY_LINES');
+  if (o.lines.length > C.maxReceiveLines) return err('lines', 'TOO_MANY_LINES');
   return {
     lines: o.lines.map((entry, i) => {
       const at = `lines.${i}`;

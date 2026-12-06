@@ -295,4 +295,43 @@ describe('pharmacy transfer tables (hospigo_test)', () => {
       ).rejects.toThrow(/marked read once/);
     });
   });
+
+  describe('hardening: a line changes only while its transfer is in transit', () => {
+    it('refuses a change to a line once the transfer is confirmed, for the owner too', async () => {
+      const t = await transfer(A);
+      const l = await line(A, t, 5);
+      const other = await line(A, t, 5, 2);
+      // confirm the transfer first (as the header move), leaving a line that was never given a quantity
+      await ownerClient.query(
+        `UPDATE pharmacy_transfers SET status = 'RECEIVED', received_by = $2, received_at = now() WHERE id = $1`,
+        [t, A.userId],
+      );
+      await expect(
+        ownerClient.query(
+          `UPDATE pharmacy_transfer_lines SET quantity_received = 5 WHERE id = $1`,
+          [l],
+        ),
+      ).rejects.toThrow(/only while its transfer is in transit/);
+      await expect(
+        withTenant(app, A.tenant, () =>
+          app.query(`UPDATE pharmacy_transfer_lines SET quantity_received = 5 WHERE id = $1`, [
+            other,
+          ]),
+        ),
+      ).rejects.toThrow(/only while its transfer is in transit/);
+    });
+
+    it('still lets the receiving move go in order: lines first, then the header', async () => {
+      const t = await transfer(A);
+      const l = await line(A, t, 5);
+      await ownerClient.query(
+        `UPDATE pharmacy_transfer_lines SET quantity_received = 4 WHERE id = $1`,
+        [l],
+      );
+      await ownerClient.query(
+        `UPDATE pharmacy_transfers SET status = 'RECEIVED_WITH_DIFFERENCE', received_by = $2, received_at = now() WHERE id = $1`,
+        [t, A.userId],
+      );
+    });
+  });
 });

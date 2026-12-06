@@ -861,4 +861,29 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       expect(await snap()).toBe(before);
     });
   });
+
+  describe('hardening: the view log is append-only', () => {
+    it('cannot be edited, deleted or truncated, even by the owner', async () => {
+      const rx = await makeRx(A);
+      expect((await open(t.admin, rx.consultationId)).status).toBe(200);
+      const row = await owner.pharmacyRxViewLog.findFirstOrThrow({
+        where: { tenantId: A.tenant, consultationId: rx.consultationId },
+      });
+      const key = { tenantId_id: { tenantId: A.tenant, id: row.id } };
+      await expect(
+        owner.pharmacyRxViewLog.update({ where: key, data: { action: 'PRINT' } }),
+      ).rejects.toThrow(/never changed or deleted/);
+      await expect(owner.pharmacyRxViewLog.delete({ where: key })).rejects.toThrow(
+        /never changed or deleted/,
+      );
+      await expect(owner.$executeRawUnsafe('TRUNCATE pharmacy_rx_view_log')).rejects.toThrow(
+        /cannot be truncated/,
+      );
+      expect(
+        await owner.pharmacyRxViewLog.count({
+          where: { tenantId: A.tenant, consultationId: rx.consultationId },
+        }),
+      ).toBe(1);
+    });
+  });
 });

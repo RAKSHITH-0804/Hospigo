@@ -31,7 +31,7 @@ const rowOf = (page: Page, name: string) =>
 
 async function openTab(page: Page) {
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers }).click();
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
   await expect(page.getByRole('searchbox', { name: s.searchLabel })).toBeVisible();
 }
 
@@ -41,12 +41,15 @@ const search = (page: Page, text: string) =>
 test('the Pharmacy page has a Suppliers tab next to Medicines', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveText([
-    copy.pharmacy.tabs.medicines!,
-    copy.pharmacy.tabs.suppliers!,
-    copy.pharmacy.tabs.stock!,
-  ]);
+  // the tabs of the PharmacyAdmin, in the order of the page: Suppliers sits right after Medicines
+  await expect(
+    page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }),
+  ).toBeVisible();
+  const names = (await page.getByRole('tab').allTextContents()).map((t) => t.trim());
+  const at = names.indexOf(copy.pharmacy.tabs.medicines!);
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(names[at + 1]).toBe(copy.pharmacy.tabs.suppliers!);
+  expect(names).toContain(copy.pharmacy.tabs.stock!);
 });
 
 test('a PharmacyAdmin adds a supplier, edits it, switches it off and finds it by filter', async () => {
@@ -179,7 +182,7 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
   ).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers }).click();
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
   await search(page, good);
   const row = rowOf(page, `E2E Uploaded ${good}`);
   await expect(row).toBeVisible();

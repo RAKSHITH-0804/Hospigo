@@ -94,9 +94,16 @@ function parseLines(raw: unknown, allowLineId: boolean): PoLineInput[] {
   });
 }
 
-export function parseCreate(body: unknown): PoBody {
-  const o = objectOf(body, ['supplierId', 'note', 'expectedDate', 'lines']);
+function createKeyOf(v: unknown): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string') return err('idempotencyKey', 'KEY_INVALID');
+  return v;
+}
+
+export function parseCreate(body: unknown): PoBody & { idempotencyKey: string | null } {
+  const o = objectOf(body, ['supplierId', 'note', 'expectedDate', 'lines', 'idempotencyKey']);
   return {
+    idempotencyKey: createKeyOf(o.idempotencyKey),
     supplierId: idOf(o.supplierId, 'supplierId'),
     note: noteOf(o.note),
     expectedDate: dateOf(o.expectedDate) ?? null,

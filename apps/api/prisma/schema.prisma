@@ -2588,29 +2588,32 @@ model PharmacyNotice {
 
 /// Pharmacy P1b: an order to a supplier for one branch. DRAFT, PENDING_APPROVAL, SENT, PART_RECEIVED, RECEIVED or CANCELLED.
 model PharmacyPurchaseOrder {
-  id            String    @id @default(cuid())
-  tenantId      String    @map("tenant_id")
-  branchId      String    @map("branch_id")
-  supplierId    String    @map("supplier_id")
-  number        String
-  financialYear Int       @map("financial_year")
-  status        String    @default("DRAFT")
-  note          String?
-  expectedDate  DateTime? @map("expected_date") @db.Date
-  createdBy     String    @map("created_by")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  approvedBy    String?   @map("approved_by")
-  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(3)
-  sentBy        String?   @map("sent_by")
-  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
-  cancelledBy   String?   @map("cancelled_by")
-  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  branchId       String    @map("branch_id")
+  supplierId     String    @map("supplier_id")
+  number         String
+  financialYear  Int       @map("financial_year")
+  status         String    @default("DRAFT")
+  note           String?
+  expectedDate   DateTime? @map("expected_date") @db.Date
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvedBy     String?   @map("approved_by")
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(3)
+  sentBy         String?   @map("sent_by")
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(3)
+  cancelledBy    String?   @map("cancelled_by")
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key")
+  requestHash    String    @map("request_hash")
 
   hospital Hospital                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   lines    PharmacyPurchaseOrderLine[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number], map: "pharmacy_purchase_orders_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_purchase_orders_idempotency_key")
   @@map("pharmacy_purchase_orders")
 }
 

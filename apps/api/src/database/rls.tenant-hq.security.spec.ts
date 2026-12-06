@@ -951,6 +951,8 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         number: `ISO/PO/${stamp}`,
         financialYear: 2026,
         createdBy: sampleB.users,
+        idempotencyKey: `iso-po-${stamp}-key`,
+        requestHash: 'h'.repeat(64),
       },
     });
     sampleB.pharmacy_purchase_orders = purchaseOrder.id;

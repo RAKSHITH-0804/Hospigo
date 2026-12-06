@@ -350,6 +350,7 @@ function OrderFormModal({
     })),
   );
   const [busy, setBusy] = useState(false);
+  const createKeyRef = useRef({ fingerprint: '', key: newIdempotencyKey() });
   const [lowBusy, setLowBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'danger' | 'info'; text: string } | null>(null);
 
@@ -472,7 +473,14 @@ function OrderFormModal({
       expectedDate: expected.trim() === '' ? null : expected.trim(),
       lines,
     };
-    const result = order ? await changeOrder(order.id, body) : await createOrder(body);
+    // a retry of the very same request keeps its key (no second order); a changed request gets a new one
+    const fingerprint = JSON.stringify(body);
+    if (createKeyRef.current.fingerprint !== fingerprint) {
+      createKeyRef.current = { fingerprint, key: newIdempotencyKey() };
+    }
+    const result = order
+      ? await changeOrder(order.id, body)
+      : await createOrder(body, createKeyRef.current.key);
     setBusy(false);
     if (!result.ok) return setMessage({ tone: 'danger', text: poErrorMessage(result) });
     onSaved(result.data.id);
@@ -520,7 +528,7 @@ function OrderFormModal({
             label={f.expected}
             value={expected}
             maxLength={10}
-            placeholder="YYYY-MM-DD"
+            placeholder={copy.datePlaceholder}
             onChange={(e) => setExpected(e.target.value)}
           />
         </div>
@@ -975,7 +983,7 @@ function DeliveryModal({
             label={r.date}
             value={date}
             maxLength={10}
-            placeholder="YYYY-MM-DD"
+            placeholder={copy.datePlaceholder}
             onChange={(e) => {
               touch();
               setDate(e.target.value);

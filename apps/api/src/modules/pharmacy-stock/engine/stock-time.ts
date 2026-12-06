@@ -23,3 +23,6 @@ export function financialYearOf(date: string): number {
 export function hospitalToday(now: Date, zone: string): string {
   return localDate(now, zone);
 }
+
+/** A date as YYYY-MM-DD (the one place that writes the format). */
+export const isoDate = (d: Date): string => d.toISOString().slice(0, 10);

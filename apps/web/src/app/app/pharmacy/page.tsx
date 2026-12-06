@@ -12,18 +12,25 @@ import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharmacy/stock-types';
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
  * Pharmacy home (P1-1, P1-2): one tab per list the person may use. The layout already checked the module
  * switch and a Pharmacy permission; each tab needs its own permission, and the API still decides every
  * call. The first page of a list is fetched here so the page paints with data.
  */
-export default async function PharmacyPage() {
+export default async function PharmacyPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
+  const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
   const tabs: PharmacyTab[] = [];
 
-  if (may('pharmacy.masters.read')) {
+  if (may(PHARMACY_PERMISSION.mastersRead)) {
     // Medicines and suppliers are asked for together (one wait, not two).
     const [medicines, suppliers] = await Promise.all([
       fetchStaffOnServer<MedicinesResponse>(API_PHARMACY_MEDICINES),
@@ -35,7 +42,7 @@ export default async function PharmacyPage() {
         <MedicinesScreen
           initial={medicines.status === 'ok' ? medicines.data : null}
           initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
-          canWrite={may('pharmacy.masters.write')}
+          canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
           activeBranchId={session.activeBranchId ?? ''}
         />
       ),
@@ -46,13 +53,13 @@ export default async function PharmacyPage() {
         <SuppliersScreen
           initial={suppliers.status === 'ok' ? suppliers.data : null}
           initialErrorCode={suppliers.status === 'ok' ? null : serverErrorCode(suppliers)}
-          canWrite={may('pharmacy.masters.write')}
+          canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
         />
       ),
     });
   }
 
-  if (may('pharmacy.stock.read')) {
+  if (may(PHARMACY_PERMISSION.stockRead)) {
     const overview = await fetchStaffOnServer<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
     tabs.push({
       value: 'stock',
@@ -60,66 +67,68 @@ export default async function PharmacyPage() {
         <StockScreen
           initial={overview.status === 'ok' ? overview.data : null}
           initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
-          canReceive={may('pharmacy.stock.receive')}
-          canAdjust={may('pharmacy.stock.adjust')}
-          canSettings={may('pharmacy.settings.write')}
+          canReceive={may(PHARMACY_PERMISSION.stockReceive)}
+          canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
+          canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
         />
       ),
     });
   }
 
-  if (may('pharmacy.stock.receive')) {
+  if (may(PHARMACY_PERMISSION.stockReceive)) {
     tabs.push({
       value: 'opening',
-      content: <OpeningStockPanel canPost={may('pharmacy.stock.adjust')} />,
+      content: <OpeningStockPanel canPost={may(PHARMACY_PERMISSION.stockAdjust)} />,
     });
   }
 
-  if (may('pharmacy.inbox.read') || may('pharmacy.prescriptions.print')) {
+  if (may(PHARMACY_PERMISSION.inboxRead) || may(PHARMACY_PERMISSION.prescriptionsPrint)) {
     tabs.unshift({
       value: 'inbox',
       content: (
         <RxInbox
-          canMark={may('pharmacy.dispense.write') || may('pharmacy.prescriptions.print')}
-          canPrint={may('pharmacy.prescriptions.print')}
-          canLog={may('pharmacy.settings.write')}
-          canSettings={may('pharmacy.settings.write')}
+          canMark={
+            may(PHARMACY_PERMISSION.dispenseWrite) || may(PHARMACY_PERMISSION.prescriptionsPrint)
+          }
+          canPrint={may(PHARMACY_PERMISSION.prescriptionsPrint)}
+          canLog={may(PHARMACY_PERMISSION.settingsWrite)}
+          canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
         />
       ),
     });
   }
 
-  if (may('pharmacy.stock.receive')) {
+  if (may(PHARMACY_PERMISSION.stockReceive)) {
     tabs.push({
       value: 'orders',
       content: (
         <PurchaseOrdersScreen
-          canApprove={may('pharmacy.settings.write')}
-          canSettings={may('pharmacy.settings.write')}
+          canApprove={may(PHARMACY_PERMISSION.settingsWrite)}
+          canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
         />
       ),
     });
   }
 
-  if (may('pharmacy.stock.adjust')) {
+  if (may(PHARMACY_PERMISSION.stockAdjust)) {
     tabs.push({
       value: 'transfers',
       content: <TransfersScreen activeBranchId={session.activeBranchId ?? ''} />,
     });
   }
 
-  if (may('pharmacy.stock.writeoff') || may('pharmacy.stock.adjust')) {
+  if (may(PHARMACY_PERMISSION.stockWriteoff) || may(PHARMACY_PERMISSION.stockAdjust)) {
     tabs.push({
       value: 'changes',
       content: (
         <StockChangesScreen
-          canWriteOff={may('pharmacy.stock.writeoff')}
-          canCount={may('pharmacy.stock.adjust')}
-          canAudit={may('pharmacy.stock.audit')}
+          canWriteOff={may(PHARMACY_PERMISSION.stockWriteoff)}
+          canCount={may(PHARMACY_PERMISSION.stockAdjust)}
+          canAudit={may(PHARMACY_PERMISSION.stockAudit)}
         />
       ),
     });
   }
 
-  return <PharmacyHome tabs={tabs} />;
+  return <PharmacyHome tabs={tabs} initialTab={typeof wanted === 'string' ? wanted : undefined} />;
 }

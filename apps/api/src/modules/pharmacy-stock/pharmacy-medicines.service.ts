@@ -18,7 +18,7 @@ import {
   parseMedicinePatch,
   type MedicinePatch,
 } from './pharmacy-medicines.rules';
-import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
 import { lockMedicineBranch } from './engine/stock-locks';
 import { conflict, forbidden, invalid, notFound, parsed } from './pharmacy-errors';
 
@@ -164,7 +164,7 @@ export class PharmacyMedicinesService {
         take: pageSize,
       });
       const canEdit = await this.access.permittedBranches(
-        'pharmacy.masters.write',
+        PHARMACY_PERMISSION.mastersWrite,
         PHARMACY_MODULE_CODE,
       );
       return {
@@ -304,7 +304,7 @@ export class PharmacyMedicinesService {
   ): Promise<MedicineView> {
     const { enabled } = parsed(() => parseBranchToggle(body));
     const allowed = await this.access.permittedBranches(
-      'pharmacy.masters.write',
+      PHARMACY_PERMISSION.mastersWrite,
       PHARMACY_MODULE_CODE,
     );
     // Two first-time switches of the same medicine and branch at the same moment: the database lets one

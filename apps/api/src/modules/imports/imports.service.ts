@@ -25,6 +25,7 @@ import {
 } from './import.config';
 import { loadContext, prepareRows, type PreparedRow, type RowData } from './import-processors';
 import { ImportFileError, inspectXlsx, readSheet } from './xlsx-file';
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 
 export type BatchView = {
   id: string;
@@ -130,7 +131,11 @@ export class ImportsService {
   private async allowedTypes(actor: Actor): Promise<Set<ImportTypeCode>> {
     const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
     const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
-    const mayPharmacy = await this.access.can('pharmacy.masters.write', actor.branchId, 'PHARMACY');
+    const mayPharmacy = await this.access.can(
+      PHARMACY_PERMISSION.mastersWrite,
+      actor.branchId,
+      PHARMACY_MODULE_CODE,
+    );
     const allowed = new Set<ImportTypeCode>();
     for (const type of IMPORT_TYPE_CODES) {
       const pharmacyOnly = IMPORT_PHARMACY_ONLY_TYPES.includes(type);

@@ -21,7 +21,7 @@ import { isHospitalTokenType } from '../auth/token.types';
 import type { PharmacyActor } from './pharmacy-medicines.service';
 import { PHARMACY_SUPPLIERS_CONFIG as C } from './pharmacy-suppliers.config';
 import { PharmacySuppliersService } from './pharmacy-suppliers.service';
-import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -62,7 +62,7 @@ export class PharmacySuppliersController {
   constructor(private readonly suppliers: PharmacySuppliersService) {}
 
   @Get()
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'The suppliers of the hospital (search by name, code or contact; filter active)',
   })
@@ -82,7 +82,7 @@ export class PharmacySuppliersController {
   }
 
   @Get('export')
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'The whole supplier list as an Excel file (same columns as the upload)',
   })
@@ -95,7 +95,7 @@ export class PharmacySuppliersController {
   }
 
   @Get(':id')
-  @RequirePermission('pharmacy.masters.read', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'One supplier' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {
     return this.suppliers.one(actorOf(req), idOf(id));
@@ -103,7 +103,7 @@ export class PharmacySuppliersController {
 
   @Post()
   @HttpCode(201)
-  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersWrite, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'Add a supplier (the code is chosen now and never changes)' })
   async create(@Req() req: HttpReq, @Body() body: unknown) {
     return this.suppliers.create(actorOf(req), body);
@@ -111,7 +111,7 @@ export class PharmacySuppliersController {
 
   @Put(':id')
   @HttpCode(200)
-  @RequirePermission('pharmacy.masters.write', { module: PHARMACY_MODULE_CODE })
+  @RequirePermission(PHARMACY_PERMISSION.mastersWrite, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'Change a supplier or switch it off or on (never deleted; the code cannot change)',
   })

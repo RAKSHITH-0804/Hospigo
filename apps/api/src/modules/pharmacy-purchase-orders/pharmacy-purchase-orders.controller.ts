@@ -86,8 +86,8 @@ export class PharmacyPurchaseOrdersController {
   @HttpCode(201)
   @RequirePermission(P.manage, MODULE)
   @ApiOperation({ summary: 'Create a purchase order (a draft with its number)' })
-  create(@Req() req: HttpReq, @Body() body: unknown) {
-    return this.orders.create(poActorOf(req), body);
+  create(@Req() req: HttpReq, @Body() body: unknown, @Headers(C.keyHeader) key?: string) {
+    return this.orders.create(poActorOf(req), body, keyOf(key));
   }
 
   @Get(':id')

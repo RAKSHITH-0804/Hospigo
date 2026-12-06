@@ -5,6 +5,7 @@ import type { ReceiptLineRequest } from './engine/stock-engine.service';
 import { parseExpiryInput } from './engine/stock-expiry';
 import { StockEngineError } from './engine/stock-errors';
 import { isValidPoFormat } from './pharmacy-po-number';
+import { STOCK_LIMITS } from './engine/stock-money';
 
 /** Shape and type checks of the stock request bodies. The engine and the database check the rest. */
 
@@ -53,7 +54,7 @@ const LINE_FIELDS = [
 
 export function parseReceiptLines(raw: unknown): ReceiptLineRequest[] {
   if (!Array.isArray(raw) || raw.length === 0) return err('lines', 'NO_LINES');
-  if (raw.length > 200) return err('lines', 'TOO_MANY_LINES');
+  if (raw.length > STOCK_LIMITS.maxLines) return err('lines', 'TOO_MANY_LINES');
   return raw.map((entry, i) => {
     const at = `lines.${i}`;
     const o = objectOf(entry, LINE_FIELDS, at);

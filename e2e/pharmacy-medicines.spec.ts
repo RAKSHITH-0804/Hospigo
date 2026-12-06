@@ -40,6 +40,7 @@ async function search(page: Page, text: string) {
 test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by filter', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
   await expect(page.getByRole('tab', { name: copy.pharmacy.tabs.medicines })).toBeVisible();
   await expect(page.getByRole('button', { name: m.add })).toBeVisible();
@@ -119,6 +120,7 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
 test('a PharmacyAdmin switches a medicine off for the branch and the branch filter finds it', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   const c = code('BRN');
   const name = `E2E Branch medicine ${c}`;
   await page.getByRole('button', { name: m.add }).click();
@@ -151,6 +153,7 @@ test('a PharmacyAdmin switches a medicine off for the branch and the branch filt
 test('a Pharmacist may read and download but not add, edit or upload', async () => {
   const page = pharmacist.page;
   await page.goto('/app/pharmacy');
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
   await expect(page.getByRole('tab', { name: copy.pharmacy.tabs.medicines })).toBeVisible();
   await expect(page.getByRole('searchbox', { name: m.searchLabel })).toBeVisible();
@@ -170,6 +173,7 @@ test('a Pharmacist may read and download but not add, edit or upload', async () 
 test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the medicine is in the list', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   await page.getByRole('link', { name: m.upload }).click();
   await expect(page).toHaveURL(/\/app\/pharmacy\/upload$/);
   // only the two Pharmacy lists are offered (never the OPD lists), and the sample file is a real Excel file
@@ -263,6 +267,7 @@ for (const size of [
   test(`the Medicines tab fits a ${size.name} screen without sideways scrolling`, async () => {
     const page = admin.page;
     await page.goto('/app/pharmacy');
+    await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
     await page.setViewportSize({ width: size.width, height: size.height });
     await expect(page.getByRole('searchbox', { name: m.searchLabel })).toBeVisible();
     await expect(page.getByRole('button', { name: m.add })).toBeVisible();

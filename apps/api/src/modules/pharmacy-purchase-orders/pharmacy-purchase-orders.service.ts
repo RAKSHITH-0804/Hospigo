@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
@@ -6,7 +6,12 @@ import { breakdownUnits } from '../pharmacy-stock/engine/stock-display';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
 import { entryFactor } from '../pharmacy-stock/engine/stock-money';
-import { financialYearOf, hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
+import {
+  financialYearOf,
+  hospitalToday,
+  hospitalZone,
+  isoDate as iso,
+} from '../pharmacy-stock/engine/stock-time';
 import {
   PharmacyErrorCode,
   invalid,
@@ -29,9 +34,9 @@ import {
   parseUpdate,
   type PoBody,
 } from './pharmacy-purchase-orders.rules';
+import { PHARMACY_JOB_TIMEOUT_MS } from '../pharmacy-stock/pharmacy-stock.config';
 
-const LONG_JOB = { timeoutMs: 60_000 } as const;
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
+const LONG_JOB = { timeoutMs: PHARMACY_JOB_TIMEOUT_MS.standard } as const;
 const conflictAt = (reason: string, field?: string, extra?: Record<string, unknown>): never => {
   throw pharmacyError(409, PharmacyErrorCode.CONFLICT, {
     reason,
@@ -278,9 +283,50 @@ export class PharmacyPurchaseOrdersService {
     );
   }
 
-  async create(actor: PharmacyActor, body: unknown) {
+  async create(actor: PharmacyActor, body: unknown, headerKey: string | null) {
     const input = parsed(() => parseCreate(body));
+    const key = headerKey ?? input.idempotencyKey;
+    if (!key) return invalid('idempotencyKey', 'KEY_REQUIRED');
+    if (key.length < C.keyMin || key.length > C.keyMax || /\s/.test(key)) {
+      return invalid('idempotencyKey', 'KEY_INVALID');
+    }
+    const hash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          branch: actor.branchId,
+          supplierId: input.supplierId,
+          note: input.note,
+          expectedDate: input.expectedDate,
+          lines: input.lines,
+        }),
+      )
+      .digest('hex');
+    try {
+      return await this.createOnce(actor, input, key, hash);
+    } catch (error) {
+      // two identical requests at the same moment: the unique key lets one win, the other answers with that order
+      if ((error as { code?: string } | null)?.code !== 'P2002') throw error;
+      return this.createOnce(actor, input, key, hash);
+    }
+  }
+
+  private async createOnce(
+    actor: PharmacyActor,
+    input: ReturnType<typeof parseCreate>,
+    key: string,
+    hash: string,
+  ) {
     return this.tenantDb.withTenant(async (tx) => {
+      const existing = await tx.pharmacyPurchaseOrder.findUnique({
+        where: { tenantId_idempotencyKey: { tenantId: actor.tenantId, idempotencyKey: key } },
+        select: { id: true, branchId: true, requestHash: true },
+      });
+      if (existing) {
+        if (existing.branchId !== actor.branchId || existing.requestHash !== hash) {
+          return conflictAt('IDEMPOTENCY_KEY_REUSED', 'idempotencyKey');
+        }
+        return { replay: true, ...(await this.viewOf(tx, actor.tenantId, existing.id)) };
+      }
       const ctx = await this.ctxOf(tx, actor);
       const planned = await this.plan(tx, actor, input);
       const fy = financialYearOf(ctx.today);
@@ -295,6 +341,8 @@ export class PharmacyPurchaseOrdersService {
           note: input.note,
           expectedDate: input.expectedDate ? new Date(`${input.expectedDate}T00:00:00.000Z`) : null,
           createdBy: actor.userId,
+          idempotencyKey: key,
+          requestHash: hash,
         },
         select: { id: true },
       });
@@ -316,7 +364,7 @@ export class PharmacyPurchaseOrdersService {
         kind: 'CREATE',
         lines: planned.length,
       });
-      return this.viewOf(tx, actor.tenantId, po.id);
+      return { replay: false, ...(await this.viewOf(tx, actor.tenantId, po.id)) };
     }, LONG_JOB);
   }
 

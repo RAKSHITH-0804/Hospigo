@@ -1,3 +1,4 @@
+import { PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 /** Pharmacy P4(b): write-off, expired disposal, supplier returns and the stock audit. No screen text here. */
 export const PHARMACY_ACTIONS_CONFIG = {
   idPattern: /^[A-Za-z0-9_-]{1,64}$/,
@@ -21,11 +22,11 @@ export const PHARMACY_ACTIONS_CONFIG = {
 
 export const PHARMACY_ACTIONS_PERMISSIONS = {
   /** write off, dispose of expired stock, return to a supplier */
-  writeoff: 'pharmacy.stock.writeoff',
+  writeoff: PHARMACY_PERMISSION.stockWriteoff,
   /** start an audit, enter the counts, read the audits */
-  count: 'pharmacy.stock.adjust',
+  count: PHARMACY_PERMISSION.stockAdjust,
   /** approve an audit (its differences become adjustments) or cancel it */
-  audit: 'pharmacy.stock.audit',
+  audit: PHARMACY_PERMISSION.stockAudit,
 } as const;
 
 export const PHARMACY_ACTIONS_AUDIT = {

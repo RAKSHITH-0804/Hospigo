@@ -7,6 +7,8 @@ import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { API_IMPORTS, type ImportListResponse } from '@/lib/imports/types';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 
 /**
  * Pharmacy, upload a medicine list (P1-1): the shared Excel upload, offering the medicines list only. It
@@ -14,7 +16,7 @@ import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
  */
 export default async function PharmacyUploadPage() {
   const session = await requireKind('HOSPITAL');
-  if (!session.permissions?.includes('pharmacy.masters.write')) {
+  if (!session.permissions?.includes(PHARMACY_PERMISSION.mastersWrite)) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const batches = await fetchStaffOnServer<ImportListResponse>(API_IMPORTS, {
@@ -24,7 +26,7 @@ export default async function PharmacyUploadPage() {
   return (
     <div className="section-stack content-container-inner">
       <Link
-        href="/app/pharmacy"
+        href={pharmacyTabHref('medicines')}
         className="type-label text-primary underline-offset-4 hover:underline"
       >
         {staffCopy.pharmacy.upload.back}

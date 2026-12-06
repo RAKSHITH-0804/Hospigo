@@ -24,6 +24,7 @@ import {
   parseSearch,
   prescriptionStatus,
 } from './pharmacy-prescriptions.rules';
+import { isoDate } from '../pharmacy-stock/engine/stock-time';
 
 const clampPage = (n: number | undefined): number =>
   Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : 1), 1);
@@ -155,9 +156,7 @@ export class PharmacyPrescriptionsService {
             lineCount: r.prescriptionItems.length,
             pendingCount: pending,
             token,
-            tokenIsToday:
-              r.visit.tokenDate !== null &&
-              r.visit.tokenDate.toISOString().slice(0, 10) === day.today,
+            tokenIsToday: r.visit.tokenDate !== null && isoDate(r.visit.tokenDate) === day.today,
             patient: {
               id: r.visit.patient.id,
               name: r.visit.patient.name,
@@ -363,7 +362,7 @@ export class PharmacyPrescriptionsService {
         consultationId: c.id,
         status: body.status,
         amended: c._count.versions > 0,
-        visitDate: c.visit.visitDate.toISOString().slice(0, 10),
+        visitDate: isoDate(c.visit.visitDate),
         token: body.token,
         patient: {
           name: body.patient.name,

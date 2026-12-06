@@ -288,6 +288,7 @@ describe('PurchaseOrdersScreen', () => {
     fireEvent.change(quantities[1]!, { target: { value: '2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.form.save }));
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock.mock.calls[0]![1]).toMatch(/^.{8,80}$/); // the request carries its idempotency key
     expect(createMock.mock.calls[0]![0]).toEqual({
       supplierId: 's1',
       expectedDate: null,

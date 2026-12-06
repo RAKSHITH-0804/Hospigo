@@ -1,3 +1,4 @@
+import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 /** Step 8b, part C: Excel upload of the masters. No UI text here (the web has its own copy file). */
 
 export const IMPORT_TYPE_CODES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'] as const;
@@ -20,7 +21,7 @@ export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_F
  */
 export const IMPORT_ROUTE_PERMISSIONS = [
   { code: 'opd.masters.write', module: 'OPD' },
-  { code: 'pharmacy.masters.write', module: 'PHARMACY' },
+  { code: PHARMACY_PERMISSION.mastersWrite, module: PHARMACY_MODULE_CODE },
 ] as const;
 export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES', 'SUPPLIERS'];
 /** Lists that belong to Pharmacy alone: opd.masters.write does NOT open them, pharmacy.masters.write does. */
