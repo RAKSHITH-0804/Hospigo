@@ -223,6 +223,14 @@ export const pharmacyStockCopy = {
   },
   errors: {
     reasons: {
+      ID_INVALID: 'That reference is not valid. Reload and try again.',
+      FILTER_INVALID: 'That filter is not available. Reload and try again.',
+      STATUS_INVALID: 'That status is not available. Reload and try again.',
+      BOX_INVALID: 'That choice is not available. Reload and try again.',
+      BOOLEAN_INVALID: 'Choose yes or no.',
+      TOO_MANY: 'There are too many items in one request.',
+      RECEIPT_REQUIRED: 'A goods receipt is needed for this. Reload and try again.',
+      REFERENCE_INVALID: 'The request was not complete. Reload and try again.',
       REQUIRED: 'This is needed.',
       TEXT_INVALID: 'That is not valid text.',
       TOO_LONG: 'That text is too long.',

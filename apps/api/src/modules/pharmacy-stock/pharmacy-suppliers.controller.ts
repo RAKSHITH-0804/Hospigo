@@ -12,6 +12,7 @@ import {
   Res,
   StreamableFile,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequirePermission } from '../access/permission.decorators';
@@ -22,6 +23,7 @@ import type { PharmacyActor } from './pharmacy-medicines.service';
 import { PHARMACY_SUPPLIERS_CONFIG as C } from './pharmacy-suppliers.config';
 import { PharmacySuppliersService } from './pharmacy-suppliers.service';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
+import { PharmacyRateLimitGuard, PharmacyRateClass } from './pharmacy-rate-limit.guard';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -56,6 +58,7 @@ function positiveInt(raw: string | undefined, fallback: number, max: number): nu
 @ApiTags('pharmacy')
 @ApiBearerAuth()
 @Controller('pharmacy/suppliers')
+@UseGuards(PharmacyRateLimitGuard)
 @TokenKinds('HOSPITAL')
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class PharmacySuppliersController {
@@ -82,6 +85,7 @@ export class PharmacySuppliersController {
   }
 
   @Get('export')
+  @PharmacyRateClass('export')
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'The whole supplier list as an Excel file (same columns as the upload)',

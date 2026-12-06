@@ -10,7 +10,7 @@ import {
 
 /** Browser calls to the Next route handlers of the Medicines tab. Tokens never reach the browser. */
 
-export type MedicinesQuery = {
+type MedicinesQuery = {
   q: string;
   active: MedicineActiveFilter;
   schedule: string;

@@ -52,6 +52,36 @@ export class AuthRedisService implements OnModuleDestroy {
     await this.redis.quit().catch(() => undefined);
   }
 
+  /**
+   * A fixed-window counter for any route (the same Redis mechanism as the login limit): refuses the call after `limit`
+   * calls of this subject in this window. Fail closed on a Redis error.
+   */
+  async consumeRate(
+    scope: string,
+    subject: string,
+    limit: number,
+    windowMs: number,
+  ): Promise<void> {
+    const key = `${this.keyPrefix}rl:${scope}:${subject}`;
+    try {
+      const count = await this.redis.incr(key);
+      if (count === 1) {
+        await this.redis.pexpire(key, windowMs);
+      }
+      if (count > limit) {
+        const ttlMs = await this.redis.pttl(key);
+        throw new AuthRateLimitedError(
+          Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : windowMs) / 1000)),
+        );
+      }
+    } catch (error) {
+      if (error instanceof AuthRateLimitedError) {
+        throw error;
+      }
+      this.failClosed(error);
+    }
+  }
+
   async assertIpAllowed(ip: string): Promise<void> {
     const key = `${this.keyPrefix}ip:${ip}`;
     try {

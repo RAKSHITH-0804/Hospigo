@@ -25,7 +25,7 @@ Branch `feature/pharmacy-p1-4a-stock-api`, stacked on `feature/pharmacy-p1-3-sto
 6. **Time.** "Today", "in the future" and "expired" are decided in the hospital zone (`opd_settings.timezone`, else Asia/Kolkata) from the injected clock, never the server day. Tested at 20:00 UTC (already the next day in India).
 7. **The shelf quantity is always sent with a breakdown** (`boxes`, `packs`, `units`) computed by the shared tested helper in the engine, so the web never repeats the arithmetic (757 tablets, 15 a strip, 10 strips a box = 5 boxes, 0 strips, 7 tablets).
 8. **Settings.** A new table `pharmacy_settings` (one row per hospital, made on first save; no row means 90 days; range 1 to 730; forced RLS; no delete). Only one field now.
-9. **Adjust.** Plus or minus, a reason of 1 to 300 characters, never below zero, no approval and no notification. It works on expired stock and on a deactivated or switched-off medicine (decision 11). The audit row stores the direction, not the reason text.
+9. **Adjust.** Plus or minus, a reason of 1 to 300 characters, never below zero, no approval. Since the Stock changes tab (P4(b)) a correction also writes a notice (STOCK_ADJUSTMENT) for the branch; the first version of this step wrote none. It works on expired stock and on a deactivated or switched-off medicine (decision 11). The audit row stores the direction, not the reason text.
 10. **Overview.** Medicines that are on for the branch, plus any medicine that still has stock there even if it was switched off. Search text is escaped for `ILIKE` so `%` and `_` match literally.
 
 ## What I decided that was not in the task

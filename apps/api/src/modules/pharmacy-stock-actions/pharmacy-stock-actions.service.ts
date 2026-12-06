@@ -258,17 +258,28 @@ export class PharmacyStockActionsService {
 
   // ------------------------------------------------------------------------------------------ supplier returns
 
+  /** One return as the screen shows it (the same three lookups whether it is one or a whole page). */
   private async returnView(tx: TenantTx, tenantId: string, id: string) {
-    const r = await tx.pharmacySupplierReturn.findFirstOrThrow({
-      where: { id, tenantId },
+    const [view] = await this.returnViews(tx, tenantId, [id]);
+    return view ?? notFound();
+  }
+
+  /** The returns with their lines, supplier and batches: three queries for any number of returns (no N+1). */
+  private async returnViews(tx: TenantTx, tenantId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    const returns = await tx.pharmacySupplierReturn.findMany({
+      where: { tenantId, id: { in: ids } },
       include: { lines: { orderBy: { lineNo: 'asc' } } },
     });
-    const supplier = await tx.pharmacySupplier.findFirst({
-      where: { tenantId, id: r.supplierId },
+    const suppliers = await tx.pharmacySupplier.findMany({
+      where: { tenantId, id: { in: [...new Set(returns.map((r) => r.supplierId))] } },
       select: { id: true, code: true, name: true },
     });
     const batches = await tx.pharmacyStockBatch.findMany({
-      where: { tenantId, id: { in: r.lines.map((l) => l.batchId) } },
+      where: {
+        tenantId,
+        id: { in: [...new Set(returns.flatMap((r) => r.lines.map((l) => l.batchId)))] },
+      },
       select: {
         id: true,
         batchNumber: true,
@@ -278,35 +289,43 @@ export class PharmacyStockActionsService {
         medicine: { select: { code: true, name: true, unit: true, packUnit: true } },
       },
     });
-    const byId = new Map(batches.map((b) => [b.id, b]));
-    return {
-      id: r.id,
-      branchId: r.branchId,
-      supplier: supplier ?? { id: r.supplierId, code: null, name: null },
-      creditNoteNo: r.creditNoteNo,
-      note: r.note,
-      createdAt: r.createdAt,
-      unitsReturned: r.lines.reduce((n, l) => n + l.quantityUnits, 0),
-      lines: r.lines.map((l) => {
-        const b = byId.get(l.batchId);
-        return {
-          id: l.id,
-          lineNo: l.lineNo,
-          medicineId: l.medicineId,
-          medicineCode: b?.medicine.code ?? null,
-          medicineName: b?.medicine.name ?? null,
-          unit: b?.medicine.unit ?? null,
-          packUnit: b?.medicine.packUnit ?? null,
-          packsPerBox: b?.packsPerBox ?? null,
-          unitsPerPack: b?.unitsPerPack ?? 1,
-          batchNumber: b?.batchNumber ?? null,
-          expiryDate: b ? iso(b.expiryDate) : null,
-          quantityUnits: l.quantityUnits,
-          returned: b ? breakdownUnits(l.quantityUnits, b.unitsPerPack, b.packsPerBox) : null,
-          reason: l.reason,
-        };
-      }),
-    };
+    const supplierOf = new Map(suppliers.map((x) => [x.id, x]));
+    const byId = new Map(batches.map((x) => [x.id, x]));
+    const viewOf = new Map(
+      returns.map((r) => [
+        r.id,
+        {
+          id: r.id,
+          branchId: r.branchId,
+          supplier: supplierOf.get(r.supplierId) ?? { id: r.supplierId, code: null, name: null },
+          creditNoteNo: r.creditNoteNo,
+          note: r.note,
+          createdAt: r.createdAt,
+          unitsReturned: r.lines.reduce((n, l) => n + l.quantityUnits, 0),
+          lines: r.lines.map((l) => {
+            const b = byId.get(l.batchId);
+            return {
+              id: l.id,
+              lineNo: l.lineNo,
+              medicineId: l.medicineId,
+              medicineCode: b?.medicine.code ?? null,
+              medicineName: b?.medicine.name ?? null,
+              unit: b?.medicine.unit ?? null,
+              packUnit: b?.medicine.packUnit ?? null,
+              packsPerBox: b?.packsPerBox ?? null,
+              unitsPerPack: b?.unitsPerPack ?? 1,
+              batchNumber: b?.batchNumber ?? null,
+              expiryDate: b ? iso(b.expiryDate) : null,
+              quantityUnits: l.quantityUnits,
+              returned: b ? breakdownUnits(l.quantityUnits, b.unitsPerPack, b.packsPerBox) : null,
+              reason: l.reason,
+            };
+          }),
+        },
+      ]),
+    );
+    // in the order asked for
+    return ids.map((id) => viewOf.get(id)).filter((v) => v !== undefined);
   }
 
   async createReturn(actor: PharmacyActor, body: unknown, headerKey: string | null) {
@@ -421,18 +440,20 @@ export class PharmacyStockActionsService {
           select: { id: true },
         }),
       ]);
-      const items = [];
-      for (const r of rows) {
-        const v = await this.returnView(tx, actor.tenantId, r.id);
-        items.push({
-          id: v.id,
-          supplier: v.supplier,
-          creditNoteNo: v.creditNoteNo,
-          createdAt: v.createdAt,
-          lineCount: v.lines.length,
-          unitsReturned: v.unitsReturned,
-        });
-      }
+      const items = (
+        await this.returnViews(
+          tx,
+          actor.tenantId,
+          rows.map((r) => r.id),
+        )
+      ).map((v) => ({
+        id: v.id,
+        supplier: v.supplier,
+        creditNoteNo: v.creditNoteNo,
+        createdAt: v.createdAt,
+        lineCount: v.lines.length,
+        unitsReturned: v.unitsReturned,
+      }));
       return { page: Math.max(page, 1), pageSize: take, total, items };
     });
   }

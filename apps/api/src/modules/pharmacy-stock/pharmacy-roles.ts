@@ -22,6 +22,7 @@ export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
   PHARMACY_PERMISSION.stockWriteoff,
   PHARMACY_PERMISSION.stockAudit,
   PHARMACY_PERMISSION.stockCheck,
+  PHARMACY_PERMISSION.stockImport,
   PHARMACY_PERMISSION.mastersWrite,
   PHARMACY_PERMISSION.returnsApprove,
   PHARMACY_PERMISSION.reportsRead,

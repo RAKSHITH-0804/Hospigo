@@ -13,7 +13,7 @@ export type PoStatus =
 export type PoEntryUnit = 'BOX' | 'PACK' | 'UNIT';
 export type PoAction = 'send' | 'approve' | 'reject' | 'cancel' | 'close';
 
-export type PoSupplier = { id: string; code: string | null; name: string | null; active?: boolean };
+type PoSupplier = { id: string; code: string | null; name: string | null; active?: boolean };
 
 export type PoSummary = {
   id: string;
@@ -60,7 +60,7 @@ export type PoDetail = Omit<PoSummary, 'lineCount'> & {
 
 export type PoList = { page: number; pageSize: number; total: number; items: PoSummary[] };
 
-export type PoLineInput = {
+type PoLineInput = {
   lineId?: string;
   medicineId: string;
   enteredUnit: PoEntryUnit;
@@ -74,7 +74,7 @@ export type PoBodyInput = {
   lines: PoLineInput[];
 };
 
-export type PoDeliveryLine = {
+type PoDeliveryLine = {
   poLineId: string;
   batchNumber: string;
   expiry: string;
@@ -99,7 +99,7 @@ export type PoSettings = {
   poNumberFormatDefault: string;
 };
 
-export type PriceHistoryRow = {
+type PriceHistoryRow = {
   id: string;
   receivedDate: string;
   supplier: PoSupplier;

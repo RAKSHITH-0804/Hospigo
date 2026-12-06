@@ -36,7 +36,12 @@ export function lineStatus(stored: RxStoredState | undefined, expired: boolean):
   return state === 'PENDING' && expired ? 'EXPIRED' : state;
 }
 
-const TERMINAL: readonly RxStoredState[] = ['GIVEN', 'NOT_TAKEN', 'BOUGHT_OUTSIDE'];
+export const RX_TERMINAL_STATES: readonly RxStoredState[] = [
+  'GIVEN',
+  'NOT_TAKEN',
+  'BOUGHT_OUTSIDE',
+];
+const TERMINAL = RX_TERMINAL_STATES;
 
 /** Completed when every line is Given, Not taken or Bought outside; Expired when the days passed with lines left. */
 export function prescriptionStatus(

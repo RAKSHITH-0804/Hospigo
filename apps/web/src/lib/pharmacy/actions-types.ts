@@ -29,7 +29,7 @@ export type ActionResult = {
 
 export type ReturnLineInput = { batchId: string; quantityUnits: number; reason: string };
 
-export type ReturnLine = {
+type ReturnLine = {
   id: string;
   lineNo: number;
   medicineCode: string | null;

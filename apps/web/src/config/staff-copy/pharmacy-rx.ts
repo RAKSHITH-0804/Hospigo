@@ -91,6 +91,12 @@ export const pharmacyRxCopy = {
   errors: {
     notFound: 'This prescription or line is not available in this branch.',
     reasons: {
+      ID_INVALID: 'That reference is not valid. Reload and try again.',
+      FILTER_INVALID: 'That filter is not available. Reload and try again.',
+      STATUS_INVALID: 'That status is not available. Reload and try again.',
+      BOX_INVALID: 'That choice is not available. Reload and try again.',
+      BOOLEAN_INVALID: 'Choose yes or no.',
+      TOO_MANY: 'There are too many items in one request.',
       STATE_INVALID: 'That mark is not allowed.',
       DAYS_OUT_OF_RANGE: 'Type a whole number of days from 1 to 30.',
     } as Record<string, string>,

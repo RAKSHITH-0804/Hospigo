@@ -25,8 +25,8 @@ export const OPENING_STOCK_CONFIG = {
 export const OPENING_STOCK_PERMISSIONS = {
   /** template, upload, preview, list, errors file */
   prepare: PHARMACY_PERMISSION.stockReceive,
-  /** approve (post) and undo: a stock correction */
-  post: PHARMACY_PERMISSION.stockAdjust,
+  /** approve (post) and undo: a whole-branch stock change, so its own code (not the everyday stock.adjust) */
+  post: PHARMACY_PERMISSION.stockImport,
 } as const;
 
 export const OPENING_STOCK_AUDIT = {

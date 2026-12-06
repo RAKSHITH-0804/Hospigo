@@ -86,6 +86,12 @@ export const pharmacyTransfersCopy = {
   errors: {
     notFound: 'This transfer is not available to this branch.',
     reasons: {
+      ID_INVALID: 'That reference is not valid. Reload and try again.',
+      FILTER_INVALID: 'That filter is not available. Reload and try again.',
+      STATUS_INVALID: 'That status is not available. Reload and try again.',
+      BOX_INVALID: 'That choice is not available. Reload and try again.',
+      BOOLEAN_INVALID: 'Choose yes or no.',
+      TOO_MANY: 'There are too many items in one request.',
       BRANCH_NOT_FOUND: 'That branch is not available.',
       SAME_BRANCH: 'Choose another branch.',
       NO_LINES: 'Add at least one medicine.',

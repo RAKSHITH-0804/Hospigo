@@ -7,8 +7,6 @@ export const PHARMACY_RX_CONFIG = {
   searchMaxLength: 60,
   /** With filter=all the list also reaches this many days back beyond the validity (expired prescriptions). */
   expiredLookbackDays: 14,
-  /** The most prescriptions read for one list (a branch holds a few hundred in a validity window). */
-  candidateCap: 1000,
   viewLogPageSize: 50,
   /** Phone digits shown in the list; the rest is masked (the full number is shown when a prescription is opened). */
   phoneVisibleDigits: 4,

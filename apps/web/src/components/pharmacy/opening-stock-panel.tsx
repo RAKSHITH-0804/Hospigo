@@ -36,7 +36,7 @@ const VARIANT: Record<OpeningStatus, BadgeVariant> = {
 };
 
 /** The calm sentence for a refused request (never upstream text). */
-export function openingErrorMessage(error: PatientsApiError): string {
+function openingErrorMessage(error: PatientsApiError): string {
   if (error.code === 'IMPORT_FILE_INVALID' || error.code === 'PHARMACY_INVALID') {
     return (error.reason ? copy.fileReasons[error.reason] : undefined) ?? copy.fallback;
   }
@@ -57,7 +57,7 @@ type Flash = { tone: 'success' | 'danger'; text: string } | null;
 
 /**
  * Pharmacy, Opening stock: upload the Excel file, read the preview, approve (post) or undo as a whole.
- * Uploading needs pharmacy.stock.receive; approving and undoing need pharmacy.stock.adjust. The API decides
+ * Uploading needs pharmacy.stock.receive; approving and undoing need pharmacy.stock.import. The API decides
  * every permission and every number; this panel only asks and shows.
  */
 export function OpeningStockPanel({ canPost }: { canPost: boolean }) {

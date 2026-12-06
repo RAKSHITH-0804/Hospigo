@@ -262,7 +262,7 @@
           ]
         },
         {
-          "name": "Pharmacist may post: an unknown import is a 404, not a 403",
+          "name": "Pharmacist (no import tick) may not post an import",
           "request": {
             "method": "POST",
             "header": [
@@ -304,14 +304,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Pharmacist may undo: an unknown import is a 404, not a 403",
+          "name": "Pharmacist (no import tick) may not undo an import",
           "request": {
             "method": "POST",
             "header": [
@@ -353,7 +353,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
                 ]
               }
             }

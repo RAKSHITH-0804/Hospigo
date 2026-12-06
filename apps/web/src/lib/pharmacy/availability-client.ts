@@ -3,7 +3,7 @@ import type { StockBreakdown } from './stock-types';
 
 /** The doctor's stock check: the quantity that can be sold in this branch today (quantity only). */
 
-export const PHARMACY_AVAILABILITY_ROUTE = '/api/staff/pharmacy/stock/availability';
+const PHARMACY_AVAILABILITY_ROUTE = '/api/staff/pharmacy/stock/availability';
 
 export type Availability = {
   medicineId: string;

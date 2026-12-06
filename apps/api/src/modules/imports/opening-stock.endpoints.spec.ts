@@ -161,13 +161,16 @@ describe('Pharmacy opening stock import (HTTP, hospigo_test)', () => {
       }
     });
 
-    it('preparing needs pharmacy.stock.receive, posting and undoing need pharmacy.stock.adjust', async () => {
-      // the Pharmacist (adjust, no receive): cannot prepare, may post (an unknown id is 404, not 403)
+    it('preparing needs pharmacy.stock.receive, posting and undoing need pharmacy.stock.import', async () => {
+      // the Pharmacist (adjust, no receive, no import): cannot prepare, cannot post, cannot undo
       expect(
         (await http().get('/pharmacy/stock/opening-imports/template').set(as(t.pharmacist))).status,
       ).toBe(403);
-      expect((await approve(t.pharmacist, 'nope123')).status).toBe(404);
-      expect((await undo(t.pharmacist, 'nope123')).status).toBe(404);
+      expect((await approve(t.pharmacist, 'nope123')).status).toBe(403);
+      expect((await undo(t.pharmacist, 'nope123')).status).toBe(403);
+      // the PharmacyAdmin holds it: an unknown id is a 404, not a 403
+      expect((await approve(t.admin, 'nope123')).status).toBe(404);
+      expect((await undo(t.admin, 'nope123')).status).toBe(404);
       // the PharmacyAdmin can do all
       const tpl = await http().get('/pharmacy/stock/opening-imports/template').set(as(t.admin));
       expect(tpl.status).toBe(200);
@@ -503,6 +506,19 @@ describe('Pharmacy opening stock import (HTTP, hospigo_test)', () => {
       expect([q1, q2].sort((a, b) => a - b)).toEqual([0, 40]); // the stock of only one file exists
       const winner = res[0]!.status === 200 ? p1 : p2;
       expect((await undo(t.admin, winner.body.id)).status).toBe(200); // free the year for later tests
+    });
+  });
+
+  describe('review fix: pharmacy.stock.import', () => {
+    it('a Pharmacist (adjust, no import) cannot post or undo a real import; the PharmacyAdmin can', async () => {
+      const m = await addMedicine(t.admin);
+      const preview = await upload(t.admin, await xlsx([row(m.code)]));
+      expect((await approve(t.pharmacist, preview.body.id)).status).toBe(403);
+      expect((await batchesOf(t.admin, m.id)).items).toHaveLength(0); // nothing was posted
+      expect((await approve(t.admin, preview.body.id)).status).toBe(200);
+      expect((await undo(t.pharmacist, preview.body.id)).status).toBe(403);
+      expect((await batchesOf(t.admin, m.id)).items[0]!.quantityUnits).toBe(40); // nothing was undone
+      expect((await undo(t.admin, preview.body.id)).status).toBe(200);
     });
   });
 });

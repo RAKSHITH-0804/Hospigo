@@ -54,6 +54,10 @@ const common = {
   DATABASE_URL_PATIENT: testUrl('DATABASE_URL_PATIENT'),
   // The browser suite signs in many times a minute from one address; this stack is for tests only.
   AUTH_IP_RATE_LIMIT_PER_MIN: process.env.AUTH_IP_RATE_LIMIT_PER_MIN || '300',
+  // the Pharmacy route limits are for people, not for the browser and Postman suites on this stack
+  PHARMACY_RATE_LIMIT_WRITE_PER_MIN: process.env.PHARMACY_RATE_LIMIT_WRITE_PER_MIN || '1000',
+  PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN: process.env.PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN || '1000',
+  PHARMACY_RATE_LIMIT_EXPORT_PER_MIN: process.env.PHARMACY_RATE_LIMIT_EXPORT_PER_MIN || '1000',
 };
 
 const api = spawn('node', [path.join(root, 'apps/api/dist/main.js')], {

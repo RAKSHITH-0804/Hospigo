@@ -59,7 +59,7 @@ export function withMedicine(line: LineDraft, medicine: PickedMedicine | null): 
   };
 }
 
-export type LineCheck =
+type LineCheck =
   | { ok: true; input: ReceiptLineInput }
   | { ok: false; reason: 'empty' | 'incomplete' | 'money' | 'numbers' };
 
@@ -105,7 +105,7 @@ export function checkLine(line: LineDraft): LineCheck {
   };
 }
 
-export type DraftCheck =
+type DraftCheck =
   | { ok: true; lines: ReceiptLineInput[] }
   | { ok: false; reason: 'none' | 'incomplete' | 'money' | 'numbers'; lineNo?: number };
 

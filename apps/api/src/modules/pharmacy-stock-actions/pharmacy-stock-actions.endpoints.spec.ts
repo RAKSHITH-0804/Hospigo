@@ -902,4 +902,44 @@ describe('Pharmacy stock actions (HTTP, hospigo_test)', () => {
       ).toBe(1);
     });
   });
+
+  describe('review fix: a sale between the read and the save of a count', () => {
+    it('is caught later as "moved", whichever of the two wins; stock is never taken off twice', async () => {
+      const outcomes = new Set<string>();
+      for (let round = 0; round < 6; round += 1) {
+        const m = await addMedicine();
+        const b = await stock(m.id, 2); // 20
+        const started = await startAudit(t.adminMain, { medicineIds: [m.id] });
+        expect(started.status).toBe(201);
+        const lineId = started.body.lines[0].id as string;
+        // the count is typed (counted 18) at the same moment as a sale of 5
+        const [saved, sale] = await Promise.all([
+          count(t.adminMain, started.body.id, [{ lineId, countedUnits: 18 }]),
+          writeOff(b, 5, 'Sold at the same moment'),
+        ]);
+        expect([saved.status, sale.status]).toEqual([200, 201]);
+        const view = await http()
+          .get(`/pharmacy/stock/audits/${started.body.id}`)
+          .set(as(t.adminMain));
+        const line = view.body.lines[0];
+        expect(await onHand(b)).toBe(15);
+        const approved = await approve(t.adminMain, started.body.id);
+        if (line.countSystemQuantity === 20) {
+          // the count was read before the sale: the batch has moved since, so the line must be counted again
+          outcomes.add('read-before-sale');
+          expect(line.movedSince).toBe(true);
+          expect([approved.status, approved.body.reason]).toEqual([409, 'STOCK_MOVED_SINCE_COUNT']);
+          expect(await onHand(b)).toBe(15); // nothing was posted
+        } else {
+          // the count was read after the sale: 18 counted against 15 held, a difference of +3
+          outcomes.add('read-after-sale');
+          expect(line.countSystemQuantity).toBe(15);
+          expect(approved.status).toBe(200);
+          expect(await onHand(b)).toBe(18);
+        }
+        await closeOpenAudit();
+      }
+      expect(outcomes.size).toBeGreaterThanOrEqual(1);
+    }, 120_000);
+  });
 });

@@ -10,10 +10,11 @@ import { PharmacyStockApiService } from './pharmacy-stock-api.service';
 import { PharmacyStockController } from './pharmacy-stock.controller';
 import { PharmacySuppliersController } from './pharmacy-suppliers.controller';
 import { PharmacySuppliersService } from './pharmacy-suppliers.service';
+import { AuthModule } from '../auth/auth.module';
 
 /** Pharmacy stock engine. P1-0: health route. P1-1: the medicine master. P1-2: the supplier master. P1-4a: the stock routes. */
 @Module({
-  imports: [AccessModule, PharmacyNoticesModule],
+  imports: [AuthModule, AccessModule, PharmacyNoticesModule],
   controllers: [
     PharmacyStockController,
     PharmacyMedicinesController,

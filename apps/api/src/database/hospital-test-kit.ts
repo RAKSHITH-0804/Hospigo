@@ -48,6 +48,10 @@ export function prepareTestEnv(): void {
     DATABASE_URL_HQ: testUrl('DATABASE_URL_HQ'),
     DATABASE_URL_PATIENT: testUrl('DATABASE_URL_PATIENT'),
     REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
+    // the Pharmacy rate limits are out of the way of the specs; the rate limit spec sets its own
+    PHARMACY_RATE_LIMIT_WRITE_PER_MIN: process.env.PHARMACY_RATE_LIMIT_WRITE_PER_MIN || '100000',
+    PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN: process.env.PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN || '100000',
+    PHARMACY_RATE_LIMIT_EXPORT_PER_MIN: process.env.PHARMACY_RATE_LIMIT_EXPORT_PER_MIN || '100000',
     JWT_HOSPITAL_ACCESS_SECRET:
       process.env.JWT_HOSPITAL_ACCESS_SECRET || 'test-hospital-access-secret-min-32-chars!!',
     JWT_HQ_ACCESS_SECRET:

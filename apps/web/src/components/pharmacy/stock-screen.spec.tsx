@@ -452,4 +452,19 @@ describe('StockScreen expiring-soon days', () => {
     await waitFor(() => expect(settingsMock).toHaveBeenCalledWith(60));
     expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
   });
+
+  it('the save button waits while it saves: a second press sends nothing more', async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    settingsMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    overviewMock.mockResolvedValue({ ok: true, data: overview([shelfRow()]) });
+    renderScreen();
+    fireEvent.change(screen.getByLabelText(copy.settings.label), { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
+    const busy = await screen.findByRole('button', { name: copy.settings.saving });
+    expect((busy as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(busy);
+    expect(settingsMock).toHaveBeenCalledTimes(1);
+    finish({ ok: true, data: { expiringSoonDays: 45, defaultDays: 90, minDays: 1, maxDays: 730 } });
+    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
+  });
 });

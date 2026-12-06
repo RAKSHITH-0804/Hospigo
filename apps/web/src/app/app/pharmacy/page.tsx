@@ -78,7 +78,7 @@ export default async function PharmacyPage({
   if (may(PHARMACY_PERMISSION.stockReceive)) {
     tabs.push({
       value: 'opening',
-      content: <OpeningStockPanel canPost={may(PHARMACY_PERMISSION.stockAdjust)} />,
+      content: <OpeningStockPanel canPost={may(PHARMACY_PERMISSION.stockImport)} />,
     });
   }
 
