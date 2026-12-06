@@ -107,6 +107,8 @@ export type ReceiptRequest = {
   note?: string | null;
   idempotencyKey: string;
   lines: ReceiptLineRequest[];
+  /** what the stock movements of this receipt point to (for example an opening-stock import) */
+  reference?: MovementReference;
 };
 export type ReceiptLineResult = {
   lineNo: number;
@@ -606,9 +608,16 @@ export class StockEngine {
   async adjust(
     tx: TenantTx,
     ctx: StockCtx,
-    input: { batchId: string; delta: number; reason: string; idempotencyKey: string },
+    input: {
+      batchId: string;
+      delta: number;
+      reason: string;
+      idempotencyKey: string;
+      reference?: MovementReference;
+    },
   ): Promise<{ movementId: string; quantityAfter: number; replay: boolean }> {
     const key = checkKey(input.idempotencyKey);
+    checkReference(input.reference);
     if (typeof input.delta !== 'number' || !Number.isInteger(input.delta) || input.delta === 0) {
       throw new StockEngineError('QUANTITY_INVALID', 'delta');
     }
@@ -636,6 +645,7 @@ export class StockEngine {
     }
     const movement = await this.writeMovement(tx, ctx, batch, 'ADJUSTMENT', input.delta, key, {
       reason,
+      reference: input.reference,
     });
     return { movementId: movement.id, quantityAfter: movement.quantityAfter, replay: false };
   }
@@ -697,6 +707,7 @@ export class StockEngine {
     }
     const note = request.note?.trim() ? request.note.trim() : null;
     if (note && note.length > 300) throw new StockEngineError('INVOICE_INVALID', 'note');
+    checkReference(request.reference);
     if (!Array.isArray(request.lines) || request.lines.length === 0)
       throw new StockEngineError('NO_LINES', 'lines');
     if (request.lines.length > STOCK_LIMITS.maxLines)
@@ -710,6 +721,7 @@ export class StockEngine {
           invoice: invoice.toLowerCase(),
           receivedDate: request.receivedDate,
           note,
+          reference: request.reference ?? null,
           lines: request.lines.map((l) => ({
             medicineId: l.medicineId,
             batchNumber:
@@ -847,6 +859,7 @@ export class StockEngine {
         mrpPerPackPaise: item.math.mrpPerPackPaise,
         movementType: 'PURCHASE',
         receiptId,
+        reference: request.reference,
         idempotencyKey: `${key}#${lineNo}`,
       }).catch((error: unknown) => {
         if (error instanceof StockEngineError) {

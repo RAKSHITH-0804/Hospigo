@@ -73,3 +73,19 @@ All under `/pharmacy/stock`. Writes take an `Idempotency-Key` header (or the bod
 | `GET /pharmacy/stock/receipts/:id`        | `pharmacy.stock.receive`  | One receipt with its lines                                                                 |
 
 A receipt line: `medicineId`, `batchNumber`, `expiry` (`MM/YYYY`, `YYYY-MM` or `YYYY-MM-DD`), `enteredUnit` (`BOX`, `PACK`, `UNIT`), `enteredQuantity`, `freeQuantity` (optional), `enteredPricePaise` (per entered unit), `mrpPerPackPaise`. Every quantity is also returned with `breakdown` `{ boxes, packs, units }`. Cost fields (`costPerPackPaise`) are left out unless the caller holds `pharmacy.stock.receive`. Errors: 400 `PHARMACY_INVALID` (`field`, `reason`), 409 `PHARMACY_CONFLICT` (`reason`, optional `field`, `details`), 404 `PHARMACY_NOT_FOUND`.
+
+## Opening stock import (P1c(b))
+
+All under `/pharmacy/stock/opening-imports`. The branch is the token's branch; an import of another branch or hospital is a 404. Preparing needs `pharmacy.stock.receive`, approving and undoing need `pharmacy.stock.adjust`. Needs the Pharmacy module on.
+
+| Route                                               | Permission               | What it does                                                                                                                                         |
+| --------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET .../template`                                  | `pharmacy.stock.receive` | The Excel template (columns: Medicine code, Batch number, Expiry date, Quantity, Unit, Cost price per unit (Rs), MRP per pack (Rs)).                 |
+| `POST ...` (multipart `file`)                       | `pharmacy.stock.receive` | Reads the file and stores the preview (nothing is posted). 400 `file` with reason NOT_XLSX, TOO_BIG, TOO_MANY_ROWS, MISSING_COLUMNS, NO_ROWS.        |
+| `GET ...` (`page`)                                  | `pharmacy.stock.receive` | The imports of this branch, newest first.                                                                                                            |
+| `GET .../:id` (`filter=errors`, `page`, `pageSize`) | `pharmacy.stock.receive` | One import: status, counts, `postedForPeriod`, rows with `errorCode` and `errorField`.                                                               |
+| `GET .../:id/errors`                                | `pharmacy.stock.receive` | Only the rows with a problem, as an Excel file.                                                                                                      |
+| `POST .../:id/approve`                              | `pharmacy.stock.adjust`  | Posts the stock through the engine (PURCHASE, reference OPENING_IMPORT). 409: HAS_ERRORS, ALREADY_POSTED_FOR_PERIOD, ALREADY_UNDONE. Safe to repeat. |
+| `POST .../:id/undo`                                 | `pharmacy.stock.adjust`  | Undoes the whole import (ADJUSTMENT, reference OPENING_IMPORT_UNDO). 409 STOCK_ALREADY_MOVED when any of the stock moved; nothing changes.           |
+
+Row reasons: CODE_REQUIRED, MEDICINE_NOT_FOUND, MEDICINE_INACTIVE, MEDICINE_OFF_FOR_BRANCH, BATCH_NUMBER_INVALID, EXPIRY_INVALID, EXPIRED, QUANTITY_INVALID, UNIT_INVALID, ENTRY_UNIT_NOT_AVAILABLE, COST_INVALID, MRP_INVALID, LINE_TOO_LARGE, DUPLICATE_BATCH_IN_FILE, EXPIRY_MISMATCH, MRP_MISMATCH, PACK_STRUCTURE_CHANGED, FORMULA_NOT_ALLOWED.

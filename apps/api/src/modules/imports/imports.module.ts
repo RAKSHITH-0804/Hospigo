@@ -1,15 +1,24 @@
 import { Module } from '@nestjs/common';
+import { CLOCK, SystemClock } from '../../common/clock';
 import { AccessModule } from '../access/access.module';
 import { OpdPricesModule } from '../opd-prices/opd-prices.module';
 import { PatientsModule } from '../patients/patients.module';
+import { PharmacyStockModule } from '../pharmacy-stock/pharmacy-stock.module';
 import { ImportBatchService } from './import-batch.service';
 import { ImportsController } from './imports.controller';
 import { ImportsService } from './imports.service';
+import { OpeningStockController } from './opening-stock.controller';
+import { OpeningStockService } from './opening-stock.service';
 
 @Module({
-  imports: [PatientsModule, AccessModule, OpdPricesModule],
-  controllers: [ImportsController],
-  providers: [ImportBatchService, ImportsService],
+  imports: [PatientsModule, AccessModule, OpdPricesModule, PharmacyStockModule],
+  controllers: [ImportsController, OpeningStockController],
+  providers: [
+    { provide: CLOCK, useClass: SystemClock },
+    ImportBatchService,
+    ImportsService,
+    OpeningStockService,
+  ],
   exports: [ImportBatchService, ImportsService],
 })
 export class ImportsModule {}

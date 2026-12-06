@@ -26,6 +26,10 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'Stock overview (one grouped read of medicines and batches, tenant and branch filtered, values as parameters) on the TenantDb tx, so row level security applies',
   ],
   [
+    'modules/imports/opening-stock.service.ts',
+    'Opening stock import: locks the import row (SELECT ... FOR UPDATE, tenant, branch and id filtered, values as parameters) on the caller TenantDb tx, so row level security applies',
+  ],
+  [
     'modules/pharmacy-stock/engine/stock-locks.ts',
     'One advisory lock per hospital, branch and medicine on the caller TenantDb tx (transaction scoped, released at commit)',
   ],

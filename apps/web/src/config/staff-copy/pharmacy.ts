@@ -1,3 +1,4 @@
+import { pharmacyOpeningCopy } from './pharmacy-opening';
 import { pharmacyStockCopy } from './pharmacy-stock';
 
 /** Staff copy of the Pharmacy module. Add its words here (and nowhere else); staff-copy/index.ts wires them in. */
@@ -17,8 +18,10 @@ export const pharmacyCopy = {
     medicines: 'Medicines',
     suppliers: 'Suppliers',
     stock: 'Stock',
+    opening: 'Opening stock',
   } as Record<string, string>,
   stock: pharmacyStockCopy,
+  opening: pharmacyOpeningCopy,
   medicines: {
     title: 'Medicines',
     description:

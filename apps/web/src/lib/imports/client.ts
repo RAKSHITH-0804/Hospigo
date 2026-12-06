@@ -46,11 +46,11 @@ export function importAction(
   });
 }
 
-async function postFileOnce(
+export async function postFileOnce<T = ImportBatch>(
   path: string,
   file: File,
   retried: boolean,
-): Promise<PatientsApiResult<ImportBatch>> {
+): Promise<PatientsApiResult<T>> {
   const form = new FormData();
   form.append('file', file);
   // No Content-Type here: the browser adds the multipart boundary itself.
@@ -59,7 +59,7 @@ async function postFileOnce(
   if (branchId) {
     headers[branchSwitchConfig.headerName] = branchId;
   }
-  let result: PatientsApiResult<ImportBatch>;
+  let result: PatientsApiResult<T>;
   try {
     const response = await fetch(path, {
       method: 'POST',
@@ -75,7 +75,7 @@ async function postFileOnce(
       json = null;
     }
     if (response.ok) {
-      return { ok: true, data: json as ImportBatch };
+      return { ok: true, data: json as T };
     }
     const record = json && typeof json === 'object' ? (json as Record<string, unknown>) : {};
     result = {
@@ -95,7 +95,7 @@ async function postFileOnce(
   if (!(await refreshSessionOnce())) {
     return { ...result, code: 'SESSION_EXPIRED' };
   }
-  return postFileOnce(path, file, true);
+  return postFileOnce<T>(path, file, true);
 }
 
 /** Sends one Excel file. After a quiet session refresh it retries once, like the other screens. */
