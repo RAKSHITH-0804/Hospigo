@@ -29,6 +29,15 @@
 
 ## Unreleased
 
+## 2026-12-06 — Pharmacy review fixes, other items (branch `feature/pharmacy-review-fixes`)
+
+- **Inbox:** the prescription inbox no longer cuts off at 1000 prescriptions: the status, "open only" and search filters and the paging run in SQL, the total is real (`candidateCap` removed).
+- **Rate limits:** the Pharmacy upload (opening import), export (medicine and supplier lists, opening template, errors file) and write routes (every POST, PUT, PATCH) are limited per person per minute with the same Redis counter as the login (429 and `Retry-After`). Limits are in `PHARMACY_RATE_LIMITS` (write 120, upload 10, export 20); optional env keys `PHARMACY_RATE_LIMIT_WRITE_PER_MIN`, `PHARMACY_RATE_LIMIT_UPLOAD_PER_MIN`, `PHARMACY_RATE_LIMIT_EXPORT_PER_MIN`. The medicine and supplier list upload goes through the shared imports route and is not limited here yet.
+- **Database:** migration `20261204170000_pharmacy_trigger_search_path` pins `search_path = pg_catalog, public` on the 20 Pharmacy trigger functions (ALTER FUNCTION, bodies unchanged); a catalog test fails on any unpinned Pharmacy trigger function. No table, grant or RLS change.
+- **Small fixes:** notices use the injected clock; supplier returns list without an N+1; the expiring-days save button waits while it saves; unused web exports removed; a sentence for every error code the API can send.
+- **CI (branch `ci/faster-ci`):** `cancel-in-progress` applies to pull requests only.
+- **Decisions:** `docs/decisions/decisions-plan-deviations.md`.
+
 ## 2026-12-06 — Pharmacy review fixes: stock.import (branch `feature/pharmacy-review-fixes`)
 
 - **Changed:** approving and undoing an opening stock import now need the new permission `pharmacy.stock.import` (a whole-branch stock change). Upload, preview and the list stay on `pharmacy.stock.receive`. The PharmacyAdmin starting set holds it; the Pharmacist does not.
