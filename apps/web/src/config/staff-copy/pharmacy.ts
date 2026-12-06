@@ -31,6 +31,14 @@ export const pharmacyCopy = {
   rx: pharmacyRxCopy,
   transfers: pharmacyTransfersCopy,
   orders: pharmacyOrdersCopy,
+  /** The doctor's stock check under a medicine in the prescription box. */
+  availability: {
+    checking: 'Checking stock…',
+    inStock: 'In stock here: {text}',
+    none: 'Not in stock here',
+    off: 'Switched off in this branch',
+    failed: 'The stock could not be checked.',
+  },
   medicines: {
     title: 'Medicines',
     description:

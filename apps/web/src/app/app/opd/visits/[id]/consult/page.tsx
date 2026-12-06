@@ -26,6 +26,10 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
 
   // The note (this read is audited by the API) and the vitals are fetched in parallel.
   const canOrderTests = permissions.includes('opd.investigations.order');
+  // read-only stock hint in the prescription box: only when Pharmacy is on and the doctor holds the tick
+  const canCheckStock =
+    permissions.includes('pharmacy.stock.check') &&
+    (session.enabledModules ?? []).some((m) => m.code === 'PHARMACY');
   const [consult, vitals, tests] = await Promise.all([
     fetchStaffOnServer<ConsultationResponse>(apiConsultationPath(id)),
     permissions.includes('opd.vitals.read')
@@ -53,6 +57,7 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
       canRecordVitals={permissions.includes('opd.vitals.write')}
       canAmend={permissions.includes('opd.notes.amend')}
       canOrderTests={canOrderTests}
+      canCheckStock={canCheckStock}
       initialTests={tests && tests.status === 'ok' ? tests.data.orders : []}
       settings={{
         autosaveSeconds: opdWebConfig.autosaveSeconds,

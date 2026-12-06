@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { StockHint } from '@/components/pharmacy/stock-hint';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
@@ -149,6 +150,7 @@ export function PrescriptionEditor({
   readOnly,
   search,
   hideHeading = false,
+  stockCheck = false,
 }: {
   rows: RxDraft[];
   onChange: (rows: RxDraft[]) => void;
@@ -157,6 +159,8 @@ export function PrescriptionEditor({
   search: MedicineSearchSettings;
   /** When the parent card already shows "Prescription". */
   hideHeading?: boolean;
+  /** Shows how much of a picked medicine is in stock in this branch (read-only; Pharmacy on, permission held). */
+  stockCheck?: boolean;
 }) {
   const [focusRow, setFocusRow] = useState<number | null>(null);
 
@@ -281,6 +285,9 @@ export function PrescriptionEditor({
                     }
                   />
                 )}
+                {stockCheck && row.mode === 'LISTED' && row.medicineId !== null ? (
+                  <StockHint key={row.medicineId} medicineId={row.medicineId} />
+                ) : null}
                 <button
                   type="button"
                   className="type-small w-fit text-primary underline"

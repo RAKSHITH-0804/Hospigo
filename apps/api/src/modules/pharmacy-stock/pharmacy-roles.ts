@@ -20,6 +20,7 @@ export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
   'pharmacy.stock.receive',
   'pharmacy.stock.writeoff',
   'pharmacy.stock.audit',
+  'pharmacy.stock.check',
   'pharmacy.masters.write',
   'pharmacy.returns.approve',
   'pharmacy.reports.read',

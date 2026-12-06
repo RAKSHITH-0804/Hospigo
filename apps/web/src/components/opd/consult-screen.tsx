@@ -73,6 +73,7 @@ export function ConsultScreen({
   canAmend = false,
   initialTests = [],
   canOrderTests = false,
+  canCheckStock = false,
   settings,
   backHref,
   children,
@@ -86,6 +87,8 @@ export function ConsultScreen({
   /** The tests already ordered for this visit (doctors with the ordering permission). */
   initialTests?: OrderView[];
   canOrderTests?: boolean;
+  /** Pharmacy is on and the doctor holds pharmacy.stock.check: the prescription box shows the stock in this branch. */
+  canCheckStock?: boolean;
   settings: ConsultSettings;
   backHref: string;
   /** The server-rendered "previous visits" section. */
@@ -397,6 +400,7 @@ export function ConsultScreen({
                 readOnly={!editable}
                 search={settings}
                 hideHeading
+                stockCheck={canCheckStock && editable}
               />
               {settings.testsSearch && (canOrderTests || tests.length > 0) ? (
                 <TestsBox

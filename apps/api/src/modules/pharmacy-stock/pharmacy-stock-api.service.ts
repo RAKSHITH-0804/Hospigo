@@ -175,6 +175,76 @@ export class PharmacyStockApiService {
     return this.getSettings(actor);
   }
 
+  // ------------------------------------------------------------------------------------------ availability
+
+  /**
+   * The doctor's stock check: for each asked medicine, how much can be sold in the caller's OWN branch today.
+   * Expired stock is not counted; only the quantity is returned (no batch, expiry, cost or price). A medicine that
+   * is switched off for the branch reads as not available.
+   */
+  async availability(actor: PharmacyActor, idsText: string | undefined) {
+    const ids = [
+      ...new Set(
+        (idsText ?? '')
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v !== ''),
+      ),
+    ];
+    if (ids.length === 0) return invalid('medicineIds', 'REQUIRED');
+    if (ids.length > C.availabilityMaxIds) return invalid('medicineIds', 'TOO_MANY');
+    if (ids.some((id) => !C.idPattern.test(id))) return invalid('medicineIds', 'ID_INVALID');
+    return this.tenantDb.withTenant(async (tx) => {
+      const ctx = await this.ctxOf(tx, actor);
+      const [medicines, off, batches] = await Promise.all([
+        tx.medicine.findMany({
+          where: { tenantId: actor.tenantId, id: { in: ids } },
+          select: { id: true, unit: true, packUnit: true, unitsPerPack: true, packsPerBox: true },
+        }),
+        tx.pharmacyBranchMedicine.findMany({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            medicineId: { in: ids },
+            enabled: false,
+          },
+          select: { medicineId: true },
+        }),
+        tx.pharmacyStockBatch.findMany({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            medicineId: { in: ids },
+            quantityOnHand: { gt: 0 },
+            expiryDate: { gte: new Date(`${ctx.today}T00:00:00.000Z`) },
+          },
+          select: { medicineId: true, quantityOnHand: true },
+        }),
+      ]);
+      const offSet = new Set(off.map((o) => o.medicineId));
+      const units = new Map<string, number>();
+      for (const b of batches)
+        units.set(b.medicineId, (units.get(b.medicineId) ?? 0) + b.quantityOnHand);
+      return {
+        today: ctx.today,
+        items: medicines.map((m) => {
+          const available = offSet.has(m.id) ? 0 : (units.get(m.id) ?? 0);
+          return {
+            medicineId: m.id,
+            availableUnits: available,
+            available: breakdownUnits(available, m.unitsPerPack, m.packsPerBox),
+            inStock: available > 0,
+            offForBranch: offSet.has(m.id),
+            unit: m.unit,
+            packUnit: m.packUnit,
+            unitsPerPack: m.unitsPerPack,
+            packsPerBox: m.packsPerBox,
+          };
+        }),
+      };
+    });
+  }
+
   // ------------------------------------------------------------------------------------------ overview
 
   /** One row per medicine for this branch: sellable, expired and expiring-soon units, earliest expiry. */

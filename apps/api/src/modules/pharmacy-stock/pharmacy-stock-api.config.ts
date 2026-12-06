@@ -14,6 +14,8 @@ export const PHARMACY_STOCK_API_CONFIG = {
   expiringSoonDefaultDays: 90,
   expiringSoonMinDays: 1,
   expiringSoonMaxDays: 730,
+  /** The most medicines asked about in one availability call (a prescription holds a handful). */
+  availabilityMaxIds: 20,
   prescriptionValidDefaultDays: 3,
   prescriptionValidMinDays: 1,
   prescriptionValidMaxDays: 30,
@@ -31,6 +33,8 @@ export const PHARMACY_STOCK_PERMISSIONS = {
   receive: 'pharmacy.stock.receive',
   adjust: 'pharmacy.stock.adjust',
   settings: 'pharmacy.settings.write',
+  /** The doctor's stock check: the quantity available while prescribing (own branch, quantity only). */
+  check: 'pharmacy.stock.check',
 } as const;
 
 /** Who may see cost prices: only people who may receive stock (the buying side; changed from "receive or adjust" when the Pharmacist got adjust instead of receive). Enforced in the API answer. */
