@@ -93,7 +93,7 @@ describe('purchase order print page', () => {
     expect(screen.getByText('Cough syrup')).toBeTruthy();
     expect(screen.getByRole('button', { name: copy.print })).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.back }).getAttribute('href')).toBe(
-      '/app/pharmacy',
+      '/app/pharmacy?tab=orders',
     );
   });
 

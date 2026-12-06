@@ -16,8 +16,17 @@ export type PharmacyTab = { value: string; content: ReactNode };
  * (permission), so the content of a tab the person may not see is never sent. With no tab the honest
  * empty state of P1-0 stays.
  */
-export function PharmacyHome({ tabs }: { tabs: readonly PharmacyTab[] }) {
-  const [current, setCurrent] = useState(tabs[0]?.value ?? '');
+export function PharmacyHome({
+  tabs,
+  initialTab,
+}: {
+  tabs: readonly PharmacyTab[];
+  /** The tab named in the address; used only when the person may see it. */
+  initialTab?: string;
+}) {
+  const [current, setCurrent] = useState(
+    tabs.find((t) => t.value === initialTab)?.value ?? tabs[0]?.value ?? '',
+  );
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.home.title} description={copy.home.description} />

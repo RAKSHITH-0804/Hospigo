@@ -13,13 +13,19 @@ import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharma
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
  * Pharmacy home (P1-1, P1-2): one tab per list the person may use. The layout already checked the module
  * switch and a Pharmacy permission; each tab needs its own permission, and the API still decides every
  * call. The first page of a list is fetched here so the page paints with data.
  */
-export default async function PharmacyPage() {
+export default async function PharmacyPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
+  const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
   const tabs: PharmacyTab[] = [];
@@ -124,5 +130,5 @@ export default async function PharmacyPage() {
     });
   }
 
-  return <PharmacyHome tabs={tabs} />;
+  return <PharmacyHome tabs={tabs} initialTab={typeof wanted === 'string' ? wanted : undefined} />;
 }

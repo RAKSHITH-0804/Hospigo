@@ -171,7 +171,7 @@ export function StockAuditPanel({
             {copy.open}
           </Button>
         </Alert>
-      ) : (
+      ) : history ? (
         <div className="section-stack">
           <h3 className="type-label-strong">{copy.selectionTitle}</h3>
           <p className="type-small text-muted-foreground">{copy.selectionHint}</p>
@@ -232,7 +232,7 @@ export function StockAuditPanel({
             </Button>
           </div>
         </div>
-      )}
+      ) : null}
       {message ? <Alert tone="danger">{message}</Alert> : null}
       <h3 className="type-label-strong">{copy.historyTitle}</h3>
       {error && !history ? (

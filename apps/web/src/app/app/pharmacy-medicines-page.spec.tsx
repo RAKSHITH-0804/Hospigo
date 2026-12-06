@@ -176,6 +176,25 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
     expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
   });
 
+  it('opens on the tab named in the address (a Back link returns to where the person came from)', async () => {
+    permissions = ['pharmacy.masters.read'];
+    render(await PharmacyPage({ searchParams: Promise.resolve({ tab: 'suppliers' }) }));
+    expect(
+      screen.getByRole('tab', { name: copy.tabs.suppliers! }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(
+      screen.getByRole('tab', { name: copy.tabs.medicines! }).getAttribute('aria-selected'),
+    ).toBe('false');
+  });
+
+  it('a tab that does not exist or is not allowed in the address is ignored: the first tab opens', async () => {
+    permissions = ['pharmacy.masters.read'];
+    render(await PharmacyPage({ searchParams: Promise.resolve({ tab: 'transfers' }) }));
+    expect(
+      screen.getByRole('tab', { name: copy.tabs.medicines! }).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
   it('without masters.read there is no tab at all and neither list is asked for', async () => {
     permissions = ['pharmacy.reports.read'];
     render(await PharmacyPage());
@@ -199,7 +218,7 @@ describe('Pharmacy upload page (P1-1)', () => {
     });
     render(await PharmacyUploadPage());
     expect(screen.getByRole('link', { name: copy.upload.back }).getAttribute('href')).toBe(
-      '/app/pharmacy',
+      '/app/pharmacy?tab=medicines',
     );
     const select = screen.getByLabelText(staffCopy.imports.typeLabel) as HTMLSelectElement;
     // the two Pharmacy lists, and none of the OPD lists

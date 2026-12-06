@@ -33,14 +33,14 @@ const invoice = `INV-${suffix}`;
 
 async function openStock(page: Page) {
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.stock }).click();
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.stock!, exact: true }).click();
   await expect(page.getByRole('searchbox', { name: s.searchLabel })).toBeVisible();
 }
 
 test('the admin makes a supplier and a medicine (box of 10 strips of 10 tablets) to receive', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers }).click();
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
   await page.getByRole('button', { name: sup.add }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel(sup.labels.code, { exact: true }).fill(supCode);
@@ -48,7 +48,7 @@ test('the admin makes a supplier and a medicine (box of 10 strips of 10 tablets)
   await dialog.getByRole('button', { name: sup.save }).click();
   await expect(page.getByText(sup.added)).toBeVisible();
 
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines }).click();
+  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   await page.getByRole('button', { name: m.add }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.labels.code, { exact: true }).fill(medCode);

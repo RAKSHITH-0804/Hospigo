@@ -323,6 +323,16 @@ describe('Stock changes screen', () => {
       return screen.findByText(copy.audit.description);
     };
 
+    it('does not offer Start while the list is still loading, and never when an audit is already open', async () => {
+      let release: (v: unknown) => void = () => undefined;
+      listAuditsMock.mockReturnValue(new Promise((resolve) => (release = resolve)));
+      await toAudit();
+      expect(screen.queryByRole('button', { name: copy.audit.start })).toBeNull();
+      release(auditList([audit()]));
+      expect(await screen.findByText(copy.audit.openTitle)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: copy.audit.start })).toBeNull();
+    });
+
     it('starts an audit and opens its count sheet', async () => {
       startMock.mockResolvedValue(ok(audit()));
       getAuditMock.mockResolvedValue(ok(audit()));

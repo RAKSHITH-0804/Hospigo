@@ -1,3 +1,4 @@
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PrintStage } from '@/components/print/print-sheet';
@@ -74,7 +75,7 @@ export default async function PharmacyPrescriptionPrintPage({
       images={{ LOGO: logoImageId, SIGNATURE: data.data.doctor.signatureImageId }}
       title={copy.pageTitle}
       description={`${data.data.patient.name} · ${data.data.patient.uhid}`}
-      backHref="/app/pharmacy"
+      backHref={pharmacyTabHref('inbox')}
       printLabel={copy.print}
     />
   );
