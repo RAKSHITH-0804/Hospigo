@@ -41,6 +41,9 @@ export type MedicineView = {
   schedule: string;
   hsnCode: string | null;
   reorderLevel: number;
+  /** basis points; null = not set (the counter refuses to sell it) */
+  gstRateBp: number | null;
+  expiryStopMonths: number | null;
   /** Branches where the medicine is switched off (no row = enabled everywhere). */
   disabledBranchIds: string[];
 };
@@ -83,6 +86,8 @@ function view(r: Row): MedicineView {
     schedule: r.schedule,
     hsnCode: r.hsnCode,
     reorderLevel: r.reorderLevel,
+    gstRateBp: r.gstRateBp,
+    expiryStopMonths: r.expiryStopMonths,
     disabledBranchIds: r.branchSettings.filter((b) => !b.enabled).map((b) => b.branchId),
   };
 }
@@ -420,6 +425,8 @@ export class PharmacyMedicinesService {
         schedule: m.schedule,
         hsnCode: m.hsnCode,
         reorderLevel: m.reorderLevel,
+        gstRatePercent: m.gstRateBp === null ? null : m.gstRateBp / 100,
+        expiryStopMonths: m.expiryStopMonths,
       };
       const row: Record<string, ExcelJS.CellValue> = {};
       for (const [key, value] of Object.entries(values)) {

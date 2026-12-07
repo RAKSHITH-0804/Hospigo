@@ -253,6 +253,7 @@ export class PharmacyBillingProfileService {
         gstOnDiscountedPrice: true,
         printPaperDefault: true,
         textCharsPerLine: true,
+        defaultExpiryStopMonths: true,
       },
     });
     return {
@@ -260,6 +261,7 @@ export class PharmacyBillingProfileService {
       gstOnDiscountedPrice: row?.gstOnDiscountedPrice ?? true,
       printPaperDefault: row?.printPaperDefault ?? 'A5',
       textCharsPerLine: row?.textCharsPerLine ?? 80,
+      defaultExpiryStopMonths: row?.defaultExpiryStopMonths ?? 3,
     };
   }
 

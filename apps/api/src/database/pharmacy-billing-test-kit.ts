@@ -80,6 +80,57 @@ export async function bootBillingKit(prefix: string) {
       await app.close();
       await owner.$disconnect();
     },
+    /** A medicine in hospital A (packs of 10 by default, GST set so it can be sold). */
+    async medicine(over: Record<string, unknown> = {}, token = t.admin) {
+      const res = await http()
+        .post('/pharmacy/medicines')
+        .set(as(token))
+        .send({
+          code: `BM${tag()}`,
+          name: `Medicine ${tag()}`,
+          unitsPerPack: 10,
+          gstRateBp: 1200,
+          ...over,
+        });
+      return res.body as { id: string; code: string; name: string };
+    },
+    async supplier(token = t.admin) {
+      const res = await http()
+        .post('/pharmacy/suppliers')
+        .set(as(token))
+        .send({ code: `S${tag()}`, name: `Supplier ${tag()}` });
+      return res.body.id as string;
+    },
+    /** Receive packs of one medicine as a new batch; returns the response. */
+    async receive(
+      medicineId: string,
+      supplierId: string,
+      over: Record<string, unknown> = {},
+      token = t.admin,
+    ) {
+      return http()
+        .post('/pharmacy/stock/receipts')
+        .set(as(token))
+        .set('Idempotency-Key', `rcv-${tag()}-key`)
+        .send({
+          supplierId,
+          supplierInvoiceNo: `INV-${tag()}`,
+          receivedDate: BILLING_TODAY,
+          lines: [
+            {
+              medicineId,
+              batchNumber: `LOT${tag()}`,
+              expiry: '12/2031',
+              enteredUnit: 'PACK',
+              enteredQuantity: 10,
+              freeQuantity: 0,
+              enteredPricePaise: 5_000,
+              mrpPerPackPaise: 10_000,
+              ...over,
+            },
+          ],
+        });
+    },
     /** A business profile for hospital A (the default) so a sale can be numbered. */
     async profile(token = t.admin, over: Record<string, unknown> = {}) {
       return http()

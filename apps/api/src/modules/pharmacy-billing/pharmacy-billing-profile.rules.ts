@@ -152,6 +152,7 @@ export type BillingSettingsPatch = {
   gstOnDiscountedPrice?: boolean;
   printPaperDefault?: (typeof C.papers)[number];
   textCharsPerLine?: number;
+  defaultExpiryStopMonths?: number;
 };
 
 export function parseBillingSettings(body: unknown): BillingSettingsPatch {
@@ -160,6 +161,7 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
     'gstOnDiscountedPrice',
     'printPaperDefault',
     'textCharsPerLine',
+    'defaultExpiryStopMonths',
   ]);
   const out: BillingSettingsPatch = {};
   if ('roundingMode' in r) {
@@ -186,6 +188,13 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
       throw new BillingRuleError('textCharsPerLine', 'CHARS_INVALID');
     }
     out.textCharsPerLine = n;
+  }
+  if ('defaultExpiryStopMonths' in r) {
+    const n = r.defaultExpiryStopMonths;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 60) {
+      throw new BillingRuleError('defaultExpiryStopMonths', 'MONTHS_INVALID');
+    }
+    out.defaultExpiryStopMonths = n;
   }
   if (Object.keys(out).length === 0) throw new BillingRuleError('body', 'NOTHING_TO_CHANGE');
   return out;

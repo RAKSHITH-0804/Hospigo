@@ -63,6 +63,9 @@ export type MedicineData = {
   schedule?: MedicineScheduleCode;
   hsnCode?: string;
   reorderLevel?: number;
+  /** Part 9: GST in basis points (a blank cell leaves it as it is; 0 is a real 0%) and the expiry stop window. */
+  gstRateBp?: number;
+  expiryStopMonths?: number;
   /** Pharmacy P1-1b: the box level, the pack name and the loose flag (missing = leave as it is). */
   packsPerBox?: number;
   packUnit?: string;
@@ -136,6 +139,8 @@ export type ImportContext = {
       schedule: MedicineScheduleCode;
       hsnCode: string | null;
       reorderLevel: number;
+      gstRateBp: number | null;
+      expiryStopMonths: number | null;
       packsPerBox: number | null;
       packUnit: string | null;
       canBeSoldLoose: boolean;
@@ -296,6 +301,29 @@ function wholeOf(cell: RawCell, min: number, max: number, reason: string): Read<
   } else return { ok: false, reason };
   if (!Number.isInteger(n) || n < min || n > max) return { ok: false, reason };
   return { ok: true, value: n };
+}
+
+/** A percentage with up to two decimals (12, 2.5, "5", "0") as basis points; blank = null; 0 is a real 0%. */
+function percentOf(cell: RawCell, reason: string): Read<number | null> {
+  if (cell === null) return { ok: true, value: null };
+  let n: number;
+  if (typeof cell === 'number') n = cell;
+  else if (typeof cell === 'string') {
+    const t = cell.trim().replace(/%$/, '').trim();
+    if (t === '') return { ok: true, value: null };
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return { ok: false, reason };
+    n = Number(t);
+  } else return { ok: false, reason };
+  const bp = Math.round(n * 100);
+  if (
+    !Number.isFinite(n) ||
+    n < 0 ||
+    Math.abs(bp - n * 100) > 1e-6 ||
+    bp > MEDICINE_LIMITS.gstRateBpMax
+  ) {
+    return { ok: false, reason };
+  }
+  return { ok: true, value: bp };
 }
 
 function codeOf(cell: RawCell, max: number): Read<string> {
@@ -516,6 +544,15 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     'REORDER_LEVEL_INVALID',
   );
   if (!reorder.ok) return fail('reorderLevel', reorder.reason, code.value);
+  const gst = percentOf(c.gstRatePercent ?? null, 'GST_INVALID');
+  if (!gst.ok) return fail('gstRatePercent', gst.reason, code.value);
+  const stopMonths = wholeOf(
+    c.expiryStopMonths ?? null,
+    0,
+    MEDICINE_LIMITS.expiryStopMonthsMax,
+    'EXPIRY_STOP_INVALID',
+  );
+  if (!stopMonths.ok) return fail('expiryStopMonths', stopMonths.reason, code.value);
   const packsPerBox = wholeOf(
     c.packsPerBox ?? null,
     1,
@@ -565,6 +602,8 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
     ...(scheduleCode !== '' ? { schedule: scheduleCode as MedicineScheduleCode } : {}),
     ...(hsn.value !== '' ? { hsnCode: hsn.value } : {}),
     ...(reorder.value !== null ? { reorderLevel: reorder.value } : {}),
+    ...(gst.value !== null ? { gstRateBp: gst.value } : {}),
+    ...(stopMonths.value !== null ? { expiryStopMonths: stopMonths.value } : {}),
     ...(packsPerBox.value !== null ? { packsPerBox: packsPerBox.value } : {}),
     ...(packUnitCode !== '' ? { packUnit: packUnitCode } : {}),
     ...(looseValue !== undefined ? { canBeSoldLoose: looseValue } : {}),
@@ -600,6 +639,9 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
         (data.schedule !== undefined && existing.schedule !== data.schedule) ||
         (data.hsnCode !== undefined && existing.hsnCode !== data.hsnCode) ||
         (data.reorderLevel !== undefined && existing.reorderLevel !== data.reorderLevel) ||
+        (data.gstRateBp !== undefined && existing.gstRateBp !== data.gstRateBp) ||
+        (data.expiryStopMonths !== undefined &&
+          existing.expiryStopMonths !== data.expiryStopMonths) ||
         (data.packsPerBox !== undefined && existing.packsPerBox !== data.packsPerBox) ||
         (data.packUnit !== undefined && existing.packUnit !== data.packUnit) ||
         (data.canBeSoldLoose !== undefined && existing.canBeSoldLoose !== data.canBeSoldLoose)
@@ -834,6 +876,8 @@ export async function loadContext(
           schedule: m.schedule,
           hsnCode: m.hsnCode,
           reorderLevel: m.reorderLevel,
+          gstRateBp: m.gstRateBp,
+          expiryStopMonths: m.expiryStopMonths,
           packsPerBox: m.packsPerBox,
           packUnit: m.packUnit,
           canBeSoldLoose: m.canBeSoldLoose,

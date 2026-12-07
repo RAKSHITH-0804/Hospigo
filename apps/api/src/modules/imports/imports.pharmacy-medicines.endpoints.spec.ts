@@ -31,6 +31,8 @@ const NEW_HEAD = [
   'Packs per box',
   'Pack unit',
   'Sold loose',
+  'GST %',
+  'Expiry stop months',
 ];
 
 /**
@@ -263,7 +265,7 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
   });
 
   describe('the file', () => {
-    it('the template carries the ten new optional columns after the old five', async () => {
+    it('the template carries the twelve new optional columns after the old five', async () => {
       const res = await http()
         .get('/imports/templates/MEDICINES')
         .set(auth(t.pharmacyAdmin))
@@ -620,6 +622,50 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
       }
     });
 
+    it('GST % and Expiry stop months: a percent becomes basis points, 0 is a real 0%, a blank cell leaves it as it is, bad values are exceptions', async () => {
+      const head = ['Code', 'Name', 'GST %', 'Expiry stop months'];
+      const [c12, c0, c25, cBlank, cBad, cBig, cMonths] = [1, 2, 3, 4, 5, 6, 7].map(() =>
+        code('G'),
+      );
+      const batch = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([
+          head,
+          [c12, 'Twelve', 12, 6],
+          [c0, 'Zero', '0%', ''],
+          [c25, 'Two and half', '2.5', 0],
+          [cBlank, 'No GST given', '', ''],
+          [cBad, 'Bad GST', 'twelve', ''],
+          [cBig, 'Too big', 101, ''],
+          [cMonths, 'Bad months', 5, 61],
+        ]),
+      );
+      expect(batch).toMatchObject({ validRows: 4, exceptionRows: 3 });
+      const rows = (await rowsOf(t.pharmacyAdmin, batch.id)).filter(
+        (r) => r.status === 'EXCEPTION',
+      );
+      expect(rows.map((r) => [r.field, r.reason])).toEqual([
+        ['gstRatePercent', 'GST_INVALID'],
+        ['gstRatePercent', 'GST_INVALID'],
+        ['expiryStopMonths', 'EXPIRY_STOP_INVALID'],
+      ]);
+      await post(t.pharmacyAdmin, batch.id);
+      const get = async (c: string) =>
+        owner.medicine.findFirstOrThrow({ where: { tenantId: A.tenant, code: c } });
+      expect(await get(c12)).toMatchObject({ gstRateBp: 1200, expiryStopMonths: 6 });
+      expect(await get(c0)).toMatchObject({ gstRateBp: 0, expiryStopMonths: null });
+      expect(await get(c25)).toMatchObject({ gstRateBp: 250, expiryStopMonths: 0 });
+      expect(await get(cBlank)).toMatchObject({ gstRateBp: null, expiryStopMonths: null });
+      // a blank cell on an existing medicine leaves its GST alone; a value changes it
+      const again = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([head, [c12, 'Twelve', '', ''], [c0, 'Zero', 18, '']]),
+      );
+      await post(t.pharmacyAdmin, again.id);
+      expect(await get(c12)).toMatchObject({ gstRateBp: 1200, expiryStopMonths: 6 });
+      expect(await get(c0)).toMatchObject({ gstRateBp: 1800 });
+    });
+
     it('a formula in a new column is refused, and one bad row does not stop the good ones', async () => {
       const bad = code();
       const good = code();
@@ -728,6 +774,8 @@ describe('Pharmacy medicines: Excel upload and export (HTTP, hospigo_test)', () 
         '',
         '',
         'Yes',
+        '',
+        '',
       ]);
       expect(rows.some((r) => r[0] === inB)).toBe(false);
       // text starting with "=" stays text, never a formula

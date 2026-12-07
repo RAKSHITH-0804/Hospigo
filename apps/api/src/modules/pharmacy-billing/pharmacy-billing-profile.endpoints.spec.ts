@@ -147,6 +147,7 @@ describe('Pharmacy business profile (HTTP, hospigo_test)', () => {
       gstOnDiscountedPrice: true,
       printPaperDefault: 'A5',
       textCharsPerLine: 80,
+      defaultExpiryStopMonths: 3,
     });
     const put = (body: Record<string, unknown>) =>
       k.http().put('/pharmacy/billing-settings').set(k.as(k.t.admin)).send(body);
@@ -159,6 +160,8 @@ describe('Pharmacy business profile (HTTP, hospigo_test)', () => {
       { roundingMode: 'UP' },
       { printPaperDefault: 'A3' },
       { textCharsPerLine: 20 },
+      { defaultExpiryStopMonths: 61 },
+      { defaultExpiryStopMonths: 1.5 },
       { textCharsPerLine: 80.5 },
       { gstOnDiscountedPrice: 'yes' },
       {},

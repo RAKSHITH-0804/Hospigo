@@ -6,6 +6,7 @@ export const PHARMACY_BILLING_CONFIG = {
   keyHeader: 'idempotency-key',
   keyMin: 8,
   keyMax: 80,
+  bulkMax: 500,
   nameMax: 120,
   addressMax: 160,
   cityMax: 60,

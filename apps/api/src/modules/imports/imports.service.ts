@@ -749,6 +749,8 @@ export class ImportsService {
         ...(data.schedule !== undefined ? { schedule: data.schedule } : {}),
         ...(data.hsnCode !== undefined ? { hsnCode: data.hsnCode } : {}),
         ...(data.reorderLevel !== undefined ? { reorderLevel: data.reorderLevel } : {}),
+        ...(data.gstRateBp !== undefined ? { gstRateBp: data.gstRateBp } : {}),
+        ...(data.expiryStopMonths !== undefined ? { expiryStopMonths: data.expiryStopMonths } : {}),
         ...(data.packsPerBox !== undefined ? { packsPerBox: data.packsPerBox } : {}),
         ...(data.packUnit !== undefined ? { packUnit: data.packUnit } : {}),
         ...(data.canBeSoldLoose !== undefined ? { canBeSoldLoose: data.canBeSoldLoose } : {}),
