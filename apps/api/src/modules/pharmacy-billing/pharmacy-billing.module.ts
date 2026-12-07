@@ -10,6 +10,8 @@ import { PharmacyMedicineBillingService } from './pharmacy-medicine-billing.serv
 import { PharmacySalesController } from './pharmacy-sales.controller';
 import { PharmacySalesService } from './pharmacy-sales.service';
 import { PharmacyBillPrintService } from './pharmacy-bill-print.service';
+import { PharmacyCreditController } from './pharmacy-credit.controller';
+import { PharmacyCreditService } from './pharmacy-credit.service';
 import { PharmacyNumbering } from './pharmacy-numbering';
 
 /** Pharmacy billing (Parts 8 to 19). Part 8: the business profile, number series and billing settings. */
@@ -19,6 +21,7 @@ import { PharmacyNumbering } from './pharmacy-numbering';
     PharmacyBillingProfileController,
     PharmacyMedicineBillingController,
     PharmacySalesController,
+    PharmacyCreditController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -26,6 +29,7 @@ import { PharmacyNumbering } from './pharmacy-numbering';
     PharmacyMedicineBillingService,
     PharmacySalesService,
     PharmacyBillPrintService,
+    PharmacyCreditService,
     PharmacyNumbering,
   ],
   exports: [PharmacyNumbering],

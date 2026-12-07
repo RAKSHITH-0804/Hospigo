@@ -772,18 +772,35 @@ export class PharmacySalesService {
   private async checkCredit(
     tx: TenantTx,
     actor: PharmacyActor,
-    customer: { id: string; creditAllowed: boolean; creditLimitPaise: number | null } | null,
+    customer: {
+      id: string;
+      creditAllowed: boolean;
+      creditLimitPaise: number | null;
+      staffUserId: string | null;
+    } | null,
     due: number,
   ) {
     if (!customer || !customer.creditAllowed) return conflictAt('CREDIT_NOT_ALLOWED');
     if (!(await this.can(actor, P.creditSell))) {
       throw pharmacyError(403, PharmacyErrorCode.FORBIDDEN, { reason: 'CREDIT_RIGHT_MISSING' });
     }
-    if (customer.creditLimitPaise !== null) {
+    if (customer.staffUserId) {
+      const u = await tx.user.findFirst({
+        where: { tenantId: actor.tenantId, id: customer.staffUserId },
+        select: { isActive: true },
+      });
+      if (!u?.isActive) return conflictAt('CREDIT_NOT_ALLOWED');
+    }
+    const settings = await tx.pharmacySettings.findUnique({
+      where: { tenantId: actor.tenantId },
+      select: { creditLimitDefaultPaise: true },
+    });
+    const limit = customer.creditLimitPaise ?? settings?.creditLimitDefaultPaise ?? null;
+    if (limit !== null) {
       const outstanding = await this.outstandingOf(tx, actor.tenantId, customer.id);
-      if (outstanding + due > customer.creditLimitPaise) {
+      if (outstanding + due > limit) {
         return conflictAt('CREDIT_LIMIT_EXCEEDED', {
-          limitPaise: customer.creditLimitPaise,
+          limitPaise: limit,
           outstandingPaise: outstanding,
         });
       }

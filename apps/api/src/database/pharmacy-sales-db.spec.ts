@@ -26,6 +26,7 @@ const MONEY = [
 const ALL = [
   ...MONEY,
   'pharmacy_customers',
+  'pharmacy_due_receipts',
   'pharmacy_business_profiles',
   'pharmacy_drug_licences',
   'pharmacy_number_counters',

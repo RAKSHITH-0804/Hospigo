@@ -1148,6 +1148,23 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         where: { saleId: sampleB.pharmacy_sales! },
       })
     ).id;
+    // Pharmacy Part 12: a dues receipt.
+    sampleB.pharmacy_due_receipts = (
+      await prisma.pharmacyDueReceipt.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          profileId: profileB.id,
+          receiptNumber: `ISO-R-${stamp}`,
+          financialYear: 2026,
+          customerId: sampleB.pharmacy_customers!,
+          totalPaise: 100,
+          receivedBy: sampleB.users!,
+          idempotencyKey: `iso-due-${stamp}-key`,
+          requestHash: 'h',
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

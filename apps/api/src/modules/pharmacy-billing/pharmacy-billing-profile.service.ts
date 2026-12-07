@@ -254,6 +254,7 @@ export class PharmacyBillingProfileService {
         printPaperDefault: true,
         textCharsPerLine: true,
         defaultExpiryStopMonths: true,
+        creditLimitDefaultPaise: true,
       },
     });
     return {
@@ -262,6 +263,7 @@ export class PharmacyBillingProfileService {
       printPaperDefault: row?.printPaperDefault ?? 'A5',
       textCharsPerLine: row?.textCharsPerLine ?? 80,
       defaultExpiryStopMonths: row?.defaultExpiryStopMonths ?? 3,
+      creditLimitDefaultPaise: row?.creditLimitDefaultPaise ?? null,
     };
   }
 

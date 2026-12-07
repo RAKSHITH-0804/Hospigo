@@ -153,6 +153,7 @@ export type BillingSettingsPatch = {
   printPaperDefault?: (typeof C.papers)[number];
   textCharsPerLine?: number;
   defaultExpiryStopMonths?: number;
+  creditLimitDefaultPaise?: number | null;
 };
 
 export function parseBillingSettings(body: unknown): BillingSettingsPatch {
@@ -162,6 +163,7 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
     'printPaperDefault',
     'textCharsPerLine',
     'defaultExpiryStopMonths',
+    'creditLimitDefaultPaise',
   ]);
   const out: BillingSettingsPatch = {};
   if ('roundingMode' in r) {
@@ -195,6 +197,16 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
       throw new BillingRuleError('defaultExpiryStopMonths', 'MONTHS_INVALID');
     }
     out.defaultExpiryStopMonths = n;
+  }
+  if ('creditLimitDefaultPaise' in r) {
+    const n = r.creditLimitDefaultPaise;
+    if (
+      n !== null &&
+      (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 100_000_000_000)
+    ) {
+      throw new BillingRuleError('creditLimitDefaultPaise', 'MONEY_INVALID');
+    }
+    out.creditLimitDefaultPaise = n;
   }
   if (Object.keys(out).length === 0) throw new BillingRuleError('body', 'NOTHING_TO_CHANGE');
   return out;

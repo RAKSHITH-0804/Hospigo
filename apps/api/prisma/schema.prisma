@@ -338,6 +338,7 @@ model Hospital {
   pharmacyDrugLicences        PharmacyDrugLicence[]
   pharmacyNumberCounters      PharmacyNumberCounter[]
   pharmacyCustomers           PharmacyCustomer[]
+  pharmacyDueReceipts         PharmacyDueReceipt[]
   pharmacySales               PharmacySale[]
   pharmacySaleLines           PharmacySaleLine[]
   pharmacySalePayments        PharmacySalePayment[]
@@ -2445,6 +2446,8 @@ model PharmacySettings {
   textCharsPerLine        Int      @default(80) @map("text_chars_per_line")
   /// Part 9: months before expiry when a batch can no longer be sold (a medicine may have its own).
   defaultExpiryStopMonths Int      @default(3) @map("default_expiry_stop_months")
+  /// Part 12: the credit limit of a customer who has none of their own (null = no limit).
+  creditLimitDefaultPaise Int?     @map("credit_limit_default_paise")
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2959,6 +2962,7 @@ model PharmacySalePayment {
   referenceNo   String?  @map("reference_no")
   receivedBy    String   @map("received_by")
   paidAt        DateTime @default(now()) @map("paid_at") @db.Timestamptz(3)
+  dueReceiptId  String?  @map("due_receipt_id")
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -3009,4 +3013,27 @@ model PharmacyScheduleRegisterEntry {
   @@unique([tenantId, id])
   @@unique([tenantId, saleLineId], map: "pharmacy_schedule_register_line_key")
   @@map("pharmacy_schedule_register")
+}
+
+/// Pharmacy Part 12: a receipt for money taken against dues. Append-only.
+model PharmacyDueReceipt {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  branchId       String   @map("branch_id")
+  profileId      String   @map("profile_id")
+  receiptNumber  String   @map("receipt_number")
+  financialYear  Int      @map("financial_year")
+  customerId     String   @map("customer_id")
+  totalPaise     Int      @map("total_paise")
+  receivedBy     String   @map("received_by")
+  idempotencyKey String   @map("idempotency_key")
+  requestHash    String   @map("request_hash")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, profileId, receiptNumber], map: "pharmacy_due_receipts_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_due_receipts_idempotency_key")
+  @@map("pharmacy_due_receipts")
 }
