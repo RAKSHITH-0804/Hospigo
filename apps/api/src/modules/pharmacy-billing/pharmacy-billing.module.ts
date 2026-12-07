@@ -18,6 +18,8 @@ import { PharmacyReturnsController } from './pharmacy-returns.controller';
 import { PharmacyReturnsService } from './pharmacy-returns.service';
 import { PharmacyShiftsController } from './pharmacy-shifts.controller';
 import { PharmacyShiftsService } from './pharmacy-shifts.service';
+import { PharmacyReportsController } from './pharmacy-reports.controller';
+import { PharmacyReportsService } from './pharmacy-reports.service';
 import { PharmacyNumbering } from './pharmacy-numbering';
 
 /** Pharmacy billing (Parts 8 to 19). Part 8: the business profile, number series and billing settings. */
@@ -31,6 +33,7 @@ import { PharmacyNumbering } from './pharmacy-numbering';
     PharmacyOffersController,
     PharmacyReturnsController,
     PharmacyShiftsController,
+    PharmacyReportsController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -42,6 +45,7 @@ import { PharmacyNumbering } from './pharmacy-numbering';
     PharmacyOffersService,
     PharmacyReturnsService,
     PharmacyShiftsService,
+    PharmacyReportsService,
     PharmacyNumbering,
   ],
   exports: [PharmacyNumbering],
