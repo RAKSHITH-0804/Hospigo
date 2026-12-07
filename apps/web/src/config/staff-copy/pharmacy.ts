@@ -16,6 +16,9 @@ export const pharmacyCopy = {
     noAccessTitle: 'No Pharmacy access',
     noAccessDescription: 'Your role has no Pharmacy permission. Ask your administrator.',
   },
+  /** Shown for any Pharmacy action that was refused for being too fast (HTTP 429). {seconds} is how long to wait. */
+  rateLimited: 'Too many requests in a short time. Wait {seconds} seconds and try again.',
+  rateLimitedNoTime: 'Too many requests in a short time. Wait a minute and try again.',
   /** The tabs of the Pharmacy page (one per list). */
   tabsLabel: 'Pharmacy sections',
   tabs: {

@@ -1,0 +1,48 @@
+# Decisions: Pharmacy billing (Parts 8 to 19, built 8 Dec 2026)
+
+Plan: `docs/plans/pharmacy-billing-plan.md` (approved 8 Dec 2026 with Rakshith's changes in its section 8). Branches, stacked from `develop` at `ca94463`, committed locally, **not pushed**: `feature/pharmacy-p8-business-profile` then `feature/pharmacy-p9-medicine-settings` then `feature/pharmacy-p10-counter-sale` then `feature/pharmacy-p11-bill-print` then `feature/pharmacy-p12-credit-dues` then `feature/pharmacy-p13-discounts-offers` then `feature/pharmacy-p14-returns` then `feature/pharmacy-p15-cash-closing` then `feature/pharmacy-p16-department-supply` then `feature/pharmacy-p17-old-data-import` then `feature/pharmacy-p18-reports-home` then `feature/pharmacy-p19-hardening`. PR texts: `docs/plans/pr-pharmacy-p8.md` to `pr-pharmacy-p19.md`.
+
+## Rakshith's decisions (8 Dec 2026)
+
+1. Price change at the counter: the Pharmacist may do it, only a reason is recorded, no approval (`pharmacy.sales.pricechange` in the Pharmacist set).
+2. The Pharmacist set also has `credit.sell` and `returns.create`; discounts (`sales.discount`) and `customers.write` stay admin-only. Return approval is a setting, default off.
+3. GST rate on a medicine is nullable with no default: NULL = not set = sale refused; 0 = a real 0%.
+4. "X" is the existing `NARCOTIC` value, shown as "X / Narcotic"; no migration.
+5. GST on the price after discount (setting, default on, manager to confirm); round-off on the bill total only; expired-batch returns go to write-off by themselves; department supply at normal MRP; intra-state GST only; staff dues with Excel export only; one business profile per branch; `require_open_shift` default off.
+
+## What I decided that was not in the task
+
+- **Own money tables** for the pharmacy (sales, lines, payments, ledger), not the OPD `bills` (they need an OPD visit). The ledger is written only by triggers; paid, refunded, reversed and status are recalculated from it.
+- **Price above MRP is refused** (`PRICE_ABOVE_MRP`): the counter can lower a price, never raise it, because selling above the printed MRP is not allowed.
+- **Rate on the bill** is the line's taxable value (amount without GST); GST inside the MRP is split so rate + GST = amount to the paisa.
+- **Loose price** is the pack MRP divided by units per pack, rounded once per line (never per tablet).
+- **One offer per bill** (the coupon shown, else the best automatic offer); an ad-hoc discount on top only if the stacking setting is on. Offer categories are the medicine's `form`.
+- **Credit** for staff checks that the staff user is still active; limit = the customer's own, else the hospital default.
+- **Dues payment** is an ordinary payment row pointing at a dues receipt (no separate ledger type).
+- **Return approval setting** is implemented as: when on, only a holder of `returns.approve` can complete a return (no pending state).
+- **Cash closing**: the counted amount per mode is what was collected in the shift (the float is recorded apart, not counted in).
+- **Permission codes** (13 new) were all defined in P8, so the catalog is edited in one place; the roles spec now expects 30 Pharmacy codes.
+- An old `.xls` now answers `OLD_OFFICE_NOT_SUPPORTED` instead of `NOT_XLSX` (one existing test updated).
+- The commit of P8 was made once with the git hooks switched off by mistake; every later commit ran them. Lint and format were run by hand before and are green.
+
+## Not done (and why)
+
+- **Web screens for Parts 8 to 18.** The run built and proved the API, the database rules and the tests for every part. The staff screens (counter, bill print page, customers and dues, offers, returns, shifts, reports, home, settings) are **not built**; the first thing the next chat should do is build them on top of these routes (copy file per module, route handlers, fast first render). Only the 429 message reached the web (P19).
+- Playwright for the new parts (there is no screen to click). The smoke test covers every earlier tab.
+- Per-hospital override of the rate limits (they stay environment settings).
+- A raw-print helper for dot-matrix (a later option, as agreed). A real Schedule X value.
+- Reports for near-expiry, low stock, dues and cash closing are the lists of P9, P12 and P15, not separate report routes.
+
+## Manager questions still open
+
+1. GST on the discounted price (default on): confirm.
+2. Is a snapshot of the GST rate on each bill line enough, or are dated rate tables needed?
+3. Is "Rate" on the bill the taxable value of the line (what I print) or the rate per unit?
+4. Should a returned strip from a batch inside the stop window (not yet expired) go back to the shelf? (Today: yes, only expired goes to write-off.)
+5. Department supply at normal MRP: confirm. Staff credit recovery by payroll outside Hospigo: confirm.
+
+## Follow-ups noticed
+
+- The sale's `created_at` is the database time, not the injected clock; reports use the hospital zone. Fine in production, noted for tests.
+- `pharmacy.reports.read` exists for the reports; `sales.read` was added for bill lists. A role with only one of them sees only that part.
+- IPD customers: add an admission link (nullable column) when the IPD module exists.

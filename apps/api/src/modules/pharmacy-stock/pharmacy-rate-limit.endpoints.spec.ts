@@ -21,7 +21,7 @@ describe('Pharmacy route rate limits (HTTP, hospigo_test)', () => {
   const clock = new FakeClock(NOW);
   let app: INestApplication;
   let A: KitHospital;
-  let t: Record<'adminOne' | 'adminTwo' | 'reader', string>;
+  let t: Record<'adminOne' | 'adminTwo' | 'adminThree' | 'adminFour' | 'reader', string>;
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
   const set = (kind: 'write' | 'upload' | 'export', value: string) => {
@@ -48,8 +48,16 @@ describe('Pharmacy route rate limits (HTTP, hospigo_test)', () => {
     const role = (permissions: readonly string[]) => ({ permissions, scope: 'BRANCH' as const });
     const one = await kit.person(A, 'a1', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
     const two = await kit.person(A, 'a2', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
+    const three = await kit.person(A, 'a3', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
+    const four = await kit.person(A, 'a4', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
     const reader = await kit.person(A, 'rd', [A.main], role(['pharmacy.stock.read']));
-    t = { adminOne: one.token(A.main), adminTwo: two.token(A.main), reader: reader.token(A.main) };
+    t = {
+      adminOne: one.token(A.main),
+      adminTwo: two.token(A.main),
+      adminThree: three.token(A.main),
+      adminFour: four.token(A.main),
+      reader: reader.token(A.main),
+    };
   });
 
   afterEach(() => {
@@ -66,7 +74,13 @@ describe('Pharmacy route rate limits (HTTP, hospigo_test)', () => {
     for (let i = 0; i < 3; i += 1) expect((await writeCall(t.adminOne)).status).toBe(400);
     const refused = await writeCall(t.adminOne);
     expect(refused.status).toBe(429);
-    expect(refused.body).toMatchObject({ statusCode: 429, error: 'Too Many Requests' });
+    expect(refused.body).toMatchObject({
+      statusCode: 429,
+      code: 'PHARMACY_RATE_LIMITED',
+      error: 'Too Many Requests',
+    });
+    // the wait is in the body too, so the screen can say "wait 42 seconds" (Part 19)
+    expect(refused.body.retryAfterSec).toBe(Number(refused.headers['retry-after']));
     expect(Number(refused.headers['retry-after'])).toBeGreaterThanOrEqual(1);
     expect(Number(refused.headers['retry-after'])).toBeLessThanOrEqual(60);
     // another person of the same hospital has a count of their own
@@ -90,6 +104,32 @@ describe('Pharmacy route rate limits (HTTP, hospigo_test)', () => {
     expect((await exportMedicines()).status).toBe(429);
     // the exhausted upload and export counts do not stop an ordinary write
     expect((await writeCall(t.adminOne)).status).toBe(400);
+  });
+
+  it('the billing money routes (sale, dues, return, shift) share the write limit: no flood of bills from one person', async () => {
+    set('write', '4');
+    const calls = [
+      () => http().post('/pharmacy/sales').set(as(t.adminThree)).send({}),
+      () => http().post('/pharmacy/sales/quote').set(as(t.adminThree)).send({}),
+      () => http().post('/pharmacy/dues/settle').set(as(t.adminThree)).send({}),
+      () => http().post('/pharmacy/shifts/open').set(as(t.adminThree)).send({}),
+    ];
+    for (const call of calls) expect((await call()).status).toBe(400);
+    for (const call of calls) expect((await call()).status).toBe(429);
+    // reading the bill list or the reports is not limited
+    for (let i = 0; i < 5; i += 1) {
+      expect((await http().get('/pharmacy/sales').set(as(t.adminThree))).status).toBe(200);
+      expect((await http().get('/pharmacy/reports/daily-sales').set(as(t.adminThree))).status).toBe(
+        200,
+      );
+    }
+    // the report export has its own, smaller count
+    set('export', '1');
+    expect(
+      (await http().get('/pharmacy/reports/gst-summary/export').set(as(t.adminFour))).status,
+    ).toBe(200);
+    const second = await http().get('/pharmacy/reports/gst-summary/export').set(as(t.adminFour));
+    expect([second.status, second.body.code]).toEqual([429, 'PHARMACY_RATE_LIMITED']);
   });
 
   it('only a person who may call the route uses up a count: refused calls (403) never turn into 429', async () => {

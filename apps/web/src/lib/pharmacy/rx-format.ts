@@ -1,3 +1,4 @@
+import { rateLimitMessage } from './errors';
 import { staffCopy } from '@/config/staff-copy';
 import type { PatientsApiError } from '@/lib/patients/client';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -30,6 +31,8 @@ export function marksFor(status: RxLineStatus, prescription: RxStatus): RxMark[]
 
 /** The calm sentence for a refused request. Never shows upstream text. */
 export function rxErrorMessage(error: PatientsApiError): string {
+  const limited = rateLimitMessage(error);
+  if (limited) return limited;
   if (error.status === 404 && error.code === 'PHARMACY_NOT_FOUND') return copy.errors.notFound;
   if (error.code === 'PHARMACY_INVALID') {
     return (error.reason ? copy.errors.reasons[error.reason] : undefined) ?? copy.errors.fallback;

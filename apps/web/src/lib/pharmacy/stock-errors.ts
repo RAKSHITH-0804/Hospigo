@@ -1,3 +1,4 @@
+import { rateLimitMessage } from './errors';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
@@ -11,6 +12,8 @@ export function itemNumberOf(field: string | undefined): number | null {
 
 /** The calm sentence for a refused stock request. Never shows upstream text. */
 export function stockErrorMessage(error: PatientsApiError, rows?: readonly number[]): string {
+  const limited = rateLimitMessage(error);
+  if (limited) return limited;
   if (error.status === 404 && error.code === 'PHARMACY_NOT_FOUND') {
     return copy.notFound;
   }

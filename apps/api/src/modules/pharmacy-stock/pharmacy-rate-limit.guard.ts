@@ -54,7 +54,13 @@ export class PharmacyRateLimitGuard implements CanActivate {
           .getResponse<Res>()
           .setHeader('Retry-After', String(error.retryAfterSec));
         throw new HttpException(
-          { statusCode: 429, message: 'Too many requests', error: 'Too Many Requests' },
+          {
+            statusCode: 429,
+            code: 'PHARMACY_RATE_LIMITED',
+            message: 'Too many requests',
+            error: 'Too Many Requests',
+            retryAfterSec: error.retryAfterSec,
+          },
           429,
         );
       }

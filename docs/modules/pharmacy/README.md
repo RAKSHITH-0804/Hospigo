@@ -83,3 +83,9 @@ P1, P1b, P1c and P2a can start while the manager answers.
 ## What P4(b) gave us (remaining stock screens)
 
 - A Stock changes tab: write-off, expired disposal, supplier returns and the stock audit, through the stock engine, each telling the branch. Tables `pharmacy_supplier_returns(+_lines)` and `pharmacy_stock_audits(+_lines)`. Decisions: `docs/decisions/decisions-p4b-stock-screens.md`.
+
+## What Parts 8 to 19 gave us (billing, 8 Dec 2026, API only; stacked local branches P8 to P19)
+
+- **P8** business profile per branch (legal name, address, GSTIN, drug licences, number formats), billing settings (rounding, GST on discount, paper, text width). **P9** GST rate (nullable) and expiry stop window per medicine, bulk GST, missing-GST, low-stock and near-expiry lists, GST in the medicine import.
+- **P10** counter sale: quote, sale (idempotent), batches by earliest expiry, split payment, price change with a reason, H1/X register, prescription sales, the pharmacy ledger (own tables, triggers only). **P11** bill print data (A4, A5, plain text). **P12** customers, credit for staff and IPD only, dues, settlement receipts, dues export. **P13** offers and ad-hoc discounts. **P14** returns, credit notes, refunds. **P15** counters, shifts, cash closing. **P16** department supply summary. **P17** old data import (templates with a help sheet, more heading names, PDF/Word refused clearly). **P18** reports and the home summary. **P19** 429 message, smoke test, Postman collection.
+- Decisions, what is not built (the web screens) and the open manager questions: `docs/decisions/decisions-pharmacy-billing.md`. Routes: `docs/reference/api-pharmacy.md`.
