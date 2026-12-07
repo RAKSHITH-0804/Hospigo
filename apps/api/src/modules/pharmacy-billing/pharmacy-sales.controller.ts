@@ -97,9 +97,11 @@ export class PharmacySalesController {
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('customerId') customerId?: string,
+    @Query('kind') kind?: string,
     @Query('page') page?: string,
   ) {
     return this.sales.list(actorOf(req), {
+      kind: textOf(kind),
       from: textOf(from),
       to: textOf(to),
       q: textOf(q),
@@ -107,6 +109,15 @@ export class PharmacySalesController {
       customerId: textOf(customerId),
       page: numberOf(page) ?? 1,
     });
+  }
+
+  @Get('sales/department-summary')
+  @RequirePermission(P.salesRead, MODULE)
+  @ApiOperation({
+    summary: 'What was given to hospital departments and paid for by patients, per department',
+  })
+  departmentSummary(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.sales.departmentSummary(actorOf(req), { from: textOf(from), to: textOf(to) });
   }
 
   @Get('sales/:id')
