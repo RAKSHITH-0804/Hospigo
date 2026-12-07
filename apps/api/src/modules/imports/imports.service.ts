@@ -179,6 +179,37 @@ export class ImportsService {
       }
       sheet.addRow(row);
     }
+    // A second sheet in plain words: what each column is, whether it must be filled, an example, and other names
+    // the importer also understands (so a file from the old software often needs no renaming).
+    const help = workbook.addWorksheet('How to fill');
+    help.columns = [
+      { header: 'Column', key: 'column', width: 24 },
+      { header: 'Must be filled', key: 'required', width: 16 },
+      { header: 'Example', key: 'example', width: 24 },
+      { header: 'Also understood as', key: 'aliases', width: 60 },
+    ];
+    help.getRow(1).font = { bold: true };
+    const text = (v: string) => ({ richText: [{ text: v }] });
+    for (const c of columns) {
+      const example = IMPORT_SAMPLE_ROWS[typeCode][0]?.[c.key];
+      help.addRow({
+        column: text(c.header),
+        required: c.required ? 'Yes' : 'No (a blank cell leaves the value as it is)',
+        example:
+          example === undefined || example === ''
+            ? ''
+            : typeof example === 'number'
+              ? example
+              : text(String(example)),
+        aliases: text(c.aliases.join(', ')),
+      });
+    }
+    help.addRow({});
+    help.addRow({
+      column: text(
+        'PDF and Word files are not accepted. Open the list in Excel and save it as an Excel Workbook (.xlsx).',
+      ),
+    });
     return Buffer.from(await workbook.xlsx.writeBuffer());
   }
 

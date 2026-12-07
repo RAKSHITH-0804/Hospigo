@@ -2849,6 +2849,12 @@ export const coreCopy = {
       NO_FILE: 'Choose an Excel file first.',
       NOT_XLSX:
         'This is not an Excel (.xlsx) file. Save the list as an Excel Workbook and try again.',
+      PDF_NOT_SUPPORTED:
+        'A PDF cannot be read. Open the list in Excel (or copy it into Excel), save it as an Excel Workbook (.xlsx) and upload that.',
+      WORD_NOT_SUPPORTED:
+        'A Word file cannot be read. Copy the table into Excel, save it as an Excel Workbook (.xlsx) and upload that.',
+      OLD_OFFICE_NOT_SUPPORTED:
+        'This is an old Excel or Word file (.xls or .doc). Open it and save it as an Excel Workbook (.xlsx), then upload that.',
       MACROS:
         'Files with macros are not accepted. Save the list as a plain Excel Workbook (.xlsx).',
       EXTERNAL_CONTENT: 'Files with links to other files or embedded objects are not accepted.',

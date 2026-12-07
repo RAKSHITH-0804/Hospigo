@@ -72,6 +72,10 @@ export const pharmacyOpeningCopy = {
   fileReasons: {
     NO_FILE: 'Choose an Excel file first.',
     NOT_XLSX: 'This is not a real .xlsx file. Use the template.',
+    PDF_NOT_SUPPORTED: 'A PDF cannot be read. Put the list into Excel and save it as .xlsx first.',
+    WORD_NOT_SUPPORTED:
+      'A Word file cannot be read. Put the table into Excel and save it as .xlsx first.',
+    OLD_OFFICE_NOT_SUPPORTED: 'An old .xls or .doc file cannot be read. Save it as .xlsx first.',
     TOO_BIG: 'The file is too big (2 MB at most).',
     TOO_MANY_ROWS: 'The file has too many rows (2000 at most). Split it.',
     NO_SHEET: 'The file has no sheet.',
