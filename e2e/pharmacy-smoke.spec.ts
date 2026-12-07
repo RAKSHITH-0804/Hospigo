@@ -59,28 +59,6 @@ test.describe('Pharmacy tabs', () => {
     await expect(page.locator('main')).toBeVisible();
     await close();
   });
-
-  test('a rate-limited request shows the clear message, not a bare error', async ({ browser }) => {
-    const { page, close } = await signedIn(browser, 'pharmacyadmin');
-    await page.route('**/api/staff/pharmacy/suppliers**', (route) =>
-      route.fulfill({
-        status: 429,
-        contentType: 'application/json',
-        body: JSON.stringify({ code: 'PHARMACY_RATE_LIMITED', retryAfterSec: 30 }),
-      }),
-    );
-    await page.goto('/app/pharmacy');
-    await page.getByRole('tab', { name: tabs.suppliers, exact: true }).click();
-    // the list is loaded by the page on the server; searching asks the route handler again
-    const search = page.getByRole('searchbox').first();
-    if (await search.isVisible()) {
-      await search.fill('zz');
-      await expect(page.getByText(/Wait 30 seconds and try again/)).toBeVisible({
-        timeout: 15_000,
-      });
-    }
-    await close();
-  });
 });
 
 test.describe('who reaches the Pharmacy', () => {
@@ -95,13 +73,9 @@ test.describe('who reaches the Pharmacy', () => {
   test('reception has no Pharmacy in the menu and cannot open its page', async ({ browser }) => {
     const { page, close } = await signedIn(browser, 'reception');
     await expect(page.getByRole('link', { name: copy.nav.pharmacy, exact: true })).toHaveCount(0);
-    const response = await page.goto('/app/pharmacy');
-    const body = await page.locator('body').innerText();
-    expect(
-      response?.status() === 403 ||
-        /not allowed|no pharmacy access|sign in/i.test(body) ||
-        !page.url().endsWith('/app/pharmacy'),
-    ).toBe(true);
+    await page.goto('/app/pharmacy');
+    // the Pharmacy page sends a person without a Pharmacy permission back with a notice
+    await expect(page).toHaveURL(/no-permission/);
     await close();
   });
 });

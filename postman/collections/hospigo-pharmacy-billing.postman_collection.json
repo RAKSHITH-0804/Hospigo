@@ -292,8 +292,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const m = pm.response.json().items;",
-                  "pm.test('has a mode', () => pm.expect(m.length).to.be.above(0));",
+                  "const m = pm.response.json().items.filter(x => !x.requiresReference);",
+                  "pm.test('has a mode that needs no reference', () => pm.expect(m.length).to.be.above(0));",
                   "pm.collectionVariables.set('cashId', m[0].id);"
                 ]
               }
@@ -2080,7 +2080,7 @@
           ]
         },
         {
-          "name": "The admin opens a shift with a float",
+          "name": "The admin opens a shift with a float (or already has one open)",
           "request": {
             "method": "POST",
             "header": [
@@ -2120,8 +2120,43 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('opened or already open', () => pm.expect([201, 409]).to.include(pm.response.code));",
-                  "if (pm.response.code === 201) pm.collectionVariables.set('shiftId', pm.response.json().id);"
+                  "pm.test('opened or already open', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The open shift of the admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/shifts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "shifts",
+                "current"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('there is one', () => pm.expect(pm.response.json().id).to.be.a('string'));",
+                  "pm.collectionVariables.set('shiftId', pm.response.json().id);"
                 ]
               }
             }
@@ -2169,7 +2204,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('refused or closed', () => pm.expect([200, 400, 404]).to.include(pm.response.code));"
+                  "pm.test('refused (count missing or a difference without a reason) or closed', () => pm.expect([200, 400]).to.include(pm.response.code));"
                 ]
               }
             }
