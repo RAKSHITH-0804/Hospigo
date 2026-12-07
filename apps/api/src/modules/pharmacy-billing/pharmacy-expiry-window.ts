@@ -21,3 +21,11 @@ export function stopCutoff(today: string, months: number): string {
 export function isSellableBatch(expiryDate: string, today: string, months: number): boolean {
   return months === 0 ? expiryDate >= today : expiryDate > stopCutoff(today, months);
 }
+
+/** The first expiry date that can still be sold today (the stock engine refuses an earlier one). */
+export function minSellableExpiry(today: string, months: number): string {
+  if (months === 0) return today;
+  const next = new Date(`${stopCutoff(today, months)}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}

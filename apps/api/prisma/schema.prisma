@@ -337,6 +337,12 @@ model Hospital {
   pharmacyBusinessProfiles    PharmacyBusinessProfile[]
   pharmacyDrugLicences        PharmacyDrugLicence[]
   pharmacyNumberCounters      PharmacyNumberCounter[]
+  pharmacyCustomers           PharmacyCustomer[]
+  pharmacySales               PharmacySale[]
+  pharmacySaleLines           PharmacySaleLine[]
+  pharmacySalePayments        PharmacySalePayment[]
+  pharmacyLedgerEntries       PharmacyLedgerEntry[]
+  pharmacyScheduleRegister    PharmacyScheduleRegisterEntry[]
   pharmacySupplierReturns     PharmacySupplierReturn[]
   pharmacySupplierReturnLines PharmacySupplierReturnLine[]
   pharmacyStockAudits         PharmacyStockAudit[]
@@ -1316,37 +1322,37 @@ enum MedicineSchedule {
 }
 
 model Medicine {
-  id             String           @id @default(cuid())
-  tenantId       String           @map("tenant_id")
-  code           String
-  name           String
-  composition    String?
-  form           String?
-  active         Boolean          @default(true)
+  id               String           @id @default(cuid())
+  tenantId         String           @map("tenant_id")
+  code             String
+  name             String
+  composition      String?
+  form             String?
+  active           Boolean          @default(true)
   /// Pharmacy P1-1 (all optional or defaulted, so OPD and old rows keep working).
-  strength       String?
+  strength         String?
   /// A code from the API list (PHARMACY_MEDICINE_UNITS); the words are in the web copy file.
-  unit           String?
+  unit             String?
   /// Units (for example tablets) in one pack; stock is kept in the smallest unit.
-  unitsPerPack   Int              @default(1) @map("units_per_pack")
+  unitsPerPack     Int              @default(1) @map("units_per_pack")
   /// Optional box level: packs in one box (stock is kept in the smallest unit).
-  packsPerBox    Int?             @map("packs_per_box")
+  packsPerBox      Int?             @map("packs_per_box")
   /// The name of the pack (a code from the API list: STRIP, BOTTLE ...).
-  packUnit       String?          @map("pack_unit")
+  packUnit         String?          @map("pack_unit")
   /// One unit may be sold out of a pack (selling comes later; this is the flag only).
-  canBeSoldLoose Boolean          @default(false) @map("can_be_sold_loose")
-  manufacturer   String?
-  schedule       MedicineSchedule @default(NONE)
+  canBeSoldLoose   Boolean          @default(false) @map("can_be_sold_loose")
+  manufacturer     String?
+  schedule         MedicineSchedule @default(NONE)
   /// Optional text. No GST rate yet (billing PR).
-  hsnCode        String?          @map("hsn_code")
+  hsnCode          String?          @map("hsn_code")
   /// Hospital-wide level at which the medicine counts as low.
-  reorderLevel   Int              @default(0) @map("reorder_level")
+  reorderLevel     Int              @default(0) @map("reorder_level")
   /// Billing (Part 9): GST rate in basis points. NULL = not set (a sale is refused); 0 = a real 0% rate set on purpose.
   gstRateBp        Int?             @map("gst_rate_bp")
   /// Months before expiry when a batch stops being sold; NULL = the hospital default.
   expiryStopMonths Int?             @map("expiry_stop_months")
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital          Hospital                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prescriptionItems PrescriptionItem[]
@@ -2419,28 +2425,28 @@ model TerminologyOverride {
 
 /// Pharmacy P1-4a: the hospital's Pharmacy settings (one row per hospital, made on first save).
 model PharmacySettings {
-  id                    String   @id @default(cuid())
-  tenantId              String   @unique @map("tenant_id")
+  id                      String   @id @default(cuid())
+  tenantId                String   @unique @map("tenant_id")
   /// Days before expiry that a batch counts as "expiring soon" (1 to 730; no row = 90).
-  expiringSoonDays      Int      @default(90) @map("expiring_soon_days")
+  expiringSoonDays        Int      @default(90) @map("expiring_soon_days")
   /// Days a prescription stays open in the pharmacy inbox (1 to 30; no row = 3).
-  prescriptionValidDays Int      @default(3) @map("prescription_valid_days")
+  prescriptionValidDays   Int      @default(3) @map("prescription_valid_days")
   /// Purchase orders: send only after an approval (off by default).
-  poRequiresApproval    Boolean  @default(false) @map("po_requires_approval")
+  poRequiresApproval      Boolean  @default(false) @map("po_requires_approval")
   /// The order number format; {FY} is the financial year, {SEQ} or {SEQ:n} the running number.
-  poNumberFormat        String   @default("PO/{FY}/{SEQ}") @map("po_number_format")
+  poNumberFormat          String   @default("PO/{FY}/{SEQ}") @map("po_number_format")
   /// Billing (Part 8). How the bill total is rounded: NONE, NEAREST (rupee) or DOWN (rupee).
-  roundingMode          String   @default("NONE") @map("rounding_mode")
+  roundingMode            String   @default("NONE") @map("rounding_mode")
   /// Is GST worked out on the price after a discount (true) or on the price before it?
-  gstOnDiscountedPrice  Boolean  @default(true) @map("gst_on_discounted_price")
+  gstOnDiscountedPrice    Boolean  @default(true) @map("gst_on_discounted_price")
   /// Paper of a new bill print: A4, A5 or TEXT (plain text for continuous paper).
-  printPaperDefault     String   @default("A5") @map("print_paper_default")
+  printPaperDefault       String   @default("A5") @map("print_paper_default")
   /// Characters per line of the plain text bill (continuous paper).
-  textCharsPerLine      Int      @default(80) @map("text_chars_per_line")
+  textCharsPerLine        Int      @default(80) @map("text_chars_per_line")
   /// Part 9: months before expiry when a batch can no longer be sold (a medicine may have its own).
-  defaultExpiryStopMonths Int    @default(3) @map("default_expiry_stop_months")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  defaultExpiryStopMonths Int      @default(3) @map("default_expiry_stop_months")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -2832,4 +2838,175 @@ model PharmacyNumberCounter {
   @@unique([tenantId, id])
   @@unique([tenantId, profileId, kind, financialYear], map: "pharmacy_number_counters_key")
   @@map("pharmacy_number_counters")
+}
+
+/// Pharmacy Part 10: who buys at the pharmacy. Credit only for STAFF and IPD customers an admin marked. Never deleted.
+model PharmacyCustomer {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  name             String
+  phone            String?
+  customerType     String   @map("customer_type")
+  patientId        String?  @map("patient_id")
+  staffUserId      String?  @map("staff_user_id")
+  ipdRef           String?  @map("ipd_ref")
+  creditAllowed    Boolean  @default(false) @map("credit_allowed")
+  creditLimitPaise Int?     @map("credit_limit_paise")
+  active           Boolean  @default(true)
+  createdBy        String?  @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_customers")
+}
+
+/// Pharmacy Part 10: one pharmacy bill (the pharmacy's own money, apart from the hospital's bills). Immutable.
+model PharmacySale {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  branchId       String    @map("branch_id")
+  profileId      String    @map("profile_id")
+  saleNumber     String    @map("sale_number")
+  financialYear  Int       @map("financial_year")
+  saleKind       String    @default("SALE") @map("sale_kind")
+  departmentName String?   @map("department_name")
+  customerId     String?   @map("customer_id")
+  customerName   String?   @map("customer_name")
+  customerPhone  String?   @map("customer_phone")
+  patientId      String?   @map("patient_id")
+  prescriptionId String?   @map("prescription_id")
+  doctorName     String?   @map("doctor_name")
+  rxDate         DateTime? @map("rx_date") @db.Date
+  mrpTotalPaise  Int       @map("mrp_total_paise")
+  discountPaise  Int       @default(0) @map("discount_paise")
+  taxablePaise   Int       @map("taxable_paise")
+  gstPaise       Int       @map("gst_paise")
+  roundOffPaise  Int       @default(0) @map("round_off_paise")
+  totalPaise     Int       @map("total_paise")
+  paidPaise      Int       @default(0) @map("paid_paise")
+  refundedPaise  Int       @default(0) @map("refunded_paise")
+  reversedPaise  Int       @default(0) @map("reversed_paise")
+  paymentStatus  String    @default("UNPAID") @map("payment_status")
+  billedBy       String    @map("billed_by")
+  idempotencyKey String    @map("idempotency_key")
+  requestHash    String    @map("request_hash")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lines    PharmacySaleLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId], map: "pharmacy_sales_tenant_id_id_branch_key")
+  @@unique([tenantId, profileId, saleNumber], map: "pharmacy_sales_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_sales_idempotency_key")
+  @@map("pharmacy_sales")
+}
+
+/// Pharmacy Part 10: one batch of one medicine on a bill, with what is printed copied in. Append-only.
+model PharmacySaleLine {
+  id                     String   @id @default(cuid())
+  tenantId               String   @map("tenant_id")
+  saleId                 String   @map("sale_id")
+  lineNo                 Int      @map("line_no")
+  medicineId             String   @map("medicine_id")
+  medicineName           String   @map("medicine_name")
+  manufacturer           String?
+  hsnCode                String?  @map("hsn_code")
+  schedule               String
+  batchId                String   @map("batch_id")
+  batchNumber            String   @map("batch_number")
+  expiryDate             DateTime @map("expiry_date") @db.Date
+  unitLevel              String   @map("unit_level")
+  quantityEntered        Int      @map("quantity_entered")
+  quantityUnits          Int      @map("quantity_units")
+  unitsPerPack           Int      @map("units_per_pack")
+  packsPerBox            Int?     @map("packs_per_box")
+  mrpPerPackPaise        Int      @map("mrp_per_pack_paise")
+  listAmountPaise        Int      @map("list_amount_paise")
+  priceChanged           Boolean  @default(false) @map("price_changed")
+  originalUnitPricePaise Int?     @map("original_unit_price_paise")
+  enteredUnitPricePaise  Int?     @map("entered_unit_price_paise")
+  priceChangeReason      String?  @map("price_change_reason")
+  amountPaise            Int      @map("amount_paise")
+  discountPaise          Int      @default(0) @map("discount_paise")
+  discountReason         String?  @map("discount_reason")
+  offerId                String?  @map("offer_id")
+  gstRateBp              Int      @map("gst_rate_bp")
+  taxablePaise           Int      @map("taxable_paise")
+  gstPaise               Int      @map("gst_paise")
+  lineTotalPaise         Int      @map("line_total_paise")
+  prescriptionItemId     String?  @map("prescription_item_id")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sale     PharmacySale @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, saleId, lineNo], map: "pharmacy_sale_lines_line_key")
+  @@map("pharmacy_sale_lines")
+}
+
+/// Pharmacy Part 10: money received for a sale (split payment = several rows). Append-only.
+model PharmacySalePayment {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  saleId        String   @map("sale_id")
+  branchId      String   @map("branch_id")
+  paymentModeId String   @map("payment_mode_id")
+  amountPaise   Int      @map("amount_paise")
+  referenceNo   String?  @map("reference_no")
+  receivedBy    String   @map("received_by")
+  paidAt        DateTime @default(now()) @map("paid_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_sale_payments")
+}
+
+/// Pharmacy Part 10: the pharmacy's own ledger (CHARGE, PAYMENT, REFUND, CHARGE_REVERSAL). Written by triggers only.
+model PharmacyLedgerEntry {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  saleId      String   @map("sale_id")
+  branchId    String   @map("branch_id")
+  entryType   String   @map("entry_type")
+  amountPaise Int      @map("amount_paise")
+  paymentId   String?  @map("payment_id")
+  refType     String?  @map("ref_type")
+  refId       String?  @map("ref_id")
+  postedAt    DateTime @default(now()) @map("posted_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_ledger_entries")
+}
+
+/// Pharmacy Part 10: patient and prescriber details of a Schedule H1 or X sale line (the register report). Append-only.
+model PharmacyScheduleRegisterEntry {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  saleId          String   @map("sale_id")
+  saleLineId      String   @map("sale_line_id")
+  branchId        String   @map("branch_id")
+  medicineId      String   @map("medicine_id")
+  schedule        String
+  quantityUnits   Int      @map("quantity_units")
+  patientName     String   @map("patient_name")
+  patientAge      Int?     @map("patient_age")
+  patientAddress  String   @map("patient_address")
+  patientPhone    String?  @map("patient_phone")
+  prescriberName  String   @map("prescriber_name")
+  prescriberRegNo String   @map("prescriber_reg_no")
+  rxDate          DateTime @map("rx_date") @db.Date
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, saleLineId], map: "pharmacy_schedule_register_line_key")
+  @@map("pharmacy_schedule_register")
 }

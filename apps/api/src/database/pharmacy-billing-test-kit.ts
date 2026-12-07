@@ -60,6 +60,173 @@ export async function bootBillingKit(prefix: string) {
     adminB: adminB.token(B.main),
     nobody: castA.nobody,
   };
+  // payment modes: cash, and UPI which needs a reference number
+  const mkMode = (tenantId: string, code: string, name: string, requiresReference: boolean) =>
+    owner.paymentMode.create({ data: { tenantId, code, name, requiresReference } });
+  const cash = await mkMode(A.tenant, 'CASH', 'Cash', false);
+  const upi = await mkMode(A.tenant, 'UPI', 'UPI', true);
+  const cashB = await mkMode(B.tenant, 'CASH', 'Cash', false);
+  const modes = { cash: cash.id, upi: upi.id, cashB: cashB.id };
+  await owner.opdSettings.upsert({
+    where: { tenantId: A.tenant },
+    create: { tenantId: A.tenant, tokenPrefix: 'T', timezone: 'Asia/Kolkata' },
+    update: { tokenPrefix: 'T', timezone: 'Asia/Kolkata' },
+  });
+  const adminUser = await owner.user.findFirstOrThrow({
+    where: { tenantId: A.tenant, id: admin.id },
+  });
+  const docUser = await kit.person(A, 'dr', [A.main]);
+  const doctor = await owner.doctorProfile.create({
+    data: {
+      tenantId: A.tenant,
+      userId: docUser.id,
+      code: `D${Date.now().toString(36).toUpperCase()}`,
+      printedName: 'Dr. A. Rao',
+      registrationNo: 'KMC-12345',
+    },
+  });
+  let rxSeq = 0;
+  let feeId: string | undefined;
+  let tokenNo = 100;
+  /** A completed OPD prescription of hospital A, written into the OPD tables (as the doctor's screen leaves it). */
+  const rx = async (o: { lines?: number; branch?: string } = {}) => {
+    const branch = o.branch ?? A.main;
+    rxSeq += 1;
+    const name = `Rx Patient ${stamp}${rxSeq}`;
+    const patient = await owner.patient.create({
+      data: {
+        tenantId: A.tenant,
+        uhid: `UH${stamp}${rxSeq}`,
+        registeredBranchId: branch,
+        name,
+        phone: `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`,
+        createdBy: adminUser.id,
+      },
+    });
+    const visit = await owner.opdVisit.create({
+      data: {
+        tenantId: A.tenant,
+        branchId: branch,
+        patientId: patient.id,
+        doctorProfileId: doctor.id,
+        visitType: 'NEW',
+        visitDate: new Date('2026-12-05T00:00:00.000Z'),
+        createdBy: adminUser.id,
+      },
+    });
+    feeId ??= (
+      await owner.doctorFee.create({
+        data: {
+          tenantId: A.tenant,
+          doctorProfileId: doctor.id,
+          visitType: 'NEW',
+          amountPaise: 500,
+          effectiveFrom: new Date('2020-01-01T00:00:00.000Z'),
+          createdBy: adminUser.id,
+        },
+      })
+    ).id;
+    const fee = { id: feeId };
+    await owner.$transaction(async (tx) => {
+      const bill = await tx.bill.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: branch,
+          visitId: visit.id,
+          billType: 'CONSULTATION',
+          billNumber: `BILL${stamp}${rxSeq}`,
+          subtotalPaise: 500,
+          totalPaise: 500,
+          idempotencyKey: `billkey${stamp}${rxSeq}`,
+          createdBy: adminUser.id,
+        },
+      });
+      await tx.billLine.create({
+        data: {
+          tenantId: A.tenant,
+          billId: bill.id,
+          lineNo: 1,
+          kind: 'CONSULTATION',
+          doctorFeeId: fee.id,
+          codeSnapshot: 'CONS',
+          descriptionSnapshot: 'Consultation',
+          unitPricePaise: 500,
+          lineTotalPaise: 500,
+        },
+      });
+      const receipt = await tx.receipt.create({
+        data: {
+          tenantId: A.tenant,
+          billId: bill.id,
+          branchId: branch,
+          receiptNumber: `RCPT${stamp}${rxSeq}`,
+          totalPaise: 500,
+          issuedBy: adminUser.id,
+          idempotencyKey: `rcptkey${stamp}${rxSeq}`,
+        },
+      });
+      await tx.payment.create({
+        data: {
+          tenantId: A.tenant,
+          billId: bill.id,
+          branchId: branch,
+          receiptId: receipt.id,
+          paymentModeId: cash.id,
+          amountPaise: 500,
+          receivedBy: adminUser.id,
+          idempotencyKey: `paykey${stamp}${rxSeq}`,
+        },
+      });
+    });
+    await owner.opdVisit.update({
+      where: { id: visit.id },
+      data: {
+        status: 'WAITING',
+        tokenDate: new Date('2026-12-05T00:00:00.000Z'),
+        tokenNo: (tokenNo += 1),
+        queuedAt: new Date(),
+      },
+    });
+    await owner.opdVisit.update({
+      where: { id: visit.id },
+      data: { status: 'IN_CONSULTATION', consultationStartedAt: new Date() },
+    });
+    const note = await owner.consultation.create({
+      data: { tenantId: A.tenant, branchId: branch, visitId: visit.id, doctorProfileId: doctor.id },
+    });
+    const itemIds: string[] = [];
+    for (let i = 1; i <= (o.lines ?? 2); i += 1) {
+      const item = await owner.prescriptionItem.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: branch,
+          visitId: visit.id,
+          consultationId: note.id,
+          lineNo: i,
+          medicineName: `Medicine ${i}`,
+          isUnlisted: true,
+          dose: '1 tablet',
+          frequency: '3 times a day',
+          duration: '5 days',
+        },
+      });
+      itemIds.push(item.id);
+    }
+    await owner.consultation.update({
+      where: { id: note.id },
+      data: {
+        status: 'COMPLETED',
+        complaints: 'Fever',
+        diagnosis: 'Viral fever',
+        completedAt: new Date('2026-12-05T06:30:00Z'),
+      },
+    });
+    await owner.opdVisit.update({
+      where: { id: visit.id },
+      data: { status: 'COMPLETED', completedAt: new Date('2026-12-05T06:30:00Z') },
+    });
+    return { consultationId: note.id, patientId: patient.id, itemIds, name };
+  };
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
   let seq = 0;
@@ -76,6 +243,20 @@ export async function bootBillingKit(prefix: string) {
     as,
     tag,
     stamp,
+    modes,
+    rx,
+    /** a person who may sell but holds no price-change, credit, discount or department right */
+    async limitedSeller() {
+      const person = await kit.person(
+        A,
+        `ls${tag()}`,
+        [A.main],
+        role(['pharmacy.sales.write', 'pharmacy.dispense.write', 'pharmacy.stock.read']),
+      );
+      return person.token(A.main);
+    },
+    /** a staff member (a user of hospital A) to link a STAFF customer to */
+    staffUserId: receptionist.id,
     close: async () => {
       await app.close();
       await owner.$disconnect();
