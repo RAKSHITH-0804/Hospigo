@@ -85,9 +85,10 @@ describe('pharmacy sale tables (hospigo_test)', () => {
 
   it('the app role never deletes, never updates a bill line, a payment or the ledger, and cannot write the ledger at all', async () => {
     for (const table of ALL) {
+      // the targets of an offer are replaced while it has no use; nothing else is ever deleted
       expect({ table, del: await priv('hospigo_app', table, 'DELETE') }).toEqual({
         table,
-        del: false,
+        del: table === 'pharmacy_offer_targets',
       });
       for (const role of ['hospigo_hq', 'hospigo_patient', 'hospigo_security']) {
         for (const kind of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
