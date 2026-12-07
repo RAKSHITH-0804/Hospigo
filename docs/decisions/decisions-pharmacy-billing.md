@@ -2,6 +2,18 @@
 
 Plan: `docs/plans/pharmacy-billing-plan.md` (approved 8 Dec 2026 with Rakshith's changes in its section 8). Branches, stacked from `develop` at `ca94463`, committed locally, **not pushed**: `feature/pharmacy-p8-business-profile` then `feature/pharmacy-p9-medicine-settings` then `feature/pharmacy-p10-counter-sale` then `feature/pharmacy-p11-bill-print` then `feature/pharmacy-p12-credit-dues` then `feature/pharmacy-p13-discounts-offers` then `feature/pharmacy-p14-returns` then `feature/pharmacy-p15-cash-closing` then `feature/pharmacy-p16-department-supply` then `feature/pharmacy-p17-old-data-import` then `feature/pharmacy-p18-reports-home` then `feature/pharmacy-p19-hardening`. PR texts: `docs/plans/pr-pharmacy-p8.md` to `pr-pharmacy-p19.md`.
 
+## Tests at the end of the run (tip `feature/pharmacy-p19-hardening`)
+
+- API: 1895 tests in 146 suites; 1894 pass. The one that can fail is `pharmacy-prescriptions.endpoints.spec.ts` "open prescriptions beyond the first 1000 ... " **only when the whole suite runs at once** (it seeds 1000 rows and runs about 26 seconds; alone it passes 28 of 28). It failed the same way before most of this work and is not caused by it.
+- Web: 2286 tests in 211 suites, all pass. Lint, format check (only the untracked `.overnight-state.md` is unformatted, not ours), `tsc` and the API build are clean.
+- Browser (isolated stack): `e2e/pharmacy-smoke.spec.ts` 14 tests (every tab at phone, tablet and wide) plus `pharmacy-landing.spec.ts` 3, all pass (the first landing test failed once on a cold stack and passed on the rerun).
+- Postman against the isolated stack: 48 requests, 77 checks, 0 failed.
+- Manual checklist: `docs/guides/manual-test-pharmacy-billing.md`.
+
+## History note
+
+The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside the production build) found three problems after the parts were built. They were fixed **inside the commits of the parts they belong to** (the chain was replayed once with the fixes), so every branch carries its own fix and each PR is green on its own. The branch names and order did not change.
+
 ## Rakshith's decisions (8 Dec 2026)
 
 1. Price change at the counter: the Pharmacist may do it, only a reason is recorded, no approval (`pharmacy.sales.pricechange` in the Pharmacist set).
