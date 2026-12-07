@@ -6,7 +6,7 @@ Plan: `docs/plans/pharmacy-billing-plan.md` (approved 8 Dec 2026 with Rakshith's
 
 - API: 1895 tests in 146 suites; 1894 pass. The one that can fail is `pharmacy-prescriptions.endpoints.spec.ts` "open prescriptions beyond the first 1000 ... " **only when the whole suite runs at once** (it seeds 1000 rows and runs about 26 seconds; alone it passes 28 of 28). It failed the same way before most of this work and is not caused by it.
 - Web: 2286 tests in 211 suites, all pass. Lint, format check (only the untracked `.overnight-state.md` is unformatted, not ours), `tsc` and the API build are clean.
-- Browser (isolated stack): `e2e/pharmacy-smoke.spec.ts` 14 tests (every tab at phone, tablet and wide) plus `pharmacy-landing.spec.ts` 3, all pass (the first landing test failed once on a cold stack and passed on the rerun).
+- Browser (isolated stack): `e2e/pharmacy-tabs-smoke.spec.ts` 14 tests (every tab at phone, tablet and wide) plus `pharmacy-landing.spec.ts` 3, all pass (the first landing test failed once on a cold stack and passed on the rerun).
 - Postman against the isolated stack: 48 requests, 77 checks, 0 failed.
 - Manual checklist: `docs/guides/manual-test-pharmacy-billing.md`.
 

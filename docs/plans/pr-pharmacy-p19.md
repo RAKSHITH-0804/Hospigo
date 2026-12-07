@@ -7,7 +7,7 @@ A clear 429 for every Pharmacy action (body carries a code and the seconds to wa
 ## What changes
 
 - Web: one helper `rateLimitMessage` used by every Pharmacy error mapper.
-- Playwright `e2e/pharmacy-smoke.spec.ts`; Postman `hospigo-pharmacy-billing.postman_collection.json`.
+- Playwright `e2e/pharmacy-tabs-smoke.spec.ts`; Postman `hospigo-pharmacy-billing.postman_collection.json`.
 - Not built: a per-hospital override of the rate limits (they stay environment settings).
 
 ## Who may do it
