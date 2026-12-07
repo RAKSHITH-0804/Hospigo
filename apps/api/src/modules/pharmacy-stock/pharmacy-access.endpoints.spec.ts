@@ -193,7 +193,7 @@ describe('Pharmacy access rules (HTTP, hospigo_test)', () => {
         .filter((c) => c.startsWith(PHARMACY_PERMISSION_PREFIX))
         .sort();
 
-    it('a new hospital gets all 17 on both system roles', async () => {
+    it('a new hospital gets all 30 on both system roles', async () => {
       const catalog = (
         await owner.permission.findMany({
           where: { code: { startsWith: PHARMACY_PERMISSION_PREFIX }, isActive: true },
@@ -201,7 +201,7 @@ describe('Pharmacy access rules (HTTP, hospigo_test)', () => {
       )
         .map((p) => p.code)
         .sort();
-      expect(catalog).toHaveLength(17);
+      expect(catalog).toHaveLength(30);
       expect(await activeCodes(A.superAdminRoleId)).toEqual(catalog);
       expect(await activeCodes(A.branchAdminRoleId)).toEqual(catalog);
     });

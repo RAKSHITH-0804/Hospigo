@@ -1031,6 +1031,37 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Pharmacy P8: a business profile with a licence and a number counter.
+    const profileB = await prisma.pharmacyBusinessProfile.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        legalName: 'Iso pharmacy',
+        addressLine1: 'Iso road',
+      },
+    });
+    sampleB.pharmacy_business_profiles = profileB.id;
+    sampleB.pharmacy_drug_licences = (
+      await prisma.pharmacyDrugLicence.create({
+        data: {
+          tenantId: tenantB,
+          profileId: profileB.id,
+          label: 'Retail',
+          number: `ISO-${stamp}`,
+        },
+      })
+    ).id;
+    sampleB.pharmacy_number_counters = (
+      await prisma.pharmacyNumberCounter.create({
+        data: {
+          tenantId: tenantB,
+          profileId: profileB.id,
+          kind: 'BILL',
+          financialYear: 2026,
+          lastNumber: 1,
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {
