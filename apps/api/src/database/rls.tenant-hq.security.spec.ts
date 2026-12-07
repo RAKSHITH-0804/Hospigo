@@ -1193,6 +1193,60 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Pharmacy Part 14: a return of that sale with its line and its refund.
+    await prisma.$transaction(async (tx) => {
+      const ret = await tx.pharmacyReturn.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          saleId: sampleB.pharmacy_sales!,
+          profileId: profileB.id,
+          creditNoteNumber: `ISO-CN-${stamp}`,
+          financialYear: 2026,
+          reason: 'Iso return',
+          totalPaise: 100,
+          taxablePaise: 90,
+          gstPaise: 10,
+          refundPaise: 100,
+          dueReductionPaise: 0,
+          createdBy: sampleB.users!,
+          idempotencyKey: `iso-ret-${stamp}-key`,
+          requestHash: 'h',
+        },
+      });
+      sampleB.pharmacy_returns = ret.id;
+      sampleB.pharmacy_return_lines = (
+        await tx.pharmacyReturnLine.create({
+          data: {
+            tenantId: tenantB,
+            returnId: ret.id,
+            lineNo: 1,
+            saleLineId: sampleB.pharmacy_sale_lines!,
+            batchId: sourceBatch.id,
+            unitLevel: 'LOOSE',
+            quantityEntered: 1,
+            quantityUnits: 1,
+            amountPaise: 100,
+            taxablePaise: 90,
+            gstPaise: 10,
+            disposition: 'RESTOCK',
+          },
+        })
+      ).id;
+      sampleB.pharmacy_return_refunds = (
+        await tx.pharmacyReturnRefund.create({
+          data: {
+            tenantId: tenantB,
+            returnId: ret.id,
+            saleId: sampleB.pharmacy_sales!,
+            branchId: branchB,
+            paymentModeId: sampleB.payment_modes!,
+            amountPaise: 100,
+            paidBy: sampleB.users!,
+          },
+        })
+      ).id;
+    });
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

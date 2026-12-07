@@ -915,6 +915,11 @@ export class PharmacySalesService {
       where: { tenantId, saleId: id },
       orderBy: { paidAt: 'asc' },
     });
+    const returned = await tx.pharmacyReturnLine.groupBy({
+      by: ['saleLineId'],
+      where: { tenantId, saleLineId: { in: lines.map((l) => l.id) } },
+      _sum: { quantityUnits: true },
+    });
     const modes = await tx.paymentMode.findMany({
       where: { tenantId, id: { in: payments.map((p) => p.paymentModeId) } },
       select: { id: true, code: true, name: true },
@@ -963,6 +968,7 @@ export class PharmacySalesService {
         unit: l.unitLevel,
         quantity: l.quantityEntered,
         quantityUnits: l.quantityUnits,
+        returnedUnits: returned.find((r) => r.saleLineId === l.id)?._sum.quantityUnits ?? 0,
         priceChanged: l.priceChanged,
         originalUnitPricePaise: l.originalUnitPricePaise,
         enteredUnitPricePaise: l.enteredUnitPricePaise,

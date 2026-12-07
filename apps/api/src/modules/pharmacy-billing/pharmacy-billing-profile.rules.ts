@@ -155,6 +155,8 @@ export type BillingSettingsPatch = {
   defaultExpiryStopMonths?: number;
   creditLimitDefaultPaise?: number | null;
   allowOfferStacking?: boolean;
+  returnMaxDays?: number | null;
+  returnNeedsApproval?: boolean;
 };
 
 export function parseBillingSettings(body: unknown): BillingSettingsPatch {
@@ -166,6 +168,8 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
     'defaultExpiryStopMonths',
     'creditLimitDefaultPaise',
     'allowOfferStacking',
+    'returnMaxDays',
+    'returnNeedsApproval',
   ]);
   const out: BillingSettingsPatch = {};
   if ('roundingMode' in r) {
@@ -199,6 +203,19 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
       throw new BillingRuleError('defaultExpiryStopMonths', 'MONTHS_INVALID');
     }
     out.defaultExpiryStopMonths = n;
+  }
+  if ('returnNeedsApproval' in r) {
+    if (typeof r.returnNeedsApproval !== 'boolean') {
+      throw new BillingRuleError('returnNeedsApproval', 'BOOLEAN_INVALID');
+    }
+    out.returnNeedsApproval = r.returnNeedsApproval;
+  }
+  if ('returnMaxDays' in r) {
+    const n = r.returnMaxDays;
+    if (n !== null && (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 3650)) {
+      throw new BillingRuleError('returnMaxDays', 'DAYS_INVALID');
+    }
+    out.returnMaxDays = n;
   }
   if ('allowOfferStacking' in r) {
     if (typeof r.allowOfferStacking !== 'boolean') {

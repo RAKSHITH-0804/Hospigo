@@ -340,6 +340,9 @@ model Hospital {
   pharmacyCustomers           PharmacyCustomer[]
   pharmacyDueReceipts         PharmacyDueReceipt[]
   pharmacyOffers              PharmacyOffer[]
+  pharmacyReturns             PharmacyReturn[]
+  pharmacyReturnLines         PharmacyReturnLine[]
+  pharmacyReturnRefunds       PharmacyReturnRefund[]
   pharmacyOfferTargets        PharmacyOfferTarget[]
   pharmacyOfferRedemptions    PharmacyOfferRedemption[]
   pharmacySales               PharmacySale[]
@@ -2453,6 +2456,9 @@ model PharmacySettings {
   creditLimitDefaultPaise Int?     @map("credit_limit_default_paise")
   /// Part 13: may an ad-hoc discount be given on a line that already has an offer.
   allowOfferStacking      Boolean  @default(false) @map("allow_offer_stacking")
+  /// Part 14: days after the sale a return is still taken (null = no limit), and whether a return needs an approver.
+  returnMaxDays           Int?     @map("return_max_days")
+  returnNeedsApproval     Boolean  @default(false) @map("return_needs_approval")
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -3097,4 +3103,75 @@ model PharmacyOfferRedemption {
   @@unique([tenantId, id])
   @@unique([tenantId, saleId], map: "pharmacy_offer_redemptions_sale_key")
   @@map("pharmacy_offer_redemptions")
+}
+
+/// Pharmacy Part 14: a customer return against one bill, with a credit note number. Append-only.
+model PharmacyReturn {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  branchId          String   @map("branch_id")
+  saleId            String   @map("sale_id")
+  profileId         String   @map("profile_id")
+  creditNoteNumber  String   @map("credit_note_number")
+  financialYear     Int      @map("financial_year")
+  reason            String
+  totalPaise        Int      @map("total_paise")
+  taxablePaise      Int      @map("taxable_paise")
+  gstPaise          Int      @map("gst_paise")
+  refundPaise       Int      @default(0) @map("refund_paise")
+  dueReductionPaise Int      @default(0) @map("due_reduction_paise")
+  createdBy         String   @map("created_by")
+  approvedBy        String?  @map("approved_by")
+  idempotencyKey    String   @map("idempotency_key")
+  requestHash       String   @map("request_hash")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, profileId, creditNoteNumber], map: "pharmacy_returns_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_returns_idempotency_key")
+  @@map("pharmacy_returns")
+}
+
+/// Pharmacy Part 14: one returned line (where the stock went: RESTOCK, DAMAGED or EXPIRED). Append-only.
+model PharmacyReturnLine {
+  id              String @id @default(cuid())
+  tenantId        String @map("tenant_id")
+  returnId        String @map("return_id")
+  lineNo          Int    @map("line_no")
+  saleLineId      String @map("sale_line_id")
+  batchId         String @map("batch_id")
+  unitLevel       String @map("unit_level")
+  quantityEntered Int    @map("quantity_entered")
+  quantityUnits   Int    @map("quantity_units")
+  amountPaise     Int    @map("amount_paise")
+  taxablePaise    Int    @map("taxable_paise")
+  gstPaise        Int    @map("gst_paise")
+  disposition     String
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, returnId, lineNo], map: "pharmacy_return_lines_line_key")
+  @@map("pharmacy_return_lines")
+}
+
+/// Pharmacy Part 14: money paid back for a return, per payment mode. Append-only.
+model PharmacyReturnRefund {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  returnId      String   @map("return_id")
+  saleId        String   @map("sale_id")
+  branchId      String   @map("branch_id")
+  paymentModeId String   @map("payment_mode_id")
+  amountPaise   Int      @map("amount_paise")
+  referenceNo   String?  @map("reference_no")
+  paidBy        String   @map("paid_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_return_refunds")
 }
