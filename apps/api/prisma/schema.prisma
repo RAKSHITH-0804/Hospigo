@@ -334,6 +334,9 @@ model Hospital {
   pharmacyPurchaseOrderLines  PharmacyPurchaseOrderLine[]
   pharmacyPoReceiptLines      PharmacyPoReceiptLine[]
   pharmacyPoCounters          PharmacyPoCounter[]
+  pharmacyBusinessProfiles    PharmacyBusinessProfile[]
+  pharmacyDrugLicences        PharmacyDrugLicence[]
+  pharmacyNumberCounters      PharmacyNumberCounter[]
   pharmacySupplierReturns     PharmacySupplierReturn[]
   pharmacySupplierReturnLines PharmacySupplierReturnLine[]
   pharmacyStockAudits         PharmacyStockAudit[]
@@ -2422,6 +2425,14 @@ model PharmacySettings {
   poRequiresApproval    Boolean  @default(false) @map("po_requires_approval")
   /// The order number format; {FY} is the financial year, {SEQ} or {SEQ:n} the running number.
   poNumberFormat        String   @default("PO/{FY}/{SEQ}") @map("po_number_format")
+  /// Billing (Part 8). How the bill total is rounded: NONE, NEAREST (rupee) or DOWN (rupee).
+  roundingMode          String   @default("NONE") @map("rounding_mode")
+  /// Is GST worked out on the price after a discount (true) or on the price before it?
+  gstOnDiscountedPrice  Boolean  @default(true) @map("gst_on_discounted_price")
+  /// Paper of a new bill print: A4, A5 or TEXT (plain text for continuous paper).
+  printPaperDefault     String   @default("A5") @map("print_paper_default")
+  /// Characters per line of the plain text bill (continuous paper).
+  textCharsPerLine      Int      @default(80) @map("text_chars_per_line")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2753,4 +2764,66 @@ model PharmacyStockAuditLine {
   @@unique([tenantId, id])
   @@unique([tenantId, auditId, lineNo], map: "pharmacy_stock_audit_lines_line_key")
   @@map("pharmacy_stock_audit_lines")
+}
+
+/// Pharmacy P8: the legal identity printed on pharmacy bills. One per branch; a row without a branch is the hospital default.
+model PharmacyBusinessProfile {
+  id                     String   @id @default(cuid())
+  tenantId               String   @map("tenant_id")
+  branchId               String?  @map("branch_id")
+  legalName              String   @map("legal_name")
+  addressLine1           String   @map("address_line1")
+  addressLine2           String?  @map("address_line2")
+  city                   String?
+  state                  String?
+  pincode                String?
+  phone                  String?
+  email                  String?
+  gstin                  String?
+  billNumberFormat       String   @default("PB/{FY}/{SEQ}") @map("bill_number_format")
+  creditNoteNumberFormat String   @default("CN/{FY}/{SEQ}") @map("credit_note_number_format")
+  receiptNumberFormat    String   @default("PR/{FY}/{SEQ}") @map("receipt_number_format")
+  footerText             String?  @map("footer_text")
+  active                 Boolean  @default(true)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_business_profiles")
+}
+
+/// Pharmacy P8: a drug licence of a business profile (one or more). Switched off, never deleted.
+model PharmacyDrugLicence {
+  id        String    @id @default(cuid())
+  tenantId  String    @map("tenant_id")
+  profileId String    @map("profile_id")
+  label     String
+  number    String
+  validFrom DateTime? @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_drug_licences")
+}
+
+/// Pharmacy P8: the last number used per business profile, kind (BILL, CREDIT_NOTE, RECEIPT) and financial year.
+model PharmacyNumberCounter {
+  id            String @id @default(cuid())
+  tenantId      String @map("tenant_id")
+  profileId     String @map("profile_id")
+  kind          String
+  financialYear Int    @map("financial_year")
+  lastNumber    Int    @map("last_number")
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, profileId, kind, financialYear], map: "pharmacy_number_counters_key")
+  @@map("pharmacy_number_counters")
 }

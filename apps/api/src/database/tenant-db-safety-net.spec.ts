@@ -10,6 +10,10 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/pharmacy-billing/pharmacy-numbering.ts',
+    'Pharmacy numbers: one INSERT ... ON CONFLICT upsert of the per-profile counter on the caller TenantDb tx, values as parameters',
+  ],
+  [
     'modules/indigo/hq-print.service.ts',
     'HQ reads the Super Admin list through the fixed SECURITY DEFINER function hq_list_superadmins (to find the technical owner for the tenant door), values bound as parameters',
   ],

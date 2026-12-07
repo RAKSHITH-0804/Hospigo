@@ -14,6 +14,13 @@ export const PHARMACIST_PERMISSIONS: readonly string[] = [
   PHARMACY_PERMISSION.stockRead,
   PHARMACY_PERMISSION.stockAdjust,
   PHARMACY_PERMISSION.mastersRead,
+  // billing (Parts 8 to 19): the counter needs these; discounts and customers stay with the admin
+  PHARMACY_PERMISSION.salesPriceChange,
+  PHARMACY_PERMISSION.offersApply,
+  PHARMACY_PERMISSION.creditSell,
+  PHARMACY_PERMISSION.creditSettle,
+  PHARMACY_PERMISSION.returnsCreate,
+  PHARMACY_PERMISSION.shiftUse,
 ];
 
 export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
@@ -27,6 +34,13 @@ export const PHARMACY_ADMIN_PERMISSIONS: readonly string[] = [
   PHARMACY_PERMISSION.returnsApprove,
   PHARMACY_PERMISSION.reportsRead,
   PHARMACY_PERMISSION.settingsWrite,
+  PHARMACY_PERMISSION.salesRead,
+  PHARMACY_PERMISSION.salesDiscount,
+  PHARMACY_PERMISSION.offersManage,
+  PHARMACY_PERMISSION.customersWrite,
+  PHARMACY_PERMISSION.shiftReview,
+  PHARMACY_PERMISSION.registerRead,
+  PHARMACY_PERMISSION.departmentSupply,
 ];
 
 export const PHARMACY_ROLE_TEMPLATES: ReadonlyArray<{
