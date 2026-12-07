@@ -22,6 +22,7 @@ import {
 import { PHARMACY_BILLING_CONFIG as C } from './pharmacy-billing.config';
 import { isSellableBatch, minSellableExpiry } from './pharmacy-expiry-window';
 import { PharmacyNumbering } from './pharmacy-numbering';
+import { shiftForMoney } from './pharmacy-shift-scope';
 import {
   listAmount,
   listUnitPrice,
@@ -503,6 +504,7 @@ export class PharmacySalesService {
       today,
     };
     const profile = await this.numbering.requireProfile(tx, actor.tenantId, actor.branchId);
+    const shiftId = await shiftForMoney(tx, actor);
 
     // prescription: the patient, the doctor and the date come from it
     let patientId: string | null = null;
@@ -606,6 +608,7 @@ export class PharmacySalesService {
         roundOffPaise: t.roundOffPaise,
         totalPaise: t.totalPaise,
         billedBy: actor.userId,
+        shiftId,
         idempotencyKey: key,
         requestHash: hash,
       },
@@ -704,6 +707,7 @@ export class PharmacySalesService {
           amountPaise: p.amountPaise,
           referenceNo: p.referenceNo,
           receivedBy: actor.userId,
+          shiftId,
         },
       });
     }

@@ -258,6 +258,7 @@ export class PharmacyBillingProfileService {
         allowOfferStacking: true,
         returnMaxDays: true,
         returnNeedsApproval: true,
+        requireOpenShift: true,
       },
     });
     return {
@@ -270,6 +271,7 @@ export class PharmacyBillingProfileService {
       allowOfferStacking: row?.allowOfferStacking ?? false,
       returnMaxDays: row?.returnMaxDays ?? null,
       returnNeedsApproval: row?.returnNeedsApproval ?? false,
+      requireOpenShift: row?.requireOpenShift ?? false,
     };
   }
 

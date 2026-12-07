@@ -152,6 +152,7 @@ describe('Pharmacy business profile (HTTP, hospigo_test)', () => {
       allowOfferStacking: false,
       returnMaxDays: null,
       returnNeedsApproval: false,
+      requireOpenShift: false,
     });
     const put = (body: Record<string, unknown>) =>
       k.http().put('/pharmacy/billing-settings').set(k.as(k.t.admin)).send(body);

@@ -1247,6 +1247,32 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         })
       ).id;
     });
+    // Pharmacy Part 15: a counter, a closed shift and its count.
+    const counterB = await prisma.pharmacyCounter.create({
+      data: { tenantId: tenantB, branchId: branchB, name: `Iso counter ${stamp}` },
+    });
+    sampleB.pharmacy_counters = counterB.id;
+    const shiftB = await prisma.pharmacyShift.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        counterId: counterB.id,
+        userId: sampleB.users!,
+      },
+    });
+    sampleB.pharmacy_shifts = shiftB.id;
+    sampleB.pharmacy_shift_counts = (
+      await prisma.pharmacyShiftCount.create({
+        data: {
+          tenantId: tenantB,
+          shiftId: shiftB.id,
+          paymentModeId: sampleB.payment_modes!,
+          expectedPaise: 0,
+          countedPaise: 0,
+          differencePaise: 0,
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

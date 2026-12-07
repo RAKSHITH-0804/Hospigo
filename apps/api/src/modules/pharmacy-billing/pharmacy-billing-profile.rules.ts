@@ -157,6 +157,7 @@ export type BillingSettingsPatch = {
   allowOfferStacking?: boolean;
   returnMaxDays?: number | null;
   returnNeedsApproval?: boolean;
+  requireOpenShift?: boolean;
 };
 
 export function parseBillingSettings(body: unknown): BillingSettingsPatch {
@@ -170,6 +171,7 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
     'allowOfferStacking',
     'returnMaxDays',
     'returnNeedsApproval',
+    'requireOpenShift',
   ]);
   const out: BillingSettingsPatch = {};
   if ('roundingMode' in r) {
@@ -203,6 +205,12 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
       throw new BillingRuleError('defaultExpiryStopMonths', 'MONTHS_INVALID');
     }
     out.defaultExpiryStopMonths = n;
+  }
+  if ('requireOpenShift' in r) {
+    if (typeof r.requireOpenShift !== 'boolean') {
+      throw new BillingRuleError('requireOpenShift', 'BOOLEAN_INVALID');
+    }
+    out.requireOpenShift = r.requireOpenShift;
   }
   if ('returnNeedsApproval' in r) {
     if (typeof r.returnNeedsApproval !== 'boolean') {

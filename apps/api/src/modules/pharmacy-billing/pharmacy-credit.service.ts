@@ -16,6 +16,7 @@ import {
 import type { PharmacyActor } from '../pharmacy-stock/pharmacy-medicines.service';
 import { PHARMACY_BILLING_CONFIG as C } from './pharmacy-billing.config';
 import { PharmacyNumbering } from './pharmacy-numbering';
+import { shiftForMoney } from './pharmacy-shift-scope';
 import {
   parseCustomerCreate,
   parseCustomerPatch,
@@ -378,6 +379,7 @@ export class PharmacyCreditService {
         return conflict('IDEMPOTENCY_KEY_REUSED');
       return { ...(await this.receiptView(tx, actor.tenantId, existing.id)), replay: true };
     }
+    const shiftId = await shiftForMoney(tx, actor);
     const customer = await tx.pharmacyCustomer.findFirst({
       where: { tenantId: actor.tenantId, id: input.customerId },
       select: { id: true },
@@ -441,6 +443,7 @@ export class PharmacyCreditService {
             amountPaise: take,
             referenceNo: front.referenceNo,
             receivedBy: actor.userId,
+            shiftId,
             dueReceiptId: receipt.id,
           },
         });

@@ -21,6 +21,7 @@ import {
 } from '../pharmacy-stock/pharmacy-stock.config';
 import { PHARMACY_BILLING_CONFIG as C } from './pharmacy-billing.config';
 import { PharmacyNumbering } from './pharmacy-numbering';
+import { shiftForMoney } from './pharmacy-shift-scope';
 import { divRound, unitsOfLevel } from './pharmacy-sale-pricing';
 import { parseReturn, type ReturnInput } from './pharmacy-returns.rules';
 
@@ -209,6 +210,7 @@ export class PharmacyReturnsService {
     const profile = await tx.pharmacyBusinessProfile.findFirstOrThrow({
       where: { tenantId: actor.tenantId, id: sale.profileId },
     });
+    const shiftId = await shiftForMoney(tx, actor);
     const fy = financialYearOf(today);
     const ret = await tx.pharmacyReturn.create({
       data: {
@@ -259,6 +261,7 @@ export class PharmacyReturnsService {
           amountPaise: r.amountPaise,
           referenceNo: r.referenceNo,
           paidBy: actor.userId,
+          shiftId,
         },
       });
     }
