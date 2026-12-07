@@ -339,6 +339,9 @@ model Hospital {
   pharmacyNumberCounters      PharmacyNumberCounter[]
   pharmacyCustomers           PharmacyCustomer[]
   pharmacyDueReceipts         PharmacyDueReceipt[]
+  pharmacyOffers              PharmacyOffer[]
+  pharmacyOfferTargets        PharmacyOfferTarget[]
+  pharmacyOfferRedemptions    PharmacyOfferRedemption[]
   pharmacySales               PharmacySale[]
   pharmacySaleLines           PharmacySaleLine[]
   pharmacySalePayments        PharmacySalePayment[]
@@ -2448,6 +2451,8 @@ model PharmacySettings {
   defaultExpiryStopMonths Int      @default(3) @map("default_expiry_stop_months")
   /// Part 12: the credit limit of a customer who has none of their own (null = no limit).
   creditLimitDefaultPaise Int?     @map("credit_limit_default_paise")
+  /// Part 13: may an ad-hoc discount be given on a line that already has an offer.
+  allowOfferStacking      Boolean  @default(false) @map("allow_offer_stacking")
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -3036,4 +3041,60 @@ model PharmacyDueReceipt {
   @@unique([tenantId, profileId, receiptNumber], map: "pharmacy_due_receipts_number_key")
   @@unique([tenantId, idempotencyKey], map: "pharmacy_due_receipts_idempotency_key")
   @@map("pharmacy_due_receipts")
+}
+
+/// Pharmacy Part 13: an offer on pharmacy bills (percent or amount, dated, automatic or coupon). Never deleted.
+model PharmacyOffer {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  name           String
+  kind           String
+  value          Int
+  validFrom      DateTime @map("valid_from") @db.Timestamptz(3)
+  validTo        DateTime @map("valid_to") @db.Timestamptz(3)
+  appliesTo      String   @default("ALL") @map("applies_to")
+  mode           String   @default("AUTO")
+  couponCode     String?  @map("coupon_code")
+  maxUses        Int?     @map("max_uses")
+  maxPerCustomer Int?     @map("max_per_customer")
+  minBillPaise   Int?     @map("min_bill_paise")
+  active         Boolean  @default(true)
+  createdBy      String   @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_offers")
+}
+
+/// Pharmacy Part 13: the medicines or forms an offer is limited to.
+model PharmacyOfferTarget {
+  id         String  @id @default(cuid())
+  tenantId   String  @map("tenant_id")
+  offerId    String  @map("offer_id")
+  medicineId String? @map("medicine_id")
+  category   String?
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_offer_targets")
+}
+
+/// Pharmacy Part 13: one use of an offer on one bill. Append-only; the limits count these.
+model PharmacyOfferRedemption {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  offerId       String   @map("offer_id")
+  saleId        String   @map("sale_id")
+  customerId    String?  @map("customer_id")
+  discountPaise Int      @map("discount_paise")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, saleId], map: "pharmacy_offer_redemptions_sale_key")
+  @@map("pharmacy_offer_redemptions")
 }

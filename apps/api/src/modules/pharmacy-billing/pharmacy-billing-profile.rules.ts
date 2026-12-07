@@ -154,6 +154,7 @@ export type BillingSettingsPatch = {
   textCharsPerLine?: number;
   defaultExpiryStopMonths?: number;
   creditLimitDefaultPaise?: number | null;
+  allowOfferStacking?: boolean;
 };
 
 export function parseBillingSettings(body: unknown): BillingSettingsPatch {
@@ -164,6 +165,7 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
     'textCharsPerLine',
     'defaultExpiryStopMonths',
     'creditLimitDefaultPaise',
+    'allowOfferStacking',
   ]);
   const out: BillingSettingsPatch = {};
   if ('roundingMode' in r) {
@@ -197,6 +199,12 @@ export function parseBillingSettings(body: unknown): BillingSettingsPatch {
       throw new BillingRuleError('defaultExpiryStopMonths', 'MONTHS_INVALID');
     }
     out.defaultExpiryStopMonths = n;
+  }
+  if ('allowOfferStacking' in r) {
+    if (typeof r.allowOfferStacking !== 'boolean') {
+      throw new BillingRuleError('allowOfferStacking', 'BOOLEAN_INVALID');
+    }
+    out.allowOfferStacking = r.allowOfferStacking;
   }
   if ('creditLimitDefaultPaise' in r) {
     const n = r.creditLimitDefaultPaise;

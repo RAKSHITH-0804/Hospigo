@@ -1165,6 +1165,34 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Pharmacy Part 13: an offer with a target and one use.
+    const offerB = await prisma.pharmacyOffer.create({
+      data: {
+        tenantId: tenantB,
+        name: 'Iso offer',
+        kind: 'PERCENT',
+        value: 500,
+        validFrom: new Date('2026-01-01T00:00:00Z'),
+        validTo: new Date('2027-01-01T00:00:00Z'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.pharmacy_offers = offerB.id;
+    sampleB.pharmacy_offer_targets = (
+      await prisma.pharmacyOfferTarget.create({
+        data: { tenantId: tenantB, offerId: offerB.id, category: 'Tablet' },
+      })
+    ).id;
+    sampleB.pharmacy_offer_redemptions = (
+      await prisma.pharmacyOfferRedemption.create({
+        data: {
+          tenantId: tenantB,
+          offerId: offerB.id,
+          saleId: sampleB.pharmacy_sales!,
+          discountPaise: 5,
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

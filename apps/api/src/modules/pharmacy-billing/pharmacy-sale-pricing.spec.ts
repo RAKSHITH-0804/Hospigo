@@ -4,6 +4,7 @@ import {
   listUnitPrice,
   roundBill,
   splitGst,
+  spreadAmount,
   unitsOfLevel,
 } from './pharmacy-sale-pricing';
 import { minSellableExpiry } from './pharmacy-expiry-window';
@@ -74,5 +75,20 @@ describe('pharmacy bill arithmetic (pure, integer paise)', () => {
   it('the first sellable expiry day follows the stop window', () => {
     expect(minSellableExpiry('2026-12-05', 3)).toBe('2027-03-06');
     expect(minSellableExpiry('2026-12-05', 0)).toBe('2026-12-05');
+  });
+
+  it('spreadAmount gives out every paisa, never more than a line can take, in proportion to the room', () => {
+    expect(spreadAmount(100, [300, 100])).toEqual([75, 25]);
+    expect(spreadAmount(8, [3, 3, 3]).reduce((n, x) => n + x, 0)).toBe(8);
+    expect(spreadAmount(8, [3, 3, 3]).every((x) => x <= 3)).toBe(true);
+    expect(spreadAmount(0, [5, 5])).toEqual([0, 0]);
+    expect(spreadAmount(10, [10, 0])).toEqual([10, 0]);
+    expect(() => spreadAmount(11, [5, 5])).toThrow();
+    for (let total = 0; total <= 29; total += 1) {
+      const caps = [7, 13, 9];
+      const out = spreadAmount(total, caps);
+      expect(out.reduce((n, x) => n + x, 0)).toBe(total);
+      out.forEach((x, i) => expect(x).toBeLessThanOrEqual(caps[i]!));
+    }
   });
 });

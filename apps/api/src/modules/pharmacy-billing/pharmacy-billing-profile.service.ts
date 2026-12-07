@@ -255,6 +255,7 @@ export class PharmacyBillingProfileService {
         textCharsPerLine: true,
         defaultExpiryStopMonths: true,
         creditLimitDefaultPaise: true,
+        allowOfferStacking: true,
       },
     });
     return {
@@ -264,6 +265,7 @@ export class PharmacyBillingProfileService {
       textCharsPerLine: row?.textCharsPerLine ?? 80,
       defaultExpiryStopMonths: row?.defaultExpiryStopMonths ?? 3,
       creditLimitDefaultPaise: row?.creditLimitDefaultPaise ?? null,
+      allowOfferStacking: row?.allowOfferStacking ?? false,
     };
   }
 

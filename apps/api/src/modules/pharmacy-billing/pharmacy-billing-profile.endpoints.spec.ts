@@ -149,6 +149,7 @@ describe('Pharmacy business profile (HTTP, hospigo_test)', () => {
       textCharsPerLine: 80,
       defaultExpiryStopMonths: 3,
       creditLimitDefaultPaise: null,
+      allowOfferStacking: false,
     });
     const put = (body: Record<string, unknown>) =>
       k.http().put('/pharmacy/billing-settings').set(k.as(k.t.admin)).send(body);
