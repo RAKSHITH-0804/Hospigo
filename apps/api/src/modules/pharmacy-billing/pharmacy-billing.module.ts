@@ -9,6 +9,7 @@ import { PharmacyMedicineBillingController } from './pharmacy-medicine-billing.c
 import { PharmacyMedicineBillingService } from './pharmacy-medicine-billing.service';
 import { PharmacySalesController } from './pharmacy-sales.controller';
 import { PharmacySalesService } from './pharmacy-sales.service';
+import { PharmacyBillPrintService } from './pharmacy-bill-print.service';
 import { PharmacyNumbering } from './pharmacy-numbering';
 
 /** Pharmacy billing (Parts 8 to 19). Part 8: the business profile, number series and billing settings. */
@@ -24,6 +25,7 @@ import { PharmacyNumbering } from './pharmacy-numbering';
     PharmacyBillingProfileService,
     PharmacyMedicineBillingService,
     PharmacySalesService,
+    PharmacyBillPrintService,
     PharmacyNumbering,
   ],
   exports: [PharmacyNumbering],
