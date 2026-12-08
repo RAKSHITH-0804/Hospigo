@@ -602,3 +602,13 @@ a.pb-tile:hover {
   color: inherit;
   cursor: pointer;
 }
+
+.pb-close-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-3);
+}
+.pb-close-row > div:first-child {
+  flex: 1 1 var(--size-pb-filter-min);
+}

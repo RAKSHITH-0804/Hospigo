@@ -9,6 +9,8 @@ import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-sc
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
+import { DepartmentScreen } from '@/components/pharmacy/department-screen';
+import { ShiftsScreen } from '@/components/pharmacy/shifts-screen';
 import { ReturnsScreen } from '@/components/pharmacy/returns-screen';
 import { OffersScreen } from '@/components/pharmacy/offers-screen';
 import { CustomersScreen } from '@/components/pharmacy/customers-screen';
@@ -27,6 +29,7 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
+import type { DepartmentSummary, ShiftRow, ShiftView } from '@/lib/pharmacy/shifts-types';
 import type { ReturnRow } from '@/lib/pharmacy/returns-types';
 import type { OfferRow } from '@/lib/pharmacy/offers-types';
 import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
@@ -181,6 +184,41 @@ export default async function PharmacyPage({
           canReturn={may(PHARMACY_PERMISSION.returnsCreate)}
         />
       ),
+    });
+  }
+
+  const mayShiftUse = may(PHARMACY_PERMISSION.shiftUse);
+  if (mayShiftUse || may(PHARMACY_PERMISSION.shiftReview)) {
+    const [mine, list, counters] = await Promise.all([
+      mayShiftUse
+        ? fetchStaffOnServer<ShiftView>(apiPath('shifts/current'))
+        : Promise.resolve(null),
+      fetchStaffOnServer<Paged<ShiftRow>>(apiPath('shifts')),
+      mayShiftUse
+        ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
+        : Promise.resolve(null),
+    ]);
+    tabs.push({
+      value: 'shifts',
+      content: (
+        <ShiftsScreen
+          initialMine={mine && mine.status === 'ok' ? mine.data : null}
+          initialList={list.status === 'ok' ? list.data : null}
+          counters={counters && counters.status === 'ok' ? counters.data.items : []}
+          canUse={mayShiftUse}
+          canReview={may(PHARMACY_PERMISSION.shiftReview)}
+        />
+      ),
+    });
+  }
+
+  if (mayReadSales) {
+    const department = await fetchStaffOnServer<DepartmentSummary>(
+      apiPath('sales/department-summary'),
+    );
+    tabs.push({
+      value: 'department',
+      content: <DepartmentScreen initial={department.status === 'ok' ? department.data : null} />,
     });
   }
 

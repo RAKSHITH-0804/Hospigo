@@ -164,3 +164,44 @@ export async function sellViaApi(
   });
   return made;
 }
+
+/** Makes the counters (a name that exists already is left as it is). */
+export async function ensureCounters(admin: Page, names: string[]): Promise<void> {
+  const active = (await (await admin.request.get('/api/auth/active-branch')).json()) as {
+    activeBranchId: string;
+  };
+  for (const name of names) {
+    await admin.request.fetch('/api/staff/pharmacy/billing/counters', {
+      method: 'POST',
+      data: { name },
+      headers: {
+        'content-type': 'application/json',
+        origin: new URL(admin.url()).origin,
+        'x-hospigo-branch': active.activeBranchId,
+      },
+    });
+  }
+}
+
+/** Closes the open shift of the signed-in person, if there is one, counting exactly what the system expects. */
+export async function closeOpenShift(page: Page): Promise<void> {
+  const current = await (
+    await page.request.get('/api/staff/pharmacy/billing/shifts/current')
+  ).json();
+  if (!current.id) return;
+  const active = (await (await page.request.get('/api/auth/active-branch')).json()) as {
+    activeBranchId: string;
+  };
+  const counts = (
+    (current.expectedNow ?? []) as Array<{ paymentModeId: string; expectedPaise: number }>
+  ).map((e) => ({ paymentModeId: e.paymentModeId, countedPaise: e.expectedPaise }));
+  await page.request.fetch(`/api/staff/pharmacy/billing/shifts/${current.id}/close`, {
+    method: 'POST',
+    data: { counts },
+    headers: {
+      'content-type': 'application/json',
+      origin: new URL(page.url()).origin,
+      'x-hospigo-branch': active.activeBranchId,
+    },
+  });
+}
