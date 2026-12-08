@@ -66,6 +66,31 @@ test('the admin adds an IPD customer and marks credit with a limit of 150 rupees
   await expect(row).toContainText('150.00');
 });
 
+test('the admin finds a staff member by name and adds them as a customer (no staff-list right needed)', async () => {
+  const page = admin.page;
+  await page.goto('/app/pharmacy?tab=customers', { waitUntil: 'networkidle' });
+  await page.getByTestId('pb-customer-add').click();
+  const form = page.getByTestId('pb-customer-form');
+  await form.getByLabel(cust.form.type).selectOption('STAFF');
+  const answered = page.waitForResponse(/\/billing\/customers\/staff-search/);
+  await form.getByTestId('pb-customer-find').fill('Arjun');
+  expect((await answered).status()).toBe(200);
+  const result = form.getByRole('button').filter({ hasText: 'Arjun Reddy' });
+  await expect(result).toBeVisible();
+  // only the name and the staff code are shown, never an email or phone
+  await expect(result).not.toContainText('@');
+  await result.click();
+  await form.getByTestId('pb-customer-save').click();
+  // a rerun on the same data finds the person already added: the answer is a sentence, not a crash
+  await Promise.race([
+    form.waitFor({ state: 'detached' }),
+    form.getByRole('alert').first().waitFor({ state: 'visible' }),
+  ]);
+  await page.goto('/app/pharmacy?tab=customers', { waitUntil: 'networkidle' });
+  await page.getByRole('searchbox', { name: cust.search }).fill('Arjun Reddy');
+  await expect(page.getByRole('row').filter({ hasText: 'Arjun Reddy' })).toHaveCount(1);
+});
+
 test('a credit sale of 100 goes through; a second one is stopped at the limit with the amounts in words', async () => {
   const page = admin.page;
   await sellOnCredit(page, true);

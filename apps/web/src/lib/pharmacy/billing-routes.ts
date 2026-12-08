@@ -37,6 +37,7 @@ export const BILLING_RULES: readonly Rule[] = [
   { method: 'POST', pattern: re(`sales/${ID}/returns`) },
   { method: 'GET', pattern: re('customers') },
   { method: 'POST', pattern: re('customers') },
+  { method: 'GET', pattern: re('customers/staff-search') },
   { method: 'GET', pattern: re(`customers/${ID}`) },
   { method: 'PATCH', pattern: re(`customers/${ID}`) },
   { method: 'GET', pattern: re(`customers/${ID}/purchases`) },

@@ -24,7 +24,6 @@ import type {
   CustomerView,
   PurchasesAnswer,
 } from '@/lib/pharmacy/credit-types';
-import type { StaffListResponse } from '@/lib/staff/types';
 
 const copy = staffCopy.pharmacy.billing.credit.customers;
 const paging = staffCopy.pagination;
@@ -251,7 +250,7 @@ export function CustomersScreen({
   );
 }
 
-type Pick = { id: string; name: string };
+type Pick = { id: string; name: string; detail?: string };
 
 function CustomerForm({
   customer,
@@ -299,12 +298,15 @@ function CustomerForm({
             setFound(r.ok ? r.data.items.map((p) => ({ id: p.id, name: p.name })) : []);
         });
       } else {
-        void patientsApi<StaffListResponse>(`/api/staff/people?q=${encodeURIComponent(term)}`, {
-          method: 'GET',
-          signal: controller.signal,
-        }).then((r) => {
+        void billingGet<{ items: Array<{ id: string; name: string; code: string }> }>(
+          'customers/staff-search',
+          { q: term },
+          controller.signal,
+        ).then((r) => {
           if (!controller.signal.aborted)
-            setFound(r.ok ? r.data.items.map((p) => ({ id: p.id, name: p.name })) : []);
+            setFound(
+              r.ok ? r.data.items.map((p) => ({ id: p.id, name: p.name, detail: p.code })) : [],
+            );
         });
       }
     }, 250);
@@ -414,6 +416,7 @@ function CustomerForm({
                       }}
                     >
                       <span className="pb-result-name">{p.name}</span>
+                      {p.detail ? <span className="pb-result-meta">{p.detail}</span> : null}
                     </button>
                   </li>
                 ))}

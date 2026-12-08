@@ -55,6 +55,31 @@ describe('Pharmacy credit and dues (HTTP, hospigo_test)', () => {
   afterAll(async () => k.close());
 
   describe('customers', () => {
+    it('the staff search gives name and code only, for pharmacy.customers.write, without the staff-list right', async () => {
+      const person = await k.newStaff();
+      const row = await k.owner.user.update({
+        where: { id: person.id },
+        data: { displayName: `Anita Rao ${k.tag()}` },
+      });
+      const find = (q: string, token = k.t.admin) =>
+        k.http().get('/pharmacy/customers/staff-search').query({ q }).set(k.as(token));
+      const byName = await find(row.displayName);
+      expect(byName.status).toBe(200);
+      expect(byName.body.items).toEqual([{ id: person.id, name: row.displayName, code: row.code }]);
+      expect((await find(row.code.toLowerCase())).body.items).toHaveLength(1);
+      expect((await find('a')).body.items).toEqual([]);
+      // nothing but id, name and code is ever shown
+      expect(Object.keys(byName.body.items[0]).sort()).toEqual(['code', 'id', 'name']);
+      // a pharmacist (read only) and a receptionist are refused; hospital B and another branch do not see the person
+      expect((await find(row.displayName, k.t.pharmacist)).status).toBe(403);
+      expect((await find(row.displayName, k.t.receptionist)).status).toBe(403);
+      expect((await find(row.displayName, k.t.adminB)).body.items).toEqual([]);
+      expect((await find(row.displayName, k.t.adminEast)).body.items).toEqual([]);
+      // a switched-off person is not offered
+      await k.owner.user.update({ where: { id: person.id }, data: { isActive: false } });
+      expect((await find(row.displayName)).body.items).toEqual([]);
+    });
+
     it('an admin adds staff, IPD, OPD and walk-in customers; credit only for staff and IPD', async () => {
       const staff = await staffCustomer({ creditLimitPaise: 50_000 });
       expect(staff.status).toBe(201);
