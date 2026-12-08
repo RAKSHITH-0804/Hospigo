@@ -19,7 +19,7 @@ import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { billingSend, newAttemptKey } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
-import { billPrintHref } from '@/lib/pharmacy/billing-links';
+import { billAutoPrintHref } from '@/lib/pharmacy/billing-links';
 import { paiseOfInput } from '@/lib/pharmacy/billing-format';
 import type { CounterRow } from '@/lib/pharmacy/billing-types';
 import {
@@ -375,7 +375,7 @@ export function CounterScreen({
         {done.replay ? <Alert tone="info">{copy.done.replay}</Alert> : null}
         <div className="flex flex-wrap gap-[var(--sp-3)]">
           <Link
-            href={billPrintHref(done.id)}
+            href={billAutoPrintHref(done.id)}
             className={buttonVariants({ variant: 'default' })}
             data-testid="pb-print"
             target="_blank"

@@ -1073,6 +1073,8 @@ export class PharmacySalesService {
       customerId?: string;
       kind?: string;
       page: number;
+      /** only the bills made by this person (the list of a pharmacist) */
+      billedBy?: string;
     },
   ) {
     return this.tenantDb.withTenant(async (tx) => {
@@ -1084,6 +1086,7 @@ export class PharmacySalesService {
       const conds = [
         Prisma.sql`s.tenant_id = ${actor.tenantId}`,
         Prisma.sql`s.branch_id = ${actor.branchId}`,
+        q.billedBy ? Prisma.sql`s.billed_by = ${q.billedBy}` : Prisma.empty,
         from ? Prisma.sql`(s.created_at AT TIME ZONE ${zone})::date >= ${from}` : Prisma.empty,
         to ? Prisma.sql`(s.created_at AT TIME ZONE ${zone})::date <= ${to}` : Prisma.empty,
         q.q ? Prisma.sql`s.sale_number ILIKE ${likeOf(q.q.slice(0, 60))}` : Prisma.empty,

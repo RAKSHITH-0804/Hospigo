@@ -127,6 +127,28 @@ export class PharmacySalesController {
     });
   }
 
+  @Get('sales/mine')
+  @RequireAnyPermission(COUNTER)
+  @ApiOperation({ summary: 'The bills you made yourself at this branch (dates, number, status)' })
+  mine(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+  ) {
+    const actor = actorOf(req);
+    return this.sales.list(actor, {
+      from: textOf(from),
+      to: textOf(to),
+      q: textOf(q),
+      status: textOf(status),
+      page: numberOf(page) ?? 1,
+      billedBy: actor.userId,
+    });
+  }
+
   @Get('sales/department-summary')
   @RequirePermission(P.salesRead, MODULE)
   @ApiOperation({

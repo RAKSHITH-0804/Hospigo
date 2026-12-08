@@ -104,6 +104,9 @@ html:root {
   --size-pb-results-max: 22rem;
   --size-pb-pay-label: 4.5rem;
   --size-pb-grand: 1.5rem;
+  --size-pb-a4-width: 190mm;
+  --size-pb-a5-width: 138mm;
+  --size-pb-filter-min: 11rem;
 
   /* Motion: 150 to 200 ms, none for people who ask for less */
   --duration-fast: 150ms;

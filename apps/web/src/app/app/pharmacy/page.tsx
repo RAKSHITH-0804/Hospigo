@@ -9,6 +9,7 @@ import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-sc
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
+import { BillsScreen } from '@/components/pharmacy/bills-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
 import Link from 'next/link';
@@ -22,10 +23,12 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
+import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import type {
   BillingSettings,
   CounterRow,
   HomeSummary,
+  Paged,
   ProfileAnswer,
 } from '@/lib/pharmacy/billing-types';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
@@ -147,6 +150,28 @@ export default async function PharmacyPage({
           canWriteOff={may(PHARMACY_PERMISSION.stockWriteoff)}
           canCount={may(PHARMACY_PERMISSION.stockAdjust)}
           canAudit={may(PHARMACY_PERMISSION.stockAudit)}
+        />
+      ),
+    });
+  }
+
+  // Bills: everyone who may read sales sees all bills of the branch; a seller sees only their own (sales/mine)
+  const mayReadSales = may(PHARMACY_PERMISSION.salesRead);
+  if (
+    mayReadSales ||
+    may(PHARMACY_PERMISSION.salesWrite) ||
+    may(PHARMACY_PERMISSION.dispenseWrite)
+  ) {
+    const bills = await fetchStaffOnServer<Paged<SaleRow>>(
+      apiPath(mayReadSales ? 'sales' : 'sales/mine'),
+    );
+    tabs.push({
+      value: 'bills',
+      content: (
+        <BillsScreen
+          initial={bills.status === 'ok' ? bills.data : null}
+          mineOnly={!mayReadSales}
+          canReturn={may(PHARMACY_PERMISSION.returnsCreate)}
         />
       ),
     });

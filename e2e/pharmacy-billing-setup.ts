@@ -120,3 +120,47 @@ export async function stockMedicines(
   });
   return out;
 }
+
+export type MadeSale = { id: string; saleNumber: string; totalPaise: number };
+
+/**
+ * Makes a bill through the web's route handler (the signed-in page's cookies), paid in full in cash unless `paid` says
+ * otherwise. Used by the tests that need a bill to look at, print, return or settle.
+ */
+export async function sellViaApi(
+  page: Page,
+  sale: {
+    medicineId: string;
+    unit?: 'LOOSE' | 'STRIP' | 'BOX';
+    quantity?: number;
+    /** paise paid in cash; default: the whole bill (found by asking for a quote first) */
+    paidPaise?: number;
+    customer?: { id?: string; name?: string };
+    extra?: Record<string, unknown>;
+  },
+): Promise<MadeSale> {
+  const lines = [
+    { medicineId: sale.medicineId, unit: sale.unit ?? 'STRIP', quantity: sale.quantity ?? 1 },
+  ];
+  const base = {
+    lines,
+    ...(sale.customer ? { customer: sale.customer } : {}),
+    ...(sale.extra ?? {}),
+  };
+  const quote = await post<{ totals: { totalPaise: number } }>(
+    page,
+    '/api/staff/pharmacy/billing/sales/quote',
+    base,
+  );
+  const modes = await (
+    await page.request.get('/api/staff/pharmacy/billing/counter/payment-modes')
+  ).json();
+  const cash = (modes.items as Array<{ id: string; code: string }>).find((m) => m.code === 'CASH')!;
+  const paid = sale.paidPaise ?? quote.totals.totalPaise;
+  const made = await post<MadeSale>(page, '/api/staff/pharmacy/billing/sales', {
+    ...base,
+    payments: paid > 0 ? [{ paymentModeId: cash.id, amountPaise: paid, referenceNo: null }] : [],
+    idempotencyKey: `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  });
+  return made;
+}

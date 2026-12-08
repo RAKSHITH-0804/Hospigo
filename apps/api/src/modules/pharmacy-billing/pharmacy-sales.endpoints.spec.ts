@@ -704,6 +704,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         ['post', '/pharmacy/sales/quote'],
         ['post', '/pharmacy/sales'],
         ['get', '/pharmacy/sales'],
+        ['get', '/pharmacy/sales/mine'],
         ['get', '/pharmacy/sales/abc123'],
         ['get', '/pharmacy/customers/abc123/purchases'],
       ];
@@ -751,6 +752,33 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         .set(k.as(k.t.admin))
         .query({ status: 'PAID', from: '2020-01-01', to: '2099-12-31' });
       expect(paid.body.total).toBeGreaterThan(0);
+    });
+
+    it('sales/mine lists only the bills of the caller (a pharmacist and an admin each see their own), with filters and paging', async () => {
+      const { m } = await stocked(3);
+      const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
+      const pharmacistBill = await sell(k.t.pharmacist, { lines: line, payments: cash(10_000) });
+      const adminBill = await sell(k.t.admin, { lines: line, payments: cash(10_000) });
+      const mineOf = (token: string, query: Record<string, string> = {}) =>
+        k.http().get('/pharmacy/sales/mine').set(k.as(token)).query(query);
+      const p = await mineOf(k.t.pharmacist, { from: '2020-01-01', to: '2099-12-31' });
+      expect(p.status).toBe(200);
+      const ids = p.body.items.map((i: { id: string }) => i.id);
+      expect(ids).toContain(pharmacistBill.body.id);
+      expect(ids).not.toContain(adminBill.body.id);
+      const a = await mineOf(k.t.admin, { q: adminBill.body.saleNumber });
+      expect(a.body.items.map((i: { id: string }) => i.id)).toEqual([adminBill.body.id]);
+      // the pharmacist cannot find the admin's bill by its number
+      const none = await mineOf(k.t.pharmacist, { q: adminBill.body.saleNumber });
+      expect(none.body.items).toEqual([]);
+      // another branch and another hospital have made none
+      expect((await mineOf(k.t.adminEast)).body.total).toBe(0);
+      expect((await mineOf(k.t.adminB)).body.total).toBe(0);
+      // a status that does not fit gives none
+      expect(
+        (await mineOf(k.t.pharmacist, { status: 'UNPAID', q: pharmacistBill.body.saleNumber })).body
+          .items,
+      ).toEqual([]);
     });
 
     it('the counter search finds medicines by name or code with what can be sold now', async () => {
