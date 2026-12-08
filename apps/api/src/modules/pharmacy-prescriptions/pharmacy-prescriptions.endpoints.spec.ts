@@ -338,6 +338,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
     const routes: Array<[string, string, string]> = [
       ['get', '/pharmacy/prescriptions', 'inbox'],
       ['get', '/pharmacy/prescriptions/abc123', 'inbox'],
+      ['get', '/pharmacy/prescriptions/open-count', 'inbox'],
       ['get', '/pharmacy/prescriptions/view-log', 'log'],
       ['put', '/pharmacy/prescriptions/lines/abc123/state', 'mark'],
       ['get', '/pharmacy/prescriptions/abc123/print-data', 'print'],
@@ -379,6 +380,15 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
   });
 
   describe('the list', () => {
+    it('the open count (the menu badge) equals the open total of the list, and is only a number', async () => {
+      await makeRx(A);
+      const listed = await list(t.inboxOnly, { filter: 'open' });
+      const counted = await http().get('/pharmacy/prescriptions/open-count').set(as(t.inboxOnly));
+      expect(counted.status).toBe(200);
+      expect(counted.body).toEqual({ count: listed.body.total });
+      expect(counted.body.count).toBeGreaterThanOrEqual(1);
+    });
+
     it("shows this branch's completed prescriptions with a masked phone, token, doctor and days left", async () => {
       const rx = await makeRx(A);
       const res = await list(t.inboxOnly, { q: rx.name });

@@ -82,7 +82,6 @@ export function NavSubMenu({ item, onNavigate }: { item: ShellNavItem; onNavigat
         className="shell-nav-link shell-nav-parent"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={open ? copy.collapse : copy.expand}
         data-current={inside ? 'true' : undefined}
         onClick={() => setOpen((v) => !v)}
       >

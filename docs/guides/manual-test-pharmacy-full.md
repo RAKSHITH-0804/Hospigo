@@ -106,25 +106,25 @@ Each collection carries its own login data as **collection variables** (`branchC
 - They do **not** change your dev data: the business profile that already bills is used as it is (a profile is made only when the branch has none), the expiring-soon days are put back, a shift that was already open is never touched, and the licence and the shift that a run opens are closed or switched off again.
 - They **do** leave `MT-` rows behind (medicines, suppliers, a batch of stock, bills, a switched-off offer, a counter). Nothing can be deleted by design. Bills made by Postman are real bills in the Reports of the branch.
 - **So: do the Postman part on Hospigo Local AFTER the web part and the cross-checks (section 5).** The worked numbers of section 5 assume that no other bill exists. If you run Postman first, run `npm run dev:reset` again before the web part, or add the extra bills to the totals yourself.
-- Collection 11 (billing) signs in as the Pharmacy Admin and may open a shift. If Mahesh Shetty already has a shift open (for example from W14), it does not touch it and ends early on purpose: close your own shift first (W14) if you want the shift requests to run.
+- Collection 11 (billing) signs in as the Pharmacy Admin and may open a shift. If Mahesh Shetty already has a shift open (opened through the API: the screens no longer open shifts), it does not touch it and ends early on purpose; close that shift through the API first if you want the shift requests to run.
 
 ### 2.1 The collections that exist (folder `postman/collections/`)
 
-| #   | File                                                          | Requests | What it proves                                                                                                |
-| --- | ------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| 1   | `hospigo-p1-0-pharmacy-access.postman_collection.json`        | 14       | Pharmacist and Pharmacy Admin logins, health route, a pharmacist reaches nothing of OPD                       |
-| 2   | `hospigo-pharmacy-suppliers.postman_collection.json`          | 40       | Suppliers: add, bad input, change, search, switch off, Excel                                                  |
-| 3   | `hospigo-pharmacy-medicines.postman_collection.json`          | 54       | Medicine master: add, bad input, search, branch subset, Excel, pack structure                                 |
-| 4   | `hospigo-pharmacy-stock.postman_collection.json`              | 38       | Preview, receive goods, stock lists, batch correction, expiring-soon setting, locked pack                     |
-| 5   | `hospigo-pharmacy-opening-import.postman_collection.json`     | 16       | Opening stock import: who may call, template, preview, approve, undo                                          |
-| 6   | `hospigo-pharmacy-purchase-orders.postman_collection.json`    | 26       | Purchase orders, receiving against an order, settings                                                         |
-| 7   | `hospigo-pharmacy-transfers.postman_collection.json`          | 22       | Branch transfers, shortfall, notices                                                                          |
-| 8   | `hospigo-pharmacy-stock-changes.postman_collection.json`      | 32       | Write-off, expired disposal, supplier returns, stock audit                                                    |
-| 9   | `hospigo-pharmacy-stock-check.postman_collection.json`        | 12       | The doctor's stock-quantity check                                                                             |
-| 10  | `hospigo-pharmacy-prescription-inbox.postman_collection.json` | 23       | Prescription inbox, validity days, print data, view log, marking lines                                        |
-| 11  | `hospigo-pharmacy-billing.postman_collection.json`            | 56       | Profile, counter sale, replay, print, returns, offers, reports, home, counters and shifts, new counter routes |
+| #   | File                                                          | Requests | What it proves                                                                                                                           |
+| --- | ------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `hospigo-p1-0-pharmacy-access.postman_collection.json`        | 14       | Pharmacist and Pharmacy Admin logins, health route, a pharmacist reaches nothing of OPD                                                  |
+| 2   | `hospigo-pharmacy-suppliers.postman_collection.json`          | 40       | Suppliers: add, bad input, change, search, switch off, Excel                                                                             |
+| 3   | `hospigo-pharmacy-medicines.postman_collection.json`          | 54       | Medicine master: add, bad input, search, branch subset, Excel, pack structure                                                            |
+| 4   | `hospigo-pharmacy-stock.postman_collection.json`              | 38       | Preview, receive goods, stock lists, batch correction, expiring-soon setting, locked pack                                                |
+| 5   | `hospigo-pharmacy-opening-import.postman_collection.json`     | 16       | Opening stock import: who may call, template, preview, approve, undo                                                                     |
+| 6   | `hospigo-pharmacy-purchase-orders.postman_collection.json`    | 26       | Purchase orders, receiving against an order, settings                                                                                    |
+| 7   | `hospigo-pharmacy-transfers.postman_collection.json`          | 22       | Branch transfers, shortfall, notices                                                                                                     |
+| 8   | `hospigo-pharmacy-stock-changes.postman_collection.json`      | 32       | Write-off, expired disposal, supplier returns, stock audit                                                                               |
+| 9   | `hospigo-pharmacy-stock-check.postman_collection.json`        | 12       | The doctor's stock-quantity check                                                                                                        |
+| 10  | `hospigo-pharmacy-prescription-inbox.postman_collection.json` | 25       | Prescription inbox, validity days, print data, view log, marking lines                                                                   |
+| 11  | `hospigo-pharmacy-billing.postman_collection.json`            | 64       | Profile, counter sale, replay, print, returns, offers, reports, dashboard, day collection, counters and shifts (API), new counter routes |
 
-Total 333 requests. (`hospigo-phase2-all.postman_collection.json` and the other `hospigo-*` files are OPD, HQ and settings, not the Pharmacy. Do not run them here.)
+Total 343 requests. (`hospigo-phase2-all.postman_collection.json` and the other `hospigo-*` files are OPD, HQ and settings, not the Pharmacy. Do not run them here.)
 
 ### 2.2 One-time: import and the environment
 
@@ -199,7 +199,7 @@ On **Hospigo Local** a collection can be run again without a rebuild: every code
 - [ ] **2.5.1 Pass:** at the end of each run the summary shows **Failed: 0** and every request is green. Write the numbers (requests, tests passed) in the Results Log, row `P1` to `P11`.
 - [ ] **2.5.2 Failure:** for every red request write in the Results Log: the collection name, the request name (as it is shown in the runner), the HTTP status, and the message of the failed check (click the request, tab "Test Results"). Also paste the response body if it is short. Do not rerun the whole collection to "see if it goes away": run it once, note everything, and carry on with the next collection.
 - [ ] **2.5.3** If **every** request of a collection fails with 401 or 429: check the environment (2.2.2: the right password, no stray `...Access` variable; on the isolated stack the right environment is selected) and wait 65 seconds, then run that collection once more. That is the only allowed rerun. A first request that names a missing password means the environment lacks it: fill it and run again.
-- [ ] **2.5.4** After the 11 runs on Hospigo Local, open the web app as Mahesh Shetty, tab **Stock** and search `MT-`: the medicines of the runs are there. Open **Reports** (From and To = today): the bills of collection 11 are counted. Also check **Settings** of the Pharmacy: the business profile and the expiring-soon days are what they were before the run. EXPECTED: nothing of your own data changed.
+- [ ] **2.5.4** After the 11 runs on Hospigo Local, open the web app as Mahesh Shetty, page **Pharmacy > Stock** and search `MT-`: the medicines of the runs are there. Open **Reports** (From and To = today): the bills of collection 11 are counted. Also check **Settings** of the Pharmacy: the business profile and the expiring-soon days are what they were before the run. EXPECTED: nothing of your own data changed.
 
 ### 2.6 What each collection still needs a second hospital for
 
@@ -238,7 +238,7 @@ These parts of the Pharmacy have **no Postman collection**. Their API is tested 
 - **Old-data import refusals** (PDF, Word, old .xls): no request.
 - **Billing rate limits** ("Wait N seconds"): no request.
 - **Billing settings, licences per branch, shifts require-open rule**: only partly in "Counters and shifts".
-- **A real transfer between two branches** (send, receive, shortfall): collection 7 checks the refusals and the lists only; the full flow is in the browser tests and in W17 of this file.
+- **A real transfer between two branches** (send, receive, shortfall): collection 7 checks the refusals and the lists only; the full flow is in the browser tests and in W16 of this file.
 - **A real cross-hospital refusal** (2.6) and the **module-off** check (2.7, by hand).
 
 ---
@@ -267,34 +267,35 @@ Patient for the prescription: **Savitha Hiremath**, age 46, phone 9845012345.
 
 ## 4. WEB PART
 
-Open the Pharmacy page: sign in, then click **Pharmacy** in the left menu. You land on `/app/pharmacy`. Under the title you see small tiles ("Pharmacy today"), then a tab bar called "Pharmacy sections". The tabs you see depend on the permissions of the person (part W1).
+Open the Pharmacy: sign in, then click **Pharmacy** in the left menu. It opens a **sub-menu** (there is no tab bar in the page any more). The first item is **Dashboard** (`/app/pharmacy`); then small labels with the items under them: **SELL** (Prescriptions with a red badge, New sale, Bills, Returns), **STOCK** (Stock, Opening stock, Purchase orders, Transfers, Stock changes, To departments), **LISTS** (Medicines, Suppliers, Customers, Offers), **MONEY** (Dues) and **REPORTS** (Reports). A person sees only the items their role may use (part W1). In this file **Pharmacy > Stock** means "open the Pharmacy menu, press the item **Stock**". All set-up (business profile, licences, number formats, rules, days, order settings) is under **Settings > Pharmacy**, never on the working pages.
 
-### W1. Access and roles
+### W1. Access and roles (the sidebar by role)
 
 Use one normal window and one private window.
 
-- [ ] **W1.1** Sign in as **Mahesh Shetty** (Pharmacy Admin). EXPECTED: you land on the Pharmacy page. The tab bar holds, in groups: Medicines, Suppliers, Stock, Opening stock, Prescriptions, Transfers, Purchase orders, Stock changes, Bills, Customers, Offers, Dues, Returns, Shifts, To departments, Reports, Billing settings. There is a **New sale** button. Write down how many tabs you count (17).
+- [ ] **W1.1** Sign in as **Mahesh Shetty** (Pharmacy Admin). EXPECTED: you land on the **Pharmacy dashboard** (title "Pharmacy dashboard"). The Pharmacy sub-menu holds, under their labels: Dashboard; **SELL** Prescriptions, New sale, Bills, Returns; **STOCK** Stock, Opening stock, Purchase orders, Transfers, Stock changes, To departments; **LISTS** Medicines, Suppliers, Customers, Offers; **MONEY** Dues; **REPORTS** Reports. Write down how many items you count (17, Dashboard included). The active item is blue. There is a **New sale** button on the page.
 - [ ] **W1.2** In the top bar find **Active branch**: it says Hubballi Main. Open it. EXPECTED: you can also choose Dharwad Clinic. Do not switch yet.
-- [ ] **W1.3** Open the left menu. EXPECTED: Dashboard, IPD wards, Pharmacy. (IPD wards shows to everyone while IPD is on for the branch: this is known and recorded; it is NOT a failure.)
-- [ ] **W1.4** In the private window sign in as **Lakshmi Prabhu** (Pharmacist). EXPECTED: you land on the Pharmacy page. Tabs seen: Medicines, Suppliers, Stock, Prescriptions, Transfers, Stock changes, Bills (called "My bills" inside), Customers, Dues, Shifts. **Not** seen: Opening stock, Purchase orders, Offers, Returns, To departments, Reports, Billing settings. Write down the count (10).
+- [ ] **W1.3** Look at the left menu of Mahesh. EXPECTED: **Dashboard**, **Pharmacy** (the group) and **Settings**. There is **no IPD wards, no Lab and radiology and no Online booking** (his role is Pharmacy only).
+- [ ] **W1.4** In the private window sign in as **Lakshmi Prabhu** (Pharmacist). EXPECTED: you land on the Pharmacy dashboard (a greeting such as "Good evening, Lakshmi"). The sub-menu holds exactly: Dashboard; **SELL** Prescriptions, New sale, Bills; **STOCK** Stock, Transfers, Stock changes; **LISTS** Medicines, Suppliers, Customers; **MONEY** Dues. That is 11 items. **Not** seen: Returns, Opening stock, Purchase orders, To departments, Offers, Reports. The main menu has Dashboard and Pharmacy only: **no Settings, no IPD wards, no Lab and radiology, no Online booking**.
 - [ ] **W1.5** As the Pharmacist, open Stock > Batches. EXPECTED: no "Cost per pack" column (cost prices are for people who may receive goods).
-- [ ] **W1.6** Sign out the Pharmacist. Sign in as **Anitha Gowda** (Receptionist). EXPECTED: no Pharmacy in the left menu. Type `http://127.0.0.1:3001/app/pharmacy` in the address bar: you are sent away with a notice that you have no permission.
+- [ ] **W1.6** Sign out the Pharmacist. Sign in as **Anitha Gowda** (Receptionist). EXPECTED: no Pharmacy in the left menu (Dashboard, Patients, OPD queue and the shared entries only). Type `http://127.0.0.1:3001/app/pharmacy` in the address bar: you are sent away with a notice that you have no permission. (Known and recorded: IPD wards, Lab and radiology and Online booking still show to the Receptionist and the Doctor until those modules get their own permission codes. It is NOT a failure.)
 - [ ] **W1.7** Sign out. Sign in as **Dr. Vinayak Hegde** (the doctor, ready-made Doctor role). EXPECTED: no Pharmacy in the left menu and `/app/pharmacy` refused (the stock-quantity permission opens no Pharmacy screen).
-- [ ] **W1.8** Sign out. Sign in as **Ramesh Kulkarni** (Super Admin). EXPECTED: Pharmacy is in the menu and all 17 tabs show (Super Admin and Admin get every Pharmacy permission automatically).
+- [ ] **W1.8** Sign out. Sign in as **Ramesh Kulkarni** (Super Admin). EXPECTED: **Pharmacy** is in the menu with all 17 items, and **Settings** is there (Super Admin and Admin get every Pharmacy permission automatically).
 - [ ] **W1.9** Sign in with the Sagarika Super Admin (`lakshmi.prabhu@sagarika.example.org`, access code `sagarika-mangaluru`, password variable `SEED_SUPERADMIN_PASSWORD`). EXPECTED: no Pharmacy in the menu (the module is not on for that hospital).
 
-### W2. Billing settings (as Mahesh Shetty)
+### W2. Pharmacy settings (as Mahesh Shetty)
 
-Go to **Pharmacy > Billing settings**.
+Go to **Settings > Pharmacy** (the **Settings** item of the left menu). The list on the left of the page has: **Business profile**, **Drug licences**, **Bills and numbering**, **Billing rules**, **Prescriptions**, **Stock and expiry**, **Purchase orders**. Only the Pharmacy Admin, Admin and Super Admin see Settings > Pharmacy.
 
-- [ ] **W2.1 Hospital default profile.** Under "Business profile" set "Profile of" to **Hospital default**. Type: Legal name `Nandavana Pharmacy`, Address `12 Gokul Road`, City `Hubballi`, State `Karnataka`, PIN code `580030`, Phone `0836-2255000`, GST number `29ABCDE1234F1Z5`, Footer text `Goods once sold can be returned within 30 days with the bill.` Bill number format `PB/{FY}/{SEQ:5}`, Credit note number format `CN/{FY}/{SEQ:5}`, Dues receipt number format `PR/{FY}/{SEQ:5}`. Press **Save profile**. EXPECTED: "Saved." and the card says "Used for bills at this branch" (this changes after step W2.3).
-- [ ] **W2.2 Show examples.** Press **Show examples**. EXPECTED: "The next numbers would look like": Bill `PB/2026-27/00001`, Credit note `CN/2026-27/00001`, Receipt `PR/2026-27/00001` (financial year 2026-27; April to March).
-- [ ] **W2.3 Branch profile wins.** Set "Profile of" to **This branch**. Type Legal name `Hubballi Health Pharmacy`, Address `Plot 7, Deshpande Nagar`, City `Hubballi`, State `Karnataka`, PIN code `580029`, Phone `0836-2244000`, GST number `29FGHIJ5678K1Z2`, same three number formats as before, Footer `Thank you. Get well soon.` Press **Save profile**. EXPECTED: "Saved." The branch profile says "Used for bills at this branch". Switch back to Hospital default: it now says "Not used at this branch (the branch has its own profile)".
-- [ ] **W2.4 A format that changes.** In the branch profile change the Bill number format to `PB/{FY}/{SEQ:6}` and press **Show examples** without saving. EXPECTED: Bill example `PB/2026-27/000001`. Change it back to `PB/{FY}/{SEQ:5}` and **Save profile**. (Keep five digits: every number in this file assumes 00001 style.)
-- [ ] **W2.5 Licences.** Under "Drug licences" add: Kind `Retail`, Licence number `KA-HBL-20-1234`, Valid until `31/03/2030`, press **Add licence**. Add a second: Kind `Wholesale`, number `KA-HBL-21-5678`, Valid until `31/03/2030`. EXPECTED: both listed as "In use". Press **Switch off** on the Wholesale one: it shows "Switched off" and the button becomes **Switch on**. Press **Switch on** again. EXPECTED: both "In use" again. (A licence is never deleted.)
-- [ ] **W2.6 Rules.** Under "Billing rules" set: Round the bill total `Do not round`, Work out GST on the price after a discount **ticked**, Paper `A4`, Characters in a line `80`, Months before expiry when a batch stops being sold `3`, Take returns only within `30` days, "A return needs an approver" **off**, "Allow a discount on top of an offer" **off**, "Sell only inside an open shift" **off**. Press **Save rules**. Reload the page. EXPECTED: all values are still there.
+- [ ] **W2.1 Hospital default profile.** Open **Business profile**. Set "Profile of" to **Hospital default**. Type: Legal name `Nandavana Pharmacy`, Address `12 Gokul Road`, City `Hubballi`, State `Karnataka`, PIN code `580030`, Phone `0836-2255000`, GST number `29ABCDE1234F1Z5`, Footer text `Goods once sold can be returned within 30 days with the bill.` Press **Save profile**. EXPECTED: "Saved." and the card says "Used for bills at this branch" (this changes after step W2.3). Then open **Bills and numbering**, "Profile of" **Hospital default**: Bill number format `PB/{FY}/{SEQ:5}`, Credit note number format `CN/{FY}/{SEQ:5}`, Dues receipt number format `PR/{FY}/{SEQ:5}`. Press **Save profile**. EXPECTED: "Saved."
+- [ ] **W2.2 Show examples.** On **Bills and numbering** press **Show examples**. EXPECTED: "The next numbers would look like": Bill `PB/2026-27/00001`, Credit note `CN/2026-27/00001`, Receipt `PR/2026-27/00001` (financial year 2026-27; April to March).
+- [ ] **W2.3 Branch profile wins.** On **Business profile** set "Profile of" to **This branch**. Type Legal name `Hubballi Health Pharmacy`, Address `Plot 7, Deshpande Nagar`, City `Hubballi`, State `Karnataka`, PIN code `580029`, Phone `0836-2244000`, GST number `29FGHIJ5678K1Z2`, Footer `Thank you. Get well soon.` Press **Save profile**. EXPECTED: "Saved." The branch profile says "Used for bills at this branch". Switch back to Hospital default: it now says "Not used at this branch (the branch has its own profile)". Then open **Bills and numbering**, choose **This branch**, type the same three formats as in W2.1 (`PB/{FY}/{SEQ:5}`, `CN/{FY}/{SEQ:5}`, `PR/{FY}/{SEQ:5}`) and **Save profile**.
+- [ ] **W2.4 A format that changes.** On **Bills and numbering**, branch profile: change the Bill number format to `PB/{FY}/{SEQ:6}` and press **Show examples** without saving. EXPECTED: Bill example `PB/2026-27/000001`. Change it back to `PB/{FY}/{SEQ:5}` and **Save profile**. (Keep five digits: every number in this file assumes 00001 style.)
+- [ ] **W2.5 Licences.** Open **Drug licences**. Add: Kind `Retail`, Licence number `KA-HBL-20-1234`, Valid until `31/03/2030`, press **Add licence**. Add a second: Kind `Wholesale`, number `KA-HBL-21-5678`, Valid until `31/03/2030`. EXPECTED: both listed as "In use". Press **Switch off** on the Wholesale one: it shows "Switched off" and the button becomes **Switch on**. Press **Switch on** again. EXPECTED: both "In use" again. (A licence is never deleted.)
+- [ ] **W2.6 Rules.** Open **Billing rules**. Set: Round the bill total `Do not round`, Work out GST on the price after a discount **ticked**, Paper `A4`, Characters in a line `80`, Months before expiry when a batch stops being sold `3`, Take returns only within `30` days, "A return needs an approver" **off**, "Allow a discount on top of an offer" **off**. EXPECTED: there is **no** "Sell only inside an open shift" switch (shifts are hidden). Press **Save rules**. Reload the page. EXPECTED: all values are still there.
 - [ ] **W2.7 Rounding changes the total (then back).** Set Round the bill total to `To the nearest rupee`, **Save rules**. Do not sell anything. Set it back to `Do not round`, **Save rules**. EXPECTED: saved both times; the final state is "Do not round" (all numbers in this file need it).
-- [ ] **W2.8 Counters.** Under "Counters" add `Front Counter`, then `Back Counter`. EXPECTED: both listed as "Free". Press **Switch off** on Back Counter: it shows "Switched off". Press **Switch on**: "Free" again. Press **Rename** on Back Counter, type `Back Counter 1`, save, then rename it back to `Back Counter`.
+- [ ] **W2.8 Settings leave the working pages.** Open **Pharmacy > Stock**, **Pharmacy > Prescriptions** and **Pharmacy > Purchase orders**. EXPECTED: none shows a setting at the bottom (no "Days before expiry", no "Days a prescription stays open", no order settings). Each shows only a small link **Change in Settings** (Mahesh may change them). Pressing it opens the right page of Settings > Pharmacy. The Pharmacist sees no such link. There is no Counters section anywhere and no **Shifts** item in the Pharmacy menu.
+- [ ] **W2.9 The set-up checklist.** Open **Pharmacy > Dashboard**. EXPECTED: a card **Set up your pharmacy** ("Six short steps, in this order. This box goes away once all are done.") with a progress bar and "n of 6 done": Add the pharmacy business profile (ticked, W2.1), Add drug licences (ticked, W2.5), Add suppliers, Add medicines and set GST, Load opening stock, Give pharmacists their access. A step that is not done has a **Start** button that opens the right page. The dev data already has suppliers, stock and the two pharmacy people, so the box may show fewer open steps, or may already be gone if all six are done; it comes back with "Add medicines and set GST" open as soon as W3 adds `MT-DOM10` without a GST rate. Write down what you see. (On a brand new hospital with no data, the six steps start open and tick one by one from real data.)
 
 ### W3. Medicines master and suppliers (as Mahesh Shetty)
 
@@ -344,7 +345,7 @@ Open **Pharmacy > Medicines > Upload a list**. You reach the page "Upload lists"
   Save as `medicines-mt.xlsx`.
 
 - [ ] **W4.2** Choose the file, press **Upload and check**. EXPECTED: "Checked. Look at the problems, then approve." and the counts line: **3 rows: 2 can be saved (0 are already as the file says), 1 have problems and are left out.** Under "Rows with problems" row 3 appears with a reason in words that mentions the GST column. Under "Rows that will be saved" the two good rows show "New".
-- [ ] **W4.3** Press **Approve**, then **Save to hospital**. EXPECTED: "Saved to the hospital." and "2 rows saved." Open the Medicines tab: `MT-IBU400` and `MT-DCF50` are there with GST `12%`; `MT-MET500` is not.
+- [ ] **W4.3** Press **Approve**, then **Save to hospital**. EXPECTED: "Saved to the hospital." and "2 rows saved." Open the Medicines page: `MT-IBU400` and `MT-DCF50` are there with GST `12%`; `MT-MET500` is not.
 - [ ] **W4.4 Nothing saved before approving.** Upload the same file again, then press **Cancel this upload** instead of approving. EXPECTED: "Cancelled. Nothing was saved."
 - [ ] **W4.5 Wrong kind of file.** Try to upload a `.docx` or `.pdf` file. EXPECTED: refused with a calm sentence (not an error page).
 
@@ -357,7 +358,7 @@ Open **Pharmacy > Medicines > Upload a list**. You reach the page "Upload lists"
 
 Opening stock is posted once per branch per financial year. Use the second branch so Hubballi stays clean.
 
-- [ ] **W5.1** In the top bar change **Active branch** to **Dharwad Clinic**. Open **Pharmacy > Opening stock**. EXPECTED: "No opening stock has been imported for this branch yet."
+- [ ] **W5.1 First-time page.** In the top bar change **Active branch** to **Dharwad Clinic**. Open **Pharmacy > Opening stock**. EXPECTED: the title **Opening stock** and one line: "Use this once, when you start. Tell Hospigo what is already on your shelves so the stock on screen matches the real shelf. It can be done once per branch and financial year." A card **How it works** with three numbered steps (Download the Excel template; Fill it in; Upload and check: "You see a preview first. Nothing is saved until you approve."); the button **Download the Excel template**; the file chooser; **Check the file**; the note "Before you start: add your medicines and suppliers, and set GST on each medicine, so the file can be matched." (the words _medicines_ and _suppliers_ are links); and **Past imports** saying "No opening stock has been loaded for this branch yet."
 - [ ] **W5.2** Press **Download the Excel template**. Open it. Fill four rows (use the headings of the template; units are PACK by default):
   1. `MT-PCM650`, batch `DWD-PCM01`, expiry `30/09/2028`, quantity `10`, unit `PACK`, cost `60.00`, MRP `100.00`
   2. `MT-AZT500`, batch `DWD-AZT01`, expiry `31/08/2028`, quantity `4`, unit `PACK`, cost `85.00`, MRP `120.00`
@@ -371,7 +372,7 @@ Opening stock is posted once per branch per financial year. Use the second branc
 - [ ] **W5.5** Before approving, open **Stock** (same branch). WRITE DOWN: `MT-PCM650` and `MT-AZT500` are not on the shelf (zero or absent).
 - [ ] **W5.6** Back in Opening stock press **Approve and post the stock**. EXPECTED: status **Posted**. Open Stock: **`MT-PCM650` 100 tablets** (batch `DWD-PCM01`, expiry 30/09/2028) and **`MT-AZT500` 24 tablets** (batch `DWD-AZT01`, 4 strips of 6).
 - [ ] **W5.7** Press **Undo this import** and confirm. EXPECTED: status **Undone**, "The stock it added has been removed." Stock: both medicines are 0 again.
-- [ ] **W5.8** Upload the clean file again and **Approve and post the stock** again (allowed after an undo). EXPECTED: Posted; PCM650 100 and AZT500 24 again. **Keep this import** (Dharwad needs this stock in W17).
+- [ ] **W5.8** Upload the clean file again and **Approve and post the stock** again (allowed after an undo). EXPECTED: Posted; PCM650 100 and AZT500 24 again. **Keep this import** (Dharwad needs this stock in W16).
 - [ ] **W5.9** Try to post a second import in this branch and financial year: upload the clean file again and look at the preview. EXPECTED: the message "This branch has already posted its opening stock for this financial year. Undo that import first to post another." Do not undo.
 - [ ] **W5.10** Switch **Active branch** back to **Hubballi Main**. Open Opening stock. EXPECTED: no past imports (it is per branch).
 
@@ -386,7 +387,7 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 - [ ] **W6.5** Stock shows: AZT500 **60** tablets, ALZ025 **50**, MOR10 **20** ampoules, PAN40 **30**. WRITE DOWN all four.
 - [ ] **W6.6 Single-unit level.** New receipt: `MT-SUP1`, invoice `INV-2026-1003`. Item: `MT-CTZ10`, batch `CTZ10A`, expiry `11/2028`, Received as **Unit**, quantity `50`, price per unit `3`, MRP per pack `40`. EXPECTED: "cost 30.00 per pack, line total 150.00", Receipt total 150.00. Save. Stock: `MT-CTZ10` **50** tablets.
 - [ ] **W6.7** Another receipt: invoice `INV-2026-1004`, `MT-DOM10`, batch `DOM10A`, expiry `11/2028`, **Pack**, quantity `2`, price per pack `25`, MRP per pack `45`. EXPECTED: total 50.00. Save. Stock: `MT-DOM10` **20**.
-- [ ] **W6.8 A near-expiry and an expired batch.** New receipt `INV-2026-1005`: `MT-VITD`, batch `VITD01`, expiry `12/2028`, **Pack**, quantity `5`, price per pack `80`, MRP `130`; then a second item `MT-VITD`, batch `VITD02`, expiry = **about two months from today** (for example `02/2027` if today is December 2026), **Pack**, quantity `2`, price `80`, MRP `130`; then a third item `MT-VITD`, batch `VITD00`, expiry = **last month** (for example `11/2026`), Pack, quantity `1`, price `80`, MRP `130`. EXPECTED while typing: the third item shows the warning "This expiry date has passed." Total **640.00** (8 packs x 80). Press **Save receipt**. If the screen refuses an expired date, write that in the Results Log, remove the third item, save, and use an expired batch from the showcase stock (filter Expired) for W16.
+- [ ] **W6.8 A near-expiry and an expired batch.** New receipt `INV-2026-1005`: `MT-VITD`, batch `VITD01`, expiry `12/2028`, **Pack**, quantity `5`, price per pack `80`, MRP `130`; then a second item `MT-VITD`, batch `VITD02`, expiry = **about two months from today** (for example `02/2027` if today is December 2026), **Pack**, quantity `2`, price `80`, MRP `130`; then a third item `MT-VITD`, batch `VITD00`, expiry = **last month** (for example `11/2026`), Pack, quantity `1`, price `80`, MRP `130`. EXPECTED while typing: the third item shows the warning "This expiry date has passed." Total **640.00** (8 packs x 80). Press **Save receipt**. If the screen refuses an expired date, write that in the Results Log, remove the third item, save, and use an expired batch from the showcase stock (filter Expired) for W15.
 - [ ] **W6.9** Stock for `MT-VITD`: on hand **32** capsules in all (20 + 8 + 4). WRITE DOWN: 32.
 - [ ] **W6.10 Warnings.** Start a receipt, medicine `MT-PCM650`, batch `PCM650A`, expiry `12/2028`, Pack, quantity `1`, price `60`, MRP `100`. EXPECTED: the warning "This batch is already in stock; the quantity is added to it." Change MRP to `110`. EXPECTED: "The MRP is not the same as the existing batch." Change MRP to `50` and price `60`: "The MRP is below the cost. Check the prices." Cancel the receipt (do not save).
 - [ ] **W6.11 Batch history.** Stock > Batches: open batch `PCM650A`. EXPECTED: facts (Expiry 31/12/2028, On the shelf 200, MRP 100.00, Cost per pack 60.00) and a History row for the receipt with +200 and balance 200.
@@ -395,10 +396,10 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 ### W7. Stock overview, low stock, near expiry, doctor hint
 
 - [ ] **W7.1** Stock > filter **Low stock** (Filter box on the shelf view). EXPECTED: `MT-CTZ10` (50 on the shelf, reorder level 60) is listed as **Low**; `MT-PCM650` (300 against 50) is not.
-- [ ] **W7.2** On the Medicines tab the **Missing GST** panel still lists `MT-DOM10`. On the home tiles: "Low stock" counts `MT-CTZ10` among others (write down the number; the showcase stock may add more) and "Medicines without GST" shows **1**.
+- [ ] **W7.2** On the Medicines page the **Missing GST** panel still lists `MT-DOM10`. On **Pharmacy > Dashboard** (Mahesh): the card "Low stock" counts `MT-CTZ10` among others (write down the number; the showcase stock may add more) and "Needs attention" says "1 medicine has no GST rate" with a **Set GST** button.
 - [ ] **W7.3** Stock filter **Expiring soon**. EXPECTED: `MT-VITD` batch `VITD02` (about 80 days left) is listed with "N days left" (N is about 80). Filter **Expired**: batch `VITD00` shows "expired ... days ago".
-- [ ] **W7.4** Under the stock list find **Expiring soon**, "Days before expiry". Change `90` to `30`, Save. EXPECTED: "Saved." Filter Expiring soon: `VITD02` is gone from the list (more than 30 days left). Set it back to `90`, Save: it returns.
-- [ ] **W7.5** Press the Pharmacy home tile **Expiring soon**. EXPECTED: the Stock tab opens.
+- [ ] **W7.4** Open **Settings > Pharmacy > Stock and expiry**. Find "Days before expiry". Change `90` to `30`, Save. EXPECTED: "Saved." Filter Expiring soon: `VITD02` is gone from the list (more than 30 days left). Set it back to `90` (in Settings > Pharmacy > Stock and expiry), Save: it returns.
+- [ ] **W7.5** On the Pharmacy dashboard press the card **Expiring soon**. EXPECTED: the Stock page opens.
 - [ ] **W7.6 Doctor hint (the ready-made Doctor role, nothing extra to set up).** The hint needs a visit in consultation, so do steps **W8.1, W8.2 and W8.3** now (register the patient, take the visit, the doctor presses **Start consultation**), then come back here. As **Dr. Vinayak Hegde**, in the Prescription box press **Add medicine**, search `Paracetamol 650`, pick it. EXPECTED under it: **"In stock here: ..."** with the quantity (**300** tablets at this moment). It shows a quantity only, never a price or a batch.
 - [ ] **W7.7** Pick `Domperidone 10`. EXPECTED: "In stock here: ..." **20** tablets. Pick `Ibuprofen 400` (made by the upload, no stock): **"Not in stock here"**. Press **Remove** on all the rows so W8.4 starts with an empty box.
 - [ ] **W7.7b Same medicine in stock.** The medicine master has a field **Composition** (the generic name). As **Mahesh Shetty** open **Pharmacy > Medicines**, find `Paracetamol 650` and note its **Composition** and **Strength** exactly. Edit `Ibuprofen 400 mg Tablet` (no stock): type the same text in **Composition** and the same in **Strength**, Save. As the doctor open the consultation page, **Add medicine**, pick `Ibuprofen 400 mg Tablet`. EXPECTED: **"Not in stock here"** and under it **"Same medicine in stock: ..."** naming `Paracetamol 650` (brand names only, no quantity, no price, no batch). Pick `Domperidone 10` or any in-stock medicine: no "Same medicine" line. Then, as Mahesh, empty the **Composition** of `Ibuprofen 400 mg Tablet` again and Save. (If `Paracetamol 650` has no Composition text, write down "no composition" in the Results Log and skip the rest of this step.) Remove the rows.
@@ -426,13 +427,13 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 
 #### W8B. The pharmacy inbox
 
-- [ ] **W8.7** As **Mahesh Shetty** open **Pharmacy > Prescriptions**. EXPECTED: a card for **Savitha Hiremath** with the token, "Dr Vinayak Hegde", "5 of 5 medicines still to give", **Expires in 3 days** (the window is 3 days).
+- [ ] **W8.7** As **Mahesh Shetty** open **Pharmacy > Prescriptions**. EXPECTED: a card for **Savitha Hiremath** with the token, "Dr. Vinayak Hegde", "5 of 5 medicines still to give", **Expires in 3 days** (the window is 3 days).
 - [ ] **W8.8** Search `Savitha`, then search her phone `9845012345`, then search her token. EXPECTED: found each time. Search `zzzz`: "No prescription matches. Change the search or the filter."
 - [ ] **W8.9** Press **Open prescription**. EXPECTED: patient, UHID, phone, doctor, "Stays open 3 days (an admin setting)", and the five lines. The unlisted one says "Not in the medicine list". A note says opening or printing is recorded.
 - [ ] **W8.10** Press **Print prescription**. EXPECTED: the print page opens with the patient and the medicines. Close it.
 - [ ] **W8.11** Mark the `Herbal cough syrup` line with the Mark box as **Bought outside** (use the Mark choice on that line). EXPECTED: the line status changes; the card now says "4 of 5 medicines still to give". Mark it back to Pending.
 - [ ] **W8.12** Switch the view **Show** to **Who opened what** (needs the settings right: Mahesh has it). EXPECTED: rows for "Opened" and "Printed" with your name and the patient.
-- [ ] **W8.13 The 3-day window.** Under Prescriptions find the **Open for / Days a prescription stays open** setting: it is `3`. Type `0`: EXPECTED "Type a whole number of days from 1 to 30." Type `31`: same message. Leave `3`.
+- [ ] **W8.13 The 3-day window.** Open **Settings > Pharmacy > Prescriptions**: the setting **Days a prescription stays open** is `3`. Type `0`: EXPECTED "Type a whole number of days from 1 to 30." Type `31`: same message. Leave `3`.
 - [ ] **W8.14** Set the filter to **All, with expired**. EXPECTED: old prescriptions of the showcase history (about 3 days old or more) appear with the status **Expired**; today's one shows "Expires in 3 days". Set the filter back to Open: the expired ones are gone.
 
 #### W8C. Bill this
@@ -448,15 +449,16 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 - [ ] **W8.16** Change the Paracetamol quantity to `16`, then back to `15`. EXPECTED: the pharmacist can change it; the bill is worked out again each time.
 - [ ] **W8.17** Check the lines before paying. EXPECTED: Paracetamol Amount **150.00** (Rate 9.52, GST 5%); Cetirizine Amount **20.00** (Rate 3.57, GST 12%); Azithromycin Amount **120.00** (Rate 107.14, GST 12%); Vitamin D3 Amount **130.00** (Rate 116.07, GST 12%). Totals: "Amount before GST **383.93**", "GST **36.07**", "To pay **420.00**". (A difference of one paisa: write both numbers.)
 - [ ] **W8.18** Press **Full amount** under Cash. Press **Make the bill**. EXPECTED: "Bill made", a bill number (WRITE DOWN: first bill of the pharmacy, probably `PB/2026-27/00001`), Total 420.00, Paid 420.00.
+- [ ] **W8.7b The doctor's title shows once.** On that card, and on the dashboard list "Prescriptions waiting", and on the counter banner of the prescription, the doctor is written **Dr. Vinayak Hegde**. EXPECTED: never "Dr Dr. Vinayak Hegde". (A name that is stored without the title would show it added once.)
 - [ ] **W8.19** Open **Pharmacy > Prescriptions** and open Savitha's prescription. EXPECTED: the lines for Paracetamol, Cetirizine, Azithromycin and Vitamin D3 show **Given** (or "Partly given"); the card says "1 of 5 medicines still to give" (the unlisted syrup).
 - [ ] **W8.20** Stock now (WRITE DOWN and compare): `MT-PCM650` **285** (300 - 15), `MT-CTZ10` **45**, `MT-AZT500` **54**, `MT-VITD` on hand **28** (32 - 4; the sellable batch VITD01 has 16 left).
 - [ ] **W8.21** Open **Pharmacy > Bills** and find this bill by its number. Keep it: it is the first bill of the day (called **P1** in the cross-checks).
 
 ### W9. The counter
 
-Use **Lakshmi Prabhu** (Pharmacist, private window) for all bills called B1 to B10 and C1 (credit, W12). A person who bills here should open a shift first.
+Use **Lakshmi Prabhu** (Pharmacist, private window) for all bills called B1 to B10 and C1 (credit, W12). No shift is needed: shifts are hidden from the screens (the rule "sell only inside an open shift" is off).
 
-- [ ] **W9.1 Open a shift.** On **Pharmacy > Counter** (press **New sale** on the Pharmacy page) the "Your shift" strip says "No shift open". Choose Counter `Front Counter`, Cash in the drawer `500`, press **Open shift**. EXPECTED: "Shift opened." and the strip says "Shift open since ... · Front Counter". WRITE DOWN the cash float: 500.00.
+- [ ] **W9.1 The counter opens.** On **Pharmacy > New sale** the counter opens with no "Your shift" strip and no "Open shift" form. EXPECTED: you can search a medicine at once.
 - [ ] **W9.2 Search.** In "Find a medicine" type `par`. EXPECTED: a list with Paracetamol 650 mg Tablet showing "285 in stock" (or the units) and "MRP 100.00 a pack". Press Enter: the first match is added to the basket as 1 **strip**.
 - [ ] **W9.3 B1: one strip, cash.** The line shows Rate **95.24**, GST **5%**, Amount **100.00**; "Amount before GST 95.24", "GST 4.76", "To pay 100.00". Cash: press **Full amount**. Press **Make the bill**. EXPECTED: "Bill made", total 100.00, Paid 100.00. WRITE DOWN the bill number (B1) and stock: `MT-PCM650` **275**.
 - [ ] **W9.4** Press **Print the bill** on the done screen. EXPECTED: a print page opens in a new tab (checked in W10). Close it. Press **New sale**.
@@ -475,7 +477,7 @@ Use **Lakshmi Prabhu** (Pharmacist, private window) for all bills called B1 to B
 - [ ] **W9.17 B9: two quick clicks = one bill.** New sale: Azithromycin, 1 strip, Cash full. Double-click **Make the bill** quickly. EXPECTED: one "Bill made". Bills list later shows one bill (check in W10). WRITE DOWN B9. Stock `MT-AZT500` **42**.
 - [ ] **W9.18 B10: lost answer, Check again.** New sale: Azithromycin, 1 strip, Cash full. Open the browser developer tools (F12) > Network, set throttling to **Offline** right after you press **Make the bill** (press the button, then at once switch Offline), then switch back to **No throttling**. EXPECTED: the message "No answer came back, so the bill may already be made. Do not close this page..." The basket is **locked** (search, lines, customer and payment boxes cannot be edited; Clear the basket is disabled) and the button now says **Check again**. Press **Check again**. EXPECTED: "Bill made" and the line "This bill was already made; nothing was added twice." (or the first press succeeded). WRITE DOWN B10. Then open **Bills / My bills**: exactly **one** new bill for this sale. Stock `MT-AZT500` **36**.
       If your timing fails (the bill went through normally), just note it and repeat once with Offline set a little earlier.
-- [ ] **W9.19** WRITE DOWN the state of the pharmacist's shift for W14: bills made so far by Lakshmi: B1 to B10 = 10 bills (C1 comes in W12).
+- [ ] **W9.19** WRITE DOWN: bills made so far by Lakshmi: B1 to B10 = 10 bills (C1 comes in W12). They are used by the Day collection (W18 and 5.2.7).
 - [ ] **W9.20 Stock after the counter (compare with what you wrote).** `MT-PCM650` **227** (137 + 90), `MT-CTZ10` **45**, `MT-AZT500` **36**, `MT-ALZ025` **40**, `MT-MOR10` **15**, `MT-PAN40` **30**, `MT-VITD` on hand **28**, `MT-DOM10` **20**.
 
 ### W10. Bills and printing
@@ -491,7 +493,7 @@ Use **Lakshmi Prabhu** (Pharmacist, private window) for all bills called B1 to B
 
 ### W11. Returns
 
-Do these as Lakshmi Prabhu (she has the right to return). The shift is open, so the refunds count in it.
+Do these as Lakshmi Prabhu (she has the right to return). The three credit notes are hers (they appear under her name in the Day collection).
 
 - [ ] **W11.1 R1: return one strip, back on the shelf.** Open bill **B1** and press **Return**. EXPECTED: page "Return items of a bill" with the bill line "Sold 1 strip". Return in `strip`, Quantity `1`, What happens: **Back on the shelf**, Why `Customer changed the mind`. Press **Continue**. EXPECTED: "The refund is 100.00. Say how it is given." Cash: **Full amount** (100.00). Press **Make the return**. EXPECTED: "Return made", "Credit note CN/2026-27/00001", "Value of the return: 100.00", "Refunded: 100.00". WRITE DOWN the credit note number (R1). Stock `MT-PCM650` **237** (227 + 10); batch A 147.
 - [ ] **W11.2** Press **Print the credit note**. EXPECTED: header of the branch profile, "Against bill" = B1, lines, "Credit note value 100.00", "Refunded 100.00".
@@ -502,7 +504,7 @@ Do these as Lakshmi Prabhu (she has the right to return). The shift is open, so 
 
 ### W12. Credit and dues
 
-- [ ] **W12.1** As **Mahesh Shetty** open **Pharmacy > Customers > Add a customer**. Type of customer **Staff**. In "Find the staff member" type `Kav`. (The label says "name or email" but the search matches name and staff code: write this wording note in the Results Log.) EXPECTED: the list shows `Kavitha Nayak` with her **staff code** beside the name (for example NU002) and **no email and no phone**. Choose her. Tick **Credit allowed**, Credit limit `150`. Press **Save**. EXPECTED: "Saved." The list shows Kavitha Nayak, Staff, credit **Allowed, limit 150.00**.
+- [ ] **W12.1** As **Mahesh Shetty** open **Pharmacy > Customers > Add a customer**. Type of customer **Staff**. In "Find the staff member" type `Kav`. (The label says "name or staff code": the search matches those two.) The person list is a search made for the pharmacy: it needs only the customer right, not the staff-list right. EXPECTED: the list shows `Kavitha Nayak` with her **staff code** beside the name (for example NU002) and **no email and no phone**. Choose her. Tick **Credit allowed**, Credit limit `150`. Press **Save**. EXPECTED: "Saved." The list shows Kavitha Nayak, Staff, credit **Allowed, limit 150.00**.
       (The admin does not need the staff-list right for this search.)
 - [ ] **W12.2** Add an **IPD** customer: Name `Mr Basavaraj Patil`, IPD admission number `ADM-2026-0142`, Credit allowed ticked, limit empty. EXPECTED: saved; credit shows "hospital limit". Add a **Walk-in** customer `Ramya Shetty` phone `9845077777`: the Credit allowed box is not available for walk-in or OPD patients.
 - [ ] **W12.3 C1: sale on credit.** As **Lakshmi Prabhu**: New sale, one strip Paracetamol. In "Find a customer" type `Kav` and choose Kavitha Nayak (the box says Credit allowed, limit 150.00). Leave payments empty. EXPECTED: "Left on credit 100.00". Make the bill. EXPECTED: "Bill made", Paid 0.00, **"Left on credit 100.00"**. WRITE DOWN C1. Stock `MT-PCM650` **228**.
@@ -526,117 +528,106 @@ Do these as Lakshmi Prabhu (she has the right to return). The shift is open, so 
 - [ ] **W13.8 Ad-hoc discounts.** New sale as admin: Paracetamol 2 strips (200.00). "Discount on the whole bill (rupees)" `20`, "Why the discount is given" `Regular customer`. EXPECTED: To pay **180.00** ("Amount before GST 171.43", "GST 8.57"). Make the bill with cash. WRITE DOWN **A3** = 180.00. Stock `MT-PCM650` **188**.
 - [ ] **W13.9 A reason is needed.** New sale, one strip, discount `10` and no reason, Make the bill. EXPECTED: "A reason is needed for the price change or discount." Clear.
 - [ ] **W13.10 Line discount.** In "Price and discount" on a line there is also "Discount on this line (rupees)". Type `5` and reason: it works; do not bill it. Clear.
-- [ ] **W13.11 The pharmacist.** As **Lakshmi Prabhu** open the counter: the **Coupon code** box is there (she may apply a coupon) but there is no "Discount on the whole bill" box, and the **Offers** tab does not exist for her.
+- [ ] **W13.11 The pharmacist.** As **Lakshmi Prabhu** open the counter: the **Coupon code** box is there (she may apply a coupon) but there is no "Discount on the whole bill" box, and the **Offers** item does not exist in her menu.
 
-### W14. Shifts and cash closing
+### W14. Department supply (as Mahesh Shetty)
 
-Lakshmi's shift has been open since W9.1.
+- [ ] **W14.1** New sale: Azithromycin 500 mg Tablet, 1 strip. In the Customer box tick **Medicines go to a hospital department**. EXPECTED: the text "The patient pays this bill. The medicines are given to the department named here." Department `Operation Theatre`. Pay cash full (120.00), Make the bill. WRITE DOWN **A4** = 120.00. Stock `MT-AZT500` **30**.
+- [ ] **W14.2** Open the bill. EXPECTED: "Given to department: Operation Theatre". Print it: the sheet says "Paid by patient, given to hospital department Operation Theatre". In the Bills list the kind says "Given to department".
+- [ ] **W14.3** New sale, department box ticked, department name **empty**, Make the bill: "Enter the department name." Clear.
+- [ ] **W14.4** Open **Pharmacy > To departments**. EXPECTED: "Given to departments": Operation Theatre, Bills **1**, Units **6**, "Billed to patients 120.00", Medicines "Azithromycin 500 mg Tablet: 6".
+- [ ] **W14.5** As Lakshmi: the department tick is not in the Customer box and the **To departments** item is not in her menu.
 
-- [ ] **W14.1** As **Lakshmi Prabhu** open **Pharmacy > Shifts > My shift**. EXPECTED: "Open since ... at Front Counter", "Cash in the drawer at the start **500.00**", "Bills made **12**" (B1 to B10, C1 and C2), "Billed **1,440.00**", and "What the system expects in the drawer" per mode.
-- [ ] **W14.2 Work out the expected numbers on paper, then compare.**
-  - Billed = B1 100 + B2 50 + B3 230 + B4 90 + B5 120 + B6 60 + B7 250 + B8 100 + B9 120 + B10 120 + C1 100 + C2 100 = **1,440.00**.
-  - Cash expected = float 500.00 + cash on bills (B1 100, B2 50, B3 130, B4 90, B6 60, B7 250, B8 100, B9 120, B10 120 = 1,020.00) + C2 cash 60.00 - cash refunds (R1 100 + R2 30 + R3 10 = 140.00) = **1,440.00**. The dues payment of W12.7 (cash 20.00) was taken by Mahesh, who has no shift, so it is **not** in Lakshmi's shift.
-  - UPI expected = B3 100.00 + B5 120.00 = **220.00** (the UPI dues payment of 40.00 was also taken by Mahesh, so it is not here).
-  - Card expected = 0.00.
-
-  EXPECTED on screen: Cash **1,440.00**, UPI **220.00**. If the screen differs, write the screen numbers in the Results Log; do not assume you are wrong.
-
-- [ ] **W14.3 Close with a difference.** Press **Close my shift**. Count: Cash `1435` (5 short), UPI `220`. EXPECTED: under Cash "Expected 1,440.00" and a difference of 5.00; a box "Why is there a difference". Press **Close the shift** without a reason: "Write why the money does not match." Type `Five rupees change given short` and press **Close the shift**. EXPECTED: "The shift is closed."
-- [ ] **W14.4** My shift now says "No shift is open." Under "My earlier shifts" the shift is listed **Closed** with a difference of 5.00 (short).
-- [ ] **W14.5 Admin sees every shift.** As **Mahesh Shetty** open **Pharmacy > Shifts**. EXPECTED: "All shifts" shows Lakshmi's shift with its difference; press **Details**: counts per mode (Cash expected 1,440.00, counted 1,435.00; UPI expected 220.00, counted 220.00) and the reason text.
-- [ ] **W14.6 Admin closes someone else's shift.** As Lakshmi open a new shift (Front Counter, float `200`). As Mahesh press **Close it** on that shift, count Cash `200`, UPI `0`. EXPECTED: it closes; the counts show "Matches".
-- [ ] **W14.6b** As Lakshmi open a shift (Front Counter, float `0`) and press **Close my shift** at once: Cash `0`, UPI `0`. EXPECTED: "No money moved in this shift; it can be closed." (or it closes with no difference).
-- [ ] **W14.7 Require an open shift.** Mahesh: Billing settings > Rules > tick "Sell only inside an open shift", Save rules. As Lakshmi (no shift open) open the counter and try to make a bill: EXPECTED "Open your shift to start billing." Untick the rule again and Save rules.
-
-### W15. Department supply (as Mahesh Shetty)
-
-- [ ] **W15.1** New sale: Azithromycin 500 mg Tablet, 1 strip. In the Customer box tick **Medicines go to a hospital department**. EXPECTED: the text "The patient pays this bill. The medicines are given to the department named here." Department `Operation Theatre`. Pay cash full (120.00), Make the bill. WRITE DOWN **A4** = 120.00. Stock `MT-AZT500` **30**.
-- [ ] **W15.2** Open the bill. EXPECTED: "Given to department: Operation Theatre". Print it: the sheet says "Paid by patient, given to hospital department Operation Theatre". In the Bills list the kind says "Given to department".
-- [ ] **W15.3** New sale, department box ticked, department name **empty**, Make the bill: "Enter the department name." Clear.
-- [ ] **W15.4** Open **Pharmacy > To departments**. EXPECTED: "Given to departments": Operation Theatre, Bills **1**, Units **6**, "Billed to patients 120.00", Medicines "Azithromycin 500 mg Tablet: 6".
-- [ ] **W15.5** As Lakshmi: the department tick is not in the Customer box and the **To departments** tab is not shown.
-
-### W16. Stock changes (as Mahesh Shetty, Hubballi Main)
+### W15. Stock changes (as Mahesh Shetty, Hubballi Main)
 
 Open **Pharmacy > Stock changes**. Three parts: "Write-off and expired stock", "Supplier returns", "Stock audit". WRITE DOWN `MT-PAN40` is **30** and `MT-VITD` on hand **28**.
 
-- [ ] **W16.1 Write-off.** Part "Write-off and expired stock", search `PAN40`, press **Write off** on batch `PAN40A`. Units to take out `0`: "Type a whole number of units above zero." Units `5`, reason empty: "Write the reason." Reason `Strips damaged in storage`, press **Write off**. EXPECTED: "Done. Pantoprazole 40 mg Tablet, batch PAN40A: 25 units left." Stock `MT-PAN40` **25**.
-- [ ] **W16.2 Expired disposal.** Filter **Expired**. EXPECTED: batch `VITD00` is listed with the badge **Expired** and the button **Dispose**. Press **Dispose**, leave Units empty (it takes all that is left), reason `Expired stock removed`, press **Dispose**. EXPECTED: "Done. Vitamin D3 60000 IU Capsule, batch VITD00: 0 units left." `MT-VITD` on hand is now **24** (28 - 4). WRITE DOWN: 24.
-- [ ] **W16.3 Write-off is recorded.** Stock > Batches > open `PAN40A`. EXPECTED: History row "Write-off" -5 with your name and the reason.
-- [ ] **W16.4 Supplier return.** Part "Supplier returns" > **New supplier return**. Supplier `Karnataka Medico Distributors`, Credit note number `CRN-KMD-0042`. Add batch `PAN40A`, Units `5`, reason `Damaged on arrival`. Press **Save return**. EXPECTED: the return is listed; stock `MT-PAN40` **20**. Open it: the batch, units, reason, credit note.
-- [ ] **W16.5** Supplier return with Units `0` or empty reason: "Type a whole number of units above zero for every batch." / "Write a reason for every batch."
-- [ ] **W16.6 Stock audit.** Part "Stock audit". Under "What to count" type `MT-PAN40` in "Medicine name or code" (so the audit counts only your Pantoprazole), press **Start an audit**. EXPECTED: "Audit in progress", a count sheet with one batch `PAN40A` ("System said 20"). Type counted **18**, press **Save counts**. EXPECTED: "Counts saved." and "1 of 1 batches counted, 1 with a difference".
-- [ ] **W16.7 Moved since count.** Before approving, make a sale of one strip of Pantoprazole at the counter (as Mahesh: Pantoprazole 40 mg Tablet 1 strip, cash 150.00; this is bill **A5**, 150.00, "Amount before GST 133.93", "GST 16.07"). Stock `MT-PAN40` **10**. Back in the audit: the line shows "Moved since count: recount". Press **Approve and post differences**. EXPECTED: refused: "A batch moved after it was counted... Count the marked batches again, then approve. Nothing was posted." Type recount **8** (counted after the sale: system says 10, shelf has 8). **Save counts**, then **Approve and post differences**. EXPECTED: approved; difference **-2** posted; `MT-PAN40` **8**. A notice appears: "A stock audit was approved: 1 batches corrected, 0 units added, 2 units removed."
-- [ ] **W16.8** Earlier audits lists this audit as **Approved**, "1 batches, +0 / -2 units". Start and **Cancel audit** another one: status Cancelled, nothing posted.
-- [ ] **W16.9 The pharmacist.** As Lakshmi open **Stock changes**. EXPECTED: no **Write off** and no **Dispose** button (she may correct a batch from Stock, but may not write off). In "Stock audit" she cannot start or approve one: the screen says "You may read audits but not start or count one."
+- [ ] **W15.1 Write-off.** Part "Write-off and expired stock", search `PAN40`, press **Write off** on batch `PAN40A`. Units to take out `0`: "Type a whole number of units above zero." Units `5`, reason empty: "Write the reason." Reason `Strips damaged in storage`, press **Write off**. EXPECTED: "Done. Pantoprazole 40 mg Tablet, batch PAN40A: 25 units left." Stock `MT-PAN40` **25**.
+- [ ] **W15.2 Expired disposal.** Filter **Expired**. EXPECTED: batch `VITD00` is listed with the badge **Expired** and the button **Dispose**. Press **Dispose**, leave Units empty (it takes all that is left), reason `Expired stock removed`, press **Dispose**. EXPECTED: "Done. Vitamin D3 60000 IU Capsule, batch VITD00: 0 units left." `MT-VITD` on hand is now **24** (28 - 4). WRITE DOWN: 24.
+- [ ] **W15.3 Write-off is recorded.** Stock > Batches > open `PAN40A`. EXPECTED: History row "Write-off" -5 with your name and the reason.
+- [ ] **W15.4 Supplier return.** Part "Supplier returns" > **New supplier return**. Supplier `Karnataka Medico Distributors`, Credit note number `CRN-KMD-0042`. Add batch `PAN40A`, Units `5`, reason `Damaged on arrival`. Press **Save return**. EXPECTED: the return is listed; stock `MT-PAN40` **20**. Open it: the batch, units, reason, credit note.
+- [ ] **W15.5** Supplier return with Units `0` or empty reason: "Type a whole number of units above zero for every batch." / "Write a reason for every batch."
+- [ ] **W15.6 Stock audit.** Part "Stock audit". Under "What to count" type `MT-PAN40` in "Medicine name or code" (so the audit counts only your Pantoprazole), press **Start an audit**. EXPECTED: "Audit in progress", a count sheet with one batch `PAN40A` ("System said 20"). Type counted **18**, press **Save counts**. EXPECTED: "Counts saved." and "1 of 1 batches counted, 1 with a difference".
+- [ ] **W15.7 Moved since count.** Before approving, make a sale of one strip of Pantoprazole at the counter (as Mahesh: Pantoprazole 40 mg Tablet 1 strip, cash 150.00; this is bill **A5**, 150.00, "Amount before GST 133.93", "GST 16.07"). Stock `MT-PAN40` **10**. Back in the audit: the line shows "Moved since count: recount". Press **Approve and post differences**. EXPECTED: refused: "A batch moved after it was counted... Count the marked batches again, then approve. Nothing was posted." Type recount **8** (counted after the sale: system says 10, shelf has 8). **Save counts**, then **Approve and post differences**. EXPECTED: approved; difference **-2** posted; `MT-PAN40` **8**. A notice appears: "A stock audit was approved: 1 batches corrected, 0 units added, 2 units removed."
+- [ ] **W15.8** Earlier audits lists this audit as **Approved**, "1 batches, +0 / -2 units". Start and **Cancel audit** another one: status Cancelled, nothing posted.
+- [ ] **W15.9 The pharmacist.** As Lakshmi open **Stock changes**. EXPECTED: no **Write off** and no **Dispose** button (she may correct a batch from Stock, but may not write off). In "Stock audit" she cannot start or approve one: the screen says "You may read audits but not start or count one."
 
-### W17. Branch transfers
+### W16. Branch transfers
 
 Hubballi Main has `MT-PAN40` **8**. Dharwad has `MT-PCM650` 100 and `MT-AZT500` 24 (from W5). Send PAN40 from Hubballi to Dharwad. First **buy** more PAN40 so a pack can be sent: receive in Hubballi a pack.
 
-- [ ] **W17.1** In Hubballi: Stock > Receive goods: supplier `MT-SUP1`, invoice `INV-2026-1006`, `MT-PAN40`, batch `PAN40B`, expiry `11/2028`, Pack, quantity `2`, price `90`, MRP `150`. Save (total 180.00). Stock `MT-PAN40` **28** (A 8, B 20).
-- [ ] **W17.2 New transfer.** **Pharmacy > Transfers > New transfer**. Send to **Dharwad Clinic**. Search `Pantoprazole`, item: Send as **Pack**, Quantity `1`. Note `Pantoprazole for Dharwad`. Press **Send**. EXPECTED: the transfer is listed "In transit", from Hubballi Main to Dharwad Clinic, **10 units**. The earliest expiry goes first: the batch sent is `PAN40A` (8 units) and `PAN40B` (2 units). Stock in Hubballi `MT-PAN40` **18** (the stock left at once).
-- [ ] **W17.3 Not enough stock.** New transfer: Pantoprazole **Pack** quantity `20`. EXPECTED: "There is not enough unexpired stock of a medicine on the list." Cancel.
-- [ ] **W17.4 Same branch.** The "Send to" list does not offer Hubballi Main (it is your own branch).
-- [ ] **W17.5 Dharwad confirms with a shortfall.** Switch **Active branch** to **Dharwad Clinic**. Open **Transfers**. EXPECTED: "Coming to this branch": the transfer "In transit". Open it. Under "Confirm what arrived" there is one row per batch (`PAN40A` sent 8, `PAN40B` sent 2). Type arrived `11` for `PAN40A`. EXPECTED: "Type a whole number from 0 to the number sent for every batch." (More than sent is refused; the screen also stops it.) Type `PAN40A` `6` and `PAN40B` `2`. Press **Confirm arrival**. EXPECTED: status **Received with a difference**; `PAN40A` "2 short". Dharwad stock `MT-PAN40` **8**.
-- [ ] **W17.6** Switch back to **Hubballi Main**. EXPECTED: a notice at the top "A transfer arrived with a difference: 1 batches short, 2 units in all." with **Open the transfer** and **Mark as read**. Press **Mark as read**: it goes.
-- [ ] **W17.7 Reverse.** A confirmed transfer cannot be edited or cancelled; a mistake is corrected by a transfer the other way. In **Dharwad Clinic**: **New transfer**, Send to **Hubballi Main**, Pantoprazole, Send as **Unit**, Quantity `5`, **Send**. Switch to Hubballi Main, open the transfer, type arrived `5`, **Confirm arrival**. EXPECTED: Hubballi `MT-PAN40` **23** (18 + 5), Dharwad **3**.
-- [ ] **W17.8 Pharmacist can see transfers** (stock.adjust): she may open the Transfers tab. The Receptionist and the doctor have no access (W1).
+- [ ] **W16.1** In Hubballi: Stock > Receive goods: supplier `MT-SUP1`, invoice `INV-2026-1006`, `MT-PAN40`, batch `PAN40B`, expiry `11/2028`, Pack, quantity `2`, price `90`, MRP `150`. Save (total 180.00). Stock `MT-PAN40` **28** (A 8, B 20).
+- [ ] **W16.2 New transfer.** **Pharmacy > Transfers > New transfer**. Send to **Dharwad Clinic**. Search `Pantoprazole`, item: Send as **Pack**, Quantity `1`. Note `Pantoprazole for Dharwad`. Press **Send**. EXPECTED: the transfer is listed "In transit", from Hubballi Main to Dharwad Clinic, **10 units**. The earliest expiry goes first: the batch sent is `PAN40A` (8 units) and `PAN40B` (2 units). Stock in Hubballi `MT-PAN40` **18** (the stock left at once).
+- [ ] **W16.3 Not enough stock.** New transfer: Pantoprazole **Pack** quantity `20`. EXPECTED: "There is not enough unexpired stock of a medicine on the list." Cancel.
+- [ ] **W16.4 Same branch.** The "Send to" list does not offer Hubballi Main (it is your own branch).
+- [ ] **W16.5 Dharwad confirms with a shortfall.** Switch **Active branch** to **Dharwad Clinic**. Open **Transfers**. EXPECTED: "Coming to this branch": the transfer "In transit". Open it. Under "Confirm what arrived" there is one row per batch (`PAN40A` sent 8, `PAN40B` sent 2). Type arrived `11` for `PAN40A`. EXPECTED: "Type a whole number from 0 to the number sent for every batch." (More than sent is refused; the screen also stops it.) Type `PAN40A` `6` and `PAN40B` `2`. Press **Confirm arrival**. EXPECTED: status **Received with a difference**; `PAN40A` "2 short". Dharwad stock `MT-PAN40` **8**.
+- [ ] **W16.6** Switch back to **Hubballi Main**. EXPECTED: a notice at the top "A transfer arrived with a difference: 1 batches short, 2 units in all." with **Open the transfer** and **Mark as read**. Press **Mark as read**: it goes.
+- [ ] **W16.7 Reverse.** A confirmed transfer cannot be edited or cancelled; a mistake is corrected by a transfer the other way. In **Dharwad Clinic**: **New transfer**, Send to **Hubballi Main**, Pantoprazole, Send as **Unit**, Quantity `5`, **Send**. Switch to Hubballi Main, open the transfer, type arrived `5`, **Confirm arrival**. EXPECTED: Hubballi `MT-PAN40` **23** (18 + 5), Dharwad **3**.
+- [ ] **W16.8 Pharmacist can see transfers** (stock.adjust): she may open the Transfers page. The Receptionist and the doctor have no access (W1).
 
-### W18. Purchase orders (as Mahesh Shetty, Hubballi Main)
+### W17. Purchase orders (as Mahesh Shetty, Hubballi Main)
 
-- [ ] **W18.1** **Pharmacy > Purchase orders > New purchase order**. Supplier `Karnataka Medico Distributors`. Expected on (optional): 7 days from today. Press **Add all low-stock medicines**. EXPECTED: a message "N low-stock medicines were added. Type the quantity for each." (includes `MT-CTZ10` and `MT-PAN40` is not low any more: 23 > 20). Remove all except Cetirizine; then add by search: `MT-PAN40` and `MT-AZT500`. Quantities as **Pack**: Cetirizine `10`, Pantoprazole `10`, Azithromycin `5`. Expected price per unit: leave empty. Press **Save the order**. EXPECTED: the order appears as **Draft** with an order number (WRITE DOWN: PO number).
-- [ ] **W18.2 Change.** Open the order, **Change the order**, set Cetirizine to `8`, **Save the order**. EXPECTED: saved; quantities Ordered 8 / 10 / 5 packs.
-- [ ] **W18.3 Send.** Press **Send the order**. EXPECTED: status **Sent**. (Approval is off by default.)
-- [ ] **W18.4 Print.** Press **Print the order**. EXPECTED: the page "Purchase order <number>" with To (supplier), Date, Expected on, a table No., Medicine, Quantity, Expected price.
-- [ ] **W18.5 First part of the delivery.** Open the order, **Receive a delivery**. Invoice `INV-2026-2001`, Received on today. For Pantoprazole: batch `PAN40C`, expiry `12/2028`, Received as **Pack**, quantity `6`, price `90`, MRP `150`. Leave Cetirizine and Azithromycin without a batch (they did not come). Save the delivery. EXPECTED: "The delivery was saved." Status **Partly received**; Pantoprazole "Received 6, Still to come 4 packs"; others still to come in full. Stock `MT-PAN40` **83** (23 + 60).
-- [ ] **W18.6 Second part.** Receive a delivery again: invoice `INV-2026-2002`, Pantoprazole batch `PAN40D`, expiry `12/2028`, Pack `4`, price `90`, MRP `150`; Azithromycin batch `AZT500B`, expiry `11/2028`, Pack `5`, price `85`, MRP `120`. Save. EXPECTED: Pantoprazole fully received (10 of 10), Azithromycin 5 of 5; Cetirizine 0 of 8 still to come; status stays **Partly received**. Stock `MT-PAN40` **123**, `MT-AZT500` **60** (30 + 30).
-- [ ] **W18.7 Close.** Press **Close the order (nothing more is coming)** and confirm. EXPECTED: the order is closed (no more deliveries); Cetirizine is no longer expected.
-- [ ] **W18.8** Receiving against a closed order: the **Receive a delivery** button is gone, or the action says "This order is not open for deliveries".
-- [ ] **W18.9 Cancel a new order.** Make a new order (any item), Send it, then **Cancel the order**: EXPECTED works (no goods yet). Make another, receive one pack against it, then try **Cancel the order**: refused ("Goods were already received against this order, so it cannot be cancelled. Close it instead.").
-- [ ] **W18.10 Price history.** In the order detail press **Price history** on a medicine: lists each receipt: date, supplier, invoice, batch, cost per pack and MRP.
-- [ ] **W18.11 Approval setting.** Purchase order settings: tick "An order must be approved before it is sent", Save. New order: the button becomes **Send for approval**; status "Waiting for approval"; as Mahesh (may change pharmacy settings) **Approve and send**. Untick the setting again.
+- [ ] **W17.1** **Pharmacy > Purchase orders > New purchase order**. Supplier `Karnataka Medico Distributors`. Expected on (optional): 7 days from today. Press **Add all low-stock medicines**. EXPECTED: a message "N low-stock medicines were added. Type the quantity for each." (includes `MT-CTZ10` and `MT-PAN40` is not low any more: 23 > 20). Remove all except Cetirizine; then add by search: `MT-PAN40` and `MT-AZT500`. Quantities as **Pack**: Cetirizine `10`, Pantoprazole `10`, Azithromycin `5`. Expected price per unit: leave empty. Press **Save the order**. EXPECTED: the order appears as **Draft** with an order number (WRITE DOWN: PO number).
+- [ ] **W17.2 Change.** Open the order, **Change the order**, set Cetirizine to `8`, **Save the order**. EXPECTED: saved; quantities Ordered 8 / 10 / 5 packs.
+- [ ] **W17.3 Send.** Press **Send the order**. EXPECTED: status **Sent**. (Approval is off by default.)
+- [ ] **W17.4 Print.** Press **Print the order**. EXPECTED: the page "Purchase order <number>" with To (supplier), Date, Expected on, a table No., Medicine, Quantity, Expected price.
+- [ ] **W17.5 First part of the delivery.** Open the order, **Receive a delivery**. Invoice `INV-2026-2001`, Received on today. For Pantoprazole: batch `PAN40C`, expiry `12/2028`, Received as **Pack**, quantity `6`, price `90`, MRP `150`. Leave Cetirizine and Azithromycin without a batch (they did not come). Save the delivery. EXPECTED: "The delivery was saved." Status **Partly received**; Pantoprazole "Received 6, Still to come 4 packs"; others still to come in full. Stock `MT-PAN40` **83** (23 + 60).
+- [ ] **W17.6 Second part.** Receive a delivery again: invoice `INV-2026-2002`, Pantoprazole batch `PAN40D`, expiry `12/2028`, Pack `4`, price `90`, MRP `150`; Azithromycin batch `AZT500B`, expiry `11/2028`, Pack `5`, price `85`, MRP `120`. Save. EXPECTED: Pantoprazole fully received (10 of 10), Azithromycin 5 of 5; Cetirizine 0 of 8 still to come; status stays **Partly received**. Stock `MT-PAN40` **123**, `MT-AZT500` **60** (30 + 30).
+- [ ] **W17.7 Close.** Press **Close the order (nothing more is coming)** and confirm. EXPECTED: the order is closed (no more deliveries); Cetirizine is no longer expected.
+- [ ] **W17.8** Receiving against a closed order: the **Receive a delivery** button is gone, or the action says "This order is not open for deliveries".
+- [ ] **W17.9 Cancel a new order.** Make a new order (any item), Send it, then **Cancel the order**: EXPECTED works (no goods yet). Make another, receive one pack against it, then try **Cancel the order**: refused ("Goods were already received against this order, so it cannot be cancelled. Close it instead.").
+- [ ] **W17.10 Price history.** In the order detail press **Price history** on a medicine: lists each receipt: date, supplier, invoice, batch, cost per pack and MRP.
+- [ ] **W17.11 Approval setting.** Purchase order settings: tick "An order must be approved before it is sent", Save. New order: the button becomes **Send for approval**; status "Waiting for approval"; as Mahesh (may change pharmacy settings) **Approve and send**. Untick the setting again.
 
-### W19. Reports and the home dashboard
+### W18. Reports and the dashboard
 
 Do this after all bills. As Mahesh Shetty open **Pharmacy > Reports**, pick From and To = **today**. All the checks of numbers are in part 5; here you check that every report opens.
 
-- [ ] **W19.1** Home tiles "Pharmacy today": **Sales today** (bills), **Returned today**, **Owed to the pharmacy**, **Low stock**, **Expiring soon**, **Medicines without GST** (1), **Open shifts**. Write down each. EXPECTED: no invented numbers; Owed = **80.00**, 1 customer.
-- [ ] **W19.2** Reports: pick **Daily sales**: a table with a day row for today, a small bar chart, a totals row. Pick **By payment mode**, **GST summary** (press **Download GST summary as Excel**: a file `pharmacy-gst-summary.xlsx` downloads), **Returns**, **Discounts**, **Price changes**, **Stock value**, **Schedule H1 and X register**. EXPECTED each opens without an error.
-- [ ] **W19.3** Pick a range of more than a year (From `01/01/2025`, To today). EXPECTED: "Choose at most one year."
-- [ ] **W19.4** Price changes: B4 listed with Original price 100.00, New price 90.00, reason `Damaged outer carton`, Changed by Lakshmi Prabhu. Discounts: A1, A2, A3 with the offer name or the reason and "Billed by". Register: B6 (`Rajesh Kamath`, `Dr Prakash Hegde`, `KMC41234`) and B7 (`Gangamma Naik`) with Schedule H1 and X.
-- [ ] **W19.5** The Pharmacist (Lakshmi) has no Reports tab.
+- [ ] **W18.1 Dashboard of the admin.** As Mahesh open **Pharmacy > Dashboard**. EXPECTED: cards **Sales today 2,441.00** ("18 bills", dark card), **Cash 2,081.00**, **UPI 220.00**, **On credit 140.00**, **Returned today 140.00** ("3 credit notes"), **Owed to the pharmacy 80.00** ("1 customer"), **Stock value** (at cost price: write it down; `MT-PCM650` alone is 1,146.00 at the end of the stock arithmetic in 5.1), **Prescriptions waiting**. No card says anything about a shift. Under "Needs attention": "1 medicine has no GST rate" (`MT-DOM10`) with **Set GST**, the low-stock line with **Create purchase order**, the expiring line with **Review batches**. A chart "Sales, last 7 days" with seven bars, today's bar in the darker navy and the others lighter, and "Top selling today" with Paracetamol 650 first. Write down each number. EXPECTED: no invented numbers.
+- [ ] **W18.1b Dashboard of the pharmacist.** As Lakshmi open **Pharmacy > Dashboard**. EXPECTED: "Good <morning/afternoon/evening>, Lakshmi", the box **Is a medicine in stock?** (type `par`, pick Paracetamol 650: "In stock here: ..." with the quantity only), cards Prescriptions waiting, Low stock, Expiring soon, Owed to the pharmacy (80.00, 1 customer), a blue banner "1 medicine has no GST rate and cannot be sold yet. Ask your pharmacy admin to set it.", and the lists Prescriptions waiting (patient, token, "Dr. ...", "N medicines to give", expiry in red when today, **Open**), Low stock, Expiring soon. EXPECTED: **no** Sales today, Cash, UPI, Stock value, set-up box, chart or top-selling list, and no shift card.
+- [ ] **W18.1c Empty states.** Sign in on the Dharwad Clinic branch as Mahesh (Active branch **Dharwad Clinic**, W5): the dashboard says "No sales yet today" with a sentence, not a row of zeros, and the lists say in words that nothing is waiting. Change the branch back to Hubballi Main.
+- [ ] **W18.2** Reports: pick **Daily sales**: a table with a day row for today, a small bar chart, a totals row. Pick **Day collection** (the first report: checked in W18.6), **By payment mode**, **GST summary** (press **Download GST summary as Excel**: a file `pharmacy-gst-summary.xlsx` downloads), **Returns**, **Discounts**, **Price changes**, **Stock value**, **Schedule H1 and X register**. EXPECTED each opens without an error.
+- [ ] **W18.3** Pick a range of more than a year (From `01/01/2025`, To today). EXPECTED: "Choose at most one year."
+- [ ] **W18.4** Price changes: B4 listed with Original price 100.00, New price 90.00, reason `Damaged outer carton`, Changed by Lakshmi Prabhu. Discounts: A1, A2, A3 with the offer name or the reason and "Billed by". Register: B6 (`Rajesh Kamath`, `Dr Prakash Hegde`, `KMC41234`) and B7 (`Gangamma Naik`) with Schedule H1 and X.
+- [ ] **W18.5** The Pharmacist (Lakshmi) has no Reports item in her menu.
+- [ ] **W18.6 Day collection.** Pharmacy > Reports: the first report is **Day collection** ("Money taken at the counter, by person. At closing time, count the drawer and compare it with Cash, then check UPI against the bank app."). Filters: Date (today), Branch (Hubballi Main, read only), Person. EXPECTED with all the worked bills made today:
+  - Cards: **Cash 2,081.00** ("count this in the drawer"), **UPI 220.00** ("match with the bank app"), **On credit 140.00**, **Net after returns 2,301.00** ("Sold 2,441.00 − Returns 140.00").
+  - A line under the cards: "Also today: dues paid in cash 20.00 and by UPI 40.00; refunds paid in cash 140.00 and by UPI 0.00. Cash to count in the drawer: 1,961.00 (Cash + dues in cash − refunds in cash)."
+  - The table (Person, Bills, Cash, UPI, On credit, Sold, Returns, Net): **Lakshmi Prabhu** 12 bills, Cash 1,080.00, UPI 220.00, On credit 140.00, Sold 1,440.00, Returns 140.00, Net 1,300.00; **Mahesh Shetty** 6 bills, Cash 1,001.00, UPI 0.00, On credit 0.00, Sold 1,001.00, Returns 0.00, Net 1,001.00; **Total** 18 bills, Cash 2,081.00, UPI 220.00, On credit 140.00, Sold 2,441.00, Returns 140.00, Net 2,301.00.
+  - Choose **Person** = Lakshmi Prabhu: only her row and her total; the line under the cards says dues in cash 0.00 (the dues payment was taken by Mahesh) and refunds in cash 140.00. Choose Mahesh: his row, and dues in cash 20.00, by UPI 40.00.
+  - Press **Download Excel**: `pharmacy-day-collection.xlsx` downloads with the same rows and a Total row. Choose another date with no bills: "No bills or returns were made on this date."
+    If the screen differs, write the screen numbers in the Results Log. (If you made B11 in W20.4, add 100.00 cash to Mahesh's row.)
 
-### W20. Permission matrix: what each role must NOT be able to do
+### W19. Permission matrix: what each role must NOT be able to do
 
-For each line sign in as the person and try the action. EXPECTED: not possible (no button, or a refusal sentence). Use the typed address when a tab is hidden.
+For each line sign in as the person and try the action. EXPECTED: not possible (no button, or a refusal sentence). Use the typed address when a menu item is hidden.
 
-- [ ] **W20.1 Pharmacist (Lakshmi Prabhu) must NOT**: see Opening stock, Purchase orders, Offers, Returns list, To departments, Reports, Billing settings (typed address `http://127.0.0.1:3001/app/pharmacy?tab=reports` shows no Reports); add or edit a medicine or supplier (Medicines tab has no **Add a medicine** or **Edit**); receive goods (Stock has no **Receive goods**); see cost prices; write off or dispose of stock; start or approve an audit; give a whole-bill discount; supply to a department; see bills of other people (only My bills); change the "Expiring soon" days; approve a purchase order.
-- [ ] **W20.2 Pharmacist CAN**: sell, apply a coupon, change a price with a reason (lowering only), sell on credit to a customer who has credit, take a dues payment, make a return, open and close her own shift, correct a batch with a reason, send a transfer.
-- [ ] **W20.3 Receptionist** must NOT: see Pharmacy in the menu; open `/app/pharmacy` or `/app/pharmacy/counter` (sent away with a notice).
-- [ ] **W20.4 Doctor (the ready-made Doctor role, which already holds the stock-quantity permission)** must NOT: open any Pharmacy page; see prices, costs, batches or expiry dates (the hint shows only a quantity, and under "Not in stock here" at most the brand names of the same medicine). It must see the quantity hint with no setup.
-- [ ] **W20.5 Nurse** must NOT: see Pharmacy.
-- [ ] **W20.6 Sagarika** staff must NOT see Pharmacy (W1.9).
-- [ ] **W20.7 Hospital isolation.** Nothing of Nandavana's pharmacy (medicines, stock, bills) is visible to Sagarika. (Covered by the API tests; here only W1.9.)
-- [ ] **W20.8 No token or patient data in the browser.** Open the browser developer tools > Application > Local Storage and Session Storage for `127.0.0.1:3001` while on the counter with a customer chosen. EXPECTED: no patient name, no bill data, no token stored there.
-- [ ] **W20.9 Signed-out page.** Sign out, then press the browser Back button to a Pharmacy page. EXPECTED: you are sent to the login page; no pharmacy data is shown.
+- [ ] **W19.1 Pharmacist (Lakshmi Prabhu) must NOT**: see Opening stock, Purchase orders, Offers, Returns, To departments, Reports in the menu, or Settings (typed address `http://127.0.0.1:3001/app/pharmacy?tab=reports` shows the dashboard instead of Reports; `http://127.0.0.1:3001/app/settings/pharmacy-profile` sends her away with a notice); add or edit a medicine or supplier (the Medicines page has no **Add a medicine** or **Edit**); receive goods (Stock has no **Receive goods**); see cost prices; write off or dispose of stock; start or approve an audit; give a whole-bill discount; supply to a department; see bills of other people (only My bills); change the "Expiring soon" days; approve a purchase order.
+- [ ] **W19.2 Pharmacist CAN**: sell, apply a coupon, change a price with a reason (lowering only), sell on credit to a customer who has credit, take a dues payment, make a return, correct a batch with a reason, send a transfer.
+- [ ] **W19.3 Receptionist** must NOT: see Pharmacy in the menu; open `/app/pharmacy` or `/app/pharmacy/counter` (sent away with a notice).
+- [ ] **W19.4 Doctor (the ready-made Doctor role, which already holds the stock-quantity permission)** must NOT: open any Pharmacy page; see prices, costs, batches or expiry dates (the hint shows only a quantity, and under "Not in stock here" at most the brand names of the same medicine). It must see the quantity hint with no setup.
+- [ ] **W19.5 Nurse** must NOT: see Pharmacy.
+- [ ] **W19.6 Sagarika** staff must NOT see Pharmacy (W1.9).
+- [ ] **W19.7 Hospital isolation.** Nothing of Nandavana's pharmacy (medicines, stock, bills) is visible to Sagarika. (Covered by the API tests; here only W1.9.)
+- [ ] **W19.8 No token or patient data in the browser.** Open the browser developer tools > Application > Local Storage and Session Storage for `127.0.0.1:3001` while on the counter with a customer chosen. EXPECTED: no patient name, no bill data, no token stored there.
+- [ ] **W19.9 Signed-out page.** Sign out, then press the browser Back button to a Pharmacy page. EXPECTED: you are sent to the login page; no pharmacy data is shown.
 
-### W21. Screen sizes
+### W20. Screen sizes
 
 Use the browser developer tools device toolbar (F12, then Ctrl+Shift+M) and set the size, or resize the window. Check **1366 x 768** and **390 x 844** (phone) on each page below.
 
-- [ ] **W21.1** Pharmacy home with tiles and tabs: no sideways scrolling; tabs wrap or scroll inside their own row; tiles stack on the phone.
-- [ ] **W21.2** Medicines, Stock, Bills, Reports tables: at 390 wide the lists become cards or scroll inside the table; the page itself never scrolls sideways.
-- [ ] **W21.3** **Counter at 1366 x 768**: the totals, the payment boxes and the **Make the bill** button are visible on the right **without scrolling**.
-- [ ] **W21.4** **Counter at 390 wide**: with a line in the basket, a bar sticks to the bottom: "To pay 100.00" and **Make the bill**. As Mahesh Shetty make one more bill of one strip of Paracetamol, cash (WRITE DOWN it as **B11**, 100.00; stock `MT-PCM650` becomes **178**). Press **Make the bill** from the bottom bar: the bill is made.
-- [ ] **W21.5** Print pages (bill A4) at 390 wide: no sideways scroll beyond the print sheet.
-- [ ] **W21.6** At 1920 x 1080 (large screen) the tabs and lists use the width (blocks side by side), no huge empty areas.
+- [ ] **W20.1** Pharmacy dashboard (both views): no sideways scrolling; cards wrap; at phone width the sidebar becomes the menu button and the cards and lists stack; a wide table scrolls inside its own box.
+- [ ] **W20.2** Medicines, Stock, Bills, Reports tables: at 390 wide the lists become cards or scroll inside the table; the page itself never scrolls sideways.
+- [ ] **W20.3** **Counter at 1366 x 768**: the totals, the payment boxes and the **Make the bill** button are visible on the right **without scrolling**.
+- [ ] **W20.4** **Counter at 390 wide**: with a line in the basket, a bar sticks to the bottom: "To pay 100.00" and **Make the bill**. As Mahesh Shetty make one more bill of one strip of Paracetamol, cash (WRITE DOWN it as **B11**, 100.00; stock `MT-PCM650` becomes **178**). Press **Make the bill** from the bottom bar: the bill is made.
+- [ ] **W20.5** Print pages (bill A4) at 390 wide: no sideways scroll beyond the print sheet.
+- [ ] **W20.6** At 1920 x 1080 (large screen) the dashboard blocks and lists use the width (blocks side by side), no huge empty areas.
 
 ---
 
 ## 5. CROSS-CHECKS (the numbers must agree)
 
-Fill the "Your number" column. Where your number differs from the worked one, find the first step that differs and write it in the Results Log. The worked numbers assume you made every bill as written (P1, B1 to B10, C1, C2, A1 to A5) and the three returns R1 to R3, and **no other bill**. If you made B11 (W21.4), the last line of each part tells you what to add.
+Fill the "Your number" column. Where your number differs from the worked one, find the first step that differs and write it in the Results Log. The worked numbers assume you made every bill as written (P1, B1 to B10, C1, C2, A1 to A5) and the three returns R1 to R3, and **no other bill**. If you made B11 (W20.4), the last line of each part tells you what to add.
 
 ### 5.1 Stock arithmetic (`MT-PCM650`, tablets)
 
@@ -663,7 +654,7 @@ Batches at the end (Stock > Batches): `PCM650A` = 200 - (P1 15 + B1 10 + B2 5 + 
 
 Before B1 the stock was 285; after B1 it was 275; after R1 it is 10 higher. That is the sale-and-return check: a returned strip must raise the stock by exactly 10, a damaged return by 0.
 
-Other medicines at the end of all parts: `MT-AZT500` **60** (60 - 6 - 6 - 6 - 6 - 6 + 30 = 60: P1, B5, B9, B10, A4 take 6 each, the purchase order W18.6 adds 30); `MT-CTZ10` **35**; `MT-ALZ025` **40**; `MT-MOR10` **15** ampoules; `MT-VITD` **24**; `MT-DOM10` **20**; `MT-PAN40` **123** (30 - 5 - 5 - 10 - 2 + 20 - 10 + 5 + 60 + 40).
+Other medicines at the end of all parts: `MT-AZT500` **60** (60 - 6 - 6 - 6 - 6 - 6 + 30 = 60: P1, B5, B9, B10, A4 take 6 each, the purchase order W17.6 adds 30); `MT-CTZ10` **35**; `MT-ALZ025` **40**; `MT-MOR10` **15** ampoules; `MT-VITD` **24**; `MT-DOM10` **20**; `MT-PAN40` **123** (30 - 5 - 5 - 10 - 2 + 20 - 10 + 5 + 60 + 40).
 
 ### 5.2 Bills minus returns equal the Reports
 
@@ -690,11 +681,11 @@ Other medicines at the end of all parts: `MT-AZT500` **60** (60 - 6 - 6 - 6 - 6 
 
 Add up and compare with the screens (Reports with From and To = today):
 
-- [ ] **5.2.1 Bills:** **18**. (Home tile "Sales today" and the Daily sales report.)
+- [ ] **5.2.1 Bills:** **18**. (Dashboard card "Sales today" and the Daily sales report.)
 - [ ] **5.2.2 Sold:** 420 + 100 + 50 + 230 + 90 + 120 + 60 + 250 + 100 + 120 + 120 + 100 + 100 + 36 + 95 + 180 + 120 + 150 = **2,441.00**.
 - [ ] **5.2.3 Returned:** 100.00 + 30.00 + 10.00 = **140.00** (3 credit notes). **Net = 2,441.00 - 140.00 = 2,301.00.** The Daily sales report must show Sold 2,441.00, Returned 140.00, Net 2,301.00.
 - [ ] **5.2.4 By payment mode:** Cash on bills **2,081.00** (420 + 1,020 [B1, B2, B3 cash, B4, B6, B7, B8, B9, B10] + 60 [C2] + 581 [A1 to A5]); UPI on bills **220.00** (B3 100 + B5 120); dues paid: Cash **20.00**, UPI **40.00**; refunds: Cash **140.00**. Net cash = 2,081 + 20 - 140 = **1,961.00**; net UPI = 220 + 40 = **260.00**. Check: Sold 2,441 = cash 2,081 + UPI 220 + left on credit 140 (C1 100 + C2 40).
-- [ ] **5.2.5 Owed to the pharmacy:** 140.00 - 60.00 = **80.00** (home tile, Dues, Kavitha Nayak's purchases).
+- [ ] **5.2.5 Owed to the pharmacy:** 140.00 - 60.00 = **80.00** (dashboard card, Dues, Kavitha Nayak's purchases).
 - [ ] **5.2.6 GST summary** (Reports > GST summary; line by line rounding, so allow one paisa per bill):
 
   | Rate | Sold, with GST | Sold, before GST | Sold GST | Returned before GST | Returned GST | Net before GST | Net GST |
@@ -705,9 +696,9 @@ Add up and compare with the screens (Reports with From and To = today):
 
   Net before GST + net GST = 2,132.15 + 168.85 = **2,301.00** = the net of 5.2.3. CGST and SGST are each half of the GST of a rate.
 
-- [ ] **5.2.7 The shift of Lakshmi (closed in W14):** Billed 1,440.00; expected Cash **1,440.00** = float 500 + her cash on bills 1,020 + C2 cash 60 - refunds 140; expected UPI **220.00** = B3 100 + B5 120. The dues payments of W12.7 (cash 20, UPI 40) and the bills of Mahesh (P1 and A1 to A5) are taken by Mahesh, who has no shift, so they are in no shift.
+- [ ] **5.2.7 The Day collection (Reports > Day collection, today):** by person. **Lakshmi Prabhu**: 12 bills, Cash 1,080.00 (1,020 on bills + 60 of C2), UPI 220.00 (B3 100 + B5 120), On credit 140.00 (C1 100 + C2 40), Sold 1,440.00, Returns 140.00, Net 1,300.00. **Mahesh Shetty**: 6 bills (P1 and A1 to A5), Cash 1,001.00 (420 + 581), UPI 0.00, Sold 1,001.00, Net 1,001.00. **Total**: Cash **2,081.00**, UPI **220.00**, On credit **140.00**, Sold **2,441.00**, Returns **140.00**, Net **2,301.00**. The dues payment of W12.7 (cash 20.00, UPI 40.00) and the cash refunds (140.00) are shown apart under the cards; the cash to count in the drawer is 2,081 + 20 - 140 = **1,961.00** and the UPI to check in the bank app is 220 + 40 = **260.00** (see 5.2.4).
 - [ ] **5.2.8 Stock value report** (Reports > Stock value): for `MT-PCM650` the units are **188**; At cost = units x cost per pack ÷ 10 (batch A 98 x 6.00 = 588.00, batch B 90 x 6.20 = 558.00: total **1,146.00**); At MRP 188 x 10.00 = **1,880.00**.
-- If you made B11 (W21.4): bills 19, Sold 2,541.00, Net 2,401.00, cash on bills 2,181.00.
+- If you made B11 (W20.4): bills 19, Sold 2,541.00, Net 2,401.00, cash on bills 2,181.00.
 
 ### 5.3 Recreate the Sukshema bill to the paisa
 
@@ -730,7 +721,7 @@ The Sukshema line is **Qty 5, Rate 9.52, GST 5%, Amount 50.00**. You made exactl
 - [ ] The **look of the bill on paper**: A4 and A5 margins, the header position, the logo and the DUPLICATE stamp when really printed, font size, page breaks of a long bill.
 - [ ] The **plain-text bill on a dot-matrix printer with continuous paper**: that 80 characters really fit a line, the page feed after the last line, the columns line up on the printer's own font.
 - [ ] A **thermal (roll) printer** and a **barcode scanner** (the search box accepts a scanned code as typed text; the real scanner is not built or tested; camera scanning is not built).
-- [ ] The **cash drawer** and counting real money against the shift's expected cash.
+- [ ] The **cash drawer**: counting real money against the Day collection (Cash, then the dues and refunds line).
 - [ ] **Real WhatsApp or SMS** messages (bill, refill reminders): not built.
 - [ ] **GST return filing**: whether the GST summary Excel and the H1/X register are accepted by the accountant and the drug inspector's format.
 - [ ] **Old software import** of real files from the old pharmacy software (the real headings and real data volume).

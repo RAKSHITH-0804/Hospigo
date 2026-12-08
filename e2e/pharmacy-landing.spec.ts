@@ -1,20 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { copy, signedIn } from './helpers';
+import { menuLink } from './pharmacy-menu';
 
 /**
  * Pharmacy P1-0: where sign-in lands, the Pharmacy sidebar rule, and the landing page leaving no
  * entry in the browser history (Back must never return to /app/landing or loop).
  */
 const home = copy.pharmacy.home;
+// the Pharmacy entry is an expandable group (a button) in the sidebar; a person without Pharmacy has neither
 const pharmacyLink = (page: import('@playwright/test').Page) =>
-  page.getByRole('link', { name: copy.nav.pharmacy, exact: true });
+  page
+    .getByRole('button', { name: copy.nav.pharmacy, exact: true })
+    .or(page.getByRole('link', { name: copy.nav.pharmacy, exact: true }));
 
 test('a Pharmacist (only pharmacy permissions) lands on the Pharmacy home', async ({ browser }) => {
   const { page, close } = await signedIn(browser, 'pharmacist');
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
-  await expect(page.getByRole('heading', { name: home.title })).toBeVisible();
-  // since P1-1 a Pharmacist (masters.read) sees the Medicines tab instead of the empty state
-  await expect(page.getByRole('tab', { name: copy.pharmacy.tabs.medicines })).toBeVisible();
+  // the Pharmacy home is the dashboard: a greeting for the Pharmacist
+  await expect(
+    page.getByRole('heading', { name: /^Good (morning|afternoon|evening), /, level: 1 }),
+  ).toBeVisible();
+  // the sidebar holds the Pharmacy menu with the Medicines item
+  await expect(menuLink(page, copy.pharmacy.nav.items.medicines!)).toBeVisible();
   await expect(pharmacyLink(page).first()).toBeVisible();
   // the menu holds Pharmacy and nothing of OPD or patients (a module entry needs a permission of it)
   await expect(page.getByRole('link', { name: copy.nav.patients, exact: true })).toHaveCount(0);
@@ -84,8 +91,12 @@ test('the Super Admin keeps the dashboard and sees Pharmacy (all codes, module o
   await expect(
     page.getByRole('link', { name: copy.nav.opdQueue, exact: true }).first(),
   ).toBeVisible();
+  // the Pharmacy entry opens its menu; the Dashboard item leads to the Pharmacy dashboard
   await pharmacyLink(page).first().click();
+  await menuLink(page, copy.pharmacy.nav.items.dashboard!).click();
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
-  await expect(page.getByRole('heading', { name: home.title })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: copy.pharmacy.dashboard.adminTitle }),
+  ).toBeVisible();
   await close();
 });

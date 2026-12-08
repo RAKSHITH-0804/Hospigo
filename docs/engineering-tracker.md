@@ -237,3 +237,4 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 
 - Pharmacy web screens W1 to W11: first manual-test fixes done on W4 and W6 (lost-answer lock, Bill this by id and quantity, change batch, staff search); stack replayed, nothing pushed. Details: `docs/decisions/decisions-pharmacy-billing.md`.
 - Pharmacy Postman collections (11) now run on Hospigo Local (Nandavana) and on the isolated stack: logins and branch code from the environment, `MT-` data new on each run. Not yet executed by Claude: run them once and log in the manual test file. Details: `docs/guides/postman-run.md` section 1b.
+- Pharmacy UI restructure (sidebar sub-menu, Settings > Pharmacy, dashboard, Day collection, shifts hidden): done in 6 local commits on `docs/pharmacy-full-manual-test`, not pushed. Details: `docs/decisions/decisions-pharmacy-ui.md`.

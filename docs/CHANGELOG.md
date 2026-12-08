@@ -11,6 +11,18 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (Pharmacy UI restructure)
+
+- Sidebar: placeholder entries (IPD wards, Lab and radiology, Online booking) are hidden from Pharmacy-only people (Pharmacist, Pharmacy Admin). **The Receptionist, Nurse and Doctor still see IPD and Lab (and Online booking) until those modules get permission codes.** "Dr Dr." fixed: the title is added once.
+- Pharmacy is an expandable sidebar group (Dashboard; Sell, Stock, Lists, Money, Reports) with items by permission and a lazy red badge of open prescriptions (`GET /pharmacy/prescriptions/open-count`). The in-page tab bar and KPI tiles are gone; every page has a title and one line of purpose; only the open list is fetched.
+- Settings > Pharmacy (seven pages) holds all set-up; working pages show only "Change in Settings". A Pharmacy Admin can open Settings with only `pharmacy.settings.write`.
+- Pharmacy dashboard (`GET /pharmacy/dashboard`, one call, per permission): Pharmacist view and admin view, set-up checklist, money cards, needs attention, 7-day chart, top sellers.
+- Reports > Day collection (`GET /pharmacy/reports/day-collection` and `/export`): cash, UPI, credit, sold, returns, net by person.
+- Shifts are hidden from the screens (Shifts page, My shift, Open shifts, Counters, the require-shift switch, the counter strip); the backend and Postman stay dormant on purpose.
+- First-time Opening stock page and guidance on every empty list.
+- Tests: new API specs (dashboard, day collection, open count), web specs (nav by role, dashboard, settings, day collection), Playwright specs rewritten for the menu; Postman: 10 new requests. Manual test file renumbered (W14 Shifts removed).
+- Details: `docs/decisions/decisions-pharmacy-ui.md`.
+
 ## 9 Dec 2026 (every doctor sees the Pharmacy stock quantity)
 
 - The ready-made Doctor role template holds `pharmacy.stock.check` (also a floor permission, so a hospital or branch without the Pharmacy can still give the Doctor role). New hospitals and `dev:reset` get it with no extra role.

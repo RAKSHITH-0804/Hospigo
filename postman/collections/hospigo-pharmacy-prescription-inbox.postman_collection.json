@@ -467,6 +467,40 @@
               }
             }
           ]
+        },
+        {
+          "name": "Receptionist is refused the open count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/open-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "open-count"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -926,6 +960,41 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('has the setting', () => pm.expect(pm.response.json().prescriptionValidDays).to.be.within(1, 30));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The open count (menu badge) is a whole number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/prescriptions/open-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "prescriptions",
+                "open-count"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a whole number of 0 or more', () => { const c = pm.response.json().count; pm.expect(Number.isInteger(c)).to.eql(true); pm.expect(c).to.be.at.least(0); });"
                 ]
               }
             }

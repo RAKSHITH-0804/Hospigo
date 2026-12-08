@@ -77,6 +77,7 @@ test('every report opens without an error', async () => {
     .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   expect(values).toEqual(
     expect.arrayContaining([
+      'day-collection',
       'daily-sales',
       'payment-modes',
       'gst-summary',
@@ -89,12 +90,36 @@ test('every report opens without an error', async () => {
   );
   for (const v of values) {
     await select.selectOption(v);
+    if (v === 'day-collection') {
+      // the Day collection has its own screen (cards and a table, or a friendly sentence)
+      await expect(page.getByTestId('pb-day-collection')).toBeVisible();
+      await expect(page.getByTestId('pb-reports').getByRole('alert')).toHaveCount(0);
+      continue;
+    }
     await expect(
       page.getByTestId('pb-reports').getByRole('table').or(page.getByTestId('pb-report-empty')),
       v,
     ).toBeVisible();
     await expect(page.getByTestId('pb-reports').getByRole('alert')).toHaveCount(0);
   }
+});
+
+test('Day collection is the first report: the cards equal the Total row, and the Excel file downloads', async () => {
+  const page = admin.page;
+  await page.goto('/app/pharmacy?tab=reports', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('pb-report-select')).toHaveValue('day-collection');
+  await expect(page.getByTestId('pb-dc-cards')).toBeVisible();
+  const total = page.getByRole('row').filter({ hasText: r.dayCollection.total });
+  await expect(total).toBeVisible();
+  const cells = (await total.getByRole('cell').allTextContents()).map((t) => t.trim());
+  // Person, Bills, Cash, UPI, On credit, Sold, Returns, Net (an Other column only when another mode was used)
+  await expect(page.getByTestId('pb-dc-cash')).toContainText(cells[2]!);
+  await expect(page.getByTestId('pb-dc-upi')).toContainText(cells[3]!);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('pb-dc-excel').click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('pharmacy-day-collection.xlsx');
 });
 
 test('payment modes and the GST summary add up from the bills; the GST Excel file downloads', async () => {

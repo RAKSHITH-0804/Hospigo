@@ -1,0 +1,25 @@
+# Pharmacy UI restructure (9 Dec 2026, Rakshith)
+
+Approved design: `docs/design/pharmacy-ui/` (7 screens and a README). Built in six commits on `docs/pharmacy-full-manual-test`, nothing pushed.
+
+## What changed, and the decisions behind it
+
+1. **Menu fix (all modules).** The sidebar entries of IPD, Lab and Online booking have no permission codes yet (they are placeholders), so they showed to everyone. Rule now: a placeholder entry is hidden from a person whose permissions are ALL Pharmacy permissions (`isPharmacyOnly`). **The Receptionist, Nurse and Doctor still see IPD wards, Lab and radiology and Online booking until those modules get their own permission codes** (decided with Rakshith: the design shows a per-role list there, which would need a hard-coded role check). Unit tests pin the menu of Super Admin, Admin, Pharmacy Admin, Pharmacist, Doctor, Nurse and Receptionist.
+2. **"Dr Dr." fix.** `doctorLabel()` adds "Dr." only when the stored name has no title. Used wherever the Pharmacy shows a doctor.
+3. **Pharmacy sub-menu in the sidebar.** One list (`config/pharmacy-nav.ts`) drives the menu, the default page and who sees what. Items link to the same `?tab=` addresses as before (no URL broke), plus the counter. The in-page tab bar and the KPI tiles are gone; each page has a title and one plain line. **Returns** shows only with `pharmacy.returns.approve` (the Pharmacist template holds `returns.create` but the design hides Returns from the Pharmacist; returns are started from a bill). Only the open list is built and fetched on a page (before, every list was fetched on every load).
+4. **Prescription badge.** One small count call (`GET /pharmacy/prescriptions/open-count`, the same SQL as the list's "open" filter, one indexed count) made by the browser AFTER the page has painted; hidden if it fails or is 0.
+5. **Settings > Pharmacy.** Seven pages (Business profile, Drug licences, Bills and numbering, Billing rules, Prescriptions, Stock and expiry, Purchase orders) as a new group of the existing settings list, shown only with `pharmacy.settings.write` and only when the Pharmacy module is on. A Pharmacy Admin has no `hospital.settings.read`, so the Settings page and menu item now also open for a person with only the Pharmacy set-up right (they see only the Pharmacy group). The business-profile form is one record shown in two pages (profile fields; number formats): both save the whole record. Working pages show no setting, only a small "Change in Settings" link.
+6. **Dashboard.** `GET /pharmacy/dashboard`: one call, built per permission (no figure is sent to a person who may not see it); reuses `home()`, `dailySales()`, `stockValue()` and the prescription list (oldest first, an internal option; the endpoint itself is unchanged). Pharmacist view and admin view in one component; friendly sentences instead of zeros. The sidebar badge stays separate and lazy.
+7. **Day collection** (Reports, first report; replaces the cash-drawer check). `GET /pharmacy/reports/day-collection` and `/export`. Per person: bills, cash, UPI, other, on credit, sold, returns, net. **Cash, UPI and On credit are what was paid at billing**, so cash + UPI + other + credit = sold. Dues paid later and refunds are returned apart (`later`) and shown in one line under the cards, with "Cash to count in the drawer = Cash + dues in cash - refunds in cash". (The design cards show only the bill split; the extra line is added so the purpose line is true.) The Branch filter is read only (the branch of the sign-in); the Person list comes from the people who made a bill or a return that day.
+8. **Shifts hidden from the screens only.** Removed: the Shifts page and menu item, "My shift" and "Open shifts" cards, the Counters section, the "sell only inside an open shift" switch and the shift strip on the counter. The tables, API, permissions, the require-shift rule (off by default) and the Postman requests are untouched and dormant on purpose (code comments say so). If the rule were switched on through the API, the counter could not open a shift.
+9. **Opening stock first-time page** and a short guidance sentence for every empty list.
+
+## Not changed on purpose
+
+- No existing endpoint changed behaviour; no migration.
+- Login landing already sent Pharmacy-only staff to `/app/pharmacy`; that address is now the dashboard.
+
+## Open
+
+- IPD, Lab and Online booking permission codes (then they follow the main menu rule).
+- The Person filter lists only people who acted that day; a list of all pharmacy staff would need an endpoint.

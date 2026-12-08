@@ -2,6 +2,8 @@
 
 ## CURRENT STATE (read this first; last updated 8 Dec 2026, pharmacy billing run)
 
+- 9 Dec: Pharmacy UI restructure built from the approved design (`docs/design/pharmacy-ui/`): sidebar sub-menu, Settings > Pharmacy, dashboard (one API call), Day collection, shifts hidden from the screens (backend dormant), first-time Opening stock page. Six local commits, not pushed. Next: Rakshith tests by hand with `docs/guides/manual-test-pharmacy-full.md` (renumbered: W14 Shifts removed, dashboards and Day collection added), then the 6 grouped PRs. Open: permission codes for IPD, Lab and Online booking (the Receptionist and Doctor still see those entries); a list of all pharmacy staff for the Day collection Person filter.
+
 - 9 Dec: the 11 Pharmacy Postman collections were made to run on the dev data (Nandavana) as well as on the isolated stack with Nandavana defaults inside and an isolated environment file (see `docs/guides/postman-run.md` section 1 and the manual test file, section 2). They were checked for valid JSON and script syntax only, not executed. Open: run them once on Hospigo Local and on the isolated stack; a real cross-hospital check does not exist in Postman yet.
 
 - 9 Dec: Rakshith's first manual-test fixes for the Pharmacy screens are done (see the decisions file, "Fixes after the first manual-test round"). Next: Rakshith tests by hand with `docs/guides/manual-test-pharmacy-billing-screens.md`, then the 6 grouped PRs (P8-P11, P12-P16, P17-P19, W1-W4, W5-W8, W9-W11); no PR texts yet.
