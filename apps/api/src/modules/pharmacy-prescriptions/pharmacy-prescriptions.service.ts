@@ -1,3 +1,4 @@
+import { prescribedUnits } from './pharmacy-prescribed-units';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
@@ -328,6 +329,8 @@ export class PharmacyPrescriptionsService {
           frequency: i.frequency,
           duration: i.duration,
           instructions: i.instructions,
+          /** single units asked for (dose x times a day x days) when it can be read; null otherwise */
+          prescribedUnits: prescribedUnits(i),
           state: stateOf.get(i.id) ?? 'PENDING',
           status: lineStatus(stateOf.get(i.id), left.expired),
         })),

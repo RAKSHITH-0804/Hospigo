@@ -55,14 +55,21 @@ export class PharmacySalesController {
   @ApiOperation({
     summary: 'Search medicines for the counter (what can be sold now, loose or by pack)',
   })
-  search(@Req() req: HttpReq, @Query('q') q?: string) {
+  search(@Req() req: HttpReq, @Query('q') q?: string, @Query('ids') ids?: string) {
+    const list = (textOf(ids) ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x !== '');
+    if (list.length > 0)
+      return this.sales.medicinesByIds(actorOf(req), list.slice(0, 40).map(idOf));
     return this.sales.searchMedicines(actorOf(req), textOf(q) ?? '');
   }
 
   @Get('counter/medicines/:id/batches')
   @RequireAnyPermission(COUNTER)
   @ApiOperation({
-    summary: 'The batches of one medicine that can be sold now (outside the stop window, earliest expiry first)',
+    summary:
+      'The batches of one medicine that can be sold now (outside the stop window, earliest expiry first)',
   })
   batches(@Req() req: HttpReq, @Param('id') id: string) {
     return this.sales.counterBatches(actorOf(req), idOf(id));

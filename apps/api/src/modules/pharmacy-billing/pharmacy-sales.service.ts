@@ -376,6 +376,21 @@ export class PharmacySalesService {
   async searchMedicines(actor: PharmacyActor, q: string) {
     const term = q.trim().slice(0, SALE_LIMITS.searchMax);
     if (term.length < 2) return { items: [] };
+    return this.counterRows(actor, {
+      where: Prisma.sql`(m.name ILIKE ${likeOf(term)} OR m.code ILIKE ${likeOf(term)})`,
+      order: Prisma.sql`(m.name ILIKE ${likeOf(term).slice(1)}) DESC, m.name, m.id`,
+    });
+  }
+
+  /** The same rows for medicines named by id (a prescription brought to the counter): no name lookup. */
+  async medicinesByIds(actor: PharmacyActor, ids: string[]) {
+    return this.counterRows(actor, {
+      where: Prisma.sql`m.id IN (${Prisma.join(ids)})`,
+      order: Prisma.sql`m.name, m.id`,
+    });
+  }
+
+  private async counterRows(actor: PharmacyActor, f: { where: Prisma.Sql; order: Prisma.Sql }) {
     return this.tenantDb.withTenant(async (tx) => {
       const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
       const rows = await tx.$queryRaw<
@@ -402,12 +417,12 @@ export class PharmacySalesService {
           LEFT JOIN pharmacy_stock_batches b
             ON b.tenant_id = m.tenant_id AND b.medicine_id = m.id AND b.branch_id = ${actor.branchId}
          WHERE m.tenant_id = ${actor.tenantId} AND m.active
-           AND (m.name ILIKE ${likeOf(term)} OR m.code ILIKE ${likeOf(term)})
+           AND ${f.where}
            AND NOT EXISTS (SELECT 1 FROM pharmacy_branch_medicines pb
                             WHERE pb.tenant_id = m.tenant_id AND pb.branch_id = ${actor.branchId}
                               AND pb.medicine_id = m.id AND NOT pb.enabled)
          GROUP BY m.id
-         ORDER BY (m.name ILIKE ${`${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}) DESC, m.name, m.id
+         ORDER BY ${f.order}
          LIMIT 20`;
       return {
         items: rows.map((r) => ({

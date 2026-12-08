@@ -132,7 +132,12 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         ['SOON', 30],
         ['LATER', 20],
       ]);
-      expect(Object.keys(r.body.items[0]).sort()).toEqual(['batchNumber', 'expiryDate', 'id', 'units']);
+      expect(Object.keys(r.body.items[0]).sort()).toEqual([
+        'batchNumber',
+        'expiryDate',
+        'id',
+        'units',
+      ]);
       // a batch of it can be named in a quote
       const quoteNamed = await quote(k.t.pharmacist, {
         lines: [{ medicineId: m.id, unit: 'STRIP', quantity: 1, batchId: r.body.items[1].id }],
@@ -144,8 +149,12 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
           .body.items ?? [],
       ).toEqual([]);
       expect(
-        (await k.http().get(`/pharmacy/counter/medicines/${m.id}/batches`).set(k.as(k.t.receptionist)))
-          .status,
+        (
+          await k
+            .http()
+            .get(`/pharmacy/counter/medicines/${m.id}/batches`)
+            .set(k.as(k.t.receptionist))
+        ).status,
       ).toBe(403);
     });
 
@@ -520,6 +529,31 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         schedule: 'H1',
         quantityUnits: 10,
       });
+    });
+
+    it('a prescription line carries the units it asks for, and the counter finds medicines by id, not by name', async () => {
+      const { m } = await stocked(4);
+      const r = await k.rx({ lines: 1 });
+      const detail = await k
+        .http()
+        .get(`/pharmacy/prescriptions/${r.consultationId}`)
+        .set(k.as(k.t.pharmacist));
+      // 1 tablet, 3 times a day, 5 days
+      expect(detail.body.lines[0].prescribedUnits).toBe(15);
+      const byId = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .query({ ids: m.id })
+        .set(k.as(k.t.pharmacist));
+      expect(byId.status).toBe(200);
+      expect(byId.body.items.map((x: { id: string }) => x.id)).toEqual([m.id]);
+      expect(byId.body.items[0].canSell).toBe(true);
+      const other = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .query({ ids: m.id })
+        .set(k.as(k.t.adminB));
+      expect(other.body.items ?? []).toEqual([]);
     });
 
     it('a sale made on a prescription takes the patient and doctor from it and marks the lines given', async () => {
