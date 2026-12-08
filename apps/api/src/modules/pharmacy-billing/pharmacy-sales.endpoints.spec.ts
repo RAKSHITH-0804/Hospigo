@@ -112,6 +112,43 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(o.body.lines.map((l: { batchNumber: string }) => l.batchNumber)).toEqual(['LATE']);
     });
 
+    it('the batch list of a medicine for the counter: earliest expiry first, nothing inside the stop window, empty batches left out', async () => {
+      const m = await k.medicine();
+      for (const [batchNumber, expiry, qty] of [
+        ['LATER', '12/2030', 2],
+        ['SOON', '04/2027', 3],
+        ['TOONEAR', '02/2027', 4],
+      ] as const) {
+        await k.receive(m.id, supplier, { enteredQuantity: qty, expiry, batchNumber });
+      }
+      const r = await k
+        .http()
+        .get(`/pharmacy/counter/medicines/${m.id}/batches`)
+        .set(k.as(k.t.pharmacist));
+      expect(r.status).toBe(200);
+      expect(
+        r.body.items.map((b: { batchNumber: string; units: number }) => [b.batchNumber, b.units]),
+      ).toEqual([
+        ['SOON', 30],
+        ['LATER', 20],
+      ]);
+      expect(Object.keys(r.body.items[0]).sort()).toEqual(['batchNumber', 'expiryDate', 'id', 'units']);
+      // a batch of it can be named in a quote
+      const quoteNamed = await quote(k.t.pharmacist, {
+        lines: [{ medicineId: m.id, unit: 'STRIP', quantity: 1, batchId: r.body.items[1].id }],
+      });
+      expect(quoteNamed.body.lines[0].batchNumber).toBe('LATER');
+      // hospital B does not see the medicine; a receptionist is refused
+      expect(
+        (await k.http().get(`/pharmacy/counter/medicines/${m.id}/batches`).set(k.as(k.t.adminB)))
+          .body.items ?? [],
+      ).toEqual([]);
+      expect(
+        (await k.http().get(`/pharmacy/counter/medicines/${m.id}/batches`).set(k.as(k.t.receptionist)))
+          .status,
+      ).toBe(403);
+    });
+
     it('a batch inside the stop window (3 months) is never suggested and cannot be named; one day outside is sold', async () => {
       const m = await k.medicine();
       await k.receive(m.id, supplier, {
@@ -629,6 +666,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       const routes: Array<[string, string]> = [
         ['get', '/pharmacy/counter/medicines?q=ab'],
         ['get', '/pharmacy/counter/payment-modes'],
+        ['get', '/pharmacy/counter/medicines/abc123/batches'],
         ['post', '/pharmacy/sales/quote'],
         ['post', '/pharmacy/sales'],
         ['get', '/pharmacy/sales'],

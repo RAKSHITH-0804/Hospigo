@@ -59,6 +59,15 @@ export class PharmacySalesController {
     return this.sales.searchMedicines(actorOf(req), textOf(q) ?? '');
   }
 
+  @Get('counter/medicines/:id/batches')
+  @RequireAnyPermission(COUNTER)
+  @ApiOperation({
+    summary: 'The batches of one medicine that can be sold now (outside the stop window, earliest expiry first)',
+  })
+  batches(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.sales.counterBatches(actorOf(req), idOf(id));
+  }
+
   @Get('counter/payment-modes')
   @RequireAnyPermission(COUNTER)
   @ApiOperation({ summary: 'The payment modes the counter may take' })

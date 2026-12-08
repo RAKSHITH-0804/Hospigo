@@ -419,6 +419,40 @@ export class PharmacySalesService {
     });
   }
 
+  /** The batches the counter may pick for a line: stock on hand, not expired and outside the stop window. */
+  async counterBatches(actor: PharmacyActor, medicineId: string) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const m = await tx.medicine.findFirst({
+        where: { tenantId: actor.tenantId, id: medicineId, active: true },
+        select: { id: true, expiryStopMonths: true },
+      });
+      if (!m) return notFound();
+      const settings = await this.settingsOf(tx, actor.tenantId);
+      const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
+      const stopMonths = m.expiryStopMonths ?? settings.defaultExpiryStopMonths;
+      const rows = await tx.pharmacyStockBatch.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId,
+          quantityOnHand: { gt: 0 },
+        },
+        orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, batchNumber: true, expiryDate: true, quantityOnHand: true },
+      });
+      return {
+        items: rows
+          .filter((b) => isSellableBatch(isoDate(b.expiryDate)!, today, stopMonths))
+          .map((b) => ({
+            id: b.id,
+            batchNumber: b.batchNumber,
+            expiryDate: isoDate(b.expiryDate),
+            units: b.quantityOnHand,
+          })),
+      };
+    });
+  }
+
   async paymentModes(actor: PharmacyActor) {
     return this.tenantDb.withTenant(async (tx) => ({
       items: await tx.paymentMode.findMany({
