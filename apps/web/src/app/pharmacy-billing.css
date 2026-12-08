@@ -130,8 +130,8 @@ a.pb-tile:hover {
   min-width: 0;
 }
 .pb-panel {
-  --size-input-height: 2.75rem;
-  --size-button-height: 2.75rem;
+  --size-input-height: 2.5rem;
+  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
   display: flex;
   flex-direction: column;

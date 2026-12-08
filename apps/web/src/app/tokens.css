@@ -14,6 +14,10 @@ html:root {
   --size-header-height: 4rem;
   --size-content-max: 98rem;
   --size-nav-item: 2.125rem;
+  --size-settings-content-max: 64rem;
+  --size-settings-nav: 14rem;
+  --font-size-body: 0.875rem;
+  --font-size-label: 0.8125rem;
   --font-size-nav: 0.8125rem;
   --space-page-y: 1.5rem;
 
@@ -43,6 +47,7 @@ html:root {
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(0.389 0.047 255.8);
   --sidebar-ring: oklch(0.529 0.177 257.6);
+  --button-border: oklch(0.874 0.018 245.4);
   --brand-mark: oklch(0.578 0.167 256.6);
   --sidebar-card: oklch(0.312 0.053 253.6);
   --sidebar-hover: oklch(0.349 0.061 250.7);

@@ -176,6 +176,10 @@ export function PharmacyModeNav({
                 aria-current={current ? 'page' : undefined}
                 className="shell-nav-sublink"
               >
+                {(() => {
+                  const Icon = ICONS[item.key] ?? Pill;
+                  return <Icon aria-hidden="true" className="shell-menu-icon" />;
+                })()}
                 <span className="shell-nav-label">{item.label}</span>
                 {item.badge === 'rx' ? <RxOpenBadge /> : null}
               </Link>

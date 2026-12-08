@@ -4,8 +4,8 @@
  */
 .form-card,
 .form-card-scope {
-  --size-input-height: 2.75rem;
-  --size-button-height: 2.75rem;
+  --size-input-height: 2.5rem;
+  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 
@@ -210,8 +210,8 @@
 }
 
 .modal-body-form {
-  --size-input-height: 2.75rem;
-  --size-button-height: 2.75rem;
+  --size-input-height: 2.5rem;
+  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 

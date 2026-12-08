@@ -96,15 +96,13 @@ beforeEach(() => {
 });
 
 describe('RxInbox', () => {
-  it('shows a card with the masked phone, the token and the days left', async () => {
+  it('shows a row with the masked phone, the token and the days left', async () => {
     render(<RxInbox canMark canPrint canLog={false} canSettings={false} />);
     expect(await screen.findByText('Asha Rao')).toBeTruthy();
     expect(screen.getByText(/••••••3210/)).toBeTruthy();
-    expect(screen.getByText(/Token T12/)).toBeTruthy();
+    expect(screen.getByText('T12')).toBeTruthy();
     expect(screen.getByText(copy.expires.days.replace('{n}', '3'))).toBeTruthy();
-    expect(
-      screen.getByText(copy.card.lines.replace('{pending}', '2').replace('{total}', '2')),
-    ).toBeTruthy();
+    expect(screen.getByText('2 of 2')).toBeTruthy();
   });
 
   it('says Expires today and Expires tomorrow', async () => {

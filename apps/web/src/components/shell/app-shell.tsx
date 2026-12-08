@@ -11,11 +11,12 @@ import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { NavIcon } from '@/components/shell/nav-icon';
+import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
-import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
+import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -434,7 +435,7 @@ export function AppShell({
                 <BackButton />
                 {crumbs.length > 0 ? (
                   <div className="shell-topbar-crumbs">
-                    <Breadcrumb items={crumbs} />
+                    <TopbarCrumbs crumbs={crumbs} />
                   </div>
                 ) : null}
               </div>

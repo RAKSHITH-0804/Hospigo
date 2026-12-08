@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { IBM_Plex_Sans } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
 import './globals.css';
 
-const ibmPlexSans = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
   display: 'swap',
 });
@@ -21,7 +20,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={cn('font-sans', ibmPlexSans.variable)}>
+    <html lang="en" className={cn('font-sans', inter.variable)}>
       <body>
         <AuthGuard>{children}</AuthGuard>
       </body>

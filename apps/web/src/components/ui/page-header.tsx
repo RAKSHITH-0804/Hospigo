@@ -29,7 +29,10 @@ export function PageHeader({
 }) {
   return (
     <header
-      className={cn('flex flex-wrap items-start justify-between gap-[var(--space-3)]', className)}
+      className={cn(
+        'page-header flex flex-wrap items-start justify-between gap-[var(--space-3)]',
+        className,
+      )}
     >
       <div className="min-w-0 flex-1 basis-48">
         <WorkspaceEyebrow />
@@ -55,7 +58,7 @@ export function PageHeader({
           <h1 className="type-title font-semibold text-foreground">{title}</h1>
         </div>
         {description ? (
-          <p className="mt-[var(--space-1)] type-label text-muted-foreground">{description}</p>
+          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? (

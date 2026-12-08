@@ -9,7 +9,7 @@ export const pharmacyNavCopy = {
     reports: 'Reports',
   } as Record<string, string>,
   items: {
-    dashboard: 'Dashboard',
+    dashboard: 'Pharmacy dashboard',
     inbox: 'Prescriptions',
     newSale: 'New sale',
     bills: 'Bills',

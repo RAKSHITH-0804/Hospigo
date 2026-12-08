@@ -9,7 +9,6 @@ import Link from 'next/link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { counterRxHref } from '@/lib/pharmacy/billing-links';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { EntityCard } from '@/components/ui/entity-card';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
@@ -35,7 +34,6 @@ import type {
   RxRow,
   RxStatus,
 } from '@/lib/pharmacy/rx-types';
-import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.rx;
 const paging = staffCopy.pagination;
@@ -144,6 +142,69 @@ export function RxInbox({
   const totalPages = data ? Math.max(Math.ceil(data.total / data.pageSize), 1) : 1;
   const logPages = log ? Math.max(Math.ceil(log.total / log.pageSize), 1) : 1;
 
+  const inboxColumns: DataTableColumn<RxRow & { id: string }>[] = [
+    {
+      id: 'patient',
+      header: copy.table.patient,
+      cell: (r) => (
+        <span>
+          {r.patient.name}
+          <span className="block type-small font-normal text-muted-foreground">
+            {r.patient.uhid}
+            {r.patient.phoneMasked ? ` · ${r.patient.phoneMasked}` : ''}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'token',
+      header: copy.table.token,
+      cell: (r) => (r.token ? r.token : copy.none),
+      nowrap: true,
+    },
+    {
+      id: 'doctor',
+      header: copy.table.doctor,
+      cell: (r) => doctorLabel(r.doctorName),
+      hideOnPhone: true,
+    },
+    {
+      id: 'items',
+      header: copy.table.items,
+      cell: (r) => `${r.pendingCount} of ${r.lineCount}`,
+      nowrap: true,
+    },
+    {
+      id: 'window',
+      header: copy.table.window,
+      cell: (r) => (
+        <span className={r.expiresInDays <= 0 ? 'text-destructive' : undefined}>
+          {expiresText(r.expiresInDays)}
+        </span>
+      ),
+      hideOnPhone: true,
+    },
+    {
+      id: 'status',
+      header: copy.table.status,
+      cell: (r) => <Badge variant={STATUS_VARIANT[r.status]}>{copy.status[r.status]}</Badge>,
+    },
+    {
+      id: 'action',
+      header: copy.table.action,
+      cell: (r) => (
+        <Button
+          type="button"
+          variant="outline"
+          aria-haspopup="dialog"
+          onClick={() => setOpenId(r.consultationId)}
+        >
+          {copy.card.open}
+        </Button>
+      ),
+    },
+  ];
+
   const logColumns: DataTableColumn<RxLogRow>[] = [
     {
       id: 'when',
@@ -209,15 +270,11 @@ export function RxInbox({
               {q || filter !== 'open' ? copy.empty : copy.emptyInbox}
             </p>
           ) : (
-            <div className="kit-card-grid">
-              {data.items.map((row) => (
-                <RxCard
-                  key={row.consultationId}
-                  row={row}
-                  onOpen={() => setOpenId(row.consultationId)}
-                />
-              ))}
-            </div>
+            <DataTable
+              ariaLabel={copy.table.ariaLabel}
+              columns={inboxColumns}
+              rows={data.items.map((row) => ({ ...row, id: row.consultationId }))}
+            />
           )}
           <Pagination
             page={data ? data.page : 1}
@@ -275,48 +332,6 @@ export function RxInbox({
         />
       ) : null}
     </div>
-  );
-}
-
-function RxCard({ row, onOpen }: { row: RxRow; onOpen: () => void }) {
-  const done = row.pendingCount === 0;
-  return (
-    <EntityCard
-      title={row.patient.name}
-      status={<Badge variant={STATUS_VARIANT[row.status]}>{copy.status[row.status]}</Badge>}
-      actions={
-        <Button type="button" variant="outline" aria-haspopup="dialog" onClick={onOpen}>
-          {copy.card.open}
-        </Button>
-      }
-    >
-      <p className="type-small text-muted-foreground">
-        {row.patient.uhid}
-        {row.patient.phoneMasked ? ` · ${row.patient.phoneMasked}` : ''}
-      </p>
-      <p className="type-small text-muted-foreground">
-        {row.token
-          ? (row.tokenIsToday ? copy.card.token : copy.card.tokenOld).replace('{token}', row.token)
-          : copy.none}
-        {' · '}
-        {copy.card.doctor.replace('{name}', doctorLabel(row.doctorName))}
-      </p>
-      <p className="type-label">
-        {done
-          ? oneIfOne(copy.card.linesDone.replace('{total}', String(row.lineCount)), row.lineCount)
-          : oneIfOne(
-              copy.card.lines
-                .replace('{pending}', String(row.pendingCount))
-                .replace('{total}', String(row.lineCount)),
-              row.lineCount,
-            )}
-      </p>
-      <p
-        className={`type-label ${row.expiresInDays <= 0 ? 'text-destructive' : 'text-foreground'}`}
-      >
-        {expiresText(row.expiresInDays)}
-      </p>
-    </EntityCard>
   );
 }
 

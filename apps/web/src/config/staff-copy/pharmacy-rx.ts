@@ -24,6 +24,16 @@ export const pharmacyRxCopy = {
     linesDone: 'All {total} medicines dealt with',
     completed: 'Completed {when}',
   },
+  table: {
+    patient: 'Patient / UHID',
+    token: 'Token',
+    doctor: 'Doctor',
+    items: 'Pending items',
+    window: 'Window',
+    status: 'Status',
+    action: 'Action',
+    ariaLabel: 'Prescriptions of this branch',
+  },
   expires: {
     today: 'Expires today',
     tomorrow: 'Expires tomorrow',
