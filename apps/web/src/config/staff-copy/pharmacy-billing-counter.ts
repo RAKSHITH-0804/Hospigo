@@ -1,6 +1,8 @@
 /** Staff copy of the counter (selling screen). Wired in by pharmacy-billing.ts as `counter`. */
 export const pharmacyBillingCounterCopy = {
-  title: 'Counter',
+  title: 'New sale',
+  purpose:
+    'Search a medicine, add it to the basket, take the payment and make the bill. To bill a doctor’s prescription, open it from Prescriptions.',
   description: 'Search a medicine, set the quantity, take the payment and make the bill.',
   back: 'Back to Pharmacy',
   search: {
@@ -64,6 +66,9 @@ export const pharmacyBillingCounterCopy = {
     walkIn: 'Walk-in name',
     phone: 'Phone',
     doctor: 'Doctor',
+    modeLabel: 'The bill is for',
+    modes: { walkin: 'Walk-in', saved: 'Saved customer', staff: 'Staff or IPD' },
+    pickStaff: 'Find a staff member or IPD patient',
     pick: 'Find a customer',
     pickPlaceholder: 'Name or phone of a staff, IPD or saved customer',
     clear: 'Use a walk-in instead',

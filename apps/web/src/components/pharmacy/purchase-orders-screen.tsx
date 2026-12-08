@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -426,34 +427,47 @@ function OrderFormModal({
     <Modal
       title={order ? f.editTitle.replace('{number}', order.number) : f.newTitle}
       onClose={onClose}
+      form
+      footer={
+        <FormActions end>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {f.cancel}
+          </Button>
+          <Button type="button" onClick={() => void onSave()} disabled={busy}>
+            {busy ? f.saving : f.save}
+          </Button>
+        </FormActions>
+      }
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{f.intro}</p>
-        {supplier ? (
-          <div className="cluster">
-            <span className="type-label-strong">
-              {f.supplierChosen.replace('{name}', supplier.name)}
-            </span>
-            <Button type="button" variant="ghost" onClick={() => setSupplier(null)}>
-              {f.supplierChange}
-            </Button>
-          </div>
-        ) : (
-          <StockPicker<SupplierRow>
-            label={f.supplierSearch}
-            placeholder={f.supplierPlaceholder}
-            noneText={f.supplierNone}
-            search={searchSuppliers}
-            render={(s) => (
-              <>
-                <span className="type-label-strong">{s.name}</span>{' '}
-                <span className="type-small text-muted-foreground">{s.code}</span>
-              </>
+        <FormGrid>
+          <div className="form-span">
+            {supplier ? (
+              <FormActions>
+                <span className="type-label-strong">
+                  {f.supplierChosen.replace('{name}', supplier.name)}
+                </span>
+                <Button type="button" variant="ghost" onClick={() => setSupplier(null)}>
+                  {f.supplierChange}
+                </Button>
+              </FormActions>
+            ) : (
+              <StockPicker<SupplierRow>
+                label={f.supplierSearch}
+                placeholder={f.supplierPlaceholder}
+                noneText={f.supplierNone}
+                search={searchSuppliers}
+                render={(s) => (
+                  <>
+                    <span className="type-label-strong">{s.name}</span>{' '}
+                    <span className="type-small text-muted-foreground">{s.code}</span>
+                  </>
+                )}
+                onPick={(s) => setSupplier({ id: s.id, name: s.name })}
+              />
             )}
-            onPick={(s) => setSupplier({ id: s.id, name: s.name })}
-          />
-        )}
-        <div className="cluster-end">
+          </div>
           <InputField
             label={f.note}
             value={note}
@@ -467,8 +481,8 @@ function OrderFormModal({
             placeholder={copy.datePlaceholder}
             onChange={(e) => setExpected(e.target.value)}
           />
-        </div>
-        <div className="cluster-end">
+        </FormGrid>
+        <FormGrid>
           <StockPicker<PickedMedicine>
             label={f.medicineSearch}
             placeholder={f.medicinePlaceholder}
@@ -482,79 +496,103 @@ function OrderFormModal({
             )}
             onPick={addMedicine}
           />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void onAddLow()}
-            disabled={lowBusy}
-          >
-            {lowBusy ? f.addingLow : f.addLow}
-          </Button>
-        </div>
-        {items.map((item, index) => (
-          <div key={item.key} className="cluster-end">
-            <span className="type-label-strong">
-              {f.itemN.replace('{n}', String(index + 1))}: {item.medicine.name}
-            </span>
-            <SelectField
-              label={f.unit}
-              value={item.unit}
-              onChange={(event) =>
-                setItems((list) =>
-                  list.map((i) =>
-                    i.key === item.key ? { ...i, unit: event.target.value as PoEntryUnit } : i,
-                  ),
-                )
-              }
-            >
-              {entryUnitsFor(item.medicine).map((level) => (
-                <option key={level} value={level}>
-                  {entryUnitWord(level, item.medicine)}
-                </option>
-              ))}
-            </SelectField>
-            <InputField
-              label={f.quantity}
-              inputMode="numeric"
-              value={item.quantity}
-              maxLength={7}
-              onChange={(event) =>
-                setItems((list) =>
-                  list.map((i) =>
-                    i.key === item.key ? { ...i, quantity: event.target.value } : i,
-                  ),
-                )
-              }
-            />
-            <InputField
-              label={f.price}
-              inputMode="decimal"
-              value={item.price}
-              maxLength={12}
-              onChange={(event) =>
-                setItems((list) =>
-                  list.map((i) => (i.key === item.key ? { ...i, price: event.target.value } : i)),
-                )
-              }
-            />
+          <FormActions className="po-add-low">
             <Button
               type="button"
-              variant="ghost"
-              onClick={() => setItems((list) => list.filter((i) => i.key !== item.key))}
+              variant="outline"
+              onClick={() => void onAddLow()}
+              disabled={lowBusy}
             >
-              {f.remove}
+              {lowBusy ? f.addingLow : f.addLow}
             </Button>
-          </div>
-        ))}
+          </FormActions>
+        </FormGrid>
+        {items.length === 0 ? (
+          <p className="type-small text-muted-foreground">{f.noItems}</p>
+        ) : (
+          <ItemGrid
+            label={f.itemsLabel}
+            columns={[
+              { id: 'medicine', label: f.medicine, width: 'minmax(12rem, 3fr)' },
+              { id: 'unit', label: f.unit, width: 'minmax(8rem, 1.2fr)' },
+              { id: 'quantity', label: f.quantity, width: '7rem', align: 'end' },
+              { id: 'price', label: f.priceShort, width: '9rem', align: 'end' },
+              { id: 'remove', label: f.remove, width: '6rem', hiddenLabel: true },
+            ]}
+          >
+            {items.map((item) => (
+              <ItemRow key={item.key} testId="po-item-row">
+                <ItemCell label={f.medicine}>
+                  <span className="type-label-strong">{item.medicine.name}</span>
+                </ItemCell>
+                <ItemCell label={f.unit}>
+                  <SelectField
+                    label={f.unit}
+                    hideLabel
+                    value={item.unit}
+                    onChange={(event) =>
+                      setItems((list) =>
+                        list.map((i) =>
+                          i.key === item.key
+                            ? { ...i, unit: event.target.value as PoEntryUnit }
+                            : i,
+                        ),
+                      )
+                    }
+                  >
+                    {entryUnitsFor(item.medicine).map((level) => (
+                      <option key={level} value={level}>
+                        {entryUnitWord(level, item.medicine)}
+                      </option>
+                    ))}
+                  </SelectField>
+                </ItemCell>
+                <ItemCell label={f.quantity} align="end">
+                  <InputField
+                    label={f.quantity}
+                    hideLabel
+                    inputMode="numeric"
+                    value={item.quantity}
+                    maxLength={7}
+                    onChange={(event) =>
+                      setItems((list) =>
+                        list.map((i) =>
+                          i.key === item.key ? { ...i, quantity: event.target.value } : i,
+                        ),
+                      )
+                    }
+                  />
+                </ItemCell>
+                <ItemCell label={f.priceShort} align="end">
+                  <InputField
+                    label={f.price}
+                    hideLabel
+                    inputMode="decimal"
+                    value={item.price}
+                    maxLength={12}
+                    onChange={(event) =>
+                      setItems((list) =>
+                        list.map((i) =>
+                          i.key === item.key ? { ...i, price: event.target.value } : i,
+                        ),
+                      )
+                    }
+                  />
+                </ItemCell>
+                <ItemCell label={f.remove}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setItems((list) => list.filter((i) => i.key !== item.key))}
+                  >
+                    {f.remove}
+                  </Button>
+                </ItemCell>
+              </ItemRow>
+            ))}
+          </ItemGrid>
+        )}
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
-        <div className="cluster">
-          <Button type="button" onClick={() => void onSave()} disabled={busy}>
-            {busy ? f.saving : f.save}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {f.cancel}
-          </Button>
-        </div>
       </div>
     </Modal>
   );
@@ -902,10 +940,24 @@ function DeliveryModal({
   }
 
   return (
-    <Modal title={r.title.replace('{number}', order.number)} onClose={onClose}>
+    <Modal
+      title={r.title.replace('{number}', order.number)}
+      onClose={onClose}
+      form
+      footer={
+        <FormActions end>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {r.cancel}
+          </Button>
+          <Button type="button" onClick={() => void onSave()} disabled={busy}>
+            {busy ? r.saving : r.save}
+          </Button>
+        </FormActions>
+      }
+    >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{r.intro}</p>
-        <div className="cluster-end">
+        <FormGrid>
           <InputField
             label={r.invoice}
             value={invoice}
@@ -925,102 +977,127 @@ function DeliveryModal({
               setDate(e.target.value);
             }}
           />
-        </div>
-        {rows.map((x, index) => {
-          const firstOfLine = rows.findIndex((y) => y.line.id === x.line.id) === index;
-          return (
-            <div key={x.key} className="section-stack">
-              {firstOfLine ? (
-                <p className="type-label-strong">
-                  {x.line.medicineName}{' '}
-                  <span className="type-small text-muted-foreground">
-                    {r.stillToCome.replace('{text}', breakdownText(x.line.remaining, x.line))}
-                  </span>
-                </p>
-              ) : null}
-              <div className="cluster-end">
-                <InputField
-                  label={r.batch}
-                  value={x.batch}
-                  maxLength={40}
-                  onChange={(e) => set(x.key, { batch: e.target.value })}
-                />
-                <InputField
-                  label={r.expiry}
-                  value={x.expiry}
-                  maxLength={10}
-                  onChange={(e) => set(x.key, { expiry: e.target.value })}
-                />
-                <SelectField
-                  label={r.unit}
-                  value={x.unit}
-                  onChange={(e) => set(x.key, { unit: e.target.value as PoEntryUnit })}
-                >
-                  {entryUnitsFor(x.line).map((level) => (
-                    <option key={level} value={level}>
-                      {entryUnitWord(level, x.line)}
-                    </option>
-                  ))}
-                </SelectField>
-                <InputField
-                  label={r.quantity}
-                  inputMode="numeric"
-                  value={x.quantity}
-                  maxLength={7}
-                  onChange={(e) => set(x.key, { quantity: e.target.value })}
-                />
-                <InputField
-                  label={r.free}
-                  inputMode="numeric"
-                  value={x.free}
-                  maxLength={7}
-                  onChange={(e) => set(x.key, { free: e.target.value })}
-                />
-                <InputField
-                  label={r.price}
-                  inputMode="decimal"
-                  value={x.price}
-                  maxLength={12}
-                  onChange={(e) => set(x.key, { price: e.target.value })}
-                />
-                <InputField
-                  label={r.mrp}
-                  inputMode="decimal"
-                  value={x.mrp}
-                  maxLength={12}
-                  onChange={(e) => set(x.key, { mrp: e.target.value })}
-                />
-              </div>
-              {lastRowOf(rows, x.line.id) === index ? (
-                <div className="cluster">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      touch();
-                      setRows((list) => {
-                        const at = lastRowOf(list, x.line.id);
-                        return [...list.slice(0, at + 1), blank(x.line), ...list.slice(at + 1)];
-                      });
-                    }}
+        </FormGrid>
+        <ItemGrid
+          label={r.itemsLabel}
+          columns={[
+            { id: 'medicine', label: r.medicine, width: 'minmax(12rem, 3fr)' },
+            { id: 'batch', label: r.batch, width: 'minmax(7rem, 1.2fr)' },
+            { id: 'expiry', label: r.expiry, width: '7rem' },
+            { id: 'unit', label: r.unit, width: 'minmax(7rem, 1fr)' },
+            { id: 'quantity', label: r.quantity, width: '6rem', align: 'end' },
+            { id: 'free', label: r.free, width: '5.5rem', align: 'end' },
+            { id: 'price', label: r.priceShort, width: '7.5rem', align: 'end' },
+            { id: 'mrp', label: r.mrp, width: '7.5rem', align: 'end' },
+          ]}
+        >
+          {rows.map((x, index) => {
+            const firstOfLine = rows.findIndex((y) => y.line.id === x.line.id) === index;
+            return (
+              <ItemRow key={x.key} testId="po-receive-row">
+                <ItemCell label={r.medicine}>
+                  {firstOfLine ? (
+                    <p className="type-label-strong">
+                      {x.line.medicineName}{' '}
+                      <span className="type-small text-muted-foreground">
+                        {r.stillToCome.replace('{text}', breakdownText(x.line.remaining, x.line))}
+                      </span>
+                    </p>
+                  ) : null}
+                  {lastRowOf(rows, x.line.id) === index ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        touch();
+                        setRows((list) => {
+                          const at = lastRowOf(list, x.line.id);
+                          return [...list.slice(0, at + 1), blank(x.line), ...list.slice(at + 1)];
+                        });
+                      }}
+                    >
+                      {r.addBatch}
+                    </Button>
+                  ) : null}
+                </ItemCell>
+                <ItemCell label={r.batch}>
+                  <InputField
+                    label={r.batch}
+                    hideLabel
+                    value={x.batch}
+                    maxLength={40}
+                    onChange={(e) => set(x.key, { batch: e.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={r.expiry}>
+                  <InputField
+                    label={r.expiry}
+                    hideLabel
+                    value={x.expiry}
+                    maxLength={10}
+                    onChange={(e) => set(x.key, { expiry: e.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={r.unit}>
+                  <SelectField
+                    label={r.unit}
+                    hideLabel
+                    value={x.unit}
+                    onChange={(e) => set(x.key, { unit: e.target.value as PoEntryUnit })}
                   >
-                    {r.addBatch}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
+                    {entryUnitsFor(x.line).map((level) => (
+                      <option key={level} value={level}>
+                        {entryUnitWord(level, x.line)}
+                      </option>
+                    ))}
+                  </SelectField>
+                </ItemCell>
+                <ItemCell label={r.quantity} align="end">
+                  <InputField
+                    label={r.quantity}
+                    hideLabel
+                    inputMode="numeric"
+                    value={x.quantity}
+                    maxLength={7}
+                    onChange={(e) => set(x.key, { quantity: e.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={r.free} align="end">
+                  <InputField
+                    label={r.free}
+                    hideLabel
+                    inputMode="numeric"
+                    value={x.free}
+                    maxLength={7}
+                    onChange={(e) => set(x.key, { free: e.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={r.priceShort} align="end">
+                  <InputField
+                    label={r.price}
+                    hideLabel
+                    inputMode="decimal"
+                    value={x.price}
+                    maxLength={12}
+                    onChange={(e) => set(x.key, { price: e.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={r.mrp} align="end">
+                  <InputField
+                    label={r.mrp}
+                    hideLabel
+                    inputMode="decimal"
+                    value={x.mrp}
+                    maxLength={12}
+                    onChange={(e) => set(x.key, { mrp: e.target.value })}
+                  />
+                </ItemCell>
+              </ItemRow>
+            );
+          })}
+        </ItemGrid>
         {message ? <Alert tone="danger">{message}</Alert> : null}
-        <div className="cluster">
-          <Button type="button" onClick={() => void onSave()} disabled={busy}>
-            {busy ? r.saving : r.save}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {r.cancel}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

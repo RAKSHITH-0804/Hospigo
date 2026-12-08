@@ -130,6 +130,9 @@ a.pb-tile:hover {
   min-width: 0;
 }
 .pb-panel {
+  --size-input-height: 2.75rem;
+  --size-button-height: 2.75rem;
+  --font-size-input: 0.875rem;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
@@ -226,6 +229,38 @@ a.pb-tile:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
+}
+/* one column grid for the heading row and every line, so the columns stay aligned (a wide screen only) */
+@media (min-width: 48rem) {
+  .pb-lines-head,
+  .pb-line {
+    display: grid;
+    grid-template-columns:
+      minmax(10rem, 3fr) var(--size-pb-unit-field) var(--size-pb-qty-field)
+      minmax(4.5rem, 1fr) 4rem minmax(5.5rem, 1fr) 2.75rem;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .pb-lines-head {
+    padding: var(--sp-2) 0;
+    border-bottom: var(--border-width) solid var(--border);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .pb-line > select,
+  .pb-line > div:has(select),
+  .pb-line > div:has(input) {
+    width: auto;
+  }
+}
+.pb-lines-head {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .pb-lines-head {
+    display: grid;
+  }
 }
 .pb-line-name {
   display: flex;

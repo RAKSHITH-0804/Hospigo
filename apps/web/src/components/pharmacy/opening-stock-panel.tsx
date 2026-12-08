@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/states/error-state';
+import { FileField, FormActions, FormCard, FormGrid } from '@/components/ui/form-blocks';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -212,10 +213,7 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
 
   return (
     <div className="section-stack">
-      <section className="pd-card" aria-labelledby="os-how-title" data-testid="os-how">
-        <h2 id="os-how-title" className="type-section-title">
-          {copy.howTitle}
-        </h2>
+      <FormCard title={copy.howTitle} testId="os-how">
         <ol className="pd-steps">
           {copy.steps.map((step, index) => (
             <li key={step.title} className="pd-step">
@@ -230,58 +228,58 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
             </li>
           ))}
         </ol>
-      </section>
-      <div className="cluster-end">
-        <a
-          className={buttonVariants({ variant: 'outline' })}
-          href={PHARMACY_OPENING_ROUTES.template}
-        >
-          {copy.template}
-        </a>
-        <label className="field-label">
-          {copy.uploadLabel}
-          <input
-            key={fileKey}
-            type="file"
-            className="field-input"
+      </FormCard>
+      <FormCard title={copy.uploadTitle}>
+        <FormGrid minColumn="18rem">
+          <FileField
+            label={copy.uploadLabel}
             accept={importScreenConfig.accept}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            file={file}
+            inputKey={fileKey}
+            onChange={setFile}
           />
-        </label>
-        <Button type="button" onClick={() => void onUpload()} disabled={busy !== null}>
-          {busy === 'upload' ? copy.uploading : copy.upload}
-        </Button>
-      </div>
-      <p className="type-small text-muted-foreground" data-testid="os-before">
-        <strong>{copy.beforeYouStart}</strong>{' '}
-        {copy.beforeText.split(/(\{medicines\}|\{suppliers\})/).map((part, i) =>
-          part === '{medicines}' ? (
-            <Link
-              key={i}
-              href={pharmacyTabHref('medicines')}
-              className="text-primary underline underline-offset-4"
-            >
-              {copy.medicinesLink}
-            </Link>
-          ) : part === '{suppliers}' ? (
-            <Link
-              key={i}
-              href={pharmacyTabHref('suppliers')}
-              className="text-primary underline underline-offset-4"
-            >
-              {copy.suppliersLink}
-            </Link>
-          ) : (
-            part
-          ),
-        )}
-      </p>
+        </FormGrid>
+        <FormActions>
+          <a
+            className={buttonVariants({ variant: 'outline' })}
+            href={PHARMACY_OPENING_ROUTES.template}
+          >
+            {copy.template}
+          </a>
+          <Button type="button" onClick={() => void onUpload()} disabled={busy !== null}>
+            {busy === 'upload' ? copy.uploading : copy.upload}
+          </Button>
+        </FormActions>
+        <p className="type-small text-muted-foreground" data-testid="os-before">
+          <strong>{copy.beforeYouStart}</strong>{' '}
+          {copy.beforeText.split(/(\{medicines\}|\{suppliers\})/).map((part, i) =>
+            part === '{medicines}' ? (
+              <Link
+                key={i}
+                href={pharmacyTabHref('medicines')}
+                className="text-primary underline underline-offset-4"
+              >
+                {copy.medicinesLink}
+              </Link>
+            ) : part === '{suppliers}' ? (
+              <Link
+                key={i}
+                href={pharmacyTabHref('suppliers')}
+                className="text-primary underline underline-offset-4"
+              >
+                {copy.suppliersLink}
+              </Link>
+            ) : (
+              part
+            ),
+          )}
+        </p>
+      </FormCard>
       {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
 
       {detail ? (
-        <section className="section-stack" aria-label={previewTitle}>
+        <FormCard title={previewTitle} className="os-preview">
           <div className="cluster">
-            <h3 className="type-section-title">{previewTitle}</h3>
             <Badge variant={VARIANT[detail.status]}>{copy.status[detail.status]}</Badge>
             <span className="type-small text-muted-foreground">
               {copy.preview.summary
@@ -330,7 +328,7 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
               </a>
             </>
           ) : null}
-          <div className="cluster">
+          <FormActions>
             {canApprove ? (
               <Button type="button" onClick={() => void onApprove()} disabled={busy !== null}>
                 {busy === 'approve' ? copy.preview.approving : copy.preview.approve}
@@ -349,27 +347,28 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
             <Button type="button" variant="ghost" onClick={() => setDetail(null)}>
               {copy.preview.close}
             </Button>
-          </div>
-        </section>
+          </FormActions>
+        </FormCard>
       ) : null}
 
-      <h3 className="type-section-title">{copy.pastTitle}</h3>
-      {loadError ? (
-        <ErrorState message={copy.loadError} onRetry={() => void load()} />
-      ) : list === null ? (
-        <p className="type-small text-muted-foreground">{copy.loading}</p>
-      ) : list.length === 0 ? (
-        <p className="type-small text-muted-foreground">{copy.pastEmpty}</p>
-      ) : (
-        <DataTable
-          columns={columns}
-          rows={list}
-          ariaLabel={copy.pastTitle}
-          selectedId={detail?.id}
-          onRowSelect={(id) => void open(id)}
-          stackOnPhone
-        />
-      )}
+      <FormCard title={copy.pastTitle}>
+        {loadError ? (
+          <ErrorState message={copy.loadError} onRetry={() => void load()} />
+        ) : list === null ? (
+          <p className="type-small text-muted-foreground">{copy.loading}</p>
+        ) : list.length === 0 ? (
+          <p className="type-small text-muted-foreground">{copy.pastEmpty}</p>
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={list}
+            ariaLabel={copy.pastTitle}
+            selectedId={detail?.id}
+            onRowSelect={(id) => void open(id)}
+            stackOnPhone
+          />
+        )}
+      </FormCard>
       {confirmUndo ? (
         <ConfirmDialog
           title={copy.posted.undo}

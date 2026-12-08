@@ -55,6 +55,15 @@ export function CounterBasket({
 
   return (
     <div className="pb-basket" data-testid="pb-basket">
+      <div className="pb-lines-head" aria-hidden="true">
+        <span>{copy.medicine}</span>
+        <span>{copy.unit}</span>
+        <span>{copy.quantity}</span>
+        <span className="pb-num">{copy.rate}</span>
+        <span className="pb-num">{copy.gst}</span>
+        <span className="pb-num">{copy.amount}</span>
+        <span />
+      </div>
       <ul className="pb-lines">
         {lines.map((l) => {
           const q = quoteByKey[l.key];

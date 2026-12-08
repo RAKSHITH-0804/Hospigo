@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -171,7 +172,7 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
           </Button>
         </Alert>
       ))}
-      <div className="cluster-end">
+      <FormActions className="page-toolbar">
         <Button type="button" aria-haspopup="dialog" onClick={() => setCreating(true)}>
           {copy.newButton}
         </Button>
@@ -184,7 +185,7 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
             setPage(1);
           }}
         />
-      </div>
+      </FormActions>
       {error && !data ? (
         <ErrorState message={error} onRetry={reload} />
       ) : !data ? (
@@ -300,122 +301,156 @@ function NewTransferModal({
   }
 
   return (
-    <Modal title={f.title} onClose={onClose}>
-      <div className="section-stack">
-        <p className="type-small text-muted-foreground">{f.intro}</p>
-        {branches !== null && branches.length === 0 ? (
-          <Alert tone="warning">{f.toNone}</Alert>
-        ) : (
-          <SelectField
-            label={f.to}
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              touch();
-            }}
-          >
-            <option value="">{f.toPlaceholder}</option>
-            {(branches ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        <InputField
-          label={f.note}
-          value={note}
-          maxLength={300}
-          onChange={(event) => {
-            setNote(event.target.value);
-            touch();
-          }}
-        />
-        <StockPicker<PickedMedicine>
-          label={f.medicineSearch}
-          placeholder={f.medicinePlaceholder}
-          noneText={f.medicineNone}
-          search={searchMedicines}
-          render={(m) => (
-            <>
-              <span className="type-label-strong">{m.name}</span>{' '}
-              <span className="type-small text-muted-foreground">{m.code}</span>
-            </>
-          )}
-          onPick={(m) => {
-            if (items.some((i) => i.medicine.id === m.id)) return;
-            touch();
-            setItems((list) => [
-              ...list,
-              {
-                key: newIdempotencyKey(),
-                medicine: m,
-                unit: entryUnitsFor(m)[0] ?? 'PACK',
-                quantity: '',
-              },
-            ]);
-          }}
-        />
-        {items.map((item, index) => (
-          <div key={item.key} className="cluster-end">
-            <span className="type-label-strong">
-              {f.itemN.replace('{n}', String(index + 1))}: {item.medicine.name}
-            </span>
-            <SelectField
-              label={f.unit}
-              value={item.unit}
-              onChange={(event) => {
-                touch();
-                setItems((list) =>
-                  list.map((i) =>
-                    i.key === item.key
-                      ? { ...i, unit: event.target.value as TransferEntryUnit }
-                      : i,
-                  ),
-                );
-              }}
-            >
-              {entryUnitsFor(item.medicine).map((level) => (
-                <option key={level} value={level}>
-                  {entryUnitWord(level, item.medicine)}
-                </option>
-              ))}
-            </SelectField>
-            <InputField
-              label={f.quantity}
-              inputMode="numeric"
-              value={item.quantity}
-              maxLength={7}
-              onChange={(event) => {
-                touch();
-                setItems((list) =>
-                  list.map((i) =>
-                    i.key === item.key ? { ...i, quantity: event.target.value } : i,
-                  ),
-                );
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                touch();
-                setItems((list) => list.filter((i) => i.key !== item.key));
-              }}
-            >
-              {f.remove}
-            </Button>
-          </div>
-        ))}
-        {message ? <Alert tone="danger">{message}</Alert> : null}
-        <div className="cluster">
-          <Button type="button" onClick={() => void onSend()} disabled={busy}>
-            {busy ? f.sending : f.send}
-          </Button>
+    <Modal
+      title={f.title}
+      onClose={onClose}
+      form
+      footer={
+        <FormActions end>
           <Button type="button" variant="ghost" onClick={onClose}>
             {f.cancel}
           </Button>
-        </div>
+          <Button type="button" onClick={() => void onSend()} disabled={busy}>
+            {busy ? f.sending : f.send}
+          </Button>
+        </FormActions>
+      }
+    >
+      <div className="section-stack">
+        <p className="type-small text-muted-foreground">{f.intro}</p>
+        <FormGrid>
+          {branches !== null && branches.length === 0 ? (
+            <div className="form-span">
+              <Alert tone="warning">{f.toNone}</Alert>
+            </div>
+          ) : (
+            <SelectField
+              label={f.to}
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                touch();
+              }}
+            >
+              <option value="">{f.toPlaceholder}</option>
+              {(branches ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          <InputField
+            label={f.note}
+            value={note}
+            maxLength={300}
+            onChange={(event) => {
+              setNote(event.target.value);
+              touch();
+            }}
+          />
+          <div className="form-span">
+            <StockPicker<PickedMedicine>
+              label={f.medicineSearch}
+              placeholder={f.medicinePlaceholder}
+              noneText={f.medicineNone}
+              search={searchMedicines}
+              render={(m) => (
+                <>
+                  <span className="type-label-strong">{m.name}</span>{' '}
+                  <span className="type-small text-muted-foreground">{m.code}</span>
+                </>
+              )}
+              onPick={(m) => {
+                if (items.some((i) => i.medicine.id === m.id)) return;
+                touch();
+                setItems((list) => [
+                  ...list,
+                  {
+                    key: newIdempotencyKey(),
+                    medicine: m,
+                    unit: entryUnitsFor(m)[0] ?? 'PACK',
+                    quantity: '',
+                  },
+                ]);
+              }}
+            />
+          </div>
+        </FormGrid>
+        {items.length === 0 ? (
+          <p className="type-small text-muted-foreground">{f.noItems}</p>
+        ) : (
+          <ItemGrid
+            label={f.itemsLabel}
+            columns={[
+              { id: 'medicine', label: f.medicine, width: 'minmax(12rem, 3fr)' },
+              { id: 'unit', label: f.unit, width: 'minmax(8rem, 1.2fr)' },
+              { id: 'quantity', label: f.quantity, width: '7rem', align: 'end' },
+              { id: 'remove', label: f.remove, width: '6rem', hiddenLabel: true },
+            ]}
+          >
+            {items.map((item) => (
+              <ItemRow key={item.key} testId="transfer-item-row">
+                <ItemCell label={f.medicine}>
+                  <span className="type-label-strong">{item.medicine.name}</span>
+                </ItemCell>
+                <ItemCell label={f.unit}>
+                  <SelectField
+                    label={f.unit}
+                    hideLabel
+                    value={item.unit}
+                    onChange={(event) => {
+                      touch();
+                      setItems((list) =>
+                        list.map((i) =>
+                          i.key === item.key
+                            ? { ...i, unit: event.target.value as TransferEntryUnit }
+                            : i,
+                        ),
+                      );
+                    }}
+                  >
+                    {entryUnitsFor(item.medicine).map((level) => (
+                      <option key={level} value={level}>
+                        {entryUnitWord(level, item.medicine)}
+                      </option>
+                    ))}
+                  </SelectField>
+                </ItemCell>
+                <ItemCell label={f.quantity} align="end">
+                  <InputField
+                    label={f.quantity}
+                    hideLabel
+                    inputMode="numeric"
+                    value={item.quantity}
+                    maxLength={7}
+                    onChange={(event) => {
+                      touch();
+                      setItems((list) =>
+                        list.map((i) =>
+                          i.key === item.key ? { ...i, quantity: event.target.value } : i,
+                        ),
+                      );
+                    }}
+                  />
+                </ItemCell>
+                <ItemCell label={f.remove}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      touch();
+                      setItems((list) => list.filter((i) => i.key !== item.key));
+                    }}
+                  >
+                    {f.remove}
+                  </Button>
+                </ItemCell>
+              </ItemRow>
+            ))}
+          </ItemGrid>
+        )}
+        {message ? <Alert tone="danger">{message}</Alert> : null}
       </div>
     </Modal>
   );

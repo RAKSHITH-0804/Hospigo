@@ -1,0 +1,237 @@
+/*
+ * Shared form building blocks (components/ui/form-blocks.tsx). Forms look the same on every screen: one control height
+ * (2.75rem), one label style, one 1rem gap, equal columns that wrap. Inside a card or a window the input text is 0.875rem.
+ */
+.form-card,
+.form-card-scope {
+  --size-input-height: 2.75rem;
+  --size-button-height: 2.75rem;
+  --font-size-input: 0.875rem;
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: var(--space-card-padding);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.form-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--form-col-min, 14rem)), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.form-grid > .form-span {
+  grid-column: 1 / -1;
+}
+
+.check-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.check-field-line {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--size-input-height, 2.75rem);
+}
+
+.check-field-help {
+  margin: 0;
+  padding-inline-start: 2rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.form-actions-end {
+  justify-content: flex-end;
+}
+
+.form-actions > * {
+  min-height: var(--size-button-height, 2.75rem);
+}
+
+/* ---- a file chooser that looks like the other fields ---- */
+.file-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.file-field-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--size-input-height, 2.75rem);
+}
+
+.file-field-input {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  opacity: 0;
+  overflow: hidden;
+}
+
+.file-field-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-input-height, 2.75rem);
+  padding-inline: 1rem;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-input, 0.875rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file-field-input:focus-visible + .file-field-button {
+  box-shadow: 0 0 0 var(--ring-offset, 0.125rem) var(--ring);
+}
+
+.file-field-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- ItemGrid: row-like data entry, headings once, aligned columns ---- */
+.item-grid {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.item-grid-head,
+.item-row {
+  display: grid;
+  grid-template-columns: var(--item-cols);
+  align-items: center;
+  gap: 0.75rem;
+  min-width: min-content;
+  padding: 0.5rem 0.75rem;
+}
+
+.item-grid-head {
+  background: var(--muted);
+  border-bottom: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.item-head-cell {
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.item-row + .item-row {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.item-cell {
+  min-width: 0;
+}
+
+.item-head-cell[data-align='end'],
+.item-cell[data-align='end'] {
+  text-align: end;
+  justify-self: end;
+}
+
+.item-head-cell[data-align='center'],
+.item-cell[data-align='center'] {
+  text-align: center;
+  justify-self: center;
+}
+
+@media (max-width: 40rem) {
+  .item-grid-head {
+    display: none;
+  }
+
+  .item-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .item-cell[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+
+  .item-cell[data-align] {
+    text-align: start;
+    justify-self: stretch;
+  }
+}
+
+/* ---- the footer of a window: Save and Cancel at the right ---- */
+.modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: var(--space-3);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.modal-body-form {
+  --size-input-height: 2.75rem;
+  --size-button-height: 2.75rem;
+  --font-size-input: 0.875rem;
+}
+
+/* a row above a list: the main button at the left, the search or filter at the right, one height */
+.page-toolbar {
+  justify-content: space-between;
+}
+
+/* numbers and money at the right edge of a table */
+.data-table-end {
+  text-align: end;
+}
+
+.data-table-stack .data-table-end {
+  text-align: start;
+}
+
+.check-field-line input[type='checkbox'],
+.check-field-line input[type='radio'] {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}

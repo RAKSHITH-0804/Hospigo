@@ -17,11 +17,17 @@ export function Modal({
   onClose,
   children,
   narrow,
+  footer,
+  form,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  /** Save and Cancel, aligned right, under the body (a form window). */
+  footer?: ReactNode;
+  /** The body holds a form: taller controls and 14 point text, the same as a form card. */
+  form?: boolean;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -61,7 +67,8 @@ export function Modal({
             {staffCopy.modal.close}
           </Button>
         </div>
-        <div className="modal-body">{children}</div>
+        <div className={cn('modal-body', form && 'modal-body-form')}>{children}</div>
+        {footer ? <div className="modal-foot">{footer}</div> : null}
       </div>
     </div>
   );

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { FilterTabs } from '@/components/ui/filter-tabs';
+import { CheckField, FormGrid } from '@/components/ui/form-blocks';
 import { SearchBox } from '@/components/ui/search-box';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -12,8 +14,13 @@ import type { CounterCustomer } from '@/lib/pharmacy/counter-types';
 
 const copy = staffCopy.pharmacy.billing.counter.customer;
 const extras = staffCopy.pharmacy.billing.counter.extras;
+const CREDIT_TYPES = ['STAFF', 'IPD'];
+
+/** Who the bill is for: a walk-in (a name and phone), a saved customer, or staff / an IPD patient (the ones who may buy on credit). */
+export type CustomerMode = 'walkin' | 'saved' | 'staff';
 
 export type CustomerState = {
+  mode: CustomerMode;
   walkInName: string;
   walkInPhone: string;
   picked: CounterCustomer | null;
@@ -26,6 +33,7 @@ export type CustomerState = {
 };
 
 export const EMPTY_CUSTOMER: CustomerState = {
+  mode: 'walkin',
   walkInName: '',
   walkInPhone: '',
   picked: null,
@@ -73,21 +81,46 @@ export function CounterCustomerBox({
         { q: term },
         controller.signal,
       ).then((res) => {
-        if (!controller.signal.aborted) setFound(res.ok ? res.data.items : []);
+        if (controller.signal.aborted) return;
+        const all = res.ok ? res.data.items : [];
+        // "Staff or IPD" lists the people who may buy on credit; "Saved customer" lists the others
+        setFound(
+          all.filter((c) =>
+            value.mode === 'staff'
+              ? CREDIT_TYPES.includes(c.customerType)
+              : !CREDIT_TYPES.includes(c.customerType),
+          ),
+        );
       });
     }, 250);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q]);
+  }, [q, value.mode]);
 
   return (
     <section className="pb-panel" aria-labelledby="pb-customer-title">
       <h2 id="pb-customer-title" className="type-section-title">
         {copy.title}
       </h2>
-      {value.picked ? (
+      {canPickCustomer ? (
+        <FilterTabs
+          label={copy.modeLabel}
+          items={[
+            { value: 'walkin', label: copy.modes.walkin },
+            { value: 'saved', label: copy.modes.saved },
+            { value: 'staff', label: copy.modes.staff },
+          ]}
+          value={value.mode}
+          onChange={(mode) => {
+            setQ('');
+            setFound(null);
+            set({ mode: mode as CustomerMode, picked: null });
+          }}
+        />
+      ) : null}
+      {value.mode !== 'walkin' && value.picked ? (
         <div className="pb-picked" data-testid="pb-customer-picked">
           <span className="font-medium">{value.picked.name}</span>
           <Badge variant="neutral">
@@ -104,70 +137,65 @@ export function CounterCustomerBox({
             {copy.clear}
           </Button>
         </div>
+      ) : value.mode === 'walkin' || !canPickCustomer ? (
+        <FormGrid minColumn="12rem">
+          <InputField
+            label={copy.walkIn}
+            value={value.walkInName}
+            maxLength={120}
+            disabled={fromPrescription}
+            onChange={(e) => set({ walkInName: e.target.value })}
+          />
+          <InputField
+            label={copy.phone}
+            inputMode="tel"
+            value={value.walkInPhone}
+            maxLength={20}
+            onChange={(e) => set({ walkInPhone: e.target.value })}
+          />
+        </FormGrid>
       ) : (
-        <>
-          <div className="pb-fields">
-            <InputField
-              label={copy.walkIn}
-              value={value.walkInName}
-              maxLength={120}
-              disabled={fromPrescription}
-              onChange={(e) => set({ walkInName: e.target.value })}
-            />
-            <InputField
-              label={copy.phone}
-              inputMode="tel"
-              value={value.walkInPhone}
-              maxLength={20}
-              onChange={(e) => set({ walkInPhone: e.target.value })}
-            />
-          </div>
-          {canPickCustomer ? (
-            <div className="pb-find">
-              <SearchBox
-                label={copy.pick}
-                placeholder={copy.pickPlaceholder}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                data-testid="pb-customer-search"
-              />
-              {found ? (
-                <ul className="pb-results" aria-label={copy.pick}>
-                  {found.length === 0 ? (
-                    <li className="pb-result-note type-small text-muted-foreground">{copy.none}</li>
-                  ) : null}
-                  {found.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        className="pb-result"
-                        data-testid="pb-customer-result"
-                        onClick={() => {
-                          set({ picked: c });
-                          setQ('');
-                          setFound(null);
-                        }}
-                      >
-                        <span className="pb-result-name">{c.name}</span>
-                        <span className="pb-result-meta type-small">
-                          {copy.types[c.customerType] ?? c.customerType}
-                          {c.phone ? ` · ${c.phone}` : ''}
-                        </span>
-                        <span className="pb-result-badges">
-                          {c.creditAllowed ? (
-                            <Badge variant="navy">{copy.creditAllowed}</Badge>
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+        <div className="pb-find">
+          <SearchBox
+            label={value.mode === 'staff' ? copy.pickStaff : copy.pick}
+            placeholder={copy.pickPlaceholder}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            data-testid="pb-customer-search"
+          />
+          {found ? (
+            <ul className="pb-results" aria-label={copy.pick}>
+              {found.length === 0 ? (
+                <li className="pb-result-note type-small text-muted-foreground">{copy.none}</li>
               ) : null}
-            </div>
+              {found.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="pb-result"
+                    data-testid="pb-customer-result"
+                    onClick={() => {
+                      set({ picked: c });
+                      setQ('');
+                      setFound(null);
+                    }}
+                  >
+                    <span className="pb-result-name">{c.name}</span>
+                    <span className="pb-result-meta type-small">
+                      {copy.types[c.customerType] ?? c.customerType}
+                      {c.phone ? ` · ${c.phone}` : ''}
+                    </span>
+                    <span className="pb-result-badges">
+                      {c.creditAllowed ? <Badge variant="navy">{copy.creditAllowed}</Badge> : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           ) : null}
-        </>
+        </div>
       )}
-      <div className="pb-fields">
+      <FormGrid minColumn="12rem">
         <InputField
           label={copy.doctor}
           value={value.doctor}
@@ -201,20 +229,17 @@ export function CounterCustomerBox({
             ) : null}
           </>
         ) : null}
-      </div>
+      </FormGrid>
       {canDepartment ? (
         <div className="pb-dept">
-          <label className="kit-choice">
+          <CheckField label={extras.department} help={extras.departmentHint}>
             <input
               type="checkbox"
+              aria-label={extras.department}
               checked={value.departmentOn}
               onChange={(e) => set({ departmentOn: e.target.checked })}
             />
-            <span className="kit-choice-text">
-              <span>{extras.department}</span>
-              <span className="kit-choice-hint">{extras.departmentHint}</span>
-            </span>
-          </label>
+          </CheckField>
           {value.departmentOn ? (
             <InputField
               label={extras.departmentName}

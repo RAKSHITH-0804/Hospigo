@@ -11,6 +11,7 @@ export const pharmacyOpeningCopy = {
   pastTitle: 'Past imports',
   pastEmpty: 'No opening stock has been loaded for this branch yet.',
   howTitle: 'How it works',
+  uploadTitle: 'Upload your file',
   steps: [
     { title: 'Download the Excel template', text: 'One row for each batch on your shelf.' },
     {

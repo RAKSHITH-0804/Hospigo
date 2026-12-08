@@ -5,6 +5,7 @@
 @import './tokens.css';
 @import './kit.css';
 @import './pharmacy-billing.css';
+@import './form-blocks.css';
 
 @custom-variant dark (&:is(.dark *));
 

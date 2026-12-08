@@ -17,6 +17,8 @@ export type DataTableColumn<T> = {
   hideOnPhone?: boolean;
   /** Never wraps (a phone number, a number with a prefix). */
   nowrap?: boolean;
+  /** Numbers and money sit at the right edge, heading and cells alike. */
+  align?: 'end';
 };
 
 export function DataTable<T extends { id: string }>({
@@ -63,6 +65,7 @@ export function DataTable<T extends { id: string }>({
                   className={cn(
                     'border-b border-[var(--row-divider)] px-[var(--space-table-x)] py-[var(--space-table-y)] type-label font-semibold text-foreground',
                     col.hideOnPhone ? 'data-table-hide-phone' : undefined,
+                    col.align === 'end' ? 'data-table-end' : undefined,
                   )}
                 >
                   {col.sortable ? (
@@ -111,6 +114,7 @@ export function DataTable<T extends { id: string }>({
                       'px-[var(--space-table-x)] py-[var(--space-table-y)] type-label text-foreground',
                       col.hideOnPhone ? 'data-table-hide-phone' : undefined,
                       col.nowrap ? 'data-table-nowrap' : undefined,
+                      col.align === 'end' ? 'data-table-end' : undefined,
                     )}
                   >
                     {col.cell(row)}

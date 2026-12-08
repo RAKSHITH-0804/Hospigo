@@ -387,7 +387,7 @@ export function CounterScreen({
 
   return (
     <div className="section-stack" data-counter-href={COUNTER_HREF}>
-      <PageHeader title={copy.title} />
+      <PageHeader title={copy.title} description={copy.purpose} />
       {rx ? (
         <div data-testid="pb-prescription-banner">
           <Alert tone="info">
