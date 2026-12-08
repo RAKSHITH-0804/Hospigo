@@ -1091,3 +1091,34 @@ h1.type-heading {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+
+/* Links inside tables: blue, no underline (design "Open →" actions). */
+.shell-main table a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.shell-main table a:hover {
+  text-decoration: underline;
+}
+.shell-main table th {
+  background: var(--table-header);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Card titles: 17 px bold sentence case (design), not small capitals. */
+.section-heading {
+  color: var(--foreground);
+  font-size: var(--font-size-section);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+.ui-table thead th {
+  background: var(--table-header);
+  font-size: 0.6875rem;
+}
