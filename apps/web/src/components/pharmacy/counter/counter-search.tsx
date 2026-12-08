@@ -8,7 +8,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatPaise } from '@/config/money';
 import { billingGet } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
-import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
+import { MISSING_GST_HREF } from '@/lib/pharmacy/tab-link';
 import type { CounterMedicine } from '@/lib/pharmacy/counter-types';
 
 const copy = staffCopy.pharmacy.billing.counter.search;
@@ -124,7 +124,7 @@ export function CounterSearch({
           )}{' '}
           {blocked.blockedReason === 'GST_NOT_SET' ? (
             canSetGst ? (
-              <Link href={pharmacyTabHref('medicines')} className="underline">
+              <Link href={MISSING_GST_HREF} className="underline">
                 {copy.setGst}
               </Link>
             ) : (

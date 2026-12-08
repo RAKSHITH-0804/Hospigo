@@ -179,7 +179,7 @@ describe('the counter', () => {
     fireEvent.click(await screen.findByTestId('pb-result'));
     const link = screen.getByTestId('pb-blocked').querySelector('a')!;
     expect(link.textContent).toBe(copy.search.setGst);
-    expect(link.getAttribute('href')).toBe('/app/pharmacy?tab=medicines');
+    expect(link.getAttribute('href')).toBe('/app/pharmacy?tab=medicines#missing-gst');
   });
 
   it('makes one bill with one idempotency key even when the button is pressed twice', async () => {

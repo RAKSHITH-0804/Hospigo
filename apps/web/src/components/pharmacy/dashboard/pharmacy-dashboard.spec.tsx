@@ -266,7 +266,7 @@ describe('the Pharmacy Admin dashboard', () => {
     const gst = within(screen.getByTestId('pd-attention-gst'));
     expect(gst.getByText('30 medicines have no GST rate')).toBeTruthy();
     expect(gst.getByRole('link', { name: copy.attention.gstAction }).getAttribute('href')).toBe(
-      '/app/pharmacy?tab=medicines',
+      '/app/pharmacy?tab=medicines#missing-gst',
     );
     const low = within(screen.getByTestId('pd-attention-low'));
     expect(low.getByText('7 medicines at or below reorder level')).toBeTruthy();

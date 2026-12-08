@@ -13,7 +13,7 @@ import type { DashboardAnswer } from '@/lib/pharmacy/dashboard-types';
 import { shortRupees, unitWord, weekdayShort } from '@/lib/pharmacy/dashboard-format';
 import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText } from '@/lib/pharmacy/rx-format';
-import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
+import { MISSING_GST_HREF, pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import { cn } from '@/lib/utils';
 import { oneIfOne } from '@/lib/pharmacy/plural';
 
@@ -329,7 +329,7 @@ export function PharmacyDashboard({
                   <p className="type-small text-muted-foreground">{copy.attention.gstHint}</p>
                 </div>
                 <Link
-                  href={pharmacyTabHref('medicines')}
+                  href={MISSING_GST_HREF}
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   {copy.attention.gstAction}

@@ -145,6 +145,7 @@ export function MissingGstPanel({
   return (
     <section
       className="section-stack"
+      id="missing-gst"
       aria-labelledby="pb-missing-gst-title"
       data-testid="pb-missing-gst"
     >
