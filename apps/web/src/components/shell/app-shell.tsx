@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PanelLeft } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { BackButton } from '@/components/shell/back-button';
 import { NavHistoryProvider } from '@/lib/nav/nav-history';
 import { BranchChip } from '@/components/shell/branch-chip';
@@ -11,7 +11,7 @@ import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { NavIcon } from '@/components/shell/nav-icon';
-import { NavSubMenu } from '@/components/shell/nav-sub-menu';
+import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
@@ -23,7 +23,8 @@ import { WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
-import type { ShellNavItem } from '@/config/modules';
+import { activeMainHref, isPharmacyPath } from '@/lib/nav/active-item';
+import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 
 export type ShellNavGroup = {
   label: string;
@@ -73,17 +74,45 @@ function NavLinks({
   pathname,
   collapsed,
   onNavigate,
+  pharmacyGroups,
+  showHospitalMenuLink,
 }: {
   groups: ShellNavGroup[];
   pathname: string;
   collapsed: boolean;
   onNavigate?: () => void;
+  /** The Pharmacy menu; inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
+  pharmacyGroups?: ShellSubGroup[];
+  showHospitalMenuLink?: boolean;
 }) {
   const flat = flattenGroups(groups);
-  const current = matchNavItem(flat, pathname);
+  const activeHref = activeMainHref(pathname, flat);
+  const ref = useRef<HTMLElement>(null);
+  const pharmacyMode = isPharmacyPath(pathname) && !!pharmacyGroups && pharmacyGroups.length > 0;
+
+  useEffect(() => {
+    if (pharmacyMode) return;
+    // jsdom has no scrollIntoView; a browser scrolls only when the item is out of sight
+    ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
+      block: 'nearest',
+    });
+  }, [pathname, pharmacyMode]);
+
+  if (pharmacyMode) {
+    return (
+      <PharmacyModeNav
+        groups={pharmacyGroups!}
+        pathname={pathname}
+        collapsed={collapsed}
+        showHospitalLink={showHospitalMenuLink !== false}
+        hospitalHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   return (
-    <nav className="shell-nav" aria-label={staffCopy.brand}>
+    <nav ref={ref} className="shell-nav" aria-label={staffCopy.brand}>
       {groups.map((group, groupIndex) => {
         if (group.items.length === 0) {
           return null;
@@ -97,17 +126,7 @@ function NavLinks({
               </p>
             ) : null}
             {group.items.map((item) => {
-              // an entry with a sub-menu (the Pharmacy) opens it in the full sidebar; the icon-only sidebar keeps the plain link
-              if (item.children && item.children.length > 0 && !collapsed) {
-                return (
-                  <NavSubMenu
-                    key={`${groupIndex}-${item.href}`}
-                    item={item}
-                    onNavigate={onNavigate}
-                  />
-                );
-              }
-              const isCurrent = current?.href === item.href;
+              const isCurrent = activeHref === item.href;
               const link = (
                 <Link
                   href={item.href}
@@ -156,6 +175,8 @@ export function AppShell({
   profileHref,
   canApprove = false,
   extra,
+  pharmacyGroups,
+  pharmacyOnly = false,
   children,
 }: {
   title: ReactNode;
@@ -179,6 +200,10 @@ export function AppShell({
   canApprove?: boolean;
   /** Something for the top bar (for example the Indigo hospital switch). */
   extra?: ReactNode;
+  /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
+  pharmacyGroups?: ShellSubGroup[];
+  /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
+  pharmacyOnly?: boolean;
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -350,6 +375,8 @@ export function AppShell({
             pathname={pathname}
             collapsed={collapsedHere}
             onNavigate={onNavigate}
+            pharmacyGroups={pharmacyGroups}
+            showHospitalMenuLink={!pharmacyOnly}
           />
         </div>
         <div className="shell-sidebar-footer">

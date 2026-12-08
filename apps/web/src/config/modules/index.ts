@@ -23,9 +23,11 @@ export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
 
 export type EnabledModuleRef = { code: string; name: string };
 
-/** A group of sub-items of an expandable entry (the Pharmacy sub-menu): a small label and its links. */
+/** A group of items of the Pharmacy menu (Pharmacy mode of the sidebar): a small label and its links. */
 export type ShellSubGroup = { label: string; items: ShellSubItem[] };
 export type ShellSubItem = {
+  /** The key of the Pharmacy nav config (dashboard, inbox, newSale ...). */
+  key: string;
   href: string;
   label: string;
   /** The ?tab= value this item opens, when it is a tab of the same page. */
@@ -40,8 +42,6 @@ export type ShellNavItem = {
   href: string;
   label: string;
   icon?: string;
-  /** Sub-menu shown under the entry while the person is inside the module. */
-  children?: ShellSubGroup[];
 };
 
 /**

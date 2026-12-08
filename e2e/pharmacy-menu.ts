@@ -9,9 +9,9 @@ const nav = (page: Page) => page.locator('nav.shell-nav').first();
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The Pharmacy entry (an expandable group) of the sidebar. */
+/** The Pharmacy entry of the MAIN menu: one plain link that opens the Pharmacy dashboard (Pharmacy mode of the sidebar). */
 export const pharmacyGroup = (page: Page) =>
-  nav(page).getByRole('button', { name: copy.nav.pharmacy, exact: true });
+  nav(page).getByRole('link', { name: copy.nav.pharmacy, exact: true });
 
 /** One link of the Pharmacy sub-menu, by its label (a link of the main menu with the same word, Dashboard, is not matched). */
 export const menuLink = (page: Page, label: string) =>
@@ -19,11 +19,14 @@ export const menuLink = (page: Page, label: string) =>
     .locator('a.shell-nav-sublink')
     .filter({ hasText: new RegExp(String.raw`^\s*${escape(label)}(\s*\d+)?\s*$`) });
 
-/** Opens the Pharmacy group when it is closed (it opens by itself inside the Pharmacy). */
+/** Goes into Pharmacy mode when the sidebar still shows the hospital menu (the Pharmacy link opens the dashboard). */
 export async function openPharmacyMenu(page: Page): Promise<void> {
-  const group = pharmacyGroup(page);
-  await expect(group).toBeVisible();
-  if ((await group.getAttribute('aria-expanded')) === 'false') await group.click();
+  const items = nav(page).locator('a.shell-nav-sublink');
+  if ((await items.count()) === 0) {
+    await pharmacyGroup(page).click();
+    await page.waitForLoadState('networkidle');
+  }
+  await expect(items.first()).toBeVisible();
 }
 
 /** Clicks one item of the Pharmacy sub-menu and waits until the page has settled. */

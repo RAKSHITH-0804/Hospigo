@@ -3,6 +3,7 @@ import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
 import { PendingLeaveProvider } from '@/components/opd/pending-leave';
 import { AppShell } from '@/components/shell/app-shell';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
+import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
@@ -35,26 +36,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  const pharmacyGroups = pharmacyNavFor(session.permissions);
-  navItems.push(
-    ...modules.map((item) =>
-      item.href === '/app/pharmacy' && pharmacyGroups.length > 0
-        ? {
-            ...item,
-            children: pharmacyGroups.map((g) => ({
-              label: g.group === 'main' ? '' : (staffCopy.pharmacy.nav.groups[g.group] ?? ''),
-              items: g.items.map((i) => ({
-                href: i.href,
-                label: staffCopy.pharmacy.nav.items[i.key] ?? i.key,
-                tab: i.tab,
-                alsoPaths: i.alsoPaths,
-                badge: i.badge,
-              })),
-            })),
-          }
-        : item,
-    ),
-  );
+  navItems.push(...modules);
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
@@ -77,6 +59,20 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     });
   }
 
+  // the Pharmacy menu of the sidebar's Pharmacy mode (the items this person may open, under their small labels)
+  const pharmacyGroups = pharmacyNavFor(session.permissions).map((g) => ({
+    label: g.group === 'main' ? '' : (staffCopy.pharmacy.nav.groups[g.group] ?? ''),
+    items: g.items.map((i) => ({
+      key: i.key,
+      href: i.href,
+      label: staffCopy.pharmacy.nav.items[i.key] ?? i.key,
+      tab: i.tab,
+      alsoPaths: i.alsoPaths,
+      badge: i.badge,
+    })),
+  }));
+  const pharmacyOnly = isPharmacyOnly(session.permissions);
+
   const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
   const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
@@ -88,6 +84,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         <PendingLeaveProvider enabled={canDecideLeave}>
           <div className="viewport-fill">
             <AppShell
+              pharmacyGroups={pharmacyGroups}
+              pharmacyOnly={pharmacyOnly}
               brandLabel={staffCopy.brand}
               title={hospitalTitle}
               workspaceHint={branchName}

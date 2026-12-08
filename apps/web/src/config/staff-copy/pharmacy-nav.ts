@@ -28,8 +28,7 @@ export const pharmacyNavCopy = {
     reports: 'Reports',
   } as Record<string, string>,
   subMenuLabel: 'Pharmacy menu',
-  expand: 'Show the Pharmacy menu',
-  collapse: 'Hide the Pharmacy menu',
+  hospitalMenu: 'Hospital menu',
   rxBadge: '{count} prescriptions waiting',
   /** One line under the title of each page: what the page is for. */
   purpose: {
