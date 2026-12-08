@@ -11,6 +11,12 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (fixes after the first manual test of the Pharmacy billing screens)
+
+- Counter: no double bill after a lost answer (basket locked, same key, Check again), Bill this uses medicine ids and the prescribed quantity, change-batch menu on each line.
+- API: `prescribedUnits` on prescription lines, `counter/medicines?ids=`, `counter/medicines/:id/batches`, `customers/staff-search`.
+- Customers: staff are found through the pharmacy staff search (no staff-list right needed).
+
 ## Unreleased: Pharmacy billing web screens (W1 to W11), 9 Dec 2026
 
 - New screens on the Pharmacy page: home tiles, Billing settings, GST on medicines and the missing-GST list, the counter, Bills and My bills with A4, A5 and plain text print, Customers and Dues (with receipts and Excel), Offers, Returns with credit notes, Shifts and Department supply, Reports.

@@ -1247,6 +1247,165 @@
               }
             }
           ]
+        },
+        {
+          "name": "Counter batch list of the medicine (outside the stop window, earliest expiry first)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/counter/medicines/{{medicineId}}/batches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "counter",
+                "medicines",
+                "{{medicineId}}",
+                "batches"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('batches carry id, number, expiry and units', () => { const i = pm.response.json().items; pm.expect(i.length).to.be.above(0); pm.expect(Object.keys(i[0]).sort()).to.eql(['batchNumber','expiryDate','id','units']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Counter finds the medicine by id (no name search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/counter/medicines?ids={{medicineId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "counter",
+                "medicines"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "{{medicineId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only that medicine', () => pm.expect(pm.response.json().items.map(i => i.id)).to.eql([pm.collectionVariables.get('medicineId')]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff search for a customer: name and code only, admin yes, pharmacist no",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/customers/staff-search?q=Per",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "customers",
+                "staff-search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Per"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no email or phone in the answer', () => pm.expect(JSON.stringify(pm.response.json())).to.not.match(/@|phone/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff search is refused for a read-only pharmacist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/customers/staff-search?q=Per",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "customers",
+                "staff-search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Per"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

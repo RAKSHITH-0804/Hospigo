@@ -234,3 +234,5 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Postman (8b masters, folder 3) and Playwright spec     | Built       | `e2e/opd-test-category.spec.ts`                                               |
 | Category on investigation orders (snapshot)            | Not done    | Needs a column and a migration; decide with the Radiology orders step         |
 | Radiology study, report and file tables, print types   | Not started | Later steps                                                                   |
+
+- Pharmacy web screens W1 to W11: first manual-test fixes done on W4 and W6 (lost-answer lock, Bill this by id and quantity, change batch, staff search); stack replayed, nothing pushed. Details: `docs/decisions/decisions-pharmacy-billing.md`.

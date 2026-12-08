@@ -98,12 +98,10 @@ Branches (stacked, local, not pushed): `feature/pharmacy-web-w1-home-foundation`
 
 - One tab bar with group labels (Sell, Stock, Lists, Money, Admin) instead of two rows.
 - Browser tests make their data through the web's own route handlers (`e2e/pharmacy-billing-setup.ts`) instead of the seed script of D8.
-- The counter has no "change batch" menu: the API picks the earliest expiry (a line can carry a batch id; the screen does not offer it yet).
-- Staff customers are added by searching the staff list, which needs the staff-list right; a person without it can add walk-in, IPD and OPD patient customers.
+- (Both items of the earlier list, the change-batch menu and the staff search, were built afterwards: see "Fixes after the first manual-test round" below.)
 
 ### Follow-ups noticed and not done
 
-- "Change batch" menu on a counter line.
 - Reports: the register and the discounts report have no Excel export (only the GST summary has).
 - Raw printer helper and camera barcode scanning (out of scope, as planned).
 
@@ -115,7 +113,17 @@ A separate agent read the web code (route allow-list, permissions shown vs enfor
 2. Dues settle and returns read the payment modes from a route that only sellers could use: **fixed** (the API route now also allows `credit.settle`, `returns.create` and `shift.use`; test added with two new test people).
 3. The Pharmacy page asked its tabs one after another: **fixed** (every permitted first page is started at once).
 4. After a quote error the old quote could be shown against new lines: **fixed**.
-5. A retry after a lost answer with an edited basket gets a new key (a possible second bill): **not changed**. The key is reused only for an identical body, as designed; the screen cannot know the first request was saved. Follow-up: after a network failure keep the key and lock the basket, or look the bill up in My bills first.
+5. A retry after a lost answer with an edited basket gets a new key (a possible second bill): **fixed afterwards** (see "Fixes after the first manual-test round").
 6. The settle dialog could be closed while its request ran: **fixed** (closing is ignored while the payment is on its way).
 7. Create and close actions (customer, offer, shift) guard double clicks with state only: **not changed** (the API refuses duplicates: unique coupon, one open shift, unique counter name). Follow-up: a ref guard like the counter's.
-8. "Bill this" starts every line at quantity 1 (a prescription line has dose and days, no pack count) and looks a medicine up by name: **not changed**. Follow-up: look up by id.
+8. "Bill this" starts every line at quantity 1 and looks a medicine up by name: **fixed afterwards** (see "Fixes after the first manual-test round").
+
+## Fixes after the first manual-test round (9 Dec 2026, Rakshith)
+
+Done on the matching branches of the stack (W4 and W6) and replayed up to W11; nothing pushed.
+
+1. **No double bill after a lost answer.** When "Make the bill" gets no answer at all (network loss) or a server error (5xx), the bill may exist. The counter then keeps the SAME idempotency key, locks the whole basket (search, lines, customer box, payments, Clear) and the button becomes "Check again". Check again sends the identical request with the same key: the API answers the bill that was made (`replay: true`, "This bill was already made") or makes it once. Only a clear refusal (400, 403, 404, 409, 429) unlocks the basket; an edited basket then gets a new key. Closing the page while locked shows the browser's leave warning. **Deviation from the wording of the request:** the retry does not first look in `sales/mine`. The same-key request IS the check and is atomic in the database (unique key, same-body hash); a separate look-up first would add a race and needs the key to be shown by the list. Browser test: the API makes the bill, the answer is dropped, Check again, one bill in My bills.
+2. **"Bill this" by medicine id and prescribed quantity.** The counter loads the prescription's medicines in one call by id (`GET /pharmacy/counter/medicines?ids=...`, no name search). The prescription stores dose, frequency and duration as free text (no pack count), so the API now works the units out (`prescribedUnits` on each prescription detail line = dose x times a day x days) only when all three can be read with certainty (`1 tablet`, `1-0-1`, `Twice a day`, `TDS`, `5 days`, `2 weeks`, `1 month`). The counter sells that as loose units when the medicine can be sold loose, else as whole strips rounded up. When the prescription cannot be read (`5 ml`, `Before food`, `SOS`, `till review`) the line starts at one and the banner names it ("set the quantity"). The pharmacist can change every unit and quantity.
+3. **Change batch on each basket line.** `GET /pharmacy/counter/medicines/:id/batches` (counter rights) lists the batches with stock that are not expired and outside the medicine's expiry stop window, earliest expiry first, with batch number, expiry and units. The menu sends the chosen `batchId` (the existing API override, which checks again). "Automatic" means earliest expiry. Lines with a chosen batch are not merged with other lines of the same medicine.
+4. **Staff customers without the staff-list right.** `GET /pharmacy/customers/staff-search?q=` (needs `pharmacy.customers.write`) returns id, name and staff code only (never email or phone), active people with access to the caller's branch, hidden Indigo users left out, at most 10, from two letters. The customers screen uses it instead of `/api/staff/people`. The OPD patient search in the same form still uses the patient list (needs the patient-read right); not changed.
+5. Not changed: the lock is in memory; reloading the page while a bill is unknown loses the key (the leave warning is the guard, and My bills shows whether the bill exists).

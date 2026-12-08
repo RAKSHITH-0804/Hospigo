@@ -31,7 +31,9 @@ Before you start: Pharmacy, **Billing settings**: fill the business profile and 
 - Make the bill; press it twice quickly: only one bill. **Print the bill** opens the print page.
 - A Schedule H1 or X medicine asks for the register details (patient, address, doctor, registration number, date) before the bill is made.
 - On a phone width the bottom bar shows **To pay** and **Make the bill**.
-- From the Prescriptions tab: open a prescription, press **Bill this**: the counter opens with its medicines and the patient and doctor.
+- From the Prescriptions tab: open a prescription, press **Bill this**: the counter opens with its medicines (by id) at the prescribed quantity (for example 1 tablet, three times a day, 5 days = 15 tablets). A line whose quantity the prescription does not give starts at 1 and the banner names it. You can change every quantity.
+- **Change batch** under a line: lists the batches with expiry (DD/MM/YYYY) and stock, none inside the expiry stop window; pick one and the line shows that batch.
+- Lost answer: with the browser developer tools set the network to Offline just after pressing **Make the bill**, then back Online. The basket is locked and the button says **Check again**; press it: either the bill is made once or you see "This bill was already made". My bills shows one bill, never two.
 - Medicines go to a hospital department: tick the box, type the department; the print says "Paid by patient, given to hospital department ...".
 
 ## 5. Bills and printing (W5)
@@ -41,7 +43,7 @@ Before you start: Pharmacy, **Billing settings**: fill the business profile and 
 
 ## 6. Customers and Dues (W6)
 
-- Customers: add an IPD customer, mark **Credit allowed** with a limit (admin). Sell on credit at the counter; a second sale over the limit is refused with the amounts.
+- Customers: add a staff customer (type Staff, type two letters of the name: only the name and staff code are listed; works for the Pharmacy Admin without any staff-list right). Add an IPD customer, mark **Credit allowed** with a limit (admin). Sell on credit at the counter; a second sale over the limit is refused with the amounts.
 - Dues: the customer shows with ageing columns. Open, **Take a payment**, split cash and UPI (UPI needs a reference), see the preview (oldest bill first), confirm, print the receipt. **Download as Excel** gives the dues file.
 
 ## 7. Offers (W7, admin)
