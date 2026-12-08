@@ -1,3 +1,4 @@
+import { pharmacyBillingReportsCopy } from './pharmacy-billing-reports';
 import { pharmacyBillingShiftsCopy } from './pharmacy-billing-shifts';
 import { pharmacyBillingReturnsCopy } from './pharmacy-billing-returns';
 import { pharmacyBillingOffersCopy } from './pharmacy-billing-offers';
@@ -20,6 +21,7 @@ export const pharmacyBillingCopy = {
   offers: pharmacyBillingOffersCopy,
   returns: pharmacyBillingReturnsCopy,
   shifts: pharmacyBillingShiftsCopy,
+  reports: pharmacyBillingReportsCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',

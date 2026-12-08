@@ -9,6 +9,7 @@ import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-sc
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
+import { ReportsScreen } from '@/components/pharmacy/reports-screen';
 import { DepartmentScreen } from '@/components/pharmacy/department-screen';
 import { ShiftsScreen } from '@/components/pharmacy/shifts-screen';
 import { ReturnsScreen } from '@/components/pharmacy/returns-screen';
@@ -184,6 +185,13 @@ export default async function PharmacyPage({
           canReturn={may(PHARMACY_PERMISSION.returnsCreate)}
         />
       ),
+    });
+  }
+
+  if (may(PHARMACY_PERMISSION.reportsRead)) {
+    tabs.push({
+      value: 'reports',
+      content: <ReportsScreen canRegister={may(PHARMACY_PERMISSION.registerRead)} />,
     });
   }
 
