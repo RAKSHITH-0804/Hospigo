@@ -387,7 +387,15 @@ describe('the counter', () => {
           prescriptionId: 'rx1',
           patientName: 'Asha Rao',
           doctorName: 'Dr Rao',
-          items: [{ prescriptionItemId: 'it1', medicine: med() }],
+          items: [
+            {
+              prescriptionItemId: 'it1',
+              medicine: med(),
+              unit: 'STRIP',
+              quantity: 1,
+              quantityKnown: true,
+            },
+          ],
           skipped: [],
         }}
       />,

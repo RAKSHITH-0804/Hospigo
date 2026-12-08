@@ -419,18 +419,6 @@ a.pb-tile:hover {
   }
 }
 
-/* a locked basket (the outcome of the last "make the bill" is not known yet) */
-.pb-lock {
-  display: contents;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.pb-line-batch {
-  padding-top: var(--sp-1);
-}
-
 /* ---- lists with filters (bills, customers, dues, returns...) ---- */
 .pb-filters {
   display: grid;
@@ -621,4 +609,16 @@ a.pb-tile:hover {
   padding: var(--sp-2) var(--sp-3);
   border: var(--border-width) solid var(--sidebar);
   border-radius: var(--radius-panel);
+}
+
+/* a locked basket (the outcome of the last "make the bill" is not known yet) */
+.pb-lock {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pb-line-batch {
+  padding-top: var(--sp-1);
 }
