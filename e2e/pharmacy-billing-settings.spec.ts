@@ -54,6 +54,8 @@ test.describe('Settings > Pharmacy', () => {
     const { page, close } = await signedIn(browser, 'pharmacyadmin');
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/app/pharmacy');
+    // Settings is part of the hospital menu: leave Pharmacy mode first
+    await page.getByTestId('hospital-menu-link').click();
     await page
       .locator('nav.shell-nav')
       .getByRole('link', { name: copy.nav.settings, exact: true })

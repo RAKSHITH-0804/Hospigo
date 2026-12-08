@@ -11,6 +11,15 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (Pharmacy UI polish round 2)
+
+- Sidebar: **Pharmacy mode**. Inside Pharmacy (and the counter) the sidebar shows the Pharmacy menu with a link **← Hospital menu** (not shown to a person who has only Pharmacy rights); outside, Pharmacy is one plain item of the main menu. Exactly one item is highlighted (pure matching functions, unit-tested); thin dark scrollbar; the admin menu fits a 1920 x 1080 screen without scrolling.
+- One set of form blocks (FormCard, FormGrid, CheckField, ItemGrid, FileField, FormActions; windows get a footer) used by the Counter, Opening stock, Purchase orders (New and Receive windows), Transfers, Stock changes and every other Pharmacy list, form and Settings page: same control height, labels, gaps and columns; lists sit inside a card.
+- Counter: the Customer box is a switch (Walk-in, Saved customer, Staff or IPD); the page title is **New sale**.
+- Dashboard: "Set up your pharmacy" is one compact line (progress, Show/Hide steps, Dismiss for now), open by itself while fewer than 3 steps are done, two-column one-line steps, dismissal kept in the browser (step names only) until a step changes, gone when all 6 are done.
+- Settings pages: one white card per page with the title and **Show help** in the card header; the active item of the left list is clearly marked and the items are darker.
+- No API behaviour and no migration changed. Tests: web unit specs (active item, Pharmacy mode, form blocks, counter switch, set-up card, settings card) and Playwright (Pharmacy mode switching, sidebar height at 1920 x 1080, counter customer switch). Manual test file updated.
+
 ## 9 Dec 2026 (Pharmacy UI restructure)
 
 - Sidebar: placeholder entries (IPD wards, Lab and radiology, Online booking) are hidden from Pharmacy-only people (Pharmacist, Pharmacy Admin). **The Receptionist, Nurse and Doctor still see IPD and Lab (and Online booking) until those modules get permission codes.** "Dr Dr." fixed: the title is added once.

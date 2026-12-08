@@ -23,3 +23,12 @@ Approved design: `docs/design/pharmacy-ui/` (7 screens and a README). Built in s
 
 - IPD, Lab and Online booking permission codes (then they follow the main menu rule).
 - The Person filter lists only people who acted that day; a list of all pharmacy staff would need an endpoint.
+
+## Polish round 2 (9 Dec 2026)
+
+- **Sidebar is Pharmacy mode, not an expandable group.** Inside `/app/pharmacy...` and `/app/pharmacy/counter` the sidebar shows the hospital card, **← Hospital menu** (hidden when `isPharmacyOnly`), then the Pharmacy groups; Settings keeps the hospital menu. Why: the expandable group made the menu long and two items looked active. How: `lib/nav/active-item.ts` (longest match; return flows belong to Returns, else Bills).
+- **One form-block set** (`components/ui/form-blocks.tsx`, `app/form-blocks.css`) with fixed sizes only in CSS; `Modal` takes `footer` and `form`.
+- **Customer box is a three-way switch** (Walk-in, Saved customer, Staff or IPD) instead of one box with two jobs.
+- **Set-up card is compact and can be dismissed** (localStorage, key per branch, value = the done step names; shown again when a step changes). Not stored: any personal data.
+- **Settings pages are one card**: the shell wraps the page; a section that was its own card is flattened inside it; Show help lives in the card header.
+- Placeholder modules (IPD, Lab, Booking) are still shown to Receptionist and Doctor on purpose (until they get permission codes).

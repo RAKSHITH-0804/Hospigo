@@ -22,7 +22,8 @@ test('a Pharmacist (only pharmacy permissions) lands on the Pharmacy home', asyn
   ).toBeVisible();
   // the sidebar holds the Pharmacy menu with the Medicines item
   await expect(menuLink(page, copy.pharmacy.nav.items.medicines!)).toBeVisible();
-  await expect(pharmacyLink(page).first()).toBeVisible();
+  // a Pharmacist is always in Pharmacy mode: there is no way back to a hospital menu
+  await expect(page.getByTestId('hospital-menu-link')).toHaveCount(0);
   // the menu holds Pharmacy and nothing of OPD or patients (a module entry needs a permission of it)
   await expect(page.getByRole('link', { name: copy.nav.patients, exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: copy.nav.opdQueue, exact: true })).toHaveCount(0);
@@ -82,7 +83,7 @@ test('a receptionist lands on the dashboard and does not see Pharmacy', async ({
   await close();
 });
 
-test('the Super Admin keeps the dashboard and sees Pharmacy (all codes, module on)', async ({
+test('the Super Admin keeps the dashboard; Pharmacy opens Pharmacy mode and "← Hospital menu" leads back', async ({
   browser,
 }) => {
   const { page, close } = await signedIn(browser, 'superadmin');
@@ -91,12 +92,37 @@ test('the Super Admin keeps the dashboard and sees Pharmacy (all codes, module o
   await expect(
     page.getByRole('link', { name: copy.nav.opdQueue, exact: true }).first(),
   ).toBeVisible();
-  // the Pharmacy entry opens its menu; the Dashboard item leads to the Pharmacy dashboard
+  // the Pharmacy entry opens Pharmacy mode: the Pharmacy menu, and a link back to the hospital menu
   await pharmacyLink(page).first().click();
-  await menuLink(page, copy.pharmacy.nav.items.dashboard!).click();
   await expect(page).toHaveURL(/\/app\/pharmacy$/);
+  await expect(page.getByTestId('hospital-menu-link')).toBeVisible();
+  await expect(menuLink(page, copy.pharmacy.nav.items.dashboard!)).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('link', { name: copy.nav.opdQueue, exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: copy.pharmacy.dashboard.adminTitle }),
   ).toBeVisible();
+  // back to the hospital menu
+  await page.getByTestId('hospital-menu-link').click();
+  await expect(page.getByTestId('hospital-menu-link')).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: copy.nav.opdQueue, exact: true }).first(),
+  ).toBeVisible();
+  await close();
+});
+
+test('the Pharmacy admin sidebar needs no scrolling at 1920 x 1080', async ({ browser }) => {
+  const { page, close } = await signedIn(browser, 'pharmacyadmin');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/app/pharmacy', { waitUntil: 'networkidle' });
+  const nav = page.locator('nav.shell-nav').first();
+  await expect(nav).toBeVisible();
+  const { scrollHeight, clientHeight } = await nav.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  }));
+  expect(scrollHeight).toBeLessThanOrEqual(clientHeight + 1);
   await close();
 });

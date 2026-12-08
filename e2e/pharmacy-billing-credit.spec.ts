@@ -37,6 +37,9 @@ async function sellOnCredit(page: Page, expectDone: boolean) {
   await page.getByTestId('pb-search').fill(med.name.slice(0, 12));
   await page.getByTestId('pb-result').filter({ hasText: med.code }).click();
   await expect(page.getByTestId('pb-total')).toBeVisible();
+  await page
+    .getByRole('button', { name: copy.pharmacy.billing.counter.customer.modes.staff })
+    .click();
   await page.getByTestId('pb-customer-search').fill(customerName.split(' ')[0]!);
   await page.getByTestId('pb-customer-result').filter({ hasText: customerName }).click();
   await expect(page.getByTestId('pb-customer-picked')).toContainText(customerName);

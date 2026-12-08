@@ -72,6 +72,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     })),
   }));
   const pharmacyOnly = isPharmacyOnly(session.permissions);
+  // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
+  const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
 
   const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
   const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
@@ -85,7 +87,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <div className="viewport-fill">
             <AppShell
               pharmacyGroups={pharmacyGroups}
-              pharmacyOnly={pharmacyOnly}
+              pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
               brandLabel={staffCopy.brand}
               title={hospitalTitle}
               workspaceHint={branchName}
