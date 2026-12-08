@@ -26,7 +26,7 @@ The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside t
 
 - **Own money tables** for the pharmacy (sales, lines, payments, ledger), not the OPD `bills` (they need an OPD visit). The ledger is written only by triggers; paid, refunded, reversed and status are recalculated from it.
 - **Price above MRP is refused** (`PRICE_ABOVE_MRP`): the counter can lower a price, never raise it, because selling above the printed MRP is not allowed.
-- **Rate on the bill** is the line's taxable value (amount without GST); GST inside the MRP is split so rate + GST = amount to the paisa.
+- **Rate on the bill** is the price of ONE unit without GST (Sukshema: qty 5, rate 9.52, GST 5%, amount 50.00); Amount is the line total with GST. The line's taxable value is also in the print data (`taxablePaise`).
 - **Loose price** is the pack MRP divided by units per pack, rounded once per line (never per tablet).
 - **One offer per bill** (the coupon shown, else the best automatic offer); an ad-hoc discount on top only if the stacking setting is on. Offer categories are the medicine's `form`.
 - **Credit** for staff checks that the staff user is still active; limit = the customer's own, else the hospital default.
@@ -41,7 +41,7 @@ The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside t
 
 - **Web screens for Parts 8 to 18.** The run built and proved the API, the database rules and the tests for every part. The staff screens (counter, bill print page, customers and dues, offers, returns, shifts, reports, home, settings) are **not built**; the first thing the next chat should do is build them on top of these routes (copy file per module, route handlers, fast first render). Only the 429 message reached the web (P19).
 - Playwright for the new parts (there is no screen to click). The smoke test covers every earlier tab.
-- Per-hospital override of the rate limits (they stay environment settings).
+- Per-hospital override of the rate limits: dropped by Rakshith (8 Dec); they stay environment settings.
 - A raw-print helper for dot-matrix (a later option, as agreed). A real Schedule X value.
 - Reports for near-expiry, low stock, dues and cash closing are the lists of P9, P12 and P15, not separate report routes.
 
@@ -49,8 +49,8 @@ The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside t
 
 1. GST on the discounted price (default on): confirm.
 2. Is a snapshot of the GST rate on each bill line enough, or are dated rate tables needed?
-3. Is "Rate" on the bill the taxable value of the line (what I print) or the rate per unit?
-4. Should a returned strip from a batch inside the stop window (not yet expired) go back to the shelf? (Today: yes, only expired goes to write-off.)
+3. (Answered by Rakshith, 8 Dec: Rate = price of one unit without GST.)
+4. (Answered by Rakshith, 8 Dec: stock returned inside the stop window goes back to the shelf, as today.)
 5. Department supply at normal MRP: confirm. Staff credit recovery by payroll outside Hospigo: confirm.
 
 ## Follow-ups noticed
