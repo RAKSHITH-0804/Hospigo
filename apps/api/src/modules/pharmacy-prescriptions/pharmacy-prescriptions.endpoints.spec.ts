@@ -957,11 +957,24 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       );
       const before = (await list(t.admin, { filter: 'all' })).body.total as number;
       const tag = await bulkCopies(template, 1005, TODAY_NOON);
+      // fresh statistics for the copied tables: without them the planner may choose a slow plan for the first big list
+      // and, on a busy machine, the list runs past the usual 5 second transaction limit (a 500 that looks like a flaky test)
+      for (const table of [
+        'patients',
+        'opd_visits',
+        'consultations',
+        'prescription_items',
+        'pharmacy_rx_line_states',
+      ]) {
+        await owner.$executeRawUnsafe(`ANALYZE ${table}`);
+      }
       // 1005 newer, completed prescriptions; the old open one is older than all of them
       const open1 = await list(t.admin, { pageSize: '100' });
       expect(ids(open1)).toContain(olderOpen.consultationId);
       expect(ids(open1).some((id) => id.startsWith(tag))).toBe(false); // completed ones are not "open"
       const all = await list(t.admin, { filter: 'all', pageSize: '100' });
+      if (all.status !== 200)
+        throw new Error(`inbox list answered ${all.status}: ${JSON.stringify(all.body)}`);
       expect(all.body.total).toBe(before + 1005);
       // boundary: the last page holds exactly the rest, and a page past the end is empty with the same total
       const pages = Math.ceil(all.body.total / 100);
