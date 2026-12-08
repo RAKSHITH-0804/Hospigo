@@ -138,9 +138,15 @@ export function BillsScreen({
       hideOnPhone: true,
       cell: (r) => String(r.lineCount),
     },
-    { id: 'total', header: copy.columns.total, cell: (r) => formatPaise(r.totalPaise) },
+    {
+      id: 'total',
+      align: 'end',
+      header: copy.columns.total,
+      cell: (r) => formatPaise(r.totalPaise),
+    },
     {
       id: 'paid',
+      align: 'end',
       header: copy.columns.paid,
       hideOnPhone: true,
       cell: (r) => formatPaise(r.paidPaise),
@@ -275,6 +281,7 @@ function BillModal({
     <Modal
       title={bill ? d.title.replace('{number}', bill.saleNumber) : copy.title}
       onClose={onClose}
+      form
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {!bill ? null : (

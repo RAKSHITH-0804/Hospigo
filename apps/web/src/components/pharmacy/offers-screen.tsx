@@ -325,6 +325,7 @@ function OfferForm({
     <Modal
       title={id ? f.editTitle.replace('{name}', view?.name ?? '') : f.addTitle}
       onClose={onClose}
+      form
     >
       {!loaded ? (
         error ? (

@@ -177,7 +177,7 @@ export function BillingProfilePanel({
   const bad = (key: string) => (field === key ? (error ?? undefined) : undefined);
 
   return (
-    <section className="section-stack" aria-labelledby="pb-profile-title">
+    <section className="form-card" aria-labelledby="pb-profile-title">
       <div className="flex flex-wrap items-center justify-between gap-[var(--sp-3)]">
         <h2 id="pb-profile-title" className="type-section-title">
           {part === 'numbering' ? copy.profile.numberingTitle : copy.profile.title}
@@ -204,10 +204,7 @@ export function BillingProfilePanel({
       ) : (
         <Alert tone="info">{copy.profile.none}</Alert>
       )}
-      <form
-        onSubmit={save}
-        className="grid gap-[var(--sp-3)] [grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))]"
-      >
+      <form onSubmit={save} className="form-grid">
         {part !== 'numbering' ? (
           <>
             <InputField

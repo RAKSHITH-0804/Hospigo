@@ -10,6 +10,9 @@ const copy = staffCopy.pharmacy;
 
 export type PharmacyTab = { value: string; content: ReactNode };
 
+/** Pages that already bring their own cards (no second card around them). */
+const OWN_CARDS: readonly string[] = ['opening'];
+
 /**
  * One Pharmacy page: a title, ONE plain line saying what the page is for, and the list the sidebar opened. The sections
  * are chosen in the sidebar (and decided on the server by permission), so there is no tab bar and no row of numbers here.
@@ -46,7 +49,17 @@ export function PharmacyHome({
         description={copy.nav.purpose[current.value]}
         actions={actions}
       />
-      <div id={`pharmacy-panel-${current.value}`}>{current.content}</div>
+      {OWN_CARDS.includes(current.value) ? (
+        <div id={`pharmacy-panel-${current.value}`}>{current.content}</div>
+      ) : (
+        <div
+          id={`pharmacy-panel-${current.value}`}
+          className="form-card"
+          data-testid="pharmacy-page-card"
+        >
+          {current.content}
+        </div>
+      )}
     </div>
   );
 }

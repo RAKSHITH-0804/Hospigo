@@ -438,6 +438,7 @@ function RxModal({
     <Modal
       title={detail ? copy.detail.title.replace('{name}', detail.patient.name) : copy.title}
       onClose={onClose}
+      form
     >
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
@@ -449,7 +450,7 @@ function RxModal({
             <Badge variant={STATUS_VARIANT[detail.status]}>{copy.status[detail.status]}</Badge>
             <span className="type-label">{expiresText(detail.expiresInDays)}</span>
           </div>
-          <dl className="settings-columns">
+          <dl className="form-grid">
             <Fact label={copy.detail.uhid} value={detail.patient.uhid} />
             <Fact label={copy.detail.phone} value={detail.patient.phone ?? copy.none} />
             <Fact label={copy.detail.doctor} value={detail.doctorName} />

@@ -65,9 +65,15 @@ export function ReturnsScreen({ initial }: { initial: Paged<ReturnRow> | null })
     { id: 'bill', header: copy.columns.bill, hideOnPhone: true, cell: (r) => r.saleNumber ?? '' },
     { id: 'date', header: copy.columns.date, cell: (r) => formatDateAndTime(r.createdAt) },
     { id: 'reason', header: copy.columns.reason, hideOnPhone: true, cell: (r) => r.reason },
-    { id: 'total', header: copy.columns.total, cell: (r) => formatPaise(r.totalPaise) },
+    {
+      id: 'total',
+      align: 'end',
+      header: copy.columns.total,
+      cell: (r) => formatPaise(r.totalPaise),
+    },
     {
       id: 'refund',
+      align: 'end',
       header: copy.columns.refund,
       hideOnPhone: true,
       cell: (r) => formatPaise(r.refundPaise),

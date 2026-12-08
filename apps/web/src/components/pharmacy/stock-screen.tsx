@@ -407,7 +407,13 @@ function batchColumns(
         </div>
       ),
     },
-    { id: 'mrp', header: c.mrp, hideOnPhone: true, cell: (r) => formatPaise(r.mrpPerPackPaise) },
+    {
+      id: 'mrp',
+      align: 'end',
+      header: c.mrp,
+      hideOnPhone: true,
+      cell: (r) => formatPaise(r.mrpPerPackPaise),
+    },
     ...(canSeeCost
       ? [
           {
@@ -476,7 +482,7 @@ function receiptColumns(open: (id: string) => void): DataTableColumn<ReceiptSumm
       hideOnPhone: true,
       cell: (r) => copy.receipts.lines.replace('{n}', String(r.lineCount)),
     },
-    { id: 'total', header: c.total, cell: (r) => formatPaise(r.totalPaise) },
+    { id: 'total', align: 'end', header: c.total, cell: (r) => formatPaise(r.totalPaise) },
     {
       id: 'actions',
       header: '',

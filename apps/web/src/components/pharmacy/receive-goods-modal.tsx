@@ -166,12 +166,12 @@ export function ReceiveGoodsModal({
   };
 
   return (
-    <Modal title={copy.title} onClose={onClose}>
+    <Modal title={copy.title} onClose={onClose} form>
       <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <fieldset disabled={saving} className="section-stack">
-          <div className="settings-columns">
+          <div className="form-grid">
             {supplier ? (
               <div className="flex flex-col gap-[var(--space-1)]">
                 <span className="type-label">{copy.supplier}</span>
@@ -375,7 +375,7 @@ function LineEditor({
         />
       )}
 
-      <div className="settings-columns">
+      <div className="form-grid">
         <InputField
           label={copy.batch}
           value={line.batchNumber}

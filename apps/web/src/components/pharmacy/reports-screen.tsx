@@ -41,9 +41,11 @@ type Def = {
   needsDays: boolean;
 };
 
-const m = (k: string) => (r: Row) => formatPaise(Number(r[k] ?? 0));
+/** A money cell: tagged so the table puts it at the right edge. */
+const money = (f: (r: Row) => ReactNode) => Object.assign(f, { money: true });
+const m = (k: string) => money((r: Row) => formatPaise(Number(r[k] ?? 0)));
 const t = (k: string) => (r: Row) => String(r[k] ?? '');
-const mt = (k: string) => (r: Row) => formatPaise(Number(r[k] ?? 0));
+const mt = (k: string) => money((r: Row) => formatPaise(Number(r[k] ?? 0)));
 
 /** The Day collection draws its own screen; this stands in so the generic code has a definition. */
 const NO_DEF: Def = { columns: [], paged: false, needsDays: false };
@@ -306,6 +308,7 @@ export function ReportsScreen({
     id: c.id,
     header: c.header,
     hideOnPhone: c.phone === false,
+    align: (c.cell as { money?: boolean }).money ? 'end' : undefined,
     cell: (r) => c.cell(r),
   }));
   const totalsRow = useMemo(() => {

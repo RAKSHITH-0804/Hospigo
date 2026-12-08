@@ -694,7 +694,11 @@ function OrderModal({
     : [];
 
   return (
-    <Modal title={order ? d.title.replace('{number}', order.number) : copy.title} onClose={onClose}>
+    <Modal
+      title={order ? d.title.replace('{number}', order.number) : copy.title}
+      onClose={onClose}
+      form
+    >
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
       ) : !order ? (
@@ -1125,12 +1129,14 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
     { id: 'batch', header: h.columns.batch, cell: (r) => r.batchNumber, hideOnPhone: true },
     {
       id: 'cost',
+      align: 'end',
       header: h.columns.cost,
       cell: (r) => formatPaise(r.costPerPackPaise),
       nowrap: true,
     },
     {
       id: 'mrp',
+      align: 'end',
       header: h.columns.mrp,
       cell: (r) => formatPaise(r.mrpPerPackPaise),
       nowrap: true,
@@ -1138,7 +1144,7 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
     },
   ];
   return (
-    <Modal title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose}>
+    <Modal title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose} form>
       {error ? (
         <ErrorState message={error} onRetry={onClose} />
       ) : !data ? (

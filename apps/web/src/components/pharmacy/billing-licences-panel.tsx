@@ -28,7 +28,7 @@ export function BillingLicencesPanel({ profile }: { profile: BusinessProfile | n
 
   if (!profile) {
     return (
-      <section className="section-stack" aria-labelledby="pb-licences-title">
+      <section className="form-card" aria-labelledby="pb-licences-title">
         <h2 id="pb-licences-title" className="type-section-title">
           {copy.title}
         </h2>
@@ -80,7 +80,7 @@ export function BillingLicencesPanel({ profile }: { profile: BusinessProfile | n
   }
 
   return (
-    <section className="section-stack" aria-labelledby="pb-licences-title">
+    <section className="form-card" aria-labelledby="pb-licences-title">
       <h2 id="pb-licences-title" className="type-section-title">
         {copy.title}
       </h2>

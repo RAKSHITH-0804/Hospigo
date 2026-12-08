@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { CheckField, FormActions, FormGrid } from '@/components/ui/form-blocks';
 import { staffCopy } from '@/config/staff-copy';
 import { getOrderSettings, saveOrderSettings } from '@/lib/pharmacy/po-client';
 import { poErrorMessage } from '@/lib/pharmacy/po-errors';
@@ -46,18 +47,17 @@ export function OrderSettings() {
 
   if (!settings) return null;
   return (
-    <section className="section-stack" aria-label={s.title}>
+    <section className="form-card" aria-label={s.title}>
       <h2 className="type-section-title">{s.title}</h2>
-      <label className="field-label">
+      <CheckField label={s.approval} help={s.approvalHint}>
         <input
           type="checkbox"
+          aria-label={s.approval}
           checked={approval}
           onChange={(event) => setApproval(event.target.checked)}
-        />{' '}
-        {s.approval}
-      </label>
-      <p className="type-small text-muted-foreground">{s.approvalHint}</p>
-      <div className="cluster-end">
+        />
+      </CheckField>
+      <FormGrid>
         <InputField
           label={s.format}
           hint={s.formatHint}
@@ -65,10 +65,12 @@ export function OrderSettings() {
           maxLength={40}
           onChange={(event) => setFormat(event.target.value)}
         />
-        <Button type="button" variant="outline" onClick={() => void onSave()}>
+      </FormGrid>
+      <FormActions>
+        <Button type="button" onClick={() => void onSave()}>
           {s.save}
         </Button>
-      </div>
+      </FormActions>
       {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
     </section>
   );

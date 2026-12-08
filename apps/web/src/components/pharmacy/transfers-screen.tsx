@@ -576,7 +576,7 @@ function TransferModal({
     : copy.title;
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} form>
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
       ) : !detail ? (

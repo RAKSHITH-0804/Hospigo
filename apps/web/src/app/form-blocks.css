@@ -235,3 +235,27 @@
   height: 1.125rem;
   flex-shrink: 0;
 }
+
+/* the Save / Cancel buttons at the end of a form inside a window: one row, at the right, one height */
+.modal-body-form .settings-actions {
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.modal-body-form .settings-actions > * {
+  min-height: var(--size-button-height);
+}
+
+/* a one-field settings form: the field and its button on one aligned row */
+.settings-day-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.settings-day-form > button {
+  margin-top: 1.5rem;
+}

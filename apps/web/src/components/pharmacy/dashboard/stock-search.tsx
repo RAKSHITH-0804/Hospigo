@@ -31,7 +31,7 @@ export function DashboardStockSearch() {
   }
 
   return (
-    <section className="pd-card" aria-labelledby="pd-search-title">
+    <section className="pd-card form-card-scope" aria-labelledby="pd-search-title">
       <h2 id="pd-search-title" className="type-section-title">
         {copy.title}
       </h2>

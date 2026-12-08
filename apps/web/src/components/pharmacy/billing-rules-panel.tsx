@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { CheckField, FormActions } from '@/components/ui/form-blocks';
 import { Switch } from '@/components/ui/switch';
 import { staffCopy } from '@/config/staff-copy';
 import { billingSend } from '@/lib/pharmacy/billing-api';
@@ -80,15 +81,12 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
   const bad = (key: string) => (field === key ? (error ?? undefined) : undefined);
 
   return (
-    <section className="section-stack" aria-labelledby="pb-rules-title">
+    <section className="form-card" aria-labelledby="pb-rules-title">
       <h2 id="pb-rules-title" className="type-section-title">
         {copy.title}
       </h2>
       <p className="type-small text-muted-foreground">{copy.hint}</p>
-      <form
-        onSubmit={submit}
-        className="grid gap-[var(--sp-3)] [grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))]"
-      >
+      <form onSubmit={submit} className="form-grid">
         <SelectField
           label={copy.rounding}
           value={roundingMode}
@@ -141,26 +139,21 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
           onChange={(e) => touch(setDays)(e.target.value)}
           error={bad('returnMaxDays')}
         />
-        <div className="flex flex-col gap-[var(--sp-2)]">
-          <span className="type-label">{copy.gstOnDiscount}</span>
+        <CheckField label={copy.gstOnDiscount} help={copy.gstOnDiscountHint}>
           <Switch checked={gstAfter} onChange={touch(setGstAfter)} label={copy.gstOnDiscount} />
-          <span className="type-small text-muted-foreground">{copy.gstOnDiscountHint}</span>
-        </div>
-        <div className="flex flex-col gap-[var(--sp-2)]">
-          <span className="type-label">{copy.stacking}</span>
+        </CheckField>
+        <CheckField label={copy.stacking}>
           <Switch checked={stacking} onChange={touch(setStacking)} label={copy.stacking} />
-        </div>
-        <div className="flex flex-col gap-[var(--sp-2)]">
-          <span className="type-label">{copy.returnApproval}</span>
+        </CheckField>
+        <CheckField label={copy.returnApproval} help={copy.returnApprovalHint}>
           <Switch checked={approval} onChange={touch(setApproval)} label={copy.returnApproval} />
-          <span className="type-small text-muted-foreground">{copy.returnApprovalHint}</span>
-        </div>
+        </CheckField>
         {/* Shifts are hidden from the screens on purpose (9 Dec 2026): the "sell only inside an open shift" rule stays in the API, off by default. */}
-        <div className="flex items-end">
+        <FormActions className="form-span">
           <Button type="submit" disabled={busy}>
             {busy ? saving.saving : copy.saveRules}
           </Button>
-        </div>
+        </FormActions>
       </form>
       {error && (field === 'form' || field === null) ? <Alert tone="danger">{error}</Alert> : null}
       {done ? <Alert tone="info">{saving.saved}</Alert> : null}

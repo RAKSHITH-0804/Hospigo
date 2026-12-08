@@ -782,3 +782,14 @@ a.pb-tile:hover {
 .pd-bar-fill.is-today {
   background: var(--sidebar);
 }
+
+/* the return page: heading row and lines share one grid (a wide screen only) */
+@media (min-width: 48rem) {
+  .pb-return-head,
+  .pb-return-lines .pb-line {
+    display: grid;
+    grid-template-columns: minmax(10rem, 3fr) minmax(7rem, 1fr) 7rem minmax(9rem, 1.2fr);
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+  }
+}

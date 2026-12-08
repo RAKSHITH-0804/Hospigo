@@ -40,12 +40,12 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
   }
 
   return (
-    <section className="section-stack" aria-labelledby="ps-rx-title">
+    <section className="form-card" aria-labelledby="ps-rx-title">
       <h2 id="ps-rx-title" className="type-section-title">
         {staffCopy.settings.sections.pharmacyPrescriptions}
       </h2>
       <form
-        className="cluster-end"
+        className="settings-day-form"
         noValidate
         aria-label={copy.title}
         onSubmit={(e) => void onSave(e)}
@@ -100,12 +100,12 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
   }
 
   return (
-    <section className="section-stack" aria-labelledby="ps-stock-title">
+    <section className="form-card" aria-labelledby="ps-stock-title">
       <h2 id="ps-stock-title" className="type-section-title">
         {staffCopy.settings.sections.pharmacyStock}
       </h2>
       <form
-        className="cluster-end"
+        className="settings-day-form"
         noValidate
         aria-label={copy.title}
         onSubmit={(e) => void onSave(e)}

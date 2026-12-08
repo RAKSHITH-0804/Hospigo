@@ -64,17 +64,19 @@ export function StockReceiptModal({
     { id: 'free', header: c.free, hideOnPhone: true, cell: (l) => String(l.freeQuantity) },
     {
       id: 'price',
+      align: 'end',
       header: c.price,
       hideOnPhone: true,
       cell: (l) => formatPaise(l.enteredPricePaise),
     },
-    { id: 'total', header: c.total, cell: (l) => formatPaise(l.lineTotalPaise) },
+    { id: 'total', align: 'end', header: c.total, cell: (l) => formatPaise(l.lineTotalPaise) },
   ];
 
   return (
     <Modal
       title={copy.detailTitle.replace('{invoice}', receipt?.supplierInvoiceNo ?? '…')}
       onClose={onClose}
+      form
     >
       {failed ? (
         <ErrorState message={batchCopy.loadError} onRetry={() => setTick((n) => n + 1)} />

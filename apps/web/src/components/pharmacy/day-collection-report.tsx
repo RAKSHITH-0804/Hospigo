@@ -87,13 +87,26 @@ export function DayCollectionReport({ branchName }: { branchName: string }) {
       header: copy.columns.person,
       cell: (r) => (r.total ? <strong>{r.name}</strong> : r.name),
     },
-    { id: 'bills', header: copy.columns.bills, cell: (r) => String(r.bills) },
-    { id: 'cash', header: copy.columns.cash, cell: (r) => formatPaise(r.cashPaise), nowrap: true },
-    { id: 'upi', header: copy.columns.upi, cell: (r) => formatPaise(r.upiPaise), nowrap: true },
+    { id: 'bills', align: 'end', header: copy.columns.bills, cell: (r) => String(r.bills) },
+    {
+      id: 'cash',
+      align: 'end',
+      header: copy.columns.cash,
+      cell: (r) => formatPaise(r.cashPaise),
+      nowrap: true,
+    },
+    {
+      id: 'upi',
+      align: 'end',
+      header: copy.columns.upi,
+      cell: (r) => formatPaise(r.upiPaise),
+      nowrap: true,
+    },
     ...(showOther
       ? [
           {
             id: 'other',
+            align: 'end' as const,
             header: copy.columns.other,
             cell: (r: TableRow) => formatPaise(r.otherPaise),
             nowrap: true,
@@ -106,14 +119,26 @@ export function DayCollectionReport({ branchName }: { branchName: string }) {
       cell: (r) => formatPaise(r.creditPaise),
       nowrap: true,
     },
-    { id: 'sold', header: copy.columns.sold, cell: (r) => formatPaise(r.soldPaise), nowrap: true },
+    {
+      id: 'sold',
+      align: 'end',
+      header: copy.columns.sold,
+      cell: (r) => formatPaise(r.soldPaise),
+      nowrap: true,
+    },
     {
       id: 'returned',
       header: copy.columns.returns,
       cell: (r) => formatPaise(r.returnedPaise),
       nowrap: true,
     },
-    { id: 'net', header: copy.columns.net, cell: (r) => formatPaise(r.netPaise), nowrap: true },
+    {
+      id: 'net',
+      align: 'end',
+      header: copy.columns.net,
+      cell: (r) => formatPaise(r.netPaise),
+      nowrap: true,
+    },
   ];
 
   const rows: TableRow[] = data

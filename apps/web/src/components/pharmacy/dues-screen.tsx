@@ -86,6 +86,7 @@ export function DuesScreen({
     },
     {
       id: 'due',
+      align: 'end',
       header: copy.columns.due,
       cell: (r) => <strong>{formatPaise(r.duePaise)}</strong>,
     },
@@ -98,18 +99,21 @@ export function DuesScreen({
     },
     {
       id: 'd30',
+      align: 'end',
       header: copy.columns.d30,
       hideOnPhone: true,
       cell: (r) => formatPaise(r.within30Paise),
     },
     {
       id: 'd60',
+      align: 'end',
       header: copy.columns.d60,
       hideOnPhone: true,
       cell: (r) => formatPaise(r.from31To60Paise),
     },
     {
       id: 'd60p',
+      align: 'end',
       header: copy.columns.d60plus,
       hideOnPhone: true,
       cell: (r) => formatPaise(r.over60Paise),
@@ -220,6 +224,7 @@ function DueModal({
     <Modal
       title={data ? copy.detailTitle.replace('{name}', data.customer.name) : copy.title}
       onClose={onClose}
+      form
     >
       <div className="section-stack" data-testid="pb-due-detail">
         {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -398,6 +403,7 @@ function SettleDialog({
         // a payment on its way keeps its key: the dialog cannot be closed and opened again meanwhile
         if (!submitting.current) onCancel();
       }}
+      form
     >
       <div className="section-stack" data-testid="pb-settle">
         <p>{s.owes.replace('{amount}', formatPaise(owed))}</p>

@@ -208,7 +208,7 @@ export function ReturnScreen({
   }
 
   return (
-    <div className="section-stack" data-testid="pb-return">
+    <div className="form-card" data-testid="pb-return">
       <p className="type-small">
         {copy.billLine
           .replace('{number}', bill.saleNumber)
@@ -230,7 +230,13 @@ export function ReturnScreen({
         </div>
       ) : null}
       {!open ? <Alert tone="info">{copy.nothingLeft}</Alert> : null}
-      <ul className="pb-lines">
+      <div className="pb-lines-head pb-return-head" aria-hidden="true">
+        <span>{copy.columns.medicine}</span>
+        <span>{copy.columns.unit}</span>
+        <span>{copy.columns.quantity}</span>
+        <span>{copy.columns.what}</span>
+      </div>
+      <ul className="pb-lines pb-return-lines">
         {bill.lines.map((l) => {
           const left = l.quantityUnits - l.returnedUnits;
           const canReturnLine = left > 0;
@@ -342,7 +348,6 @@ export function ReturnScreen({
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
                       onClick={() => setEntry({ amountText: inputOfPaise(refundDue) })}
                     >
                       {copy.fill}

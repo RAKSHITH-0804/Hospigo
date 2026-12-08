@@ -202,6 +202,7 @@ export function MissingGstPanel({
         <Modal
           title={copy.dialogTitle.replace('{n}', String(picked.size))}
           onClose={() => setOpen(false)}
+          form
         >
           <form
             className="section-stack"

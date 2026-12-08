@@ -362,7 +362,11 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
   }, [id]);
 
   return (
-    <Modal title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')} onClose={onClose}>
+    <Modal
+      title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')}
+      onClose={onClose}
+      form
+    >
       {failed ? (
         <Alert tone="danger">{staffCopy.pharmacy.actions.loadError}</Alert>
       ) : !detail ? (

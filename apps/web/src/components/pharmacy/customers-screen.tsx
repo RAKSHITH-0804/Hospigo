@@ -365,6 +365,7 @@ function CustomerForm({
     <Modal
       title={adding ? f.addTitle : f.editTitle.replace('{name}', customer.name)}
       onClose={onClose}
+      form
     >
       <form onSubmit={submit} className="section-stack" data-testid="pb-customer-form">
         <SelectField
@@ -526,7 +527,7 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
   }, [customer.id, page]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <Modal title={copy.historyTitle.replace('{name}', customer.name)} onClose={onClose}>
+    <Modal title={copy.historyTitle.replace('{name}', customer.name)} onClose={onClose} form>
       <div className="section-stack" data-testid="pb-purchases">
         {owes !== null && owes > 0 ? (
           <Alert tone="info">{copy.owes.replace('{amount}', formatPaise(owes))}</Alert>
@@ -552,7 +553,12 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
                     .map((l) => `${l.medicineName} (${unitText(l.unit, l.quantity)})`)
                     .join(', '),
               },
-              { id: 'total', header: copy.historyTotal, cell: (r) => formatPaise(r.totalPaise) },
+              {
+                id: 'total',
+                align: 'end',
+                header: copy.historyTotal,
+                cell: (r) => formatPaise(r.totalPaise),
+              },
               {
                 id: 'status',
                 header: copy.historyStatus,
