@@ -31,20 +31,27 @@ jest.mock('@/lib/auth/module-guard', () => ({
   }),
 }));
 
-const copy = staffCopy.pharmacy.home;
+const fetchMock = jest.fn();
+jest.mock('@/lib/patients/server', () => ({
+  fetchStaffOnServer: (...a: unknown[]) => fetchMock(...a),
+  serverErrorCode: () => 'UNAVAILABLE',
+}));
 
 beforeEach(() => {
   redirectMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue({ status: 'error' });
   permissions = ['pharmacy.stock.read'];
   modules = [{ code: 'PHARMACY', name: 'Pharmacy' }];
 });
 
 describe('Pharmacy home (P1-0)', () => {
   it('renders the empty home with the words from the copy file and no numbers', async () => {
-    permissions = ['pharmacy.register.read']; // a Pharmacy permission with no tab yet
+    // a Pharmacy permission that opens no list lands on the dashboard; when its numbers cannot be loaded it says so calmly
+    permissions = ['pharmacy.register.read'];
     render(await PharmacyPage());
-    expect(screen.getByRole('heading', { name: copy.title })).toBeTruthy();
-    expect(screen.getByText(copy.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(staffCopy.pharmacy.dashboard.loadError)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/pharmacy/dashboard');
   });
 
   it('the layout lets a person with a pharmacy permission through', async () => {

@@ -622,3 +622,128 @@ a.pb-tile:hover {
 .pb-line-batch {
   padding-top: var(--sp-1);
 }
+
+/* ---- Pharmacy dashboard (pd-*): the same tokens as the tiles above, no new colour ---- */
+.pd-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+.pd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.pd-two {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+}
+.pd-rows {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: var(--border-width) solid var(--border);
+}
+.pd-row:first-child {
+  border-top: 0;
+}
+.pd-row-main {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.pd-row-side {
+  text-align: end;
+}
+.pd-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.pd-empty {
+  margin: 0;
+}
+.pd-steps {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: var(--border-width) solid var(--border);
+}
+.pd-step:first-child {
+  border-top: 0;
+}
+.pd-step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--border);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.pd-step.is-done .pd-step-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.pd-step-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.pd-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: end;
+  height: 12rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  height: 100%;
+}
+.pd-bar-fill {
+  width: 100%;
+  max-width: 3rem;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--accent);
+}
+.pd-bar-fill.is-today {
+  background: var(--sidebar);
+}

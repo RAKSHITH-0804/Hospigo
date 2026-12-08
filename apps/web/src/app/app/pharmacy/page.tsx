@@ -35,6 +35,10 @@ import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
 import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import type { CounterRow, Paged } from '@/lib/pharmacy/billing-types';
 import { allowedPharmacyTabs } from '@/config/pharmacy-nav';
+import { PharmacyDashboard } from '@/components/pharmacy/dashboard/pharmacy-dashboard';
+import { Alert } from '@/components/ui/alert';
+import { API_PHARMACY_DASHBOARD, type DashboardAnswer } from '@/lib/pharmacy/dashboard-types';
+import { hospitalHour, longDate } from '@/lib/pharmacy/dashboard-format';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
@@ -50,12 +54,33 @@ export default async function PharmacyPage({
   const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
-  // Only the list that is open is built and fetched (the sidebar links to ?tab=). No tab: the first list the person may
-  // open (the dashboard replaces this default in a later step).
+  // Only the list that is open is built and fetched (the sidebar links to ?tab=). No tab (or one the person may not open):
+  // the dashboard, which asks for its numbers in ONE call.
   const allowedTabs = allowedPharmacyTabs(session.permissions);
-  const target =
-    typeof wanted === 'string' && allowedTabs.includes(wanted) ? wanted : (allowedTabs[0] ?? '');
+  const target = typeof wanted === 'string' && allowedTabs.includes(wanted) ? wanted : '';
   const is = (tab: string) => target === tab;
+  if (target === '') {
+    const dashboard = await fetchStaffOnServer<DashboardAnswer>(API_PHARMACY_DASHBOARD);
+    if (dashboard.status !== 'ok') {
+      return (
+        <div className="section-stack content-container-inner">
+          <Alert tone="danger">{staffCopy.pharmacy.dashboard.loadError}</Alert>
+        </div>
+      );
+    }
+    return (
+      <PharmacyDashboard
+        data={dashboard.data}
+        displayName={session.displayName ?? ''}
+        branchName={session.activeBranchName?.trim() || '—'}
+        hour={hospitalHour(new Date())}
+        dateText={longDate(dashboard.data.today)}
+        canSell={may(PHARMACY_PERMISSION.salesWrite) || may(PHARMACY_PERMISSION.dispenseWrite)}
+        canBill={may(PHARMACY_PERMISSION.dispenseWrite)}
+        canOpenStaff={may('user.read')}
+      />
+    );
+  }
   // Every permitted first page is asked for at once (the awaits below find the answer already on its way).
   const asked = new Map<string, Promise<unknown>>();
   const get = <T,>(path: string): Promise<ServerFetch<T>> => {

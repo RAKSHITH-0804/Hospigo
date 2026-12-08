@@ -135,8 +135,8 @@ describe('Pharmacy page, Medicines tab (P1-1)', () => {
     permissions = ['pharmacy.register.read'];
     render(await open('medicines'));
     expect(isOpen(copy.nav.items.medicines!)).toBe(false);
-    expect(screen.getByText(copy.home.emptyTitle)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith('/pharmacy/medicines');
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/medicines|suppliers/));
   });
 
   it('when the list cannot be loaded the tab says so and offers to try again', async () => {
@@ -184,17 +184,19 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
     expect(isOpen(copy.nav.items.medicines!)).toBe(false);
   });
 
-  it('a tab that does not exist or is not allowed in the address is ignored: the first tab opens', async () => {
+  it('a tab that does not exist or is not allowed in the address is ignored: the dashboard opens', async () => {
     permissions = ['pharmacy.masters.read'];
     render(await open('transfers'));
-    expect(isOpen(copy.nav.items.medicines!)).toBe(true);
+    // an address the person may not open falls back to the dashboard; no list is built or asked for
+    expect(isOpen(copy.nav.items.medicines!)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalledWith('/pharmacy/medicines');
   });
 
   it('without masters.read there is no tab at all and neither list is asked for', async () => {
     permissions = ['pharmacy.register.read'];
     render(await open('suppliers'));
     expect(isOpen(copy.nav.items.suppliers!)).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/medicines|suppliers/));
   });
 });
 
@@ -202,7 +204,7 @@ describe('Pharmacy upload page (P1-1)', () => {
   it('sends a person without masters.write back to the dashboard', async () => {
     permissions = ['pharmacy.masters.read'];
     await expect(PharmacyUploadPage()).rejects.toThrow('REDIRECT:/app?notice=no-permission');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/medicines|suppliers/));
   });
 
   it('offers the two Pharmacy lists and nothing else, with a way back', async () => {

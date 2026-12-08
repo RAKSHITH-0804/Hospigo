@@ -127,7 +127,8 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
     permissions = ['pharmacy.register.read'];
     render(await open('stock'));
     expect(isOpen(copy.nav.items.stock!)).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith('/pharmacy/stock/overview');
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/stock/));
   });
 
   it('a failed first load shows the calm error, not a crash', async () => {
@@ -153,8 +154,7 @@ describe('Pharmacy page, Opening stock tab (P1c)', () => {
 describe('Pharmacy page, Prescriptions tab (P2a)', () => {
   it('the Prescriptions tab comes first for a person with inbox.read, and not without it', async () => {
     permissions = ['pharmacy.inbox.read', 'pharmacy.stock.read'];
-    const first = render(await open());
-    // no tab in the address: the first list of the menu opens, and that is the Prescriptions
+    const first = render(await open('inbox'));
     expect(isOpen(copy.nav.items.inbox!)).toBe(true);
     first.unmount();
     permissions = ['pharmacy.stock.read'];

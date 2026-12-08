@@ -11,6 +11,8 @@ const ALLOW_INTL = new Set([
   'src/lib/opd/reports.ts',
   'src/components/ui/date-picker.tsx',
   'src/config/opd.ts',
+  // the weekday, the long date of a plain calendar date and the hour in the hospital zone (dashboard)
+  'src/lib/pharmacy/dashboard-format.ts',
 ]);
 
 const FORBIDDEN_LOCALE = /\.toLocale(?:String|DateString|TimeString)\s*\(/;

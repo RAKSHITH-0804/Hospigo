@@ -109,6 +109,8 @@ export class PharmacyPrescriptionsService {
   async list(
     actor: PharmacyActor,
     query: { q?: string; filter?: string; page?: number; pageSize?: number },
+    /** The dashboard asks for the ones that expire first (oldest completed first); the endpoint never sets it. */
+    options: { oldestFirst?: boolean } = {},
   ) {
     const filter = (query.filter ?? 'open') as RxFilter;
     if (!C.filters.includes(filter)) return invalid('filter', 'FILTER_INVALID');
@@ -158,7 +160,7 @@ export class PharmacyPrescriptionsService {
       const total = counted?.total ?? 0;
       const pageIds = (
         await tx.$queryRaw<Array<{ id: string }>>`SELECT c.id ${where}
-          ORDER BY c.completed_at DESC, c.id DESC
+          ORDER BY ${options.oldestFirst ? Prisma.sql`c.completed_at ASC, c.id ASC` : Prisma.sql`c.completed_at DESC, c.id DESC`}
           LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`
       ).map((r) => r.id);
       const found = await tx.consultation.findMany({
