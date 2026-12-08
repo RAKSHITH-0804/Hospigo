@@ -1,5 +1,6 @@
 'use client';
 
+import { oneIfOne } from '@/lib/pharmacy/plural';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -73,7 +74,10 @@ export function RxOpenBadge() {
   }, []);
   if (count <= 0) return null;
   return (
-    <span className="count-badge" aria-label={copy.rxBadge.replace('{count}', String(count))}>
+    <span
+      className="count-badge"
+      aria-label={oneIfOne(copy.rxBadge.replace('{count}', String(count)), count)}
+    >
       {count}
     </span>
   );

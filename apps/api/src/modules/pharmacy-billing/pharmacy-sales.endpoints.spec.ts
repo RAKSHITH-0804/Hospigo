@@ -540,6 +540,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         .set(k.as(k.t.pharmacist));
       // 1 tablet, 3 times a day, 5 days
       expect(detail.body.lines[0].prescribedUnits).toBe(15);
+      expect(detail.body.lines[0].totalDose).toBe('15 tablets');
       const byId = await k
         .http()
         .get('/pharmacy/counter/medicines')
@@ -548,6 +549,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(byId.status).toBe(200);
       expect(byId.body.items.map((x: { id: string }) => x.id)).toEqual([m.id]);
       expect(byId.body.items[0].canSell).toBe(true);
+      expect(byId.body.items[0].blockedReason).toBeNull();
       const other = await k
         .http()
         .get('/pharmacy/counter/medicines')
@@ -787,6 +789,29 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         (await mineOf(k.t.pharmacist, { status: 'UNPAID', q: pharmacistBill.body.saleNumber })).body
           .items,
       ).toEqual([]);
+    });
+
+    it('a medicine that cannot be sold says why: GST not set or out of stock', async () => {
+      const noGst = await stocked(2, { name: 'Qwexa Nogst Tablet', gstRateBp: undefined });
+      const none = await k.medicine({ name: 'Qwexa Nostock Tablet' });
+      const r = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .set(k.as(k.t.pharmacist))
+        .query({ q: 'qwexa' });
+      const why = Object.fromEntries(
+        r.body.items.map((x: { name: string; blockedReason: string | null; canSell: boolean }) => [
+          x.name,
+          [x.canSell, x.blockedReason],
+        ]),
+      );
+      expect(why).toEqual({
+        'Qwexa Nogst Tablet': [false, 'GST_NOT_SET'],
+        'Qwexa Nostock Tablet': [false, 'OUT_OF_STOCK'],
+      });
+      expect(noGst.m.id).toBeTruthy();
+      expect(none.id).toBeTruthy();
+      // (a batch already past its date cannot be received, so the EXPIRED reason is covered by the web mapping spec)
     });
 
     it('the counter search finds medicines by name or code with what can be sold now', async () => {

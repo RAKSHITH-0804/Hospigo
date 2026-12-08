@@ -43,3 +43,45 @@ describe('prescribed units', () => {
     expect(durationDays('400 days')).toBeNull();
   });
 });
+
+describe('prescribed units for liquids and inhalers', () => {
+  const syrup = { strength: '100 ml', unit: 'BOTTLE', unitsPerPack: 1 };
+  const inhaler = { strength: '100 mcg per puff, 200 puffs', unit: 'PIECE', unitsPerPack: 1 };
+
+  it('rounds the total millilitres up to whole bottles', () => {
+    // 5 ml x 3 a day x 5 days = 75 ml: one 100 ml bottle; 10 ml x 3 x 5 = 150 ml: two bottles
+    expect(prescribedUnits({ dose: '5 ml', frequency: 'TDS', duration: '5 days' }, syrup)).toBe(1);
+    expect(prescribedUnits({ dose: '10 ml', frequency: 'TDS', duration: '5 days' }, syrup)).toBe(2);
+  });
+
+  it('rounds puffs up to whole inhalers', () => {
+    expect(
+      prescribedUnits({ dose: '2 puffs', frequency: 'Twice a day', duration: '7 days' }, inhaler),
+    ).toBe(1);
+    expect(
+      prescribedUnits({ dose: '2 puffs', frequency: '1-1-1-1', duration: '1 month' }, inhaler),
+    ).toBe(2);
+  });
+
+  it('gives null when the pack size is not written or the medicine is unknown', () => {
+    const plain = { strength: null, unit: 'BOTTLE', unitsPerPack: 1 };
+    expect(
+      prescribedUnits({ dose: '5 ml', frequency: 'TDS', duration: '5 days' }, plain),
+    ).toBeNull();
+    expect(prescribedUnits({ dose: '5 ml', frequency: 'TDS', duration: '5 days' })).toBeNull();
+    // a tablet is never measured in ml, even when the medicine has a strength in ml
+    const tablet = { strength: '500 mg', unit: 'TABLET', unitsPerPack: 10 };
+    expect(
+      prescribedUnits({ dose: '5 ml', frequency: 'TDS', duration: '5 days' }, tablet),
+    ).toBeNull();
+  });
+
+  it('still counts whole tablets exactly (15, 15 and 30 units)', () => {
+    expect(
+      prescribedUnits({ dose: '1 tablet', frequency: 'Once a day', duration: '15 days' }),
+    ).toBe(15);
+    expect(
+      prescribedUnits({ dose: '1 tablet', frequency: 'Three times a day', duration: '10 days' }),
+    ).toBe(30);
+  });
+});

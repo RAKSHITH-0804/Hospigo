@@ -54,6 +54,8 @@ export type CounterCan = {
   offers: boolean;
   department: boolean;
   customers: boolean;
+  /** may set a GST rate (the Set GST link of a blocked medicine) */
+  setGst: boolean;
 };
 
 type QuoteState = {
@@ -98,6 +100,7 @@ export function CounterScreen({
     (prefill?.items ?? []).map((i) => ({
       ...newLine(i.medicine, i.quantity, i.unit),
       prescriptionItemId: i.prescriptionItemId,
+      prescribedText: i.prescribed,
     })),
   );
   const [customer, setCustomer] = useState<CustomerState>(() =>
@@ -403,16 +406,25 @@ export function CounterScreen({
                     .join(', '),
                 )}`
               : ''}
-            {rx.skipped.length > 0
-              ? ` ${copy.prescription.skipped.replace('{names}', rx.skipped.join(', '))}`
-              : ''}
           </Alert>
+          {rx.skipped.length > 0 ? (
+            <div className="pb-rx-skipped" data-testid="pb-rx-skipped">
+              <Alert tone="warning">
+                <p className="type-label-strong">{copy.prescription.skippedTitle}</p>
+                <ul className="pb-rx-skipped-list">
+                  {rx.skipped.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </Alert>
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="pb-counter">
         <div className="pb-counter-main">
           <fieldset className="pb-lock" disabled={unsure}>
-            <CounterSearch onPick={pick} disabled={submitting} />
+            <CounterSearch onPick={pick} disabled={submitting} canSetGst={can.setGst} />
             <section className="pb-panel" aria-labelledby="pb-basket-title">
               <h2 id="pb-basket-title" className="type-section-title">
                 {copy.basket.title}

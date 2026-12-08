@@ -1,4 +1,4 @@
-import { prescribedUnits } from './pharmacy-prescribed-units';
+import { prescribedUnits, totalDoseText } from './pharmacy-prescribed-units';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
@@ -296,6 +296,7 @@ export class PharmacyPrescriptionsService {
             frequency: true,
             duration: true,
             instructions: true,
+            medicine: { select: { strength: true, unit: true, unitsPerPack: true } },
           },
         },
       },
@@ -356,7 +357,9 @@ export class PharmacyPrescriptionsService {
           duration: i.duration,
           instructions: i.instructions,
           /** single units asked for (dose x times a day x days) when it can be read; null otherwise */
-          prescribedUnits: prescribedUnits(i),
+          prescribedUnits: prescribedUnits(i, i.medicine ?? undefined),
+          /** the whole dose over the course in the dose's own words ("15 tablets", "75 ml") */
+          totalDose: totalDoseText(i),
           state: stateOf.get(i.id) ?? 'PENDING',
           status: lineStatus(stateOf.get(i.id), left.expired),
         })),

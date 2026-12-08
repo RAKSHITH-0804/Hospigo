@@ -87,6 +87,14 @@ export function CounterBasket({
                       ? `${copy.batch} ${q.batchNumber} · ${copy.expires.replace('{date}', formatDate(q.expiryDate))}`
                       : l.medicine.code}
                   </span>
+                  {l.prescribedText ? (
+                    <span
+                      className="type-small text-muted-foreground"
+                      data-testid="pb-line-prescribed"
+                    >
+                      {copy.prescribedLine.replace('{text}', l.prescribedText)}
+                    </span>
+                  ) : null}
                   <span className="pb-line-badges">
                     {q?.nearExpiry ? <Badge variant="navy">{copy.nearExpiry}</Badge> : null}
                     {q?.priceChanged ? <Badge variant="info">{copy.priceChanged}</Badge> : null}

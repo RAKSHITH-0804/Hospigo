@@ -49,6 +49,8 @@ export type RxLine = {
   instructions: string | null;
   /** single units asked for (dose x times a day x days) when the API could read all three; else null */
   prescribedUnits: number | null;
+  /** the whole dose over the course in the dose's own words ("15 tablets", "75 ml"); null when it cannot be read */
+  totalDose?: string | null;
   state: RxLineStatus;
   status: RxLineStatus;
 };

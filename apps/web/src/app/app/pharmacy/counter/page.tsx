@@ -6,24 +6,18 @@ import { requireKind } from '@/lib/auth/guards';
 import { fetchStaffOnServer } from '@/lib/patients/server';
 import { apiPath } from '@/lib/pharmacy/billing-api';
 import type { CounterMedicine, CounterPrefill, PaymentMode } from '@/lib/pharmacy/counter-types';
-import { prescribedLine } from '@/lib/pharmacy/counter-basket';
+import { isOpenLine, prefillFromPrescription } from '@/lib/pharmacy/counter-prefill';
 import type { RxDetail } from '@/lib/pharmacy/rx-types';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** A prescription of the inbox as basket lines: only catalogue medicines that can be sold now and are still pending. */
+/** The medicines of a prescription for the basket (every one that can be sold now) and one exact reason for each other one. */
 async function prefillOf(consultationId: string): Promise<CounterPrefill | undefined> {
   const rx = await fetchStaffOnServer<RxDetail>(`/pharmacy/prescriptions/${consultationId}`);
   if (rx.status !== 'ok') return undefined;
-  const items: CounterPrefill['items'] = [];
-  const skipped: string[] = [];
-  const open = rx.data.lines.filter((line) => {
-    if (line.status === 'PENDING' || line.status === 'PARTLY_GIVEN') return !!line.medicineId;
-    skipped.push(line.medicineName);
-    return false;
-  });
+  const lines = rx.data.lines;
   // one call for all the medicines, by id (never by name)
-  const ids = [...new Set(open.map((l) => l.medicineId!))];
+  const ids = [...new Set(lines.filter(isOpenLine).map((l) => l.medicineId!))];
   const found =
     ids.length === 0
       ? null
@@ -33,33 +27,20 @@ async function prefillOf(consultationId: string): Promise<CounterPrefill | undef
   const byId = new Map(
     (found && found.status === 'ok' ? found.data.items : []).map((m) => [m.id, m]),
   );
-  for (const line of rx.data.lines) {
-    if (!open.includes(line)) {
-      if (!line.medicineId && !skipped.includes(line.medicineName)) skipped.push(line.medicineName);
-      continue;
+  // the brand names of the same medicine that are in stock, only for the ones that are out of stock
+  const outIds = [...byId.values()]
+    .filter((m) => m.blockedReason === 'OUT_OF_STOCK')
+    .map((m) => m.id);
+  const same = new Map<string, string[]>();
+  if (outIds.length > 0) {
+    const hint = await fetchStaffOnServer<{
+      items: Array<{ medicineId: string; sameInStock?: string[] }>;
+    }>('/pharmacy/stock/availability', { medicineIds: outIds.join(',') });
+    if (hint.status === 'ok') {
+      for (const item of hint.data.items) same.set(item.medicineId, item.sameInStock ?? []);
     }
-    const medicine = byId.get(line.medicineId!);
-    if (!medicine || !medicine.canSell) {
-      skipped.push(line.medicineName);
-      continue;
-    }
-    items.push({
-      prescriptionItemId: line.id,
-      medicine,
-      ...prescribedLine(medicine, line.prescribedUnits),
-    });
   }
-  const order = new Map(rx.data.lines.map((l, i) => [l.id, i]));
-  items.sort(
-    (a, b) => (order.get(a.prescriptionItemId) ?? 0) - (order.get(b.prescriptionItemId) ?? 0),
-  );
-  return {
-    prescriptionId: consultationId,
-    patientName: rx.data.patient.name,
-    doctorName: rx.data.doctorName,
-    items,
-    skipped,
-  };
+  return prefillFromPrescription(rx.data, consultationId, byId, same);
 }
 
 /**
@@ -100,6 +81,7 @@ export default async function PharmacyCounterPage({
           offers: may(PHARMACY_PERMISSION.offersApply),
           department: may(PHARMACY_PERMISSION.departmentSupply),
           customers: may(PHARMACY_PERMISSION.customersRead),
+          setGst: may(PHARMACY_PERMISSION.mastersWrite),
         }}
       />
     </div>

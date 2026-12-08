@@ -15,6 +15,7 @@ import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText } from '@/lib/pharmacy/rx-format';
 import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import { cn } from '@/lib/utils';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.dashboard;
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -512,7 +513,7 @@ export function PharmacyDashboard({
                   >
                     {b.daysLeft < 0
                       ? copy.soon.expired
-                      : fill(copy.soon.daysLeft, { n: b.daysLeft })}
+                      : oneIfOne(fill(copy.soon.daysLeft, { n: b.daysLeft }), b.daysLeft)}
                   </p>
                 </li>
               ))}

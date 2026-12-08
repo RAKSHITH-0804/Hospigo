@@ -17,6 +17,14 @@ export const pharmacyBillingCounterCopy = {
     searching: 'Searching…',
     add: 'Add',
     schedule: 'Schedule {s}',
+    blocked: {
+      GST_NOT_SET: '{name} cannot be sold yet: its GST rate is not set.',
+      OUT_OF_STOCK: '{name} is out of stock at this branch.',
+      EXPIRED:
+        '{name} cannot be sold: every batch here has expired or is too close to its expiry date.',
+    } as Record<string, string>,
+    setGst: 'Set GST',
+    askAdmin: 'Ask your pharmacy admin to set the GST rate.',
   },
   basket: {
     title: 'Basket',
@@ -38,6 +46,7 @@ export const pharmacyBillingCounterCopy = {
     priceChanged: 'Price changed',
     expires: 'Expires {date}',
     nearExpiry: 'Expires soon',
+    prescribedLine: 'Prescribed: {text}',
     perUnit: 'a {unit}',
     needsRegister: 'Register',
     fixQuantity: 'Enter a whole number, 1 or more.',
@@ -163,8 +172,18 @@ export const pharmacyBillingCounterCopy = {
     banner: 'Prescription of {name}, doctor {doctor}. Check the quantities and make the bill.',
     quantityUnknown:
       'The prescription does not say how many for: {names}. They start at one; set the quantity.',
-    skipped:
-      'Not on this bill: {names}. They are not in the catalogue, not in stock, have no GST rate yet, or were already dealt with.',
+    skippedTitle: 'Not on this bill:',
+    reasons: {
+      GST_NOT_SET: '{name}: GST rate not set. Ask your pharmacy admin to set it.',
+      OUT_OF_STOCK: '{name}: out of stock at this branch.',
+      OUT_OF_STOCK_SAME: '{name}: out of stock at this branch (same medicine in stock: {same}).',
+      EXPIRED: '{name}: every batch here has expired or is too close to its expiry date.',
+      NOT_LISTED: '{name}: not in the medicine list.',
+      NOT_AT_BRANCH: '{name}: not available at this branch (switched off or removed).',
+      DONE_GIVEN: '{name}: already given.',
+      DONE_MARKED: '{name}: already marked (not taken or bought outside).',
+      DONE_EXPIRED: '{name}: the prescription line has expired.',
+    } as Record<string, string>,
   },
   loadError: 'The counter could not be loaded. Try again.',
 } as const;

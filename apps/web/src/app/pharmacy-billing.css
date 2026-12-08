@@ -818,3 +818,8 @@ a.pb-tile:hover {
     gap: var(--sp-2) var(--sp-3);
   }
 }
+.pb-rx-skipped-list {
+  margin: var(--sp-1) 0 0;
+  padding-inline-start: var(--sp-4);
+  list-style: disc;
+}

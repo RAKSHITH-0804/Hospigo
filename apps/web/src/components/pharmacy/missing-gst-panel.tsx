@@ -14,6 +14,7 @@ import { billingGet, billingSend } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import type { MissingGstRow, Paged } from '@/lib/pharmacy/billing-types';
 import { bpOfPercentText } from '@/lib/pharmacy/billing-format';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.billing.lists.missingGst;
 const paging = staffCopy.pagination;
@@ -102,7 +103,12 @@ export function MissingGstPanel({
       setFormError(billingErrorMessage(res));
       return;
     }
-    setDone(copy.done.replace('{n}', String(res.data.updated ?? picked.size)));
+    setDone(
+      oneIfOne(
+        copy.done.replace('{n}', String(res.data.updated ?? picked.size)),
+        res.data.updated ?? picked.size,
+      ),
+    );
     setPicked(new Set());
     setOpen(false);
     setPercent('');
@@ -200,7 +206,7 @@ export function MissingGstPanel({
       />
       {open ? (
         <Modal
-          title={copy.dialogTitle.replace('{n}', String(picked.size))}
+          title={oneIfOne(copy.dialogTitle.replace('{n}', String(picked.size)), picked.size)}
           onClose={() => setOpen(false)}
           form
         >

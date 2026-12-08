@@ -24,6 +24,7 @@ const can: CounterCan = {
   offers: false,
   department: false,
   customers: false,
+  setGst: false,
 };
 const med = (over: Partial<CounterMedicine> = {}): CounterMedicine => ({
   id: 'm1',
@@ -85,7 +86,7 @@ const quoteOf = (needsRegister = false, total = 10000): Quote => ({
   offer: null,
 });
 
-function setup(medicine = med(), quote = quoteOf()) {
+function setup(medicine = med(), quote = quoteOf(), canMore: Partial<typeof can> = {}) {
   getMock.mockImplementation((path: string) =>
     Promise.resolve(
       path === 'counter/medicines' ? { ok: true, data: { items: [medicine] } } : { ok: false },
@@ -109,7 +110,7 @@ function setup(medicine = med(), quote = quoteOf()) {
           },
     ),
   );
-  return render(<CounterScreen modes={modes} can={can} />);
+  return render(<CounterScreen modes={modes} can={{ ...can, ...canMore }} />);
 }
 
 async function addMedicine() {
@@ -146,12 +147,39 @@ describe('the counter', () => {
     expect(line.textContent).not.toMatch(/Rate[^]*?₹100\.00[^]*?GST/);
   });
 
-  it('does not let a medicine without stock or GST be added', async () => {
-    setup(med({ canSell: false, sellableUnits: 0 }));
+  it('does not add a medicine without stock; clicking it says why', async () => {
+    setup(med({ canSell: false, sellableUnits: 0, blockedReason: 'OUT_OF_STOCK' }));
     fireEvent.change(screen.getByTestId('pb-search'), { target: { value: 'para' } });
     const result = await screen.findByTestId('pb-result');
-    expect((result as HTMLButtonElement).disabled).toBe(true);
+    expect(result.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(copy.search.outOfStock)).toBeTruthy();
+    fireEvent.click(result);
+    expect(screen.queryByTestId('pb-line')).toBeNull();
+    expect(screen.getByTestId('pb-blocked').textContent).toContain('out of stock at this branch');
+  });
+
+  it('a medicine without a GST rate says so, and Enter says it too; the link only for people who may set GST', async () => {
+    setup(med({ canSell: false, gstSet: false, gstRateBp: null, blockedReason: 'GST_NOT_SET' }));
+    fireEvent.change(screen.getByTestId('pb-search'), { target: { value: 'para' } });
+    await screen.findByTestId('pb-result');
+    fireEvent.keyDown(screen.getByTestId('pb-search'), { key: 'Enter' });
+    const note = screen.getByTestId('pb-blocked');
+    expect(note.textContent).toContain('its GST rate is not set');
+    expect(note.textContent).toContain(copy.search.askAdmin);
+    expect(note.querySelector('a')).toBeNull();
+  });
+
+  it('a person who may set GST gets a Set GST link to the Medicines list', async () => {
+    setup(
+      med({ canSell: false, gstSet: false, gstRateBp: null, blockedReason: 'GST_NOT_SET' }),
+      quoteOf(),
+      { setGst: true },
+    );
+    fireEvent.change(screen.getByTestId('pb-search'), { target: { value: 'para' } });
+    fireEvent.click(await screen.findByTestId('pb-result'));
+    const link = screen.getByTestId('pb-blocked').querySelector('a')!;
+    expect(link.textContent).toBe(copy.search.setGst);
+    expect(link.getAttribute('href')).toBe('/app/pharmacy?tab=medicines');
   });
 
   it('makes one bill with one idempotency key even when the button is pressed twice', async () => {
@@ -333,7 +361,7 @@ describe('the counter', () => {
               quantityKnown: true,
             },
           ],
-          skipped: ['Cough syrup'],
+          skipped: ['Cough syrup: GST rate not set. Ask your pharmacy admin to set it.'],
         }}
       />,
     );

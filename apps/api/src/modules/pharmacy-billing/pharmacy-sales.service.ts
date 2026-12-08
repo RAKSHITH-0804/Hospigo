@@ -405,12 +405,14 @@ export class PharmacySalesService {
           canBeSoldLoose: boolean;
           gstRateBp: number | null;
           sellableUnits: number;
+          onHandUnits: number;
           mrpPerPackPaise: number | null;
         }>
       >`SELECT m.id, m.code, m.name, m.manufacturer, m.schedule::text AS schedule,
                m.units_per_pack AS "unitsPerPack", m.packs_per_box AS "packsPerBox",
                m.can_be_sold_loose AS "canBeSoldLoose", m.gst_rate_bp AS "gstRateBp",
                coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${today}::date), 0)::int AS "sellableUnits",
+               coalesce(sum(b.quantity_on_hand), 0)::int AS "onHandUnits",
                (array_agg(b.mrp_per_pack_paise ORDER BY b.expiry_date, b.created_at)
                   FILTER (WHERE b.quantity_on_hand > 0 AND b.expiry_date >= ${today}::date))[1] AS "mrpPerPackPaise"
           FROM medicines m
@@ -425,10 +427,19 @@ export class PharmacySalesService {
          ORDER BY ${f.order}
          LIMIT 20`;
       return {
-        items: rows.map((r) => ({
+        items: rows.map(({ onHandUnits, ...r }) => ({
           ...r,
           gstSet: r.gstRateBp !== null,
           canSell: r.sellableUnits > 0 && r.gstRateBp !== null,
+          // why a medicine cannot be sold now (null when it can): the counter tells the person in words
+          blockedReason:
+            r.gstRateBp === null
+              ? ('GST_NOT_SET' as const)
+              : r.sellableUnits > 0
+                ? null
+                : onHandUnits > 0
+                  ? ('EXPIRED' as const)
+                  : ('OUT_OF_STOCK' as const),
         })),
       };
     });

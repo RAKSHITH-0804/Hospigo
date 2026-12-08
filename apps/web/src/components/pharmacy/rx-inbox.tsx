@@ -35,6 +35,7 @@ import type {
   RxRow,
   RxStatus,
 } from '@/lib/pharmacy/rx-types';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.rx;
 const paging = staffCopy.pagination;
@@ -302,10 +303,13 @@ function RxCard({ row, onOpen }: { row: RxRow; onOpen: () => void }) {
       </p>
       <p className="type-label">
         {done
-          ? copy.card.linesDone.replace('{total}', String(row.lineCount))
-          : copy.card.lines
-              .replace('{pending}', String(row.pendingCount))
-              .replace('{total}', String(row.lineCount))}
+          ? oneIfOne(copy.card.linesDone.replace('{total}', String(row.lineCount)), row.lineCount)
+          : oneIfOne(
+              copy.card.lines
+                .replace('{pending}', String(row.pendingCount))
+                .replace('{total}', String(row.lineCount)),
+              row.lineCount,
+            )}
       </p>
       <p
         className={`type-label ${row.expiresInDays <= 0 ? 'text-destructive' : 'text-foreground'}`}
@@ -397,6 +401,12 @@ function RxModal({
           id: 'duration',
           header: copy.detail.columns.duration,
           cell: (l) => l.duration,
+          hideOnPhone: true,
+        },
+        {
+          id: 'total',
+          header: copy.detail.wholeCourse,
+          cell: (l) => l.totalDose ?? copy.none,
           hideOnPhone: true,
         },
         {

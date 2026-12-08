@@ -1,6 +1,8 @@
 /** Pharmacy billing, the counter: the shapes of the API answers and of the basket kept in memory only. */
 import type { UnitLevel } from '@/lib/pharmacy/billing-format';
 
+export type BlockedReason = 'GST_NOT_SET' | 'OUT_OF_STOCK' | 'EXPIRED';
+
 export type CounterMedicine = {
   id: string;
   code: string;
@@ -15,6 +17,8 @@ export type CounterMedicine = {
   mrpPerPackPaise: number | null;
   gstSet: boolean;
   canSell: boolean;
+  /** why it cannot be sold now (null when it can) */
+  blockedReason?: BlockedReason | null;
 };
 
 /** One batch the counter may pick for a line (the API leaves out those inside the expiry stop window). */
@@ -97,8 +101,10 @@ export type CounterPrefill = {
     unit: UnitLevel;
     quantity: number;
     quantityKnown: boolean;
+    /** the prescription's own words: dose, frequency, duration and the whole amount */
+    prescribed?: string;
   }>;
-  /** medicine names that cannot be billed here (unlisted, not in stock, GST not set, already dealt with) */
+  /** one sentence for each medicine that could not come across, with the exact reason */
   skipped: string[];
 };
 
@@ -115,6 +121,8 @@ export type BasketLine = {
   discountText: string;
   discountReason: string;
   prescriptionItemId?: string;
+  /** what the doctor wrote for this line (shown under the name) */
+  prescribedText?: string;
   /** a batch chosen by the pharmacist; empty = the API picks (earliest expiry first) */
   batchId?: string;
 };

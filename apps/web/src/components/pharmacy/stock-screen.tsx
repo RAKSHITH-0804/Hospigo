@@ -31,6 +31,7 @@ import type {
   ReceiptsResponse,
   StockView,
 } from '@/lib/pharmacy/stock-types';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.stock;
 const paging = staffCopy.pagination;
@@ -462,8 +463,8 @@ function batchColumns(
 function daysText(days: number): string {
   if (days === 0) return copy.batches.expiresToday;
   return days > 0
-    ? copy.batches.daysLeft.replace('{n}', String(days))
-    : copy.batches.expiredAgo.replace('{n}', String(-days));
+    ? oneIfOne(copy.batches.daysLeft.replace('{n}', String(days)), days)
+    : oneIfOne(copy.batches.expiredAgo.replace('{n}', String(-days)), -days);
 }
 
 function receiptColumns(open: (id: string) => void): DataTableColumn<ReceiptSummary>[] {
@@ -480,7 +481,7 @@ function receiptColumns(open: (id: string) => void): DataTableColumn<ReceiptSumm
       id: 'lines',
       header: c.lines,
       hideOnPhone: true,
-      cell: (r) => copy.receipts.lines.replace('{n}', String(r.lineCount)),
+      cell: (r) => oneIfOne(copy.receipts.lines.replace('{n}', String(r.lineCount)), r.lineCount),
     },
     { id: 'total', align: 'end', header: c.total, cell: (r) => formatPaise(r.totalPaise) },
     {

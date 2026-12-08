@@ -19,6 +19,7 @@ import { gstText, unitText } from '@/lib/pharmacy/billing-format';
 import { billPrintHref } from '@/lib/pharmacy/billing-links';
 import type { Paged } from '@/lib/pharmacy/billing-types';
 import type { SaleRow, SaleView } from '@/lib/pharmacy/bills-types';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.billing.bills;
 const paging = staffCopy.pagination;
@@ -321,7 +322,10 @@ function BillModal({
                     </span>
                     {l.returnedUnits > 0 ? (
                       <span className="type-small">
-                        {d.returned.replace('{n}', String(l.returnedUnits))}
+                        {oneIfOne(
+                          d.returned.replace('{n}', String(l.returnedUnits)),
+                          l.returnedUnits,
+                        )}
                       </span>
                     ) : null}
                     {l.priceChanged && l.priceChangeReason ? (

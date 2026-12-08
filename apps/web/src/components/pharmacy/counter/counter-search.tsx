@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { SearchBox } from '@/components/ui/search-box';
@@ -7,6 +8,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatPaise } from '@/config/money';
 import { billingGet } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import type { CounterMedicine } from '@/lib/pharmacy/counter-types';
 
 const copy = staffCopy.pharmacy.billing.counter.search;
@@ -20,14 +22,18 @@ const WAIT_MS = 250;
 export function CounterSearch({
   onPick,
   disabled,
+  canSetGst = false,
 }: {
   onPick: (medicine: CounterMedicine) => void;
   disabled?: boolean;
+  /** May set a GST rate (the link to the Medicines list is offered); others are told to ask the admin. */
+  canSetGst?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<CounterMedicine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [blocked, setBlocked] = useState<CounterMedicine | null>(null);
   const listId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +69,13 @@ export function CounterSearch({
     };
   }, [q]);
 
+  /** A medicine that cannot be sold says why instead of doing nothing. */
+  function refuse(m: CounterMedicine) {
+    setBlocked(m);
+  }
+
   function pick(m: CounterMedicine) {
+    setBlocked(null);
     onPick(m);
     setQ('');
     setItems(null);
@@ -76,6 +88,7 @@ export function CounterSearch({
     const exact = items.find((m) => m.code.toLowerCase() === term && m.canSell);
     const first = exact ?? items.find((m) => m.canSell);
     if (first) pick(first);
+    else if (items[0]) refuse(items[0]);
   }
 
   return (
@@ -89,7 +102,10 @@ export function CounterSearch({
         autoComplete="off"
         aria-controls={listId}
         data-testid="pb-search"
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setBlocked(null);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -100,6 +116,23 @@ export function CounterSearch({
         }}
       />
       <p className="type-small text-muted-foreground">{copy.hint}</p>
+      {blocked ? (
+        <p role="alert" className="type-small text-destructive" data-testid="pb-blocked">
+          {(copy.blocked[blocked.blockedReason ?? 'OUT_OF_STOCK'] ?? '').replace(
+            '{name}',
+            blocked.name,
+          )}{' '}
+          {blocked.blockedReason === 'GST_NOT_SET' ? (
+            canSetGst ? (
+              <Link href={pharmacyTabHref('medicines')} className="underline">
+                {copy.setGst}
+              </Link>
+            ) : (
+              copy.askAdmin
+            )
+          ) : null}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="type-small text-destructive">
           {error}
@@ -118,8 +151,9 @@ export function CounterSearch({
               <button
                 type="button"
                 className="pb-result"
-                disabled={!m.canSell}
-                onClick={() => pick(m)}
+                aria-disabled={!m.canSell}
+                data-blocked={m.canSell ? undefined : 'true'}
+                onClick={() => (m.canSell ? pick(m) : refuse(m))}
                 data-testid="pb-result"
               >
                 <span className="pb-result-name">{m.name}</span>

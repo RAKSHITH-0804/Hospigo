@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/format-datetime';
 import { billingGet } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import type { LowStockRow, NearExpiryRow, Paged } from '@/lib/pharmacy/billing-types';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const lists = staffCopy.pharmacy.billing.lists;
 const paging = staffCopy.pagination;
@@ -122,7 +123,7 @@ function NearExpiry() {
             ? c.expired
             : r.daysLeft === 0
               ? c.today
-              : c.daysLeft.replace('{n}', String(r.daysLeft))}
+              : oneIfOne(c.daysLeft.replace('{n}', String(r.daysLeft)), r.daysLeft)}
         </Badge>
       ),
     },
