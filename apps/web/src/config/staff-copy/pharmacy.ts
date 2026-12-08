@@ -1,4 +1,5 @@
 import { pharmacyActionsCopy } from './pharmacy-actions';
+import { pharmacyBillingCopy } from './pharmacy-billing';
 import { pharmacyOpeningCopy } from './pharmacy-opening';
 import { pharmacyOrdersCopy } from './pharmacy-orders';
 import { pharmacyRxCopy } from './pharmacy-rx';
@@ -30,8 +31,18 @@ export const pharmacyCopy = {
     transfers: 'Transfers',
     orders: 'Purchase orders',
     changes: 'Stock changes',
+    bills: 'Bills',
+    customers: 'Customers',
+    offers: 'Offers',
+    dues: 'Dues',
+    returns: 'Returns',
+    shifts: 'Shifts',
+    department: 'To departments',
+    reports: 'Reports',
+    settings: 'Billing settings',
   } as Record<string, string>,
   stock: pharmacyStockCopy,
+  billing: pharmacyBillingCopy,
   opening: pharmacyOpeningCopy,
   rx: pharmacyRxCopy,
   transfers: pharmacyTransfersCopy,

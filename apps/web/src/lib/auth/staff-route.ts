@@ -52,6 +52,15 @@ export type UpstreamErrorPayload = {
   max?: number;
   /** Seconds to wait before another code may be asked for. */
   retryAfterSec?: number;
+  /** Pharmacy billing: small numbers and dates that explain a refusal (stock left, a limit, what is due). */
+  available?: number;
+  limitPaise?: number;
+  outstandingPaise?: number;
+  refundPaise?: number;
+  duePaise?: number;
+  maxDays?: number;
+  remainingUnits?: number;
+  expiryDate?: string;
 };
 
 const SAFE_TEXT_KEYS = [
@@ -62,6 +71,7 @@ const SAFE_TEXT_KEYS = [
   'paymentModeCode',
   'status',
   'series',
+  'expiryDate',
 ] as const;
 const SAFE_NUMBER_KEYS = [
   'totalPaise',
@@ -70,6 +80,13 @@ const SAFE_NUMBER_KEYS = [
   'pendingPaise',
   'max',
   'retryAfterSec',
+  'available',
+  'limitPaise',
+  'outstandingPaise',
+  'refundPaise',
+  'duePaise',
+  'maxDays',
+  'remainingUnits',
 ] as const;
 
 /** Pick only known upstream error fields for the browser. Never forwards tokens. */

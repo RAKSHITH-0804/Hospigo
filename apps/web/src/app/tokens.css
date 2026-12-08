@@ -92,6 +92,12 @@ html:root {
   --size-step-bar: 0.25rem;
   --size-sticky-bar: 4.5rem;
   --size-patient-column: 17rem;
+  --size-pb-tile-min: 11rem;
+  --size-pb-chart-height: 8rem;
+  --size-pb-counter-search: 26rem;
+  --size-pb-money-field: 7rem;
+  --size-pb-qty-field: 4.5rem;
+  --size-pb-pre-ch: 100ch;
 
   /* Motion: 150 to 200 ms, none for people who ask for less */
   --duration-fast: 150ms;

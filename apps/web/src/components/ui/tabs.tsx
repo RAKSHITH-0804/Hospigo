@@ -1,9 +1,10 @@
 'use client';
 
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export type TabItem = { value: string; label: string };
+/** `group` (optional) puts a small label before the first tab of a group, so many tabs stay readable. */
+export type TabItem = { value: string; label: string; group?: string };
 
 /** The ids that tie a tab to its panel: pass the same `idBase` to Tabs and to each TabPanel. */
 const tabId = (idBase: string, value: string) => `${idBase}-tab-${value}`;
@@ -49,22 +50,29 @@ export function Tabs({
 
   return (
     <div role="tablist" className={cn('kit-tablist', className)} onKeyDown={onKeyDown}>
-      {items.map((item) => {
+      {items.map((item, index) => {
         const selected = item.value === value;
+        const startsGroup = item.group !== undefined && item.group !== items[index - 1]?.group;
         return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            id={tabId(baseId, item.value)}
-            aria-controls={idBase ? panelId(idBase, item.value) : undefined}
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            className="kit-tab"
-            onClick={() => onChange(item.value)}
-          >
-            {item.label}
-          </button>
+          <Fragment key={item.value}>
+            {startsGroup ? (
+              <span role="presentation" className="kit-tab-group">
+                {item.group}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              role="tab"
+              id={tabId(baseId, item.value)}
+              aria-controls={idBase ? panelId(idBase, item.value) : undefined}
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              className="kit-tab"
+              onClick={() => onChange(item.value)}
+            >
+              {item.label}
+            </button>
+          </Fragment>
         );
       })}
     </div>

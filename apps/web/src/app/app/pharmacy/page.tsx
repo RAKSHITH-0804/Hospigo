@@ -3,6 +3,7 @@ import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
+import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
@@ -13,6 +14,8 @@ import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharma
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { apiPath } from '@/lib/pharmacy/billing-api';
+import type { HomeSummary } from '@/lib/pharmacy/billing-types';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
@@ -130,5 +133,26 @@ export default async function PharmacyPage({
     });
   }
 
-  return <PharmacyHome tabs={tabs} initialTab={typeof wanted === 'string' ? wanted : undefined} />;
+  // the numbers of today (only for a person who holds a right to some of them; the API answers each block by right)
+  const mayHome = [
+    PHARMACY_PERMISSION.salesRead,
+    PHARMACY_PERMISSION.stockRead,
+    PHARMACY_PERMISSION.mastersRead,
+    PHARMACY_PERMISSION.creditSettle,
+    PHARMACY_PERMISSION.shiftUse,
+    PHARMACY_PERMISSION.shiftReview,
+  ].some(may);
+  const home = mayHome ? await fetchStaffOnServer<HomeSummary>(apiPath('home-summary')) : null;
+
+  return (
+    <PharmacyHome
+      tabs={tabs}
+      initialTab={typeof wanted === 'string' ? wanted : undefined}
+      top={
+        home && home.status === 'ok' ? (
+          <PharmacyHomeTiles summary={home.data} tabs={tabs.map((t) => t.value)} />
+        ) : null
+      }
+    />
+  );
 }
