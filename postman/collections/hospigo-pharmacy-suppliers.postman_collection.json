@@ -4,28 +4,7 @@
     "description": "Pharmacy P1-2: list, search, filter, add, change, switch off, Excel download and the suppliers upload permission. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins; it also creates the SUPPLIERS upload type), then npm run e2e:stack; it signs in as the test fixtures, so it does not run against the development database. Needs the environment: baseUrl, staffPassword, superadminPassword. No token, no password and no key is stored here. Every run uses a new supplier code, so it can be repeated.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
-    },
-    {
-      "key": "superEmail",
-      "value": "anil.kulkarni@lakeshore.example.org"
-    },
-    {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
-    }
-  ],
+  "variable": [],
   "item": [
     {
       "name": "0 Setup",
@@ -53,7 +32,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -97,7 +76,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -141,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -185,7 +164,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -464,7 +443,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"Postman Distributors\",\"contactPerson\":\"R. Kumar\",\"phone\":\"+91 98765 43210\",\"email\":\"orders@postman.example\",\"gstin\":\"any text is kept\",\"drugLicenceNo\":\"DL-1\"}",
+              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"MT-Distributors {{supCode}}\",\"contactPerson\":\"R. Kumar\",\"phone\":\"+91 98765 43210\",\"email\":\"orders@mt-supplier.example.org\",\"gstin\":\"any text is kept\",\"drugLicenceNo\":\"DL-1\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -478,7 +457,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('supCode', 'PS' + Date.now().toString(36).toUpperCase());"
+                  "pm.collectionVariables.set('supCode', 'MT-S' + Date.now().toString(36).toUpperCase());"
                 ]
               }
             },
@@ -521,7 +500,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"Postman Distributors\",\"contactPerson\":\"R. Kumar\",\"phone\":\"+91 98765 43210\",\"email\":\"orders@postman.example\",\"gstin\":\"any text is kept\",\"drugLicenceNo\":\"DL-1\"}",
+              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"MT-Distributors {{supCode}}\",\"contactPerson\":\"R. Kumar\",\"phone\":\"+91 98765 43210\",\"email\":\"orders@mt-supplier.example.org\",\"gstin\":\"any text is kept\",\"drugLicenceNo\":\"DL-1\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -568,7 +547,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{supCode}}-D\",\"name\":\"Postman minimal\"}",
+              "raw": "{\"code\":\"{{supCode}}-D\",\"name\":\"MT-minimal {{supCode}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1071,7 +1050,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\":\"Postman Distributors Ltd\",\"phone\":null}",
+              "raw": "{\"name\":\"MT-Distributors Ltd {{supCode}}\",\"phone\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1086,7 +1065,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('Postman Distributors Ltd'); pm.expect(b.phone).to.eql(null); });"
+                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('MT-Distributors Ltd ' + pm.collectionVariables.get('supCode')); pm.expect(b.phone).to.eql(null); });"
                 ]
               }
             }
@@ -1741,6 +1720,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
+          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\", \"superEmail\", \"superadminPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

@@ -4,24 +4,7 @@
     "description": "Pharmacy P2a(a): who may call the prescription inbox routes, the list shape, search and filter checks, the validity setting and the 404 and 400 answers. Print data, opening and marking real prescriptions need doctor data and is proved by apps/api/src/modules/pharmacy-prescriptions/pharmacy-prescriptions.endpoints.spec.ts. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
-    },
-    {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
-    }
-  ],
+  "variable": [],
   "item": [
     {
       "name": "0 Setup",
@@ -49,7 +32,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +76,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -494,7 +477,7 @@
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
                   "pm.test('shape', () => { pm.expect(b.today).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(b.validDays).to.be.within(1, 30); pm.expect(b.items).to.be.an('array'); pm.expect(b.pageSize).to.eql(25); });",
-                  "pm.test('a phone is never shown whole in the list', () => { (b.items || []).forEach(i => { if (i.patient.phoneMasked) pm.expect(i.patient.phoneMasked).to.include('\u2022'); }); });"
+                  "pm.test('a phone is never shown whole in the list', () => { (b.items || []).forEach(i => { if (i.patient.phoneMasked) pm.expect(i.patient.phoneMasked).to.include('•'); }); });"
                 ]
               }
             }
@@ -923,6 +906,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
+          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

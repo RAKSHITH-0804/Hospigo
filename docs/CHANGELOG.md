@@ -11,6 +11,12 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (Pharmacy Postman collections run on the dev data)
+
+- The 11 Pharmacy Postman collections no longer hold Lakeshore: `branchCode`, the logins and passwords come from the environment (Hospigo Local: Nandavana, `nandavana-hubballi`; isolated: `lakeshore-main`). A missing variable stops the first request with a clear message.
+- Data of every run starts with `MT-` and is new each run (codes, names, lots, invoices, coupons, keys). The billing collection uses the business profile that already bills, closes only the shift it opened and switches its licence off again.
+- Docs: `docs/guides/manual-test-pharmacy-full.md` section 2, `docs/guides/postman-run.md` (section 1b), `docs/guides/dev-accounts.md`. No seed change: Nandavana already has the Pharmacist and the Pharmacy Admin.
+
 ## 9 Dec 2026 (fixes after the first manual test of the Pharmacy billing screens)
 
 - Counter: no double bill after a lost answer (basket locked, same key, Check again), Bill this uses medicine ids and the prescribed quantity, change-batch menu on each line.

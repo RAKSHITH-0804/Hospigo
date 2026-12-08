@@ -77,7 +77,7 @@ Sign in with the access code left empty. HQ never enters a hospital. To make one
 - **Open the web app at exactly the host in** `APP_URL` (`http://127.0.0.1:3001` in dev). Cookies are per host, and the Origin check compares against `APP_URL`.
 - **Lockout:** 5 failed logins for the same code and email within 15 minutes lock that pair for 15 minutes, with the same generic error. All limits are in `apps/api/src/modules/auth/auth.config.ts`.
 - **Rebuild:** `npm run dev:reset` drops and recreates the database, so every password goes back to its `.env` value. Read the checklist in `docs/guides/dev-commands.md` ("Before you reset") first.
-- **Postman:** a "Hospigo Local" environment holds `baseUrl` and the passwords as current values. Never use Initial values for passwords. The committed collections sign in as the test fixtures (below), so run them against the isolated test stack (`docs/guides/postman-run.md`), not against this database.
+- **Postman:** a "Hospigo Local" environment holds `baseUrl` and the passwords as current values. Never use Initial values for passwords. The 11 Pharmacy collections read the hospital's branch code and all logins from the environment, so they run on this database too (variables in `docs/guides/postman-run.md` section 1b: `branchCode` = `nandavana-hubballi`, the emails of Mahesh Shetty, Lakshmi Prabhu, Anitha Gowda and Ramesh Kulkarni). The older OPD, HQ and settings collections still sign in as the test fixtures (below): run those against the isolated test stack.
 
 ## Check the real data
 

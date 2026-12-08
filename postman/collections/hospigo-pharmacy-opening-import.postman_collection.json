@@ -4,24 +4,7 @@
     "description": "Pharmacy P1c(b): who may call the opening stock import routes, the template download, the list, and the 404 and 400 answers. The full flow (upload with row errors, approve, undo, once per year, two approves at once, another hospital or branch) needs real Excel files and is proved by the API test apps/api/src/modules/imports/opening-stock.endpoints.spec.ts; try it by hand on the Opening stock tab (see the PR text). Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
-    },
-    {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
-    }
-  ],
+  "variable": [],
   "item": [
     {
       "name": "0 Setup",
@@ -49,7 +32,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +76,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -687,6 +670,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
+          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

@@ -9,7 +9,8 @@ For Rakshith, who tests alone. One file, start to end. Documentation only: it ch
 3. Money is in rupees with two decimals. Dates are DD/MM/YYYY. Expiry dates typed into forms are MM/YYYY.
 4. Where a step changes stock or money, a line starts with **WRITE DOWN**. Write the number on paper. A later step tells you what it must become.
 5. Everything you type below (codes, names, amounts) is made-up test data. It uses the prefix `MT-` in medicine and supplier codes so it never mixes with the data of `npm run dev:reset`.
-6. Dates in the examples assume today is about **December 2026**. If today is a different month, move every "far" expiry the same distance (they are all at least 18 months away), and read the "near" and "expired" ones in the words of the step.
+6. Part 2 (Postman) is written first so you can read it, but on the dev data do the Postman runs **after** the web part and the cross-checks (section 5): Postman leaves bills and stock of its own in the same database. Part 2 says why.
+7. Dates in the examples assume today is about **December 2026**. If today is a different month, move every "far" expiry the same distance (they are all at least 18 months away), and read the "near" and "expired" ones in the words of the step.
 
 **Words used**: "tablet" is one single unit, "strip" (also "pack") is 10 tablets for the medicines below unless said otherwise, "box" is 10 strips (100 tablets).
 
@@ -90,13 +91,26 @@ A doctor sees "In stock here: ..." under a medicine only when the role holds the
   1. Stop both dev servers (Ctrl+C in their terminals).
   2. Run `npm run dev:reset` again (several minutes).
   3. Start the servers and repeat 1.3.
-- For Postman (part 2) the database is a different one (`hospigo_test`), rebuilt by `npm run e2e:fresh`. It never touches the dev data.
+- Postman (part 2) runs on the dev data (**Hospigo Local**) and leaves `MT-` rows behind; the same collections also run on the isolated test database (`hospigo_test`, rebuilt by `npm run e2e:fresh`). Read the box at the top of part 2 first.
 
 ---
 
 ## 2. POSTMAN PART
 
-The Postman collections test the **API only**, against the isolated test stack, never against your dev data. They sign in as the test fixtures (the fixture hospital Lakeshore Hospital, people made by `npm run e2e:fresh`), so they have nothing to do with Nandavana.
+The Postman collections test the **API only**. They now run on **two databases**, with the same files:
+
+- **Hospigo Local** = your development data (`npm run dev:reset`): API on port **3000**, hospital Nandavana, branches `nandavana-hubballi` and `nandavana-dharwad`. This is the one used in this file.
+- **Hospigo isolated** = the test fixtures (`hospigo_test`, rebuilt by `npm run e2e:fresh`): API on port **3100**, fixture hospital Lakeshore. Still works exactly as before.
+
+Nothing about a hospital is written inside the collections. The branch code and all logins come from the Postman environment (2.2). A collection stops at its first request with the message "Missing in the Postman environment: ..." if a variable is absent.
+
+**Read this before you run anything on Hospigo Local**
+
+- Every collection makes only rows that start with `MT-` (medicines, suppliers, lots, invoices, coupons, counters, customers, licences) with a number that is new on each run. Nothing is compared with a fixed count or an old row: counts and amounts are compared with what the same run sent or read.
+- They do **not** change your dev data: the business profile that already bills is used as it is (a profile is made only when the branch has none), the expiring-soon days are put back, a shift that was already open is never touched, and the licence and the shift that a run opens are closed or switched off again.
+- They **do** leave `MT-` rows behind (medicines, suppliers, a batch of stock, bills, a switched-off offer, a counter). Nothing can be deleted by design. Bills made by Postman are real bills in the Reports of the branch.
+- **So: do the Postman part on Hospigo Local AFTER the web part and the cross-checks (section 5).** The worked numbers of section 5 assume that no other bill exists. If you run Postman first, run `npm run dev:reset` again before the web part, or add the extra bills to the totals yourself.
+- Collection 11 (billing) signs in as the Pharmacy Admin and may open a shift. If Mahesh Shetty already has a shift open (for example from W14), it does not touch it and ends early on purpose: close your own shift first (W14) if you want the shift requests to run.
 
 ### 2.1 The collections that exist (folder `postman/collections/`)
 
@@ -112,30 +126,41 @@ The Postman collections test the **API only**, against the isolated test stack, 
 | 8   | `hospigo-pharmacy-stock-changes.postman_collection.json`      | 32       | Write-off, expired disposal, supplier returns, stock audit                                                    |
 | 9   | `hospigo-pharmacy-stock-check.postman_collection.json`        | 12       | The doctor's stock-quantity check                                                                             |
 | 10  | `hospigo-pharmacy-prescription-inbox.postman_collection.json` | 23       | Prescription inbox, validity days, print data, view log, marking lines                                        |
-| 11  | `hospigo-pharmacy-billing.postman_collection.json`            | 53       | Profile, counter sale, replay, print, returns, offers, reports, home, counters and shifts, new counter routes |
+| 11  | `hospigo-pharmacy-billing.postman_collection.json`            | 56       | Profile, counter sale, replay, print, returns, offers, reports, home, counters and shifts, new counter routes |
 
-Total 330 requests. (`hospigo-phase2-all.postman_collection.json` and the other `hospigo-*` files are OPD, HQ and settings, not the Pharmacy. Do not run them here.)
+Total 333 requests. (`hospigo-phase2-all.postman_collection.json` and the other `hospigo-*` files are OPD, HQ and settings, not the Pharmacy. Do not run them here.)
 
 ### 2.2 One-time: import and the environment
 
-- [ ] **2.2.1** In Postman: **Import**, select the 11 files above (drag them in from `D:\Indigo\Hospigo Code\postman\collections`). EXPECTED: 11 collections appear.
-- [ ] **2.2.2** Create an environment named `Hospigo isolated` with exactly these five variables and nothing else. Put the passwords in **Current value** only, never in Initial value:
+- [ ] **2.2.1** In Postman: **Import**, select the 11 files above (drag them in from `D:\Indigo\Hospigo Code\postman\collections`). EXPECTED: 11 collections appear. (If you imported the old files before, delete them first: the new files carry the same names.)
+- [ ] **2.2.2** Open the environment **Hospigo Local** (made earlier, it holds `baseUrl` and the passwords). Make it hold exactly the variables of the first table below, with the values of the **Hospigo Local** column. The password rows go in **Current value** only, never in Initial value. Never type a password into this file or into chat.
 
-  | Variable              | Value                                        |
-  | --------------------- | -------------------------------------------- |
-  | `baseUrl`             | `http://127.0.0.1:3100`                      |
-  | `staffPassword`       | the value of `SEED_STAFF_PASSWORD` in `.env` |
-  | `superadminPassword`  | the value of `SEED_SUPERADMIN_PASSWORD`      |
-  | `branchAdminPassword` | the value of `SEED_BRANCH_ADMIN_PASSWORD`    |
-  | `indigoPassword`      | the value of `SEED_INDIGO_PASSWORD`          |
+  | Variable             | Hospigo Local (dev)                     | Hospigo isolated (tests)              | The user it must hold (dev)                                  |
+  | -------------------- | --------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+  | `baseUrl`            | `http://127.0.0.1:3000`                 | `http://127.0.0.1:3100`               | the API                                                      |
+  | `branchCode`         | `nandavana-hubballi`                    | `lakeshore-main`                      | the branch every login below signs in at (access code)       |
+  | `pharmacyAdminEmail` | `mahesh.shetty@nandavana.example.org`   | `priya.sharma@lakeshore.example.org`  | **Pharmacy Admin** (Mahesh Shetty, PA002; both branches)     |
+  | `pharmacistEmail`    | `lakshmi.prabhu@nandavana.example.org`  | `arjun.reddy@lakeshore.example.org`   | **Pharmacist** (Lakshmi Prabhu, PH001; Hubballi Main only)   |
+  | `receptionEmail`     | `anitha.gowda@nandavana.example.org`    | `kavita.rao@lakeshore.example.org`    | **Receptionist** (Anitha Gowda, RC001; no Pharmacy right)    |
+  | `superEmail`         | `ramesh.kulkarni@nandavana.example.org` | `anil.kulkarni@lakeshore.example.org` | **Super Admin** (Ramesh Kulkarni, SA001)                     |
+  | `staffPassword`      | `SEED_STAFF_PASSWORD` from `.env`       | the same variable                     | the password of the Pharmacy Admin, Pharmacist, Receptionist |
+  | `superadminPassword` | `SEED_SUPERADMIN_PASSWORD` from `.env`  | the same variable                     | the password of the Super Admin                              |
 
-  Do **not** add any variable whose name ends in `Access`, `Token` or `Refresh`. The collections store their tokens in such names while they run, and a value in the environment would break every later request with 401.
+  Which collection reads which variable:
 
-- [ ] **2.2.3** Select the environment `Hospigo isolated` (top right) before every run.
+  - **All 11** read `baseUrl`, `branchCode`, `pharmacyAdminEmail`, `pharmacistEmail`, `receptionEmail`, `staffPassword`.
+  - **Only** collections 1 (access), 2 (suppliers) and 3 (medicines) also read `superEmail` and `superadminPassword`.
+  - **Not read** by the 11 Pharmacy collections (leave them in the environment for the OPD collections): `branchAdminPassword` (Admin Shobha Patil, `SEED_BRANCH_ADMIN_PASSWORD`) and `indigoPassword` (the Indigo HQ people, `SEED_INDIGO_PASSWORD`). The Indigo HQ login has no access code and no Pharmacy route.
+  - **Optional, for your own second-branch checks (2.7), read by no collection:** `branchCodeSecond` = `nandavana-dharwad`.
 
-### 2.3 Before every full run: a fresh test database and the test stack
+  Do **not** add any variable whose name ends in `Access`, `Token` or `Refresh`, or is named `runId`, `medCode`, `supCode`, `lot`, `invoice`, `profileId`, `shiftId` and so on. The collections store their tokens and their run values in such names while they run, and a value in the environment would override it and break every later request.
 
-Run in PowerShell from the repository root. The test stack uses the API on port 3100 and the web on 3101; it can run at the same time as your dev servers (3000 and 3001).
+- [ ] **2.2.3** Select the environment **Hospigo Local** (top right) before every run. Check that the API of the dev data is up: `curl http://127.0.0.1:3000/health`.
+- [ ] **2.2.4** Make **Hospigo isolated** the same way with the second column (it is only needed for 2.3). It also keeps `branchAdminPassword` and `indigoPassword` for the OPD collections.
+
+### 2.3 Optional: the same 11 collections on the isolated test stack
+
+This still works and is what you use for a first, fully clean run of the files themselves. It needs a fresh test database and the test stack (the stack uses API port 3100 and web port 3101, and can run next to your dev servers on 3000 and 3001). Run in PowerShell from the repository root:
 
 ```powershell
 npm run e2e:fresh
@@ -149,13 +174,13 @@ npm run build -w @hospigo/api
 npm run e2e:stack
 ```
 
-The last command stays open in its own terminal. Wait until it says the API and web are up.
+The last command stays open in its own terminal. Wait until it says the API and web are up. Then select **Hospigo isolated** and run the same order as 2.4. On the isolated database, the Pharmacist and Pharmacy Admin of Lakeshore are the ones made by `e2e:fresh`.
 
 ### 2.4 The order to run (Run collection > Run all)
 
-Run **one collection at a time, in this order, on the fresh database**. After each one wait **65 seconds** (the login routes allow about 20 requests a minute; a 429 on a login request means you were too fast, it is not a bug). Never run two at the same time.
+Run **one collection at a time, in this order**. After each one wait **65 seconds** (the login routes allow about 20 requests a minute; a 429 on a login request means you were too fast, it is not a bug). Never run two at the same time.
 
-For each collection: click the collection, press **Run**, keep **all requests ticked** ("Run all"), keep the environment `Hospigo isolated`, press the orange **Run** button.
+For each collection: click the collection, press **Run**, keep **all requests ticked** ("Run all"), keep the environment **Hospigo Local**, press the orange **Run** button.
 
 | Order | Collection                    | Wait 65 s, then |
 | ----- | ----------------------------- | --------------- |
@@ -171,15 +196,43 @@ For each collection: click the collection, press **Run**, keep **all requests ti
 | 10    | `pharmacy-prescription-inbox` | next            |
 | 11    | `pharmacy-billing`            | done            |
 
-Running one collection a second time on a used database can fail on purpose-built checks. If you must repeat one, run `npm run e2e:fresh` again (stop the stack first, start it after) and begin from collection 1.
+On **Hospigo Local** a collection can be run again without a rebuild: every code, name, invoice, lot, coupon and key is new on each run. (This is the difference to the isolated database, where some OPD collections leave things that cannot be removed.)
 
 ### 2.5 What a pass looks like, and how to note a failure
 
 - [ ] **2.5.1 Pass:** at the end of each run the summary shows **Failed: 0** and every request is green. Write the numbers (requests, tests passed) in the Results Log, row `P1` to `P11`.
 - [ ] **2.5.2 Failure:** for every red request write in the Results Log: the collection name, the request name (as it is shown in the runner), the HTTP status, and the message of the failed check (click the request, tab "Test Results"). Also paste the response body if it is short. Do not rerun the whole collection to "see if it goes away": run it once, note everything, and carry on with the next collection.
-- [ ] **2.5.3** If **every** request of a collection fails with 401 or 429: check the environment (2.2.2, no stray `...Access` variable) and wait 65 seconds, then run that collection once more. That is the only allowed rerun.
+- [ ] **2.5.3** If **every** request of a collection fails with 401 or 429: check the environment (2.2.2: the password, the branch code, no stray `...Access` variable) and wait 65 seconds, then run that collection once more. That is the only allowed rerun. A failure on the very first request that names a missing variable means the environment is incomplete: fill it and run again.
+- [ ] **2.5.4** After the 11 runs on Hospigo Local, open the web app as Mahesh Shetty, tab **Stock** and search `MT-`: the medicines of the runs are there. Open **Reports** (From and To = today): the bills of collection 11 are counted. Also check **Settings** of the Pharmacy: the business profile and the expiring-soon days are what they were before the run. EXPECTED: nothing of your own data changed.
 
-### 2.6 Missing (not created, listed only)
+### 2.6 What each collection still needs a second hospital for
+
+None of the 11 collections **needs** a second hospital to run: every "another hospital or branch" check uses an id that does not exist (`nosuchbranch1`, `tenantId: other`), so it passes on one hospital. A **real** cross-hospital check (a real id of the other hospital, answer must be "not found") does not exist in Postman yet. Where it would belong, and how to do it by hand on Nandavana:
+
+| Collection                                                            | The real check that is still missing                                             | How to run it on Nandavana                                                                                                                                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2 suppliers, 3 medicines, 4 stock, 6 purchase orders, 8 stock changes | A supplier, medicine, batch or order id of **another hospital** gives 404        | Needs Sagarika (hospital 2) but Sagarika has no Pharmacy and so no such ids: not possible on dev data; covered by the Jest suites on `hospigo_test` (Lakeshore and Greenfield) |
+| 7 transfers                                                           | Send a transfer to a branch of **another hospital**; it must be refused          | Same limit. The **second branch of the same hospital** can be done: see 2.7                                                                                                    |
+| 5 opening import, 10 prescription inbox, 11 billing                   | An id of another hospital (import, prescription, bill) gives 404                 | Same limit: run on the isolated stack with Lakeshore and Greenfield, or rely on the Jest suites                                                                                |
+| 1 access                                                              | **Module off**: a hospital without the Pharmacy gets 403 on every Pharmacy route | Use **Sagarika** (see 2.7, second table)                                                                                                                                       |
+
+### 2.7 Second branch and "module off" by hand on Nandavana and Sagarika
+
+These are one-off requests you make yourself in Postman (a new request tab, no collection). They change nothing.
+
+**Second branch (Dharwad Clinic)**: Mahesh Shetty works in both branches. Sign in twice with the same body, only the code differs:
+
+- [ ] **2.7.1** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"{{branchCodeSecond}}","email":"{{pharmacyAdminEmail}}","password":"{{staffPassword}}"}`. EXPECTED: 200 and an access token. Then `GET {{baseUrl}}/pharmacy/stock/overview` with `Authorization: Bearer <that token>`: 200, and the stock is **Dharwad's**, not Hubballi's (different items and numbers than with `branchCode`).
+- [ ] **2.7.2** Same login with the **Pharmacist** (`{{pharmacistEmail}}`) and `branchCodeSecond`. EXPECTED: the generic login error (400/401), because Lakshmi Prabhu is assigned to Hubballi Main only.
+- [ ] **2.7.3** With the Hubballi token of Mahesh: `GET {{baseUrl}}/pharmacy/transfers/branches`. EXPECTED: 200, and the list holds **Dharwad Clinic** (the other branch that runs the Pharmacy), not Hubballi Main itself.
+
+**Module off (Sagarika Heart and Eye Centre has no Pharmacy)**: Sagarika's Super Admin (Lakshmi Prabhu, `lakshmi.prabhu@sagarika.example.org`, password `SEED_SUPERADMIN_PASSWORD`) must reach nothing of the Pharmacy. Add the variables `offBranchCode` = `sagarika-mangaluru` and `offEmail` = `lakshmi.prabhu@sagarika.example.org` to the environment first (read by no collection):
+
+- [ ] **2.7.4** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"{{offBranchCode}}","email":"{{offEmail}}","password":"{{superadminPassword}}"}`. EXPECTED: 200 (the person is real, the hospital has OPD).
+- [ ] **2.7.5** With that token: `GET {{baseUrl}}/pharmacy/health`, then `GET {{baseUrl}}/pharmacy/stock/overview`, then `GET {{baseUrl}}/pharmacy/medicines`. EXPECTED: **403 on all three**, with no hint that a module exists (the same answer as for the Receptionist of Nandavana). Note any 200 as a serious failure.
+- [ ] **2.7.6** With the Nandavana Pharmacy Admin token, `GET {{baseUrl}}/pharmacy/medicines/<any medicine id of Sagarika>` cannot be tried (Sagarika has none). Skip it and note "needs two hospitals with Pharmacy: use the isolated stack or the Jest suites".
+
+### 2.8 Missing (not created, listed only)
 
 These parts of the Pharmacy have **no Postman collection**. Their API is tested by the Jest suites and, on screen, by this file:
 
@@ -189,6 +242,8 @@ These parts of the Pharmacy have **no Postman collection**. Their API is tested 
 - **Old-data import refusals** (PDF, Word, old .xls): no request.
 - **Billing rate limits** ("Wait N seconds"): no request.
 - **Billing settings, licences per branch, shifts require-open rule**: only partly in "Counters and shifts".
+- **A real transfer between two branches** (send, receive, shortfall): collection 7 checks the refusals and the lists only; the full flow is in the browser tests and in W17 of this file.
+- **A real cross-hospital refusal** (2.6) and the **module-off** check (2.7, by hand).
 
 ---
 

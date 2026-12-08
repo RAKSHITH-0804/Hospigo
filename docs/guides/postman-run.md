@@ -1,20 +1,44 @@
 # Running the Postman collections (exact steps)
 
-All collections test the **API only**. Run them against the isolated test stack, never your dev database.
+All collections test the **API only**. The 11 Pharmacy collections run on **either** database with the same files: the isolated test stack (fresh `hospigo_test`, section 2) or your development data **Hospigo Local** (section 1b). The older OPD, HQ and settings collections still sign in as the test fixtures and must only run on the isolated stack.
 
 ## 1. One-time: the environment file
 
-Create an environment (Postman: "Hospigo isolated", or a JSON file kept OUTSIDE the repo for Newman) with exactly these five variables and nothing else:
+Create an environment (Postman: "Hospigo isolated", or a JSON file kept OUTSIDE the repo for Newman) with exactly these variables and nothing else. The Pharmacy collections need the first eight; the last two are for the OPD collections:
 
-| Variable              | Value                             |
-| --------------------- | --------------------------------- |
-| `baseUrl`             | `http://127.0.0.1:3100`           |
-| `staffPassword`       | `SEED_STAFF_PASSWORD` from `.env` |
-| `superadminPassword`  | `SEED_SUPERADMIN_PASSWORD`        |
-| `branchAdminPassword` | `SEED_BRANCH_ADMIN_PASSWORD`      |
-| `indigoPassword`      | `SEED_INDIGO_PASSWORD`            |
+| Variable              | Value                                 |
+| --------------------- | ------------------------------------- |
+| `baseUrl`             | `http://127.0.0.1:3100`               |
+| `branchCode`          | `lakeshore-main`                      |
+| `pharmacyAdminEmail`  | `priya.sharma@lakeshore.example.org`  |
+| `pharmacistEmail`     | `arjun.reddy@lakeshore.example.org`   |
+| `receptionEmail`      | `kavita.rao@lakeshore.example.org`    |
+| `superEmail`          | `anil.kulkarni@lakeshore.example.org` |
+| `staffPassword`       | `SEED_STAFF_PASSWORD` from `.env`     |
+| `superadminPassword`  | `SEED_SUPERADMIN_PASSWORD`            |
+| `branchAdminPassword` | `SEED_BRANCH_ADMIN_PASSWORD`          |
+| `indigoPassword`      | `SEED_INDIGO_PASSWORD`                |
 
 **Do not add variables named `...Access`, `...Token` or `...Refresh`** (for example `southAccess`, `recvAccess`, `rSuper`): the collections store their access tokens in variables with those names while they run, and a value in the environment would override the token and make every later request answer 401. (This one mistake made six collections look broken in December 2026.)
+
+The Pharmacy collections hold no hospital, branch or login of their own (since 9 Dec 2026). A missing variable stops the first request with "Missing in the Postman environment: ...". An environment made before that date lacks `branchCode` and the four emails: add them.
+
+## 1b. The same Pharmacy collections on the development data ("Hospigo Local")
+
+Environment **Hospigo Local** (API on port 3000, the data of `npm run dev:reset`, hospital Nandavana). Passwords go in Current value only.
+
+| Variable             | Value                                   | User it must hold                          |
+| -------------------- | --------------------------------------- | ------------------------------------------ |
+| `baseUrl`            | `http://127.0.0.1:3000`                 | the dev API                                |
+| `branchCode`         | `nandavana-hubballi`                    | the branch all logins sign in at           |
+| `pharmacyAdminEmail` | `mahesh.shetty@nandavana.example.org`   | Pharmacy Admin (PA002, both branches)      |
+| `pharmacistEmail`    | `lakshmi.prabhu@nandavana.example.org`  | Pharmacist (PH001, Hubballi Main only)     |
+| `receptionEmail`     | `anitha.gowda@nandavana.example.org`    | Receptionist (RC001, no Pharmacy right)    |
+| `superEmail`         | `ramesh.kulkarni@nandavana.example.org` | Super Admin (SA001); read by 3 collections |
+| `staffPassword`      | `SEED_STAFF_PASSWORD`                   | Pharmacy Admin, Pharmacist, Receptionist   |
+| `superadminPassword` | `SEED_SUPERADMIN_PASSWORD`              | Super Admin                                |
+
+Every code, name, lot, invoice, coupon and key made by the Pharmacy collections starts with `MT-` and is new on each run, so they can be run again on used data. They use the business profile that already bills (one is made only when the branch has none), put the expiring-soon days back, never touch a shift that was open before the run, and switch off the licence and close the shift they opened. They do leave `MT-` rows and real bills of their own (nothing can be deleted): run them after your manual checks, or run `npm run dev:reset` afterwards. Second-branch and module-off checks by hand: `docs/guides/manual-test-pharmacy-full.md` section 2.7.
 
 ## 2. Every time: a fresh database and the stack
 

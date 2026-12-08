@@ -4,24 +4,7 @@
     "description": "Pharmacy P1-4a: receiving goods (preview, receive, repeat, duplicate invoice, MRP mismatch), batches, overview, receipts, correcting a batch, the expiring-soon setting and the pack-structure lock. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack; it signs in as the test fixtures, so it does not run against the development database. Needs the environment: baseUrl, staffPassword, superadminPassword. No token, no password and no key is stored here. Every run uses a new medicine, supplier, invoice number and key, so it can be repeated.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
-    },
-    {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
-    }
-  ],
+  "variable": [],
   "item": [
     {
       "name": "0 Setup",
@@ -49,7 +32,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +76,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -473,7 +456,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman stock {{medCode}}\",\"unit\":\"TABLET\",\"unitsPerPack\":10,\"packsPerBox\":7}",
+              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"MT-stock {{medCode}}\",\"unit\":\"TABLET\",\"unitsPerPack\":10,\"packsPerBox\":7}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -487,7 +470,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('medCode', 'PM' + Date.now().toString(36).toUpperCase());",
+                  "pm.collectionVariables.set('medCode', 'MT-' + Date.now().toString(36).toUpperCase());",
                   "const y = new Date(Date.now() - 36e5 * 24).toISOString().slice(0, 10); pm.collectionVariables.set('yesterday', y);"
                 ]
               }
@@ -531,7 +514,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"Postman stock supplier\"}",
+              "raw": "{\"code\":\"{{supCode}}\",\"name\":\"MT-stock supplier {{supCode}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -545,7 +528,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('supCode', 'SS' + Date.now().toString(36).toUpperCase());"
+                  "pm.collectionVariables.set('supCode', 'MT-S' + Date.now().toString(36).toUpperCase());"
                 ]
               }
             },
@@ -608,7 +591,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('lot', 'LOT' + Date.now().toString(36).toUpperCase());"
+                  "pm.collectionVariables.set('lot', 'MT-LOT-' + Date.now().toString(36).toUpperCase());"
                 ]
               }
             },
@@ -723,8 +706,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('grnKey', 'pm-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36));",
-                  "pm.collectionVariables.set('invoice', 'PM-INV-' + Date.now().toString(36).toUpperCase());"
+                  "pm.collectionVariables.set('grnKey', 'mt-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36));",
+                  "pm.collectionVariables.set('invoice', 'MT-INV-' + Date.now().toString(36).toUpperCase());"
                 ]
               }
             },
@@ -1807,7 +1790,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\": \"Postman stock renamed\"}",
+              "raw": "{\"name\": \"MT-stock renamed {{medCode}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1828,6 +1811,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
+          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

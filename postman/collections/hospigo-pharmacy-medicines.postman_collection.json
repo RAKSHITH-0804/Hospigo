@@ -4,28 +4,7 @@
     "description": "Pharmacy P1-1: list, search, filters, add, change, switch off, branch subset, Excel download and the medicines upload permission. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack; it signs in as the test fixtures, so it does not run against the development database. Needs the environment: baseUrl, staffPassword, superadminPassword. No token, no password and no key is stored here. Every run uses a new medicine code, so it can be repeated.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
-    },
-    {
-      "key": "superEmail",
-      "value": "anil.kulkarni@lakeshore.example.org"
-    },
-    {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
-    }
-  ],
+  "variable": [],
   "item": [
     {
       "name": "0 Setup",
@@ -53,7 +32,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -97,7 +76,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -141,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -185,7 +164,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -466,7 +445,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
+              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"MT-Amoxicillin {{medCode}}\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -480,7 +459,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('medCode', 'PM' + Date.now().toString(36).toUpperCase());"
+                  "pm.collectionVariables.set('medCode', 'MT-' + Date.now().toString(36).toUpperCase());"
                 ]
               }
             },
@@ -523,7 +502,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"Postman Amoxicillin\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
+              "raw": "{\"code\":\"{{medCode}}\",\"name\":\"MT-Amoxicillin {{medCode}}\",\"strength\":\"500 mg\",\"unit\":\"CAPSULE\",\"unitsPerPack\":10,\"schedule\":\"H\",\"reorderLevel\":40}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -570,7 +549,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\":\"{{medCode}}-D\",\"name\":\"Postman defaults\"}",
+              "raw": "{\"code\":\"{{medCode}}-D\",\"name\":\"MT-defaults {{medCode}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1120,7 +1099,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\":\"Postman Amoxicillin forte\",\"unitsPerPack\":20}",
+              "raw": "{\"name\":\"MT-Amoxicillin forte {{medCode}}\",\"unitsPerPack\":20}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1135,7 +1114,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('Postman Amoxicillin forte'); pm.expect(b.unitsPerPack).to.eql(20); });"
+                  "pm.test('changed', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('MT-Amoxicillin forte ' + pm.collectionVariables.get('medCode')); pm.expect(b.unitsPerPack).to.eql(20); });"
                 ]
               }
             }
@@ -2198,7 +2177,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\": \"{{medCode}}-PK\", \"name\": \"Postman boxed\", \"unit\": \"TABLET\", \"unitsPerPack\": 15, \"packUnit\": \"STRIP\", \"packsPerBox\": 10}",
+              "raw": "{\"code\": \"{{medCode}}-PK\", \"name\": \"MT-boxed {{medCode}}\", \"unit\": \"TABLET\", \"unitsPerPack\": 15, \"packUnit\": \"STRIP\", \"packsPerBox\": 10}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2410,6 +2389,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
+          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\", \"superEmail\", \"superadminPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }
