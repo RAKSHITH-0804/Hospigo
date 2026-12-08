@@ -45,7 +45,6 @@ import type {
   ShiftNow,
 } from '@/lib/pharmacy/counter-types';
 import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
-import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 
 const copy = staffCopy.pharmacy.billing.counter;
 const QUOTE_WAIT_MS = 250;
@@ -342,15 +341,7 @@ export function CounterScreen({
 
   return (
     <div className="section-stack" data-counter-href={COUNTER_HREF}>
-      <div className="pb-counter-head">
-        <Link
-          href={pharmacyTabHref('inbox')}
-          className="type-label text-primary underline-offset-4 hover:underline"
-        >
-          {copy.back}
-        </Link>
-        <PageHeader title={copy.title} description={copy.description} />
-      </div>
+      <PageHeader title={copy.title} />
       {can.shift ? <CounterShiftBanner initial={shift} counters={counters} /> : null}
       <div className="pb-counter">
         <div className="pb-counter-main">
@@ -388,10 +379,6 @@ export function CounterScreen({
             </h2>
             {totals ? (
               <dl className="pb-sum" data-pricing={pricing ? 'true' : undefined}>
-                <div>
-                  <dt>{copy.totals.mrp}</dt>
-                  <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
-                </div>
                 {totals.discountPaise > 0 ? (
                   <div>
                     <dt>{copy.totals.discount}</dt>

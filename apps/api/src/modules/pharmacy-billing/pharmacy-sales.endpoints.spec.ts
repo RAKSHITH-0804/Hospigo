@@ -56,6 +56,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(strip).toMatchObject({
         amountPaise: 10_000,
         ratePaise: 8_929,
+        unitRatePaise: 8_929,
         gstPaise: 1_071,
         gstRateBp: 1200,
         listUnitPricePaise: 10_000,
@@ -63,6 +64,8 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(loose).toMatchObject({
         amountPaise: 3_000,
         quantityUnits: 3,
+        // three tablets: the price of ONE tablet without GST (same as the bill print)
+        unitRatePaise: Math.round(loose.ratePaise / 3),
         listUnitPricePaise: 1_000,
       });
       expect(box).toMatchObject({ amountPaise: 50_000, quantityUnits: 50 });

@@ -39,11 +39,11 @@
     },
     {
       "key": "superEmail",
-      "value": "superadmin@demo-north.example.test"
+      "value": "anil.kulkarni@lakeshore.example.org"
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "hqAdminEmail",
@@ -63,63 +63,63 @@
     },
     {
       "key": "doctorEmail_2_4b_rules",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "branchAdminEmail",
-      "value": "branchadmin@demo-north.example.test"
+      "value": "meera.iyer@lakeshore.example.org"
     },
     {
       "key": "staffEmail",
-      "value": "staff@demo-north.example.test"
+      "value": "suresh.patil@lakeshore.example.org"
     },
     {
       "key": "nurseEmail",
-      "value": "nurse1@demo-north.example.test"
+      "value": "lakshmi.menon@lakeshore.example.org"
     },
     {
       "key": "southSuperEmail",
-      "value": "superadmin@demo-south.example.test"
+      "value": "vikram.singh@greenfield.example.org"
     },
     {
       "key": "doctorEmail_4a_opd_visit_billing",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "southReceptionEmail",
-      "value": "receptionist1@demo-south.example.test"
+      "value": "farah.khan@greenfield.example.org"
     },
     {
       "key": "doctorAEmail",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "doctorBEmail",
-      "value": "doctor3@demo-north.example.test"
+      "value": "prakash.hegde@lakeshore.example.org"
     },
     {
       "key": "southDoctorEmail",
-      "value": "doctor1@demo-south.example.test"
+      "value": "amit.verma@greenfield.example.org"
     },
     {
       "key": "doctorEmail_6a_investigations_refunds",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "doctorEmail_7c_doctor_profile",
-      "value": "doctor3@demo-north.example.test"
+      "value": "prakash.hegde@lakeshore.example.org"
     },
     {
       "key": "doctorEmail_7e_pictures",
-      "value": "doctor3@demo-north.example.test"
+      "value": "prakash.hegde@lakeshore.example.org"
     },
     {
       "key": "doctorEmail_8c_settings_and_gaps",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "southEmail",
-      "value": "superadmin@demo-south.example.test"
+      "value": "vikram.singh@greenfield.example.org"
     }
   ],
   "item": [
@@ -152,7 +152,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -196,7 +196,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"branchadmin@demo-north.example.test\",\"password\":\"{{branchAdminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"meera.iyer@lakeshore.example.org\",\"password\":\"{{branchAdminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -240,7 +240,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -378,7 +378,7 @@
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
                       "const items = pm.response.json().items;",
-                      "const north = items.find(h => h.code === 'DEMO_NORTH'); const south = items.find(h => h.code === 'DEMO_SOUTH');",
+                      "const north = items.find(h => h.code === 'LAKESHORE'); const south = items.find(h => h.code === 'GREENFIELD');",
                       "pm.test('both demo hospitals are listed', () => { pm.expect(north).to.exist; pm.expect(south).to.exist; });",
                       "pm.collectionVariables.set('xNorthId', north.id); pm.collectionVariables.set('xSouthId', south.id);",
                       "const main = north.branches.find(b => b.isMain);",
@@ -1953,7 +1953,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1997,7 +1997,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2836,7 +2836,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2885,7 +2885,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+                      "const north = pm.response.json().items.find(h => h.code === 'LAKESHORE');",
                       "pm.test('north is listed', () => pm.expect(north).to.exist);",
                       "pm.collectionVariables.set('northId', north.id);"
                     ]
@@ -3647,7 +3647,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -3691,7 +3691,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_2_4b_rules}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail_2_4b_rules}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -3735,7 +3735,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -3779,7 +3779,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{branchAdminEmail}}\",\"password\":\"{{branchAdminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{branchAdminEmail}}\",\"password\":\"{{branchAdminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -3823,7 +3823,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{staffEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{staffEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -3882,7 +3882,7 @@
           "name": "1 A completed consultation",
           "item": [
             {
-              "name": "7 Pick Doctor North 2",
+              "name": "7 Pick Sunita Deshpande",
               "event": [
                 {
                   "listen": "test",
@@ -3890,8 +3890,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const a = pm.response.json().items.find(d => d.name === 'Doctor North 2');",
-                      "pm.test('Doctor North 2 is available', () => pm.expect(a).to.exist);",
+                      "const a = pm.response.json().items.find(d => d.name === 'Sunita Deshpande');",
+                      "pm.test('Sunita Deshpande is available', () => pm.expect(a).to.exist);",
                       "pm.collectionVariables.set('docProfile', a.id);"
                     ]
                   }
@@ -5019,7 +5019,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5070,7 +5070,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5117,7 +5117,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5164,7 +5164,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6272,7 +6272,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6323,7 +6323,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6370,7 +6370,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_4a_opd_visit_billing}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail_4a_opd_visit_billing}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6417,7 +6417,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6464,7 +6464,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6566,7 +6566,7 @@
                       "const items = pm.response.json().items;",
                       "const available = items.filter(d => d.available);",
                       "const off = items.find(d => !d.available && d.unavailableReason === 'SWITCH_OFF');",
-                      "// Doctor A is the one this collection signs in as (Doctor North 2), Doctor B any other available doctor",
+                      "// Doctor A is the one this collection signs in as (Sunita Deshpande), Doctor B any other available doctor",
                       "const docA = available.find(d => /North 2/.test(d.name)) || available[0];",
                       "const docB = available.find(d => d.id !== docA.id);",
                       "pm.test('at least two available doctors with fees in paise', () => {",
@@ -8007,7 +8007,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8056,7 +8056,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorAEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorAEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8102,7 +8102,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorBEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorBEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8148,7 +8148,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8194,7 +8194,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southDoctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southDoctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8251,10 +8251,10 @@
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
                       "const items = pm.response.json().items;",
-                      "const a = items.find(d => d.name === 'Doctor North 2');",
-                      "const b = items.find(d => d.name === 'Doctor North 3');",
+                      "const a = items.find(d => d.name === 'Sunita Deshpande');",
+                      "const b = items.find(d => d.name === 'Prakash Hegde');",
                       "pm.test('doctors 2 and 3 are available with a fee', () => {",
-                      "  pm.expect(a, 'Doctor North 2').to.exist; pm.expect(b, 'Doctor North 3').to.exist;",
+                      "  pm.expect(a, 'Sunita Deshpande').to.exist; pm.expect(b, 'Prakash Hegde').to.exist;",
                       "  pm.expect(a.available).to.eql(true); pm.expect(b.available).to.eql(true);",
                       "});",
                       "pm.collectionVariables.set('cDocAProfile', a.id);",
@@ -9826,7 +9826,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -9875,7 +9875,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -9921,7 +9921,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10769,7 +10769,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10816,7 +10816,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_6a_investigations_refunds}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail_6a_investigations_refunds}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10862,7 +10862,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10908,7 +10908,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10954,7 +10954,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10983,7 +10983,7 @@
           "name": "1 Doctor orders tests, reception bills them",
           "item": [
             {
-              "name": "6 Pick Doctor North 2",
+              "name": "6 Pick Sunita Deshpande",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11010,8 +11010,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const d = pm.response.json().items.find(x => x.name === 'Doctor North 2');",
-                      "pm.test('Doctor North 2 exists and is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
+                      "const d = pm.response.json().items.find(x => x.name === 'Sunita Deshpande');",
+                      "pm.test('Sunita Deshpande exists and is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
                       "pm.collectionVariables.set('pDocProfile', d.id);"
                     ]
                   }
@@ -13854,7 +13854,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -13901,7 +13901,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -13947,7 +13947,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -14110,7 +14110,7 @@
               ]
             },
             {
-              "name": "7 Pick Doctor North 2",
+              "name": "7 Pick Sunita Deshpande",
               "request": {
                 "method": "GET",
                 "header": [
@@ -14137,8 +14137,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const d = pm.response.json().items.find(x => x.name === 'Doctor North 2');",
-                      "pm.test('Doctor North 2 is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
+                      "const d = pm.response.json().items.find(x => x.name === 'Sunita Deshpande');",
+                      "pm.test('Sunita Deshpande is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
                       "pm.collectionVariables.set('rDoc', d.id);"
                     ]
                   }
@@ -14957,7 +14957,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15004,7 +15004,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15050,7 +15050,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16972,7 +16972,7 @@
           "name": "0 Setup",
           "item": [
             {
-              "name": "1 Login Doctor North 3",
+              "name": "1 Login Prakash Hegde",
               "request": {
                 "method": "POST",
                 "header": [
@@ -16994,7 +16994,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_7c_doctor_profile}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail_7c_doctor_profile}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17041,7 +17041,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17087,7 +17087,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17133,7 +17133,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17962,7 +17962,7 @@
           "name": "3 A completed prescription keeps its copy",
           "item": [
             {
-              "name": "24 Find Doctor North 3",
+              "name": "24 Find Prakash Hegde",
               "request": {
                 "method": "GET",
                 "header": [
@@ -18503,7 +18503,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18550,7 +18550,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18596,7 +18596,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18857,7 +18857,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/staff?q=demo-north",
+                  "raw": "{{baseUrl}}/staff?q=lakeshore",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -18867,7 +18867,7 @@
                   "query": [
                     {
                       "key": "q",
-                      "value": "demo-north"
+                      "value": "lakeshore"
                     }
                   ]
                 }
@@ -18879,7 +18879,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "pm.test('nobody from north', () => pm.response.json().items.forEach(s => pm.expect(s.email).to.not.include('demo-north')));"
+                      "pm.test('nobody from north', () => pm.response.json().items.forEach(s => pm.expect(s.email).to.not.include('lakeshore')));"
                     ]
                   }
                 }
@@ -19659,7 +19659,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const mine = pm.response.json().items.find(s => s.email === 'pm7d.test@demo-north.example.test'); pm.collectionVariables.set('sId', mine ? mine.id : '');"
+                      "const mine = pm.response.json().items.find(s => s.email === 'farhan.sheikh@lakeshore.example.org'); pm.collectionVariables.set('sId', mine ? mine.id : '');"
                     ]
                   }
                 }
@@ -19690,7 +19690,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"name\":\"Postman Seven D\",\"email\":\"PM7D.Test@demo-north.example.test\",\"phone\":\"98765 43210\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+                  "raw": "{\"name\":\"Postman Seven D\",\"email\":\"farhan.sheikh@lakeshore.example.org\",\"phone\":\"98765 43210\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19705,7 +19705,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('201 the first time, 400 email DUPLICATE afterwards (any letter case)', () => { if (pm.collectionVariables.get('sId')) { pm.response.to.have.status(400); pm.expect(pm.response.json().reason).to.eql('DUPLICATE'); } else { pm.response.to.have.status(201); } });",
-                      "if (pm.response.code === 201) { const j = pm.response.json(); pm.collectionVariables.set('sId', j.staff.id); pm.test('invited, with a code in the chosen format, email stored in lower case', () => { pm.expect(j.staff.status).to.eql('INVITED'); pm.expect(j.staff.code).to.match(/^PM7\\d{4,}$/); pm.expect(j.staff.email).to.eql('pm7d.test@demo-north.example.test'); pm.expect(j.activationSent).to.be.a('boolean'); pm.expect(j.staff).to.not.have.property('passwordHash'); }); }"
+                      "if (pm.response.code === 201) { const j = pm.response.json(); pm.collectionVariables.set('sId', j.staff.id); pm.test('invited, with a code in the chosen format, email stored in lower case', () => { pm.expect(j.staff.status).to.eql('INVITED'); pm.expect(j.staff.code).to.match(/^PM7\\d{4,}$/); pm.expect(j.staff.email).to.eql('farhan.sheikh@lakeshore.example.org'); pm.expect(j.activationSent).to.be.a('boolean'); pm.expect(j.staff).to.not.have.property('passwordHash'); }); }"
                     ]
                   }
                 }
@@ -19736,7 +19736,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"name\": \"Evil\", \"email\": \"evil@demo-north.example.test\", \"branchIds\": [\"{{mainBranchId}}\"], \"roles\": [{\"roleId\": \"{{rId}}\"}]}",
+                  "raw": "{\"name\": \"Evil\", \"email\": \"imran.qureshi@lakeshore.example.org\", \"branchIds\": [\"{{mainBranchId}}\"], \"roles\": [{\"roleId\": \"{{rId}}\"}]}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19781,7 +19781,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"name\":\"No Branch\",\"email\":\"nobranch.pm7d@demo-north.example.test\",\"branchIds\":[],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+                  "raw": "{\"name\":\"No Branch\",\"email\":\"karthik.nair@lakeshore.example.org\",\"branchIds\":[],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19827,7 +19827,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"name\":\"No Role\",\"email\":\"norole.pm7d@demo-north.example.test\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[]}",
+                  "raw": "{\"name\":\"No Role\",\"email\":\"nandini.rao@lakeshore.example.org\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[]}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19919,7 +19919,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"name\":\"Cross\",\"email\":\"cross.pm7d@demo-south.example.test\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+                  "raw": "{\"name\":\"Cross\",\"email\":\"harish.menon@greenfield.example.org\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20278,7 +20278,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/staff?q=superadmin@demo-north",
+                  "raw": "{{baseUrl}}/staff?q=superadmin@lakeshore",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -20288,7 +20288,7 @@
                   "query": [
                     {
                       "key": "q",
-                      "value": "superadmin@demo-north"
+                      "value": "superadmin@lakeshore"
                     }
                   ]
                 }
@@ -21324,7 +21324,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -21371,7 +21371,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -21395,7 +21395,7 @@
               ]
             },
             {
-              "name": "3 Login Doctor North 3",
+              "name": "3 Login Prakash Hegde",
               "request": {
                 "method": "POST",
                 "header": [
@@ -21417,7 +21417,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail_7e_pictures}}\",\"password\":\"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail_7e_pictures}}\",\"password\":\"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -21463,7 +21463,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "text"
@@ -21539,7 +21539,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200', () => pm.response.to.have.status(200));",
-                      "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+                      "const north = pm.response.json().items.find(h => h.code === 'LAKESHORE');",
                       "pm.test('north is listed', () => pm.expect(north).to.exist);",
                       "pm.collectionVariables.set('northId', north.id);"
                     ]
@@ -22957,7 +22957,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -23001,7 +23001,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -23023,7 +23023,7 @@
               ]
             },
             {
-              "name": "3 Pick Doctor North 2",
+              "name": "3 Pick Sunita Deshpande",
               "request": {
                 "method": "GET",
                 "header": [
@@ -23054,8 +23054,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status 200', () => pm.response.to.have.status(200));",
-                      "const d = pm.response.json().items.find(x => x.name === 'Doctor North 2');",
-                      "pm.test('Doctor North 2 is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
+                      "const d = pm.response.json().items.find(x => x.name === 'Sunita Deshpande');",
+                      "pm.test('Sunita Deshpande is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
                       "pm.collectionVariables.set('fDoc', d.id);"
                     ]
                   }
@@ -24220,7 +24220,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -24264,7 +24264,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -25423,7 +25423,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -25467,7 +25467,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -26928,7 +26928,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -26972,7 +26972,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -27016,7 +27016,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{doctorEmail_8c_settings_and_gaps}}\", \"password\": \"{{staffPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{doctorEmail_8c_settings_and_gaps}}\", \"password\": \"{{staffPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -27060,7 +27060,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-north-main\", \"email\": \"{{branchAdminEmail}}\", \"password\": \"{{branchAdminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{branchAdminEmail}}\", \"password\": \"{{branchAdminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -27104,7 +27104,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"accessCode\": \"demo-south-main\", \"email\": \"{{southEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+                  "raw": "{\"accessCode\": \"greenfield-main\", \"email\": \"{{southEmail}}\", \"password\": \"{{superadminPassword}}\"}",
                   "options": {
                     "raw": {
                       "language": "json"

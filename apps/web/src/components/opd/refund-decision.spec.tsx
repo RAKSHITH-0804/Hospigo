@@ -39,7 +39,7 @@ const request = (over: Partial<RefundRequestView> = {}): RefundRequestView => ({
     token: 'T3',
     consultationStarted: true,
     patient: { id: 'p1', uhid: 'UH-1', name: 'Asha Rao' },
-    doctor: { code: 'D2', name: 'Doctor North 2' },
+    doctor: { code: 'D2', name: 'Sunita Deshpande' },
   },
   requestedBy: { id: 'u-recv', name: 'Receptionist 1' },
   requestedAt: '2026-11-20T04:00:00.000Z',

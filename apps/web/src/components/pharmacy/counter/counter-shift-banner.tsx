@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
@@ -56,26 +55,29 @@ export function CounterShiftBanner({
 
   if (shift.id) {
     return (
-      <p className="pb-shift" data-testid="pb-shift-open">
-        <Badge variant="navy">{copy.title}</Badge>{' '}
-        {copy.open
-          .replace('{time}', shift.openedAt ? timeText(shift.openedAt) : '')
-          .replace('{counter}', shift.counterName ?? '')}
+      <p className="pb-shift-bar" data-testid="pb-shift-open">
+        <Badge variant="navy">{copy.title}</Badge>
+        <span className="type-small">
+          {copy.open
+            .replace('{time}', shift.openedAt ? timeText(shift.openedAt) : '')
+            .replace('{counter}', shift.counterName ?? '')}
+        </span>
       </p>
     );
   }
 
   return (
-    <section className="pb-panel" aria-labelledby="pb-shift-title" data-testid="pb-shift-none">
-      <p className="type-small">
-        <strong id="pb-shift-title">{copy.title}.</strong> {copy.none} {copy.noneHint}
-      </p>
+    <div className="pb-shift-bar" data-testid="pb-shift-none">
+      <Badge variant="neutral">{copy.title}</Badge>
+      <span className="type-small">{copy.none}</span>
       {free.length === 0 ? (
-        <p className="type-small text-muted-foreground">{copy.noCounters}</p>
+        <span className="type-small text-muted-foreground">{copy.noCounters}</span>
       ) : (
-        <form onSubmit={open} className="pb-shift-form">
+        <form onSubmit={open} className="pb-shift-inline">
           <SelectField
             label={copy.counter}
+            hideLabel
+            aria-label={copy.counter}
             value={counterId}
             onChange={(e) => setCounterId(e.target.value)}
             data-testid="pb-shift-counter"
@@ -89,18 +91,23 @@ export function CounterShiftBanner({
           </SelectField>
           <InputField
             label={copy.float}
+            hideLabel
+            aria-label={copy.float}
+            placeholder={copy.float}
             inputMode="decimal"
             value={float}
             onChange={(e) => setFloat(e.target.value)}
           />
-          <div className="flex items-end">
-            <Button type="submit" disabled={busy || !counterId}>
-              {copy.openButton}
-            </Button>
-          </div>
+          <Button type="submit" size="sm" disabled={busy || !counterId}>
+            {copy.openButton}
+          </Button>
         </form>
       )}
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-    </section>
+      {error ? (
+        <span role="alert" className="type-small text-destructive">
+          {error}
+        </span>
+      ) : null}
+    </div>
   );
 }

@@ -38,7 +38,7 @@ const visit = (over: Partial<PendingVisit> = {}): PendingVisit => ({
   visitStatus: 'IN_CONSULTATION',
   token: 'T3',
   patient: { id: 'p1', uhid: 'UH-1', name: 'Asha Rao' },
-  doctor: { code: 'D2', name: 'Doctor North 2' },
+  doctor: { code: 'D2', name: 'Sunita Deshpande' },
   orders: [
     {
       id: 'o1',

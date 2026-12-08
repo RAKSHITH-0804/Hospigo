@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { closeSessions, sharedSession } from './helpers';
+import { personNameFor } from './realistic';
 
 /**
  * Screen check (Step 9): the doctor consultation page, the reception New visit page and the OPD
@@ -33,7 +34,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
   const doctor = await sharedSession(browser, 'doctor');
   const stamp = Date.now();
   await page.goto('/app/patients/new');
-  await page.getByLabel('Full name *').fill(`E2E Screens ${stamp}`);
+  await page.getByLabel('Full name *').fill(personNameFor(String(stamp)));
   await page.getByRole('button', { name: 'Age', exact: true }).click();
   await page.getByLabel('Age in years').fill('44');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
@@ -41,7 +42,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
   patientUrl = page.url();
   await page.getByRole('link', { name: 'New visit' }).click();
-  await page.getByRole('radio', { name: /Doctor North 2/ }).check();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
   await page
     .getByRole('button', { name: /Take cash/ })
     .first()
@@ -69,7 +70,7 @@ for (const size of SIZES) {
     const page = await sharedSession(browser, 'reception');
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto(`${patientUrl}/visits/new`);
-    await page.getByRole('radio', { name: /Doctor North 3/ }).check();
+    await page.getByRole('radio', { name: /Prakash Hegde/ }).check();
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(OUT, `new-visit-${size.name}.png`), fullPage: true });
     await noSidewaysScroll(page);

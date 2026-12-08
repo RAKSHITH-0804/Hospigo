@@ -8,17 +8,19 @@ import {
 import type { NumberSeriesFormat } from '../../src/modules/opd-masters/number-series-format';
 import { ensureSystemRolesForTenant } from './reference';
 import { seedDevPatients } from './dev-patients';
+import {
+  FIXTURE_HOSPITALS,
+  FIXTURE_INVESTIGATIONS,
+  FIXTURE_LEAVE_REASON,
+  FIXTURE_MEDICINE_COUNT,
+  emailOfPerson,
+  fixtureMedicine,
+  type FixtureHospital,
+} from './fixture-catalog';
 
 /** Mock OPD counts — named constants, not magic numbers in loops. */
-const MOCK_DOCTOR_COUNT: Record<string, number> = {
-  DEMO_NORTH: 5,
-  DEMO_SOUTH: 3,
-};
-const MOCK_RECEPTIONIST_COUNT = 2;
-const MOCK_NURSE_COUNT = 2;
-const MOCK_INVESTIGATION_COUNT = 80;
-const MOCK_MEDICINE_COUNT = 300;
-const MOCK_MEDICINE_FORMS = ['TABLET', 'SYRUP', 'INJECTION'] as const;
+const MOCK_INVESTIGATION_COUNT = FIXTURE_INVESTIGATIONS.length;
+const MOCK_MEDICINE_COUNT = FIXTURE_MEDICINE_COUNT;
 const MOCK_REGISTRATION_FEE_PAISE = 10_000;
 const MOCK_INVESTIGATION_FEE_PAISE = 25_000;
 const MOCK_NEW_CONSULT_FEE_PAISE = 50_000;
@@ -45,11 +47,6 @@ function timeOfDay(hour: number, minute: number): Date {
   return new Date(Date.UTC(1970, 0, 1, hour, minute, 0, 0));
 }
 
-function labelRegion(hospitalCode: string): string {
-  const raw = hospitalCode.replace(/^DEMO_/, '').toLowerCase();
-  return raw.charAt(0).toUpperCase() + raw.slice(1);
-}
-
 /**
  * Dev-only fake tenants. Seed data lives here (not in app runtime code).
  * Refuses unless NODE_ENV=development. Passwords come from env.
@@ -72,28 +69,11 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
 
   /** Distinct enabled module codes so hospital sidebars differ in the exit demo. */
   const HOSPITAL_MODULE_CODES: Record<string, readonly string[]> = {
-    DEMO_NORTH: ['OPD', 'IPD', 'PHARMACY'],
-    DEMO_SOUTH: ['OPD', 'LAB'],
+    LAKESHORE: ['OPD', 'IPD', 'PHARMACY'],
+    GREENFIELD: ['OPD', 'LAB'],
   };
 
-  const hospitals = [
-    {
-      code: 'DEMO_NORTH',
-      name: 'Demo North Clinic',
-      branches: [
-        { code: 'MAIN', name: 'Main Branch', isMain: true, accessCode: 'demo-north-main' },
-        { code: 'EAST', name: 'East Wing', isMain: false, accessCode: 'demo-north-east' },
-      ],
-    },
-    {
-      code: 'DEMO_SOUTH',
-      name: 'Demo South Clinic',
-      branches: [
-        { code: 'MAIN', name: 'Main Branch', isMain: true, accessCode: 'demo-south-main' },
-        { code: 'WEST', name: 'West Wing', isMain: false, accessCode: 'demo-south-west' },
-      ],
-    },
-  ] as const;
+  const hospitals = FIXTURE_HOSPITALS;
 
   for (const hospitalSeed of hospitals) {
     const hospital = await prisma.hospital.upsert({
@@ -119,6 +99,7 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
 
     const branchIds: Record<string, string> = {};
     for (const branchSeed of hospitalSeed.branches) {
+      const accessCode = `${hospitalSeed.slug}-${branchSeed.accessSuffix}`;
       const branch = await prisma.branch.upsert({
         where: {
           tenantId_code: { tenantId: hospital.id, code: branchSeed.code },
@@ -127,12 +108,12 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
           tenantId: hospital.id,
           code: branchSeed.code,
           name: branchSeed.name,
-          accessCode: branchSeed.accessCode,
+          accessCode,
           isMain: branchSeed.isMain,
         },
         update: {
           name: branchSeed.name,
-          accessCode: branchSeed.accessCode,
+          accessCode,
           isMain: branchSeed.isMain,
           isActive: true,
         },
@@ -177,13 +158,14 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     }
 
     // Domains use hyphens (not underscores) so class-validator @IsEmail accepts them.
-    const emailDomain = `${hospitalSeed.code.toLowerCase().replace(/_/g, '-')}.example.test`;
+    const emailDomain = `${hospitalSeed.slug}.example.org`;
+    const who = hospitalSeed.people;
 
     const superAdmin = await upsertUser(prisma, {
       tenantId: hospital.id,
       code: 'SA001',
-      email: `superadmin@${emailDomain}`,
-      displayName: 'Seed SuperAdmin',
+      email: emailOfPerson(who.superAdmin, hospitalSeed.slug),
+      displayName: who.superAdmin,
       password: superPassword,
     });
     await ensureMembership(prisma, hospital.id, superAdmin.id, branchIds.MAIN!);
@@ -192,8 +174,8 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     const branchAdmin = await upsertUser(prisma, {
       tenantId: hospital.id,
       code: 'BA001',
-      email: `branchadmin@${emailDomain}`,
-      displayName: 'Seed Branch Admin',
+      email: emailOfPerson(who.branchAdmin, hospitalSeed.slug),
+      displayName: who.branchAdmin,
       password: branchPassword,
     });
     await ensureMembership(prisma, hospital.id, branchAdmin.id, branchIds.MAIN!);
@@ -202,8 +184,8 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     const staff = await upsertUser(prisma, {
       tenantId: hospital.id,
       code: 'ST001',
-      email: `staff@${emailDomain}`,
-      displayName: 'Seed Staff Dual',
+      email: emailOfPerson(who.staff, hospitalSeed.slug),
+      displayName: who.staff,
       password: staffPassword,
     });
     await ensureMembership(prisma, hospital.id, staff.id, branchIds.MAIN!);
@@ -224,8 +206,8 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     const mustChange = await upsertUser(prisma, {
       tenantId: hospital.id,
       code: 'MC001',
-      email: `mustchange@${emailDomain}`,
-      displayName: 'Seed Must Change',
+      email: emailOfPerson(who.mustChange, hospitalSeed.slug),
+      displayName: who.mustChange,
       password: staffPassword,
       mustChangePassword: true,
     });
@@ -236,6 +218,7 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
     await seedExampleUhidFormat(prisma, hospital.id, superAdmin.id, hospitalSeed.code);
     await seedOpdMasters(prisma, {
       hospitalCode: hospitalSeed.code,
+      fixture: hospitalSeed,
       tenantId: hospital.id,
       branchIds,
       mainBranchId: branchIds.MAIN!,
@@ -243,8 +226,8 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
       staffPassword,
       emailDomain,
     });
-    if (hospitalSeed.code === 'DEMO_NORTH') {
-      await seedDemoNorthCustomPatientFields(prisma, hospital.id);
+    if (hospitalSeed.code === 'LAKESHORE') {
+      await seedLakeshoreCustomPatientFields(prisma, hospital.id);
     }
   }
 
@@ -258,6 +241,7 @@ async function seedOpdMasters(
   prisma: PrismaClient,
   args: {
     hospitalCode: string;
+    fixture: FixtureHospital;
     tenantId: string;
     branchIds: Record<string, string>;
     mainBranchId: string;
@@ -266,8 +250,8 @@ async function seedOpdMasters(
     emailDomain: string;
   },
 ): Promise<void> {
-  const region = labelRegion(args.hospitalCode);
-  const doctorCount = MOCK_DOCTOR_COUNT[args.hospitalCode] ?? 0;
+  const people = args.fixture.people;
+  const doctorCount = people.doctors.length;
 
   const rolePermissionCodes: Record<string, readonly string[]> = {
     [OPD_ROLE_CODES.RECEPTIONIST]: [
@@ -363,8 +347,8 @@ async function seedOpdMasters(
     const user = await upsertUser(prisma, {
       tenantId: args.tenantId,
       code,
-      email: `doctor${i}@${args.emailDomain}`,
-      displayName: `Doctor ${region} ${i}`,
+      email: emailOfPerson(people.doctors[i - 1]!, args.fixture.slug),
+      displayName: people.doctors[i - 1]!,
       password: args.staffPassword,
     });
     await ensureMembership(prisma, args.tenantId, user.id, args.mainBranchId);
@@ -376,7 +360,7 @@ async function seedOpdMasters(
       args.mainBranchId,
     );
 
-    const availabilityOn = !(args.hospitalCode === 'DEMO_NORTH' && i === 1);
+    const availabilityOn = !(args.hospitalCode === 'LAKESHORE' && i === 1);
     const profile = await prisma.doctorProfile.upsert({
       where: { tenantId_code: { tenantId: args.tenantId, code } },
       create: {
@@ -395,7 +379,7 @@ async function seedOpdMasters(
       },
     });
     doctorProfileIds.push(profile.id);
-    // FAKE demo details so the prescription has something to print. Only filled while empty, so a
+    // Example details so the prescription has something to print. Only filled while empty, so a
     // reseed never overwrites what someone typed on the screen. Doctor 2 stays empty on purpose
     // (to see the reminder about a missing registration number).
     if (i !== 2) {
@@ -404,7 +388,7 @@ async function seedOpdMasters(
         data: {
           qualifications: 'MBBS, MD (General Medicine)',
           speciality: 'General Medicine',
-          registrationNo: `DEMO-REG-${String(i).padStart(4, '0')}`,
+          registrationNo: `KMC-${String(40000 + i * 137)}`,
         },
       });
     }
@@ -435,13 +419,13 @@ async function seedOpdMasters(
     }
   }
 
-  for (let i = 1; i <= MOCK_RECEPTIONIST_COUNT; i += 1) {
+  for (let i = 1; i <= people.receptionists.length; i += 1) {
     const code = `RC${String(i).padStart(3, '0')}`;
     const user = await upsertUser(prisma, {
       tenantId: args.tenantId,
       code,
-      email: `receptionist${i}@${args.emailDomain}`,
-      displayName: `Receptionist ${region} ${i}`,
+      email: emailOfPerson(people.receptionists[i - 1]!, args.fixture.slug),
+      displayName: people.receptionists[i - 1]!,
       password: args.staffPassword,
     });
     await ensureMembership(prisma, args.tenantId, user.id, args.mainBranchId);
@@ -454,13 +438,13 @@ async function seedOpdMasters(
     );
   }
 
-  for (let i = 1; i <= MOCK_NURSE_COUNT; i += 1) {
+  for (let i = 1; i <= people.nurses.length; i += 1) {
     const code = `NU${String(i).padStart(3, '0')}`;
     const user = await upsertUser(prisma, {
       tenantId: args.tenantId,
       code,
-      email: `nurse${i}@${args.emailDomain}`,
-      displayName: `Nurse ${region} ${i}`,
+      email: emailOfPerson(people.nurses[i - 1]!, args.fixture.slug),
+      displayName: people.nurses[i - 1]!,
       password: args.staffPassword,
     });
     await ensureMembership(prisma, args.tenantId, user.id, args.mainBranchId);
@@ -496,7 +480,7 @@ async function seedOpdMasters(
 
   for (let i = 1; i <= MOCK_INVESTIGATION_COUNT; i += 1) {
     const code = `INV${String(i).padStart(3, '0')}`;
-    const name = `Mock Test ${String(i).padStart(3, '0')}`;
+    const name = FIXTURE_INVESTIGATIONS[i - 1]!;
     const item = await prisma.chargeItem.upsert({
       where: { tenantId_code: { tenantId: args.tenantId, code } },
       create: {
@@ -521,21 +505,21 @@ async function seedOpdMasters(
 
   for (let i = 1; i <= MOCK_MEDICINE_COUNT; i += 1) {
     const code = `MED${String(i).padStart(3, '0')}`;
-    const form = MOCK_MEDICINE_FORMS[(i - 1) % MOCK_MEDICINE_FORMS.length]!;
+    const catalog = fixtureMedicine(i);
     await prisma.medicine.upsert({
       where: { tenantId_code: { tenantId: args.tenantId, code } },
       create: {
         tenantId: args.tenantId,
         code,
-        name: `Mock Medicine ${String(i).padStart(3, '0')}`,
-        composition: `Mock composition ${i}`,
-        form,
+        name: catalog.name,
+        composition: catalog.composition,
+        form: catalog.form,
         active: true,
       },
       update: {
-        name: `Mock Medicine ${String(i).padStart(3, '0')}`,
-        composition: `Mock composition ${i}`,
-        form,
+        name: catalog.name,
+        composition: catalog.composition,
+        form: catalog.form,
         active: true,
       },
     });
@@ -676,7 +660,7 @@ async function seedOpdMasters(
   }
 
   // Weekday timings 09:00–17:00 for NORTH doctors on MAIN.
-  if (args.hospitalCode === 'DEMO_NORTH') {
+  if (args.hospitalCode === 'LAKESHORE') {
     for (const doctorProfileId of doctorProfileIds) {
       for (let weekday = 1; weekday <= 5; weekday += 1) {
         const existing = await prisma.doctorTiming.findFirst({
@@ -709,7 +693,7 @@ async function seedOpdMasters(
   }
 
   // One SOUTH doctor on leave tomorrow (Asia/Kolkata).
-  if (args.hospitalCode === 'DEMO_SOUTH' && doctorProfileIds[0]) {
+  if (args.hospitalCode === 'GREENFIELD' && doctorProfileIds[0]) {
     const tomorrow = tomorrowDateInTimezone(OPD_SETTINGS_DEFAULTS.timezone);
     const existingLeave = await prisma.doctorLeave.findFirst({
       where: { tenantId: args.tenantId, doctorProfileId: doctorProfileIds[0] },
@@ -720,7 +704,7 @@ async function seedOpdMasters(
         data: {
           fromDate: tomorrow,
           toDate: tomorrow,
-          reason: 'Mock leave',
+          reason: FIXTURE_LEAVE_REASON,
         },
       });
     } else {
@@ -730,7 +714,7 @@ async function seedOpdMasters(
           doctorProfileId: doctorProfileIds[0],
           fromDate: tomorrow,
           toDate: tomorrow,
-          reason: 'Mock leave',
+          reason: FIXTURE_LEAVE_REASON,
         },
       });
     }
@@ -790,8 +774,8 @@ function tomorrowDateInTimezone(timeZone: string): Date {
  * Real new-hospital defaults come from Phase 2 onboarding — until then registration without a
  * UHID format config refuses with a clear error.
  */
-/** DEMO_NORTH-only custom fields so the two demo hospitals' form-config differs. */
-async function seedDemoNorthCustomPatientFields(
+/** Lakeshore-only custom fields so the two hospitals' form-config differs. */
+async function seedLakeshoreCustomPatientFields(
   prisma: PrismaClient,
   tenantId: string,
 ): Promise<void> {
@@ -954,8 +938,8 @@ async function seedDefaultFieldSettings(
 
 /**
  * Two EXAMPLE formats with FAKE codes (not real hospital formats):
- * (a) DEMO_NORTH → fixed text + RUNNING_NUMBER min 4, reset NEVER (e.g. TESTA0001)
- * (b) DEMO_SOUTH → FY SHORT + "/" + RUNNING_NUMBER min 5, reset FINANCIAL_YEAR (e.g. 2627/00001)
+ * (a) LAKESHORE → fixed text + RUNNING_NUMBER min 4, reset NEVER (e.g. LKSH0001)
+ * (b) GREENFIELD → FY SHORT + "/" + RUNNING_NUMBER min 5, reset FINANCIAL_YEAR (e.g. 2627/00001)
  */
 async function seedExampleUhidFormat(
   prisma: PrismaClient,
@@ -968,7 +952,7 @@ async function seedExampleUhidFormat(
     return;
   }
 
-  if (hospitalCode === 'DEMO_NORTH') {
+  if (hospitalCode === 'LAKESHORE') {
     await prisma.uhidFormatConfig.create({
       data: {
         tenantId,
@@ -982,7 +966,7 @@ async function seedExampleUhidFormat(
             {
               position: 1,
               blockType: 'FIXED_TEXT',
-              textValue: 'TESTA',
+              textValue: 'LKSH',
             },
             {
               position: 2,
@@ -1136,7 +1120,7 @@ export async function ensureBranchRole(
 }
 
 /**
- * Dev only: a demo HQ Admin and a demo HQ Staff (assigned to Demo North) for the test database, the
+ * Dev only: a demo HQ Admin and a demo HQ Staff (assigned to Lakeshore Hospital) for the test database, the
  * HQ tests and the Postman collections (HQ never enters a hospital). They are created only when
  * SEED_INDIGO_PASSWORD is set in .env; production never runs this seed.
  */
@@ -1155,7 +1139,7 @@ async function seedIndigoDemoPeople(prisma: PrismaClient): Promise<void> {
       indigoRole: 'EMPLOYEE',
     },
   ] as const;
-  const north = await prisma.hospital.findUnique({ where: { code: 'DEMO_NORTH' } });
+  const north = await prisma.hospital.findUnique({ where: { code: 'LAKESHORE' } });
   for (const person of people) {
     const row = await prisma.hqUser.upsert({
       where: { email: person.email },

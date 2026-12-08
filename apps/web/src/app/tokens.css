@@ -102,6 +102,8 @@ html:root {
   --size-pb-line-name: 11rem;
   --size-pb-unit-field: 7rem;
   --size-pb-results-max: 22rem;
+  --size-pb-pay-label: 4.5rem;
+  --size-pb-grand: 1.5rem;
 
   /* Motion: 150 to 200 ms, none for people who ask for less */
   --duration-fast: 150ms;

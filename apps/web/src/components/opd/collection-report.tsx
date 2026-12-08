@@ -269,7 +269,7 @@ export function CollectionReport({
   );
 }
 
-/** The words of the filters that are on ("Doctor North 2", "UPI"), for the line under the toolbar. */
+/** The words of the filters that are on ("Sunita Deshpande", "UPI"), for the line under the toolbar. */
 function chosenLabels(query: ReportQuery, options: ReportFilterOptions): string[] {
   const out: string[] = [];
   const f = query.filters;

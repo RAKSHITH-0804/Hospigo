@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { Client } from 'pg';
 import { urlTargetsTestDb } from '../scripts/db/test-db-name.mjs';
 import { closeSessions, copy, sharedSession } from './helpers';
+import { investigationNameFor, runTail } from './realistic';
 
 /**
  * Settings, OPD, Tests (Phase 3): the category of a test. The spec makes two scan-like lab tests in the
@@ -13,9 +14,9 @@ test.afterAll(closeSessions);
 
 const t = copy.masters.tests;
 const stamp = Date.now();
-const xrayName = `E2E X-Ray Chest ${stamp}`;
-const usgName = `E2E USG Abdomen ${stamp}`;
-const codes = [`E2EXR${stamp}`.slice(0, 30), `E2EUS${stamp}`.slice(0, 30)];
+const xrayName = investigationNameFor(String(stamp), 'xray');
+const usgName = investigationNameFor(String(stamp), 'usg');
+const codes = [`XRY${runTail()}`, `USG${runTail()}`];
 
 async function owner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   const url = process.env.DATABASE_URL_OWNER_TEST;
@@ -34,10 +35,10 @@ async function owner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
 test.beforeAll(async () => {
   await owner(async (c) => {
     const hospital = await c.query<{ id: string }>(
-      "SELECT id FROM hospitals WHERE code = 'DEMO_NORTH' LIMIT 1",
+      "SELECT id FROM hospitals WHERE code = 'LAKESHORE' LIMIT 1",
     );
     const tenant = hospital.rows[0]?.id;
-    if (!tenant) throw new Error('the demo hospital DEMO_NORTH is not in the test database');
+    if (!tenant) throw new Error('the demo hospital LAKESHORE is not in the test database');
     for (const [code, name] of [
       [codes[0], xrayName],
       [codes[1], usgName],
@@ -63,7 +64,7 @@ test('the Tests page lists tests as Lab; Edit moves one to Radiology with a kind
   await expect(page.getByRole('heading', { name: t.title }).first()).toBeVisible();
 
   const search = page.getByRole('searchbox', { name: t.searchLabel });
-  await search.fill(`E2E X-Ray Chest ${stamp}`);
+  await search.fill(xrayName);
   const row = page.getByRole('row', { name: new RegExp(xrayName) });
   await expect(row).toBeVisible();
   await expect(row.getByText(t.categories.LAB!)).toBeVisible();

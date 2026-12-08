@@ -107,13 +107,7 @@ export function CounterBasket({
                   onChange={(e) => patch(l.key, { quantity: e.target.value })}
                 />
                 <span className="pb-num" data-label={copy.rate}>
-                  {q
-                    ? formatPaise(
-                        q.priceChanged && q.enteredUnitPricePaise !== null
-                          ? q.enteredUnitPricePaise
-                          : q.listUnitPricePaise,
-                      )
-                    : ''}
+                  {q ? formatPaise(q.unitRatePaise) : ''}
                 </span>
                 <span className="pb-num" data-label={copy.gst}>
                   {q && q.gstRateBp !== null ? gstText(q.gstRateBp) : ''}

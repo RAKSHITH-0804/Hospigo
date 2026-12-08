@@ -18,7 +18,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 6. A staff member you **switch off** (Settings, Staff): their next page or action is refused at once. _Known limit: a token they already hold keeps working on routes that need no permission for up to 15 minutes._
 7. `/book/<access code>` says "Coming soon" (online booking is not in release 1). The patient portal login page opens; nothing there shows hospital data without a code.
 
-## A. Receptionist (`receptionist1@demo-north.example.test`, access code `demo-north-main`)
+## A. Receptionist (`kavita.rao@lakeshore.example.org`, access code `lakeshore-main`)
 
 1. After login the menu shows Patients and OPD. There is **no Settings** item. My profile opens and shows your name, phone and email (no "My leave" block: you are not a doctor).
 2. Patients: search by name, phone and UHID. Register a patient. The form shows the Other section; if the Admin added the reference fields (section E, line 11) you see Referred by, Category, Organisation and Staff number.
@@ -35,7 +35,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 13. **Patient numbers (UHID):** a new patient gets the next number in the set format (prefix, year, digits); two patients never share one; a number is never reused after a patient is deactivated. Registering the same person twice (same name and date of birth) shows a duplicate warning and asks you to confirm.
 14. Open Settings by typing `/app/settings` in the address bar: you are refused or sent back, never shown an Admin screen. Try `/app/settings/payment-modes` and `/app/settings/prices`: refused.
 
-## B. Nurse (`nurse1@demo-north.example.test`)
+## B. Nurse (`lakshmi.menon@lakeshore.example.org`)
 
 1. OPD, Queue shows the branch's waiting visits and the Doctor filter works as in A9.
 2. Open a visit and record vitals: Pulse, Blood pressure, Temperature and so on, in the order set under Vitals fields.
@@ -43,7 +43,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 4. A vitals field the Admin deactivated is not shown. A text field (remarks) takes text and never warns.
 5. No Settings item, no prices, no billing buttons. You see only your own branch's visits.
 
-## C. Doctor (`doctor2@demo-north.example.test`)
+## C. Doctor (`sunita.deshpande@lakeshore.example.org`)
 
 1. The queue shows **only your own** patients (no Doctor filter choice of other doctors).
 2. Start a consultation, write the note and the prescription, complete it. The consultation page uses card sections that fit one wide screen without scrolling for a normal visit. **Order tests** in the consultation: they appear at reception under Tests to bill. Print the prescription: your name, qualifications, registration number and signature show; print values show if used in the template.
@@ -55,7 +55,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 8. After an Admin approves (section E): the row shows **Approved**, and there is **no** Cancel button (an approved leave is removed by an Admin in Availability). After an Admin rejects: **Not approved**.
 9. You cannot open any Settings page.
 
-## D. Branch Admin (`branchadmin@demo-north.example.test`, access code `demo-north-main`)
+## D. Branch Admin (`meera.iyer@lakeshore.example.org`, access code `lakeshore-main`)
 
 1. The menu shows Settings with the groups Hospital, People, Patients, OPD, Billing. **Bill numbers is not listed** (the money numbering is hospital-wide). Print values and Printing are listed.
 2. **Settings, Doctors**: you see only doctors of your own branch. Press **Edit** on a doctor: a pop-up opens (printed name, qualifications, speciality, registration number, department, signature). **Fees** opens Prices for that doctor. **Availability** opens a pop-up (switch, weekly times, leave).
@@ -68,7 +68,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 9. **Upload lists, Doctor fees:** the sample file has a **Branch code** column. A row with your branch's code is saved for your branch; a blank code (hospital-wide) or another branch's code is an exception with a clear reason; nothing else in the file is lost.
 10. Try a URL of another branch's data (for example another branch's Doctors or refund requests): empty or refused, never shown.
 
-## E. SuperAdmin (`superadmin@demo-north.example.test`)
+## E. SuperAdmin (`anil.kulkarni@lakeshore.example.org`)
 
 **Doctors and leave**
 
@@ -103,7 +103,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 
 **Printing and print values** (do these at the end of Phase 2: Rakshith)
 
-14. Settings, Printing: choose a document. A **Save for** choice offers **The whole hospital** and **This branch only**. Save a design for the whole hospital: every branch uses it. Sign in at the East branch (`demo-north-east`) and check the receipt uses the hospital design; save a different one for East only: East uses its own, Main still the hospital one.
+14. Settings, Printing: choose a document. A **Save for** choice offers **The whole hospital** and **This branch only**. Save a design for the whole hospital: every branch uses it. Sign in at the East branch (`lakeshore-east`) and check the receipt uses the hospital design; save a different one for East only: East uses its own, Main still the hospital one.
 15. **Remove** acts on the chosen place: removing East's falls back to the hospital design; removing the hospital design falls back to the built-in default.
 16. Settings, Print values: **Add print value** for the whole hospital (for example code `helpline`, name Helpline, text 1800 000 000). Type `<b>` in the text: refused with a calm message. Add the same code again: "already exists". Deactivate it, Activate it.
 17. In Printing, select a text box and use **Insert value**: your value is listed under its name. Place it on the receipt, save, print a receipt: the text shows. Deactivate the value: the receipt prints without it and nothing breaks.
@@ -125,7 +125,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 
 25. Settings, Staff, Roles, Logo: open each, add or edit in a pop-up, saved messages appear. Create a role with chosen permissions and give it to a person; deactivate it.
 26. Reports: the collection report shows the day's totals for any branch you choose; refund requests can be approved by an Admin who did not ask for them. Approve a request someone else asked: the money returns, the visit is cancelled, the token shows cancelled.
-27. Sign out and sign in as an Admin of the other hospital (`superadmin@demo-south.example.test`): none of the values, templates, leave requests, payment modes, fees or patients of Demo North show.
+27. Sign out and sign in as an Admin of the other hospital (`vikram.singh@greenfield.example.org`): none of the values, templates, leave requests, payment modes, fees or patients of Lakeshore Hospital show.
 
 ## H. Phase 2.1a (quick wins)
 

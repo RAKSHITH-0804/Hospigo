@@ -314,12 +314,44 @@ a.pb-tile:hover {
   gap: var(--sp-2);
 }
 .pb-pay-amount {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: var(--size-pb-pay-label) minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--sp-2);
 }
-.pb-pay-amount > div:first-child {
-  flex: 1 1 auto;
+.pb-pay-label {
+  padding-top: var(--sp-2);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+/* the side column keeps the totals, the payment and the button together, compact, so the button is seen without scrolling */
+.pb-counter-side .pb-panel {
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+.pb-counter-side .pb-grand {
+  font-size: var(--size-pb-grand);
+}
+.pb-shift-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+.pb-shift-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.pb-shift-inline > div {
+  width: auto;
+  min-width: var(--size-pb-unit-field);
 }
 .pb-pay-cash {
   display: flex;

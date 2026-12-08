@@ -89,8 +89,11 @@ export function CounterPayment({
             return (
               <div key={m.id} className="pb-pay-row">
                 <div className="pb-pay-amount">
+                  <span className="pb-pay-label">{m.name}</span>
                   <InputField
                     label={copy.mode.replace('{mode}', m.name)}
+                    hideLabel
+                    aria-label={copy.mode.replace('{mode}', m.name)}
                     inputMode="decimal"
                     value={e.amountText}
                     error={amountBad ? copy.badAmount : undefined}
@@ -104,6 +107,9 @@ export function CounterPayment({
                 {m.requiresReference && hasAmount ? (
                   <InputField
                     label={copy.reference.replace('{mode}', m.name)}
+                    hideLabel
+                    aria-label={copy.reference.replace('{mode}', m.name)}
+                    placeholder={copy.reference.replace('{mode}', m.name)}
                     value={e.referenceNo}
                     maxLength={60}
                     data-testid={`pb-ref-${m.code}`}

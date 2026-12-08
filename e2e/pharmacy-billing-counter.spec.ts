@@ -16,8 +16,8 @@ test.beforeAll(async ({ browser }) => {
   admin = await signedIn(browser, 'pharmacyadmin');
   await ensureProfile(admin.page);
   meds = await stockMedicines(admin.page, [
-    { label: 'Counter Paracetamol' },
-    { label: 'Counter Alprazolam', schedule: 'H1' },
+    { label: 'Paracetamol 500 mg Tablet', abbr: 'PCM' },
+    { label: 'Alprazolam 0.25 mg Tablet', abbr: 'ALP', schedule: 'H1' },
   ]);
 });
 test.afterAll(async () => {
@@ -37,13 +37,17 @@ test('first layout: a cash sale of one strip, screenshots at 1366x768 and 390 wi
     if (m.type() === 'error') problems.push(m.text());
   });
   page.on('pageerror', (e) => problems.push(e.message));
-  const med = meds['Counter Paracetamol']!;
+  const med = meds['Paracetamol 500 mg Tablet']!;
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/app/pharmacy/counter');
+  await page.goto('/app/pharmacy/counter', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('pb-search')).toBeVisible();
   await page.screenshot({ path: 'test-results/w4-counter-1366x768-empty.png' });
   await addByName(page, med.name);
   await expect(page.getByTestId('pb-total')).toBeVisible();
+  // Rate is the price of ONE unit without GST (a 100 rupee strip at 5 percent: 95.24)
+  await expect(page.getByTestId('pb-line').filter({ hasText: med.name })).toContainText('95.24');
+  // the totals, the payment and the button are seen at once, without scrolling
+  await expect(page.getByTestId('pb-make-bill')).toBeInViewport({ ratio: 1 });
   await page.getByTestId('pb-pay-CASH').fill('0');
   await page
     .getByTestId('pb-pay-CASH')

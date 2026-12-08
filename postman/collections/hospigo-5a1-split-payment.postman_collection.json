@@ -31,7 +31,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -80,7 +80,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -126,7 +126,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southReceptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -951,15 +951,15 @@
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "nurseEmail",
-      "value": "nurse1@demo-north.example.test"
+      "value": "lakshmi.menon@lakeshore.example.org"
     },
     {
       "key": "southReceptionEmail",
-      "value": "receptionist1@demo-south.example.test"
+      "value": "farah.khan@greenfield.example.org"
     }
   ]
 }

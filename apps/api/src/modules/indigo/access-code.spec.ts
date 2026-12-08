@@ -22,6 +22,6 @@ describe('isValidAccessCode (Phase 2.4 item 6)', () => {
 
   it('keeps existing lower-case dash codes valid', () => {
     expect(isValidAccessCode('nandavana-hubballi')).toBe(true);
-    expect(isValidAccessCode('demo-north-main')).toBe(true);
+    expect(isValidAccessCode('lakeshore-main')).toBe(true);
   });
 });

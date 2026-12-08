@@ -67,3 +67,15 @@ The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside t
 - The sale's `created_at` is the database time, not the injected clock; reports use the hospital zone. Fine in production, noted for tests.
 - `pharmacy.reports.read` exists for the reports; `sales.read` was added for bill lists. A role with only one of them sees only that part.
 - IPD customers: add an admission link (nullable column) when the IPD module exists.
+
+## Names of the test fixtures and browser-test data (9 Dec, Rakshith)
+
+The standing rule "no Demo, Mock, Test, Seed, Sample, North, South or random codes in anything a person sees" now also holds for `hospigo_test` and for what the browser tests create (it was "a separate job" in `decisions-dev-seed-cleanup.md`).
+
+- **Fixture hospitals**: Lakeshore Hospital (code `LAKESHORE`, access codes `lakeshore-main`, `lakeshore-east`, emails `@lakeshore.example.org`) and Greenfield Hospital (`GREENFIELD`, `greenfield-main`, `greenfield-west`, `@greenfield.example.org`). They replace `DEMO_NORTH` and `DEMO_SOUTH`.
+- **People** are real Indian names with `firstname.lastname@<hospital>.example.org` emails (`apps/api/prisma/seeds/fixture-catalog.ts`): for example Priya Sharma (Pharmacy Admin), Arjun Reddy (Pharmacist), Sunita Deshpande (doctor). The OPD price list holds 80 real investigation names and the medicine master 300 real medicines with a maker in brackets. The UHID prefix is `LKSH`.
+- **Browser tests** take their names from `e2e/realistic.ts` (Indian names, real drug names, supplier names, lot numbers), never "E2E ...".
+- **Scan test**: `apps/api/src/database/fixture-names.spec.ts` fails if a banned word is in any fixture display name, email or in the browser-test name pools.
+- Postman collections keep their own descriptive request names; only the logins and the hospital and doctor names inside them were renamed. Older decisions files and the changelog still use the old names (they describe what was true then).
+- Found on the way: a click on a Pharmacy home tile only changed `?tab=` and did not switch the tab; fixed in `pharmacy-home.tsx`.
+- The sidebar shows "IPD wards" to a Pharmacy Admin because the IPD module entry has no permission prefix yet (like Lab and Billing, it shows whenever the module is on for the branch); Lakeshore has IPD on.

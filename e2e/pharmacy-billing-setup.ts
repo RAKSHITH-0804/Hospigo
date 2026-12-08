@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { makerFor, runTail, supplierNameFor } from './realistic';
 
 /**
  * Setup of the Pharmacy billing browser tests: a business profile, a supplier, medicines with stock. Done with direct
@@ -7,7 +8,7 @@ import { expect, type Page } from '@playwright/test';
  */
 export type SetupMedicine = { id: string; code: string; name: string };
 
-const suffix = Date.now().toString(36).toUpperCase();
+const suffix = runTail();
 
 async function post<T>(
   page: Page,
@@ -62,7 +63,10 @@ export type StockedMedicine = SetupMedicine & { mrpPerPackPaise: number };
 export async function stockMedicines(
   admin: Page,
   wanted: Array<{
+    /** the key in the answer, and the readable name before the maker */
     label: string;
+    /** three letters of the code and of the batch number, like PCM */
+    abbr: string;
     schedule?: 'NONE' | 'H' | 'H1' | 'NARCOTIC';
     gstRateBp?: number | null;
     packs?: number;
@@ -70,14 +74,14 @@ export async function stockMedicines(
   }>,
 ): Promise<Record<string, StockedMedicine>> {
   const supplier = await post<{ id: string }>(admin, '/api/staff/pharmacy/suppliers', {
-    code: `BS${suffix}`,
-    name: `Bill Supplier ${suffix}`,
+    code: `SUP${suffix}`,
+    name: supplierNameFor(suffix),
   });
   const out: Record<string, StockedMedicine> = {};
   const lines: unknown[] = [];
-  for (const [i, w] of wanted.entries()) {
-    const code = `BM${suffix}${i}`;
-    const name = `${w.label} ${suffix}`;
+  for (const w of wanted) {
+    const code = `${w.abbr}${suffix}`;
+    const name = `${w.label}, ${makerFor(code)}`;
     const mrp = w.mrpPerPackPaise ?? 10_000;
     const med = await post<{ id: string }>(admin, '/api/staff/pharmacy/medicines', {
       code,
@@ -96,7 +100,7 @@ export async function stockMedicines(
     if ((w.packs ?? 20) > 0) {
       lines.push({
         medicineId: med.id,
-        batchNumber: `LOT${suffix}${i}`,
+        batchNumber: `${w.abbr}${suffix.slice(0, 4)}A`,
         expiry: '12/2031',
         enteredUnit: 'PACK',
         enteredQuantity: w.packs ?? 20,
@@ -109,7 +113,7 @@ export async function stockMedicines(
   const today = new Date().toISOString().slice(0, 10);
   await post(admin, '/api/staff/pharmacy/stock/receipts', {
     supplierId: supplier.id,
-    supplierInvoiceNo: `BINV-${suffix}`,
+    supplierInvoiceNo: `INV/${suffix}`,
     receivedDate: today,
     idempotencyKey: `e2e-billing-${suffix}`,
     lines,

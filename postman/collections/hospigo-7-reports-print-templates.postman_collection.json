@@ -31,7 +31,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -78,7 +78,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -124,7 +124,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -287,7 +287,7 @@
           ]
         },
         {
-          "name": "7 Pick Doctor North 2",
+          "name": "7 Pick Sunita Deshpande",
           "request": {
             "method": "GET",
             "header": [
@@ -314,8 +314,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "const d = pm.response.json().items.find(x => x.name === 'Doctor North 2');",
-                  "pm.test('Doctor North 2 is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
+                  "const d = pm.response.json().items.find(x => x.name === 'Sunita Deshpande');",
+                  "pm.test('Sunita Deshpande is available', () => { pm.expect(d).to.exist; pm.expect(d.available).to.eql(true); });",
                   "pm.collectionVariables.set('rDoc', d.id);"
                 ]
               }
@@ -1111,15 +1111,15 @@
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "superEmail",
-      "value": "superadmin@demo-north.example.test"
+      "value": "anil.kulkarni@lakeshore.example.org"
     },
     {
       "key": "southSuperEmail",
-      "value": "superadmin@demo-south.example.test"
+      "value": "vikram.singh@greenfield.example.org"
     }
   ]
 }

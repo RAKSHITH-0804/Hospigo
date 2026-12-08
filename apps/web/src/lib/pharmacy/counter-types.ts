@@ -42,6 +42,8 @@ export type QuoteLine = {
   offerId: string | null;
   gstRateBp: number | null;
   ratePaise: number;
+  /** the price of ONE entered unit without GST (what the bill prints as Rate) */
+  unitRatePaise: number;
   gstPaise: number;
   lineTotalPaise: number;
   needsRegister: boolean;

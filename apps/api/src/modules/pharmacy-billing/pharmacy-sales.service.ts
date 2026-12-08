@@ -24,6 +24,7 @@ import { isSellableBatch, minSellableExpiry } from './pharmacy-expiry-window';
 import { PharmacyNumbering } from './pharmacy-numbering';
 import { shiftForMoney } from './pharmacy-shift-scope';
 import {
+  divRound,
   listAmount,
   listUnitPrice,
   roundBill,
@@ -352,6 +353,8 @@ export class PharmacySalesService {
         offerId: a.offerId,
         gstRateBp: a.medicine.gstRateBp,
         ratePaise: a.taxablePaise,
+        /** the price of ONE entered unit without GST: what the bill prints as Rate */
+        unitRatePaise: divRound(a.taxablePaise, a.quantityEntered),
         gstPaise: a.gstPaise,
         lineTotalPaise: a.lineTotalPaise,
         needsRegister: a.medicine.schedule === 'H1' || a.medicine.schedule === 'NARCOTIC',
@@ -983,6 +986,7 @@ export class PharmacySalesService {
         offerId: l.offerId,
         gstRateBp: l.gstRateBp,
         ratePaise: l.taxablePaise,
+        unitRatePaise: divRound(l.taxablePaise, l.quantityEntered),
         gstPaise: l.gstPaise,
         lineTotalPaise: l.lineTotalPaise,
       })),

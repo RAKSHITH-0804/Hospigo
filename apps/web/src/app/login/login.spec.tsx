@@ -56,13 +56,13 @@ describe('login form', () => {
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Access code'), {
-      target: { value: 'demo-north-main' },
+      target: { value: 'lakeshore-main' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(String(fetchMock.mock.calls[1]![0])).toBe('/api/auth/hospital-login');
     expect(JSON.parse(String((fetchMock.mock.calls[1]![1] as RequestInit).body))).toEqual({
-      accessCode: 'demo-north-main',
+      accessCode: 'lakeshore-main',
       email: 'owner@indigo.example.test',
       password: 'secret-value',
     });
@@ -77,10 +77,10 @@ describe('login form', () => {
 
     render(<LoginPage />);
     fireEvent.change(screen.getByLabelText('Access code'), {
-      target: { value: 'demo-north-main' },
+      target: { value: 'lakeshore-main' },
     });
     fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'staff@demo-north.example.test' },
+      target: { value: 'suresh.patil@lakeshore.example.org' },
     });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret-value' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));

@@ -70,7 +70,7 @@ jest.mock('@/components/opd/visit-receipt', () => ({
 const copy = staffCopy.opd.tests.reception;
 const propsOf = (testId: string) =>
   JSON.parse(screen.getByTestId(testId).getAttribute('data-props') ?? '{}');
-const session = (permissions: string[], hospitalName = 'Demo North') => ({
+const session = (permissions: string[], hospitalName = 'Lakeshore Hospital') => ({
   kind: 'HOSPITAL',
   permissions,
   hospitalName,
@@ -162,7 +162,7 @@ describe('tests receipt page', () => {
   });
 
   it('prints the INVESTIGATION bill of the visit (not the consultation bill) and no token', async () => {
-    sessionMock.mockResolvedValue(session(RECEPTION, 'Demo North'));
+    sessionMock.mockResolvedValue(session(RECEPTION, 'Lakeshore Hospital'));
     fetchMock.mockImplementation(async (path: string) =>
       path === '/opd/visits/v1'
         ? ok(visit)
@@ -177,7 +177,7 @@ describe('tests receipt page', () => {
       '/settings/branding',
     ]);
     const props = propsOf('receipt');
-    expect(props.hospitalName).toBe('Demo North');
+    expect(props.hospitalName).toBe('Lakeshore Hospital');
     expect(props.visit.bill).toEqual(testsBill);
     expect(props.visit.token).toBeNull();
     expect(props.visit.patient.name).toBe('Asha Rao');

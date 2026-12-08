@@ -26,7 +26,7 @@ test.describe('HQ sign in (one form, a blank access code)', () => {
     // the list of real hospitals, not a sample
     await page.waitForURL(/\/admin/);
     await expect(page.getByRole('heading', { name: 'HQ home' })).toBeVisible();
-    await expect(page.getByText('Demo North Clinic', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lakeshore Hospital', { exact: true })).toBeVisible();
     // HQ never enters a hospital: no Enter button, and the hospital area refuses an HQ session
     await expect(page.getByRole('button', { name: /enter hospital/i })).toHaveCount(0);
     await page.goto('/app');

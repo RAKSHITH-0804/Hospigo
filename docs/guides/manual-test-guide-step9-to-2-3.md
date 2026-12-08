@@ -168,7 +168,7 @@ After `npm run dev:reset`. Emails from `demo-script.md` + `showcase.ts` (`name@$
 
 **One-branch Admin:** not a separate seed login. As Super Admin: Administration -> Staff -> tick **only one** branch. That Admin then has no switcher and no All my branches.
 
-**Note:** Checklist A-E still lists `demo-north-*` emails. Those are for `hospigo_test` / old seed. After `dev:reset` on `hospigo`, use this table.
+**Note:** Checklist A-E still lists `lakeshore-*` emails. Those are for `hospigo_test` / old seed. After `dev:reset` on `hospigo`, use this table.
 
 **What to do if this fails:** check `.env` seed vars -> `npm run dev:reset` -> blank access code only for HQ.
 
@@ -590,7 +590,7 @@ Record results in `docs/guides/phase-2-2-testing.md` (Results log still empty un
 | Demo DB commands                  | 2.1f hospigo_demo                             | Removed; only `dev:reset`                                                            | `dev:reset` only                             |
 | Reports All my branches           | Plan wanted toggle; decisions: no toggle link | Toggle on `/app`, `/app/opd`, `/app/opd/refunds`; reports use branch select with ALL | Toggle on three pages; select on reports     |
 | Admin after seed                  | -                                             | Both branches for Shobha                                                             | Two-branch = Shobha; one-branch = edit ticks |
-| Checklist A-E DEMO_NORTH          | Still listed                                  | hospigo after reset = Nandavana emails                                               | Use Part B                                   |
+| Checklist A-E LAKESHORE           | Still listed                                  | hospigo after reset = Nandavana emails                                               | Use Part B                                   |
 | Billed by / mid payment           | Re-choose or dev:reset                        | Sample designs updated 2.3                                                           | Re-choose before PRT-05                      |
 | Doctor addenda                    | Checklist C3                                  | 2.1b amend versions                                                                  | Change this completed note                   |
 | print.templates.manage Owner-only | Old comment                                   | HQ sets designs; hospital chooses                                                    | HQ sets; hospital chooses                    |

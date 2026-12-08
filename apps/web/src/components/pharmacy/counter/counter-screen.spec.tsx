@@ -42,7 +42,7 @@ const med = (over: Partial<CounterMedicine> = {}): CounterMedicine => ({
   canSell: true,
   ...over,
 });
-const quoteOf = (needsRegister = false, total = 3000): Quote => ({
+const quoteOf = (needsRegister = false, total = 10000): Quote => ({
   today: '2026-12-08',
   roundingMode: 'NONE',
   lines: [
@@ -61,15 +61,16 @@ const quoteOf = (needsRegister = false, total = 3000): Quote => ({
       batchNumber: 'LOT1',
       expiryDate: '2027-06-30',
       nearExpiry: false,
-      listUnitPricePaise: 3000,
+      listUnitPricePaise: 10000,
       priceChanged: false,
       enteredUnitPricePaise: null,
-      amountPaise: 3000,
+      amountPaise: 10000,
       discountPaise: 0,
       offerId: null,
       gstRateBp: 500,
-      ratePaise: 2857,
-      gstPaise: 143,
+      ratePaise: 9524,
+      unitRatePaise: 9524,
+      gstPaise: 476,
       lineTotalPaise: total,
       needsRegister,
     },
@@ -77,8 +78,8 @@ const quoteOf = (needsRegister = false, total = 3000): Quote => ({
   totals: {
     mrpTotalPaise: total,
     discountPaise: 0,
-    taxablePaise: 2857,
-    gstPaise: 143,
+    taxablePaise: 9524,
+    gstPaise: 476,
     roundOffPaise: 0,
     totalPaise: total,
   },
@@ -129,12 +130,21 @@ describe('the counter', () => {
   it('searches, adds a strip and shows the quote total', async () => {
     setup();
     await addMedicine();
-    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
     const quoteCall = sendMock.mock.calls.find((c) => c[1] === 'sales/quote');
     expect(quoteCall?.[2]).toEqual({
       kind: 'SALE',
       lines: [{ medicineId: 'm1', unit: 'STRIP', quantity: 1 }],
     });
+  });
+
+  it('shows the Rate of ONE unit without GST (a 100 rupee strip at 5 percent is 95.24), not the price with GST', async () => {
+    setup();
+    await addMedicine();
+    const line = await screen.findByTestId('pb-line');
+    await waitFor(() => expect(line.textContent).toContain('95.24'));
+    expect(within(line).getByTestId('pb-line-total').textContent).toContain('100.00');
+    expect(line.textContent).not.toMatch(/Rate[^]*?₹100\.00[^]*?GST/);
   });
 
   it('does not let a medicine without stock or GST be added', async () => {
@@ -148,7 +158,7 @@ describe('the counter', () => {
   it('makes one bill with one idempotency key even when the button is pressed twice', async () => {
     setup();
     await addMedicine();
-    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
     fireEvent.click(
       screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
     );
@@ -162,7 +172,7 @@ describe('the counter', () => {
     expect(sales).toHaveLength(1);
     expect(sales[0]![2]).toMatchObject({
       idempotencyKey: 'sale-key1',
-      payments: [{ paymentModeId: 'cash', amountPaise: 3000, referenceNo: null }],
+      payments: [{ paymentModeId: 'cash', amountPaise: 10000, referenceNo: null }],
     });
     expect(screen.getByTestId('pb-done-number').textContent).toBe('PB/2026-27/00001');
   });
@@ -170,7 +180,7 @@ describe('the counter', () => {
   it('reuses the key on a retry of the same basket and makes a new one when the basket changed', async () => {
     setup();
     await addMedicine();
-    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
     fireEvent.click(
       screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
     );
@@ -196,7 +206,7 @@ describe('the counter', () => {
   it('asks for the register before a Schedule H1 bill is made', async () => {
     setup(med({ schedule: 'H1' }), quoteOf(true));
     await addMedicine();
-    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
     fireEvent.click(
       screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
     );

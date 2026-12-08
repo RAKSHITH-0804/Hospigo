@@ -5,21 +5,21 @@ import { HospitalLoginDto } from './dto/hospital-login.dto';
 
 /** Every email produced by apps/api/prisma/seeds/dev-tenants.ts (hyphenated domains). */
 const SEEDED_EMAILS = [
-  'superadmin@demo-north.example.test',
-  'branchadmin@demo-north.example.test',
-  'staff@demo-north.example.test',
-  'mustchange@demo-north.example.test',
-  'superadmin@demo-south.example.test',
-  'branchadmin@demo-south.example.test',
-  'staff@demo-south.example.test',
-  'mustchange@demo-south.example.test',
+  'anil.kulkarni@lakeshore.example.org',
+  'meera.iyer@lakeshore.example.org',
+  'suresh.patil@lakeshore.example.org',
+  'divya.nambiar@lakeshore.example.org',
+  'vikram.singh@greenfield.example.org',
+  'pooja.joshi@greenfield.example.org',
+  'ravi.kumar@greenfield.example.org',
+  'anita.desai@greenfield.example.org',
 ] as const;
 
 describe('HospitalLoginDto email validation for seed accounts', () => {
   it('accepts every seeded hospital email (hyphenated domains)', async () => {
     for (const email of SEEDED_EMAILS) {
       const dto = plainToInstance(HospitalLoginDto, {
-        accessCode: 'demo-north-main',
+        accessCode: 'lakeshore-main',
         email,
         password: 'placeholder-not-checked',
       });
@@ -30,7 +30,7 @@ describe('HospitalLoginDto email validation for seed accounts', () => {
 
   it('rejects underscore domain that class-validator IsEmail does not allow', async () => {
     const dto = plainToInstance(HospitalLoginDto, {
-      accessCode: 'demo-north-main',
+      accessCode: 'lakeshore-main',
       email: 'staff@demo_north.example.test',
       password: 'placeholder-not-checked',
     });

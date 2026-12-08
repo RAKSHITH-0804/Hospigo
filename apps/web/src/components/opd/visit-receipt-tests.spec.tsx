@@ -28,7 +28,7 @@ const visit: VisitView = {
     ageYears: 30,
     age: { years: 30, months: 0, days: 5 },
   },
-  doctor: { id: 'd1', code: 'D2', name: 'Doctor North 2' },
+  doctor: { id: 'd1', code: 'D2', name: 'Sunita Deshpande' },
   previousVisitId: null,
   token: null,
   queuedAt: null,
@@ -86,13 +86,13 @@ const visit: VisitView = {
 
 describe('receipt: money returned', () => {
   it('shows a Refunded row only when something was returned', () => {
-    const first = render(<VisitReceipt visit={visit} hospitalName="Demo North" />);
+    const first = render(<VisitReceipt visit={visit} hospitalName="Lakeshore Hospital" />);
     expect(screen.queryByText('Refunded')).toBeNull();
     first.unmount();
     render(
       <VisitReceipt
         visit={{ ...visit, bill: { ...visit.bill!, refundedPaise: 20000 } }}
-        hospitalName="Demo North"
+        hospitalName="Lakeshore Hospital"
       />,
     );
     expect(screen.getByText('Refunded')).toBeTruthy();
@@ -102,7 +102,7 @@ describe('receipt: money returned', () => {
 
 describe('receipt of an investigations bill', () => {
   it('names each test on its line and shows the totals', () => {
-    render(<VisitReceipt visit={visit} hospitalName="Demo North" />);
+    render(<VisitReceipt visit={visit} hospitalName="Lakeshore Hospital" />);
     expect(screen.getByText('Investigation · Blood test')).toBeTruthy();
     expect(screen.getByText('Investigation · Scan')).toBeTruthy();
     expect(screen.getByText('₹250.00')).toBeTruthy();

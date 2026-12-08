@@ -2,8 +2,8 @@
  * npm run prisma:seed-browser-people -w @hospigo/api
  *
  * Creates the two Pharmacy people the BROWSER and POSTMAN tests sign in as (a Pharmacist and a
- * PharmacyAdmin at the first test clinic, which has Pharmacy on). They are test people, not fixtures of the
- * seed: they are made by npm run e2e:fresh as a step of their own, from the same starting sets a SuperAdmin
+ * PharmacyAdmin at the first fixture hospital, which has Pharmacy on). They are made by their own step, not by the
+ * fixture seed: they are made by npm run e2e:fresh as a step of their own, from the same starting sets a SuperAdmin
  * picks in Staff and Roles. Writes to hospigo_test ONLY (the guard refuses any other database before a
  * connection is made). Login: the branch access code of the main branch, the email below, the password
  * SEED_STAFF_PASSWORD.
@@ -15,20 +15,16 @@ import { assertFixtureDatabase } from '../src/config/fixture-seed-guard';
 import { PrismaClient } from '../src/generated/prisma';
 import { PHARMACY_ROLE_TEMPLATES } from '../src/modules/pharmacy-stock/pharmacy-roles';
 import { ensureBranchRole, ensureMembership, upsertUser } from '../prisma/seeds/dev-tenants';
+import { FIXTURE_PHARMACY_PEOPLE, emailOfPerson } from '../prisma/seeds/fixture-catalog';
 
 loadEnv({ path: path.resolve(__dirname, '../../../.env') });
 
-const HOSPITAL_CODE = 'DEMO_NORTH';
-const EMAIL_DOMAIN = 'demo-north.example.test';
+const HOSPITAL_CODE = 'LAKESHORE';
+const EMAIL_SLUG = 'lakeshore';
 
 const BROWSER_PHARMACY_PEOPLE = [
-  { code: 'PH001', emailLocal: 'pharmacist1', name: 'Pharmacist North', roleKey: 'PHARMACIST' },
-  {
-    code: 'PA001',
-    emailLocal: 'pharmacyadmin1',
-    name: 'Pharmacy Admin North',
-    roleKey: 'PHARMACY_ADMIN',
-  },
+  { code: 'PH001', name: FIXTURE_PHARMACY_PEOPLE.pharmacist, roleKey: 'PHARMACIST' },
+  { code: 'PA001', name: FIXTURE_PHARMACY_PEOPLE.pharmacyAdmin, roleKey: 'PHARMACY_ADMIN' },
 ] as const;
 
 async function main(): Promise<void> {
@@ -77,7 +73,7 @@ async function main(): Promise<void> {
       const user = await upsertUser(prisma, {
         tenantId: hospital.id,
         code: person.code,
-        email: `${person.emailLocal}@${EMAIL_DOMAIN}`,
+        email: emailOfPerson(person.name, EMAIL_SLUG),
         displayName: person.name,
         password,
       });

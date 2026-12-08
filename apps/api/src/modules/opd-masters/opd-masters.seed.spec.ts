@@ -11,8 +11,8 @@ import { seedReferenceData } from '../../../prisma/seeds/reference';
 loadEnv({ path: path.resolve(__dirname, '../../../../../.env') });
 
 const EXPECTED = {
-  DEMO_NORTH: { doctors: 5, receptionists: 2, nurses: 2 },
-  DEMO_SOUTH: { doctors: 3, receptionists: 2, nurses: 2 },
+  LAKESHORE: { doctors: 5, receptionists: 2, nurses: 2 },
+  GREENFIELD: { doctors: 3, receptionists: 2, nurses: 2 },
   investigations: 80,
   medicines: 300,
   vitals: 7,
@@ -47,7 +47,7 @@ describe('OPD masters mock seed (idempotent)', () => {
     }
   }, 120_000);
 
-  async function countsFor(code: 'DEMO_NORTH' | 'DEMO_SOUTH') {
+  async function countsFor(code: 'LAKESHORE' | 'GREENFIELD') {
     const hospital = await owner.hospital.findUniqueOrThrow({ where: { code } });
     const tenantId = hospital.id;
     const doctors = await owner.doctorProfile.count({ where: { tenantId, active: true } });
@@ -87,7 +87,7 @@ describe('OPD masters mock seed (idempotent)', () => {
   }
 
   it('keeps stable counts after seeding twice', async () => {
-    for (const code of ['DEMO_NORTH', 'DEMO_SOUTH'] as const) {
+    for (const code of ['LAKESHORE', 'GREENFIELD'] as const) {
       const c = await countsFor(code);
       expect(c.doctors).toBe(EXPECTED[code].doctors);
       expect(c.receptionists).toBe(EXPECTED[code].receptionists);
@@ -103,8 +103,8 @@ describe('OPD masters mock seed (idempotent)', () => {
       expect(c.fees).toBe(EXPECTED[code].doctors * 2);
     }
 
-    const north = await owner.hospital.findUniqueOrThrow({ where: { code: 'DEMO_NORTH' } });
-    const south = await owner.hospital.findUniqueOrThrow({ where: { code: 'DEMO_SOUTH' } });
+    const north = await owner.hospital.findUniqueOrThrow({ where: { code: 'LAKESHORE' } });
+    const south = await owner.hospital.findUniqueOrThrow({ where: { code: 'GREENFIELD' } });
     const northOff = await owner.doctorProfile.count({
       where: { tenantId: north.id, availabilityOn: false },
     });
@@ -112,7 +112,7 @@ describe('OPD masters mock seed (idempotent)', () => {
     const southLeave = await owner.doctorLeave.count({ where: { tenantId: south.id } });
     expect(southLeave).toBeGreaterThanOrEqual(1);
     const northTimings = await owner.doctorTiming.count({ where: { tenantId: north.id } });
-    expect(northTimings).toBe(EXPECTED.DEMO_NORTH.doctors * 5);
+    expect(northTimings).toBe(EXPECTED.LAKESHORE.doctors * 5);
 
     const northCustom = await owner.patientCustomField.count({ where: { tenantId: north.id } });
     const southCustom = await owner.patientCustomField.count({ where: { tenantId: south.id } });
@@ -126,8 +126,8 @@ describe('OPD masters mock seed (idempotent)', () => {
   });
 
   it('seedDevPatients twice adds no patients; phones normalised; UHIDs match hospital format', async () => {
-    const north = await owner.hospital.findUniqueOrThrow({ where: { code: 'DEMO_NORTH' } });
-    const south = await owner.hospital.findUniqueOrThrow({ where: { code: 'DEMO_SOUTH' } });
+    const north = await owner.hospital.findUniqueOrThrow({ where: { code: 'LAKESHORE' } });
+    const south = await owner.hospital.findUniqueOrThrow({ where: { code: 'GREENFIELD' } });
     const beforeNorth = await owner.patient.count({ where: { tenantId: north.id } });
     const beforeSouth = await owner.patient.count({ where: { tenantId: south.id } });
 
@@ -149,8 +149,8 @@ describe('OPD masters mock seed (idempotent)', () => {
     });
     expect(northRows.every((p) => p.phone?.startsWith('+91') && p.phone.length === 13)).toBe(true);
     expect(southRows.every((p) => p.phone?.startsWith('+91') && p.phone.length === 13)).toBe(true);
-    // DEMO_NORTH: FIXED_TEXT "TESTA" + running number; DEMO_SOUTH: FY SHORT + "/" + running.
-    expect(northRows.every((p) => /^TESTA\d{4,}$/.test(p.uhid))).toBe(true);
+    // LAKESHORE: FIXED_TEXT "LKSH" + running number; GREENFIELD: FY SHORT + "/" + running.
+    expect(northRows.every((p) => /^LKSH\d{4,}$/.test(p.uhid))).toBe(true);
     expect(southRows.every((p) => /^\d{4}\/\d{5,}$/.test(p.uhid))).toBe(true);
   });
 });

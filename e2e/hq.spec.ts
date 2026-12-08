@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { copy } from './helpers';
 import { markE2eHospitalsAsTest } from './test-db';
 import { closeHqSessions, hqSession, makeRealPng, readTempPassword, uniq } from './hq-helpers';
+import { emailFor, hospitalNameFor, personNameFor } from './realistic';
 
 /**
  * Phase 2.4: every HQ page and button, as HQ Admin and HQ Staff, on the isolated stack.
@@ -13,13 +14,13 @@ const con = copy.admin.console;
 
 const suffix = uniq();
 const hospital = {
-  code: `E2E_${suffix}`,
-  name: `E2E Hospital ${suffix}`,
+  code: `HOSP_${suffix}`,
+  name: hospitalNameFor(suffix),
   branchCode: 'MAIN',
   branchName: 'Main Branch',
   access: `e2e-${suffix.toLowerCase()}-main`,
-  adminName: 'E2E Super Admin',
-  adminEmail: `e2e.${suffix.toLowerCase()}@e2e.example.test`,
+  adminName: personNameFor(`admin${suffix}`),
+  adminEmail: emailFor(personNameFor(`admin${suffix}`), suffix),
 };
 let hospitalId = '';
 let tempPassword = '';
@@ -31,7 +32,7 @@ test.afterAll(async () => {
   await hospitalContext?.close();
   await closeHqSessions();
   // keep the test database rebuildable: the hospitals made here are test hospitals
-  await markE2eHospitalsAsTest('E2E_');
+  await markE2eHospitalsAsTest('HOSP_');
 });
 
 async function goHospital(page: Page, tab?: string): Promise<void> {
@@ -45,7 +46,7 @@ test('HQ Admin: home lists the hospitals, health and the Onboard button', async 
   const page = await hqSession(browser, 'admin');
   await page.goto('/admin', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: hq.homeTitle })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Demo North Clinic/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Lakeshore Hospital/ })).toBeVisible();
   await expect(
     page.getByRole('link', { name: copy.admin.console.navOnboard }).first(),
   ).toBeVisible();
@@ -198,7 +199,7 @@ test("Access code: an edit cannot take another hospital's code, whatever the let
   const dialog = page.getByRole('dialog', { name: bc.newCodeTitle });
   // the code of a branch of the demo hospital, typed in capitals (the access code field has the focus)
   await expect(dialog.getByLabel(/^Access code/)).toBeFocused();
-  await dialog.getByLabel(/^Access code/).fill('DEMO-NORTH-MAIN');
+  await dialog.getByLabel(/^Access code/).fill('LAKESHORE-MAIN');
   await dialog.getByRole('button', { name: con.branchSave }).click();
   await expect(dangerAlert(dialog)).toContainText(/already used/i, { timeout: 20_000 });
   await dialog.getByRole('button', { name: con.branchCancel }).click();
@@ -384,7 +385,7 @@ test('Template library: samples (twice), a logo, and assigning designs and the l
   // the Tests receipt designs are in the library (item 5)
   await expect(page.getByText(/Tests receipt/).first()).toBeVisible();
   // add a logo
-  await page.getByLabel(/^Logo name/).fill(`E2E logo ${suffix}`);
+  await page.getByLabel(/^Logo name/).fill(`${hospitalNameFor(suffix).split(' ')[0]} logo`);
   await page
     .getByLabel(lib.uploadLogo)
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: LOGO_PNG });
@@ -452,8 +453,8 @@ test('Terminology: HQ saves the words of the new hospital; markup is refused', a
   await expect(page.getByText(copy.terms.saved)).toBeVisible({ timeout: 20_000 });
 });
 
-const staffName = `E2E Staff ${suffix}`;
-const staffEmail = `staff.${suffix.toLowerCase()}@e2e.example.test`;
+const staffName = personNameFor(`staff${suffix}`);
+const staffEmail = emailFor(staffName, suffix);
 
 test('HQ Staff page: add, tick permissions, assign hospitals, switch off', async ({ browser }) => {
   const page = await hqSession(browser, 'admin');

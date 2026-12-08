@@ -26,7 +26,7 @@ test('prepare: a paid visit that the doctor has started', async ({ browser }) =>
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
   patientUrl = page.url().replace(/^https?:\/\/[^/]+/, '');
   await page.getByRole('link', { name: 'New visit' }).click();
-  await page.getByRole('radio', { name: /Doctor North 2/ }).check();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
   await page
     .getByRole('button', { name: /Take cash/ })
     .first()
@@ -135,7 +135,7 @@ test('the doctor sees only their own queue and opens a patient read-only (no edi
   const doctorCells = page.getByRole('cell', { name: /Doctor North/ });
   const total = await doctorCells.count();
   for (let i = 0; i < total; i += 1) {
-    await expect(doctorCells.nth(i)).toHaveText(/Doctor North 2/);
+    await expect(doctorCells.nth(i)).toHaveText(/Sunita Deshpande/);
   }
   await page.goto(patientUrl, { waitUntil: 'networkidle' });
   await expect(page.getByText(`Doctor Probe ${stamp}`).first()).toBeVisible();
