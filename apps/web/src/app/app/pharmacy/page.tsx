@@ -9,6 +9,7 @@ import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-sc
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
+import { OffersScreen } from '@/components/pharmacy/offers-screen';
 import { CustomersScreen } from '@/components/pharmacy/customers-screen';
 import { DuesScreen } from '@/components/pharmacy/dues-screen';
 import { BillsScreen } from '@/components/pharmacy/bills-screen';
@@ -25,6 +26,7 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
+import type { OfferRow } from '@/lib/pharmacy/offers-types';
 import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
 import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import type {
@@ -177,6 +179,14 @@ export default async function PharmacyPage({
           canReturn={may(PHARMACY_PERMISSION.returnsCreate)}
         />
       ),
+    });
+  }
+
+  if (may(PHARMACY_PERMISSION.offersManage)) {
+    const offers = await fetchStaffOnServer<Paged<OfferRow>>(apiPath('offers'));
+    tabs.push({
+      value: 'offers',
+      content: <OffersScreen initial={offers.status === 'ok' ? offers.data : null} />,
     });
   }
 

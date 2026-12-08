@@ -586,3 +586,19 @@ a.pb-tile:hover {
     padding: 0;
   }
 }
+
+.pb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pb-chips .pb-chip button {
+  margin-left: var(--sp-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
