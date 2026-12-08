@@ -5,7 +5,7 @@
 
 export const coreCopy = {
   brand: 'Hospigo',
-  brandMark: 'H',
+  brandMark: '✚',
   hqTitle: 'HQ',
   sampleData: 'Sample data',
   comingLater: 'Coming later.',
@@ -83,6 +83,20 @@ export const coreCopy = {
     branchCaption: 'Branch',
     roleCaption: 'Role',
   },
+  /** Small workspace label above a page title (first matching route prefix wins). */
+  workspaceLabels: [
+    { prefix: '/app/pharmacy', label: 'Pharmacy' },
+    { prefix: '/app/patients', label: 'Patients' },
+    { prefix: '/app/opd', label: 'OPD' },
+    { prefix: '/app/ipd', label: 'IPD' },
+    { prefix: '/app/lab', label: 'Lab and radiology' },
+    { prefix: '/app/billing', label: 'Billing' },
+    { prefix: '/app/settings', label: 'Settings' },
+    { prefix: '/app/administration', label: 'Administration' },
+    { prefix: '/app/profile', label: 'My account' },
+    { prefix: '/app', label: 'Hospital' },
+    { prefix: '/admin', label: 'Head office' },
+  ],
   back: 'Back',
   modal: {
     close: 'Close',

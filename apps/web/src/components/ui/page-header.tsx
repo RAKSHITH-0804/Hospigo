@@ -5,6 +5,7 @@ import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { HistoryBackButton } from '@/components/ui/history-back-button';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
+import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 
 export function PageHeader({
   title,
@@ -31,6 +32,7 @@ export function PageHeader({
       className={cn('flex flex-wrap items-start justify-between gap-[var(--space-3)]', className)}
     >
       <div className="min-w-0 flex-1 basis-48">
+        <WorkspaceEyebrow />
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <div className="mb-[var(--sp-1)]">
             <Breadcrumb items={breadcrumbs} />

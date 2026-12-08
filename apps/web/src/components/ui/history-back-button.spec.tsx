@@ -7,6 +7,7 @@ const back = jest.fn();
 const push = jest.fn();
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ back, push }),
+  usePathname: () => '/app',
 }));
 jest.mock('next/link', () => ({
   __esModule: true,
