@@ -3,6 +3,7 @@ import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
 import { PendingLeaveProvider } from '@/components/opd/pending-leave';
 import { AppShell } from '@/components/shell/app-shell';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
+import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { hospitalTerms, termOr } from '@/lib/terminology/server';
@@ -34,7 +35,26 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  navItems.push(...modules);
+  const pharmacyGroups = pharmacyNavFor(session.permissions);
+  navItems.push(
+    ...modules.map((item) =>
+      item.href === '/app/pharmacy' && pharmacyGroups.length > 0
+        ? {
+            ...item,
+            children: pharmacyGroups.map((g) => ({
+              label: g.group === 'main' ? '' : (staffCopy.pharmacy.nav.groups[g.group] ?? ''),
+              items: g.items.map((i) => ({
+                href: i.href,
+                label: staffCopy.pharmacy.nav.items[i.key] ?? i.key,
+                tab: i.tab,
+                alsoPaths: i.alsoPaths,
+                badge: i.badge,
+              })),
+            })),
+          }
+        : item,
+    ),
+  );
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {

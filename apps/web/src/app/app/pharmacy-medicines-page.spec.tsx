@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import PharmacyPage from './pharmacy/page';
 import PharmacyUploadPage from './pharmacy/upload/page';
 import { staffCopy } from '@/config/staff-copy';
@@ -45,6 +45,12 @@ jest.mock('@/lib/imports/client', () => ({
 }));
 
 const copy = staffCopy.pharmacy;
+
+/** The page of one list (the sidebar links to ?tab=); no tab asks for the default, the first list the person may open. */
+const open = (tab?: string) =>
+  PharmacyPage(tab ? { searchParams: Promise.resolve({ tab }) } : undefined);
+/** Each list is a page of its own with its name as the title (there is no tab bar any more). */
+const isOpen = (title: string) => screen.queryByRole('heading', { name: title }) !== null;
 
 const medicines = {
   items: [
@@ -109,8 +115,8 @@ beforeEach(() => {
 describe('Pharmacy page, Medicines tab (P1-1)', () => {
   it('shows the Medicines tab with the first page of the list for a person who may read masters', async () => {
     permissions = ['pharmacy.masters.read'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.medicines })).toBeTruthy();
+    render(await open('medicines'));
+    expect(isOpen(copy.nav.items.medicines!)).toBe(true);
     expect(screen.getByText('Paracetamol 500')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith('/pharmacy/medicines');
     // read only: no Add, no Upload
@@ -120,15 +126,15 @@ describe('Pharmacy page, Medicines tab (P1-1)', () => {
 
   it('a person who may write also gets Add and Upload', async () => {
     permissions = ['pharmacy.masters.read', 'pharmacy.masters.write'];
-    render(await PharmacyPage());
+    render(await open('medicines'));
     expect(screen.getByRole('button', { name: copy.medicines.add })).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.medicines.upload })).toBeTruthy();
   });
 
   it('without masters.read there is no tab, the list is not even asked for, and the empty home stays', async () => {
     permissions = ['pharmacy.register.read'];
-    render(await PharmacyPage());
-    expect(screen.queryByRole('tab')).toBeNull();
+    render(await open('medicines'));
+    expect(isOpen(copy.nav.items.medicines!)).toBe(false);
     expect(screen.getByText(copy.home.emptyTitle)).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -136,22 +142,19 @@ describe('Pharmacy page, Medicines tab (P1-1)', () => {
   it('when the list cannot be loaded the tab says so and offers to try again', async () => {
     permissions = ['pharmacy.masters.read'];
     fetchMock.mockResolvedValue({ status: 'error' });
-    render(await PharmacyPage());
+    render(await open('medicines'));
     expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
     expect(screen.getByRole('button', { name: staffCopy.states.retry })).toBeTruthy();
   });
 });
 
 describe('Pharmacy page, Suppliers tab (P1-2)', () => {
-  it('shows a Suppliers tab next to Medicines, with the first page of the list fetched on the server', async () => {
+  it('shows the Suppliers page, with the first page of the list fetched on the server (and only that list)', async () => {
     permissions = ['pharmacy.masters.read'];
-    render(await PharmacyPage());
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      copy.tabs.medicines,
-      copy.tabs.suppliers,
-    ]);
+    render(await open('suppliers'));
+    expect(isOpen(copy.nav.items.suppliers!)).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith('/pharmacy/suppliers');
-    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    expect(fetchMock).not.toHaveBeenCalledWith('/pharmacy/medicines');
     expect(screen.getByText('Acme Distributors')).toBeTruthy();
     // read only: no Add, no Upload
     expect(screen.queryByRole('button', { name: copy.suppliers.add })).toBeNull();
@@ -160,8 +163,7 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
 
   it('a person who may write also gets Add and Upload on the Suppliers tab', async () => {
     permissions = ['pharmacy.masters.read', 'pharmacy.masters.write'];
-    render(await PharmacyPage());
-    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    render(await open('suppliers'));
     expect(screen.getByRole('button', { name: copy.suppliers.add })).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.suppliers.upload })).toBeTruthy();
   });
@@ -171,34 +173,27 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
     fetchMock.mockImplementation(async (path: string) =>
       path === '/pharmacy/suppliers' ? { status: 'error' } : { status: 'ok', data: medicines },
     );
-    render(await PharmacyPage());
-    fireEvent.click(screen.getByRole('tab', { name: copy.tabs.suppliers! }));
+    render(await open('suppliers'));
     expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
   });
 
   it('opens on the tab named in the address (a Back link returns to where the person came from)', async () => {
     permissions = ['pharmacy.masters.read'];
-    render(await PharmacyPage({ searchParams: Promise.resolve({ tab: 'suppliers' }) }));
-    expect(
-      screen.getByRole('tab', { name: copy.tabs.suppliers! }).getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(
-      screen.getByRole('tab', { name: copy.tabs.medicines! }).getAttribute('aria-selected'),
-    ).toBe('false');
+    render(await open('suppliers'));
+    expect(isOpen(copy.nav.items.suppliers!)).toBe(true);
+    expect(isOpen(copy.nav.items.medicines!)).toBe(false);
   });
 
   it('a tab that does not exist or is not allowed in the address is ignored: the first tab opens', async () => {
     permissions = ['pharmacy.masters.read'];
-    render(await PharmacyPage({ searchParams: Promise.resolve({ tab: 'transfers' }) }));
-    expect(
-      screen.getByRole('tab', { name: copy.tabs.medicines! }).getAttribute('aria-selected'),
-    ).toBe('true');
+    render(await open('transfers'));
+    expect(isOpen(copy.nav.items.medicines!)).toBe(true);
   });
 
   it('without masters.read there is no tab at all and neither list is asked for', async () => {
     permissions = ['pharmacy.register.read'];
-    render(await PharmacyPage());
-    expect(screen.queryByRole('tab')).toBeNull();
+    render(await open('suppliers'));
+    expect(isOpen(copy.nav.items.suppliers!)).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

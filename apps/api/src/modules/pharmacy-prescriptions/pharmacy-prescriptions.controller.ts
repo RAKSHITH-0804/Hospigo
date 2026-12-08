@@ -87,6 +87,13 @@ export class PharmacyPrescriptionsController {
     });
   }
 
+  @Get('open-count')
+  @RequireAnyPermission(FIND)
+  @ApiOperation({ summary: 'How many prescriptions of this branch are open (for the menu badge)' })
+  openCount(@Req() req: HttpReq) {
+    return this.rx.openCount(actorOf(req));
+  }
+
   @Get('view-log')
   @RequirePermission(P.log, MODULE)
   @ApiOperation({ summary: 'Who opened or printed which prescription, and when (this branch)' })

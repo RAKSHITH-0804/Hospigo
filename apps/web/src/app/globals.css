@@ -1395,6 +1395,76 @@
     color: var(--sidebar-accent-foreground);
   }
 
+  /* Sub-menu of an entry (the Pharmacy): a button with a chevron, then indented links under small labels. */
+  .shell-nav-parent {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: start;
+  }
+
+  .shell-nav-parent[data-current='true'] {
+    font-weight: 600;
+  }
+
+  .shell-nav-chevron {
+    margin-inline-start: auto;
+    width: var(--size-icon-menu);
+    height: var(--size-icon-menu);
+    flex-shrink: 0;
+    transition: transform 150ms ease;
+  }
+
+  .shell-nav-chevron.is-open {
+    transform: rotate(180deg);
+  }
+
+  .shell-nav-sub {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-inline-start: var(--space-4);
+    padding-inline-start: var(--space-2);
+    border-inline-start: 1px solid var(--sidebar-border, var(--border));
+  }
+
+  .shell-nav-sub-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .shell-nav-sub-label {
+    padding: var(--space-2) var(--space-3) 0;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sidebar-muted, var(--muted-foreground));
+  }
+
+  .shell-nav-sublink {
+    display: flex;
+    min-height: var(--size-touch);
+    align-items: center;
+    gap: var(--space-2);
+    border-radius: var(--radius-control, var(--radius-md));
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--font-size-label);
+  }
+
+  .shell-nav-sublink:hover {
+    background: var(--sidebar-accent);
+  }
+
+  .shell-nav-sublink[aria-current='page'] {
+    background: var(--sidebar-primary);
+    font-weight: 600;
+    color: var(--sidebar-primary-foreground);
+  }
+
   .shell-sidebar.is-collapsed .shell-nav {
     align-items: center;
   }

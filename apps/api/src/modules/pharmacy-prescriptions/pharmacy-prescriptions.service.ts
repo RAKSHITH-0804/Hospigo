@@ -44,6 +44,20 @@ type DayCtx = { zone: string; today: string; validDays: number; tokenPrefix: str
  * view log. Hospital, branch and user come from the verified token only; everything is limited to the branch.
  * The list shows a masked phone number; opening a prescription is written to the view log (DPDP).
  */
+/**
+ * "Open or partly dispensed": at least one line has no final mark (Given, Not taken, Bought outside). Written as NOT EXISTS
+ * (about three times faster to count). The list and the open count both use it, so the numbers always agree.
+ */
+function openCondition(): Prisma.Sql {
+  return Prisma.sql`AND EXISTS (
+          SELECT 1 FROM prescription_items i
+           WHERE i.tenant_id = c.tenant_id AND i.consultation_id = c.id
+             AND NOT EXISTS (
+               SELECT 1 FROM pharmacy_rx_line_states s
+                WHERE s.tenant_id = i.tenant_id AND s.prescription_item_id = i.id
+                  AND s.state IN (${Prisma.join([...RX_TERMINAL_STATES])})))`;
+}
+
 @Injectable()
 export class PharmacyPrescriptionsService {
   constructor(
@@ -75,6 +89,22 @@ export class PharmacyPrescriptionsService {
   }
 
   // ------------------------------------------------------------------------------------------ list
+
+  /** How many prescriptions of this branch are open (inside the validity days). One indexed count, nothing else. */
+  async openCount(actor: PharmacyActor): Promise<{ count: number }> {
+    return this.tenantDb.withTenant(async (tx) => {
+      const day = await this.dayCtx(tx, actor.tenantId);
+      const from = startOfLocalDay(addDays(day.today, -day.validDays), day.zone);
+      const [row] = await tx.$queryRaw<Array<{ total: number }>>`SELECT count(*)::int AS total
+          FROM consultations c
+         WHERE c.tenant_id = ${actor.tenantId} AND c.branch_id = ${actor.branchId}
+           AND c.status = 'COMPLETED' AND c.completed_at >= ${from}
+           AND EXISTS (SELECT 1 FROM prescription_items pi
+                        WHERE pi.tenant_id = c.tenant_id AND pi.consultation_id = c.id)
+           ${openCondition()}`;
+      return { count: row?.total ?? 0 };
+    });
+  }
 
   async list(
     actor: PharmacyActor,
@@ -112,13 +142,7 @@ export class PharmacyPrescriptionsService {
       if (filter === 'open') {
         // open or partly dispensed: at least one line is not yet Given, Not taken or Bought outside
         // written as NOT EXISTS (a line with no terminal mark): the same answer as before, about three times faster to count
-        conds.push(Prisma.sql`AND EXISTS (
-          SELECT 1 FROM prescription_items i
-           WHERE i.tenant_id = c.tenant_id AND i.consultation_id = c.id
-             AND NOT EXISTS (
-               SELECT 1 FROM pharmacy_rx_line_states s
-                WHERE s.tenant_id = i.tenant_id AND s.prescription_item_id = i.id
-                  AND s.state IN (${Prisma.join([...RX_TERMINAL_STATES])})))`);
+        conds.push(openCondition());
       }
       const where = Prisma.sql`FROM consultations c
           JOIN opd_visits v ON v.tenant_id = c.tenant_id AND v.id = c.visit_id

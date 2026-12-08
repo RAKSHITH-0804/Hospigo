@@ -23,7 +23,26 @@ export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
 
 export type EnabledModuleRef = { code: string; name: string };
 
-export type ShellNavItem = { href: string; label: string; icon?: string };
+/** A group of sub-items of an expandable entry (the Pharmacy sub-menu): a small label and its links. */
+export type ShellSubGroup = { label: string; items: ShellSubItem[] };
+export type ShellSubItem = {
+  href: string;
+  label: string;
+  /** The ?tab= value this item opens, when it is a tab of the same page. */
+  tab?: string;
+  /** Other path prefixes that make this item the current one. */
+  alsoPaths?: readonly string[];
+  /** Shows the number of prescriptions waiting. */
+  badge?: 'rx';
+};
+
+export type ShellNavItem = {
+  href: string;
+  label: string;
+  icon?: string;
+  /** Sub-menu shown under the entry while the person is inside the module. */
+  children?: ShellSubGroup[];
+};
 
 /**
  * Build sidebar items: Dashboard first, then enabled modules present in the mapping.

@@ -6,7 +6,6 @@ import { MissingGstPanel } from '@/components/pharmacy/missing-gst-panel';
 import { StockAlertsPanel } from '@/components/pharmacy/stock-alerts-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-screen';
-import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { ReportsScreen } from '@/components/pharmacy/reports-screen';
@@ -38,10 +37,10 @@ import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import type {
   BillingSettings,
   CounterRow,
-  HomeSummary,
   Paged,
   ProfileAnswer,
 } from '@/lib/pharmacy/billing-types';
+import { allowedPharmacyTabs } from '@/config/pharmacy-nav';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
@@ -57,6 +56,12 @@ export default async function PharmacyPage({
   const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
+  // Only the list that is open is built and fetched (the sidebar links to ?tab=). No tab: the first list the person may
+  // open (the dashboard replaces this default in a later step).
+  const allowedTabs = allowedPharmacyTabs(session.permissions);
+  const target =
+    typeof wanted === 'string' && allowedTabs.includes(wanted) ? wanted : (allowedTabs[0] ?? '');
+  const is = (tab: string) => target === tab;
   // Every permitted first page is asked for at once (the awaits below find the answer already on its way).
   const asked = new Map<string, Promise<unknown>>();
   const get = <T,>(path: string): Promise<ServerFetch<T>> => {
@@ -65,78 +70,73 @@ export default async function PharmacyPage({
   };
   const mayReadSalesNow = may(PHARMACY_PERMISSION.salesRead);
   const prefetch: Array<[boolean, string]> = [
-    [may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_MEDICINES],
-    [may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_SUPPLIERS],
-    [may(PHARMACY_PERMISSION.stockRead), API_PHARMACY_STOCK_OVERVIEW],
+    [is('medicines') && may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_MEDICINES],
+    [is('suppliers') && may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_SUPPLIERS],
+    [is('stock') && may(PHARMACY_PERMISSION.stockRead), API_PHARMACY_STOCK_OVERVIEW],
     [
-      mayReadSalesNow ||
-        may(PHARMACY_PERMISSION.salesWrite) ||
-        may(PHARMACY_PERMISSION.dispenseWrite),
+      is('bills') &&
+        (mayReadSalesNow ||
+          may(PHARMACY_PERMISSION.salesWrite) ||
+          may(PHARMACY_PERMISSION.dispenseWrite)),
       apiPath(mayReadSalesNow ? 'sales' : 'sales/mine'),
     ],
-    [may(PHARMACY_PERMISSION.shiftUse), apiPath('shifts/current')],
-    [may(PHARMACY_PERMISSION.shiftUse) || may(PHARMACY_PERMISSION.shiftReview), apiPath('shifts')],
-    [may(PHARMACY_PERMISSION.shiftUse), apiPath('counters')],
-    [mayReadSalesNow, apiPath('sales/department-summary')],
-    [mayReadSalesNow, apiPath('returns')],
-    [may(PHARMACY_PERMISSION.offersManage), apiPath('offers')],
-    [may(PHARMACY_PERMISSION.customersRead), apiPath('customers')],
-    [may(PHARMACY_PERMISSION.creditSettle) || mayReadSalesNow, apiPath('dues')],
-    [may(PHARMACY_PERMISSION.settingsWrite), apiPath('profile')],
-    [may(PHARMACY_PERMISSION.settingsWrite), apiPath('billing-settings')],
+    [is('shifts') && may(PHARMACY_PERMISSION.shiftUse), apiPath('shifts/current')],
     [
-      may(PHARMACY_PERMISSION.settingsWrite) && may(PHARMACY_PERMISSION.shiftReview),
-      apiPath('counters'),
+      is('shifts') && (may(PHARMACY_PERMISSION.shiftUse) || may(PHARMACY_PERMISSION.shiftReview)),
+      apiPath('shifts'),
     ],
+    [is('shifts') && may(PHARMACY_PERMISSION.shiftUse), apiPath('counters')],
+    [is('department') && mayReadSalesNow, apiPath('sales/department-summary')],
+    [is('returns') && mayReadSalesNow, apiPath('returns')],
+    [is('offers') && may(PHARMACY_PERMISSION.offersManage), apiPath('offers')],
+    [is('customers') && may(PHARMACY_PERMISSION.customersRead), apiPath('customers')],
+    [is('dues') && (may(PHARMACY_PERMISSION.creditSettle) || mayReadSalesNow), apiPath('dues')],
+    [is('settings') && may(PHARMACY_PERMISSION.settingsWrite), apiPath('profile')],
+    [is('settings') && may(PHARMACY_PERMISSION.settingsWrite), apiPath('billing-settings')],
     [
-      [
-        PHARMACY_PERMISSION.salesRead,
-        PHARMACY_PERMISSION.stockRead,
-        PHARMACY_PERMISSION.mastersRead,
-        PHARMACY_PERMISSION.creditSettle,
-        PHARMACY_PERMISSION.shiftUse,
-        PHARMACY_PERMISSION.shiftReview,
-      ].some(may),
-      apiPath('home-summary'),
+      is('settings') &&
+        may(PHARMACY_PERMISSION.settingsWrite) &&
+        may(PHARMACY_PERMISSION.shiftReview),
+      apiPath('counters'),
     ],
   ];
   for (const [allowed, path] of prefetch) if (allowed) void get(path);
 
   const tabs: PharmacyTab[] = [];
 
-  if (may(PHARMACY_PERMISSION.mastersRead)) {
-    // Medicines and suppliers are asked for together (one wait, not two).
-    const [medicines, suppliers] = await Promise.all([
-      get<MedicinesResponse>(API_PHARMACY_MEDICINES),
-      get<SuppliersResponse>(API_PHARMACY_SUPPLIERS),
-    ]);
-    tabs.push({
-      value: 'medicines',
-      content: (
-        <div className="section-stack">
-          <MedicinesScreen
-            initial={medicines.status === 'ok' ? medicines.data : null}
-            initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
+  if ((is('medicines') || is('suppliers')) && may(PHARMACY_PERMISSION.mastersRead)) {
+    // Only the list that is open is asked for.
+    const medicines = is('medicines') ? await get<MedicinesResponse>(API_PHARMACY_MEDICINES) : null;
+    const suppliers = is('suppliers') ? await get<SuppliersResponse>(API_PHARMACY_SUPPLIERS) : null;
+    if (medicines)
+      tabs.push({
+        value: 'medicines',
+        content: (
+          <div className="section-stack">
+            <MedicinesScreen
+              initial={medicines.status === 'ok' ? medicines.data : null}
+              initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
+              canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
+              activeBranchId={session.activeBranchId ?? ''}
+            />
+            <MissingGstPanel canWrite={may(PHARMACY_PERMISSION.mastersWrite)} />
+          </div>
+        ),
+      });
+    if (suppliers)
+      tabs.push({
+        value: 'suppliers',
+        content: (
+          <SuppliersScreen
+            initial={suppliers.status === 'ok' ? suppliers.data : null}
+            initialErrorCode={suppliers.status === 'ok' ? null : serverErrorCode(suppliers)}
             canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
-            activeBranchId={session.activeBranchId ?? ''}
           />
-          <MissingGstPanel canWrite={may(PHARMACY_PERMISSION.mastersWrite)} />
-        </div>
-      ),
-    });
-    tabs.push({
-      value: 'suppliers',
-      content: (
-        <SuppliersScreen
-          initial={suppliers.status === 'ok' ? suppliers.data : null}
-          initialErrorCode={suppliers.status === 'ok' ? null : serverErrorCode(suppliers)}
-          canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
-        />
-      ),
-    });
+        ),
+      });
   }
 
-  if (may(PHARMACY_PERMISSION.stockRead)) {
+  if (is('stock') && may(PHARMACY_PERMISSION.stockRead)) {
     const overview = await get<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
     tabs.push({
       value: 'stock',
@@ -155,14 +155,17 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.stockReceive)) {
+  if (is('opening') && may(PHARMACY_PERMISSION.stockReceive)) {
     tabs.push({
       value: 'opening',
       content: <OpeningStockPanel canPost={may(PHARMACY_PERMISSION.stockImport)} />,
     });
   }
 
-  if (may(PHARMACY_PERMISSION.inboxRead) || may(PHARMACY_PERMISSION.prescriptionsPrint)) {
+  if (
+    is('inbox') &&
+    (may(PHARMACY_PERMISSION.inboxRead) || may(PHARMACY_PERMISSION.prescriptionsPrint))
+  ) {
     tabs.unshift({
       value: 'inbox',
       content: (
@@ -179,7 +182,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.stockReceive)) {
+  if (is('orders') && may(PHARMACY_PERMISSION.stockReceive)) {
     tabs.push({
       value: 'orders',
       content: (
@@ -191,14 +194,17 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.stockAdjust)) {
+  if (is('transfers') && may(PHARMACY_PERMISSION.stockAdjust)) {
     tabs.push({
       value: 'transfers',
       content: <TransfersScreen activeBranchId={session.activeBranchId ?? ''} />,
     });
   }
 
-  if (may(PHARMACY_PERMISSION.stockWriteoff) || may(PHARMACY_PERMISSION.stockAdjust)) {
+  if (
+    is('changes') &&
+    (may(PHARMACY_PERMISSION.stockWriteoff) || may(PHARMACY_PERMISSION.stockAdjust))
+  ) {
     tabs.push({
       value: 'changes',
       content: (
@@ -214,9 +220,8 @@ export default async function PharmacyPage({
   // Bills: everyone who may read sales sees all bills of the branch; a seller sees only their own (sales/mine)
   const mayReadSales = may(PHARMACY_PERMISSION.salesRead);
   if (
-    mayReadSales ||
-    may(PHARMACY_PERMISSION.salesWrite) ||
-    may(PHARMACY_PERMISSION.dispenseWrite)
+    is('bills') &&
+    (mayReadSales || may(PHARMACY_PERMISSION.salesWrite) || may(PHARMACY_PERMISSION.dispenseWrite))
   ) {
     const bills = await get<Paged<SaleRow>>(apiPath(mayReadSales ? 'sales' : 'sales/mine'));
     tabs.push({
@@ -231,7 +236,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.reportsRead)) {
+  if (is('reports') && may(PHARMACY_PERMISSION.reportsRead)) {
     tabs.push({
       value: 'reports',
       content: <ReportsScreen canRegister={may(PHARMACY_PERMISSION.registerRead)} />,
@@ -239,7 +244,7 @@ export default async function PharmacyPage({
   }
 
   const mayShiftUse = may(PHARMACY_PERMISSION.shiftUse);
-  if (mayShiftUse || may(PHARMACY_PERMISSION.shiftReview)) {
+  if (is('shifts') && (mayShiftUse || may(PHARMACY_PERMISSION.shiftReview))) {
     const [mine, list, counters] = await Promise.all([
       mayShiftUse ? get<ShiftView>(apiPath('shifts/current')) : Promise.resolve(null),
       get<Paged<ShiftRow>>(apiPath('shifts')),
@@ -259,7 +264,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (mayReadSales) {
+  if (is('department') && mayReadSales) {
     const department = await get<DepartmentSummary>(apiPath('sales/department-summary'));
     tabs.push({
       value: 'department',
@@ -267,7 +272,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (mayReadSales) {
+  if (is('returns') && mayReadSales) {
     const returns = await get<Paged<ReturnRow>>(apiPath('returns'));
     tabs.push({
       value: 'returns',
@@ -275,7 +280,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.offersManage)) {
+  if (is('offers') && may(PHARMACY_PERMISSION.offersManage)) {
     const offers = await get<Paged<OfferRow>>(apiPath('offers'));
     tabs.push({
       value: 'offers',
@@ -283,7 +288,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.customersRead)) {
+  if (is('customers') && may(PHARMACY_PERMISSION.customersRead)) {
     const customers = await get<Paged<CustomerRow>>(apiPath('customers'));
     tabs.push({
       value: 'customers',
@@ -297,7 +302,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.creditSettle) || mayReadSales) {
+  if (is('dues') && (may(PHARMACY_PERMISSION.creditSettle) || mayReadSales)) {
     const dues = await get<Paged<DueRow>>(apiPath('dues'));
     tabs.push({
       value: 'dues',
@@ -311,7 +316,7 @@ export default async function PharmacyPage({
     });
   }
 
-  if (may(PHARMACY_PERMISSION.settingsWrite)) {
+  if (is('settings') && may(PHARMACY_PERMISSION.settingsWrite)) {
     // profile, billing rules and counters are asked together (one wait, not three)
     const [profile, rules, counters] = await Promise.all([
       get<ProfileAnswer>(apiPath('profile')),
@@ -333,21 +338,10 @@ export default async function PharmacyPage({
     });
   }
 
-  // the numbers of today (only for a person who holds a right to some of them; the API answers each block by right)
-  const mayHome = [
-    PHARMACY_PERMISSION.salesRead,
-    PHARMACY_PERMISSION.stockRead,
-    PHARMACY_PERMISSION.mastersRead,
-    PHARMACY_PERMISSION.creditSettle,
-    PHARMACY_PERMISSION.shiftUse,
-    PHARMACY_PERMISSION.shiftReview,
-  ].some(may);
-  const home = mayHome ? await get<HomeSummary>(apiPath('home-summary')) : null;
-
   return (
     <PharmacyHome
       tabs={tabs}
-      initialTab={typeof wanted === 'string' ? wanted : undefined}
+      initialTab={target}
       actions={
         may(PHARMACY_PERMISSION.salesWrite) || may(PHARMACY_PERMISSION.dispenseWrite) ? (
           <Link
@@ -357,11 +351,6 @@ export default async function PharmacyPage({
           >
             {staffCopy.pharmacy.billing.newSale}
           </Link>
-        ) : null
-      }
-      top={
-        home && home.status === 'ok' ? (
-          <PharmacyHomeTiles summary={home.data} tabs={tabs.map((t) => t.value)} />
         ) : null
       }
     />

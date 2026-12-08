@@ -11,6 +11,7 @@ import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { NavIcon } from '@/components/shell/nav-icon';
+import { NavSubMenu } from '@/components/shell/nav-sub-menu';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
@@ -96,6 +97,16 @@ function NavLinks({
               </p>
             ) : null}
             {group.items.map((item) => {
+              // an entry with a sub-menu (the Pharmacy) opens it in the full sidebar; the icon-only sidebar keeps the plain link
+              if (item.children && item.children.length > 0 && !collapsed) {
+                return (
+                  <NavSubMenu
+                    key={`${groupIndex}-${item.href}`}
+                    item={item}
+                    onNavigate={onNavigate}
+                  />
+                );
+              }
               const isCurrent = current?.href === item.href;
               const link = (
                 <Link

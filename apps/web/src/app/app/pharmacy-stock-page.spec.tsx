@@ -90,6 +90,12 @@ jest.mock('@/lib/pharmacy/opening-client', () => ({
 
 const copy = staffCopy.pharmacy;
 
+/** The page of one list (the sidebar links to ?tab=); no tab asks for the default, the first list the person may open. */
+const open = (tab?: string) =>
+  PharmacyPage(tab ? { searchParams: Promise.resolve({ tab }) } : undefined);
+/** Each list is a page of its own with its name as the title (there is no tab bar any more). */
+const isOpen = (title: string) => screen.queryByRole('heading', { name: title }) !== null;
+
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockResolvedValue({
@@ -101,8 +107,8 @@ beforeEach(() => {
 describe('Pharmacy page, Stock tab (P1-4b)', () => {
   it('a person with stock.read gets the Stock tab and the overview is asked for on the server', async () => {
     permissions = ['pharmacy.stock.read'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.stock! })).toBeTruthy();
+    render(await open('stock'));
+    expect(isOpen(copy.nav.items.stock!)).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith('/pharmacy/stock/overview');
     expect(screen.queryByRole('button', { name: copy.stock.receive.button })).toBeNull();
     expect(screen.queryByLabelText(copy.stock.settings.label)).toBeNull();
@@ -110,22 +116,22 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
 
   it('receive and settings permissions show their controls, nothing more', async () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive', 'pharmacy.settings.write'];
-    render(await PharmacyPage());
+    render(await open('stock'));
     expect(screen.getByRole('button', { name: copy.stock.receive.button })).toBeTruthy();
     expect(screen.getByLabelText(copy.stock.settings.label)).toBeTruthy();
   });
 
   it('without stock.read there is no Stock tab and the overview is never asked for', async () => {
     permissions = ['pharmacy.register.read'];
-    render(await PharmacyPage());
-    expect(screen.queryByRole('tab')).toBeNull();
+    render(await open('stock'));
+    expect(isOpen(copy.nav.items.stock!)).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('a failed first load shows the calm error, not a crash', async () => {
     permissions = ['pharmacy.stock.read'];
     fetchMock.mockResolvedValue({ status: 'error' });
-    render(await PharmacyPage());
+    render(await open('stock'));
     expect(screen.getByText(staffCopy.errors.unreachable)).toBeTruthy();
   });
 });
@@ -133,33 +139,33 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
 describe('Pharmacy page, Opening stock tab (P1c)', () => {
   it('only a person who may receive stock gets the Opening stock tab', async () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
-    const first = render(await PharmacyPage());
-    expect(screen.queryByRole('tab', { name: copy.tabs.opening! })).toBeNull();
+    const first = render(await open('opening'));
+    expect(isOpen(copy.nav.items.opening!)).toBe(false);
     first.unmount();
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.opening! })).toBeTruthy();
+    render(await open('opening'));
+    expect(isOpen(copy.nav.items.opening!)).toBe(true);
   });
 });
 
 describe('Pharmacy page, Prescriptions tab (P2a)', () => {
   it('the Prescriptions tab comes first for a person with inbox.read, and not without it', async () => {
     permissions = ['pharmacy.inbox.read', 'pharmacy.stock.read'];
-    const first = render(await PharmacyPage());
-    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs[0]).toBe(copy.tabs.inbox);
+    const first = render(await open());
+    // no tab in the address: the first list of the menu opens, and that is the Prescriptions
+    expect(isOpen(copy.nav.items.inbox!)).toBe(true);
     first.unmount();
     permissions = ['pharmacy.stock.read'];
-    render(await PharmacyPage());
-    expect(screen.queryByRole('tab', { name: copy.tabs.inbox! })).toBeNull();
+    render(await open('inbox'));
+    expect(isOpen(copy.nav.items.inbox!)).toBe(false);
   });
 });
 
 describe('Pharmacy page, print holders (P2a)', () => {
   it('a person with only the print tick gets the Prescriptions tab, without the log or the settings', async () => {
     permissions = ['pharmacy.prescriptions.print'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.inbox! })).toBeTruthy();
+    render(await open('inbox'));
+    expect(isOpen(copy.nav.items.inbox!)).toBe(true);
     expect(screen.queryByRole('button', { name: copy.rx.views.log! })).toBeNull();
   });
 });
@@ -167,23 +173,23 @@ describe('Pharmacy page, print holders (P2a)', () => {
 describe('Pharmacy page, Transfers tab (P1c)', () => {
   it('only a person who may adjust stock gets the Transfers tab, and the stock tab alone does not give it', async () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
-    const first = render(await PharmacyPage());
-    expect(screen.queryByRole('tab', { name: copy.tabs.transfers! })).toBeNull();
+    const first = render(await open('transfers'));
+    expect(isOpen(copy.nav.items.transfers!)).toBe(false);
     first.unmount();
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.transfers! })).toBeTruthy();
+    render(await open('transfers'));
+    expect(isOpen(copy.nav.items.transfers!)).toBe(true);
   });
 });
 
 describe('Pharmacy page, Purchase orders tab (P1b)', () => {
   it('only a person who may receive stock gets the Purchase orders tab', async () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.adjust'];
-    const first = render(await PharmacyPage());
-    expect(screen.queryByRole('tab', { name: copy.tabs.orders! })).toBeNull();
+    const first = render(await open('orders'));
+    expect(isOpen(copy.nav.items.orders!)).toBe(false);
     first.unmount();
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive'];
-    render(await PharmacyPage());
-    expect(screen.getByRole('tab', { name: copy.tabs.orders! })).toBeTruthy();
+    render(await open('orders'));
+    expect(isOpen(copy.nav.items.orders!)).toBe(true);
   });
 });
