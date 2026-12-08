@@ -21,8 +21,8 @@ const PCM = 'Paracetamol 500 mg Tablet';
 const ALP = 'Alprazolam 0.25 mg Tablet';
 const NOGST = 'Vitamin C 500 mg Tablet';
 const EMPTY = 'Cefixime 200 mg Tablet';
-const CTZ = 'Cetirizine 10 mg Tablet';
-const LOT = 'Amoxicillin 500 mg Capsule';
+const CTZ = 'Fexofenadine 120 mg Tablet';
+const LOT = 'Ambroxol 30 mg Tablet';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -35,8 +35,8 @@ test.beforeAll(async ({ browser }) => {
     { label: ALP, abbr: 'ALP', schedule: 'H1' },
     { label: NOGST, abbr: 'VTC', gstRateBp: null },
     { label: EMPTY, abbr: 'CFX', packs: 0 },
-    { label: CTZ, abbr: 'CTZ' },
-    { label: LOT, abbr: 'AMX' },
+    { label: CTZ, abbr: 'FXF' },
+    { label: LOT, abbr: 'AMB' },
   ]);
 });
 test.afterAll(async () => {
@@ -282,7 +282,7 @@ test('Change batch lists the batches with expiry and stock, and the bill is made
   await addByName(page, meds[PCM]!.name);
   const line = page.getByTestId('pb-line').filter({ hasText: meds[PCM]!.name });
   // by default the earliest expiry
-  await expect(line).toContainText('31/12/2031');
+  await expect(line.locator('.pb-line-name')).toContainText('31/12/2031');
   await line.getByTestId('pb-batch-toggle').click();
   const select = line.getByTestId('pb-batch-select');
   await expect(select.locator('option')).toHaveCount(3);
@@ -291,7 +291,9 @@ test('Change batch lists the batches with expiry and stock, and the bill is made
   expect(options[1]).toContain('31/12/2031');
   expect(options[1]).toMatch(/in stock/);
   await select.selectOption({ index: 2 });
-  await expect(line).toContainText('30/06/2033');
+  // the quote is worked out again with that batch (the menu itself also lists the date, so look at the line name)
+  await expect(line.locator('.pb-line-name')).toContainText('30/06/2033');
+  await expect(page.getByTestId('pb-total')).toContainText('100.00');
   await fillMode(page, 'CASH').click();
   await page.getByTestId('pb-make-bill').click();
   await expect(page.getByTestId('pb-done')).toBeVisible();
