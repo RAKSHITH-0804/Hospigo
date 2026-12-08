@@ -11,6 +11,13 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (every doctor sees the Pharmacy stock quantity)
+
+- The ready-made Doctor role template holds `pharmacy.stock.check` (also a floor permission, so a hospital or branch without the Pharmacy can still give the Doctor role). New hospitals and `dev:reset` get it with no extra role.
+- `roles:upgrade` now also adds the Pharmacy codes of the Doctor template to the existing Doctor role (non-system, named Doctor or code DOCTOR, holds `opd.doctors.own`; adding only, never switching a row; audit with codes). Dry run first, then `--apply`. Applied on the dev database for Nandavana (1 code); Sagarika (no Pharmacy) not applied.
+- The stock hint still returns a quantity only. New: when a medicine is not in stock, `sameInStock` lists up to three brand names of active medicines with the same composition and strength that are in stock in this branch (names only); the prescription box shows "Same medicine in stock: ...".
+- Two existing tests were updated for the deliberate change (`pharmacy-roles.spec`, `pharmacy-availability.endpoints.spec`). Manual test file: step 1.3 (custom role) removed, W7.6 to W7.8 and W20.4 rewritten.
+
 ## 9 Dec 2026 (Pharmacy Postman collections run on the dev data)
 
 - The 11 Pharmacy Postman collections no longer hold Lakeshore: `branchCode` and the emails are collection variables with the Nandavana defaults (the OPD method), the passwords come from the environment (Hospigo Local needs only `baseUrl`, `staffPassword`, `superadminPassword`). A ready-made environment `postman/environments/hospigo-isolated.postman_environment.json` (no secrets) overrides them with the Lakeshore values. Only a missing password stops the first request.

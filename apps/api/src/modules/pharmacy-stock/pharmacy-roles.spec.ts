@@ -83,9 +83,11 @@ describe('Pharmacy permission catalog and starting sets', () => {
     }
   });
 
-  it('no other starting role (receptionist, nurse, doctor) holds a Pharmacy code', () => {
+  it('no other starting role holds a Pharmacy code, except the doctor with the quantity hint only', () => {
     for (const t of ROLE_TEMPLATES.filter((x) => !x.key.startsWith('PHARMAC'))) {
-      expect(t.permissions.some((c) => c.startsWith(PHARMACY_PERMISSION_PREFIX))).toBe(false);
+      // only the doctor's quantity hint (pharmacy.stock.check) may sit in a non-Pharmacy starting role
+      const pharmacyCodes = t.permissions.filter((c) => c.startsWith(PHARMACY_PERMISSION_PREFIX));
+      expect(pharmacyCodes).toEqual(t.key === 'DOCTOR' ? ['pharmacy.stock.check'] : []);
     }
   });
 });

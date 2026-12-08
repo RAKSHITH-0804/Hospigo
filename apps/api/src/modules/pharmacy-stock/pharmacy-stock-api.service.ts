@@ -200,7 +200,15 @@ export class PharmacyStockApiService {
       const [medicines, off, batches] = await Promise.all([
         tx.medicine.findMany({
           where: { tenantId: actor.tenantId, id: { in: ids } },
-          select: { id: true, unit: true, packUnit: true, unitsPerPack: true, packsPerBox: true },
+          select: {
+            id: true,
+            unit: true,
+            packUnit: true,
+            unitsPerPack: true,
+            packsPerBox: true,
+            composition: true,
+            strength: true,
+          },
         }),
         tx.pharmacyBranchMedicine.findMany({
           where: {
@@ -226,6 +234,12 @@ export class PharmacyStockApiService {
       const units = new Map<string, number>();
       for (const b of batches)
         units.set(b.medicineId, (units.get(b.medicineId) ?? 0) + b.quantityOnHand);
+      const sameInStock = await this.sameMedicineInStock(
+        tx,
+        actor,
+        ctx.today,
+        medicines.filter((m) => (offSet.has(m.id) ? 0 : (units.get(m.id) ?? 0)) === 0),
+      );
       return {
         today: ctx.today,
         items: medicines.map((m) => {
@@ -236,6 +250,9 @@ export class PharmacyStockApiService {
             available: breakdownUnits(available, m.unitsPerPack, m.packsPerBox),
             inStock: available > 0,
             offForBranch: offSet.has(m.id),
+            // brand names only (never a quantity, price or batch) of medicines with the same composition and
+            // strength that ARE in stock here; empty when this one is in stock or nothing matches
+            sameInStock: sameInStock.get(m.id) ?? [],
             unit: m.unit,
             packUnit: m.packUnit,
             unitsPerPack: m.unitsPerPack,
@@ -244,6 +261,79 @@ export class PharmacyStockApiService {
         }),
       };
     });
+  }
+
+  /**
+   * For medicines that are NOT in stock here: the names of other active medicines with the same composition (the
+   * generic name) and the same strength that can be sold in this branch today. Names only, at most three each.
+   */
+  private async sameMedicineInStock(
+    tx: TenantTx,
+    actor: PharmacyActor,
+    today: string,
+    notInStock: ReadonlyArray<{ id: string; composition: string | null; strength: string | null }>,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const asked = notInStock
+      .map((m) => ({
+        id: m.id,
+        composition: (m.composition ?? '').trim(),
+        strength: (m.strength ?? '').trim(),
+      }))
+      .filter((m) => m.composition !== '');
+    if (asked.length === 0) return result;
+    const key = (composition: string, strength: string) =>
+      `${composition.toLowerCase()}|${strength.toLowerCase()}`;
+    const candidates = await tx.medicine.findMany({
+      where: {
+        tenantId: actor.tenantId,
+        active: true,
+        OR: asked.map((m) => ({
+          composition: { equals: m.composition, mode: 'insensitive' as const },
+          strength: m.strength === '' ? null : { equals: m.strength, mode: 'insensitive' as const },
+        })),
+      },
+      select: { id: true, name: true, composition: true, strength: true },
+      orderBy: { name: 'asc' },
+    });
+    if (candidates.length === 0) return result;
+    const candidateIds = candidates.map((c) => c.id);
+    const [stocked, off] = await Promise.all([
+      tx.pharmacyStockBatch.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId: { in: candidateIds },
+          quantityOnHand: { gt: 0 },
+          expiryDate: { gte: new Date(`${today}T00:00:00.000Z`) },
+        },
+        select: { medicineId: true },
+      }),
+      tx.pharmacyBranchMedicine.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId: { in: candidateIds },
+          enabled: false,
+        },
+        select: { medicineId: true },
+      }),
+    ]);
+    const offIds = new Set(off.map((o) => o.medicineId));
+    const sellable = new Set(stocked.map((b) => b.medicineId).filter((id) => !offIds.has(id)));
+    for (const m of asked) {
+      const names = candidates
+        .filter(
+          (c) =>
+            c.id !== m.id &&
+            sellable.has(c.id) &&
+            key((c.composition ?? '').trim(), (c.strength ?? '').trim()) ===
+              key(m.composition, m.strength),
+        )
+        .map((c) => c.name);
+      if (names.length > 0) result.set(m.id, names.slice(0, 3));
+    }
+    return result;
   }
 
   // ------------------------------------------------------------------------------------------ overview

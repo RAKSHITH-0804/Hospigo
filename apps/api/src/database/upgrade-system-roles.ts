@@ -4,6 +4,7 @@ import {
   SUPER_ADMIN_EXCLUDED_PERMISSION_CODES,
   SYSTEM_ROLE_CODES,
 } from './system-roles';
+import { DOCTOR_PERMISSION_CODE, ROLE_TEMPLATES } from '../modules/staff/staff.config';
 
 /**
  * Gives the SYSTEM roles (Super Admin and Admin) of hospitals that already exist the permission
@@ -15,7 +16,11 @@ import {
  *   that exists, even switched off, counts as "not missing" and is left as it is);
  * - the same exclusion lists as ensureSystemRolesForTenant decide what each role may hold;
  * - a dry run (the default) writes nothing; applying twice adds nothing the second time;
- * - one transaction per hospital, with an audit entry that carries permission codes only.
+ * - one transaction per hospital, with an audit entry that carries permission codes only;
+ * - ONE exception to "a custom role is never touched": the ready-made Doctor role. It is found
+ *   as a non-system, active role that is named Doctor (or has the template code DOCTOR) AND holds
+ *   the doctor's own permission; it only receives the pharmacy.* codes that the Doctor template
+ *   holds (today: pharmacy.stock.check, the quantity hint). Same adding-only rules as above.
  */
 
 export type UpgradeOptions = {
@@ -42,6 +47,11 @@ const ROLES: ReadonlyArray<{ code: string; excluded: ReadonlySet<string> }> = [
   { code: SYSTEM_ROLE_CODES.SUPER_ADMIN, excluded: new Set(SUPER_ADMIN_EXCLUDED_PERMISSION_CODES) },
   { code: SYSTEM_ROLE_CODES.BRANCH_ADMIN, excluded: new Set(ADMIN_EXCLUDED_PERMISSION_CODES) },
 ];
+
+/** The pharmacy.* codes of the ready-made Doctor template: the only codes a Doctor role is given here. */
+const DOCTOR_TEMPLATE_PHARMACY_CODES: readonly string[] = (
+  ROLE_TEMPLATES.find((t) => t.key === 'DOCTOR')?.permissions ?? []
+).filter((code) => code.startsWith('pharmacy.'));
 
 export async function upgradeSystemRoles(
   prisma: PrismaClient,
@@ -90,6 +100,35 @@ export async function upgradeSystemRoles(
       entry.roles.push({ roleCode: def.code, missing: missing.map((p) => p.code).sort() });
       for (const p of missing) {
         toAdd.push({ roleId: role.id, permissionId: p.id });
+      }
+    }
+    // the ready-made Doctor role(s) of this hospital (see the header for the exact rule)
+    if (DOCTOR_TEMPLATE_PHARMACY_CODES.length > 0) {
+      const doctorRoles = await prisma.role.findMany({
+        where: {
+          tenantId: hospital.id,
+          isSystem: false,
+          isActive: true,
+          OR: [{ code: 'DOCTOR' }, { name: { equals: 'Doctor', mode: 'insensitive' } }],
+        },
+        select: { id: true, code: true },
+        orderBy: { code: 'asc' },
+      });
+      for (const role of doctorRoles) {
+        const rows = await prisma.rolePermission.findMany({
+          where: { tenantId: hospital.id, roleId: role.id },
+          select: { permissionId: true, isActive: true, permission: { select: { code: true } } },
+        });
+        const isDoctorRole = rows.some(
+          (r) => r.isActive && r.permission.code === DOCTOR_PERMISSION_CODE,
+        );
+        if (!isDoctorRole) continue;
+        const held = new Set(rows.map((r) => r.permissionId));
+        const missing = catalog.filter(
+          (p) => DOCTOR_TEMPLATE_PHARMACY_CODES.includes(p.code) && !held.has(p.id),
+        );
+        entry.roles.push({ roleCode: role.code, missing: missing.map((p) => p.code).sort() });
+        for (const p of missing) toAdd.push({ roleId: role.id, permissionId: p.id });
       }
     }
     report.hospitals.push(entry);

@@ -64,6 +64,9 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'opd.doctors.own',
   // Step 2.1b: a doctor may read any patient of the hospital with the history (views are logged)
   'patients.history.view_all',
+  // the doctor's quantity hint under a medicine (a quantity only). A floor permission so that a hospital or
+  // branch WITHOUT the Pharmacy can still give the Doctor role (nobody there holds a Pharmacy code).
+  'pharmacy.stock.check',
 ];
 
 /** Ready-made roles a SuperAdmin can start from (the same lists the demo hospitals use). */
@@ -122,6 +125,8 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.investigations.order',
       'opd.doctors.own',
       'patients.history.view_all',
+      // the quantity hint under a medicine while writing a prescription (a quantity only)
+      'pharmacy.stock.check',
     ],
   },
   ...PHARMACY_ROLE_TEMPLATES,

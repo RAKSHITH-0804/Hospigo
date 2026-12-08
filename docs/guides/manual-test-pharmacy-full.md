@@ -32,7 +32,7 @@ Check PostgreSQL and Redis (Memurai) are running. Redis answers PONG:
 memurai-cli -h 127.0.0.1 ping
 ```
 
-If Postman (part 2) was already run on the dev data, run `npm run dev:reset` below and repeat 1.3 before W1: Postman leaves bills and stock that change the worked numbers.
+If Postman (part 2) was already run on the dev data, run `npm run dev:reset` below before W1: Postman leaves bills and stock that change the worked numbers.
 
 Stop any running dev servers, then rebuild the development data. This takes several minutes and drops the database `hospigo`:
 
@@ -77,22 +77,16 @@ The password is **never written here**. You type it yourself. It is in your `.en
 - Two branches of the hospital run the Pharmacy: **Hubballi Main** (access code `nandavana-hubballi`) and **Dharwad Clinic** (`nandavana-dharwad`). Mahesh Shetty and Shobha Patil work in both. Everything is done in Hubballi Main unless a step says "Dharwad".
 - To be two people at once, use a normal browser window for one and a **private (incognito) window** for the other. Cookies are per window. Never sign in as two people in the same window.
 - The Sagarika hospital has no Pharmacy: it is only used to check that it shows nothing.
+- The ready-made **Doctor** role already holds the Pharmacy stock-quantity permission (`pharmacy.stock.check`), so every doctor sees "In stock here" while writing a prescription. Nothing to set up. (If your dev data was built before this change and you did not run `npm run dev:reset`, run `npm run roles:upgrade -w @hospigo/api -- --hospital NANDAVANA --apply` once, then restart the API.)
 - If a login is refused five times in 15 minutes for the same code and email, that pair is locked for 15 minutes. Wait.
 
-### 1.3 The one-time permission: the doctor's stock check
-
-A doctor sees "In stock here: ..." under a medicine only when the role holds the tick `pharmacy.stock.check`. The ready-made Doctor role does not hold it, and ready-made roles cannot be changed. So you make one extra role and give it to the doctor. Do it once, as the Super Admin:
-
-- [ ] **1.3.1** Sign in as Ramesh Kulkarni. Open **Settings > Roles > Add role**. Name: `Doctor with stock check`. Description: `Doctor who may see Pharmacy stock quantities`. Under "Start from" choose the ready-made **Doctor**. Press the start button, then in the list of powers find **`pharmacy.stock.check`** and tick it. Press **Save**. EXPECTED: "Role added. You can now give it to staff." and the role shows in the list with its number of powers one higher than the ready-made Doctor.
-- [ ] **1.3.2** Open **Settings > Staff**, press **Edit** on Dr. Vinayak Hegde. Under Roles tick **Doctor with stock check** (keep Doctor ticked). Press **Save**. EXPECTED: "Saved."
-
-### 1.4 Starting again when a test goes wrong
+### 1.3 Starting again when a test goes wrong
 
 - A single wrong value: do not fix it in the database. Note it in the Results Log and carry on if the next steps do not depend on it.
-- To go back to the clean start (everything you made in these tests is lost, the 1.3 role too):
+- To go back to the clean start (everything you made in these tests is lost):
   1. Stop both dev servers (Ctrl+C in their terminals).
   2. Run `npm run dev:reset` again (several minutes).
-  3. Start the servers and repeat 1.3.
+  3. Start the servers again.
 - Postman (part 2) runs on the dev data (**Hospigo Local**) and leaves `MT-` rows behind; the same collections also run on the isolated test database (`hospigo_test`, rebuilt by `npm run e2e:fresh`). Read the box at the top of part 2 first.
 
 ---
@@ -285,7 +279,7 @@ Use one normal window and one private window.
 - [ ] **W1.4** In the private window sign in as **Lakshmi Prabhu** (Pharmacist). EXPECTED: you land on the Pharmacy page. Tabs seen: Medicines, Suppliers, Stock, Prescriptions, Transfers, Stock changes, Bills (called "My bills" inside), Customers, Dues, Shifts. **Not** seen: Opening stock, Purchase orders, Offers, Returns, To departments, Reports, Billing settings. Write down the count (10).
 - [ ] **W1.5** As the Pharmacist, open Stock > Batches. EXPECTED: no "Cost per pack" column (cost prices are for people who may receive goods).
 - [ ] **W1.6** Sign out the Pharmacist. Sign in as **Anitha Gowda** (Receptionist). EXPECTED: no Pharmacy in the left menu. Type `http://127.0.0.1:3001/app/pharmacy` in the address bar: you are sent away with a notice that you have no permission.
-- [ ] **W1.7** Sign out. Sign in as **Dr. Vinayak Hegde** (the doctor, with the extra role of 1.3). EXPECTED: no Pharmacy in the left menu and `/app/pharmacy` refused (the stock-check tick opens no Pharmacy screen).
+- [ ] **W1.7** Sign out. Sign in as **Dr. Vinayak Hegde** (the doctor, ready-made Doctor role). EXPECTED: no Pharmacy in the left menu and `/app/pharmacy` refused (the stock-quantity permission opens no Pharmacy screen).
 - [ ] **W1.8** Sign out. Sign in as **Ramesh Kulkarni** (Super Admin). EXPECTED: Pharmacy is in the menu and all 17 tabs show (Super Admin and Admin get every Pharmacy permission automatically).
 - [ ] **W1.9** Sign in with the Sagarika Super Admin (`lakshmi.prabhu@sagarika.example.org`, access code `sagarika-mangaluru`, password variable `SEED_SUPERADMIN_PASSWORD`). EXPECTED: no Pharmacy in the menu (the module is not on for that hospital).
 
@@ -405,9 +399,10 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 - [ ] **W7.3** Stock filter **Expiring soon**. EXPECTED: `MT-VITD` batch `VITD02` (about 80 days left) is listed with "N days left" (N is about 80). Filter **Expired**: batch `VITD00` shows "expired ... days ago".
 - [ ] **W7.4** Under the stock list find **Expiring soon**, "Days before expiry". Change `90` to `30`, Save. EXPECTED: "Saved." Filter Expiring soon: `VITD02` is gone from the list (more than 30 days left). Set it back to `90`, Save: it returns.
 - [ ] **W7.5** Press the Pharmacy home tile **Expiring soon**. EXPECTED: the Stock tab opens.
-- [ ] **W7.6 Doctor hint (needs the role of 1.3).** The hint needs a visit in consultation, so do steps **W8.1, W8.2 and W8.3** now (register the patient, take the visit, the doctor presses **Start consultation**), then come back here. As **Dr. Vinayak Hegde**, in the Prescription box press **Add medicine**, search `Paracetamol 650`, pick it. EXPECTED under it: **"In stock here: ..."** with the quantity (**300** tablets at this moment). It shows a quantity only, never a price or a batch.
+- [ ] **W7.6 Doctor hint (the ready-made Doctor role, nothing extra to set up).** The hint needs a visit in consultation, so do steps **W8.1, W8.2 and W8.3** now (register the patient, take the visit, the doctor presses **Start consultation**), then come back here. As **Dr. Vinayak Hegde**, in the Prescription box press **Add medicine**, search `Paracetamol 650`, pick it. EXPECTED under it: **"In stock here: ..."** with the quantity (**300** tablets at this moment). It shows a quantity only, never a price or a batch.
 - [ ] **W7.7** Pick `Domperidone 10`. EXPECTED: "In stock here: ..." **20** tablets. Pick `Ibuprofen 400` (made by the upload, no stock): **"Not in stock here"**. Press **Remove** on all the rows so W8.4 starts with an empty box.
-- [ ] **W7.8 The tick matters.** As Ramesh Kulkarni: **Settings > Staff > Edit Dr. Vinayak Hegde**, untick **Doctor with stock check**, Save. As the doctor reload the consultation page, press **Add medicine**, pick a medicine: EXPECTED no "In stock here" line. Then as Ramesh **tick it back** and Save (the doctor needs it in W8). Remove the row again.
+- [ ] **W7.7b Same medicine in stock.** The medicine master has a field **Composition** (the generic name). As **Mahesh Shetty** open **Pharmacy > Medicines**, find `Paracetamol 650` and note its **Composition** and **Strength** exactly. Edit `Ibuprofen 400 mg Tablet` (no stock): type the same text in **Composition** and the same in **Strength**, Save. As the doctor open the consultation page, **Add medicine**, pick `Ibuprofen 400 mg Tablet`. EXPECTED: **"Not in stock here"** and under it **"Same medicine in stock: ..."** naming `Paracetamol 650` (brand names only, no quantity, no price, no batch). Pick `Domperidone 10` or any in-stock medicine: no "Same medicine" line. Then, as Mahesh, empty the **Composition** of `Ibuprofen 400 mg Tablet` again and Save. (If `Paracetamol 650` has no Composition text, write down "no composition" in the Results Log and skip the rest of this step.) Remove the rows.
+- [ ] **W7.8 Taking the permission off hides the hint.** The Doctor role is an ordinary role that can be edited. As **Ramesh Kulkarni**: **Settings > Roles**, open the role **Doctor**, press **Edit**, untick **`pharmacy.stock.check`**, **Save**. (If the screen refuses to change the ready-made Doctor role, instead press **Add role**, start from **Doctor**, untick the same permission, Save, and give that role to Dr. Vinayak Hegde in place of **Doctor** under **Settings > Staff > Edit**.) As the doctor reload the consultation page, press **Add medicine**, pick a medicine: EXPECTED no "In stock here" line (and no "Same medicine" line). Then, as Ramesh, **tick it back** (or give the doctor the **Doctor** role again) and Save: the doctor needs it in W8. Reload as the doctor: the hint is back. Remove the row again.
 
 ### W8. Prescription flow
 
@@ -619,7 +614,7 @@ For each line sign in as the person and try the action. EXPECTED: not possible (
 - [ ] **W20.1 Pharmacist (Lakshmi Prabhu) must NOT**: see Opening stock, Purchase orders, Offers, Returns list, To departments, Reports, Billing settings (typed address `http://127.0.0.1:3001/app/pharmacy?tab=reports` shows no Reports); add or edit a medicine or supplier (Medicines tab has no **Add a medicine** or **Edit**); receive goods (Stock has no **Receive goods**); see cost prices; write off or dispose of stock; start or approve an audit; give a whole-bill discount; supply to a department; see bills of other people (only My bills); change the "Expiring soon" days; approve a purchase order.
 - [ ] **W20.2 Pharmacist CAN**: sell, apply a coupon, change a price with a reason (lowering only), sell on credit to a customer who has credit, take a dues payment, make a return, open and close her own shift, correct a batch with a reason, send a transfer.
 - [ ] **W20.3 Receptionist** must NOT: see Pharmacy in the menu; open `/app/pharmacy` or `/app/pharmacy/counter` (sent away with a notice).
-- [ ] **W20.4 Doctor (with the stock-check role)** must NOT: open any Pharmacy page; see prices or batches (the hint shows only a quantity).
+- [ ] **W20.4 Doctor (the ready-made Doctor role, which already holds the stock-quantity permission)** must NOT: open any Pharmacy page; see prices, costs, batches or expiry dates (the hint shows only a quantity, and under "Not in stock here" at most the brand names of the same medicine). It must see the quantity hint with no setup.
 - [ ] **W20.5 Nurse** must NOT: see Pharmacy.
 - [ ] **W20.6 Sagarika** staff must NOT see Pharmacy (W1.9).
 - [ ] **W20.7 Hospital isolation.** Nothing of Nandavana's pharmacy (medicines, stock, bills) is visible to Sagarika. (Covered by the API tests; here only W1.9.)

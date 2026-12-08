@@ -53,6 +53,7 @@ export const pharmacyCopy = {
     checking: 'Checking stock…',
     inStock: 'In stock here: {text}',
     none: 'Not in stock here',
+    sameInStock: 'Same medicine in stock: {names}',
     off: 'Switched off in this branch',
     failed: 'The stock could not be checked.',
   },

@@ -187,6 +187,7 @@ describe('Pharmacy availability for the doctor (HTTP, hospigo_test)', () => {
         available: { boxes: 1, packs: 2, units: 0 },
         inStock: true,
         offForBranch: false,
+        sameInStock: [],
         unit: null,
         packUnit: null,
         unitsPerPack: 10,
