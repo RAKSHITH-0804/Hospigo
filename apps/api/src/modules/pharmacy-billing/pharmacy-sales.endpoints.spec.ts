@@ -754,6 +754,14 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(paid.body.total).toBeGreaterThan(0);
     });
 
+    it('the payment modes are also open to a person who only takes dues payments or only makes returns, not to others', async () => {
+      const modes = (token: string) =>
+        k.http().get('/pharmacy/counter/payment-modes').set(k.as(token));
+      expect((await modes(k.t.settler)).status).toBe(200);
+      expect((await modes(k.t.returner)).status).toBe(200);
+      expect((await modes(k.t.receptionist)).status).toBe(403);
+    });
+
     it('sales/mine lists only the bills of the caller (a pharmacist and an admin each see their own), with filters and paging', async () => {
       const { m } = await stocked(3);
       const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];

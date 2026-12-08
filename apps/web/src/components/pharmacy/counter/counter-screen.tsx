@@ -100,6 +100,8 @@ export function CounterScreen({
   can: CounterCan;
   prefill?: CounterPrefill;
 }) {
+  // the prescription of this sale (a new sale after it is a walk-in again)
+  const [rx, setRx] = useState<CounterPrefill | undefined>(prefill);
   const [lines, setLines] = useState<BasketLine[]>(() =>
     (prefill?.items ?? []).map((i) => ({
       ...newLine(i.medicine, i.quantity, i.unit),
@@ -135,7 +137,7 @@ export function CounterScreen({
   const options: SaleOptions = useMemo(
     () => ({
       // a prescription brings its own patient: no customer is sent then
-      customer: prefill
+      customer: rx
         ? null
         : customer.picked
           ? { id: customer.picked.id }
@@ -148,9 +150,9 @@ export function CounterScreen({
       billDiscountText: customer.billDiscount,
       billDiscountReason: customer.billDiscountReason,
       department: { on: customer.departmentOn, name: customer.departmentName },
-      prescriptionId: prefill?.prescriptionId ?? null,
+      prescriptionId: rx?.prescriptionId ?? null,
     }),
-    [customer, prefill],
+    [customer, rx],
   );
 
   const quoted = useMemo(() => quotable(lines), [lines]);
@@ -180,8 +182,8 @@ export function CounterScreen({
           }
           const index = lineIndexOf(res.field);
           const message = billingErrorMessage(res);
-          setQ((old) => ({
-            ...old,
+          setQ(() => ({
+            quote: null,
             forSig: null,
             keys,
             error: index === null ? message : null,
@@ -310,7 +312,7 @@ export function CounterScreen({
       return;
     }
     const needed = registerLines.filter(
-      (rl) => !registerComplete(register[rl.key], prefill !== undefined),
+      (rl) => !registerComplete(register[rl.key], rx !== undefined),
     );
     if (needed.length > 0) {
       const seeded = { ...register };
@@ -334,6 +336,7 @@ export function CounterScreen({
     setSubmitError(null);
     setSubmitProblems({});
     setDone(null);
+    setRx(undefined);
     setUnsure(false);
     attempt.current = null;
   }
@@ -393,23 +396,23 @@ export function CounterScreen({
   return (
     <div className="section-stack" data-counter-href={COUNTER_HREF}>
       <PageHeader title={copy.title} />
-      {prefill ? (
+      {rx ? (
         <div data-testid="pb-prescription-banner">
           <Alert tone="info">
             {copy.prescription.banner
-              .replace('{name}', prefill.patientName)
-              .replace('{doctor}', prefill.doctorName)}
-            {prefill.items.some((i) => !i.quantityKnown)
+              .replace('{name}', rx.patientName)
+              .replace('{doctor}', rx.doctorName)}
+            {rx.items.some((i) => !i.quantityKnown)
               ? ` ${copy.prescription.quantityUnknown.replace(
                   '{names}',
-                  prefill.items
+                  rx.items
                     .filter((i) => !i.quantityKnown)
                     .map((i) => i.medicine.name)
                     .join(', '),
                 )}`
               : ''}
-            {prefill.skipped.length > 0
-              ? ` ${copy.prescription.skipped.replace('{names}', prefill.skipped.join(', '))}`
+            {rx.skipped.length > 0
+              ? ` ${copy.prescription.skipped.replace('{names}', rx.skipped.join(', '))}`
               : ''}
           </Alert>
         </div>
@@ -443,7 +446,7 @@ export function CounterScreen({
               canCoupon={can.offers}
               canBillDiscount={can.discount}
               canDepartment={can.department}
-              fromPrescription={prefill !== undefined}
+              fromPrescription={rx !== undefined}
             />
           </fieldset>
         </div>
@@ -546,7 +549,7 @@ export function CounterScreen({
         <CounterRegisterDialog
           lines={registerLines}
           initial={register}
-          fromPrescription={prefill !== undefined}
+          fromPrescription={rx !== undefined}
           onCancel={() => setAskRegister(false)}
           onSave={(entries) => {
             setRegister(entries);

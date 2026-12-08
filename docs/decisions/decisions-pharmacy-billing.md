@@ -106,3 +106,16 @@ Branches (stacked, local, not pushed): `feature/pharmacy-web-w1-home-foundation`
 - "Change batch" menu on a counter line.
 - Reports: the register and the discounts report have no Excel export (only the GST summary has).
 - Raw printer helper and camera barcode scanning (out of scope, as planned).
+
+### Independent adversarial review of the web screens (fresh agent, 9 Dec 2026)
+
+A separate agent read the web code (route allow-list, permissions shown vs enforced, double submit, stale state, token and storage, money, hardcoding). Nothing serious in the allow-list (deny by default, anchored, ID pattern, fixed query keys, fixed download names), the token and storage (no browser storage, token only in the cookie), the money display and the quote races. Findings and what was done:
+
+1. "New sale" after a prescription bill kept the old prescription: **fixed** (the screen's prescription ends with the sale; test added).
+2. Dues settle and returns read the payment modes from a route that only sellers could use: **fixed** (the API route now also allows `credit.settle`, `returns.create` and `shift.use`; test added with two new test people).
+3. The Pharmacy page asked its tabs one after another: **fixed** (every permitted first page is started at once).
+4. After a quote error the old quote could be shown against new lines: **fixed**.
+5. A retry after a lost answer with an edited basket gets a new key (a possible second bill): **not changed**. The key is reused only for an identical body, as designed; the screen cannot know the first request was saved. Follow-up: after a network failure keep the key and lock the basket, or look the bill up in My bills first.
+6. The settle dialog could be closed while its request ran: **fixed** (closing is ignored while the payment is on its way).
+7. Create and close actions (customer, offer, shift) guard double clicks with state only: **not changed** (the API refuses duplicates: unique coupon, one open shift, unique counter name). Follow-up: a ref guard like the counter's.
+8. "Bill this" starts every line at quantity 1 (a prescription line has dose and days, no pack count) and looks a medicine up by name: **not changed**. Follow-up: look up by id.

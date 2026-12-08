@@ -24,7 +24,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
 import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
 import { requireKind } from '@/lib/auth/guards';
-import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { fetchStaffOnServer, serverErrorCode, type ServerFetch } from '@/lib/patients/server';
 import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharmacy/stock-types';
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
@@ -57,13 +57,58 @@ export default async function PharmacyPage({
   const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
+  // Every permitted first page is asked for at once (the awaits below find the answer already on its way).
+  const asked = new Map<string, Promise<unknown>>();
+  const get = <T,>(path: string): Promise<ServerFetch<T>> => {
+    if (!asked.has(path)) asked.set(path, fetchStaffOnServer<T>(path));
+    return asked.get(path) as Promise<ServerFetch<T>>;
+  };
+  const mayReadSalesNow = may(PHARMACY_PERMISSION.salesRead);
+  const prefetch: Array<[boolean, string]> = [
+    [may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_MEDICINES],
+    [may(PHARMACY_PERMISSION.mastersRead), API_PHARMACY_SUPPLIERS],
+    [may(PHARMACY_PERMISSION.stockRead), API_PHARMACY_STOCK_OVERVIEW],
+    [
+      mayReadSalesNow ||
+        may(PHARMACY_PERMISSION.salesWrite) ||
+        may(PHARMACY_PERMISSION.dispenseWrite),
+      apiPath(mayReadSalesNow ? 'sales' : 'sales/mine'),
+    ],
+    [may(PHARMACY_PERMISSION.shiftUse), apiPath('shifts/current')],
+    [may(PHARMACY_PERMISSION.shiftUse) || may(PHARMACY_PERMISSION.shiftReview), apiPath('shifts')],
+    [may(PHARMACY_PERMISSION.shiftUse), apiPath('counters')],
+    [mayReadSalesNow, apiPath('sales/department-summary')],
+    [mayReadSalesNow, apiPath('returns')],
+    [may(PHARMACY_PERMISSION.offersManage), apiPath('offers')],
+    [may(PHARMACY_PERMISSION.customersRead), apiPath('customers')],
+    [may(PHARMACY_PERMISSION.creditSettle) || mayReadSalesNow, apiPath('dues')],
+    [may(PHARMACY_PERMISSION.settingsWrite), apiPath('profile')],
+    [may(PHARMACY_PERMISSION.settingsWrite), apiPath('billing-settings')],
+    [
+      may(PHARMACY_PERMISSION.settingsWrite) && may(PHARMACY_PERMISSION.shiftReview),
+      apiPath('counters'),
+    ],
+    [
+      [
+        PHARMACY_PERMISSION.salesRead,
+        PHARMACY_PERMISSION.stockRead,
+        PHARMACY_PERMISSION.mastersRead,
+        PHARMACY_PERMISSION.creditSettle,
+        PHARMACY_PERMISSION.shiftUse,
+        PHARMACY_PERMISSION.shiftReview,
+      ].some(may),
+      apiPath('home-summary'),
+    ],
+  ];
+  for (const [allowed, path] of prefetch) if (allowed) void get(path);
+
   const tabs: PharmacyTab[] = [];
 
   if (may(PHARMACY_PERMISSION.mastersRead)) {
     // Medicines and suppliers are asked for together (one wait, not two).
     const [medicines, suppliers] = await Promise.all([
-      fetchStaffOnServer<MedicinesResponse>(API_PHARMACY_MEDICINES),
-      fetchStaffOnServer<SuppliersResponse>(API_PHARMACY_SUPPLIERS),
+      get<MedicinesResponse>(API_PHARMACY_MEDICINES),
+      get<SuppliersResponse>(API_PHARMACY_SUPPLIERS),
     ]);
     tabs.push({
       value: 'medicines',
@@ -92,7 +137,7 @@ export default async function PharmacyPage({
   }
 
   if (may(PHARMACY_PERMISSION.stockRead)) {
-    const overview = await fetchStaffOnServer<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
+    const overview = await get<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
     tabs.push({
       value: 'stock',
       content: (
@@ -173,9 +218,7 @@ export default async function PharmacyPage({
     may(PHARMACY_PERMISSION.salesWrite) ||
     may(PHARMACY_PERMISSION.dispenseWrite)
   ) {
-    const bills = await fetchStaffOnServer<Paged<SaleRow>>(
-      apiPath(mayReadSales ? 'sales' : 'sales/mine'),
-    );
+    const bills = await get<Paged<SaleRow>>(apiPath(mayReadSales ? 'sales' : 'sales/mine'));
     tabs.push({
       value: 'bills',
       content: (
@@ -198,13 +241,9 @@ export default async function PharmacyPage({
   const mayShiftUse = may(PHARMACY_PERMISSION.shiftUse);
   if (mayShiftUse || may(PHARMACY_PERMISSION.shiftReview)) {
     const [mine, list, counters] = await Promise.all([
-      mayShiftUse
-        ? fetchStaffOnServer<ShiftView>(apiPath('shifts/current'))
-        : Promise.resolve(null),
-      fetchStaffOnServer<Paged<ShiftRow>>(apiPath('shifts')),
-      mayShiftUse
-        ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
-        : Promise.resolve(null),
+      mayShiftUse ? get<ShiftView>(apiPath('shifts/current')) : Promise.resolve(null),
+      get<Paged<ShiftRow>>(apiPath('shifts')),
+      mayShiftUse ? get<{ items: CounterRow[] }>(apiPath('counters')) : Promise.resolve(null),
     ]);
     tabs.push({
       value: 'shifts',
@@ -221,9 +260,7 @@ export default async function PharmacyPage({
   }
 
   if (mayReadSales) {
-    const department = await fetchStaffOnServer<DepartmentSummary>(
-      apiPath('sales/department-summary'),
-    );
+    const department = await get<DepartmentSummary>(apiPath('sales/department-summary'));
     tabs.push({
       value: 'department',
       content: <DepartmentScreen initial={department.status === 'ok' ? department.data : null} />,
@@ -231,7 +268,7 @@ export default async function PharmacyPage({
   }
 
   if (mayReadSales) {
-    const returns = await fetchStaffOnServer<Paged<ReturnRow>>(apiPath('returns'));
+    const returns = await get<Paged<ReturnRow>>(apiPath('returns'));
     tabs.push({
       value: 'returns',
       content: <ReturnsScreen initial={returns.status === 'ok' ? returns.data : null} />,
@@ -239,7 +276,7 @@ export default async function PharmacyPage({
   }
 
   if (may(PHARMACY_PERMISSION.offersManage)) {
-    const offers = await fetchStaffOnServer<Paged<OfferRow>>(apiPath('offers'));
+    const offers = await get<Paged<OfferRow>>(apiPath('offers'));
     tabs.push({
       value: 'offers',
       content: <OffersScreen initial={offers.status === 'ok' ? offers.data : null} />,
@@ -247,7 +284,7 @@ export default async function PharmacyPage({
   }
 
   if (may(PHARMACY_PERMISSION.customersRead)) {
-    const customers = await fetchStaffOnServer<Paged<CustomerRow>>(apiPath('customers'));
+    const customers = await get<Paged<CustomerRow>>(apiPath('customers'));
     tabs.push({
       value: 'customers',
       content: (
@@ -261,7 +298,7 @@ export default async function PharmacyPage({
   }
 
   if (may(PHARMACY_PERMISSION.creditSettle) || mayReadSales) {
-    const dues = await fetchStaffOnServer<Paged<DueRow>>(apiPath('dues'));
+    const dues = await get<Paged<DueRow>>(apiPath('dues'));
     tabs.push({
       value: 'dues',
       content: (
@@ -277,10 +314,10 @@ export default async function PharmacyPage({
   if (may(PHARMACY_PERMISSION.settingsWrite)) {
     // profile, billing rules and counters are asked together (one wait, not three)
     const [profile, rules, counters] = await Promise.all([
-      fetchStaffOnServer<ProfileAnswer>(apiPath('profile')),
-      fetchStaffOnServer<BillingSettings>(apiPath('billing-settings')),
+      get<ProfileAnswer>(apiPath('profile')),
+      get<BillingSettings>(apiPath('billing-settings')),
       may(PHARMACY_PERMISSION.shiftReview)
-        ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
+        ? get<{ items: CounterRow[] }>(apiPath('counters'))
         : Promise.resolve(null),
     ]);
     tabs.push({
@@ -305,7 +342,7 @@ export default async function PharmacyPage({
     PHARMACY_PERMISSION.shiftUse,
     PHARMACY_PERMISSION.shiftReview,
   ].some(may);
-  const home = mayHome ? await fetchStaffOnServer<HomeSummary>(apiPath('home-summary')) : null;
+  const home = mayHome ? await get<HomeSummary>(apiPath('home-summary')) : null;
 
   return (
     <PharmacyHome

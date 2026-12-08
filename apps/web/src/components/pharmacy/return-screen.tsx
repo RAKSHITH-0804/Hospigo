@@ -174,6 +174,8 @@ export function ReturnScreen({
     else setError(billingErrorMessage(res));
   }
 
+  const hasRefund = (done?.refundPaise ?? 0) > 0;
+  const hasDueCut = (done?.dueReductionPaise ?? 0) > 0;
   if (done) {
     return (
       <section className="pb-panel" data-testid="pb-return-done">
@@ -182,10 +184,10 @@ export function ReturnScreen({
           {copy.doneNumber.replace('{number}', done.creditNoteNumber)}
         </p>
         <p>{copy.doneTotal.replace('{total}', formatPaise(done.totalPaise))}</p>
-        {done.refundPaise > 0 ? (
+        {hasRefund ? (
           <p>{copy.doneRefund.replace('{refund}', formatPaise(done.refundPaise))}</p>
         ) : null}
-        {done.dueReductionPaise > 0 ? (
+        {hasDueCut ? (
           <p>{copy.doneDue.replace('{due}', formatPaise(done.dueReductionPaise))}</p>
         ) : null}
         <div className="flex flex-wrap gap-[var(--sp-3)]">
@@ -212,8 +214,8 @@ export function ReturnScreen({
           .replace('{number}', bill.saleNumber)
           .replace('{customer}', bill.customerName ?? copy.walkIn)}
       </p>
-      {bill.duePaise > 0 ? <Alert tone="info">{copy.creditBill}</Alert> : null}
-      {earlier.length > 0 ? (
+      {bill.duePaise !== 0 ? <Alert tone="info">{copy.creditBill}</Alert> : null}
+      {earlier.length !== 0 ? (
         <div>
           <p className="type-label">{copy.earlier}</p>
           <ul className="pb-facts-list">
@@ -231,6 +233,7 @@ export function ReturnScreen({
       <ul className="pb-lines">
         {bill.lines.map((l) => {
           const left = l.quantityUnits - l.returnedUnits;
+          const canReturnLine = left > 0;
           const st = lines[l.lineNo]!;
           const expired = l.expiryDate < today;
           return (
@@ -241,11 +244,11 @@ export function ReturnScreen({
                   <span className="type-small text-muted-foreground">
                     {l.batchNumber} · {formatDate(l.expiryDate)} · {copy.columns.sold}:{' '}
                     {unitText(l.unit, l.quantity)}
-                    {l.returnedUnits > 0 ? ` · ${copy.columns.returned}: ${l.returnedUnits}` : ''}
+                    {l.returnedUnits !== 0 ? ` · ${copy.columns.returned}: ${l.returnedUnits}` : ''}
                   </span>
                   {expired ? <Badge variant="navy">{copy.expiredAuto}</Badge> : null}
                 </div>
-                {left > 0 ? (
+                {canReturnLine ? (
                   <>
                     <SelectField
                       label={copy.columns.unit}

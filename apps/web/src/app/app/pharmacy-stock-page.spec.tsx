@@ -116,7 +116,7 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
   });
 
   it('without stock.read there is no Stock tab and the overview is never asked for', async () => {
-    permissions = ['pharmacy.reports.read'];
+    permissions = ['pharmacy.register.read'];
     render(await PharmacyPage());
     expect(screen.queryByRole('tab')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();

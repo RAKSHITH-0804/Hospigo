@@ -49,11 +49,15 @@ export async function bootBillingKit(prefix: string) {
   const admin = await kit.person(A, 'pa', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
   const pharmacist = await kit.person(A, 'ph', [A.main], role(PHARMACIST_PERMISSIONS));
   const receptionist = await kit.person(A, 'rc', [A.main], role(['opd.patients.read']));
+  const settler = await kit.person(A, 'cs', [A.main], role(['pharmacy.credit.settle']));
+  const returner = await kit.person(A, 'rt', [A.main], role(['pharmacy.returns.create']));
   const adminEast = await kit.person(A, 'pae', [A.east], role(PHARMACY_ADMIN_PERMISSIONS));
   const adminB = await kit.person(B, 'pab', [B.main], role(PHARMACY_ADMIN_PERMISSIONS));
   const castA = await kit.cast(A);
   const t = {
     admin: admin.token(A.main),
+    settler: settler.token(A.main),
+    returner: returner.token(A.main),
     pharmacist: pharmacist.token(A.main),
     receptionist: receptionist.token(A.main),
     adminEast: adminEast.token(A.east),

@@ -353,6 +353,60 @@ describe('the counter', () => {
     expect(quote?.[2].customer).toBeUndefined();
   });
 
+  it('"New sale" after a prescription bill is a walk-in again: no prescription id is sent', async () => {
+    sendMock.mockImplementation((_m: string, path: string) =>
+      Promise.resolve(
+        path === 'sales/quote'
+          ? { ok: true, data: quoteOf() }
+          : {
+              ok: true,
+              data: {
+                id: 's1',
+                saleNumber: 'PB/2026-27/00003',
+                totalPaise: 10000,
+                paidPaise: 10000,
+                duePaise: 0,
+                paymentStatus: 'PAID',
+                replay: false,
+              },
+            },
+      ),
+    );
+    getMock.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'counter/medicines' ? { ok: true, data: { items: [med()] } } : { ok: false },
+      ),
+    );
+    render(
+      <CounterScreen
+        modes={modes}
+        shift={{ id: null }}
+        counters={[]}
+        can={can}
+        prefill={{
+          prescriptionId: 'rx1',
+          patientName: 'Asha Rao',
+          doctorName: 'Dr Rao',
+          items: [{ prescriptionItemId: 'it1', medicine: med() }],
+          skipped: [],
+        }}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    fireEvent.click(
+      screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
+    );
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    fireEvent.click(await screen.findByTestId('pb-new-sale'));
+    expect(screen.queryByTestId('pb-prescription-banner')).toBeNull();
+    await addMedicine();
+    await waitFor(() => {
+      const quotes = sendMock.mock.calls.filter((c) => c[1] === 'sales/quote');
+      expect(quotes.at(-1)![2].prescriptionId).toBeUndefined();
+      expect(quotes.at(-1)![2].lines[0].prescriptionItemId).toBeUndefined();
+    });
+  });
+
   it('hides price change and discount from a person without those rights', async () => {
     setup();
     await addMedicine();

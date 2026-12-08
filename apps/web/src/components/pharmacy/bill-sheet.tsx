@@ -12,6 +12,7 @@ const copy = staffCopy.pharmacy.billing.bills.print;
  */
 export function BillSheet({ data }: { data: PrintData }) {
   const h = data.header;
+  const hasDiscount = data.discountPaise > 0;
   if (data.layout === 'TEXT' && data.text !== null) {
     return (
       <pre
@@ -40,7 +41,7 @@ export function BillSheet({ data }: { data: PrintData }) {
             {copy.phone}: {h.phone}
           </p>
         ) : null}
-        {h.licences.length > 0 ? <p>{h.licences.join(', ')}</p> : null}
+        {h.licences.length !== 0 ? <p>{h.licences.join(', ')}</p> : null}
         {h.gstin ? (
           <p>
             {copy.gstin}: {h.gstin}
@@ -120,7 +121,7 @@ export function BillSheet({ data }: { data: PrintData }) {
           <dt>{copy.gst}</dt>
           <dd>{formatPaise(data.gstPaise)}</dd>
         </div>
-        {data.discountPaise > 0 ? (
+        {hasDiscount ? (
           <div>
             <dt>{copy.discount}</dt>
             <dd>{formatPaise(data.discountPaise)}</dd>

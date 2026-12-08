@@ -392,7 +392,13 @@ function SettleDialog({
   }
 
   return (
-    <Modal title={s.title.replace('{name}', data.customer.name)} onClose={onCancel}>
+    <Modal
+      title={s.title.replace('{name}', data.customer.name)}
+      onClose={() => {
+        // a payment on its way keeps its key: the dialog cannot be closed and opened again meanwhile
+        if (!submitting.current) onCancel();
+      }}
+    >
       <div className="section-stack" data-testid="pb-settle">
         <p>{s.owes.replace('{amount}', formatPaise(owed))}</p>
         {modes && modes.length === 0 ? (

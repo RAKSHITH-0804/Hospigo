@@ -33,6 +33,14 @@ const COUNTER = [
   { code: P.dispenseWrite, module: MODULE.module },
 ];
 
+/** The payment modes are also needed to take a dues payment, give a refund and count a shift. */
+const MODES = [
+  ...COUNTER,
+  { code: P.creditSettle, module: MODULE.module },
+  { code: P.returnsCreate, module: MODULE.module },
+  { code: P.shiftUse, module: MODULE.module },
+];
+
 /**
  * Pharmacy Part 10: the counter sale. Selling needs pharmacy.sales.write (a walk-in) or pharmacy.dispense.write (a
  * prescription). The bill list needs pharmacy.sales.read; a pharmacist opens only the bills they made. The customer's
@@ -76,7 +84,7 @@ export class PharmacySalesController {
   }
 
   @Get('counter/payment-modes')
-  @RequireAnyPermission(COUNTER)
+  @RequireAnyPermission(MODES)
   @ApiOperation({ summary: 'The payment modes the counter may take' })
   modes(@Req() req: HttpReq) {
     return this.sales.paymentModes(actorOf(req));

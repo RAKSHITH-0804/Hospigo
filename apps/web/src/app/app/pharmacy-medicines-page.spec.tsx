@@ -126,7 +126,7 @@ describe('Pharmacy page, Medicines tab (P1-1)', () => {
   });
 
   it('without masters.read there is no tab, the list is not even asked for, and the empty home stays', async () => {
-    permissions = ['pharmacy.reports.read'];
+    permissions = ['pharmacy.register.read'];
     render(await PharmacyPage());
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.getByText(copy.home.emptyTitle)).toBeTruthy();
@@ -196,7 +196,7 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
   });
 
   it('without masters.read there is no tab at all and neither list is asked for', async () => {
-    permissions = ['pharmacy.reports.read'];
+    permissions = ['pharmacy.register.read'];
     render(await PharmacyPage());
     expect(screen.queryByRole('tab')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();

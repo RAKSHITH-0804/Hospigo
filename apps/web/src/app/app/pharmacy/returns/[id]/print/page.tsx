@@ -44,6 +44,7 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
     return <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>;
   }
   const r = result.data;
+  const hasRefund = r.refundPaise > 0;
   const what = (d: string) =>
     d === 'RESTOCK' ? page.restock : d === 'DAMAGED' ? page.damaged : page.expiredAuto;
   return (
@@ -63,7 +64,7 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
           {r.header.addressLines.map((a) => (
             <p key={a}>{a}</p>
           ))}
-          {r.header.licences.length > 0 ? <p>{r.header.licences.join(', ')}</p> : null}
+          {r.header.licences.length !== 0 ? <p>{r.header.licences.join(', ')}</p> : null}
           {r.header.gstin ? (
             <p>
               {copy.gstin}: {r.header.gstin}
@@ -134,13 +135,13 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
             <dt>{copy.total}</dt>
             <dd data-testid="pb-credit-note-total">{formatPaise(r.totalPaise)}</dd>
           </div>
-          {r.refundPaise > 0 ? (
+          {hasRefund ? (
             <div>
               <dt>{copy.refunded}</dt>
               <dd>{formatPaise(r.refundPaise)}</dd>
             </div>
           ) : null}
-          {r.dueReductionPaise > 0 ? (
+          {r.dueReductionPaise !== 0 ? (
             <div>
               <dt>{copy.lowered}</dt>
               <dd>{formatPaise(r.dueReductionPaise)}</dd>
