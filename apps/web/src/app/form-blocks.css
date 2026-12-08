@@ -259,3 +259,15 @@
 .settings-day-form > button {
   margin-top: 1.5rem;
 }
+
+/* a Settings page: ONE white card (title and Show help in its header); a form that is its own card inside it is flattened */
+.settings-card .form-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-card > .form-card-head {
+  align-items: center;
+}

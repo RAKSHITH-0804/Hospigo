@@ -24,6 +24,7 @@ export function SettingsShell({
   area?: 'settings' | 'administration';
   children: ReactNode;
 }) {
+  const activeSection = sections.find((section) => section.id === activeId);
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
       <PageHeader
@@ -39,8 +40,15 @@ export function SettingsShell({
       <div className="settings-layout">
         <SettingsNav sections={sections} activeId={activeId} />
         <div className={wide ? 'settings-content settings-content-wide' : 'settings-content'}>
-          {activeId ? <SettingsHelp pageId={activeId} /> : null}
-          {children}
+          <section className="form-card settings-card" data-testid="settings-card">
+            {activeId && activeSection ? (
+              <SettingsHelp
+                pageId={activeId}
+                heading={staffCopy.settings.sections[activeSection.copyKey]}
+              />
+            ) : null}
+            {children}
+          </section>
         </div>
       </div>
     </div>

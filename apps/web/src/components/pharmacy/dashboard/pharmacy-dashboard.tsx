@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { SetupChecklist } from '@/components/pharmacy/dashboard/setup-checklist';
 import { DashboardStockSearch } from '@/components/pharmacy/dashboard/stock-search';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { Progress } from '@/components/ui/progress';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDate } from '@/lib/format-datetime';
@@ -172,52 +172,14 @@ export function PharmacyDashboard({
       {!isAdminView ? <DashboardStockSearch /> : null}
 
       {setupOpen && data.setup ? (
-        <section className="pd-card" aria-labelledby="pd-setup-title" data-testid="pd-setup">
-          <div className="pd-card-head">
-            <div>
-              <h2 id="pd-setup-title" className="type-section-title">
-                {copy.setup.title}
-              </h2>
-              <p className="type-small text-muted-foreground">{copy.setup.subtitle}</p>
-            </div>
-            <p className="type-label-strong" data-testid="pd-setup-progress-text">
-              {fill(copy.setup.progress, { done: data.setup.done, total: data.setup.total })}
-            </p>
-          </div>
-          <Progress
-            value={data.setup.done}
-            max={data.setup.total}
-            label={copy.setup.progressLabel}
-          />
-          <ol className="pd-steps">
-            {data.setup.steps.map((step, index) => {
-              const href = step.done ? null : startHref(step.key);
-              return (
-                <li
-                  key={step.key}
-                  className={cn('pd-step', step.done && 'is-done')}
-                  data-testid={`pd-step-${step.key}`}
-                  data-done={step.done ? 'true' : 'false'}
-                >
-                  <span className="pd-step-mark" aria-hidden="true">
-                    {step.done ? '✓' : index + 1}
-                  </span>
-                  <span className="pd-step-text">{copy.setup.steps[step.key] ?? step.key}</span>
-                  {step.done ? (
-                    <span className="type-small text-muted-foreground">{copy.setup.done}</span>
-                  ) : href ? (
-                    <Link
-                      href={href}
-                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                    >
-                      {copy.setup.start}
-                    </Link>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+        <SetupChecklist
+          scope={branchName}
+          steps={data.setup.steps.map((step) => ({
+            key: step.key,
+            done: step.done,
+            href: step.done ? null : startHref(step.key),
+          }))}
+        />
       ) : null}
 
       {sales ? (

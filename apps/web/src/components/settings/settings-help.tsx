@@ -19,33 +19,66 @@ export type HelpPage = {
 };
 
 /** `page` lets a module bring its own help text (from its own copy file); the labels stay shared. */
-export function SettingsHelp({ pageId, page: own }: { pageId: string; page?: HelpPage }) {
+export function SettingsHelp({
+  pageId,
+  page: own,
+  heading,
+}: {
+  pageId: string;
+  page?: HelpPage;
+  /** Inside a settings card: the page title on the left of the card header, the help button at the right. */
+  heading?: string;
+}) {
   const page = own ?? copy.pages[pageId];
   const [open, setOpen] = useState(false);
+
+  const toggle = page ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-expanded={open}
+      onClick={() => setOpen((v) => !v)}
+    >
+      <span aria-hidden="true">ⓘ</span> {open ? copy.hide : copy.show}
+    </Button>
+  ) : null;
+
+  if (heading) {
+    return (
+      <>
+        <div className="form-card-head">
+          <h2 className="type-section-title">{heading}</h2>
+          {toggle}
+        </div>
+        {page && open ? <HelpBody page={page} /> : null}
+      </>
+    );
+  }
 
   if (!page) {
     return null;
   }
 
   if (!open) {
-    return (
-      <div className="settings-help-closed">
-        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <span aria-hidden="true">ⓘ</span> {copy.show}
-        </Button>
-      </div>
-    );
+    return <div className="settings-help-closed">{toggle}</div>;
   }
 
+  return <HelpBody page={page} onHide={() => setOpen(false)} />;
+}
+
+function HelpBody({ page, onHide }: { page: HelpPage; onHide?: () => void }) {
   return (
     <section className="settings-help" aria-label={copy.aboutTitle}>
       <div className="settings-help-head">
         <h2 className="type-label-strong">
           <span aria-hidden="true">ⓘ</span> {copy.aboutTitle}
         </h2>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-          {copy.hide}
-        </Button>
+        {onHide ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onHide}>
+            {copy.hide}
+          </Button>
+        ) : null}
       </div>
       <p className="type-label">
         <strong>{copy.what}:</strong> {page.what}

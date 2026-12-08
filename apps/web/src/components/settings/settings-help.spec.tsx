@@ -162,3 +162,18 @@ describe('SettingsShell', () => {
     expect(screen.queryByRole('button', { name: new RegExp(copy.show) })).toBeNull();
   });
 });
+
+describe('a settings page card', () => {
+  it('has the page title and the Show help button in the card header, and the help opens inside the card', () => {
+    render(
+      <SettingsShell sections={SETTINGS_SECTIONS} activeId="pharmacy-rules" area="settings">
+        <p>form</p>
+      </SettingsShell>,
+    );
+    const card = screen.getByTestId('settings-card');
+    const head = card.querySelector('.form-card-head')!;
+    expect(head.querySelector('button')!.textContent).toContain(copy.show);
+    fireEvent.click(head.querySelector('button')!);
+    expect(card.querySelector('.settings-help')).toBeTruthy();
+  });
+});

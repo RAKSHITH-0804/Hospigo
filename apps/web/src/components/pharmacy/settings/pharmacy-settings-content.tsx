@@ -4,7 +4,6 @@ import { BillingProfilePanel } from '@/components/pharmacy/billing-profile-panel
 import { BillingRulesPanel } from '@/components/pharmacy/billing-rules-panel';
 import { ExpiryDaysSettings, RxDaysSettings } from '@/components/pharmacy/settings/day-settings';
 import { OrderSettings } from '@/components/pharmacy/settings/order-settings';
-import { SettingsHelp } from '@/components/settings/settings-help';
 import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
 import { fetchStaffOnServer } from '@/lib/patients/server';
@@ -49,12 +48,7 @@ export async function pharmacySettingsContent(
     if (rules.status !== 'ok') {
       return <Alert tone="danger">{copy.loadError}</Alert>;
     }
-    return (
-      <div className="section-stack">
-        <BillingRulesPanel initial={rules.data} />
-        <SettingsHelp pageId="pharmacy-billing-settings" page={copy.help} />
-      </div>
-    );
+    return <BillingRulesPanel initial={rules.data} />;
   }
   if (sectionId === 'pharmacy-prescriptions' || sectionId === 'pharmacy-stock') {
     const settings = await fetchStaffOnServer<StockSettingsAnswer>(apiPath('stock/settings'));

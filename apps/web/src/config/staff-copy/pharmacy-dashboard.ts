@@ -81,11 +81,13 @@ export const pharmacyDashboardCopy = {
   },
   setup: {
     title: 'Set up your pharmacy',
-    subtitle: 'Six short steps, in this order. This box goes away once all are done.',
     progress: '{done} of {total} done',
     progressLabel: 'Pharmacy set-up progress',
     start: 'Start',
     done: 'Done',
+    showSteps: 'Show steps',
+    hideSteps: 'Hide steps',
+    dismiss: 'Dismiss for now',
     steps: {
       profile: 'Add the pharmacy business profile',
       licences: 'Add drug licences',
