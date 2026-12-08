@@ -4,7 +4,33 @@
     "description": "Pharmacy P2a(a): who may call the prescription inbox routes, the list shape, search and filter checks, the validity setting and the 404 and 400 answers. Print data, opening and marking real prescriptions need doctor data and is proved by apps/api/src/modules/pharmacy-prescriptions/pharmacy-prescriptions.endpoints.spec.ts. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
+    },
+    {
+      "key": "pharmacyAdminEmail",
+      "value": "mahesh.shetty@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "pharmacistEmail",
+      "value": "lakshmi.prabhu@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
+    }
+  ],
   "item": [
     {
       "name": "0 Setup",
@@ -914,10 +940,10 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
-          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\"];",
+          "// Passwords come from the Postman environment only (they are never stored in this file).",
+          "const need = [\"staffPassword\"];",
           "const missing = need.filter(k => !pm.variables.get(k));",
-          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + ' (the password from .env). See docs/guides/postman-run.md section 1.'); }"
         ]
       }
     }

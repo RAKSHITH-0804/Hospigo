@@ -4,7 +4,33 @@
     "description": "Pharmacy billing: business profile, GST, counter sale (quote, sale, replay, price change), bill print, returns and credit notes, offers and discounts, cash shifts, reports and the home summary. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack, and use the stack on port 3100. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. The collection makes its own medicine, supplier and stock each run (unique code from the clock). Credit sales, dues, discounts by an admin, department supply, expired-batch returns and the race tests need seeded people and time and are proved by apps/api/src/modules/pharmacy-billing/*.endpoints.spec.ts.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
+    },
+    {
+      "key": "pharmacyAdminEmail",
+      "value": "mahesh.shetty@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "pharmacistEmail",
+      "value": "lakshmi.prabhu@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
+    }
+  ],
   "item": [
     {
       "name": "0 Setup",
@@ -2564,10 +2590,10 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Every login, branch code and password comes from the Postman environment (nothing is stored in this file).",
-          "const need = [\"baseUrl\", \"branchCode\", \"receptionEmail\", \"pharmacistEmail\", \"pharmacyAdminEmail\", \"staffPassword\"];",
+          "// Passwords come from the Postman environment only (they are never stored in this file).",
+          "const need = [\"staffPassword\"];",
           "const missing = need.filter(k => !pm.variables.get(k));",
-          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + '. See docs/guides/postman-run.md section 1.'); }"
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + ' (the password from .env). See docs/guides/postman-run.md section 1.'); }"
         ]
       }
     }

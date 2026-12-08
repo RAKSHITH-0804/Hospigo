@@ -102,7 +102,7 @@ The Postman collections test the **API only**. They now run on **two databases**
 - **Hospigo Local** = your development data (`npm run dev:reset`): API on port **3000**, hospital Nandavana, branches `nandavana-hubballi` and `nandavana-dharwad`. This is the one used in this file.
 - **Hospigo isolated** = the test fixtures (`hospigo_test`, rebuilt by `npm run e2e:fresh`): API on port **3100**, fixture hospital Lakeshore. Still works exactly as before.
 
-Nothing about a hospital is written inside the collections. The branch code and all logins come from the Postman environment (2.2). A collection stops at its first request with the message "Missing in the Postman environment: ..." if a variable is absent.
+Each collection carries its own login data as **collection variables** (`branchCode` and the emails) with the **Nandavana** values as defaults, the same method as the OPD collections. The environment **Hospigo Local** therefore holds only `baseUrl` and the passwords: you add **no other variable**. The isolated stack has its own ready-made environment file (2.2.4) that overrides the defaults with the Lakeshore values. A missing password stops the first request with "Missing in the Postman environment: ...".
 
 **Read this before you run anything on Hospigo Local**
 
@@ -133,30 +133,30 @@ Total 333 requests. (`hospigo-phase2-all.postman_collection.json` and the other 
 ### 2.2 One-time: import and the environment
 
 - [ ] **2.2.1** In Postman: **Import**, select the 11 files above (drag them in from `D:\Indigo\Hospigo Code\postman\collections`). EXPECTED: 11 collections appear. (If you imported the old files before, delete them first: the new files carry the same names.)
-- [ ] **2.2.2** Open the environment **Hospigo Local** (made earlier, it holds `baseUrl` and the passwords). Make it hold exactly the variables of the first table below, with the values of the **Hospigo Local** column. The password rows go in **Current value** only, never in Initial value. Never type a password into this file or into chat.
+- [ ] **2.2.2** Open the environment **Hospigo Local** (made earlier). It must hold exactly these three variables and nothing else. The passwords go in **Current value** only, never in Initial value, and never in this file or in chat:
 
-  | Variable             | Hospigo Local (dev)                     | Hospigo isolated (tests)              | The user it must hold (dev)                                  |
-  | -------------------- | --------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-  | `baseUrl`            | `http://127.0.0.1:3000`                 | `http://127.0.0.1:3100`               | the API                                                      |
-  | `branchCode`         | `nandavana-hubballi`                    | `lakeshore-main`                      | the branch every login below signs in at (access code)       |
-  | `pharmacyAdminEmail` | `mahesh.shetty@nandavana.example.org`   | `priya.sharma@lakeshore.example.org`  | **Pharmacy Admin** (Mahesh Shetty, PA002; both branches)     |
-  | `pharmacistEmail`    | `lakshmi.prabhu@nandavana.example.org`  | `arjun.reddy@lakeshore.example.org`   | **Pharmacist** (Lakshmi Prabhu, PH001; Hubballi Main only)   |
-  | `receptionEmail`     | `anitha.gowda@nandavana.example.org`    | `kavita.rao@lakeshore.example.org`    | **Receptionist** (Anitha Gowda, RC001; no Pharmacy right)    |
-  | `superEmail`         | `ramesh.kulkarni@nandavana.example.org` | `anil.kulkarni@lakeshore.example.org` | **Super Admin** (Ramesh Kulkarni, SA001)                     |
-  | `staffPassword`      | `SEED_STAFF_PASSWORD` from `.env`       | the same variable                     | the password of the Pharmacy Admin, Pharmacist, Receptionist |
-  | `superadminPassword` | `SEED_SUPERADMIN_PASSWORD` from `.env`  | the same variable                     | the password of the Super Admin                              |
+  | Variable             | Value                                  |
+  | -------------------- | -------------------------------------- |
+  | `baseUrl`            | `http://127.0.0.1:3000`                |
+  | `staffPassword`      | `SEED_STAFF_PASSWORD` from `.env`      |
+  | `superadminPassword` | `SEED_SUPERADMIN_PASSWORD` from `.env` |
 
-  Which collection reads which variable:
+  Everything else is inside the collections as collection variables. The defaults are the Nandavana values; each user must exist in the dev data (the three passwords above open all of them):
 
-  - **All 11** read `baseUrl`, `branchCode`, `pharmacyAdminEmail`, `pharmacistEmail`, `receptionEmail`, `staffPassword`.
-  - **Only** collections 1 (access), 2 (suppliers) and 3 (medicines) also read `superEmail` and `superadminPassword`.
-  - **Not read** by the 11 Pharmacy collections (leave them in the environment for the OPD collections): `branchAdminPassword` (Admin Shobha Patil, `SEED_BRANCH_ADMIN_PASSWORD`) and `indigoPassword` (the Indigo HQ people, `SEED_INDIGO_PASSWORD`). The Indigo HQ login has no access code and no Pharmacy route.
-  - **Optional, for your own second-branch checks (2.7), read by no collection:** `branchCodeSecond` = `nandavana-dharwad`.
+  | Variable (inside the collection) | Default                                 | The user it must hold                                      | Which collections |
+  | -------------------------------- | --------------------------------------- | ---------------------------------------------------------- | ----------------- |
+  | `branchCode`                     | `nandavana-hubballi`                    | the branch every login signs in at (access code)           | all 11            |
+  | `pharmacyAdminEmail`             | `mahesh.shetty@nandavana.example.org`   | **Pharmacy Admin** (Mahesh Shetty, PA002; both branches)   | all 11            |
+  | `pharmacistEmail`                | `lakshmi.prabhu@nandavana.example.org`  | **Pharmacist** (Lakshmi Prabhu, PH001; Hubballi Main only) | all 11            |
+  | `receptionEmail`                 | `anitha.gowda@nandavana.example.org`    | **Receptionist** (Anitha Gowda, RC001; no Pharmacy right)  | all 11            |
+  | `superEmail`                     | `ramesh.kulkarni@nandavana.example.org` | **Super Admin** (Ramesh Kulkarni, SA001)                   | 1, 2, 3 only      |
 
-  Do **not** add any variable whose name ends in `Access`, `Token` or `Refresh`, or is named `runId`, `medCode`, `supCode`, `lot`, `invoice`, `profileId`, `shiftId` and so on. The collections store their tokens and their run values in such names while they run, and a value in the environment would override it and break every later request.
+  `staffPassword` opens the Pharmacy Admin, the Pharmacist and the Receptionist. `superadminPassword` opens the Super Admin and is read only by collections 1 (access), 2 (suppliers) and 3 (medicines).
+
+  Do **not** add any variable whose name ends in `Access`, `Token` or `Refresh`, or is named `runId`, `medCode`, `supCode`, `lot`, `invoice`, `profileId`, `shiftId` and so on. The collections store their tokens and run values in such names while they run, and a value in the environment would override it and break every later request.
 
 - [ ] **2.2.3** Select the environment **Hospigo Local** (top right) before every run. Check that the API of the dev data is up: `curl http://127.0.0.1:3000/health`.
-- [ ] **2.2.4** Make **Hospigo isolated** the same way with the second column (it is only needed for 2.3). It also keeps `branchAdminPassword` and `indigoPassword` for the OPD collections.
+- [ ] **2.2.4** Only for 2.3 (the isolated stack): in Postman **Import** the file `postman/environments/hospigo-isolated.postman_environment.json` (drag it in from `D:\Indigo\Hospigo Code\postman\environments`). EXPECTED: an environment **Hospigo isolated** with `baseUrl` `http://127.0.0.1:3100`, `branchCode` `lakeshore-main`, the four Lakeshore emails and four empty secret slots. Type the passwords (`staffPassword`, `superadminPassword`, and for the OPD collections `branchAdminPassword`, `indigoPassword`) in **Current value** from `.env`. The file holds no password, so it can stay in the repository.
 
 ### 2.3 Optional: the same 11 collections on the isolated test stack
 
@@ -174,13 +174,13 @@ npm run build -w @hospigo/api
 npm run e2e:stack
 ```
 
-The last command stays open in its own terminal. Wait until it says the API and web are up. Then select **Hospigo isolated** and run the same order as 2.4. On the isolated database, the Pharmacist and Pharmacy Admin of Lakeshore are the ones made by `e2e:fresh`.
+The last command stays open in its own terminal. Wait until it says the API and web are up. Then select **Hospigo isolated** (not Hospigo Local) and run the same order as 2.4, with that environment kept selected. On the isolated database, the Pharmacist and Pharmacy Admin of Lakeshore are the ones made by `e2e:fresh`.
 
 ### 2.4 The order to run (Run collection > Run all)
 
 Run **one collection at a time, in this order**. After each one wait **65 seconds** (the login routes allow about 20 requests a minute; a 429 on a login request means you were too fast, it is not a bug). Never run two at the same time.
 
-For each collection: click the collection, press **Run**, keep **all requests ticked** ("Run all"), keep the environment **Hospigo Local**, press the orange **Run** button.
+For each collection: click the collection, press **Run**, keep **all requests ticked** ("Run all"), keep the environment you chose (**Hospigo Local** on the dev data), press the orange **Run** button.
 
 | Order | Collection                    | Wait 65 s, then |
 | ----- | ----------------------------- | --------------- |
@@ -202,7 +202,7 @@ On **Hospigo Local** a collection can be run again without a rebuild: every code
 
 - [ ] **2.5.1 Pass:** at the end of each run the summary shows **Failed: 0** and every request is green. Write the numbers (requests, tests passed) in the Results Log, row `P1` to `P11`.
 - [ ] **2.5.2 Failure:** for every red request write in the Results Log: the collection name, the request name (as it is shown in the runner), the HTTP status, and the message of the failed check (click the request, tab "Test Results"). Also paste the response body if it is short. Do not rerun the whole collection to "see if it goes away": run it once, note everything, and carry on with the next collection.
-- [ ] **2.5.3** If **every** request of a collection fails with 401 or 429: check the environment (2.2.2: the password, the branch code, no stray `...Access` variable) and wait 65 seconds, then run that collection once more. That is the only allowed rerun. A failure on the very first request that names a missing variable means the environment is incomplete: fill it and run again.
+- [ ] **2.5.3** If **every** request of a collection fails with 401 or 429: check the environment (2.2.2: the right password, no stray `...Access` variable; on the isolated stack the right environment is selected) and wait 65 seconds, then run that collection once more. That is the only allowed rerun. A first request that names a missing password means the environment lacks it: fill it and run again.
 - [ ] **2.5.4** After the 11 runs on Hospigo Local, open the web app as Mahesh Shetty, tab **Stock** and search `MT-`: the medicines of the runs are there. Open **Reports** (From and To = today): the bills of collection 11 are counted. Also check **Settings** of the Pharmacy: the business profile and the expiring-soon days are what they were before the run. EXPECTED: nothing of your own data changed.
 
 ### 2.6 What each collection still needs a second hospital for
@@ -220,15 +220,15 @@ None of the 11 collections **needs** a second hospital to run: every "another ho
 
 These are one-off requests you make yourself in Postman (a new request tab, no collection). They change nothing.
 
-**Second branch (Dharwad Clinic)**: Mahesh Shetty works in both branches. Sign in twice with the same body, only the code differs:
+**Second branch (Dharwad Clinic)**: Mahesh Shetty works in both branches. Sign in with the same body, only the code differs (`nandavana-dharwad` is typed in the body; do not add it to the environment):
 
-- [ ] **2.7.1** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"{{branchCodeSecond}}","email":"{{pharmacyAdminEmail}}","password":"{{staffPassword}}"}`. EXPECTED: 200 and an access token. Then `GET {{baseUrl}}/pharmacy/stock/overview` with `Authorization: Bearer <that token>`: 200, and the stock is **Dharwad's**, not Hubballi's (different items and numbers than with `branchCode`).
-- [ ] **2.7.2** Same login with the **Pharmacist** (`{{pharmacistEmail}}`) and `branchCodeSecond`. EXPECTED: the generic login error (400/401), because Lakshmi Prabhu is assigned to Hubballi Main only.
+- [ ] **2.7.1** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"nandavana-dharwad","email":"mahesh.shetty@nandavana.example.org","password":"{{staffPassword}}"}`. EXPECTED: 200 and an access token. Then `GET {{baseUrl}}/pharmacy/stock/overview` with `Authorization: Bearer <that token>`: 200, and the stock is **Dharwad's**, not Hubballi's (different items and numbers than at Hubballi Main).
+- [ ] **2.7.2** Same login with the **Pharmacist** (`lakshmi.prabhu@nandavana.example.org`) and `nandavana-dharwad`. EXPECTED: the generic login error (400/401), because Lakshmi Prabhu is assigned to Hubballi Main only.
 - [ ] **2.7.3** With the Hubballi token of Mahesh: `GET {{baseUrl}}/pharmacy/transfers/branches`. EXPECTED: 200, and the list holds **Dharwad Clinic** (the other branch that runs the Pharmacy), not Hubballi Main itself.
 
-**Module off (Sagarika Heart and Eye Centre has no Pharmacy)**: Sagarika's Super Admin (Lakshmi Prabhu, `lakshmi.prabhu@sagarika.example.org`, password `SEED_SUPERADMIN_PASSWORD`) must reach nothing of the Pharmacy. Add the variables `offBranchCode` = `sagarika-mangaluru` and `offEmail` = `lakshmi.prabhu@sagarika.example.org` to the environment first (read by no collection):
+**Module off (Sagarika Heart and Eye Centre has no Pharmacy)**: Sagarika's Super Admin (Lakshmi Prabhu, `lakshmi.prabhu@sagarika.example.org`, password `SEED_SUPERADMIN_PASSWORD`) must reach nothing of the Pharmacy. Type the values straight into the request (no variable is added to the environment):
 
-- [ ] **2.7.4** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"{{offBranchCode}}","email":"{{offEmail}}","password":"{{superadminPassword}}"}`. EXPECTED: 200 (the person is real, the hospital has OPD).
+- [ ] **2.7.4** `POST {{baseUrl}}/auth/hospital/login`, body `{"accessCode":"sagarika-mangaluru","email":"lakshmi.prabhu@sagarika.example.org","password":"{{superadminPassword}}"}`. EXPECTED: 200 (the person is real, the hospital has OPD).
 - [ ] **2.7.5** With that token: `GET {{baseUrl}}/pharmacy/health`, then `GET {{baseUrl}}/pharmacy/stock/overview`, then `GET {{baseUrl}}/pharmacy/medicines`. EXPECTED: **403 on all three**, with no hint that a module exists (the same answer as for the Receptionist of Nandavana). Note any 200 as a serious failure.
 - [ ] **2.7.6** With the Nandavana Pharmacy Admin token, `GET {{baseUrl}}/pharmacy/medicines/<any medicine id of Sagarika>` cannot be tried (Sagarika has none). Skip it and note "needs two hospitals with Pharmacy: use the isolated stack or the Jest suites".
 

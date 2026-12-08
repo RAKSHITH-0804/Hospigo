@@ -13,7 +13,7 @@
 ```markdown
 ## 9 Dec 2026 (Pharmacy Postman collections run on the dev data)
 
-- The 11 Pharmacy Postman collections no longer hold Lakeshore: `branchCode`, the logins and passwords come from the environment (Hospigo Local: Nandavana, `nandavana-hubballi`; isolated: `lakeshore-main`). A missing variable stops the first request with a clear message.
+- The 11 Pharmacy Postman collections no longer hold Lakeshore: `branchCode` and the emails are collection variables with the Nandavana defaults (the OPD method), the passwords come from the environment (Hospigo Local needs only `baseUrl`, `staffPassword`, `superadminPassword`). A ready-made environment `postman/environments/hospigo-isolated.postman_environment.json` (no secrets) overrides them with the Lakeshore values. Only a missing password stops the first request.
 - Data of every run starts with `MT-` and is new each run (codes, names, lots, invoices, coupons, keys). The billing collection uses the business profile that already bills, closes only the shift it opened and switches its licence off again.
 - Docs: `docs/guides/manual-test-pharmacy-full.md` section 2, `docs/guides/postman-run.md` (section 1b), `docs/guides/dev-accounts.md`. No seed change: Nandavana already has the Pharmacist and the Pharmacy Admin.
 
