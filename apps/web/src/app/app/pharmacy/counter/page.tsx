@@ -5,13 +5,7 @@ import { sessionConfig } from '@/config/session';
 import { requireKind } from '@/lib/auth/guards';
 import { fetchStaffOnServer } from '@/lib/patients/server';
 import { apiPath } from '@/lib/pharmacy/billing-api';
-import type { CounterRow } from '@/lib/pharmacy/billing-types';
-import type {
-  CounterMedicine,
-  CounterPrefill,
-  PaymentMode,
-  ShiftNow,
-} from '@/lib/pharmacy/counter-types';
+import type { CounterMedicine, CounterPrefill, PaymentMode } from '@/lib/pharmacy/counter-types';
 import { prescribedLine } from '@/lib/pharmacy/counter-basket';
 import type { RxDetail } from '@/lib/pharmacy/rx-types';
 
@@ -70,7 +64,7 @@ async function prefillOf(consultationId: string): Promise<CounterPrefill | undef
 
 /**
  * Pharmacy, the counter: selling a medicine. Needs pharmacy.sales.write (a walk-in) or pharmacy.dispense.write; the
- * API checks the same on every call. The payment modes and the shift are fetched here (in parallel) so the page
+ * API checks the same on every call. The payment modes are fetched here (in parallel) so the page
  * paints with them; the basket itself is kept in memory only. `?rx=<id>` brings a prescription of the inbox.
  */
 export default async function PharmacyCounterPage({
@@ -88,13 +82,9 @@ export default async function PharmacyCounterPage({
     typeof rxParam === 'string' && ID.test(rxParam) && may(PHARMACY_PERMISSION.dispenseWrite)
       ? rxParam
       : null;
-  const canShift = may(PHARMACY_PERMISSION.shiftUse);
-  const [modes, shift, counters, prefill] = await Promise.all([
+  // Shifts are hidden from the screens on purpose (9 Dec 2026): the backend (tables, API, permissions, the require-an-open-shift rule, which is off by default) is dormant, not removed.
+  const [modes, prefill] = await Promise.all([
     fetchStaffOnServer<{ items: PaymentMode[] }>(apiPath('counter/payment-modes')),
-    canShift ? fetchStaffOnServer<ShiftNow>(apiPath('shifts/current')) : Promise.resolve(null),
-    canShift
-      ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
-      : Promise.resolve(null),
     rxId ? prefillOf(rxId) : Promise.resolve(undefined),
   ]);
   return (
@@ -103,8 +93,6 @@ export default async function PharmacyCounterPage({
         // a new prescription is a new sale: the screen starts again from its basket
         key={prefill?.prescriptionId ?? 'walk-in'}
         modes={modes.status === 'ok' ? modes.data.items : []}
-        shift={shift && shift.status === 'ok' ? shift.data : { id: null }}
-        counters={counters && counters.status === 'ok' ? counters.data.items : []}
         prefill={prefill}
         can={{
           priceChange: may(PHARMACY_PERMISSION.salesPriceChange),
@@ -112,7 +100,6 @@ export default async function PharmacyCounterPage({
           offers: may(PHARMACY_PERMISSION.offersApply),
           department: may(PHARMACY_PERMISSION.departmentSupply),
           customers: may(PHARMACY_PERMISSION.customersRead),
-          shift: canShift,
         }}
       />
     </div>

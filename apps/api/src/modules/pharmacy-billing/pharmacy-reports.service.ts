@@ -588,6 +588,60 @@ export class PharmacyReportsService {
     });
   }
 
+  async dayCollectionXlsx(
+    actor: PharmacyActor,
+    q: { date?: string; userId?: string },
+  ): Promise<Buffer> {
+    const data = await this.dayCollection(actor, q);
+    const wb = new ExcelJS.Workbook();
+    const sheet = wb.addWorksheet('Day collection');
+    sheet.columns = [
+      { header: 'Date', key: 'date', width: 12 },
+      { header: 'Person', key: 'name', width: 26 },
+      { header: 'Bills', key: 'bills', width: 8 },
+      { header: 'Cash', key: 'cash', width: 14 },
+      { header: 'UPI', key: 'upi', width: 14 },
+      { header: 'Other modes', key: 'other', width: 14 },
+      { header: 'On credit', key: 'credit', width: 14 },
+      { header: 'Sold', key: 'sold', width: 14 },
+      { header: 'Credit notes', key: 'returns', width: 12 },
+      { header: 'Returns', key: 'returned', width: 14 },
+      { header: 'Net', key: 'net', width: 14 },
+    ];
+    sheet.getRow(1).font = { bold: true };
+    const rs = (p: number) => p / 100;
+    for (const r of data.rows) {
+      sheet.addRow({
+        date: data.date,
+        name: r.name,
+        bills: r.bills,
+        cash: rs(r.cashPaise),
+        upi: rs(r.upiPaise),
+        other: rs(r.otherPaise),
+        credit: rs(r.creditPaise),
+        sold: rs(r.soldPaise),
+        returns: r.returns,
+        returned: rs(r.returnedPaise),
+        net: rs(r.netPaise),
+      });
+    }
+    const t = data.totals;
+    sheet.addRow({
+      date: data.date,
+      name: 'Total',
+      bills: t.bills,
+      cash: rs(t.cashPaise),
+      upi: rs(t.upiPaise),
+      other: rs(t.otherPaise),
+      credit: rs(t.creditPaise),
+      sold: rs(t.soldPaise),
+      returns: t.returns,
+      returned: rs(t.returnedPaise),
+      net: rs(t.netPaise),
+    }).font = { bold: true };
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
   async collectionIn(tx: TenantTx, actor: PharmacyActor, r: Range, userId?: string) {
     const who = (col: string) =>
       userId ? Prisma.sql`AND ${Prisma.raw(col)} = ${userId}` : Prisma.empty;

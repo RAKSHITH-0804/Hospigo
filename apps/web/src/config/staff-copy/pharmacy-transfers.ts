@@ -10,7 +10,8 @@ export const pharmacyTransfersCopy = {
   >,
   loading: 'Loading transfers…',
   loadError: 'The transfers could not be loaded. Try again.',
-  empty: 'There are no transfers here yet.',
+  empty:
+    'There are no transfers yet. Send medicines to another branch, or wait for one to arrive here.',
   none: '—',
   newButton: 'New transfer',
   columns: {

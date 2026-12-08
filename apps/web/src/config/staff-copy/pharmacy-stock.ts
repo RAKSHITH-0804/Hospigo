@@ -32,8 +32,10 @@ export const pharmacyStockCopy = {
     all: 'All',
   } as Record<string, string>,
   empty: 'Nothing matches. Change the search or the filter.',
-  emptyShelf: 'There are no medicines on the shelf yet. Receive goods to start.',
-  emptyBatches: 'There are no batches yet. Receive goods to start.',
+  emptyShelf:
+    'There are no medicines on the shelf yet. Load the opening stock once (menu: Opening stock), or receive goods to start.',
+  emptyBatches:
+    'There are no batches yet. Load the opening stock once (menu: Opening stock), or receive goods to start.',
   emptyReceipts: 'No goods have been received yet.',
   none: '—',
   /** What a screen reader says for an empty cell that shows only a dash. */

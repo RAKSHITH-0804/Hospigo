@@ -75,7 +75,8 @@ export const pharmacyBillingShiftsCopy = {
     loadError: 'The summary could not be loaded. Try again.',
     from: 'From',
     to: 'To',
-    empty: 'Nothing was given to a department in this period.',
+    empty:
+      'Nothing was given to a department in this period. To supply a department (OT, a ward), make a New sale and choose a department supply.',
     department: 'Department',
     bills: 'Bills',
     units: 'Units',

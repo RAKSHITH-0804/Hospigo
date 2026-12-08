@@ -30,7 +30,6 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
   const [gstAfter, setGstAfter] = useState(initial.gstOnDiscountedPrice);
   const [stacking, setStacking] = useState(initial.allowOfferStacking);
   const [approval, setApproval] = useState(initial.returnNeedsApproval);
-  const [shift, setShift] = useState(initial.requireOpenShift);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
@@ -57,7 +56,6 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
     if (gstAfter !== saved.gstOnDiscountedPrice) body.gstOnDiscountedPrice = gstAfter;
     if (stacking !== saved.allowOfferStacking) body.allowOfferStacking = stacking;
     if (approval !== saved.returnNeedsApproval) body.returnNeedsApproval = approval;
-    if (shift !== saved.requireOpenShift) body.requireOpenShift = shift;
     if (Object.keys(body).length === 0) {
       setDone(true);
       return;
@@ -157,11 +155,7 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
           <Switch checked={approval} onChange={touch(setApproval)} label={copy.returnApproval} />
           <span className="type-small text-muted-foreground">{copy.returnApprovalHint}</span>
         </div>
-        <div className="flex flex-col gap-[var(--sp-2)]">
-          <span className="type-label">{copy.requireShift}</span>
-          <Switch checked={shift} onChange={touch(setShift)} label={copy.requireShift} />
-          <span className="type-small text-muted-foreground">{copy.requireShiftHint}</span>
-        </div>
+        {/* Shifts are hidden from the screens on purpose (9 Dec 2026): the "sell only inside an open shift" rule stays in the API, off by default. */}
         <div className="flex items-end">
           <Button type="submit" disabled={busy}>
             {busy ? saving.saving : copy.saveRules}

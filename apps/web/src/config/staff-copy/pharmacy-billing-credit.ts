@@ -8,7 +8,8 @@ export const pharmacyBillingCreditCopy = {
     typeLabel: 'Type',
     typeAll: 'All types',
     creditOnly: 'Credit allowed',
-    empty: 'No customer found.',
+    empty:
+      'No customer yet. Add a patient, a staff member or a walk-in to bill them again or to give credit.',
     add: 'Add a customer',
     edit: 'Edit',
     history: 'Purchases',
@@ -60,7 +61,7 @@ export const pharmacyBillingCreditCopy = {
     title: 'Dues',
     hint: 'Customers who owe the pharmacy money, with how old it is. Open one to take a payment (the oldest bill is paid first).',
     loadError: 'The dues could not be loaded. Try again.',
-    empty: 'Nobody owes the pharmacy anything.',
+    empty: 'Nobody owes the pharmacy anything. Credit sales show here until they are paid.',
     export: 'Download as Excel',
     columns: {
       name: 'Customer',

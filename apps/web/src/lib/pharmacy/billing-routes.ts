@@ -68,13 +68,18 @@ export const BILLING_RULES: readonly Rule[] = [
   {
     method: 'GET',
     pattern: re(
-      'reports/(daily-sales|payment-modes|gst-summary|returns|discounts|price-changes|register|stock-value)',
+      'reports/(day-collection|daily-sales|payment-modes|gst-summary|returns|discounts|price-changes|register|stock-value)',
     ),
   },
   {
     method: 'GET',
     pattern: re('reports/gst-summary/export'),
     download: { contentType: XLSX, fileName: 'pharmacy-gst-summary.xlsx' },
+  },
+  {
+    method: 'GET',
+    pattern: re('reports/day-collection/export'),
+    download: { contentType: XLSX, fileName: 'pharmacy-day-collection.xlsx' },
   },
 ];
 
@@ -89,6 +94,7 @@ export const BILLING_QUERY_KEYS = [
   'active',
   'from',
   'to',
+  'date',
   'kind',
   'customerId',
   'userId',

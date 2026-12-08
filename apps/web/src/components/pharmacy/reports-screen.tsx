@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
+import { DayCollectionReport } from '@/components/pharmacy/day-collection-report';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
@@ -43,6 +44,9 @@ type Def = {
 const m = (k: string) => (r: Row) => formatPaise(Number(r[k] ?? 0));
 const t = (k: string) => (r: Row) => String(r[k] ?? '');
 const mt = (k: string) => (r: Row) => formatPaise(Number(r[k] ?? 0));
+
+/** The Day collection draws its own screen; this stands in so the generic code has a definition. */
+const NO_DEF: Def = { columns: [], paged: false, needsDays: false };
 
 const DEFS: Record<string, Def> = {
   'daily-sales': {
@@ -247,8 +251,18 @@ const rowKey = (r: Row, i: number) =>
  * The Reports tab (admin): a day range in the hospital's days and one report at a time. Every number is the API's;
  * totals come in their own row. The register has its own right and is not listed without it.
  */
-export function ReportsScreen({ canRegister }: { canRegister: boolean }) {
-  const names = Object.keys(DEFS).filter((k) => k !== 'register' || canRegister);
+export function ReportsScreen({
+  canRegister,
+  branchName = '',
+}: {
+  canRegister: boolean;
+  branchName?: string;
+}) {
+  // the Day collection is the first report (it replaces the cash-drawer check)
+  const names = [
+    'day-collection',
+    ...Object.keys(DEFS).filter((k) => k !== 'register' || canRegister),
+  ];
   const today = dayInZone(new Date(), hospitalTimeZone());
   const weekAgo = dayInZone(new Date(Date.now() - WEEK_DAYS * 86_400_000), hospitalTimeZone());
   const [report, setReport] = useState(names[0]!);
@@ -257,10 +271,11 @@ export function ReportsScreen({ canRegister }: { canRegister: boolean }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const def = DEFS[report]!;
+  const def = DEFS[report] ?? NO_DEF;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      if (report === 'day-collection') return; // it loads its own numbers
       const res = await billingGet<Answer>(
         `reports/${report}`,
         {
@@ -304,6 +319,32 @@ export function ReportsScreen({ canRegister }: { canRegister: boolean }) {
       : 1;
   const daily = report === 'daily-sales' && data ? data.items : [];
   const maxNet = Math.max(1, ...daily.map((d) => Math.max(0, Number(d.netPaise ?? 0))));
+
+  const picker = (
+    <SelectField
+      label={copy.reportLabel}
+      value={report}
+      onChange={(e) => {
+        setReport(e.target.value);
+        setPage(1);
+      }}
+      data-testid="pb-report-select"
+    >
+      {names.map((k) => (
+        <option key={k} value={k}>
+          {copy.names[k]}
+        </option>
+      ))}
+    </SelectField>
+  );
+  if (report === 'day-collection') {
+    return (
+      <section className="section-stack" data-testid="pb-reports">
+        <div className="pb-filters">{picker}</div>
+        <DayCollectionReport branchName={branchName} />
+      </section>
+    );
+  }
 
   return (
     <section className="section-stack" aria-labelledby="pb-reports-title" data-testid="pb-reports">

@@ -3,7 +3,8 @@ export const pharmacyBillingOffersCopy = {
   title: 'Offers',
   hint: 'A discount the counter gives by itself (automatic) or when a coupon code is typed. An offer is switched off, never deleted.',
   loadError: 'The offers could not be loaded. Try again.',
-  empty: 'No offer yet.',
+  empty:
+    'No offer yet. Add one to take a percent or an amount off a bill, with or without a coupon code.',
   add: 'Add an offer',
   edit: 'Edit',
   filterLabel: 'Show',

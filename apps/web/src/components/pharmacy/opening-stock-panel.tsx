@@ -1,16 +1,18 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { importScreenConfig } from '@/config/imports';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 import {
   approveOpeningImport,
@@ -210,8 +212,32 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
 
   return (
     <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
+      <section className="pd-card" aria-labelledby="os-how-title" data-testid="os-how">
+        <h2 id="os-how-title" className="type-section-title">
+          {copy.howTitle}
+        </h2>
+        <ol className="pd-steps">
+          {copy.steps.map((step, index) => (
+            <li key={step.title} className="pd-step">
+              <span className="pd-step-mark" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="pd-step-text">
+                <span className="type-label-strong">{step.title}</span>
+                <br />
+                <span className="type-small text-muted-foreground">{step.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <div className="cluster-end">
+        <a
+          className={buttonVariants({ variant: 'outline' })}
+          href={PHARMACY_OPENING_ROUTES.template}
+        >
+          {copy.template}
+        </a>
         <label className="field-label">
           {copy.uploadLabel}
           <input
@@ -225,13 +251,31 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
         <Button type="button" onClick={() => void onUpload()} disabled={busy !== null}>
           {busy === 'upload' ? copy.uploading : copy.upload}
         </Button>
-        <a
-          className="type-label text-primary underline-offset-4 hover:underline"
-          href={PHARMACY_OPENING_ROUTES.template}
-        >
-          {copy.template}
-        </a>
       </div>
+      <p className="type-small text-muted-foreground" data-testid="os-before">
+        <strong>{copy.beforeYouStart}</strong>{' '}
+        {copy.beforeText.split(/(\{medicines\}|\{suppliers\})/).map((part, i) =>
+          part === '{medicines}' ? (
+            <Link
+              key={i}
+              href={pharmacyTabHref('medicines')}
+              className="text-primary underline underline-offset-4"
+            >
+              {copy.medicinesLink}
+            </Link>
+          ) : part === '{suppliers}' ? (
+            <Link
+              key={i}
+              href={pharmacyTabHref('suppliers')}
+              className="text-primary underline underline-offset-4"
+            >
+              {copy.suppliersLink}
+            </Link>
+          ) : (
+            part
+          ),
+        )}
+      </p>
       {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
 
       {detail ? (

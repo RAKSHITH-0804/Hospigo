@@ -5,7 +5,7 @@ export const pharmacyBillingReturnsCopy = {
     hint: 'The credit notes of this branch. A return is made from a bill: open the bill in Bills and press Return.',
     loadError: 'The returns could not be loaded. Try again.',
     search: 'Search by credit note number',
-    empty: 'No return found.',
+    empty: 'No credit note yet. To take medicines back, open a bill under Bills and press Return.',
     columns: {
       number: 'Credit note',
       bill: 'Bill',

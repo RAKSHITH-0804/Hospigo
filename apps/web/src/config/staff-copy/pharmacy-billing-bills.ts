@@ -5,7 +5,7 @@ export const pharmacyBillingBillsCopy = {
   hint: 'The bills of this branch. Open one to see its lines and payments, or print it.',
   mineHint: 'The bills you made at this branch.',
   loadError: 'The bills could not be loaded. Try again.',
-  empty: 'No bill matches.',
+  empty: 'No bill found. Bills show here as soon as you make a sale: press New sale.',
   filters: {
     from: 'From',
     to: 'To',

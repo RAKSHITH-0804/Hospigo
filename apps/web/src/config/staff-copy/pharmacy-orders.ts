@@ -10,7 +10,8 @@ export const pharmacyOrdersCopy = {
   searchPlaceholder: 'Order number',
   loading: 'Loading orders…',
   loadError: 'The orders could not be loaded. Try again.',
-  empty: 'There are no purchase orders here yet.',
+  empty:
+    'There are no purchase orders yet. Make one to tell a supplier what you need, then receive the goods against it.',
   none: '—',
   newButton: 'New purchase order',
   status: {

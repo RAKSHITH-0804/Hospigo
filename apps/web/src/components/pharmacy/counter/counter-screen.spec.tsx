@@ -24,7 +24,6 @@ const can: CounterCan = {
   offers: false,
   department: false,
   customers: false,
-  shift: false,
 };
 const med = (over: Partial<CounterMedicine> = {}): CounterMedicine => ({
   id: 'm1',
@@ -110,7 +109,7 @@ function setup(medicine = med(), quote = quoteOf()) {
           },
     ),
   );
-  return render(<CounterScreen modes={modes} shift={{ id: null }} counters={[]} can={can} />);
+  return render(<CounterScreen modes={modes} can={can} />);
 }
 
 async function addMedicine() {
@@ -320,8 +319,6 @@ describe('the counter', () => {
     render(
       <CounterScreen
         modes={modes}
-        shift={{ id: null }}
-        counters={[]}
         can={can}
         prefill={{
           prescriptionId: 'rx1',
@@ -380,8 +377,6 @@ describe('the counter', () => {
     render(
       <CounterScreen
         modes={modes}
-        shift={{ id: null }}
-        counters={[]}
         can={can}
         prefill={{
           prescriptionId: 'rx1',
@@ -459,8 +454,6 @@ describe('the counter: prescription quantities and the batch menu', () => {
     render(
       <CounterScreen
         modes={modes}
-        shift={{ id: null }}
-        counters={[]}
         can={can}
         prefill={{
           prescriptionId: 'rx1',

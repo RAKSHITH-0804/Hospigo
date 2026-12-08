@@ -14,14 +14,12 @@ import {
 import { CounterPayment } from '@/components/pharmacy/counter/counter-payment';
 import { CounterRegisterDialog } from '@/components/pharmacy/counter/counter-register-dialog';
 import { CounterSearch } from '@/components/pharmacy/counter/counter-search';
-import { CounterShiftBanner } from '@/components/pharmacy/counter/counter-shift-banner';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { billingSend, newAttemptKey } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import { billAutoPrintHref } from '@/lib/pharmacy/billing-links';
 import { paiseOfInput } from '@/lib/pharmacy/billing-format';
-import type { CounterRow } from '@/lib/pharmacy/billing-types';
 import {
   addToBasket,
   emptyRegister,
@@ -44,7 +42,6 @@ import type {
   QuoteLine,
   RegisterEntry,
   SaleResult,
-  ShiftNow,
 } from '@/lib/pharmacy/counter-types';
 import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
 
@@ -57,7 +54,6 @@ export type CounterCan = {
   offers: boolean;
   department: boolean;
   customers: boolean;
-  shift: boolean;
 };
 
 type QuoteState = {
@@ -89,14 +85,10 @@ const lineIndexOf = (field: string | undefined): number | null => {
  */
 export function CounterScreen({
   modes,
-  shift,
-  counters,
   can,
   prefill,
 }: {
   modes: PaymentMode[];
-  shift: ShiftNow;
-  counters: CounterRow[];
   can: CounterCan;
   prefill?: CounterPrefill;
 }) {
@@ -417,7 +409,6 @@ export function CounterScreen({
           </Alert>
         </div>
       ) : null}
-      {can.shift ? <CounterShiftBanner initial={shift} counters={counters} /> : null}
       <div className="pb-counter">
         <div className="pb-counter-main">
           <fieldset className="pb-lock" disabled={unsure}>

@@ -12,7 +12,8 @@ export const pharmacyRxCopy = {
   loading: 'Loading prescriptions…',
   loadError: 'The prescriptions could not be loaded. Try again.',
   empty: 'No prescription matches. Change the search or the filter.',
-  emptyInbox: 'There are no open prescriptions in this branch.',
+  emptyInbox:
+    'There are no open prescriptions. They show here when a doctor completes one. You can still make a bill without a prescription: press New sale.',
   none: '—',
   card: {
     open: 'Open prescription',
