@@ -15,13 +15,12 @@ import {
   ADVICE,
   CITIES,
   DIAGNOSES,
-  DOSES,
-  DURATIONS,
   FIRST_NAMES_F,
   FIRST_NAMES_M,
-  FREQUENCIES,
   LAST_NAMES,
   MEDICINES,
+  PINNED_PRESCRIPTION,
+  REGIMENS,
   SHOWCASE_HOSPITALS,
   SYMPTOMS,
   TESTS,
@@ -624,12 +623,17 @@ async function makeHistory(
         diagnosis: pick(rand, DIAGNOSES),
         advice: pick(rand, ADVICE),
       });
-      const items = Array.from({ length: 1 + Math.floor(rand() * 3) }, () => ({
-        medicineId: pick(rand, s.medicineIds),
-        dose: pick(rand, DOSES),
-        frequency: pick(rand, FREQUENCIES),
-        duration: pick(rand, DURATIONS),
-      }));
+      // the dose, frequency and days fit the form of the medicine (a tablet is "1 tablet", a syrup is in ml)
+      const items = Array.from({ length: 1 + Math.floor(rand() * 3) }, () => {
+        const at = Math.floor(rand() * s.medicineIds.length);
+        const regimen = REGIMENS[MEDICINES[at]!.form] ?? REGIMENS.Tablet!;
+        return {
+          medicineId: s.medicineIds[at]!,
+          dose: pick(rand, regimen.doses),
+          frequency: pick(rand, regimen.frequencies),
+          duration: pick(rand, regimen.durations),
+        };
+      });
       // a medicine only once per prescription
       const unique = items.filter(
         (item, index) => items.findIndex((x) => x.medicineId === item.medicineId) === index,
@@ -664,7 +668,64 @@ async function makeHistory(
       }
     }
   }
+  if (s.hospital.moduleCodes.includes('PHARMACY')) {
+    await pinnedPrescription();
+    visits += 1;
+  }
   return { visits, refunds };
+
+  /** Vasanthi Bhat today, with a finished prescription whose three medicines can all be billed (15, 15 and 30 tablets). */
+  async function pinnedPrescription(): Promise<void> {
+    const reception = pick(rand, recv);
+    clock.set(new Date(Date.now() - 25 * 60_000));
+    const created = await call('post', '/patients', reception, PINNED_PRESCRIPTION.patient);
+    if (created.status !== 201 && created.status !== 200) {
+      throw new Error(
+        `pinned patient failed ${created.status} ${JSON.stringify(created.body).slice(0, 200)}`,
+      );
+    }
+    const doctor = s.doctors[0]!;
+    const choice = {
+      patientId: created.body.id as string,
+      doctorProfileId: doctor.profileId,
+      visitType: 'NEW',
+    };
+    const preview = await call('post', '/opd/visits/preview', reception, choice);
+    const total = preview.body.totalPaise as number;
+    const visit = await call('post', '/opd/visits', reception, {
+      ...choice,
+      idempotencyKey: `SHOW-${s.hospital.code}-pinned-rx`,
+      expectedTotalPaise: total,
+      receptionSymptoms: 'Tiredness and acidity',
+      ...(total > 0 ? { payments: [{ paymentModeCode: 'CASH', amountPaise: total }] } : {}),
+    });
+    if (visit.status !== 201 && visit.status !== 200) {
+      throw new Error(
+        `pinned visit failed ${visit.status} ${JSON.stringify(visit.body).slice(0, 200)}`,
+      );
+    }
+    const visitId = visit.body.id as string;
+    const doctorToken = doctorTokens.get(doctor.profileId)!;
+    clock.set(new Date(clock.now().getTime() + 5 * 60_000));
+    await call('post', `/opd/visits/${visitId}/start`, doctorToken);
+    await call('put', `/opd/visits/${visitId}/consultation`, doctorToken, {
+      complaints: 'Tiredness, acidity after meals',
+      diagnosis: 'Type 2 diabetes with raised cholesterol',
+      advice: 'Diet control, a daily walk, review in 15 days with the sugar report',
+    });
+    const items = PINNED_PRESCRIPTION.lines.map((line) => ({
+      medicineId: s.medicineIds[MEDICINES.findIndex((m) => m.code === line.code)]!,
+      dose: line.dose,
+      frequency: line.frequency,
+      duration: line.duration,
+    }));
+    const saved = await call('put', `/opd/visits/${visitId}/prescription`, doctorToken, { items });
+    clock.set(new Date(clock.now().getTime() + 5 * 60_000));
+    const done = await call('post', `/opd/visits/${visitId}/complete`, doctorToken);
+    if (saved.status >= 300 || done.status >= 300) {
+      throw new Error(`pinned prescription failed ${saved.status} ${done.status}`);
+    }
+  }
 }
 
 export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOptions): Promise<void> {

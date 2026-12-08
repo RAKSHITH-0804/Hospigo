@@ -32,3 +32,11 @@ Approved design: `docs/design/pharmacy-ui/` (7 screens and a README). Built in s
 - **Set-up card is compact and can be dismissed** (localStorage, key per branch, value = the done step names; shown again when a step changes). Not stored: any personal data.
 - **Settings pages are one card**: the shell wraps the page; a section that was its own card is flattened inside it; Show help lives in the card header.
 - Placeholder modules (IPD, Lab, Booking) are still shown to Receptionist and Doctor on purpose (until they get permission codes).
+
+## Bill this, blocked medicines and the dev data (9 Dec 2026)
+
+- **No exact-quantity field.** A prescription line has only dose, frequency and days; the quantity is always worked out (units, bottles, inhalers). A real quantity would need a change of the doctor's form and the schema: not done.
+- **`blockedReason` is an additive field** of the counter medicine list (so the screen can say why); no existing behaviour changed.
+- **Bulk GST was already there**; the Set GST links lead to it (`#missing-gst`).
+- **Dev data rules:** GST 5% or 12% on every showcase medicine except three left blank on purpose (`WITHOUT_GST` in `showcase-data.ts`: Clobetasol cream, Folic acid 5 mg, Iron and Folic acid; none is on a worked bill of the manual test). The prescription of Vasanthi Bhat is written by hand (`PINNED_PRESCRIPTION`) and its three medicines are kept well stocked and far from expiry.
+- **Seed check on the test database.** The seed refuses any database but `hospigo` (to keep the dev data safe), so it was checked on an isolated `hospigo_test` through a scratch runner, then the test database was rebuilt with `npm run e2e:fresh`. `npm run dev:reset` was NOT run here (it would wipe the manual-test data).

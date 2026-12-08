@@ -11,6 +11,16 @@
 ### Entry template
 
 ```markdown
+## 9 Dec 2026 (Bill this, blocked medicines, realistic dev data)
+
+- **Bill this** puts every sellable medicine of the prescription into the basket with the quantity worked out from dose x times a day x days, rounded up (a syrup in ml and an inhaler in puffs are rounded up to whole bottles and inhalers when the strength text says how much one holds). The prescription has no exact-quantity field, so the quantity is always worked out; the doctor's words show under the medicine name ("Prescribed: 1 tablet, Once a day, 15 days = 15 tablets"). The prescription window has a **Whole course** column.
+- A medicine left out gets one exact sentence each (GST not set, out of stock with the same medicine in stock, expired, not in the medicine list, not at this branch, already given or marked). The generic "or" sentence is gone.
+- In the counter search a medicine that cannot be sold stays visible; pressing it or Enter says why. GST not set: a **Set GST** link (people who may write masters) to the box "Medicines without a GST rate", else "Ask your pharmacy admin". API: `GET /pharmacy/counter/medicines` has a new additive field `blockedReason` (GST_NOT_SET, OUT_OF_STOCK, EXPIRED); the prescription lines have `totalDose`. No behaviour or migration changed.
+- Bulk GST already existed (`PATCH /pharmacy/medicines-gst/bulk`, `pharmacy.masters.write`, audited with counts only, box under the Medicines list); nothing new was needed except the links.
+- Singular and plural fixed across Pharmacy ("1 of 1 medicine still to give", "1 day left", "1 prescription waiting", ...).
+- **Dev data (`npm run dev:reset`):** every medicine has GST 5% or 12% except exactly three left blank on purpose (Clobetasol cream, Folic acid 5 mg, Iron and Folic acid); tablets and capsules are sold loose; prescriptions fit the form (1 tablet, 1 capsule, ml for syrups, puffs for inhalers, drops) with countable frequencies; the prescription of Vasanthi Bhat (Glimepiride, Atorvastatin, Domperidone) is written by hand, always has stock and fills the basket with 15 / 15 / 30 tablets. The worked totals of the manual test do not change (they use only the `MT-` medicines); the counts that did change (Missing GST list 5 rows, dashboard "4 medicines have no GST rate") are updated in the manual test file.
+- Tests: API (units, `totalDose`, `blockedReason`), web (basket mapping and reasons, search reasons, Set GST link, plural), seed spec, Playwright (Bill this basket and reason lines, blocked search results).
+
 ## 9 Dec 2026 (Pharmacy UI polish round 2)
 
 - Sidebar: **Pharmacy mode**. Inside Pharmacy (and the counter) the sidebar shows the Pharmacy menu with a link **← Hospital menu** (not shown to a person who has only Pharmacy rights); outside, Pharmacy is one plain item of the main menu. Exactly one item is highlighted (pure matching functions, unit-tested); thin dark scrollbar; the admin menu fits a 1920 x 1080 screen without scrolling.

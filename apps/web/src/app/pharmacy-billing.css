@@ -187,12 +187,12 @@ a.pb-tile:hover {
   text-align: left;
   cursor: pointer;
 }
-.pb-result:hover:not(:disabled),
+.pb-result:hover:not([aria-disabled='true']),
 .pb-result:focus-visible {
   background: var(--accent);
   color: var(--accent-foreground);
 }
-.pb-result:disabled {
+.pb-result[aria-disabled='true'] {
   opacity: 0.6;
   cursor: not-allowed;
 }
