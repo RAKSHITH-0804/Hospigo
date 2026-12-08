@@ -9,6 +9,8 @@ export const coreCopy = {
   hqTitle: 'HQ',
   sampleData: 'Sample data',
   comingLater: 'Coming later.',
+  comingLaterNote: 'This module is not available yet. Nothing here needs your action.',
+  backToWorkspace: 'Back to workspace',
   signOut: 'Sign out',
   signingOut: 'Signing out…',
   poweredByIndigo: 'Powered by Indigo',

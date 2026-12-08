@@ -271,3 +271,23 @@
 .settings-card > .form-card-head {
   align-items: center;
 }
+
+/* ---- redesign: form cards and the item grid in the design's style ---- */
+.form-card {
+  gap: 1.125rem;
+  padding: 1.375rem;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+.form-grid {
+  gap: 1.125rem 1.375rem;
+}
+.modal-foot {
+  background: var(--table-header);
+}
+.item-grid-head .item-head-cell {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}

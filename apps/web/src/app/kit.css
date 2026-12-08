@@ -896,3 +896,38 @@ h1.type-heading {
   font-size: 0.8125rem;
   font-weight: 600;
 }
+
+/* Empty and placeholder states: a calm panel, 56 px icon tile. */
+.kit-state {
+  gap: 0.625rem;
+  padding: 2rem 1.5rem;
+}
+.kit-state-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+}
+.kit-state .type-label-strong {
+  font-size: var(--font-size-section);
+  font-weight: 700;
+}
+.coming-later-card {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  padding-block: 1.5rem;
+}
+.coming-later-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-button-height);
+  padding-inline: 0.875rem;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  font-weight: 600;
+}
+.coming-later-back:hover {
+  border-color: var(--primary);
+}
