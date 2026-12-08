@@ -11,6 +11,13 @@
 ### Entry template
 
 ```markdown
+## Unreleased: Pharmacy billing web screens (W1 to W11), 9 Dec 2026
+
+- New screens on the Pharmacy page: home tiles, Billing settings, GST on medicines and the missing-GST list, the counter, Bills and My bills with A4, A5 and plain text print, Customers and Dues (with receipts and Excel), Offers, Returns with credit notes, Shifts and Department supply, Reports.
+- API: `GET /pharmacy/sales/mine`; `unitRatePaise` on the quote and the bill; `medicineId` on prescription lines; payment modes open to people who take dues or returns; department bills print "Paid by patient, given to hospital department <name>".
+- Test fixtures and browser-test data now use realistic names (Lakeshore Hospital, Greenfield Hospital); a scan test keeps Demo, Mock, Test, Seed, Sample, North and South out.
+- Fixed: a click on a Pharmacy home tile did not switch the tab.
+
 ## YYYY-MM-DD — Phase X Step Y — <short title>
 
 - **Commit hash(es):** <hashes or unverified>

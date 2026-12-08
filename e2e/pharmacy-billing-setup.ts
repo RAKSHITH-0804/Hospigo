@@ -8,8 +8,6 @@ import { makerFor, runTail, supplierNameFor } from './realistic';
  */
 export type SetupMedicine = { id: string; code: string; name: string };
 
-const suffix = runTail();
-
 export async function post<T>(
   page: Page,
   url: string,
@@ -73,6 +71,7 @@ export async function stockMedicines(
     mrpPerPackPaise?: number;
   }>,
 ): Promise<Record<string, StockedMedicine>> {
+  const suffix = runTail();
   const supplier = await post<{ id: string }>(admin, '/api/staff/pharmacy/suppliers', {
     code: `SUP${suffix}`,
     name: supplierNameFor(suffix),
