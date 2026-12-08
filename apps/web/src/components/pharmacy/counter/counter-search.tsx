@@ -1,0 +1,155 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { SearchBox } from '@/components/ui/search-box';
+import { staffCopy } from '@/config/staff-copy';
+import { formatPaise } from '@/config/money';
+import { billingGet } from '@/lib/pharmacy/billing-api';
+import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
+import type { CounterMedicine } from '@/lib/pharmacy/counter-types';
+
+const copy = staffCopy.pharmacy.billing.counter.search;
+const MIN_CHARS = 2;
+const WAIT_MS = 250;
+
+/**
+ * The medicine search of the counter: name, code or a scanned code (a scanner types the code and presses Enter).
+ * Answers of an older keystroke are dropped; Enter adds the exact code match, else the first medicine that can be sold.
+ */
+export function CounterSearch({
+  onPick,
+  disabled,
+}: {
+  onPick: (medicine: CounterMedicine) => void;
+  disabled?: boolean;
+}) {
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState<CounterMedicine[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const listId = useId();
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < MIN_CHARS) {
+      setItems(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    const timer = setTimeout(() => {
+      void billingGet<{ items: CounterMedicine[] }>(
+        'counter/medicines',
+        { q: term },
+        controller.signal,
+      ).then((res) => {
+        if (controller.signal.aborted) return;
+        setLoading(false);
+        if (!res.ok) {
+          setError(billingErrorMessage(res));
+          return;
+        }
+        setError(null);
+        setItems(res.data.items);
+      });
+    }, WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q]);
+
+  function pick(m: CounterMedicine) {
+    onPick(m);
+    setQ('');
+    setItems(null);
+    boxRef.current?.querySelector('input')?.focus();
+  }
+
+  function onEnter() {
+    if (!items) return;
+    const term = q.trim().toLowerCase();
+    const exact = items.find((m) => m.code.toLowerCase() === term && m.canSell);
+    const first = exact ?? items.find((m) => m.canSell);
+    if (first) pick(first);
+  }
+
+  return (
+    <div className="pb-search" ref={boxRef}>
+      <SearchBox
+        label={copy.label}
+        placeholder={copy.placeholder}
+        value={q}
+        disabled={disabled}
+        autoFocus
+        autoComplete="off"
+        aria-controls={listId}
+        data-testid="pb-search"
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onEnter();
+          } else if (e.key === 'Escape') {
+            setQ('');
+          }
+        }}
+      />
+      <p className="type-small text-muted-foreground">{copy.hint}</p>
+      {error ? (
+        <p role="alert" className="type-small text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {q.trim().length >= MIN_CHARS ? (
+        <ul id={listId} className="pb-results" aria-label={copy.label} data-testid="pb-results">
+          {loading && !items ? (
+            <li className="pb-result-note type-small text-muted-foreground">{copy.searching}</li>
+          ) : null}
+          {items && items.length === 0 ? (
+            <li className="pb-result-note type-small text-muted-foreground">{copy.empty}</li>
+          ) : null}
+          {(items ?? []).map((m) => (
+            <li key={m.id}>
+              <button
+                type="button"
+                className="pb-result"
+                disabled={!m.canSell}
+                onClick={() => pick(m)}
+                data-testid="pb-result"
+              >
+                <span className="pb-result-name">{m.name}</span>
+                <span className="pb-result-meta type-small">
+                  {m.code}
+                  {m.manufacturer ? ` · ${m.manufacturer}` : ''}
+                  {m.mrpPerPackPaise !== null
+                    ? ` · ${copy.mrp.replace('{price}', formatPaise(m.mrpPerPackPaise))}`
+                    : ''}
+                </span>
+                <span className="pb-result-badges">
+                  {m.sellableUnits > 0 ? (
+                    <Badge variant="info">
+                      {copy.stock.replace('{n}', String(m.sellableUnits))}
+                    </Badge>
+                  ) : (
+                    <Badge variant="neutral">{copy.outOfStock}</Badge>
+                  )}
+                  {!m.gstSet ? <Badge variant="neutral">{copy.gstNotSet}</Badge> : null}
+                  {m.schedule === 'H1' || m.schedule === 'NARCOTIC' ? (
+                    <Badge variant="navy">
+                      {copy.schedule.replace('{s}', m.schedule === 'H1' ? 'H1' : 'X')}
+                    </Badge>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

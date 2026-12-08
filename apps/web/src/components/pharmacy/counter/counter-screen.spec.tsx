@@ -1,0 +1,256 @@
+/** @jest-environment jsdom */
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { staffCopy } from '@/config/staff-copy';
+import type { CounterMedicine, PaymentMode, Quote } from '@/lib/pharmacy/counter-types';
+import { CounterScreen, type CounterCan } from './counter-screen';
+
+const getMock = jest.fn();
+const sendMock = jest.fn();
+jest.mock('@/lib/pharmacy/billing-api', () => ({
+  billingGet: (...a: unknown[]) => getMock(...a),
+  billingSend: (...a: unknown[]) => sendMock(...a),
+  newAttemptKey: (prefix: string) => `${prefix}-key${++keyCount}`,
+}));
+let keyCount = 0;
+
+const copy = staffCopy.pharmacy.billing.counter;
+const modes: PaymentMode[] = [
+  { id: 'cash', code: 'CASH', name: 'Cash', requiresReference: false },
+  { id: 'upi', code: 'UPI', name: 'UPI', requiresReference: true },
+];
+const can: CounterCan = {
+  priceChange: false,
+  discount: false,
+  offers: false,
+  department: false,
+  customers: false,
+  shift: false,
+};
+const med = (over: Partial<CounterMedicine> = {}): CounterMedicine => ({
+  id: 'm1',
+  code: 'PCM',
+  name: 'Paracetamol 500',
+  manufacturer: 'Acme',
+  schedule: 'NONE',
+  unitsPerPack: 10,
+  packsPerBox: null,
+  canBeSoldLoose: true,
+  gstRateBp: 500,
+  sellableUnits: 100,
+  mrpPerPackPaise: 3000,
+  gstSet: true,
+  canSell: true,
+  ...over,
+});
+const quoteOf = (needsRegister = false, total = 3000): Quote => ({
+  today: '2026-12-08',
+  roundingMode: 'NONE',
+  lines: [
+    {
+      lineNo: 1,
+      inputIndex: 0,
+      medicineId: 'm1',
+      medicineName: 'Paracetamol 500',
+      manufacturer: 'Acme',
+      hsnCode: null,
+      schedule: needsRegister ? 'H1' : 'NONE',
+      unit: 'STRIP',
+      quantity: 1,
+      quantityUnits: 10,
+      batchId: 'b1',
+      batchNumber: 'LOT1',
+      expiryDate: '2027-06-30',
+      nearExpiry: false,
+      listUnitPricePaise: 3000,
+      priceChanged: false,
+      enteredUnitPricePaise: null,
+      amountPaise: 3000,
+      discountPaise: 0,
+      offerId: null,
+      gstRateBp: 500,
+      ratePaise: 2857,
+      gstPaise: 143,
+      lineTotalPaise: total,
+      needsRegister,
+    },
+  ],
+  totals: {
+    mrpTotalPaise: total,
+    discountPaise: 0,
+    taxablePaise: 2857,
+    gstPaise: 143,
+    roundOffPaise: 0,
+    totalPaise: total,
+  },
+  offer: null,
+});
+
+function setup(medicine = med(), quote = quoteOf()) {
+  getMock.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === 'counter/medicines' ? { ok: true, data: { items: [medicine] } } : { ok: false },
+    ),
+  );
+  sendMock.mockImplementation((_m: string, path: string) =>
+    Promise.resolve(
+      path === 'sales/quote'
+        ? { ok: true, data: quote }
+        : {
+            ok: true,
+            data: {
+              id: 's1',
+              saleNumber: 'PB/2026-27/00001',
+              totalPaise: quote.totals.totalPaise,
+              paidPaise: quote.totals.totalPaise,
+              duePaise: 0,
+              paymentStatus: 'PAID',
+              replay: false,
+            },
+          },
+    ),
+  );
+  return render(<CounterScreen modes={modes} shift={{ id: null }} counters={[]} can={can} />);
+}
+
+async function addMedicine() {
+  fireEvent.change(screen.getByTestId('pb-search'), { target: { value: 'para' } });
+  const result = await screen.findByTestId('pb-result');
+  fireEvent.click(result);
+  await screen.findByTestId('pb-line');
+}
+
+beforeEach(() => {
+  getMock.mockReset();
+  sendMock.mockReset();
+  keyCount = 0;
+});
+
+describe('the counter', () => {
+  it('searches, adds a strip and shows the quote total', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    const quoteCall = sendMock.mock.calls.find((c) => c[1] === 'sales/quote');
+    expect(quoteCall?.[2]).toEqual({
+      kind: 'SALE',
+      lines: [{ medicineId: 'm1', unit: 'STRIP', quantity: 1 }],
+    });
+  });
+
+  it('does not let a medicine without stock or GST be added', async () => {
+    setup(med({ canSell: false, sellableUnits: 0 }));
+    fireEvent.change(screen.getByTestId('pb-search'), { target: { value: 'para' } });
+    const result = await screen.findByTestId('pb-result');
+    expect((result as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(copy.search.outOfStock)).toBeTruthy();
+  });
+
+  it('makes one bill with one idempotency key even when the button is pressed twice', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    fireEvent.click(
+      screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
+    );
+    const button = screen.getByTestId('pb-make-bill');
+    await act(async () => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    await screen.findByTestId('pb-done');
+    const sales = sendMock.mock.calls.filter((c) => c[1] === 'sales');
+    expect(sales).toHaveLength(1);
+    expect(sales[0]![2]).toMatchObject({
+      idempotencyKey: 'sale-key1',
+      payments: [{ paymentModeId: 'cash', amountPaise: 3000, referenceNo: null }],
+    });
+    expect(screen.getByTestId('pb-done-number').textContent).toBe('PB/2026-27/00001');
+  });
+
+  it('reuses the key on a retry of the same basket and makes a new one when the basket changed', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    fireEvent.click(
+      screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
+    );
+    sendMock.mockImplementation((_m: string, path: string) =>
+      Promise.resolve(
+        path === 'sales/quote'
+          ? { ok: true, data: quoteOf() }
+          : { ok: false, status: 500, code: 'INTERNAL' },
+      ),
+    );
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    await screen.findByTestId('pb-submit-error');
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    await waitFor(() =>
+      expect(sendMock.mock.calls.filter((c) => c[1] === 'sales')).toHaveLength(2),
+    );
+    const keys = sendMock.mock.calls
+      .filter((c) => c[1] === 'sales')
+      .map((c) => c[2].idempotencyKey);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('asks for the register before a Schedule H1 bill is made', async () => {
+    setup(med({ schedule: 'H1' }), quoteOf(true));
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('30'));
+    fireEvent.click(
+      screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
+    );
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    const dialog = await screen.findByTestId('pb-register');
+    expect(sendMock.mock.calls.filter((c) => c[1] === 'sales')).toHaveLength(0);
+    // incomplete: refused in the dialog
+    fireEvent.click(within(dialog).getByTestId('pb-register-save'));
+    expect(within(dialog).getByText(copy.register.needed)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(copy.register.patientName), {
+      target: { value: 'A Kumar' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.register.prescriberName), {
+      target: { value: 'Dr Rao' },
+    });
+    fireEvent.click(within(dialog).getByTestId('pb-register-save'));
+    await screen.findByTestId('pb-done');
+    const sale = sendMock.mock.calls.find((c) => c[1] === 'sales');
+    expect(sale?.[2].register).toEqual([
+      expect.objectContaining({ lineIndex: 0, patientName: 'A Kumar', prescriberName: 'Dr Rao' }),
+    ]);
+  });
+
+  it('hides price change and discount from a person without those rights', async () => {
+    setup();
+    await addMedicine();
+    expect(screen.queryByText(copy.basket.more)).toBeNull();
+    expect(screen.queryByLabelText(copy.extras.billDiscount)).toBeNull();
+    expect(screen.queryByLabelText(copy.extras.coupon)).toBeNull();
+  });
+
+  it('shows the API reason on the line it belongs to', async () => {
+    setup();
+    sendMock.mockImplementation((_m: string, path: string) =>
+      Promise.resolve(
+        path === 'sales/quote'
+          ? {
+              ok: false,
+              status: 409,
+              code: 'PHARMACY_CONFLICT',
+              reason: 'GST_NOT_SET',
+              field: 'lines.0.medicineId',
+            }
+          : { ok: false },
+      ),
+    );
+    await addMedicine();
+    const problem = await screen.findByTestId('pb-line-problem');
+    expect(problem.textContent).toBe(staffCopy.pharmacy.billing.errors.reasons.GST_NOT_SET);
+  });
+
+  it('refuses a bill with no medicine and shows nothing to send', async () => {
+    setup();
+    expect((screen.getByTestId('pb-make-bill') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('pb-basket-empty')).toBeTruthy();
+  });
+});

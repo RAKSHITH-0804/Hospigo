@@ -1,0 +1,479 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { CounterBasket } from '@/components/pharmacy/counter/counter-basket';
+import {
+  CounterCustomerBox,
+  EMPTY_CUSTOMER,
+  type CustomerState,
+} from '@/components/pharmacy/counter/counter-customer';
+import { CounterPayment } from '@/components/pharmacy/counter/counter-payment';
+import { CounterRegisterDialog } from '@/components/pharmacy/counter/counter-register-dialog';
+import { CounterSearch } from '@/components/pharmacy/counter/counter-search';
+import { CounterShiftBanner } from '@/components/pharmacy/counter/counter-shift-banner';
+import { formatPaise } from '@/config/money';
+import { staffCopy } from '@/config/staff-copy';
+import { billingSend, newAttemptKey } from '@/lib/pharmacy/billing-api';
+import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
+import { billPrintHref } from '@/lib/pharmacy/billing-links';
+import { paiseOfInput } from '@/lib/pharmacy/billing-format';
+import type { CounterRow } from '@/lib/pharmacy/billing-types';
+import {
+  addToBasket,
+  emptyRegister,
+  paidOf,
+  paymentsBody,
+  quotable,
+  registerBody,
+  registerComplete,
+  saleBody,
+  type SaleOptions,
+} from '@/lib/pharmacy/counter-basket';
+import type {
+  BasketLine,
+  CounterMedicine,
+  PaymentEntry,
+  PaymentMode,
+  Quote,
+  QuoteLine,
+  RegisterEntry,
+  SaleResult,
+  ShiftNow,
+} from '@/lib/pharmacy/counter-types';
+import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
+
+const copy = staffCopy.pharmacy.billing.counter;
+const QUOTE_WAIT_MS = 250;
+
+export type CounterCan = {
+  priceChange: boolean;
+  discount: boolean;
+  offers: boolean;
+  department: boolean;
+  customers: boolean;
+  shift: boolean;
+};
+
+type QuoteState = {
+  quote: Quote | null;
+  /** The body the quote was worked out for; the quote is current only while this equals the body now. */
+  forSig: string | null;
+  keys: string[];
+  error: string | null;
+  problems: Record<string, string>;
+};
+
+/** `lines.3.quantity` -> 3 */
+const lineIndexOf = (field: string | undefined): number | null => {
+  const m = field ? /^lines\.(\d+)(?:\.|$)/.exec(field) : null;
+  return m ? Number(m[1]) : null;
+};
+
+/**
+ * The counter. The basket lives in memory only (nothing is stored in the browser). Every change asks the API for a
+ * quote (debounced, stale answers dropped); the numbers on screen are the quote's. The bill is made with one
+ * idempotency key per attempt: a retry of the same basket reuses it, a changed basket gets a new one.
+ */
+export function CounterScreen({
+  modes,
+  shift,
+  counters,
+  can,
+}: {
+  modes: PaymentMode[];
+  shift: ShiftNow;
+  counters: CounterRow[];
+  can: CounterCan;
+}) {
+  const [lines, setLines] = useState<BasketLine[]>([]);
+  const [customer, setCustomer] = useState<CustomerState>(EMPTY_CUSTOMER);
+  const [payments, setPayments] = useState<PaymentEntry[]>([]);
+  const [register, setRegister] = useState<Record<string, RegisterEntry>>({});
+  const [askRegister, setAskRegister] = useState(false);
+  const [q, setQ] = useState<QuoteState>({
+    quote: null,
+    forSig: null,
+    keys: [],
+    error: null,
+    problems: {},
+  });
+  const [pricing, setPricing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitProblems, setSubmitProblems] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<SaleResult | null>(null);
+  const submittingRef = useRef(false);
+  const attempt = useRef<{ key: string; sig: string } | null>(null);
+
+  const options: SaleOptions = useMemo(
+    () => ({
+      customer: customer.picked
+        ? { id: customer.picked.id }
+        : {
+            ...(customer.walkInName.trim() !== '' ? { name: customer.walkInName.trim() } : {}),
+            ...(customer.walkInPhone.trim() !== '' ? { phone: customer.walkInPhone.trim() } : {}),
+          },
+      doctorName: customer.doctor,
+      couponCode: customer.coupon,
+      billDiscountText: customer.billDiscount,
+      billDiscountReason: customer.billDiscountReason,
+      department: { on: customer.departmentOn, name: customer.departmentName },
+      prescriptionId: null,
+    }),
+    [customer],
+  );
+
+  const quoted = useMemo(() => quotable(lines), [lines]);
+  const quoteSig = useMemo(
+    () => JSON.stringify(quoted.length === 0 ? null : saleBody(quoted, options)),
+    [quoted, options],
+  );
+
+  // ---- the quote: debounced, the answer of an older basket is dropped
+  useEffect(() => {
+    if (quoted.length === 0) {
+      setQ({ quote: null, forSig: null, keys: [], error: null, problems: {} });
+      setPricing(false);
+      return;
+    }
+    const controller = new AbortController();
+    const keys = quoted.map((l) => l.key);
+    setPricing(true);
+    const timer = setTimeout(() => {
+      void billingSend<Quote>('POST', 'sales/quote', JSON.parse(quoteSig), controller.signal).then(
+        (res) => {
+          if (controller.signal.aborted) return;
+          setPricing(false);
+          if (res.ok) {
+            setQ({ quote: res.data, forSig: quoteSig, keys, error: null, problems: {} });
+            return;
+          }
+          const index = lineIndexOf(res.field);
+          const message = billingErrorMessage(res);
+          setQ((old) => ({
+            ...old,
+            forSig: null,
+            keys,
+            error: index === null ? message : null,
+            problems: index !== null && keys[index] ? { [keys[index]]: message } : {},
+          }));
+        },
+      );
+    }, QUOTE_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [quoted, quoteSig]);
+
+  const quoteByKey = useMemo(() => {
+    const out: Record<string, QuoteLine | undefined> = {};
+    if (q.quote) {
+      for (const ql of q.quote.lines) {
+        const key = q.keys[ql.inputIndex];
+        if (key) out[key] = ql;
+      }
+    }
+    return out;
+  }, [q]);
+
+  const current = q.quote !== null && q.forSig === quoteSig;
+  const total = current && q.quote ? q.quote.totals.totalPaise : 0;
+  const totals = q.quote?.totals;
+
+  const changeLines = useCallback((next: BasketLine[]) => {
+    setLines(next);
+    setSubmitError(null);
+    setSubmitProblems({});
+  }, []);
+
+  function pick(m: CounterMedicine) {
+    changeLines(addToBasket(lines, m));
+  }
+
+  const registerLines = useMemo(
+    () =>
+      lines
+        .filter((l) => quoteByKey[l.key]?.needsRegister)
+        .map((l) => ({ key: l.key, name: l.medicine.name })),
+    [lines, quoteByKey],
+  );
+
+  /** What stops the bill before it is sent (the API still checks all of it). */
+  function blocker(): string | null {
+    if (lines.length === 0) return copy.submit.noLines;
+    if (quoted.length !== lines.length) return copy.submit.fixLines;
+    for (const l of lines) {
+      if (
+        l.priceText.trim() !== '' &&
+        (paiseOfInput(l.priceText) === null || l.priceReason.trim() === '')
+      )
+        return copy.submit.reasonNeeded;
+      if (
+        l.discountText.trim() !== '' &&
+        (paiseOfInput(l.discountText) === null || l.discountReason.trim() === '')
+      )
+        return copy.submit.reasonNeeded;
+    }
+    if (customer.departmentOn && customer.departmentName.trim() === '')
+      return copy.submit.departmentNeeded;
+    if (!current) return copy.submit.waitQuote;
+    const paid = paidOf(payments);
+    if (paid === null) return staffCopy.pharmacy.billing.counter.pay.badAmount;
+    if (paid > total) return staffCopy.pharmacy.billing.counter.pay.over;
+    return null;
+  }
+
+  async function submit(entries: Record<string, RegisterEntry>) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitProblems({});
+    const body = {
+      ...saleBody(quoted, options),
+      register: registerLines.map((rl) => {
+        const index = quoted.findIndex((l) => l.key === rl.key);
+        return registerBody(index, entries[rl.key] ?? emptyRegister());
+      }),
+      payments: paymentsBody(payments),
+    };
+    const sig = JSON.stringify(body);
+    if (!attempt.current || attempt.current.sig !== sig) {
+      attempt.current = { key: newAttemptKey('sale'), sig };
+    }
+    const res = await billingSend<SaleResult>('POST', 'sales', {
+      ...body,
+      idempotencyKey: attempt.current.key,
+    });
+    submittingRef.current = false;
+    setSubmitting(false);
+    if (!res.ok) {
+      const index = lineIndexOf(res.field);
+      const message = billingErrorMessage(res);
+      const key = index !== null ? quoted[index]?.key : undefined;
+      if (key) setSubmitProblems({ [key]: message });
+      else setSubmitError(message);
+      return;
+    }
+    setDone(res.data);
+  }
+
+  function onMake() {
+    const stop = blocker();
+    if (stop) {
+      setSubmitError(stop);
+      return;
+    }
+    const needed = registerLines.filter((rl) => !registerComplete(register[rl.key]));
+    if (needed.length > 0) {
+      const seeded = { ...register };
+      for (const rl of needed) {
+        seeded[rl.key] =
+          seeded[rl.key] ??
+          emptyRegister(customer.picked?.name ?? customer.walkInName, customer.doctor);
+      }
+      setRegister(seeded);
+      setAskRegister(true);
+      return;
+    }
+    void submit(register);
+  }
+
+  function reset() {
+    setLines([]);
+    setCustomer(EMPTY_CUSTOMER);
+    setPayments([]);
+    setRegister({});
+    setSubmitError(null);
+    setSubmitProblems({});
+    setDone(null);
+    attempt.current = null;
+  }
+
+  const problems = { ...q.problems, ...submitProblems };
+
+  if (done) {
+    return (
+      <div className="pb-done pb-panel" data-testid="pb-done">
+        <h2 className="type-section-title">{copy.done.title}</h2>
+        <dl className="pb-sum">
+          <div>
+            <dt>{copy.done.number}</dt>
+            <dd data-testid="pb-done-number">{done.saleNumber}</dd>
+          </div>
+          <div>
+            <dt>{copy.done.total}</dt>
+            <dd>{formatPaise(done.totalPaise)}</dd>
+          </div>
+          <div>
+            <dt>{copy.done.paid}</dt>
+            <dd>{formatPaise(done.paidPaise)}</dd>
+          </div>
+          {done.duePaise > 0 ? (
+            <div>
+              <dt>{copy.done.due}</dt>
+              <dd>{formatPaise(done.duePaise)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        {done.replay ? <Alert tone="info">{copy.done.replay}</Alert> : null}
+        <div className="flex flex-wrap gap-[var(--sp-3)]">
+          <Link
+            href={billPrintHref(done.id)}
+            className={buttonVariants({ variant: 'default' })}
+            data-testid="pb-print"
+            target="_blank"
+          >
+            {copy.done.print}
+          </Link>
+          <Button type="button" onClick={reset} data-testid="pb-new-sale">
+            {copy.done.newSale}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="section-stack" data-counter-href={COUNTER_HREF}>
+      <div className="pb-counter-head">
+        <Link
+          href={pharmacyTabHref('inbox')}
+          className="type-label text-primary underline-offset-4 hover:underline"
+        >
+          {copy.back}
+        </Link>
+        <PageHeader title={copy.title} description={copy.description} />
+      </div>
+      {can.shift ? <CounterShiftBanner initial={shift} counters={counters} /> : null}
+      <div className="pb-counter">
+        <div className="pb-counter-main">
+          <CounterSearch onPick={pick} disabled={submitting} />
+          <section className="pb-panel" aria-labelledby="pb-basket-title">
+            <h2 id="pb-basket-title" className="type-section-title">
+              {copy.basket.title}
+            </h2>
+            <CounterBasket
+              lines={lines}
+              quoteByKey={quoteByKey}
+              problems={problems}
+              canPrice={can.priceChange}
+              canDiscount={can.discount}
+              onChange={changeLines}
+            />
+            {q.error ? <Alert tone="danger">{q.error}</Alert> : null}
+          </section>
+          <CounterCustomerBox
+            value={customer}
+            onChange={(next) => {
+              setCustomer(next);
+              setSubmitError(null);
+            }}
+            canPickCustomer={can.customers}
+            canCoupon={can.offers}
+            canBillDiscount={can.discount}
+            canDepartment={can.department}
+          />
+        </div>
+        <aside className="pb-counter-side">
+          <section className="pb-panel pb-totals" aria-labelledby="pb-totals-title">
+            <h2 id="pb-totals-title" className="type-section-title">
+              {copy.totals.title}
+            </h2>
+            {totals ? (
+              <dl className="pb-sum" data-pricing={pricing ? 'true' : undefined}>
+                <div>
+                  <dt>{copy.totals.mrp}</dt>
+                  <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
+                </div>
+                {totals.discountPaise > 0 ? (
+                  <div>
+                    <dt>{copy.totals.discount}</dt>
+                    <dd>{formatPaise(totals.discountPaise)}</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>{copy.totals.taxable}</dt>
+                  <dd>{formatPaise(totals.taxablePaise)}</dd>
+                </div>
+                <div>
+                  <dt>{copy.totals.gst}</dt>
+                  <dd>{formatPaise(totals.gstPaise)}</dd>
+                </div>
+                {totals.roundOffPaise !== 0 ? (
+                  <div>
+                    <dt>{copy.totals.roundOff}</dt>
+                    <dd>{formatPaise(totals.roundOffPaise)}</dd>
+                  </div>
+                ) : null}
+                <div className="pb-grand">
+                  <dt>{copy.totals.total}</dt>
+                  <dd data-testid="pb-total">{formatPaise(totals.totalPaise)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="type-small text-muted-foreground">{copy.basket.empty}</p>
+            )}
+            {pricing ? (
+              <p className="type-small text-muted-foreground" role="status">
+                {copy.totals.pricing}
+              </p>
+            ) : null}
+            {q.quote?.offer?.name ? (
+              <p className="type-small">
+                {copy.totals.offer.replace('{name}', q.quote.offer.name)}
+              </p>
+            ) : null}
+          </section>
+          <CounterPayment
+            modes={modes}
+            entries={payments}
+            totalPaise={total}
+            onChange={setPayments}
+          />
+          {submitError ? (
+            <div data-testid="pb-submit-error">
+              <Alert tone="danger">{submitError}</Alert>
+            </div>
+          ) : null}
+          <div className="pb-actions">
+            <Button
+              type="button"
+              disabled={submitting || lines.length === 0}
+              onClick={onMake}
+              data-testid="pb-make-bill"
+            >
+              {submitting ? copy.submit.busy : copy.submit.button}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting || lines.length === 0}
+              onClick={reset}
+            >
+              {copy.submit.reset}
+            </Button>
+          </div>
+        </aside>
+      </div>
+      {askRegister ? (
+        <CounterRegisterDialog
+          lines={registerLines}
+          initial={register}
+          onCancel={() => setAskRegister(false)}
+          onSave={(entries) => {
+            setRegister(entries);
+            setAskRegister(false);
+            void submit(entries);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

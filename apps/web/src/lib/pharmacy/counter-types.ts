@@ -1,0 +1,117 @@
+/** Pharmacy billing, the counter: the shapes of the API answers and of the basket kept in memory only. */
+import type { UnitLevel } from '@/lib/pharmacy/billing-format';
+
+export type CounterMedicine = {
+  id: string;
+  code: string;
+  name: string;
+  manufacturer: string | null;
+  schedule: string;
+  unitsPerPack: number;
+  packsPerBox: number | null;
+  canBeSoldLoose: boolean;
+  gstRateBp: number | null;
+  sellableUnits: number;
+  mrpPerPackPaise: number | null;
+  gstSet: boolean;
+  canSell: boolean;
+};
+
+export type PaymentMode = { id: string; code: string; name: string; requiresReference: boolean };
+
+export type QuoteLine = {
+  lineNo: number;
+  inputIndex: number;
+  medicineId: string;
+  medicineName: string;
+  manufacturer: string | null;
+  hsnCode: string | null;
+  schedule: string;
+  unit: UnitLevel;
+  quantity: number;
+  quantityUnits: number;
+  batchId: string;
+  batchNumber: string;
+  expiryDate: string;
+  nearExpiry: boolean;
+  listUnitPricePaise: number;
+  priceChanged: boolean;
+  enteredUnitPricePaise: number | null;
+  amountPaise: number;
+  discountPaise: number;
+  offerId: string | null;
+  gstRateBp: number | null;
+  ratePaise: number;
+  gstPaise: number;
+  lineTotalPaise: number;
+  needsRegister: boolean;
+};
+
+export type QuoteTotals = {
+  mrpTotalPaise: number;
+  discountPaise: number;
+  taxablePaise: number;
+  gstPaise: number;
+  roundOffPaise: number;
+  totalPaise: number;
+};
+
+export type Quote = {
+  today: string;
+  roundingMode: string;
+  lines: QuoteLine[];
+  totals: QuoteTotals;
+  offer: { offerId?: string; name?: string; code?: string | null } | null;
+};
+
+export type SaleResult = {
+  id: string;
+  saleNumber: string;
+  totalPaise: number;
+  paidPaise: number;
+  duePaise: number;
+  paymentStatus: string;
+  replay: boolean;
+};
+
+export type ShiftNow = {
+  id: string | null;
+  counterName?: string | null;
+  openedAt?: string;
+};
+
+/** One line of the basket as the person edits it (text boxes stay text until they are sent). */
+export type BasketLine = {
+  key: string;
+  medicine: CounterMedicine;
+  unit: UnitLevel;
+  quantity: string;
+  /** rupees per entered unit, only when the price is changed */
+  priceText: string;
+  priceReason: string;
+  /** rupees off this line */
+  discountText: string;
+  discountReason: string;
+  prescriptionItemId?: string;
+};
+
+export type RegisterEntry = {
+  patientName: string;
+  patientAge: string;
+  patientAddress: string;
+  patientPhone: string;
+  prescriberName: string;
+  prescriberRegNo: string;
+  rxDate: string;
+};
+
+export type PaymentEntry = { paymentModeId: string; amountText: string; referenceNo: string };
+
+export type CounterCustomer = {
+  id: string;
+  name: string;
+  phone: string | null;
+  customerType: string;
+  creditAllowed: boolean;
+  creditLimitPaise: number | null;
+};

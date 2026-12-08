@@ -1,3 +1,4 @@
+import { pharmacyBillingCounterCopy } from './pharmacy-billing-counter';
 import { pharmacyBillingListsCopy } from './pharmacy-billing-lists';
 import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
 
@@ -8,6 +9,7 @@ import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
 export const pharmacyBillingCopy = {
   settings: pharmacyBillingSettingsCopy,
   lists: pharmacyBillingListsCopy,
+  counter: pharmacyBillingCounterCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',
