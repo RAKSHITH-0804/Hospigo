@@ -862,3 +862,37 @@ h1.type-heading {
   font-weight: 720;
   letter-spacing: -0.03em;
 }
+
+/* Badges and status pills: small squared pills, 11 px (design .pill). */
+[data-slot='badge'] {
+  border-radius: 0.3125rem;
+  padding: 0.25rem 0.5625rem;
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+
+/* Cards and panels: 11 px radius, hairline border, whisper shadow. */
+[data-slot='card'] {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Modal: design panel with a bold title. */
+.modal-panel {
+  border-radius: var(--radius-panel);
+}
+.modal-head {
+  padding: 1.0625rem 1.25rem;
+}
+.modal-head h2,
+.modal-head h3 {
+  font-size: var(--font-size-section);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* Tabs: quieter, 13 px labels. */
+.kit-tab {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

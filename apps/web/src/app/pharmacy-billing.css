@@ -823,3 +823,54 @@ a.pb-tile:hover {
   padding-inline-start: var(--sp-4);
   list-style: disc;
 }
+
+/* ---- redesign: Pharmacy in the design's style (white metric tiles, muted group labels) ---- */
+.pb-tile,
+.pb-tile[data-tone='navy'],
+.pb-tile[data-tone='blue'] {
+  gap: 0.125rem;
+  padding: 1rem 1.125rem;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.pb-tile-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.pb-tile-value {
+  margin-block: 0.4375rem 0.0625rem;
+  font-size: 1.8125rem;
+  font-weight: 740;
+  letter-spacing: -0.03em;
+}
+.pb-tile[data-tone='blue'] .pb-tile-value {
+  color: var(--primary);
+}
+.pb-tile-hint {
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.kit-tab-group {
+  color: var(--eyebrow);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.pb-bars {
+  border-bottom-color: var(--border);
+}
+.pb-bar {
+  background: var(--chart-secondary);
+  border-radius: 0.3125rem 0.3125rem 0 0;
+}
+.pb-bar[data-tone='navy'] {
+  background: var(--chart-primary);
+}
+.pb-panel {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
