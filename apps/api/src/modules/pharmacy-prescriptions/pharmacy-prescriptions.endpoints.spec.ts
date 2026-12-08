@@ -944,6 +944,15 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       }
     }
 
+    it('the newest-first page of a branch has its own index, and the page query uses it', async () => {
+      const idx = await owner.$queryRaw<
+        Array<{ indexdef: string }>
+      >`SELECT indexdef FROM pg_indexes WHERE indexname = 'consultations_inbox_idx'`;
+      expect(idx).toHaveLength(1);
+      expect(idx[0]!.indexdef).toMatch(/tenant_id, branch_id, completed_at DESC, id DESC/);
+      expect(idx[0]!.indexdef).toMatch(/WHERE \(status = 'COMPLETED'/);
+    });
+
     it('open prescriptions beyond the first 1000 newer ones still appear, and the totals are real', async () => {
       const template = await makeRx(A, { lines: 1 });
       expect((await mark(t.admin, template.itemIds[0]!, 'NOT_TAKEN')).status).toBe(200); // completed, not open

@@ -10,6 +10,15 @@ Plan: `docs/plans/pharmacy-billing-plan.md` (approved 8 Dec 2026 with Rakshith's
 - Postman against the isolated stack: 48 requests, 77 checks, 0 failed.
 - Manual checklist: `docs/guides/manual-test-pharmacy-billing.md`.
 
+## Inbox query plan and index (8 Dec 2026, after the screens were approved)
+
+The "1000-prescription" test was failing in the full suite because the inbox list answered 500 on a busy machine (the 5 second transaction limit). Instead of only a longer test timeout, the query was measured on 20 000 and 40 000 copied prescriptions (`EXPLAIN ANALYZE`, rolled back afterwards):
+
+- The **page query** (newest first, 25 rows) read every consultation of the hospital: 120 to 140 ms. New migration `20261208160000_pharmacy_inbox_index` adds `consultations_inbox_idx (tenant_id, branch_id, completed_at DESC, id DESC) WHERE status = 'COMPLETED'`: the page now takes 0.4 to 2 ms at any size.
+- The **open filter** was an EXISTS over a LEFT JOIN; written as EXISTS ... NOT EXISTS (a line with no terminal mark) it gives the same answer and counts 2.5 to 3 times faster (719 to 295 ms and 590 to 210 ms at 20 000 rows).
+- The **total** is still a count over the lookback window (a scan, 0.2 s at 20 000 rows). A branch has a few hundred prescriptions a day and a 3 day window, so this stays small; if a branch ever grows far beyond that, the next step is a cached count, not a longer timeout.
+- The test also analyzes its bulk data and states the status code when the list fails.
+
 ## History note
 
 The guard specs (pinned trigger functions, raw SQL allowlist, test kit outside the production build) found three problems after the parts were built. They were fixed **inside the commits of the parts they belong to** (the chain was replayed once with the fixes), so every branch carries its own fix and each PR is green on its own. The branch names and order did not change.
