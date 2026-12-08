@@ -395,11 +395,15 @@ test('Template library: samples (twice), a logo, and assigning designs and the l
   await page
     .getByLabel(copy.terms.chooseHospital, { exact: true })
     .selectOption({ label: hospital.name });
+  // the hospital's own choices are loaded after it is picked and replace the boxes: wait for that, then tick all
+  await page.waitForLoadState('networkidle');
   const boxes = page.locator('.settings-columns input[type="checkbox"]');
-  const count = await boxes.count();
-  for (let i = 0; i < count; i += 1) {
-    await boxes.nth(i).check();
-  }
+  await expect(async () => {
+    const count = await boxes.count();
+    for (let i = 0; i < count; i += 1) {
+      await boxes.nth(i).check({ timeout: 5_000 });
+    }
+  }).toPass({ timeout: 30_000 });
   await page.getByRole('button', { name: lib.assignSave }).click();
   await expect(page.getByText(lib.assignSaved)).toBeVisible({ timeout: 30_000 });
 });
