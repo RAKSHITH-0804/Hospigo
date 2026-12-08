@@ -23,10 +23,11 @@ import { RolesManager } from '@/components/staff/roles-manager';
 import { StaffAdmin } from '@/components/staff/staff-admin';
 import { EmptyState } from '@/components/states/empty-state';
 import { importScreenConfig } from '@/config/imports';
+import { pharmacySettingsContent } from '@/components/pharmacy/settings/pharmacy-settings-content';
 import { sessionConfig } from '@/config/session';
 import { findSettingsSection, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
-import { requireKind, requirePermission } from '@/lib/auth/guards';
+import { requireKind } from '@/lib/auth/guards';
 import { errorMessageFor } from '@/lib/patients/client';
 import { API_UHID_START_NUMBER, fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import type { UhidStartNumberResponse } from '@/lib/patients/types';
@@ -89,6 +90,9 @@ const WIDE_SECTIONS = [
   'payment-modes',
   'vitals-fields',
   'bill-numbers',
+  'pharmacy-profile',
+  'pharmacy-numbering',
+  'pharmacy-rules',
 ];
 
 export const metadata: Metadata = { title: staffCopy.pageTitles.settings };
@@ -103,17 +107,20 @@ export default async function SettingsSectionPage({
   /** Administration (Staff, Roles, Doctors) uses this same page with its own menu. */
   area?: 'settings' | 'administration';
 }) {
-  // Settings need hospital.settings.read; Administration only the permission of its own section.
-  const session =
-    area === 'administration'
-      ? await requireKind('HOSPITAL')
-      : await requirePermission('hospital.settings.read');
+  // Settings need hospital.settings.read; Administration only the permission of its own section. A Pharmacy
+  // set-up section needs its own permission only (a Pharmacy Admin has no right to the hospital settings).
+  const session = await requireKind('HOSPITAL');
   const { section: sectionId } = await params;
+  const mayReadHospital = session.permissions?.includes('hospital.settings.read') ?? false;
   const sections = visibleSettingsSections(session.permissions, {
     canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
     area,
-  });
+    enabledModules: (session.enabledModules ?? []).map((m) => m.code),
+  }).filter((s) => area === 'administration' || mayReadHospital || s.group === 'pharmacy');
   const section = findSettingsSection(sectionId);
+  if (area === 'settings' && !mayReadHospital && section?.group !== 'pharmacy') {
+    redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
+  }
   // a section asked for in the wrong place goes to where it lives now (old bookmarks keep working)
   if (section && (section.area ?? 'settings') !== area) {
     redirect(section.route);
@@ -129,13 +136,19 @@ export default async function SettingsSectionPage({
       </SettingsShell>
     );
   }
-  // Per-section permission (each section lists its own).
-  if (!session.permissions?.includes(section.permission)) {
+  // Per-section permission (each section lists its own); a Pharmacy section also needs the module on.
+  if (
+    !session.permissions?.includes(section.permission) ||
+    !sections.some((s) => s.id === section.id)
+  ) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
 
   const canWrite = session.permissions?.includes('hospital.settings.write') ?? false;
   let content: ReactNode = null;
+  if (section.group === 'pharmacy') {
+    content = await pharmacySettingsContent(section.id, session.activeBranchId ?? '');
+  }
   if (section.id === 'print-library') {
     const view = await fetchStaffOnServer<ChooserView>('/print-library');
     content = (

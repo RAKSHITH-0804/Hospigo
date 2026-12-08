@@ -118,7 +118,9 @@ describe('Pharmacy page, Stock tab (P1-4b)', () => {
     permissions = ['pharmacy.stock.read', 'pharmacy.stock.receive', 'pharmacy.settings.write'];
     render(await open('stock'));
     expect(screen.getByRole('button', { name: copy.stock.receive.button })).toBeTruthy();
-    expect(screen.getByLabelText(copy.stock.settings.label)).toBeTruthy();
+    // the days setting moved to Settings > Pharmacy: only a link stays
+    expect(screen.queryByLabelText(copy.stock.settings.label)).toBeNull();
+    expect(screen.getByRole('link', { name: copy.nav.changeInSettings })).toBeTruthy();
   });
 
   it('without stock.read there is no Stock tab and the overview is never asked for', async () => {

@@ -437,39 +437,21 @@ describe('PurchaseOrdersScreen', () => {
     ).toBeTruthy();
   });
 
-  it('the order settings only show for people who may change them, and a bad format is explained', async () => {
+  it('the order settings are in Settings now: a Change in Settings link only for people who may change them', async () => {
     const first = render(<PurchaseOrdersScreen canApprove={false} canSettings={false} />);
     await screen.findByText('PO/2026-27/00001');
     expect(screen.queryByLabelText(copy.settings.format)).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings }),
+    ).toBeNull();
     first.unmount();
-    settingsSaveMock.mockResolvedValueOnce({
-      ok: false,
-      status: 400,
-      code: 'PHARMACY_INVALID',
-      reason: 'FORMAT_INVALID',
-    });
     render(<PurchaseOrdersScreen canApprove canSettings />);
-    const input = (await screen.findByLabelText(copy.settings.format)) as HTMLInputElement;
-    expect(input.value).toBe('PO/{FY}/{SEQ}');
-    fireEvent.change(input, { target: { value: 'NOSEQ' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    expect(await screen.findByText(copy.settings.invalid)).toBeTruthy();
-    settingsSaveMock.mockResolvedValue(
-      ok({
-        poRequiresApproval: true,
-        poNumberFormat: 'ORD-{SEQ:4}',
-        poNumberFormatDefault: 'PO/{FY}/{SEQ}',
-      }),
-    );
-    fireEvent.change(input, { target: { value: 'ORD-{SEQ:4}' } });
-    fireEvent.click(screen.getByLabelText(copy.settings.approval));
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    await waitFor(() =>
-      expect(settingsSaveMock).toHaveBeenLastCalledWith({
-        poRequiresApproval: true,
-        poNumberFormat: 'ORD-{SEQ:4}',
-      }),
-    );
-    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
+    await screen.findByText('PO/2026-27/00001');
+    expect(screen.queryByLabelText(copy.settings.format)).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings })
+        .getAttribute('href'),
+    ).toBe('/app/settings/pharmacy-orders');
   });
 });

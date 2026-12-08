@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChangeInSettings } from '@/components/pharmacy/settings/change-in-settings';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -9,7 +10,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { counterRxHref } from '@/lib/pharmacy/billing-links';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EntityCard } from '@/components/ui/entity-card';
-import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
@@ -21,7 +21,6 @@ import {
   listPrescriptions,
   listViewLog,
   markLine,
-  saveValidDays,
 } from '@/lib/pharmacy/rx-client';
 import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText, marksFor, rxErrorMessage } from '@/lib/pharmacy/rx-format';
@@ -84,8 +83,6 @@ export function RxInbox({
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [days, setDays] = useState('');
-  const [flash, setFlash] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [log, setLog] = useState<RxLog | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [logPage, setLogPage] = useState(1);
@@ -108,7 +105,6 @@ export function RxInbox({
           if (result.ok) {
             setData(result.data);
             setError(null);
-            setDays((current) => (current === '' ? String(result.data.validDays) : current));
           } else {
             setError(rxErrorMessage(result));
           }
@@ -140,25 +136,6 @@ export function RxInbox({
   }, [view, logPage]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
-
-  async function onSaveDays(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = days.trim();
-    const n = /^\d{1,2}$/.test(text) ? Number(text) : NaN;
-    if (!Number.isInteger(n) || n < 1 || n > 30) {
-      setFlash({ kind: 'error', text: copy.settings.invalid });
-      return;
-    }
-    const result = await saveValidDays(n);
-    if (!alive.current) return;
-    if (!result.ok) {
-      setFlash({ kind: 'error', text: rxErrorMessage(result) });
-      return;
-    }
-    setDays(String(result.data.prescriptionValidDays));
-    setFlash({ kind: 'ok', text: copy.settings.saved });
-    reload();
-  }
 
   const viewItems = (['inbox', 'log'] as View[])
     .filter((v) => v === 'inbox' || canLog)
@@ -252,29 +229,7 @@ export function RxInbox({
             onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
             onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
           />
-          {canSettings ? (
-            <form
-              className="cluster-end"
-              noValidate
-              aria-label={copy.settings.title}
-              onSubmit={(event) => void onSaveDays(event)}
-            >
-              <InputField
-                label={copy.settings.label}
-                hint={copy.settings.hint}
-                inputMode="numeric"
-                value={days}
-                maxLength={2}
-                onChange={(event) => setDays(event.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                {copy.settings.save}
-              </Button>
-            </form>
-          ) : null}
-          {flash ? (
-            <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert>
-          ) : null}
+          {canSettings ? <ChangeInSettings section="pharmacy-prescriptions" /> : null}
         </>
       ) : (
         <div className="section-stack">

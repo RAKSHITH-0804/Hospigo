@@ -19,7 +19,7 @@ const labels = staffCopy.settings.sections;
 const everything = SETTINGS_SECTIONS.map((s) => s.permission);
 // Staff, Roles and Doctors are in Administration now; the menu code is the same for both lists
 const all = [
-  ...visibleSettingsSections(everything, { canSwitchBranch: true }),
+  ...visibleSettingsSections(everything, { canSwitchBranch: true, enabledModules: ['PHARMACY'] }),
   ...visibleSettingsSections(everything, { canSwitchBranch: true, area: 'administration' }),
 ];
 const heading = (name: string) => screen.getByRole('button', { name });

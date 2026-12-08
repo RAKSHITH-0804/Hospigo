@@ -227,6 +227,9 @@ describe('RxInbox', () => {
     await screen.findByText('Asha Rao');
     expect(screen.queryByRole('button', { name: copy.views.log! })).toBeNull();
     expect(screen.queryByLabelText(copy.settings.label)).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings }),
+    ).toBeNull();
     first.unmount();
 
     logMock.mockResolvedValue({
@@ -247,18 +250,15 @@ describe('RxInbox', () => {
         ],
       },
     });
-    daysMock.mockResolvedValue({ ok: true, data: { prescriptionValidDays: 5 } });
     render(<RxInbox canMark canPrint canLog canSettings />);
     await screen.findByText('Asha Rao');
-    const input = screen.getByLabelText(copy.settings.label) as HTMLInputElement;
-    await waitFor(() => expect(input.value).toBe('3'));
-    fireEvent.change(input, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    expect(await screen.findByText(copy.settings.invalid)).toBeTruthy();
-    expect(daysMock).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    await waitFor(() => expect(daysMock).toHaveBeenCalledWith(5));
+    // the days setting moved to Settings: no form here, only a link
+    expect(screen.queryByLabelText(copy.settings.label)).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings })
+        .getAttribute('href'),
+    ).toBe('/app/settings/pharmacy-prescriptions');
     fireEvent.click(screen.getByRole('button', { name: copy.views.log! }));
     expect(await screen.findByText('Person ph')).toBeTruthy();
     expect(screen.getByText(copy.log.actions.OPEN!)).toBeTruthy();

@@ -5,7 +5,6 @@ import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MissingGstPanel } from '@/components/pharmacy/missing-gst-panel';
 import { StockAlertsPanel } from '@/components/pharmacy/stock-alerts-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
-import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { ReportsScreen } from '@/components/pharmacy/reports-screen';
@@ -34,12 +33,7 @@ import type { ReturnRow } from '@/lib/pharmacy/returns-types';
 import type { OfferRow } from '@/lib/pharmacy/offers-types';
 import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
 import type { SaleRow } from '@/lib/pharmacy/bills-types';
-import type {
-  BillingSettings,
-  CounterRow,
-  Paged,
-  ProfileAnswer,
-} from '@/lib/pharmacy/billing-types';
+import type { CounterRow, Paged } from '@/lib/pharmacy/billing-types';
 import { allowedPharmacyTabs } from '@/config/pharmacy-nav';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
@@ -91,14 +85,6 @@ export default async function PharmacyPage({
     [is('offers') && may(PHARMACY_PERMISSION.offersManage), apiPath('offers')],
     [is('customers') && may(PHARMACY_PERMISSION.customersRead), apiPath('customers')],
     [is('dues') && (may(PHARMACY_PERMISSION.creditSettle) || mayReadSalesNow), apiPath('dues')],
-    [is('settings') && may(PHARMACY_PERMISSION.settingsWrite), apiPath('profile')],
-    [is('settings') && may(PHARMACY_PERMISSION.settingsWrite), apiPath('billing-settings')],
-    [
-      is('settings') &&
-        may(PHARMACY_PERMISSION.settingsWrite) &&
-        may(PHARMACY_PERMISSION.shiftReview),
-      apiPath('counters'),
-    ],
   ];
   for (const [allowed, path] of prefetch) if (allowed) void get(path);
 
@@ -311,28 +297,6 @@ export default async function PharmacyPage({
           initial={dues.status === 'ok' ? dues.data : null}
           canSettle={may(PHARMACY_PERMISSION.creditSettle)}
           canExport={mayReadSales}
-        />
-      ),
-    });
-  }
-
-  if (is('settings') && may(PHARMACY_PERMISSION.settingsWrite)) {
-    // profile, billing rules and counters are asked together (one wait, not three)
-    const [profile, rules, counters] = await Promise.all([
-      get<ProfileAnswer>(apiPath('profile')),
-      get<BillingSettings>(apiPath('billing-settings')),
-      may(PHARMACY_PERMISSION.shiftReview)
-        ? get<{ items: CounterRow[] }>(apiPath('counters'))
-        : Promise.resolve(null),
-    ]);
-    tabs.push({
-      value: 'settings',
-      content: (
-        <BillingSettingsScreen
-          profile={profile.status === 'ok' ? profile.data : null}
-          settings={rules.status === 'ok' ? rules.data : null}
-          counters={counters && counters.status === 'ok' ? counters.data.items : null}
-          activeBranchId={session.activeBranchId ?? ''}
         />
       ),
     });

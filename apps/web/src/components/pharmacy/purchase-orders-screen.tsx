@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChangeInSettings } from '@/components/pharmacy/settings/change-in-settings';
 import { StockPicker } from '@/components/pharmacy/stock-picker';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
@@ -27,7 +28,6 @@ import {
   listOrders,
   orderAction,
   receiveAgainstOrder,
-  saveOrderSettings,
 } from '@/lib/pharmacy/po-client';
 import { poErrorMessage } from '@/lib/pharmacy/po-errors';
 import type {
@@ -36,7 +36,6 @@ import type {
   PoEntryUnit,
   PoLine,
   PoList,
-  PoSettings,
   PoStatus,
   PoSummary,
   PriceHistory,
@@ -213,7 +212,7 @@ export function PurchaseOrdersScreen({
         onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
         onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
       />
-      {canSettings ? <OrderSettings /> : null}
+      {canSettings ? <ChangeInSettings section="pharmacy-orders" /> : null}
       {form ? (
         <OrderFormModal
           order={form.order}
@@ -238,69 +237,6 @@ export function PurchaseOrdersScreen({
         />
       ) : null}
     </div>
-  );
-}
-
-function OrderSettings() {
-  const s = copy.settings;
-  const [settings, setSettings] = useState<PoSettings | null>(null);
-  const [approval, setApproval] = useState(false);
-  const [format, setFormat] = useState('');
-  const [flash, setFlash] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-
-  useEffect(() => {
-    void getOrderSettings().then((r) => {
-      if (r.ok) {
-        setSettings(r.data);
-        setApproval(r.data.poRequiresApproval);
-        setFormat(r.data.poNumberFormat);
-      }
-    });
-  }, []);
-
-  async function onSave() {
-    const result = await saveOrderSettings({
-      poRequiresApproval: approval,
-      poNumberFormat: format.trim(),
-    });
-    if (!result.ok) {
-      setFlash({
-        tone: 'danger',
-        text: result.code === 'PHARMACY_INVALID' ? s.invalid : poErrorMessage(result),
-      });
-      return;
-    }
-    setSettings(result.data);
-    setFlash({ tone: 'success', text: s.saved });
-  }
-
-  if (!settings) return null;
-  return (
-    <section className="section-stack" aria-label={s.title}>
-      <h3 className="type-section-title">{s.title}</h3>
-      <label className="field-label">
-        <input
-          type="checkbox"
-          checked={approval}
-          onChange={(event) => setApproval(event.target.checked)}
-        />{' '}
-        {s.approval}
-      </label>
-      <p className="type-small text-muted-foreground">{s.approvalHint}</p>
-      <div className="cluster-end">
-        <InputField
-          label={s.format}
-          hint={s.formatHint}
-          value={format}
-          maxLength={40}
-          onChange={(event) => setFormat(event.target.value)}
-        />
-        <Button type="button" variant="outline" onClick={() => void onSave()}>
-          {s.save}
-        </Button>
-      </div>
-      {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
-    </section>
   );
 }
 

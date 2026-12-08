@@ -806,6 +806,14 @@ describe('patients pages', () => {
           'bill-numbers': 'opd.settings.write',
           'print-values': 'opd.settings.write',
           'print-library': 'print.templates.choose',
+          // the Pharmacy set-up needs its own permission only (a Pharmacy Admin has no hospital settings right)
+          'pharmacy-profile': 'pharmacy.settings.write',
+          'pharmacy-licences': 'pharmacy.settings.write',
+          'pharmacy-numbering': 'pharmacy.settings.write',
+          'pharmacy-rules': 'pharmacy.settings.write',
+          'pharmacy-prescriptions': 'pharmacy.settings.write',
+          'pharmacy-stock': 'pharmacy.settings.write',
+          'pharmacy-orders': 'pharmacy.settings.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }

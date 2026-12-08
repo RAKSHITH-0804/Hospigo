@@ -64,7 +64,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'administration',
     });
   }
-  if (session.permissions?.includes('hospital.settings.read')) {
+  // Settings: the hospital settings, or only the Pharmacy set-up for a Pharmacy Admin (no hospital settings right)
+  if (
+    session.permissions?.includes('hospital.settings.read') ||
+    ((session.enabledModules ?? []).some((m) => m.code === 'PHARMACY') &&
+      session.permissions?.includes('pharmacy.settings.write'))
+  ) {
     navItems.push({
       href: '/app/settings',
       label: staffCopy.nav.settings,

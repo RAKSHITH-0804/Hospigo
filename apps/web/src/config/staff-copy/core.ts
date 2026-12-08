@@ -460,7 +460,8 @@ export const coreCopy = {
   },
   settings: {
     title: 'Settings',
-    description: 'Hospital settings',
+    description:
+      'Set up how the hospital and its pharmacy work. These are changed rarely, so they are kept away from the daily work screens.',
     navAria: 'Settings sections',
     notFoundTitle: 'Settings section not found',
     notFoundDescription: 'That settings section does not exist.',
@@ -481,6 +482,13 @@ export const coreCopy = {
       paymentModes: 'Payment modes',
       vitalsFields: 'Vitals fields',
       billNumbers: 'Bill numbers',
+      pharmacyProfile: 'Business profile',
+      pharmacyLicences: 'Drug licences',
+      pharmacyNumbering: 'Bills and numbering',
+      pharmacyRules: 'Billing rules',
+      pharmacyPrescriptions: 'Prescriptions',
+      pharmacyStock: 'Stock and expiry',
+      pharmacyOrders: 'Purchase orders',
     },
     groups: {
       hospital: 'Hospital',
@@ -488,6 +496,7 @@ export const coreCopy = {
       patients: 'Patients',
       opd: 'OPD',
       billing: 'Billing',
+      pharmacy: 'Pharmacy',
     },
     help: {
       aboutTitle: 'About this page',
@@ -612,6 +621,97 @@ export const coreCopy = {
             'A number can never repeat and the count never goes back. The start number can only be raised.',
             'Once a number exists, the count rule and the financial year start are locked.',
             'Only a hospital-wide Admin can use this page.',
+          ],
+        },
+        'pharmacy-profile': {
+          what: 'This is the business name, address and GST number printed at the top of every pharmacy bill.',
+          steps: [
+            'Choose This branch or Hospital default. A branch profile replaces the hospital default as a whole.',
+            'Fill in the legal name and the address. Add the GST number if the pharmacy has one.',
+            'Press Save profile. New bills use it at once.',
+          ],
+          example:
+            'Legal name: Nandavana Pharmacy. Address: 12 Station Road, Hubballi. GST number: as on the registration certificate.',
+          good: [
+            'Bills that are already made keep the details they were made with.',
+            'Drug licence numbers are added on the next page and are printed on the bill too.',
+          ],
+        },
+        'pharmacy-licences': {
+          what: 'The drug licence numbers of the pharmacy. They are printed on its bills.',
+          steps: [
+            'Type a name for the licence (for example Retail) and its number.',
+            'Add the date it is valid to, if it has one.',
+            'Press Add. To stop printing a licence, switch it off; it is never deleted.',
+          ],
+          example: 'Retail licence KA-RET-12345, valid to 31/03/2028.',
+          good: [
+            'You need a business profile first: the licences belong to it.',
+            'A switched-off licence stays on record but is not printed.',
+          ],
+        },
+        'pharmacy-numbering': {
+          what: 'How the numbers of bills, credit notes and dues receipts look, for example PB/2627/00042.',
+          steps: [
+            'Choose This branch or Hospital default.',
+            'Change a format. {FY} is the financial year and {SEQ} is the running number.',
+            'Press Show examples to see the result, then Save profile.',
+          ],
+          example: 'PB/{FY}/{SEQ} gives PB/2627/00001, PB/2627/00002 and so on.',
+          good: [
+            'A number that was already given never changes. A new format applies to new numbers only.',
+            'A number can never repeat.',
+          ],
+        },
+        'pharmacy-rules': {
+          what: 'The rules that billing follows at every counter of the pharmacy.',
+          steps: [
+            'Read each rule and change only what the pharmacy has decided.',
+            'Choose the rounding of the bill total, the paper size and the line width of the plain text bill.',
+            'Set the months before expiry when a batch stops being sold, the default credit limit and the days in which a bill can be returned.',
+            'Save.',
+          ],
+          example:
+            'Stop selling a batch 2 months before it expires: a batch that expires in March is no longer offered from January.',
+          good: [
+            'A rule applies to new bills and returns. Bills already made are not changed.',
+            'A medicine can have its own expiry stop months; this page sets the default for all others.',
+          ],
+        },
+        'pharmacy-prescriptions': {
+          what: 'How many days a completed prescription stays open for the pharmacy.',
+          steps: ['Type the number of days, from 1 to 30.', 'Press Save.'],
+          example:
+            'With 7 days, a prescription completed today shows as open for a week and then as Expired.',
+          good: [
+            'The doctor’s record never changes: only what the pharmacy list shows.',
+            'A prescription that is past the days still opens from the list called All, with expired.',
+          ],
+        },
+        'pharmacy-stock': {
+          what: 'How early the pharmacy is warned that a batch will expire.',
+          steps: [
+            'Type the number of days before expiry, from 1 to 730.',
+            'Press Save. Batches with that many days or fewer left show as expiring soon.',
+          ],
+          example:
+            'With 90 days, a batch that expires on 31/03/2027 is listed as expiring soon from 31/12/2026.',
+          good: [
+            'It changes what is listed on the dashboard and in Stock. It does not stop a sale.',
+            'Expired batches are not counted as stock, whatever this number is.',
+          ],
+        },
+        'pharmacy-orders': {
+          what: 'How purchase orders are numbered and whether they need an approval before they are sent.',
+          steps: [
+            'Switch approval on if an order must be approved by someone else before it is sent.',
+            'Change the order number format if you want one. {FY} is the financial year and {SEQ} the running number.',
+            'Press Save.',
+          ],
+          example: 'PO/{FY}/{SEQ} gives PO/2627/00001.',
+          good: [
+            'Orders that were already made keep their number.',
+            'With approval on, a person who may approve decides before the order is sent.',
           ],
         },
         'print-values': {

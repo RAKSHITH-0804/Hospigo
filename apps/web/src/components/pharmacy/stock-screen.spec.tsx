@@ -431,40 +431,13 @@ describe('StockScreen receive goods', () => {
   });
 });
 
-describe('StockScreen expiring-soon days', () => {
-  it('saves a valid number and refuses a bad one without asking the API', async () => {
-    settingsMock.mockResolvedValue({
-      ok: true,
-      data: { expiringSoonDays: 60, defaultDays: 90, minDays: 1, maxDays: 730 },
-    });
-    renderScreen();
-    const field = screen.getByLabelText(copy.settings.label);
-    fireEvent.change(field, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    expect(
-      await screen.findByText(copy.settings.invalid.replace('{min}', '1').replace('{max}', '730')),
-    ).toBeTruthy();
-    expect(settingsMock).not.toHaveBeenCalled();
-
-    overviewMock.mockResolvedValue({ ok: true, data: overview([shelfRow()]) });
-    fireEvent.change(field, { target: { value: '60' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    await waitFor(() => expect(settingsMock).toHaveBeenCalledWith(60));
-    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
-  });
-
-  it('the save button waits while it saves: a second press sends nothing more', async () => {
-    let finish: (v: unknown) => void = () => undefined;
-    settingsMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+describe('StockScreen: the expiring-soon days now live in Settings', () => {
+  it('shows no form, only a Change in Settings link, and only for people who may change it', () => {
     overviewMock.mockResolvedValue({ ok: true, data: overview([shelfRow()]) });
     renderScreen();
-    fireEvent.change(screen.getByLabelText(copy.settings.label), { target: { value: '45' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    const busy = await screen.findByRole('button', { name: copy.settings.saving });
-    expect((busy as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(busy);
-    expect(settingsMock).toHaveBeenCalledTimes(1);
-    finish({ ok: true, data: { expiringSoonDays: 45, defaultDays: 90, minDays: 1, maxDays: 730 } });
-    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
+    expect(screen.queryByLabelText(copy.settings.label)).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.settings.save })).toBeNull();
+    const link = screen.getByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings });
+    expect(link.getAttribute('href')).toBe('/app/settings/pharmacy-stock');
   });
 });

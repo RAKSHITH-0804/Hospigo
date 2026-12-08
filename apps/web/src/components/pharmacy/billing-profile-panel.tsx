@@ -71,11 +71,17 @@ export function BillingProfilePanel({
   initial,
   activeBranchId,
   onProfile,
+  part = 'all',
 }: {
   initial: ProfileAnswer;
   activeBranchId: string;
   /** Tells the licence panel which profile is on screen. */
-  onProfile: (profile: BusinessProfile | null) => void;
+  onProfile?: (profile: BusinessProfile | null) => void;
+  /**
+   * Settings > Pharmacy shows the profile in two pages that save the same record: 'profile' (name, address, GST,
+   * footer) and 'numbering' (the bill, credit note and receipt number formats). 'all' is the whole form.
+   */
+  part?: 'all' | 'profile' | 'numbering';
 }) {
   const [answer, setAnswer] = useState(initial);
   const [scope, setScope] = useState<'branch' | 'hospital'>(
@@ -100,7 +106,7 @@ export function BillingProfilePanel({
     setError(null);
     setSaved(false);
     setPreview(null);
-    onProfile(profile);
+    onProfile?.(profile);
   }
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -146,7 +152,7 @@ export function BillingProfilePanel({
     };
     setAnswer(next);
     setSaved(true);
-    onProfile(res.data);
+    onProfile?.(res.data);
   }
 
   async function showExamples() {
@@ -174,7 +180,7 @@ export function BillingProfilePanel({
     <section className="section-stack" aria-labelledby="pb-profile-title">
       <div className="flex flex-wrap items-center justify-between gap-[var(--sp-3)]">
         <h2 id="pb-profile-title" className="type-section-title">
-          {copy.profile.title}
+          {part === 'numbering' ? copy.profile.numberingTitle : copy.profile.title}
         </h2>
         <FilterTabs
           label={copy.profile.scopeLabel}
@@ -202,101 +208,111 @@ export function BillingProfilePanel({
         onSubmit={save}
         className="grid gap-[var(--sp-3)] [grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))]"
       >
-        <InputField
-          label={copy.profile.legalName}
-          value={form.legalName}
-          onChange={set('legalName')}
-          required
-          maxLength={120}
-          error={bad('legalName')}
-        />
-        <InputField
-          label={copy.profile.gstin}
-          value={form.gstin}
-          onChange={set('gstin')}
-          maxLength={20}
-          error={bad('gstin')}
-        />
-        <InputField
-          label={copy.profile.addressLine1}
-          value={form.addressLine1}
-          onChange={set('addressLine1')}
-          required
-          maxLength={160}
-          error={bad('addressLine1')}
-        />
-        <InputField
-          label={copy.profile.addressLine2}
-          value={form.addressLine2}
-          onChange={set('addressLine2')}
-          maxLength={160}
-        />
-        <InputField
-          label={copy.profile.city}
-          value={form.city}
-          onChange={set('city')}
-          maxLength={60}
-        />
-        <InputField
-          label={copy.profile.state}
-          value={form.state}
-          onChange={set('state')}
-          maxLength={60}
-        />
-        <InputField
-          label={copy.profile.pincode}
-          value={form.pincode}
-          onChange={set('pincode')}
-          maxLength={10}
-        />
-        <InputField
-          label={copy.profile.phone}
-          value={form.phone}
-          onChange={set('phone')}
-          maxLength={20}
-        />
-        <InputField
-          label={copy.profile.email}
-          value={form.email}
-          onChange={set('email')}
-          maxLength={120}
-        />
-        <InputField
-          label={copy.profile.footerText}
-          hint={copy.profile.footerHint}
-          value={form.footerText}
-          onChange={set('footerText')}
-          maxLength={300}
-        />
-        <InputField
-          label={copy.profile.billFormat}
-          hint={copy.profile.formatHint}
-          value={form.billNumberFormat}
-          onChange={set('billNumberFormat')}
-          error={bad('billNumberFormat')}
-          maxLength={40}
-        />
-        <InputField
-          label={copy.profile.creditNoteFormat}
-          value={form.creditNoteNumberFormat}
-          onChange={set('creditNoteNumberFormat')}
-          error={bad('creditNoteNumberFormat')}
-          maxLength={40}
-        />
-        <InputField
-          label={copy.profile.receiptFormat}
-          value={form.receiptNumberFormat}
-          onChange={set('receiptNumberFormat')}
-          error={bad('receiptNumberFormat')}
-          maxLength={40}
-        />
+        {part !== 'numbering' ? (
+          <>
+            <InputField
+              label={copy.profile.legalName}
+              value={form.legalName}
+              onChange={set('legalName')}
+              required
+              maxLength={120}
+              error={bad('legalName')}
+            />
+            <InputField
+              label={copy.profile.gstin}
+              value={form.gstin}
+              onChange={set('gstin')}
+              maxLength={20}
+              error={bad('gstin')}
+            />
+            <InputField
+              label={copy.profile.addressLine1}
+              value={form.addressLine1}
+              onChange={set('addressLine1')}
+              required
+              maxLength={160}
+              error={bad('addressLine1')}
+            />
+            <InputField
+              label={copy.profile.addressLine2}
+              value={form.addressLine2}
+              onChange={set('addressLine2')}
+              maxLength={160}
+            />
+            <InputField
+              label={copy.profile.city}
+              value={form.city}
+              onChange={set('city')}
+              maxLength={60}
+            />
+            <InputField
+              label={copy.profile.state}
+              value={form.state}
+              onChange={set('state')}
+              maxLength={60}
+            />
+            <InputField
+              label={copy.profile.pincode}
+              value={form.pincode}
+              onChange={set('pincode')}
+              maxLength={10}
+            />
+            <InputField
+              label={copy.profile.phone}
+              value={form.phone}
+              onChange={set('phone')}
+              maxLength={20}
+            />
+            <InputField
+              label={copy.profile.email}
+              value={form.email}
+              onChange={set('email')}
+              maxLength={120}
+            />
+            <InputField
+              label={copy.profile.footerText}
+              hint={copy.profile.footerHint}
+              value={form.footerText}
+              onChange={set('footerText')}
+              maxLength={300}
+            />
+          </>
+        ) : null}
+        {part !== 'profile' ? (
+          <>
+            <InputField
+              label={copy.profile.billFormat}
+              hint={copy.profile.formatHint}
+              value={form.billNumberFormat}
+              onChange={set('billNumberFormat')}
+              error={bad('billNumberFormat')}
+              maxLength={40}
+            />
+            <InputField
+              label={copy.profile.creditNoteFormat}
+              value={form.creditNoteNumberFormat}
+              onChange={set('creditNoteNumberFormat')}
+              error={bad('creditNoteNumberFormat')}
+              maxLength={40}
+            />
+            <InputField
+              label={copy.profile.receiptFormat}
+              value={form.receiptNumberFormat}
+              onChange={set('receiptNumberFormat')}
+              error={bad('receiptNumberFormat')}
+              maxLength={40}
+            />
+          </>
+        ) : null}
         <div className="flex flex-wrap items-end gap-[var(--sp-3)]">
           <Button type="submit" disabled={busy}>
             {busy ? copy.saving : copy.profile.saveProfile}
           </Button>
-          <Button type="button" variant="outline" onClick={showExamples}>
-            {copy.profile.preview}
-          </Button>
+          {part !== 'profile' ? (
+            <Button type="button" variant="outline" onClick={showExamples}>
+              {copy.profile.preview}
+            </Button>
+          ) : null}
         </div>
       </form>
       {preview ? (

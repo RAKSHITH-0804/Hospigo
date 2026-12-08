@@ -9,6 +9,7 @@ export const pharmacyBillingSettingsCopy = {
   loadError: 'The settings could not be loaded. Try again.',
   profile: {
     title: 'Business profile',
+    numberingTitle: 'Bills and numbering',
     hint: 'The pharmacy can be its own business. Its name, address, GST number and licences are printed on every bill. A branch profile replaces the hospital default as a whole.',
     scopeLabel: 'Profile of',
     scopeBranch: 'This branch',

@@ -1,0 +1,128 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { InputField } from '@/components/ui/field';
+import { staffCopy } from '@/config/staff-copy';
+import { saveValidDays } from '@/lib/pharmacy/rx-client';
+import { rxErrorMessage } from '@/lib/pharmacy/rx-format';
+import { stockErrorMessage } from '@/lib/pharmacy/stock-errors';
+import { saveStockSettings } from '@/lib/pharmacy/stock-client';
+
+type Flash = { kind: 'ok' | 'error'; text: string } | null;
+
+/** Settings > Pharmacy > Prescriptions: how many days a prescription stays open for the pharmacy (1 to 30). */
+export function RxDaysSettings({ initial }: { initial: number | null }) {
+  const copy = staffCopy.pharmacy.rx.settings;
+  const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [flash, setFlash] = useState<Flash>(null);
+  const busy = useRef(false);
+
+  async function onSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = days.trim();
+    const n = /^\d{1,2}$/.test(text) ? Number(text) : NaN;
+    if (!Number.isInteger(n) || n < 1 || n > 30) {
+      setFlash({ kind: 'error', text: copy.invalid });
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    const result = await saveValidDays(n);
+    busy.current = false;
+    if (!result.ok) {
+      setFlash({ kind: 'error', text: rxErrorMessage(result) });
+      return;
+    }
+    setDays(String(result.data.prescriptionValidDays));
+    setFlash({ kind: 'ok', text: copy.saved });
+  }
+
+  return (
+    <section className="section-stack" aria-labelledby="ps-rx-title">
+      <h2 id="ps-rx-title" className="type-section-title">
+        {staffCopy.settings.sections.pharmacyPrescriptions}
+      </h2>
+      <form
+        className="cluster-end"
+        noValidate
+        aria-label={copy.title}
+        onSubmit={(e) => void onSave(e)}
+      >
+        <InputField
+          label={copy.label}
+          hint={copy.hint}
+          inputMode="numeric"
+          value={days}
+          maxLength={2}
+          onChange={(event) => setDays(event.target.value)}
+        />
+        <Button type="submit" variant="outline">
+          {copy.save}
+        </Button>
+      </form>
+      {flash ? <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert> : null}
+    </section>
+  );
+}
+
+/** Settings > Pharmacy > Stock and expiry: how many days before expiry a batch counts as expiring soon. */
+export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
+  const copy = staffCopy.pharmacy.stock.settings;
+  const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [saving, setSaving] = useState(false);
+  const [flash, setFlash] = useState<Flash>(null);
+
+  async function onSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = days.trim();
+    const n = /^\d{1,4}$/.test(text) ? Number(text) : NaN;
+    const min = 1;
+    const max = 730;
+    if (!Number.isInteger(n) || n < min || n > max) {
+      setFlash({
+        kind: 'error',
+        text: copy.invalid.replace('{min}', String(min)).replace('{max}', String(max)),
+      });
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    const result = await saveStockSettings(n);
+    setSaving(false);
+    if (!result.ok) {
+      setFlash({ kind: 'error', text: stockErrorMessage(result) });
+      return;
+    }
+    setDays(String(result.data.expiringSoonDays));
+    setFlash({ kind: 'ok', text: copy.saved });
+  }
+
+  return (
+    <section className="section-stack" aria-labelledby="ps-stock-title">
+      <h2 id="ps-stock-title" className="type-section-title">
+        {staffCopy.settings.sections.pharmacyStock}
+      </h2>
+      <form
+        className="cluster-end"
+        noValidate
+        aria-label={copy.title}
+        onSubmit={(e) => void onSave(e)}
+      >
+        <InputField
+          label={copy.label}
+          hint={copy.hint}
+          inputMode="numeric"
+          value={days}
+          maxLength={4}
+          onChange={(event) => setDays(event.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={saving}>
+          {saving ? copy.saving : copy.save}
+        </Button>
+      </form>
+      {flash ? <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert> : null}
+    </section>
+  );
+}

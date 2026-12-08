@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ReceiveGoodsModal } from '@/components/pharmacy/receive-goods-modal';
 import { StockBatchModal, STATUS_VARIANT } from '@/components/pharmacy/stock-batch-modal';
 import { StockReceiptModal } from '@/components/pharmacy/stock-receipt-modal';
 import { SettingsHelp } from '@/components/settings/settings-help';
+import { ChangeInSettings } from '@/components/pharmacy/settings/change-in-settings';
 import { ErrorState } from '@/components/states/error-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -17,13 +17,7 @@ import { formatPaise } from '@/config/money';
 import { settingsScreenConfig, staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
-import {
-  listBatches,
-  listOverview,
-  listReceipts,
-  saveStockSettings,
-} from '@/lib/pharmacy/stock-client';
-import { stockErrorMessage } from '@/lib/pharmacy/stock-errors';
+import { listBatches, listOverview, listReceipts } from '@/lib/pharmacy/stock-client';
 import { breakdownText, dateText, totalUnitsText } from '@/lib/pharmacy/stock-format';
 import type {
   BatchFilter,
@@ -83,8 +77,6 @@ export function StockScreen({
   const [receiving, setReceiving] = useState(false);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [openReceipt, setOpenReceipt] = useState<string | null>(null);
-  const [days, setDays] = useState(String(initial?.expiringSoonDays ?? ''));
-  const [savingDays, setSavingDays] = useState(false);
   const first = useRef(true);
 
   useEffect(() => {
@@ -144,32 +136,6 @@ export function StockScreen({
       .replace('{invoice}', result.supplierInvoiceNo)
       .replace('{total}', formatPaise(result.totalPaise));
     setFlash({ kind: 'ok', text });
-    reload();
-  }
-
-  async function onSaveDays(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = days.trim();
-    const n = /^\d{1,4}$/.test(text) ? Number(text) : NaN;
-    const min = 1;
-    const max = 730;
-    if (!Number.isInteger(n) || n < min || n > max) {
-      setFlash({
-        kind: 'error',
-        text: copy.settings.invalid.replace('{min}', String(min)).replace('{max}', String(max)),
-      });
-      return;
-    }
-    if (savingDays) return;
-    setSavingDays(true);
-    const result = await saveStockSettings(n);
-    setSavingDays(false);
-    if (!result.ok) {
-      setFlash({ kind: 'error', text: stockErrorMessage(result) });
-      return;
-    }
-    setDays(String(result.data.expiringSoonDays));
-    setFlash({ kind: 'ok', text: copy.settings.saved });
     reload();
   }
 
@@ -300,26 +266,7 @@ export function StockScreen({
         onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
       />
 
-      {canSettings ? (
-        <form
-          className="cluster-end"
-          noValidate
-          aria-label={copy.settings.title}
-          onSubmit={(event) => void onSaveDays(event)}
-        >
-          <InputField
-            label={copy.settings.label}
-            hint={copy.settings.hint}
-            inputMode="numeric"
-            value={days}
-            maxLength={4}
-            onChange={(event) => setDays(event.target.value)}
-          />
-          <Button type="submit" variant="outline" disabled={savingDays}>
-            {savingDays ? copy.settings.saving : copy.settings.save}
-          </Button>
-        </form>
-      ) : null}
+      {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
 
       <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
 
