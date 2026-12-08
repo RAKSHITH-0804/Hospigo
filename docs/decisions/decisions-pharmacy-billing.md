@@ -79,3 +79,30 @@ The standing rule "no Demo, Mock, Test, Seed, Sample, North, South or random cod
 - Postman collections keep their own descriptive request names; only the logins and the hospital and doctor names inside them were renamed. Older decisions files and the changelog still use the old names (they describe what was true then).
 - Found on the way: a click on a Pharmacy home tile only changed `?tab=` and did not switch the tab; fixed in `pharmacy-home.tsx`.
 - The sidebar shows "IPD wards" to a Pharmacy Admin because the IPD module entry has no permission prefix yet (like Lab and Billing, it shows whenever the module is on for the branch); Lakeshore has IPD on.
+
+## The web screens, W1 to W11 (9 Dec 2026)
+
+Branches (stacked, local, not pushed): `feature/pharmacy-web-w1-home-foundation`, `w2-settings`, `w3-medicine-gst`, `w4-counter`, `w5-bills-print`, `w6-customers-dues`, `w7-offers`, `w8-returns`, `w9-shifts-department`, `w10-reports`, `w11-hardening`. Manual test: `docs/guides/manual-test-pharmacy-billing-screens.md`.
+
+- **IPD wards, Lab and Billing menu items need permission prefixes when those modules are built.** Today the sidebar shows an entry only when the module is on for the branch AND the person holds a permission of the module's prefix; IPD, Lab and Billing have no prefix configured, so they show to everyone while the module is on (a Pharmacy Admin sees "IPD wards"). When Stores, IPD, Lab and Billing get real screens, each module gets its permission prefix in `apps/web/src/config/modules/` so its menu item hides from people who have none of its permissions. Not changed now (decided by Rakshith).
+- **Rate = price of ONE unit without GST** on the counter, the bill view and the print. The quote and the bill view now carry `unitRatePaise` (the same divide the print uses); the screen does no tax arithmetic.
+- **Dates** are DD/MM/YYYY from one helper (`formatDate`, `formatDateAndTime` in `lib/format-datetime.ts`). An offer's two days are turned into the start and end of the hospital day by `hospitalDayBoundary`.
+- **Department supply**: the PATIENT pays, the medicines go to the department. Counter text, bill print ("Paid by patient, given to hospital department <name>") and the bills list say so.
+- **New API pieces for the screens** (small): `GET /pharmacy/sales/mine` (D4) and `medicineId` on the lines of the prescription detail (so "Bill this" knows the catalogue medicine). No migration was added by the screens.
+- **Register of Schedule H1 and X**: the counter asks for patient name, address, doctor, registration number and prescription date (the API requires all five); with a prescription of the inbox only the address is asked.
+- **Return refund**: the screen sends the return without refunds first; the API answers with the exact refund (REFUND_MISMATCH carries `refundPaise`), then the modes are asked for exactly that amount. A bill that is not fully paid says a return lowers the due first.
+- **Print pages** (bill A4/A5/text, credit note, dues receipt) show the business profile header, never the hospital name. A second print of a bill says DUPLICATE (the API decides). `?auto=1` opens the print window by itself (the counter's Print link uses it).
+- **Fixed on the way**: a Pharmacy home tile only changed `?tab=` and did not switch the tab (`pharmacy-home.tsx` now follows the address).
+
+### Deviations from the approved screens plan
+
+- One tab bar with group labels (Sell, Stock, Lists, Money, Admin) instead of two rows.
+- Browser tests make their data through the web's own route handlers (`e2e/pharmacy-billing-setup.ts`) instead of the seed script of D8.
+- The counter has no "change batch" menu: the API picks the earliest expiry (a line can carry a batch id; the screen does not offer it yet).
+- Staff customers are added by searching the staff list, which needs the staff-list right; a person without it can add walk-in, IPD and OPD patient customers.
+
+### Follow-ups noticed and not done
+
+- "Change batch" menu on a counter line.
+- Reports: the register and the discounts report have no Excel export (only the GST summary has).
+- Raw printer helper and camera barcode scanning (out of scope, as planned).

@@ -1202,6 +1202,51 @@
               }
             }
           ]
+        },
+        {
+          "name": "My bills lists the bills the pharmacist made (sales/mine)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/sales/mine?from=2020-01-01&to=2099-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "sales",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2020-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2099-12-31"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('the bill of this run is in my list', () => pm.expect(pm.response.json().items.map(i => i.id)).to.include(pm.collectionVariables.get('saleId') || pm.environment.get('saleId')));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
