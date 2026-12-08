@@ -20,7 +20,7 @@ For Rakshith, who tests alone. One file, start to end. Documentation only: it ch
 
 ### 1.1 Start everything (Windows PowerShell, repository root `D:\Indigo\Hospigo Code`)
 
-Check the branch first. The code under test is the tip of the Pharmacy stack (`feature/pharmacy-web-w11-hardening`) or any branch above it.
+Check the branch first. The code under test is the tip of the Pharmacy stack (`feature/pharmacy-web-w11-hardening`) or any branch above it. The branch must contain the W11 commit: run `git --no-pager log --oneline -5` and look for the W11 commits (for example "Pharmacy W11: docs, manual checklist and Postman requests ...").
 
 ```powershell
 git --no-pager branch --show-current
@@ -31,6 +31,8 @@ Check PostgreSQL and Redis (Memurai) are running. Redis answers PONG:
 ```powershell
 memurai-cli -h 127.0.0.1 ping
 ```
+
+If Postman (part 2) was already run on the dev data, run `npm run dev:reset` below and repeat 1.3 before W1: Postman leaves bills and stock that change the worked numbers.
 
 Stop any running dev servers, then rebuild the development data. This takes several minutes and drops the database `hospigo`:
 
@@ -400,7 +402,7 @@ Open **Pharmacy > Stock > Receive goods**. Stock is kept in single units. WRITE 
 
 - [ ] **W7.1** Stock > filter **Low stock** (Filter box on the shelf view). EXPECTED: `MT-CTZ10` (50 on the shelf, reorder level 60) is listed as **Low**; `MT-PCM650` (300 against 50) is not.
 - [ ] **W7.2** On the Medicines tab the **Missing GST** panel still lists `MT-DOM10`. On the home tiles: "Low stock" counts `MT-CTZ10` among others (write down the number; the showcase stock may add more) and "Medicines without GST" shows **1**.
-- [ ] **W7.3** Stock filter **Expiring soon**. EXPECTED: `MT-VITD` batch `VITD02` (about two months left) is listed with "N days left" (N is about 60). Filter **Expired**: batch `VITD00` shows "expired ... days ago".
+- [ ] **W7.3** Stock filter **Expiring soon**. EXPECTED: `MT-VITD` batch `VITD02` (about 80 days left) is listed with "N days left" (N is about 80). Filter **Expired**: batch `VITD00` shows "expired ... days ago".
 - [ ] **W7.4** Under the stock list find **Expiring soon**, "Days before expiry". Change `90` to `30`, Save. EXPECTED: "Saved." Filter Expiring soon: `VITD02` is gone from the list (more than 30 days left). Set it back to `90`, Save: it returns.
 - [ ] **W7.5** Press the Pharmacy home tile **Expiring soon**. EXPECTED: the Stock tab opens.
 - [ ] **W7.6 Doctor hint (needs the role of 1.3).** The hint needs a visit in consultation, so do steps **W8.1, W8.2 and W8.3** now (register the patient, take the visit, the doctor presses **Start consultation**), then come back here. As **Dr. Vinayak Hegde**, in the Prescription box press **Add medicine**, search `Paracetamol 650`, pick it. EXPECTED under it: **"In stock here: ..."** with the quantity (**300** tablets at this moment). It shows a quantity only, never a price or a batch.
@@ -474,7 +476,7 @@ Use **Lakshmi Prabhu** (Pharmacist, private window) for all bills called B1 to B
 - [ ] **W9.13 B7: Schedule X.** New sale: Morphine Sulfate 10 mg Injection, 1 pack (5 ampoules). EXPECTED: badge **Register**, Amount **250.00** ("Amount before GST 238.10", "GST 11.90"). Fill the register for patient `Gangamma Naik`, age `67`, address `2 Station Road, Dharwad`, doctor `Dr Meenakshi Iyer`, registration `KMC50077`, date today. Pay cash full. WRITE DOWN B7, stock `MT-MOR10` **15** ampoules.
 - [ ] **W9.14 Missing GST is refused.** New sale: search `domp`. EXPECTED: the result for `MT-DOM10` is greyed out with **GST not set** (it has 20 tablets in stock); you cannot add it. Search `vita` and `ceti`: they can be added. Search `ibu` (Ibuprofen 400 mg Tablet, made by the upload, no stock): greyed with **Out of stock**.
 - [ ] **W9.15 B8: change batch.** New sale: Paracetamol, 1 strip. Under the line press **Change batch**. EXPECTED: a list "Batch" with: "Automatic (earliest expiry first)", "PCM650A, expires 31/12/2028, N in stock", "PCM650B, expires 30/06/2029, 100 in stock" (N is 137 at this point: 200 - 63). No batch inside the 3-month stop window is listed. Choose **PCM650B**. EXPECTED: the line now says "Batch PCM650B · Expires 30/06/2029". Pay cash full, Make the bill. EXPECTED: Bill made 100.00. WRITE DOWN B8. Stock: batch A **137**, batch B **90**, total **227**.
-- [ ] **W9.16 Expiry stop window.** New sale: `Vitamin D3`. In the basket press **Change batch**. EXPECTED: only `VITD01` is listed (the near-expiry `VITD02` and the expired `VITD00` are not offered). Set quantity `6` strips. EXPECTED: the line refuses it with a sentence about stock (only 4 packs, 16 capsules, can be sold although 24 are on hand). Clear the basket.
+- [ ] **W9.16 Expiry stop window.** New sale: `Vitamin D3`. In the basket press **Change batch**. EXPECTED: only `VITD01` is listed (the near-expiry `VITD02` and the expired `VITD00` are not offered). Set quantity `6` strips. EXPECTED: the line refuses it with a sentence about stock (only 4 packs, 16 capsules, can be sold although 28 are on hand). Clear the basket.
 - [ ] **W9.17 B9: two quick clicks = one bill.** New sale: Azithromycin, 1 strip, Cash full. Double-click **Make the bill** quickly. EXPECTED: one "Bill made". Bills list later shows one bill (check in W10). WRITE DOWN B9. Stock `MT-AZT500` **42**.
 - [ ] **W9.18 B10: lost answer, Check again.** New sale: Azithromycin, 1 strip, Cash full. Open the browser developer tools (F12) > Network, set throttling to **Offline** right after you press **Make the bill** (press the button, then at once switch Offline), then switch back to **No throttling**. EXPECTED: the message "No answer came back, so the bill may already be made. Do not close this page..." The basket is **locked** (search, lines, customer and payment boxes cannot be edited; Clear the basket is disabled) and the button now says **Check again**. Press **Check again**. EXPECTED: "Bill made" and the line "This bill was already made; nothing was added twice." (or the first press succeeded). WRITE DOWN B10. Then open **Bills / My bills**: exactly **one** new bill for this sale. Stock `MT-AZT500` **36**.
       If your timing fails (the bill went through normally), just note it and repeat once with Offline set a little earlier.
@@ -538,15 +540,15 @@ Lakshmi's shift has been open since W9.1.
 - [ ] **W14.1** As **Lakshmi Prabhu** open **Pharmacy > Shifts > My shift**. EXPECTED: "Open since ... at Front Counter", "Cash in the drawer at the start **500.00**", "Bills made **12**" (B1 to B10, C1 and C2), "Billed **1,440.00**", and "What the system expects in the drawer" per mode.
 - [ ] **W14.2 Work out the expected numbers on paper, then compare.**
   - Billed = B1 100 + B2 50 + B3 230 + B4 90 + B5 120 + B6 60 + B7 250 + B8 100 + B9 120 + B10 120 + C1 100 + C2 100 = **1,440.00**.
-  - Cash expected = float 500.00 + cash on bills (B1 100, B2 50, B3 130, B4 90, B6 60, B7 250, B8 100, B9 120, B10 120 = 1,020.00) + C2 cash 60.00 + dues payment cash 20.00 - cash refunds (R1 100 + R2 30 + R3 10 = 140.00) = **1,460.00**.
-  - UPI expected = B3 100.00 + B5 120.00 + dues payment 40.00 = **260.00**.
+  - Cash expected = float 500.00 + cash on bills (B1 100, B2 50, B3 130, B4 90, B6 60, B7 250, B8 100, B9 120, B10 120 = 1,020.00) + C2 cash 60.00 - cash refunds (R1 100 + R2 30 + R3 10 = 140.00) = **1,440.00**. The dues payment of W12.7 (cash 20.00) was taken by Mahesh, who has no shift, so it is **not** in Lakshmi's shift.
+  - UPI expected = B3 100.00 + B5 120.00 = **220.00** (the UPI dues payment of 40.00 was also taken by Mahesh, so it is not here).
   - Card expected = 0.00.
 
-  EXPECTED on screen: Cash **1,460.00**, UPI **260.00**. If the screen differs, write the screen numbers in the Results Log; do not assume you are wrong.
+  EXPECTED on screen: Cash **1,440.00**, UPI **220.00**. If the screen differs, write the screen numbers in the Results Log; do not assume you are wrong.
 
-- [ ] **W14.3 Close with a difference.** Press **Close my shift**. Count: Cash `1455` (5 short), UPI `260`. EXPECTED: under Cash "Expected 1,460.00" and a difference of 5.00; a box "Why is there a difference". Press **Close the shift** without a reason: "Write why the money does not match." Type `Five rupees change given short` and press **Close the shift**. EXPECTED: "The shift is closed."
+- [ ] **W14.3 Close with a difference.** Press **Close my shift**. Count: Cash `1435` (5 short), UPI `220`. EXPECTED: under Cash "Expected 1,440.00" and a difference of 5.00; a box "Why is there a difference". Press **Close the shift** without a reason: "Write why the money does not match." Type `Five rupees change given short` and press **Close the shift**. EXPECTED: "The shift is closed."
 - [ ] **W14.4** My shift now says "No shift is open." Under "My earlier shifts" the shift is listed **Closed** with a difference of 5.00 (short).
-- [ ] **W14.5 Admin sees every shift.** As **Mahesh Shetty** open **Pharmacy > Shifts**. EXPECTED: "All shifts" shows Lakshmi's shift with its difference; press **Details**: counts per mode (Cash expected 1,460.00, counted 1,455.00; UPI expected 260.00, counted 260.00) and the reason text.
+- [ ] **W14.5 Admin sees every shift.** As **Mahesh Shetty** open **Pharmacy > Shifts**. EXPECTED: "All shifts" shows Lakshmi's shift with its difference; press **Details**: counts per mode (Cash expected 1,440.00, counted 1,435.00; UPI expected 220.00, counted 220.00) and the reason text.
 - [ ] **W14.6 Admin closes someone else's shift.** As Lakshmi open a new shift (Front Counter, float `200`). As Mahesh press **Close it** on that shift, count Cash `200`, UPI `0`. EXPECTED: it closes; the counts show "Matches".
 - [ ] **W14.6b** As Lakshmi open a shift (Front Counter, float `0`) and press **Close my shift** at once: Cash `0`, UPI `0`. EXPECTED: "No money moved in this shift; it can be closed." (or it closes with no difference).
 - [ ] **W14.7 Require an open shift.** Mahesh: Billing settings > Rules > tick "Sell only inside an open shift", Save rules. As Lakshmi (no shift open) open the counter and try to make a bill: EXPECTED "Open your shift to start billing." Untick the rule again and Save rules.
@@ -708,7 +710,7 @@ Add up and compare with the screens (Reports with From and To = today):
 
   Net before GST + net GST = 2,132.15 + 168.85 = **2,301.00** = the net of 5.2.3. CGST and SGST are each half of the GST of a rate.
 
-- [ ] **5.2.7 The shift of Lakshmi (closed in W14):** Billed 1,440.00; expected Cash **1,460.00** = float 500 + her cash on bills 1,020 + C2 cash 60 + dues cash 20 - refunds 140; expected UPI **260.00**. The bills of Mahesh (P1 and A1 to A5) are in no shift.
+- [ ] **5.2.7 The shift of Lakshmi (closed in W14):** Billed 1,440.00; expected Cash **1,440.00** = float 500 + her cash on bills 1,020 + C2 cash 60 - refunds 140; expected UPI **220.00** = B3 100 + B5 120. The dues payments of W12.7 (cash 20, UPI 40) and the bills of Mahesh (P1 and A1 to A5) are taken by Mahesh, who has no shift, so they are in no shift.
 - [ ] **5.2.8 Stock value report** (Reports > Stock value): for `MT-PCM650` the units are **188**; At cost = units x cost per pack ÷ 10 (batch A 98 x 6.00 = 588.00, batch B 90 x 6.20 = 558.00: total **1,146.00**); At MRP 188 x 10.00 = **1,880.00**.
 - If you made B11 (W21.4): bills 19, Sold 2,541.00, Net 2,401.00, cash on bills 2,181.00.
 

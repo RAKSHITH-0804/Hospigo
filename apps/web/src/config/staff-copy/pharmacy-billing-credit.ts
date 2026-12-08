@@ -33,7 +33,7 @@ export const pharmacyBillingCreditCopy = {
       phone: 'Phone',
       ipdRef: 'IPD admission number',
       findPatient: 'Find the OPD patient (name, phone or UHID)',
-      findStaff: 'Find the staff member (name or email)',
+      findStaff: 'Find the staff member (name or staff code)',
       chosen: 'Chosen: {name}',
       nothingFound: 'Nobody found.',
       creditAllowed: 'Credit allowed',
