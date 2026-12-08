@@ -126,7 +126,7 @@ describe('Pharmacy mode of the sidebar', () => {
       expect(nav.getAllByText(label).length).toBeGreaterThan(0);
     }
     for (const name of [
-      'Dashboard',
+      'Pharmacy dashboard',
       'Prescriptions',
       'New sale',
       'Bills',
@@ -168,7 +168,7 @@ describe('Pharmacy mode of the sidebar', () => {
     expect(current().map((a) => a.textContent)).toEqual(['Stock']);
     document.body.innerHTML = '';
     shell({ path: '/app/pharmacy' });
-    expect(current().map((a) => a.textContent)).toEqual(['Dashboard']);
+    expect(current().map((a) => a.textContent)).toEqual(['Pharmacy dashboard']);
   });
 
   it('on Settings only Settings is current (OPD queue is not)', () => {

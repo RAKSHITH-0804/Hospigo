@@ -38,6 +38,22 @@ function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | u
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
+/** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
+function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
+  const labels = staffCopy.nav.groups;
+  const modules = new Set(['ipd', 'pharmacy', 'lab', 'booking']);
+  const manage = new Set(['administration', 'settings']);
+  const out: ShellNavGroup[] = [
+    {
+      label: labels.workspace,
+      items: items.filter((i) => !modules.has(i.icon ?? '') && !manage.has(i.icon ?? '')),
+    },
+    { label: labels.modules, items: items.filter((i) => modules.has(i.icon ?? '')) },
+    { label: labels.manage, items: items.filter((i) => manage.has(i.icon ?? '')) },
+  ];
+  return out.filter((g) => g.items.length > 0);
+}
+
 function flattenGroups(groups: ShellNavGroup[]): ShellNavItem[] {
   return groups.flatMap((g) => g.items);
 }
@@ -214,9 +230,7 @@ export function AppShell({
   const panelId = useId();
   const navId = useId();
   const pathname = usePathname() ?? '';
-  const resolvedGroups: ShellNavGroup[] = groups?.length
-    ? groups
-    : [{ label: '', items: items ?? [] }];
+  const resolvedGroups: ShellNavGroup[] = groups?.length ? groups : groupItems(items ?? []);
   const brand = brandLabel ?? staffCopy.brand;
   const hospitalText = typeof title === 'string' ? title : '';
 

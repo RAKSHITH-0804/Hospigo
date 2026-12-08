@@ -80,6 +80,7 @@ export const coreCopy = {
     patientsDescription: 'Search and register patients',
     settings: 'Settings',
     administration: 'Administration',
+    groups: { workspace: 'Workspace', modules: 'Modules', manage: 'Manage' },
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     branchCaption: 'Branch',
