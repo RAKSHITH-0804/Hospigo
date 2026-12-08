@@ -27,6 +27,10 @@ export type MedicineRow = {
   /** A code from the API list (`schedules` of the list answer). */
   schedule: string;
   hsnCode: string | null;
+  /** GST in basis points (500 = 5%). null = not set yet: the counter will not sell the medicine. */
+  gstRateBp: number | null;
+  /** Months before expiry when a batch stops being sold; null = the hospital default. */
+  expiryStopMonths: number | null;
   reorderLevel: number;
   /** Branches where the medicine is switched off (no entry = on everywhere). */
   disabledBranchIds: string[];
@@ -60,6 +64,8 @@ export type MedicineInput = {
   manufacturer: string | null;
   schedule: string;
   hsnCode: string | null;
+  gstRateBp: number | null;
+  expiryStopMonths: number | null;
   reorderLevel: number;
   active: boolean;
 };

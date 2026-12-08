@@ -30,6 +30,14 @@ export function gstText(basisPoints: number): string {
   return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, '')}%`;
 }
 
+/** "5" -> 500, "12.5" -> 1250, "0" -> 0; blank or not a rate (more than 100, three decimals, letters) -> null. */
+export function bpOfPercentText(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
+  const bp = Math.round(Number(t) * 100);
+  return bp <= 10_000 ? bp : null;
+}
+
 /** Clock time of an ISO instant in the hospital time zone (the shared helper, never the viewer's own zone). */
 export function timeText(iso: string): string {
   return formatClock(new Date(iso));

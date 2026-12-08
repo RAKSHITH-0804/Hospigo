@@ -14,6 +14,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
 import { ErrorState } from '@/components/states/error-state';
 import { settingsScreenConfig, staffScreenConfig } from '@/config/settings';
+import { gstText } from '@/lib/pharmacy/billing-format';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
 import {
@@ -55,6 +56,9 @@ type Draft = {
   manufacturer: string;
   schedule: string;
   hsnCode: string;
+  /** GST in percent as typed (blank = not set). */
+  gstPercent: string;
+  expiryStopMonths: string;
   reorderLevel: string;
   active: boolean;
 };
@@ -74,6 +78,8 @@ const EMPTY_DRAFT: Draft = {
   manufacturer: '',
   schedule: 'NONE',
   hsnCode: '',
+  gstPercent: '',
+  expiryStopMonths: '',
   reorderLevel: '0',
   active: true,
 };
@@ -93,9 +99,21 @@ const draftOf = (row: MedicineRow): Draft => ({
   manufacturer: row.manufacturer ?? '',
   schedule: row.schedule,
   hsnCode: row.hsnCode ?? '',
+  gstPercent: row.gstRateBp === null ? '' : percentOfBp(row.gstRateBp),
+  expiryStopMonths: row.expiryStopMonths === null ? '' : String(row.expiryStopMonths),
   reorderLevel: String(row.reorderLevel),
   active: row.active,
 });
+
+/** 500 -> "5", 1250 -> "12.5". */
+const percentOfBp = (bp: number): string => String(bp / 100);
+
+/** "5" -> 500, "12.5" -> 1250, blank -> null, anything else -> -1 (the API refuses it with a reason). */
+const bpOfPercent = (text: string): number | null => {
+  const t = text.trim().replace(',', '.');
+  if (t === '') return null;
+  return /^\d{1,3}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : -1;
+};
 
 const blankToNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
 
@@ -120,6 +138,9 @@ function inputOf(draft: Draft, adding: boolean): MedicineInput {
     manufacturer: blankToNull(draft.manufacturer),
     schedule: draft.schedule,
     hsnCode: blankToNull(draft.hsnCode),
+    gstRateBp: bpOfPercent(draft.gstPercent),
+    expiryStopMonths:
+      draft.expiryStopMonths.trim() === '' ? null : wholeNumber(draft.expiryStopMonths),
     reorderLevel: wholeNumber(draft.reorderLevel),
     active: draft.active,
   };
@@ -325,6 +346,17 @@ export function MedicinesScreen({
           copy.none
         ) : (
           <Badge variant="warning">{wordFor(copy.schedules, r.schedule)}</Badge>
+        ),
+    },
+    {
+      id: 'gst',
+      header: copy.columns.gst,
+      hideOnPhone: true,
+      cell: (r) =>
+        r.gstRateBp === null ? (
+          <Badge variant="warning">{copy.gstNotSet}</Badge>
+        ) : (
+          <span data-testid="pb-gst-cell">{gstText(r.gstRateBp)}</span>
         ),
     },
     {
@@ -642,6 +674,22 @@ export function MedicinesScreen({
                   value={draft.hsnCode}
                   maxLength={20}
                   onChange={(event) => set('hsnCode', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.gstPercent}
+                  hint={copy.hints.gstPercent}
+                  inputMode="decimal"
+                  value={draft.gstPercent}
+                  maxLength={6}
+                  onChange={(event) => set('gstPercent', event.target.value)}
+                />
+                <InputField
+                  label={copy.labels.expiryStopMonths}
+                  hint={copy.hints.expiryStopMonths}
+                  inputMode="numeric"
+                  value={draft.expiryStopMonths}
+                  maxLength={2}
+                  onChange={(event) => set('expiryStopMonths', event.target.value)}
                 />
                 <InputField
                   label={copy.labels.reorderLevel}

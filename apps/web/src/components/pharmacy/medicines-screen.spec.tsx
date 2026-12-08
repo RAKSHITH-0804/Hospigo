@@ -32,6 +32,8 @@ const row = (over: Partial<MedicineRow> = {}): MedicineRow => ({
   manufacturer: 'Acme',
   schedule: 'NONE',
   hsnCode: null,
+  gstRateBp: 500,
+  expiryStopMonths: null,
   reorderLevel: 50,
   disabledBranchIds: [],
   ...over,
@@ -267,6 +269,8 @@ describe('MedicinesScreen', () => {
           manufacturer: null,
           schedule: 'H',
           hsnCode: null,
+          gstRateBp: null,
+          expiryStopMonths: null,
           reorderLevel: 30,
           active: true,
         }),
@@ -274,6 +278,40 @@ describe('MedicinesScreen', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(await screen.findByText(copy.added)).toBeTruthy();
       await waitFor(() => expect(listMock).toHaveBeenCalled());
+    });
+
+    it('sends the GST percent as basis points and the expiry stop months', async () => {
+      renderScreen();
+      createMock.mockResolvedValue({ ok: true, data: { id: 'x' } });
+      fireEvent.click(screen.getByRole('button', { name: copy.add }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.code), {
+        target: { value: 'GST1' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.name), {
+        target: { value: 'Vitamin C' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.gstPercent), {
+        target: { value: '12.5' },
+      });
+      fireEvent.change(within(dialog).getByLabelText(copy.labels.expiryStopMonths), {
+        target: { value: '0' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
+      await waitFor(() =>
+        expect(createMock).toHaveBeenCalledWith(
+          expect.objectContaining({ gstRateBp: 1250, expiryStopMonths: 0 }),
+        ),
+      );
+    });
+
+    it('shows a missing GST rate as a warning and 0 as a real rate', () => {
+      renderScreen([
+        row({ gstRateBp: null }),
+        row({ id: 'm-zero', code: 'Z0', name: 'Saline', gstRateBp: 0 }),
+      ]);
+      expect(screen.getByText(copy.gstNotSet)).toBeTruthy();
+      expect(screen.getByTestId('pb-gst-cell').textContent).toBe('0%');
     });
 
     it('shows the plain reason when the code is already used, and keeps the dialog open', async () => {

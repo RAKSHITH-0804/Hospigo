@@ -1,3 +1,4 @@
+import { pharmacyBillingListsCopy } from './pharmacy-billing-lists';
 import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
 
 /**
@@ -6,6 +7,7 @@ import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
  */
 export const pharmacyBillingCopy = {
   settings: pharmacyBillingSettingsCopy,
+  lists: pharmacyBillingListsCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',
@@ -136,6 +138,7 @@ export const pharmacyBillingCopy = {
       NUMBER_INVALID: 'Enter a whole number.',
       OUT_OF_RANGE: 'That number is outside the allowed range.',
       MONEY_INVALID: 'Enter a valid amount.',
+      GST_INVALID: 'Enter a GST rate between 0 and 100, for example 5 or 12.5.',
       DATE_INVALID: 'Enter a valid date.',
       DATES_ORDER: 'The end must be after the start.',
       DATETIME_INVALID: 'Enter a valid date and time.',

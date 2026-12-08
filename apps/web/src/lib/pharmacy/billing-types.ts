@@ -2,6 +2,27 @@
 
 export type Paged<T> = { page: number; pageSize: number; total: number; items: T[] };
 
+export type MissingGstRow = { id: string; code: string; name: string; hsnCode: string | null };
+
+export type LowStockRow = {
+  id: string;
+  code: string;
+  name: string;
+  reorderLevel: number;
+  sellableUnits: number;
+};
+
+export type NearExpiryRow = {
+  batchId: string;
+  medicineId: string;
+  code: string;
+  name: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantityOnHand: number;
+  daysLeft: number;
+};
+
 export type HomeSummary = {
   today: string;
   sales?: { bills: number; totalPaise: number; returnedPaise: number };

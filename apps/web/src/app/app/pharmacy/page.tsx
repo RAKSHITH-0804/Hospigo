@@ -2,6 +2,8 @@ import { PurchaseOrdersScreen } from '@/components/pharmacy/purchase-orders-scre
 import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
+import { MissingGstPanel } from '@/components/pharmacy/missing-gst-panel';
+import { StockAlertsPanel } from '@/components/pharmacy/stock-alerts-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-screen';
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
@@ -48,12 +50,15 @@ export default async function PharmacyPage({
     tabs.push({
       value: 'medicines',
       content: (
-        <MedicinesScreen
-          initial={medicines.status === 'ok' ? medicines.data : null}
-          initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
-          canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
-          activeBranchId={session.activeBranchId ?? ''}
-        />
+        <div className="section-stack">
+          <MedicinesScreen
+            initial={medicines.status === 'ok' ? medicines.data : null}
+            initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
+            canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
+            activeBranchId={session.activeBranchId ?? ''}
+          />
+          <MissingGstPanel canWrite={may(PHARMACY_PERMISSION.mastersWrite)} />
+        </div>
       ),
     });
     tabs.push({
@@ -73,13 +78,16 @@ export default async function PharmacyPage({
     tabs.push({
       value: 'stock',
       content: (
-        <StockScreen
-          initial={overview.status === 'ok' ? overview.data : null}
-          initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
-          canReceive={may(PHARMACY_PERMISSION.stockReceive)}
-          canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
-          canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
-        />
+        <div className="section-stack">
+          <StockScreen
+            initial={overview.status === 'ok' ? overview.data : null}
+            initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
+            canReceive={may(PHARMACY_PERMISSION.stockReceive)}
+            canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
+            canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
+          />
+          <StockAlertsPanel />
+        </div>
       ),
     });
   }
