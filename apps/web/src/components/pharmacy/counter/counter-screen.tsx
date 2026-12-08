@@ -25,6 +25,7 @@ import type { CounterRow } from '@/lib/pharmacy/billing-types';
 import {
   addToBasket,
   emptyRegister,
+  newLine,
   paidOf,
   paymentsBody,
   quotable,
@@ -36,6 +37,7 @@ import {
 import type {
   BasketLine,
   CounterMedicine,
+  CounterPrefill,
   PaymentEntry,
   PaymentMode,
   Quote,
@@ -83,14 +85,25 @@ export function CounterScreen({
   shift,
   counters,
   can,
+  prefill,
 }: {
   modes: PaymentMode[];
   shift: ShiftNow;
   counters: CounterRow[];
   can: CounterCan;
+  prefill?: CounterPrefill;
 }) {
-  const [lines, setLines] = useState<BasketLine[]>([]);
-  const [customer, setCustomer] = useState<CustomerState>(EMPTY_CUSTOMER);
+  const [lines, setLines] = useState<BasketLine[]>(() =>
+    (prefill?.items ?? []).map((i) => ({
+      ...newLine(i.medicine),
+      prescriptionItemId: i.prescriptionItemId,
+    })),
+  );
+  const [customer, setCustomer] = useState<CustomerState>(() =>
+    prefill
+      ? { ...EMPTY_CUSTOMER, walkInName: prefill.patientName, doctor: prefill.doctorName }
+      : EMPTY_CUSTOMER,
+  );
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
   const [register, setRegister] = useState<Record<string, RegisterEntry>>({});
   const [askRegister, setAskRegister] = useState(false);
@@ -111,20 +124,23 @@ export function CounterScreen({
 
   const options: SaleOptions = useMemo(
     () => ({
-      customer: customer.picked
-        ? { id: customer.picked.id }
-        : {
-            ...(customer.walkInName.trim() !== '' ? { name: customer.walkInName.trim() } : {}),
-            ...(customer.walkInPhone.trim() !== '' ? { phone: customer.walkInPhone.trim() } : {}),
-          },
+      // a prescription brings its own patient: no customer is sent then
+      customer: prefill
+        ? null
+        : customer.picked
+          ? { id: customer.picked.id }
+          : {
+              ...(customer.walkInName.trim() !== '' ? { name: customer.walkInName.trim() } : {}),
+              ...(customer.walkInPhone.trim() !== '' ? { phone: customer.walkInPhone.trim() } : {}),
+            },
       doctorName: customer.doctor,
       couponCode: customer.coupon,
       billDiscountText: customer.billDiscount,
       billDiscountReason: customer.billDiscountReason,
       department: { on: customer.departmentOn, name: customer.departmentName },
-      prescriptionId: null,
+      prescriptionId: prefill?.prescriptionId ?? null,
     }),
-    [customer],
+    [customer, prefill],
   );
 
   const quoted = useMemo(() => quotable(lines), [lines]);
@@ -183,6 +199,10 @@ export function CounterScreen({
 
   const current = q.quote !== null && q.forSig === quoteSig;
   const total = current && q.quote ? q.quote.totals.totalPaise : 0;
+  // "wait for the bill" is gone once the bill is worked out
+  useEffect(() => {
+    if (current) setSubmitError((e) => (e === copy.submit.waitQuote ? null : e));
+  }, [current]);
   const totals = q.quote?.totals;
 
   const changeLines = useCallback((next: BasketLine[]) => {
@@ -269,7 +289,9 @@ export function CounterScreen({
       setSubmitError(stop);
       return;
     }
-    const needed = registerLines.filter((rl) => !registerComplete(register[rl.key]));
+    const needed = registerLines.filter(
+      (rl) => !registerComplete(register[rl.key], prefill !== undefined),
+    );
     if (needed.length > 0) {
       const seeded = { ...register };
       for (const rl of needed) {
@@ -342,6 +364,18 @@ export function CounterScreen({
   return (
     <div className="section-stack" data-counter-href={COUNTER_HREF}>
       <PageHeader title={copy.title} />
+      {prefill ? (
+        <div data-testid="pb-prescription-banner">
+          <Alert tone="info">
+            {copy.prescription.banner
+              .replace('{name}', prefill.patientName)
+              .replace('{doctor}', prefill.doctorName)}
+            {prefill.skipped.length > 0
+              ? ` ${copy.prescription.skipped.replace('{names}', prefill.skipped.join(', '))}`
+              : ''}
+          </Alert>
+        </div>
+      ) : null}
       {can.shift ? <CounterShiftBanner initial={shift} counters={counters} /> : null}
       <div className="pb-counter">
         <div className="pb-counter-main">
@@ -370,6 +404,7 @@ export function CounterScreen({
             canCoupon={can.offers}
             canBillDiscount={can.discount}
             canDepartment={can.department}
+            fromPrescription={prefill !== undefined}
           />
         </div>
         <aside className="pb-counter-side">
@@ -449,10 +484,27 @@ export function CounterScreen({
           </div>
         </aside>
       </div>
+      {lines.length > 0 ? (
+        <div className="pb-bottom-bar" data-testid="pb-bottom-bar">
+          <p className="pb-bottom-total">
+            <span className="type-small">{copy.totals.total}</span>
+            <strong data-testid="pb-bottom-total">{formatPaise(total)}</strong>
+          </p>
+          <Button
+            type="button"
+            disabled={submitting}
+            onClick={onMake}
+            data-testid="pb-make-bill-bar"
+          >
+            {submitting ? copy.submit.busy : copy.submit.button}
+          </Button>
+        </div>
+      ) : null}
       {askRegister ? (
         <CounterRegisterDialog
           lines={registerLines}
           initial={register}
+          fromPrescription={prefill !== undefined}
           onCancel={() => setAskRegister(false)}
           onSave={(entries) => {
             setRegister(entries);

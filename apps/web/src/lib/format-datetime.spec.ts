@@ -1,7 +1,13 @@
 import { opdWebConfig } from '@/config/opd';
 import { patientsWebConfig } from '@/config/patients';
 import { EMPTY_VALUE } from '@/lib/patients/format';
-import { formatClock, formatDateTime, formatDateTimeLong } from '@/lib/format-datetime';
+import {
+  formatClock,
+  formatDate,
+  formatDateAndTime,
+  formatDateTime,
+  formatDateTimeLong,
+} from '@/lib/format-datetime';
 
 describe('format-datetime (fixed locale and hospital time zone)', () => {
   const iso = '2026-11-16T04:33:29.000Z';
@@ -40,5 +46,22 @@ describe('format-datetime (fixed locale and hospital time zone)', () => {
     expect(formatDateTime('not-a-date')).toBe(EMPTY_VALUE);
     expect(formatDateTimeLong(undefined)).toBe(EMPTY_VALUE);
     expect(formatClock(new Date('nope'))).toBe(EMPTY_VALUE);
+  });
+});
+
+describe('formatDate (Indian order DD/MM/YYYY)', () => {
+  it('rewrites a plain date as it stands, whatever the zone', () => {
+    expect(formatDate('2031-12-31')).toBe('31/12/2031');
+    expect(formatDate('2026-01-05')).toBe('05/01/2026');
+  });
+  it('shows a timestamp as the day it is in the hospital zone (late evening UTC is the next day in India)', () => {
+    expect(formatDate('2026-12-08T20:00:00.000Z')).toBe('09/12/2026');
+  });
+  it('gives the empty mark for nothing or rubbish', () => {
+    expect(formatDate(null)).toBe(EMPTY_VALUE);
+    expect(formatDate('not a date')).toBe(EMPTY_VALUE);
+  });
+  it('adds the clock time for a timestamp', () => {
+    expect(formatDateAndTime('2026-12-08T04:00:00.000Z')).toMatch(/^08\/12\/2026 \d{2}:\d{2}/);
   });
 });

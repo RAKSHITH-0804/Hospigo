@@ -15,12 +15,15 @@ const copy = staffCopy.pharmacy.billing.counter.register;
 export function CounterRegisterDialog({
   lines,
   initial,
+  fromPrescription = false,
   onSave,
   onCancel,
 }: {
   /** The lines that need the register: the key and the medicine name. */
   lines: Array<{ key: string; name: string }>;
   initial: Record<string, RegisterEntry>;
+  /** the patient, doctor and date come from the prescription */
+  fromPrescription?: boolean;
   onSave: (entries: Record<string, RegisterEntry>) => void;
   onCancel: () => void;
 }) {
@@ -28,7 +31,7 @@ export function CounterRegisterDialog({
   const [tried, setTried] = useState(false);
   const set = (key: string, p: Partial<RegisterEntry>) =>
     setEntries((all) => ({ ...all, [key]: { ...all[key]!, ...p } }));
-  const complete = lines.every((l) => registerComplete(entries[l.key]));
+  const complete = lines.every((l) => registerComplete(entries[l.key], fromPrescription));
 
   return (
     <Modal title={copy.title} onClose={onCancel}>

@@ -77,9 +77,10 @@ export const pharmacyBillingCounterCopy = {
     coupon: 'Coupon code',
     billDiscount: 'Discount on the whole bill (rupees)',
     billDiscountReason: 'Why the discount is given',
-    department: 'Give to a hospital department',
+    department: 'Medicines go to a hospital department',
     departmentName: 'Department',
-    departmentHint: 'The stock leaves the shelf and the cost is billed to the department.',
+    departmentHint:
+      'The patient pays this bill. The medicines are given to the department named here.',
   },
   pay: {
     title: 'Payment',
@@ -128,7 +129,8 @@ export const pharmacyBillingCounterCopy = {
     rxDate: 'Date of the prescription',
     save: 'Save and make the bill',
     cancel: 'Cancel',
-    needed: 'Enter at least the patient name and the doctor name.',
+    needed:
+      'Enter the patient name and address, the doctor name and registration number, and the date of the prescription.',
   },
   shift: {
     title: 'Your shift',
@@ -141,6 +143,11 @@ export const pharmacyBillingCounterCopy = {
     noCounters: 'No counter is free (an admin adds counters in Billing settings).',
     opened: 'Shift opened.',
     required: 'Open your shift to start billing.',
+  },
+  prescription: {
+    banner: 'Prescription of {name}, doctor {doctor}. Check the quantities and make the bill.',
+    skipped:
+      'Not on this bill: {names}. They are not in the catalogue, not in stock, have no GST rate yet, or were already dealt with.',
   },
   loadError: 'The counter could not be loaded. Try again.',
 } as const;

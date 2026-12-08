@@ -160,6 +160,21 @@ export function registerBody(lineIndex: number, r: RegisterEntry) {
   };
 }
 
-/** True when the register entry has what a Schedule H1 / X sale cannot go without. */
-export const registerComplete = (r: RegisterEntry | undefined): boolean =>
-  !!r && r.patientName.trim() !== '' && r.prescriberName.trim() !== '';
+/**
+ * True when the register entry has what a Schedule H1 / X sale cannot go without: the patient, the address, the doctor,
+ * the doctor's registration number and the prescription date. With a prescription of the inbox the API takes the
+ * patient, doctor, registration number and date from the prescription, so only the address is needed.
+ */
+export const registerComplete = (
+  r: RegisterEntry | undefined,
+  fromPrescription = false,
+): boolean => {
+  if (!r || r.patientAddress.trim() === '') return false;
+  if (fromPrescription) return true;
+  return (
+    r.patientName.trim() !== '' &&
+    r.prescriberName.trim() !== '' &&
+    r.prescriberRegNo.trim() !== '' &&
+    r.rxDate.trim() !== ''
+  );
+};

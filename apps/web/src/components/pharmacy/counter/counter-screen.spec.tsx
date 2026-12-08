@@ -222,12 +222,69 @@ describe('the counter', () => {
     fireEvent.change(within(dialog).getByLabelText(copy.register.prescriberName), {
       target: { value: 'Dr Rao' },
     });
+    fireEvent.change(within(dialog).getByLabelText(copy.register.patientAddress), {
+      target: { value: '12 Market Road' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.register.prescriberRegNo), {
+      target: { value: 'KMC41234' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.register.rxDate), {
+      target: { value: '2026-12-07' },
+    });
     fireEvent.click(within(dialog).getByTestId('pb-register-save'));
     await screen.findByTestId('pb-done');
     const sale = sendMock.mock.calls.find((c) => c[1] === 'sales');
     expect(sale?.[2].register).toEqual([
       expect.objectContaining({ lineIndex: 0, patientName: 'A Kumar', prescriberName: 'Dr Rao' }),
     ]);
+  });
+
+  it('"Bill this": a prescription fills the lines, patient and doctor, and sends the prescription and item ids', async () => {
+    const m = med();
+    sendMock.mockImplementation((_m: string, path: string) =>
+      Promise.resolve(
+        path === 'sales/quote'
+          ? { ok: true, data: quoteOf() }
+          : {
+              ok: true,
+              data: {
+                id: 's1',
+                saleNumber: 'PB/2026-27/00002',
+                totalPaise: 10000,
+                paidPaise: 10000,
+                duePaise: 0,
+                paymentStatus: 'PAID',
+                replay: false,
+              },
+            },
+      ),
+    );
+    render(
+      <CounterScreen
+        modes={modes}
+        shift={{ id: null }}
+        counters={[]}
+        can={can}
+        prefill={{
+          prescriptionId: 'rx1',
+          patientName: 'Asha Rao',
+          doctorName: 'Dr Rao',
+          items: [{ prescriptionItemId: 'it1', medicine: m }],
+          skipped: ['Cough syrup'],
+        }}
+      />,
+    );
+    expect(await screen.findByTestId('pb-line')).toBeTruthy();
+    expect(screen.getByTestId('pb-prescription-banner').textContent).toContain('Asha Rao');
+    expect(screen.getByTestId('pb-prescription-banner').textContent).toContain('Cough syrup');
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    const quote = sendMock.mock.calls.find((c) => c[1] === 'sales/quote');
+    expect(quote?.[2]).toMatchObject({
+      prescriptionId: 'rx1',
+      doctorName: 'Dr Rao',
+      lines: [{ medicineId: 'm1', prescriptionItemId: 'it1' }],
+    });
+    expect(quote?.[2].customer).toBeUndefined();
   });
 
   it('hides price change and discount from a person without those rights', async () => {

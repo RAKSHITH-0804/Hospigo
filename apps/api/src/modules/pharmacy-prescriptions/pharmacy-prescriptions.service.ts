@@ -262,6 +262,7 @@ export class PharmacyPrescriptionsService {
           select: {
             id: true,
             lineNo: true,
+            medicineId: true,
             medicineName: true,
             isUnlisted: true,
             dose: true,
@@ -319,6 +320,8 @@ export class PharmacyPrescriptionsService {
         lines: c.prescriptionItems.map((i) => ({
           id: i.id,
           lineNo: i.lineNo,
+          /** the catalogue medicine (null for an unlisted one): what the counter bills */
+          medicineId: i.medicineId,
           medicineName: i.medicineName,
           isUnlisted: i.isUnlisted,
           dose: i.dose,

@@ -112,6 +112,7 @@ export default async function PharmacyPage({
             may(PHARMACY_PERMISSION.dispenseWrite) || may(PHARMACY_PERMISSION.prescriptionsPrint)
           }
           canPrint={may(PHARMACY_PERMISSION.prescriptionsPrint)}
+          canBill={may(PHARMACY_PERMISSION.dispenseWrite)}
           canLog={may(PHARMACY_PERMISSION.settingsWrite)}
           canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
         />

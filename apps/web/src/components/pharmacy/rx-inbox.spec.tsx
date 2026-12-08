@@ -60,6 +60,7 @@ const detail = (over: Partial<RxDetail> = {}): { ok: true; data: RxDetail } => (
       {
         id: 'l1',
         lineNo: 1,
+        medicineId: 'm-pcm',
         medicineName: 'Paracetamol',
         isUnlisted: false,
         dose: '1 tablet',
@@ -72,6 +73,7 @@ const detail = (over: Partial<RxDetail> = {}): { ok: true; data: RxDetail } => (
       {
         id: 'l2',
         lineNo: 2,
+        medicineId: null,
         medicineName: 'Cough syrup',
         isUnlisted: true,
         dose: '5 ml',

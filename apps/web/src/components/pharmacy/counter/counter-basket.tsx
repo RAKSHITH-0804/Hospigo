@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
+import { formatDate } from '@/lib/format-datetime';
 import { staffCopy } from '@/config/staff-copy';
 import { gstText, type UnitLevel } from '@/lib/pharmacy/billing-format';
 import { quantityOf, unitChoices } from '@/lib/pharmacy/counter-basket';
@@ -73,7 +74,7 @@ export function CounterBasket({
                   <span className="font-medium">{l.medicine.name}</span>
                   <span className="type-small text-muted-foreground">
                     {q
-                      ? `${copy.batch} ${q.batchNumber} · ${copy.expires.replace('{date}', q.expiryDate)}`
+                      ? `${copy.batch} ${q.batchNumber} · ${copy.expires.replace('{date}', formatDate(q.expiryDate))}`
                       : l.medicine.code}
                   </span>
                   <span className="pb-line-badges">

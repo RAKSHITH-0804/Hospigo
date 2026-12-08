@@ -161,10 +161,22 @@ describe('the register', () => {
     prescriberRegNo: 'KMC123',
     rxDate: '2026-12-01',
   };
-  it('needs the patient and the doctor', () => {
+  it('needs the patient, address, doctor, registration number and date', () => {
     expect(registerComplete(entry)).toBe(true);
     expect(registerComplete({ ...entry, patientName: ' ' })).toBe(false);
+    expect(registerComplete({ ...entry, patientAddress: '' })).toBe(false);
+    expect(registerComplete({ ...entry, prescriberRegNo: '' })).toBe(false);
+    expect(registerComplete({ ...entry, rxDate: '' })).toBe(false);
     expect(registerComplete(undefined)).toBe(false);
+  });
+  it('with a prescription of the inbox only the address is needed', () => {
+    expect(
+      registerComplete(
+        { ...entry, patientName: '', prescriberName: '', prescriberRegNo: '', rxDate: '' },
+        true,
+      ),
+    ).toBe(true);
+    expect(registerComplete({ ...entry, patientAddress: '' }, true)).toBe(false);
   });
   it('is sent with the line index and a numeric age', () => {
     expect(registerBody(2, entry)).toMatchObject({

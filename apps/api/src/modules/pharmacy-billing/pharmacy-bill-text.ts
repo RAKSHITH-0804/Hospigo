@@ -82,7 +82,9 @@ export function renderBillText(d: BillTextData, width: number): string {
   out.push(
     `${left(`Bill: ${d.saleNumber}`, half)}${right(`${d.dateText} ${d.timeText}`, width - half)}`,
   );
-  if (d.departmentName) out.push(clip(`Given to hospital department: ${d.departmentName}`, width));
+  if (d.departmentName) {
+    for (const l of wrap(`Paid by patient, given to hospital department ${d.departmentName}`, width)) out.push(l);
+  }
   if (d.customerName) out.push(clip(`Patient: ${d.customerName}`, width));
   if (d.doctorName) out.push(clip(`Doctor: ${d.doctorName}`, width));
   if (d.duplicate) out.push(centre('*** DUPLICATE ***', width));

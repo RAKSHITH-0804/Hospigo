@@ -390,3 +390,31 @@ a.pb-tile:hover {
 .pb-done {
   max-width: var(--size-pb-counter-side);
 }
+
+/* phone and tablet: To pay and Make the bill stay at the bottom of the screen */
+.pb-bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: var(--border-width) solid var(--sidebar);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.pb-bottom-total {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--sidebar);
+  font-size: var(--size-pb-grand);
+  line-height: 1.1;
+}
+@media (min-width: 64rem) {
+  .pb-bottom-bar {
+    display: none;
+  }
+}

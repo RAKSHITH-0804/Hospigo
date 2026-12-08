@@ -107,3 +107,42 @@ export function formatDateTimeLong(
     timeZone,
   }).format(date);
 }
+
+const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A date in the Indian order DD/MM/YYYY, from the one place every Pharmacy billing screen uses (expiry, bill dates,
+ * report days). A plain date ("2031-12-31") is rewritten as it stands (no time zone can move it); a timestamp is
+ * shown as the day it is in the hospital time zone.
+ */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) {
+    return EMPTY_VALUE;
+  }
+  const plain = PLAIN_DATE.exec(value);
+  if (plain) {
+    return `${plain[3]}/${plain[2]}/${plain[1]}`;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return EMPTY_VALUE;
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: hospitalTimeZone(),
+  }).format(date);
+}
+
+/** DD/MM/YYYY and the clock time, for a timestamp (a bill, a shift, a receipt). */
+export function formatDateAndTime(iso: string | null | undefined): string {
+  if (!iso) {
+    return EMPTY_VALUE;
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return EMPTY_VALUE;
+  }
+  return `${formatDate(iso)} ${formatClock(date)}`;
+}

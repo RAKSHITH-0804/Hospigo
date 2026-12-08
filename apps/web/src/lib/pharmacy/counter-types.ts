@@ -82,6 +82,16 @@ export type ShiftNow = {
   openedAt?: string;
 };
 
+/** A prescription of the inbox brought to the counter ("Bill this"). */
+export type CounterPrefill = {
+  prescriptionId: string;
+  patientName: string;
+  doctorName: string;
+  items: Array<{ prescriptionItemId: string; medicine: CounterMedicine }>;
+  /** medicine names that cannot be billed here (unlisted, not in stock, GST not set, already dealt with) */
+  skipped: string[];
+};
+
 /** One line of the basket as the person edits it (text boxes stay text until they are sent). */
 export type BasketLine = {
   key: string;

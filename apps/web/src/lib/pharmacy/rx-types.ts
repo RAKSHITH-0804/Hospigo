@@ -39,6 +39,8 @@ export type RxList = {
 export type RxLine = {
   id: string;
   lineNo: number;
+  /** the catalogue medicine; null for an unlisted one */
+  medicineId: string | null;
   medicineName: string;
   isUnlisted: boolean;
   dose: string;
