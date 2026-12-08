@@ -40,6 +40,13 @@ export const pharmacyBillingCounterCopy = {
     needsRegister: 'Register',
     fixQuantity: 'Enter a whole number, 1 or more.',
     lineProblem: 'Check this line',
+    batchMenu: {
+      change: 'Change batch',
+      hide: 'Hide batches',
+      label: 'Batch',
+      automatic: 'Automatic (earliest expiry first)',
+      option: '{batch}, expires {date}, {units} in stock',
+    },
   },
   totals: {
     title: 'Bill',
@@ -105,6 +112,9 @@ export const pharmacyBillingCounterCopy = {
     departmentNeeded: 'Enter the department name.',
     waitQuote: 'Wait for the bill to be worked out.',
     reset: 'Clear the basket',
+    checkAgain: 'Check again',
+    unsure:
+      'No answer came back, so the bill may already be made. Do not close this page. Press Check again: it asks the same question and can never make a second bill. The basket stays locked until we know.',
   },
   done: {
     title: 'Bill made',
@@ -146,6 +156,8 @@ export const pharmacyBillingCounterCopy = {
   },
   prescription: {
     banner: 'Prescription of {name}, doctor {doctor}. Check the quantities and make the bill.',
+    quantityUnknown:
+      'The prescription does not say how many for: {names}. They start at one; set the quantity.',
     skipped:
       'Not on this bill: {names}. They are not in the catalogue, not in stock, have no GST rate yet, or were already dealt with.',
   },

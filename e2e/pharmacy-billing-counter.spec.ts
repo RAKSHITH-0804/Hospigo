@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy, signedIn } from './helpers';
-import { ensureProfile, stockMedicines, type StockedMedicine } from './pharmacy-billing-setup';
+import { makePrescription } from './pharmacy-billing-rx';
+import {
+  ensureProfile,
+  post,
+  stockMedicines,
+  type StockedMedicine,
+} from './pharmacy-billing-setup';
 
 /**
  * Pharmacy billing W4: the counter. Words come from the copy file. Screenshots of the layout go to
@@ -15,6 +21,8 @@ const PCM = 'Paracetamol 500 mg Tablet';
 const ALP = 'Alprazolam 0.25 mg Tablet';
 const NOGST = 'Vitamin C 500 mg Tablet';
 const EMPTY = 'Cefixime 200 mg Tablet';
+const CTZ = 'Cetirizine 10 mg Tablet';
+const LOT = 'Amoxicillin 500 mg Capsule';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,6 +35,8 @@ test.beforeAll(async ({ browser }) => {
     { label: ALP, abbr: 'ALP', schedule: 'H1' },
     { label: NOGST, abbr: 'VTC', gstRateBp: null },
     { label: EMPTY, abbr: 'CFX', packs: 0 },
+    { label: CTZ, abbr: 'CTZ' },
+    { label: LOT, abbr: 'AMX' },
   ]);
 });
 test.afterAll(async () => {
@@ -172,6 +182,119 @@ test('two quick clicks on Make the bill send one request and make one bill', asy
   await page.getByTestId('pb-make-bill').dblclick();
   await expect(page.getByTestId('pb-done')).toBeVisible();
   expect(posts).toBe(1);
+});
+
+test('a lost answer locks the basket; Check again asks with the same key and makes no second bill', async () => {
+  const page = admin.page;
+  const mineCount = async () =>
+    (
+      (await (await page.request.get('/api/staff/pharmacy/billing/sales/mine')).json()) as {
+        total: number;
+      }
+    ).total;
+  const before = await mineCount();
+  await openCounter(page);
+  await addByName(page, meds[PCM]!.name);
+  await fillMode(page, 'CASH').click();
+  const keys: string[] = [];
+  let lost = false;
+  await page.route(/\/billing\/sales$/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    keys.push(route.request().postDataJSON().idempotencyKey);
+    if (!lost) {
+      lost = true;
+      // the API makes the bill, the answer never reaches the browser
+      await route.fetch();
+      return route.abort('failed');
+    }
+    return route.continue();
+  });
+  await page.getByTestId('pb-make-bill').click();
+  await expect(page.getByTestId('pb-submit-error')).toContainText(c.submit.unsure);
+  await expect(page.getByTestId('pb-search')).toBeDisabled();
+  await expect(page.getByTestId('pb-qty')).toBeDisabled();
+  await expect(page.getByTestId('pb-make-bill')).toHaveText(c.submit.checkAgain);
+  await page.getByTestId('pb-make-bill').click();
+  await expect(page.getByTestId('pb-done')).toBeVisible();
+  await expect(page.getByText(c.done.replay)).toBeVisible();
+  await page.unroute(/\/billing\/sales$/);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+  expect(await mineCount()).toBe(before + 1);
+});
+
+test('Bill this brings the medicines by id with the prescribed quantity, and the pharmacist can change it', async ({
+  browser,
+}) => {
+  const page = admin.page;
+  const made = await makePrescription(browser, page, [
+    // 1 tablet, 3 times a day, 5 days = 15 tablets
+    {
+      medicineId: meds[CTZ]!.id,
+      dose: '1 tablet',
+      frequency: 'Three times a day',
+      duration: '5 days',
+    },
+    // a quantity that cannot be read: starts at one
+    { medicineId: meds[LOT]!.id, dose: '5 ml', frequency: 'Before food', duration: 'till review' },
+  ]);
+  await page.goto(`/app/pharmacy/counter?rx=${made.consultationId}`, { waitUntil: 'networkidle' });
+  const first = page.getByTestId('pb-line').filter({ hasText: meds[CTZ]!.name });
+  await expect(first).toBeVisible();
+  await expect(first.getByTestId('pb-qty')).toHaveValue('15');
+  await expect(first.getByRole('combobox', { name: /Unit/ })).toHaveValue('LOOSE');
+  const second = page.getByTestId('pb-line').filter({ hasText: meds[LOT]!.name });
+  await expect(second.getByTestId('pb-qty')).toHaveValue('1');
+  await expect(page.getByTestId('pb-prescription-banner')).toContainText(meds[LOT]!.name);
+  await expect(page.getByTestId('pb-prescription-banner')).not.toContainText(meds[CTZ]!.name);
+  // the pharmacist can still change it
+  await first.getByTestId('pb-qty').fill('10');
+  await expect(first.getByTestId('pb-qty')).toHaveValue('10');
+  await expect(page.getByTestId('pb-total')).toBeVisible();
+});
+
+test('Change batch lists the batches with expiry and stock, and the bill is made from the chosen one', async () => {
+  const page = admin.page;
+  // a second, later batch of the same medicine (the first one expires 12/2031)
+  const stamp = Date.now().toString(36);
+  const suppliers = (await (await page.request.get('/api/staff/pharmacy/suppliers')).json()) as {
+    items: Array<{ id: string }>;
+  };
+  await post(page, '/api/staff/pharmacy/stock/receipts', {
+    supplierId: suppliers.items[0]!.id,
+    supplierInvoiceNo: `INV/B${stamp}`,
+    receivedDate: new Date().toISOString().slice(0, 10),
+    idempotencyKey: `e2e-batch-${stamp}`,
+    lines: [
+      {
+        medicineId: meds[PCM]!.id,
+        batchNumber: `LATE${stamp.slice(-4).toUpperCase()}`,
+        expiry: '06/2033',
+        enteredUnit: 'PACK',
+        enteredQuantity: 5,
+        freeQuantity: 0,
+        enteredPricePaise: 5_000,
+        mrpPerPackPaise: 10_000,
+      },
+    ],
+  });
+  await openCounter(page);
+  await addByName(page, meds[PCM]!.name);
+  const line = page.getByTestId('pb-line').filter({ hasText: meds[PCM]!.name });
+  // by default the earliest expiry
+  await expect(line).toContainText('31/12/2031');
+  await line.getByTestId('pb-batch-toggle').click();
+  const select = line.getByTestId('pb-batch-select');
+  await expect(select.locator('option')).toHaveCount(3);
+  const options = await select.locator('option').allTextContents();
+  expect(options[0]).toBe(c.basket.batchMenu.automatic);
+  expect(options[1]).toContain('31/12/2031');
+  expect(options[1]).toMatch(/in stock/);
+  await select.selectOption({ index: 2 });
+  await expect(line).toContainText('30/06/2033');
+  await fillMode(page, 'CASH').click();
+  await page.getByTestId('pb-make-bill').click();
+  await expect(page.getByTestId('pb-done')).toBeVisible();
 });
 
 test('a medicine without GST or without stock cannot be added', async () => {

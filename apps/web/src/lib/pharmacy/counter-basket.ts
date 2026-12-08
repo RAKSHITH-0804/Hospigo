@@ -48,13 +48,31 @@ export function addToBasket(lines: BasketLine[], m: CounterMedicine): BasketLine
       l.unit === unit &&
       l.priceText === '' &&
       l.discountText === '' &&
-      !l.prescriptionItemId,
+      !l.prescriptionItemId &&
+      !l.batchId,
   );
   if (i < 0) return [...lines, newLine(m)];
   const next = [...lines];
   const q = Number(next[i]!.quantity);
   next[i] = { ...next[i]!, quantity: String(Number.isInteger(q) && q > 0 ? q + 1 : 1) };
   return next;
+}
+
+/**
+ * What a prescription line becomes at the counter: the units it asks for as loose units when the medicine can be sold
+ * loose (or is a single-unit pack), else as whole strips (rounded up). When the prescription did not say, one of the
+ * default unit, flagged so the screen can ask the pharmacist to check it.
+ */
+export function prescribedLine(
+  m: CounterMedicine,
+  units: number | null,
+): { unit: UnitLevel; quantity: number; quantityKnown: boolean } {
+  if (units === null || units < 1)
+    return { unit: defaultUnit(m), quantity: 1, quantityKnown: false };
+  if (m.canBeSoldLoose || m.unitsPerPack === 1) {
+    return { unit: 'LOOSE', quantity: units, quantityKnown: true };
+  }
+  return { unit: 'STRIP', quantity: Math.ceil(units / m.unitsPerPack), quantityKnown: true };
 }
 
 /** A whole number of at least 1, else null (the line is then left out of the quote until it is fixed). */
@@ -89,6 +107,7 @@ export function lineBody(l: BasketLine) {
       ? { priceChangeReason: l.priceReason.trim() }
       : {}),
     ...(l.prescriptionItemId ? { prescriptionItemId: l.prescriptionItemId } : {}),
+    ...(l.batchId ? { batchId: l.batchId } : {}),
     ...(discount !== null && discount > 0
       ? { discountPaise: discount, discountReason: l.discountReason.trim() }
       : {}),

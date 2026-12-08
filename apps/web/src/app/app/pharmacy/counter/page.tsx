@@ -12,6 +12,7 @@ import type {
   PaymentMode,
   ShiftNow,
 } from '@/lib/pharmacy/counter-types';
+import { prescribedLine } from '@/lib/pharmacy/counter-basket';
 import type { RxDetail } from '@/lib/pharmacy/rx-types';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -22,29 +23,38 @@ async function prefillOf(consultationId: string): Promise<CounterPrefill | undef
   if (rx.status !== 'ok') return undefined;
   const items: CounterPrefill['items'] = [];
   const skipped: string[] = [];
-  await Promise.all(
-    rx.data.lines.map(async (line) => {
-      if (line.status !== 'PENDING' && line.status !== 'PARTLY_GIVEN') {
-        skipped.push(line.medicineName);
-        return;
-      }
-      if (!line.medicineId) {
-        skipped.push(line.medicineName);
-        return;
-      }
-      const found = await fetchStaffOnServer<{ items: CounterMedicine[] }>(
-        apiPath('counter/medicines'),
-        { q: line.medicineName.slice(0, 60) },
-      );
-      const medicine =
-        found.status === 'ok' ? found.data.items.find((m) => m.id === line.medicineId) : undefined;
-      if (!medicine || !medicine.canSell) {
-        skipped.push(line.medicineName);
-        return;
-      }
-      items.push({ prescriptionItemId: line.id, medicine });
-    }),
+  const open = rx.data.lines.filter((line) => {
+    if (line.status === 'PENDING' || line.status === 'PARTLY_GIVEN') return !!line.medicineId;
+    skipped.push(line.medicineName);
+    return false;
+  });
+  // one call for all the medicines, by id (never by name)
+  const ids = [...new Set(open.map((l) => l.medicineId!))];
+  const found =
+    ids.length === 0
+      ? null
+      : await fetchStaffOnServer<{ items: CounterMedicine[] }>(apiPath('counter/medicines'), {
+          ids: ids.join(','),
+        });
+  const byId = new Map(
+    (found && found.status === 'ok' ? found.data.items : []).map((m) => [m.id, m]),
   );
+  for (const line of rx.data.lines) {
+    if (!open.includes(line)) {
+      if (!line.medicineId && !skipped.includes(line.medicineName)) skipped.push(line.medicineName);
+      continue;
+    }
+    const medicine = byId.get(line.medicineId!);
+    if (!medicine || !medicine.canSell) {
+      skipped.push(line.medicineName);
+      continue;
+    }
+    items.push({
+      prescriptionItemId: line.id,
+      medicine,
+      ...prescribedLine(medicine, line.prescribedUnits),
+    });
+  }
   const order = new Map(rx.data.lines.map((l, i) => [l.id, i]));
   items.sort(
     (a, b) => (order.get(a.prescriptionItemId) ?? 0) - (order.get(b.prescriptionItemId) ?? 0),

@@ -177,30 +177,88 @@ describe('the counter', () => {
     expect(screen.getByTestId('pb-done-number').textContent).toBe('PB/2026-27/00001');
   });
 
-  it('reuses the key on a retry of the same basket and makes a new one when the basket changed', async () => {
-    setup();
-    await addMedicine();
-    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+  const payCash = () =>
     fireEvent.click(
       screen.getByTestId('pb-pay-CASH').closest('div')!.parentElement!.querySelector('button')!,
     );
+  const answers = (sale: Record<string, unknown>) =>
     sendMock.mockImplementation((_m: string, path: string) =>
-      Promise.resolve(
-        path === 'sales/quote'
-          ? { ok: true, data: quoteOf() }
-          : { ok: false, status: 500, code: 'INTERNAL' },
-      ),
+      Promise.resolve(path === 'sales/quote' ? { ok: true, data: quoteOf() } : sale),
     );
+  const salesKeys = () =>
+    sendMock.mock.calls.filter((c) => c[1] === 'sales').map((c) => c[2].idempotencyKey);
+
+  it('after a lost answer the basket is locked and Check again asks with the SAME key (no second bill)', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    payCash();
+    answers({ ok: false, status: 0, code: 'UNAVAILABLE' });
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    expect((await screen.findByTestId('pb-submit-error')).textContent).toContain(
+      copy.submit.unsure,
+    );
+    // locked: nothing can be edited and the basket cannot be cleared
+    expect(screen.getByTestId('pb-search').matches(':disabled')).toBe(true);
+    expect(screen.getByTestId('pb-qty').matches(':disabled')).toBe(true);
+    expect((screen.getByText(copy.submit.reset) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('pb-make-bill').textContent).toBe(copy.submit.checkAgain);
+    // the bill had been made after all: the same key gets the same bill back
+    answers({
+      ok: true,
+      data: {
+        id: 's1',
+        saleNumber: 'PB/2026-27/00001',
+        totalPaise: 10000,
+        paidPaise: 10000,
+        duePaise: 0,
+        paymentStatus: 'PAID',
+        replay: true,
+      },
+    });
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    await screen.findByTestId('pb-done');
+    expect(screen.getByText(copy.done.replay)).toBeTruthy();
+    const keys = salesKeys();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('a server error also counts as unknown; the lock holds through a second lost answer', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    payCash();
+    answers({ ok: false, status: 502, code: 'UNAVAILABLE' });
     fireEvent.click(screen.getByTestId('pb-make-bill'));
     await screen.findByTestId('pb-submit-error');
     fireEvent.click(screen.getByTestId('pb-make-bill'));
-    await waitFor(() =>
-      expect(sendMock.mock.calls.filter((c) => c[1] === 'sales')).toHaveLength(2),
-    );
-    const keys = sendMock.mock.calls
-      .filter((c) => c[1] === 'sales')
-      .map((c) => c[2].idempotencyKey);
+    await waitFor(() => expect(salesKeys()).toHaveLength(2));
+    expect(screen.getByTestId('pb-search').matches(':disabled')).toBe(true);
+    expect(new Set(salesKeys()).size).toBe(1);
+  });
+
+  it('only a confirmed refusal unlocks the basket; an edited basket then gets a new key', async () => {
+    setup();
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    payCash();
+    answers({ ok: false, status: 0, code: 'UNAVAILABLE' });
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    await screen.findByTestId('pb-submit-error');
+    answers({ ok: false, status: 409, code: 'PHARMACY_CONFLICT', reason: 'INSUFFICIENT_STOCK' });
+    fireEvent.click(screen.getByTestId('pb-make-bill'));
+    await waitFor(() => expect(screen.getByTestId('pb-search').matches(':disabled')).toBe(false));
+    fireEvent.change(screen.getByTestId('pb-qty'), { target: { value: '2' } });
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    answers({ ok: false, status: 409, code: 'PHARMACY_CONFLICT', reason: 'INSUFFICIENT_STOCK' });
+    await waitFor(() => {
+      fireEvent.click(screen.getByTestId('pb-make-bill'));
+      expect(salesKeys()).toHaveLength(3);
+    });
+    const keys = salesKeys();
     expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[1]);
   });
 
   it('asks for the register before a Schedule H1 bill is made', async () => {
@@ -269,7 +327,15 @@ describe('the counter', () => {
           prescriptionId: 'rx1',
           patientName: 'Asha Rao',
           doctorName: 'Dr Rao',
-          items: [{ prescriptionItemId: 'it1', medicine: m }],
+          items: [
+            {
+              prescriptionItemId: 'it1',
+              medicine: m,
+              unit: 'STRIP',
+              quantity: 1,
+              quantityKnown: true,
+            },
+          ],
           skipped: ['Cough syrup'],
         }}
       />,
@@ -319,5 +385,94 @@ describe('the counter', () => {
     setup();
     expect((screen.getByTestId('pb-make-bill') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('pb-basket-empty')).toBeTruthy();
+  });
+});
+
+describe('the counter: prescription quantities and the batch menu', () => {
+  it('starts the lines at the prescribed unit and quantity and names the ones the prescription did not give', async () => {
+    getMock.mockResolvedValue({ ok: false });
+    sendMock.mockImplementation((_m: string, path: string) =>
+      Promise.resolve(path === 'sales/quote' ? { ok: true, data: quoteOf() } : { ok: false }),
+    );
+    render(
+      <CounterScreen
+        modes={modes}
+        shift={{ id: null }}
+        counters={[]}
+        can={can}
+        prefill={{
+          prescriptionId: 'rx1',
+          patientName: 'Asha Rao',
+          doctorName: 'Dr Rao',
+          items: [
+            {
+              prescriptionItemId: 'it1',
+              medicine: med(),
+              unit: 'LOOSE',
+              quantity: 15,
+              quantityKnown: true,
+            },
+            {
+              prescriptionItemId: 'it2',
+              medicine: med({ id: 'm2', name: 'Cetirizine 10' }),
+              unit: 'STRIP',
+              quantity: 1,
+              quantityKnown: false,
+            },
+          ],
+          skipped: [],
+        }}
+      />,
+    );
+    const lines = await screen.findAllByTestId('pb-line');
+    expect((within(lines[0]!).getByTestId('pb-qty') as HTMLInputElement).value).toBe('15');
+    expect(
+      (within(lines[0]!).getByLabelText(/Unit Paracetamol 500/) as HTMLSelectElement).value,
+    ).toBe('LOOSE');
+    const banner = screen.getByTestId('pb-prescription-banner').textContent ?? '';
+    expect(banner).toContain('Cetirizine 10');
+    expect(banner).not.toContain('Paracetamol 500');
+    // the pharmacist can still change them
+    fireEvent.change(within(lines[0]!).getByTestId('pb-qty'), { target: { value: '20' } });
+    await waitFor(() => {
+      const q = sendMock.mock.calls.filter((c) => c[1] === 'sales/quote').at(-1)![2];
+      expect(q.lines[0]).toMatchObject({ unit: 'LOOSE', quantity: 20 });
+    });
+  });
+
+  it('lists the batches with expiry and stock, and sends the chosen one', async () => {
+    setup();
+    await addMedicine();
+    getMock.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'counter/medicines/m1/batches'
+          ? {
+              ok: true,
+              data: {
+                items: [
+                  { id: 'b1', batchNumber: 'LOT1', expiryDate: '2027-06-30', units: 40 },
+                  { id: 'b2', batchNumber: 'LOT2', expiryDate: '2028-01-31', units: 100 },
+                ],
+              },
+            }
+          : { ok: false },
+      ),
+    );
+    fireEvent.click(screen.getByTestId('pb-batch-toggle'));
+    const select = (await screen.findByTestId('pb-batch-select')) as HTMLSelectElement;
+    await waitFor(() => expect(select.options.length).toBe(3));
+    expect(select.options[0]!.textContent).toBe(copy.basket.batchMenu.automatic);
+    expect(select.options[1]!.textContent).toBe('LOT1, expires 30/06/2027, 40 in stock');
+    expect(select.options[2]!.textContent).toBe('LOT2, expires 31/01/2028, 100 in stock');
+    fireEvent.change(select, { target: { value: 'b2' } });
+    await waitFor(() => {
+      const q = sendMock.mock.calls.filter((c) => c[1] === 'sales/quote').at(-1)![2];
+      expect(q.lines[0].batchId).toBe('b2');
+    });
+    fireEvent.change(select, { target: { value: '' } });
+    await waitFor(() => {
+      const q = sendMock.mock.calls.filter((c) => c[1] === 'sales/quote').at(-1)![2];
+      expect(q.lines[0].batchId).toBeUndefined();
+    });
   });
 });

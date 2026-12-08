@@ -418,3 +418,15 @@ a.pb-tile:hover {
     display: none;
   }
 }
+
+/* a locked basket (the outcome of the last "make the bill" is not known yet) */
+.pb-lock {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pb-line-batch {
+  padding-top: var(--sp-1);
+}

@@ -17,6 +17,9 @@ export type CounterMedicine = {
   canSell: boolean;
 };
 
+/** One batch the counter may pick for a line (the API leaves out those inside the expiry stop window). */
+export type CounterBatch = { id: string; batchNumber: string; expiryDate: string; units: number };
+
 export type PaymentMode = { id: string; code: string; name: string; requiresReference: boolean };
 
 export type QuoteLine = {
@@ -87,7 +90,14 @@ export type CounterPrefill = {
   prescriptionId: string;
   patientName: string;
   doctorName: string;
-  items: Array<{ prescriptionItemId: string; medicine: CounterMedicine }>;
+  items: Array<{
+    prescriptionItemId: string;
+    medicine: CounterMedicine;
+    /** what the prescription asks for, as the counter sells it; null units = the prescription did not say */
+    unit: UnitLevel;
+    quantity: number;
+    quantityKnown: boolean;
+  }>;
   /** medicine names that cannot be billed here (unlisted, not in stock, GST not set, already dealt with) */
   skipped: string[];
 };
@@ -105,6 +115,8 @@ export type BasketLine = {
   discountText: string;
   discountReason: string;
   prescriptionItemId?: string;
+  /** a batch chosen by the pharmacist; empty = the API picks (earliest expiry first) */
+  batchId?: string;
 };
 
 export type RegisterEntry = {

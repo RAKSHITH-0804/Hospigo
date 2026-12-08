@@ -70,6 +70,13 @@ type QuoteState = {
 };
 
 /** `lines.3.quantity` -> 3 */
+/**
+ * True when the call may have reached the API without its answer coming back (no answer at all, or a server error): the
+ * bill may exist. A clear refusal (400, 403, 404, 409, 429 ...) means nothing was made.
+ */
+const outcomeUnknown = (res: { status: number; code?: string }): boolean =>
+  res.status === 0 || res.status >= 500;
+
 const lineIndexOf = (field: string | undefined): number | null => {
   const m = field ? /^lines\.(\d+)(?:\.|$)/.exec(field) : null;
   return m ? Number(m[1]) : null;
@@ -95,7 +102,7 @@ export function CounterScreen({
 }) {
   const [lines, setLines] = useState<BasketLine[]>(() =>
     (prefill?.items ?? []).map((i) => ({
-      ...newLine(i.medicine),
+      ...newLine(i.medicine, i.quantity, i.unit),
       prescriptionItemId: i.prescriptionItemId,
     })),
   );
@@ -119,6 +126,9 @@ export function CounterScreen({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitProblems, setSubmitProblems] = useState<Record<string, string>>({});
   const [done, setDone] = useState<SaleResult | null>(null);
+  // the answer to "make the bill" never arrived: the bill may or may not exist. The basket stays locked and the same
+  // key is asked again, until the API gives an answer.
+  const [unsure, setUnsure] = useState(false);
   const submittingRef = useRef(false);
   const attempt = useRef<{ key: string; sig: string } | null>(null);
 
@@ -272,6 +282,12 @@ export function CounterScreen({
     });
     submittingRef.current = false;
     setSubmitting(false);
+    if (!res.ok && outcomeUnknown(res)) {
+      setUnsure(true);
+      setSubmitError(copy.submit.unsure);
+      return;
+    }
+    setUnsure(false);
     if (!res.ok) {
       const index = lineIndexOf(res.field);
       const message = billingErrorMessage(res);
@@ -284,6 +300,10 @@ export function CounterScreen({
   }
 
   function onMake() {
+    if (unsure) {
+      void submit(register);
+      return;
+    }
     const stop = blocker();
     if (stop) {
       setSubmitError(stop);
@@ -314,8 +334,17 @@ export function CounterScreen({
     setSubmitError(null);
     setSubmitProblems({});
     setDone(null);
+    setUnsure(false);
     attempt.current = null;
   }
+
+  // closing the page while the outcome is unknown would lose the key: ask first
+  useEffect(() => {
+    if (!unsure) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsure]);
 
   const problems = { ...q.problems, ...submitProblems };
 
@@ -370,6 +399,15 @@ export function CounterScreen({
             {copy.prescription.banner
               .replace('{name}', prefill.patientName)
               .replace('{doctor}', prefill.doctorName)}
+            {prefill.items.some((i) => !i.quantityKnown)
+              ? ` ${copy.prescription.quantityUnknown.replace(
+                  '{names}',
+                  prefill.items
+                    .filter((i) => !i.quantityKnown)
+                    .map((i) => i.medicine.name)
+                    .join(', '),
+                )}`
+              : ''}
             {prefill.skipped.length > 0
               ? ` ${copy.prescription.skipped.replace('{names}', prefill.skipped.join(', '))}`
               : ''}
@@ -379,33 +417,35 @@ export function CounterScreen({
       {can.shift ? <CounterShiftBanner initial={shift} counters={counters} /> : null}
       <div className="pb-counter">
         <div className="pb-counter-main">
-          <CounterSearch onPick={pick} disabled={submitting} />
-          <section className="pb-panel" aria-labelledby="pb-basket-title">
-            <h2 id="pb-basket-title" className="type-section-title">
-              {copy.basket.title}
-            </h2>
-            <CounterBasket
-              lines={lines}
-              quoteByKey={quoteByKey}
-              problems={problems}
-              canPrice={can.priceChange}
-              canDiscount={can.discount}
-              onChange={changeLines}
+          <fieldset className="pb-lock" disabled={unsure}>
+            <CounterSearch onPick={pick} disabled={submitting} />
+            <section className="pb-panel" aria-labelledby="pb-basket-title">
+              <h2 id="pb-basket-title" className="type-section-title">
+                {copy.basket.title}
+              </h2>
+              <CounterBasket
+                lines={lines}
+                quoteByKey={quoteByKey}
+                problems={problems}
+                canPrice={can.priceChange}
+                canDiscount={can.discount}
+                onChange={changeLines}
+              />
+              {q.error ? <Alert tone="danger">{q.error}</Alert> : null}
+            </section>
+            <CounterCustomerBox
+              value={customer}
+              onChange={(next) => {
+                setCustomer(next);
+                setSubmitError(null);
+              }}
+              canPickCustomer={can.customers}
+              canCoupon={can.offers}
+              canBillDiscount={can.discount}
+              canDepartment={can.department}
+              fromPrescription={prefill !== undefined}
             />
-            {q.error ? <Alert tone="danger">{q.error}</Alert> : null}
-          </section>
-          <CounterCustomerBox
-            value={customer}
-            onChange={(next) => {
-              setCustomer(next);
-              setSubmitError(null);
-            }}
-            canPickCustomer={can.customers}
-            canCoupon={can.offers}
-            canBillDiscount={can.discount}
-            canDepartment={can.department}
-            fromPrescription={prefill !== undefined}
-          />
+          </fieldset>
         </div>
         <aside className="pb-counter-side">
           <section className="pb-panel pb-totals" aria-labelledby="pb-totals-title">
@@ -453,12 +493,14 @@ export function CounterScreen({
               </p>
             ) : null}
           </section>
-          <CounterPayment
-            modes={modes}
-            entries={payments}
-            totalPaise={total}
-            onChange={setPayments}
-          />
+          <fieldset className="pb-lock" disabled={unsure}>
+            <CounterPayment
+              modes={modes}
+              entries={payments}
+              totalPaise={total}
+              onChange={setPayments}
+            />
+          </fieldset>
           {submitError ? (
             <div data-testid="pb-submit-error">
               <Alert tone="danger">{submitError}</Alert>
@@ -471,12 +513,12 @@ export function CounterScreen({
               onClick={onMake}
               data-testid="pb-make-bill"
             >
-              {submitting ? copy.submit.busy : copy.submit.button}
+              {submitting ? copy.submit.busy : unsure ? copy.submit.checkAgain : copy.submit.button}
             </Button>
             <Button
               type="button"
               variant="outline"
-              disabled={submitting || lines.length === 0}
+              disabled={submitting || unsure || lines.length === 0}
               onClick={reset}
             >
               {copy.submit.reset}
@@ -496,7 +538,7 @@ export function CounterScreen({
             onClick={onMake}
             data-testid="pb-make-bill-bar"
           >
-            {submitting ? copy.submit.busy : copy.submit.button}
+            {submitting ? copy.submit.busy : unsure ? copy.submit.checkAgain : copy.submit.button}
           </Button>
         </div>
       ) : null}

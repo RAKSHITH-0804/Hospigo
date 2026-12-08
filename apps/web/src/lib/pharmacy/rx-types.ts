@@ -47,6 +47,8 @@ export type RxLine = {
   frequency: string;
   duration: string;
   instructions: string | null;
+  /** single units asked for (dose x times a day x days) when the API could read all three; else null */
+  prescribedUnits: number | null;
   state: RxLineStatus;
   status: RxLineStatus;
 };

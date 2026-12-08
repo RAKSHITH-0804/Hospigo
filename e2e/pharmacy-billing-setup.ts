@@ -10,7 +10,7 @@ export type SetupMedicine = { id: string; code: string; name: string };
 
 const suffix = runTail();
 
-async function post<T>(
+export async function post<T>(
   page: Page,
   url: string,
   body: unknown,

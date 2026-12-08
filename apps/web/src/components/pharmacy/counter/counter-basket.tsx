@@ -1,6 +1,7 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
+import { CounterBatchPicker } from '@/components/pharmacy/counter/counter-batch-picker';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -139,6 +140,14 @@ export function CounterBasket({
                   {problem}
                 </p>
               ) : null}
+              <CounterBatchPicker
+                medicineId={l.medicine.id}
+                medicineName={l.medicine.name}
+                value={l.batchId ?? ''}
+                onChange={(batchId) =>
+                  patch(l.key, { batchId: batchId === '' ? undefined : batchId })
+                }
+              />
               {canPrice || canDiscount ? (
                 <div className="pb-line-more">
                   <button

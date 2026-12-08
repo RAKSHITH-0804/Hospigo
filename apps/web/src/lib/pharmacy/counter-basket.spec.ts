@@ -4,6 +4,7 @@ import {
   newLine,
   paidOf,
   paymentsBody,
+  prescribedLine,
   quantityOf,
   quotable,
   registerBody,
@@ -184,6 +185,34 @@ describe('the register', () => {
       patientAge: 34,
       patientPhone: null,
       rxDate: '2026-12-01',
+    });
+  });
+});
+
+describe('prescribedLine', () => {
+  it('sells the prescribed units loose when the medicine can be sold loose', () => {
+    expect(prescribedLine(med(), 15)).toEqual({ unit: 'LOOSE', quantity: 15, quantityKnown: true });
+  });
+  it('rounds up to whole strips when it cannot be sold loose', () => {
+    const strips = med({ canBeSoldLoose: false });
+    expect(prescribedLine(strips, 15)).toEqual({ unit: 'STRIP', quantity: 2, quantityKnown: true });
+    expect(prescribedLine(strips, 10)).toEqual({ unit: 'STRIP', quantity: 1, quantityKnown: true });
+  });
+  it('starts at one and says so when the prescription did not give a quantity', () => {
+    expect(prescribedLine(med({ canBeSoldLoose: false }), null)).toEqual({
+      unit: 'STRIP',
+      quantity: 1,
+      quantityKnown: false,
+    });
+  });
+  it('a line with a chosen batch is not merged into another of the same medicine', () => {
+    const m = med({ canBeSoldLoose: false });
+    const first = { ...newLine(m), batchId: 'b1' };
+    expect(addToBasket([first], m)).toHaveLength(2);
+  });
+  it('sends the chosen batch with the line', () => {
+    expect(saleBody([{ ...newLine(med()), batchId: 'b9' }], options()).lines[0]).toMatchObject({
+      batchId: 'b9',
     });
   });
 });
