@@ -18,7 +18,7 @@ export const pharmacyRxCopy = {
     open: 'Open prescription',
     token: 'Token {token}',
     tokenOld: 'Token {token} (an earlier day)',
-    doctor: 'Dr {name}',
+    doctor: '{name}',
     lines: '{pending} of {total} medicines still to give',
     linesDone: 'All {total} medicines dealt with',
     completed: 'Completed {when}',

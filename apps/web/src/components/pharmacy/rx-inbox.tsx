@@ -23,6 +23,7 @@ import {
   markLine,
   saveValidDays,
 } from '@/lib/pharmacy/rx-client';
+import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText, marksFor, rxErrorMessage } from '@/lib/pharmacy/rx-format';
 import type {
   RxDetail,
@@ -342,7 +343,7 @@ function RxCard({ row, onOpen }: { row: RxRow; onOpen: () => void }) {
           ? (row.tokenIsToday ? copy.card.token : copy.card.tokenOld).replace('{token}', row.token)
           : copy.none}
         {' · '}
-        {copy.card.doctor.replace('{name}', row.doctorName)}
+        {copy.card.doctor.replace('{name}', doctorLabel(row.doctorName))}
       </p>
       <p className="type-label">
         {done
