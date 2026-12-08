@@ -9,6 +9,8 @@ import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-sc
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
+import { CustomersScreen } from '@/components/pharmacy/customers-screen';
+import { DuesScreen } from '@/components/pharmacy/dues-screen';
 import { BillsScreen } from '@/components/pharmacy/bills-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
@@ -23,6 +25,7 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
+import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
 import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import type {
   BillingSettings,
@@ -172,6 +175,34 @@ export default async function PharmacyPage({
           initial={bills.status === 'ok' ? bills.data : null}
           mineOnly={!mayReadSales}
           canReturn={may(PHARMACY_PERMISSION.returnsCreate)}
+        />
+      ),
+    });
+  }
+
+  if (may(PHARMACY_PERMISSION.customersRead)) {
+    const customers = await fetchStaffOnServer<Paged<CustomerRow>>(apiPath('customers'));
+    tabs.push({
+      value: 'customers',
+      content: (
+        <CustomersScreen
+          initial={customers.status === 'ok' ? customers.data : null}
+          canWrite={may(PHARMACY_PERMISSION.customersWrite)}
+          canSetCredit={may(PHARMACY_PERMISSION.customersWrite)}
+        />
+      ),
+    });
+  }
+
+  if (may(PHARMACY_PERMISSION.creditSettle) || mayReadSales) {
+    const dues = await fetchStaffOnServer<Paged<DueRow>>(apiPath('dues'));
+    tabs.push({
+      value: 'dues',
+      content: (
+        <DuesScreen
+          initial={dues.status === 'ok' ? dues.data : null}
+          canSettle={may(PHARMACY_PERMISSION.creditSettle)}
+          canExport={mayReadSales}
         />
       ),
     });
