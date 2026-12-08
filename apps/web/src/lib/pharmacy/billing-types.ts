@@ -11,3 +11,53 @@ export type HomeSummary = {
   myShift?: { id: string; openedAt: string } | null;
   openShifts?: number;
 };
+
+export type Licence = {
+  id: string;
+  label: string;
+  number: string;
+  validFrom: string | null;
+  validTo: string | null;
+  active: boolean;
+};
+
+export type BusinessProfile = {
+  id: string;
+  branchId: string | null;
+  legalName: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  billNumberFormat: string;
+  creditNoteNumberFormat: string;
+  receiptNumberFormat: string;
+  footerText: string | null;
+  active: boolean;
+  licences: Licence[];
+};
+
+export type ProfileAnswer = {
+  branch: BusinessProfile | null;
+  hospitalDefault: BusinessProfile | null;
+  effectiveProfileId: string | null;
+};
+
+export type BillingSettings = {
+  roundingMode: 'NONE' | 'NEAREST' | 'DOWN';
+  gstOnDiscountedPrice: boolean;
+  printPaperDefault: 'A4' | 'A5' | 'TEXT';
+  textCharsPerLine: number;
+  defaultExpiryStopMonths: number;
+  creditLimitDefaultPaise: number | null;
+  allowOfferStacking: boolean;
+  returnMaxDays: number | null;
+  returnNeedsApproval: boolean;
+  requireOpenShift: boolean;
+};
+
+export type CounterRow = { id: string; name: string; active: boolean; busy: boolean };

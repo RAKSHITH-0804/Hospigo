@@ -3,6 +3,7 @@ import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
+import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-screen';
 import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
@@ -15,7 +16,12 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
-import type { HomeSummary } from '@/lib/pharmacy/billing-types';
+import type {
+  BillingSettings,
+  CounterRow,
+  HomeSummary,
+  ProfileAnswer,
+} from '@/lib/pharmacy/billing-types';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
@@ -128,6 +134,28 @@ export default async function PharmacyPage({
           canWriteOff={may(PHARMACY_PERMISSION.stockWriteoff)}
           canCount={may(PHARMACY_PERMISSION.stockAdjust)}
           canAudit={may(PHARMACY_PERMISSION.stockAudit)}
+        />
+      ),
+    });
+  }
+
+  if (may(PHARMACY_PERMISSION.settingsWrite)) {
+    // profile, billing rules and counters are asked together (one wait, not three)
+    const [profile, rules, counters] = await Promise.all([
+      fetchStaffOnServer<ProfileAnswer>(apiPath('profile')),
+      fetchStaffOnServer<BillingSettings>(apiPath('billing-settings')),
+      may(PHARMACY_PERMISSION.shiftReview)
+        ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
+        : Promise.resolve(null),
+    ]);
+    tabs.push({
+      value: 'settings',
+      content: (
+        <BillingSettingsScreen
+          profile={profile.status === 'ok' ? profile.data : null}
+          settings={rules.status === 'ok' ? rules.data : null}
+          counters={counters && counters.status === 'ok' ? counters.data.items : null}
+          activeBranchId={session.activeBranchId ?? ''}
         />
       ),
     });

@@ -1,8 +1,11 @@
+import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
+
 /**
  * Staff copy of the Pharmacy billing screens (Parts 8 to 18). Part of the Pharmacy module copy; wired in by pharmacy.ts.
  * Every sentence a person reads on the billing screens lives here (one block per screen group).
  */
 export const pharmacyBillingCopy = {
+  settings: pharmacyBillingSettingsCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',
