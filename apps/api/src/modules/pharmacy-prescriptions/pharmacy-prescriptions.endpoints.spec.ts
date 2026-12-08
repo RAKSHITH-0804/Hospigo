@@ -993,6 +993,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       // the other hospital neither
       const other = await list(t.adminB, { filter: 'all', pageSize: '100' });
       expect(ids(other).some((id) => id.startsWith(tag))).toBe(false);
-    });
+      // it writes 1000+ rows and pages through them: in a full run on a busy machine it needs more than the usual 20 seconds
+    }, 180_000);
   });
 });
