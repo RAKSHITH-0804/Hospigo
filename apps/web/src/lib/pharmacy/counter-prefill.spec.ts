@@ -72,6 +72,8 @@ describe('the basket of a prescription', () => {
     ]);
     expect(out.items[0]!.prescribed).toBe('1 tablet, Once a day, 15 days');
     expect(out.skipped).toEqual([]);
+    // the patient's phone goes to the Phone box of the bill (the pharmacist may change it)
+    expect(out.patientPhone).toBe(rx(lines).patient.phone ?? undefined);
   });
 
   it('rounds up to whole strips when the medicine is not sold loose', () => {

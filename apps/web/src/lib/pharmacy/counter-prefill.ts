@@ -65,6 +65,7 @@ export function prefillFromPrescription(
   return {
     prescriptionId: consultationId,
     patientName: rx.patient.name,
+    patientPhone: rx.patient.phone ?? undefined,
     doctorName: rx.doctorName,
     items,
     skipped,

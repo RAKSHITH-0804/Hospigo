@@ -93,6 +93,8 @@ export type ShiftNow = {
 export type CounterPrefill = {
   prescriptionId: string;
   patientName: string;
+  /** the patient's phone, put in the Phone box of the bill (the pharmacist may change it) */
+  patientPhone?: string;
   doctorName: string;
   items: Array<{
     prescriptionItemId: string;

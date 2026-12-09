@@ -110,7 +110,12 @@ export function CounterScreen({
   );
   const [customer, setCustomer] = useState<CustomerState>(() =>
     prefill
-      ? { ...EMPTY_CUSTOMER, walkInName: prefill.patientName, doctor: prefill.doctorName }
+      ? {
+          ...EMPTY_CUSTOMER,
+          walkInName: prefill.patientName,
+          walkInPhone: prefill.patientPhone ?? '',
+          doctor: prefill.doctorName,
+        }
       : EMPTY_CUSTOMER,
   );
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
