@@ -86,7 +86,7 @@ jobs:
 
       - name: Cache Prisma engines and Next build cache
         if: steps.changes.outputs.code == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/prisma
