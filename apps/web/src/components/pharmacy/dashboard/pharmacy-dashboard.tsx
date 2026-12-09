@@ -1,9 +1,11 @@
+import { ArrowRight, ClipboardList, FileText, Package, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SetupChecklist } from '@/components/pharmacy/dashboard/setup-checklist';
 import { DashboardStockSearch } from '@/components/pharmacy/dashboard/stock-search';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -152,6 +154,165 @@ export function PharmacyDashboard({
   const maxBar = Math.max(1, ...(data.lastDays ?? []).map((d) => Math.max(d.netPaise, 0)));
   const anyBar = (data.lastDays ?? []).some((d) => d.netPaise > 0);
 
+  const sideHas = !!(isAdminView && data.attention) || !!data.lastDays;
+  const quickActions = [
+    data.prescriptions
+      ? {
+          key: 'rx',
+          label: copy.quick.prescriptions,
+          href: pharmacyTabHref('inbox'),
+          icon: FileText,
+        }
+      : null,
+    canSell
+      ? { key: 'sale', label: copy.quick.newSale, href: COUNTER_HREF, icon: ShoppingCart }
+      : null,
+    data.lowStock || data.expiring
+      ? { key: 'stock', label: copy.quick.stock, href: pharmacyTabHref('stock'), icon: Package }
+      : null,
+    isAdminView && data.attention
+      ? {
+          key: 'orders',
+          label: copy.quick.orders,
+          href: pharmacyTabHref('orders'),
+          icon: ClipboardList,
+        }
+      : null,
+  ].filter((a): a is NonNullable<typeof a> => a !== null);
+  const rxColumns: DataTableColumn<
+    NonNullable<DashboardAnswer['prescriptions']>['items'][number] & { id: string }
+  >[] = [
+    { id: 'patient', header: copy.table.patient, cell: (r) => <strong>{r.patientName}</strong> },
+    {
+      id: 'token',
+      header: copy.table.token,
+      cell: (r) => r.token ?? copy.table.none,
+      nowrap: true,
+    },
+    {
+      id: 'doctor',
+      header: copy.table.doctor,
+      cell: (r) => doctorLabel(r.doctorName),
+      hideOnPhone: true,
+    },
+    {
+      id: 'items',
+      header: copy.table.items,
+      cell: (r) =>
+        r.medicinesToGive === 1
+          ? copy.waiting.toGiveOne
+          : fill(copy.waiting.toGive, { n: r.medicinesToGive }),
+      nowrap: true,
+    },
+    {
+      id: 'window',
+      header: copy.table.window,
+      cell: (r) => (
+        <span className={r.expiresInDays <= 0 ? 'text-destructive' : undefined}>
+          {expiresText(r.expiresInDays)}
+        </span>
+      ),
+      hideOnPhone: true,
+    },
+    {
+      id: 'action',
+      header: copy.table.action,
+      cell: (r) => (
+        <Link
+          href={canBill ? counterRxHref(r.consultationId) : pharmacyTabHref('inbox')}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          data-testid="pd-rx-row"
+        >
+          {copy.waiting.open}
+        </Link>
+      ),
+    },
+  ];
+
+  const lowSoon = (
+    <>
+      {data.lowStock ? (
+        <ListCard
+          testId="pd-low-list"
+          title={copy.low.title}
+          subtitle={copy.low.subtitle}
+          action={
+            <Link
+              href={pharmacyTabHref('stock')}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              {copy.low.action}
+            </Link>
+          }
+          empty={data.lowStock.items.length === 0 ? copy.low.empty : undefined}
+        >
+          <ul className="pd-rows">
+            {data.lowStock.items.map((m) => (
+              <li key={m.medicineId} className="pd-row" data-testid="pd-low-row">
+                <div className="pd-row-main">
+                  <p className="type-label-strong">{m.name}</p>
+                  <p className="type-small text-muted-foreground">
+                    {fill(copy.low.level, { n: m.reorderLevel })}
+                  </p>
+                </div>
+                <p className="type-label-strong text-destructive">
+                  {fill(copy.low.left, { n: m.onHand })}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </ListCard>
+      ) : null}
+      {data.expiring ? (
+        <ListCard
+          testId="pd-soon-list"
+          title={copy.soon.title}
+          subtitle={fill(copy.soon.subtitle, { days: data.expiring.soonDays })}
+          action={
+            <Link
+              href={pharmacyTabHref('stock')}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              {copy.soon.action}
+            </Link>
+          }
+          empty={data.expiring.items.length === 0 ? copy.soon.empty : undefined}
+        >
+          <ul className="pd-rows">
+            {data.expiring.items.map((b) => (
+              <li
+                key={`${b.medicineName}-${b.batchNumber}`}
+                className="pd-row"
+                data-testid="pd-soon-row"
+              >
+                <div className="pd-row-main">
+                  <p className="type-label-strong">{b.medicineName}</p>
+                  <p className="type-small text-muted-foreground">
+                    {fill(copy.soon.batch, {
+                      batch: b.batchNumber,
+                      date: formatDate(b.expiryDate),
+                      units: b.units,
+                    })}
+                  </p>
+                </div>
+                <p
+                  className={cn(
+                    'type-label-strong',
+                    b.daysLeft < 0 ? 'text-destructive' : 'text-muted-foreground',
+                  )}
+                >
+                  {b.daysLeft < 0
+                    ? copy.soon.expired
+                    : oneIfOne(fill(copy.soon.daysLeft, { n: b.daysLeft }), b.daysLeft)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </ListCard>
+      ) : null}
+    </>
+  );
+
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
@@ -172,75 +333,31 @@ export function PharmacyDashboard({
 
       {!isAdminView ? <DashboardStockSearch /> : null}
 
-      {setupOpen && data.setup ? (
-        <SetupChecklist
-          scope={branchName}
-          steps={data.setup.steps.map((step) => ({
-            key: step.key,
-            done: step.done,
-            href: step.done ? null : startHref(step.key),
-          }))}
-        />
-      ) : null}
-
-      {sales ? (
-        hasSales ? (
-          <div className="pb-tile-grid" data-testid="pd-money">
-            <Card
-              testId="pd-card-sales"
-              tone="navy"
-              label={copy.cards.salesToday}
-              value={formatPaise(sales.totalPaise)}
-              hint={
-                sales.bills === 1
-                  ? copy.cards.salesHintOne
-                  : fill(copy.cards.salesHint, { n: sales.bills })
-              }
-            />
-            <Card
-              testId="pd-card-cash"
-              label={copy.cards.cash}
-              value={formatPaise(sales.cashPaise)}
-              hint={copy.cards.takenToday}
-            />
-            <Card
-              testId="pd-card-upi"
-              label={copy.cards.upi}
-              value={formatPaise(sales.upiPaise)}
-              hint={copy.cards.takenToday}
-            />
-            <Card
-              testId="pd-card-credit"
-              label={copy.cards.onCredit}
-              value={formatPaise(sales.creditPaise)}
-              hint={copy.cards.onCreditHint}
-            />
-          </div>
-        ) : (
-          <section className="pd-card" data-testid="pd-no-sales">
-            <h2 className="type-section-title">{copy.noSales.title}</h2>
-            <p className="type-small text-muted-foreground">{copy.noSales.description}</p>
-          </section>
-        )
-      ) : null}
-
-      <div className="pb-tile-grid" data-testid="pd-cards">
+      <div className="pb-tile-grid pd-tiles-main" data-testid="pd-cards">
+        {sales && !hasSales ? (
+          <Card
+            testId="pd-no-sales"
+            label={copy.cards.salesToday}
+            value={formatPaise(sales.totalPaise)}
+            hint={copy.noSales.title}
+          />
+        ) : null}
         {sales && hasSales ? (
           <Card
-            testId="pd-card-returned"
-            label={copy.cards.returned}
-            value={formatPaise(sales.returnedPaise)}
+            testId="pd-card-sales"
+            tone="navy"
+            label={copy.cards.salesToday}
+            value={formatPaise(sales.totalPaise)}
             hint={
-              sales.returnCount === 1
-                ? copy.cards.returnedHintOne
-                : fill(copy.cards.returnedHint, { n: sales.returnCount })
+              sales.bills === 1
+                ? copy.cards.salesHintOne
+                : fill(copy.cards.salesHint, { n: sales.bills })
             }
           />
         ) : null}
         {data.prescriptions ? (
           <Card
             testId="pd-card-rx"
-            tone={isAdminView ? undefined : 'navy'}
             label={copy.cards.prescriptions}
             value={data.prescriptions.waiting}
             hint={
@@ -269,32 +386,69 @@ export function PharmacyDashboard({
             href={pharmacyTabHref('stock')}
           />
         ) : null}
-        {data.dues ? (
-          <Card
-            testId="pd-card-owed"
-            label={copy.cards.owed}
-            value={formatPaise(data.dues.duePaise)}
-            hint={
-              data.dues.customers === 1
-                ? copy.cards.owedHintOne
-                : fill(copy.cards.owedHint, { n: data.dues.customers })
-            }
-            href={pharmacyTabHref('dues')}
-          />
-        ) : null}
-        {data.stockValuePaise !== undefined ? (
-          <Card
-            testId="pd-card-stock-value"
-            label={copy.cards.stockValue}
-            value={
-              data.stockValuePaise > 0
-                ? formatPaise(data.stockValuePaise)
-                : copy.cards.stockValueNone
-            }
-            hint={data.stockValuePaise > 0 ? copy.cards.stockValueHint : undefined}
-          />
-        ) : null}
       </div>
+
+      {sales || data.dues || data.stockValuePaise !== undefined ? (
+        <div className="pb-tile-grid pd-tiles-extra" data-testid="pd-money">
+          {sales && hasSales ? (
+            <>
+              <Card
+                testId="pd-card-cash"
+                label={copy.cards.cash}
+                value={formatPaise(sales.cashPaise)}
+                hint={copy.cards.takenToday}
+              />
+              <Card
+                testId="pd-card-upi"
+                label={copy.cards.upi}
+                value={formatPaise(sales.upiPaise)}
+                hint={copy.cards.takenToday}
+              />
+              <Card
+                testId="pd-card-credit"
+                label={copy.cards.onCredit}
+                value={formatPaise(sales.creditPaise)}
+                hint={copy.cards.onCreditHint}
+              />
+              <Card
+                testId="pd-card-returned"
+                label={copy.cards.returned}
+                value={formatPaise(sales.returnedPaise)}
+                hint={
+                  sales.returnCount === 1
+                    ? copy.cards.returnedHintOne
+                    : fill(copy.cards.returnedHint, { n: sales.returnCount })
+                }
+              />
+            </>
+          ) : null}
+          {data.dues ? (
+            <Card
+              testId="pd-card-owed"
+              label={copy.cards.owed}
+              value={formatPaise(data.dues.duePaise)}
+              hint={
+                data.dues.customers === 1
+                  ? copy.cards.owedHintOne
+                  : fill(copy.cards.owedHint, { n: data.dues.customers })
+              }
+              href={pharmacyTabHref('dues')}
+            />
+          ) : null}
+          {data.stockValuePaise !== undefined ? (
+            <Card
+              testId="pd-card-stock-value"
+              label={copy.cards.stockValue}
+              value={
+                data.stockValuePaise > 0
+                  ? formatPaise(data.stockValuePaise)
+                  : copy.cards.stockValueNone
+              }
+              hint={data.stockValuePaise > 0 ? copy.cards.stockValueHint : undefined}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       {!isAdminView && gst > 0 ? (
         <Alert tone="info">
@@ -304,279 +458,206 @@ export function PharmacyDashboard({
         </Alert>
       ) : null}
 
-      {isAdminView && data.attention ? (
-        <ListCard
-          testId="pd-attention"
-          title={copy.attention.title}
-          subtitle={copy.attention.subtitle}
-          empty={
-            data.attention.missingGst === 0 &&
-            data.attention.lowStockCount === 0 &&
-            data.attention.expiringCount === 0
-              ? copy.attention.none
-              : undefined
-          }
-        >
-          <ul className="pd-rows">
-            {data.attention.missingGst > 0 ? (
-              <li className="pd-row" data-testid="pd-attention-gst">
-                <div className="pd-row-main">
-                  <p className="type-label-strong">
-                    {data.attention.missingGst === 1
-                      ? copy.attention.gstTitleOne
-                      : fill(copy.attention.gstTitleMany, { n: data.attention.missingGst })}
-                  </p>
-                  <p className="type-small text-muted-foreground">{copy.attention.gstHint}</p>
-                </div>
+      <div className="pd-main">
+        <div className="pd-col">
+          {data.prescriptions ? (
+            <ListCard
+              testId="pd-rx-list"
+              title={copy.waiting.title}
+              subtitle={copy.waiting.subtitle}
+              action={
                 <Link
-                  href={MISSING_GST_HREF}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  href={pharmacyTabHref('inbox')}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                 >
-                  {copy.attention.gstAction}
+                  {fill(copy.waiting.seeAll, { n: data.prescriptions.waiting })}
                 </Link>
-              </li>
+              }
+              empty={data.prescriptions.items.length === 0 ? copy.waiting.empty : undefined}
+            >
+              <DataTable
+                columns={rxColumns}
+                rows={data.prescriptions.items.map((r) => ({ ...r, id: r.consultationId }))}
+                ariaLabel={copy.waiting.title}
+              />
+            </ListCard>
+          ) : null}
+          <section
+            className="pd-card pd-quick"
+            aria-labelledby="pd-quick-title"
+            data-testid="pd-quick"
+          >
+            <h2 id="pd-quick-title" className="type-section-title">
+              {copy.quick.title}
+            </h2>
+            {setupOpen && data.setup ? (
+              <SetupChecklist
+                scope={branchName}
+                steps={data.setup.steps.map((step) => ({
+                  key: step.key,
+                  done: step.done,
+                  href: step.done ? null : startHref(step.key),
+                }))}
+              />
             ) : null}
-            {data.attention.lowStockCount > 0 ? (
-              <li className="pd-row" data-testid="pd-attention-low">
-                <div className="pd-row-main">
-                  <p className="type-label-strong">
-                    {data.attention.lowStockCount === 1
-                      ? copy.attention.lowTitleOne
-                      : fill(copy.attention.lowTitleMany, { n: data.attention.lowStockCount })}
-                  </p>
-                  <p className="type-small text-muted-foreground">
-                    {namesText(data.attention.lowStockNames, data.attention.lowStockCount)}
-                  </p>
-                </div>
-                <Link
-                  href={pharmacyTabHref('orders')}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  {copy.attention.lowAction}
-                </Link>
-              </li>
+            {quickActions.length > 0 ? (
+              <div className="pd-quick-grid">
+                {quickActions.map((a) => (
+                  <Link key={a.key} href={a.href} className="pd-quick-link">
+                    <a.icon aria-hidden="true" className="pd-quick-icon" />
+                    <span className="type-label-strong">{a.label}</span>
+                    <ArrowRight aria-hidden="true" className="pd-quick-arrow" />
+                  </Link>
+                ))}
+              </div>
             ) : null}
-            {data.attention.expiringCount > 0 ? (
-              <li className="pd-row" data-testid="pd-attention-expiring">
-                <div className="pd-row-main">
-                  <p className="type-label-strong">
-                    {fill(
-                      data.attention.expiringCount === 1
-                        ? copy.attention.expTitleOne
-                        : copy.attention.expTitleMany,
-                      { n: data.attention.expiringCount, days: soonDays },
-                    )}
-                  </p>
-                  <p className="type-small text-muted-foreground">
-                    {namesText(data.attention.expiringNames, data.attention.expiringCount)}
-                  </p>
-                </div>
-                <Link
-                  href={pharmacyTabHref('stock')}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  {copy.attention.expAction}
-                </Link>
-              </li>
+          </section>
+        </div>
+        {sideHas || data.lowStock || data.expiring ? (
+          <div className="pd-col">
+            {isAdminView && data.attention ? (
+              <ListCard
+                testId="pd-attention"
+                title={copy.attention.title}
+                subtitle={copy.attention.subtitle}
+                empty={
+                  data.attention.missingGst === 0 &&
+                  data.attention.lowStockCount === 0 &&
+                  data.attention.expiringCount === 0
+                    ? copy.attention.none
+                    : undefined
+                }
+              >
+                <ul className="pd-rows">
+                  {data.attention.missingGst > 0 ? (
+                    <li className="pd-row" data-testid="pd-attention-gst">
+                      <div className="pd-row-main">
+                        <p className="type-label-strong">
+                          {data.attention.missingGst === 1
+                            ? copy.attention.gstTitleOne
+                            : fill(copy.attention.gstTitleMany, { n: data.attention.missingGst })}
+                        </p>
+                        <p className="type-small text-muted-foreground">{copy.attention.gstHint}</p>
+                      </div>
+                      <Link
+                        href={MISSING_GST_HREF}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        {copy.attention.gstAction}
+                      </Link>
+                    </li>
+                  ) : null}
+                  {data.attention.lowStockCount > 0 ? (
+                    <li className="pd-row" data-testid="pd-attention-low">
+                      <div className="pd-row-main">
+                        <p className="type-label-strong">
+                          {data.attention.lowStockCount === 1
+                            ? copy.attention.lowTitleOne
+                            : fill(copy.attention.lowTitleMany, {
+                                n: data.attention.lowStockCount,
+                              })}
+                        </p>
+                        <p className="type-small text-muted-foreground">
+                          {namesText(data.attention.lowStockNames, data.attention.lowStockCount)}
+                        </p>
+                      </div>
+                      <Link
+                        href={pharmacyTabHref('orders')}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        {copy.attention.lowAction}
+                      </Link>
+                    </li>
+                  ) : null}
+                  {data.attention.expiringCount > 0 ? (
+                    <li className="pd-row" data-testid="pd-attention-expiring">
+                      <div className="pd-row-main">
+                        <p className="type-label-strong">
+                          {fill(
+                            data.attention.expiringCount === 1
+                              ? copy.attention.expTitleOne
+                              : copy.attention.expTitleMany,
+                            { n: data.attention.expiringCount, days: soonDays },
+                          )}
+                        </p>
+                        <p className="type-small text-muted-foreground">
+                          {namesText(data.attention.expiringNames, data.attention.expiringCount)}
+                        </p>
+                      </div>
+                      <Link
+                        href={pharmacyTabHref('stock')}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        {copy.attention.expAction}
+                      </Link>
+                    </li>
+                  ) : null}
+                </ul>
+              </ListCard>
             ) : null}
-          </ul>
-        </ListCard>
-      ) : null}
+            {data.lastDays ? (
+              <ListCard
+                testId="pd-chart"
+                title={copy.chart.title}
+                subtitle={copy.chart.subtitle}
+                empty={anyBar ? undefined : copy.chart.empty}
+              >
+                <ol className="pd-bars" aria-label={copy.chart.title}>
+                  {data.lastDays.map((d, i, all) => {
+                    const isToday = i === all.length - 1;
+                    const height = Math.max(
+                      4,
+                      Math.round((Math.max(d.netPaise, 0) / maxBar) * 100),
+                    );
+                    const amount = shortRupees(d.netPaise);
+                    return (
+                      <li
+                        key={d.day}
+                        className="pd-bar"
+                        aria-label={fill(copy.chart.barLabel, { day: weekdayShort(d.day), amount })}
+                      >
+                        <span className="pd-bar-value type-small">{amount}</span>
+                        <span
+                          className={cn('pd-bar-fill', isToday && 'is-today')}
+                          style={{ height: `${height}%` }}
+                        />
+                        <span className="pd-bar-day type-small">{weekdayShort(d.day)}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </ListCard>
+            ) : null}
+            {sideHas ? null : lowSoon}
+          </div>
+        ) : null}
+      </div>
 
       <div className="pd-two">
-        {data.prescriptions ? (
+        {sideHas ? lowSoon : null}
+        {data.lastDays && data.topSelling ? (
           <ListCard
-            testId="pd-rx-list"
-            title={copy.waiting.title}
-            subtitle={copy.waiting.subtitle}
-            action={
-              <Link
-                href={pharmacyTabHref('inbox')}
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                {fill(copy.waiting.seeAll, { n: data.prescriptions.waiting })}
-              </Link>
-            }
-            empty={data.prescriptions.items.length === 0 ? copy.waiting.empty : undefined}
+            testId="pd-top"
+            title={copy.top.title}
+            subtitle={copy.top.subtitle}
+            empty={data.topSelling.length === 0 ? copy.top.empty : undefined}
           >
             <ul className="pd-rows">
-              {data.prescriptions.items.map((r) => (
-                <li key={r.consultationId} className="pd-row" data-testid="pd-rx-row">
+              {data.topSelling.map((t) => (
+                <li key={t.name} className="pd-row" data-testid="pd-top-row">
                   <div className="pd-row-main">
-                    <p className="type-label-strong">{r.patientName}</p>
+                    <p className="type-label-strong">{t.name}</p>
                     <p className="type-small text-muted-foreground">
-                      {[
-                        r.token ? fill(copy.waiting.token, { token: r.token }) : null,
-                        doctorLabel(r.doctorName),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {t.quantityUnits} {unitWord(t.unit, t.quantityUnits)}
                     </p>
                   </div>
-                  <div className="pd-row-side">
-                    <p className="type-small">
-                      {r.medicinesToGive === 1
-                        ? copy.waiting.toGiveOne
-                        : fill(copy.waiting.toGive, { n: r.medicinesToGive })}
-                    </p>
-                    <p
-                      className={cn(
-                        'type-small',
-                        r.expiresInDays <= 0 ? 'text-destructive' : 'text-muted-foreground',
-                      )}
-                    >
-                      {expiresText(r.expiresInDays)}
-                    </p>
-                  </div>
-                  <Link
-                    href={canBill ? counterRxHref(r.consultationId) : pharmacyTabHref('inbox')}
-                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                  >
-                    {copy.waiting.open}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </ListCard>
-        ) : null}
-
-        {data.lowStock ? (
-          <ListCard
-            testId="pd-low-list"
-            title={copy.low.title}
-            subtitle={copy.low.subtitle}
-            action={
-              <Link
-                href={pharmacyTabHref('stock')}
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                {copy.low.action}
-              </Link>
-            }
-            empty={data.lowStock.items.length === 0 ? copy.low.empty : undefined}
-          >
-            <ul className="pd-rows">
-              {data.lowStock.items.map((m) => (
-                <li key={m.medicineId} className="pd-row" data-testid="pd-low-row">
-                  <div className="pd-row-main">
-                    <p className="type-label-strong">{m.name}</p>
-                    <p className="type-small text-muted-foreground">
-                      {fill(copy.low.level, { n: m.reorderLevel })}
-                    </p>
-                  </div>
-                  <p className="type-label-strong text-destructive">
-                    {fill(copy.low.left, { n: m.onHand })}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </ListCard>
-        ) : null}
-
-        {data.expiring ? (
-          <ListCard
-            testId="pd-soon-list"
-            title={copy.soon.title}
-            subtitle={fill(copy.soon.subtitle, { days: data.expiring.soonDays })}
-            action={
-              <Link
-                href={pharmacyTabHref('stock')}
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                {copy.soon.action}
-              </Link>
-            }
-            empty={data.expiring.items.length === 0 ? copy.soon.empty : undefined}
-          >
-            <ul className="pd-rows">
-              {data.expiring.items.map((b) => (
-                <li
-                  key={`${b.medicineName}-${b.batchNumber}`}
-                  className="pd-row"
-                  data-testid="pd-soon-row"
-                >
-                  <div className="pd-row-main">
-                    <p className="type-label-strong">{b.medicineName}</p>
-                    <p className="type-small text-muted-foreground">
-                      {fill(copy.soon.batch, {
-                        batch: b.batchNumber,
-                        date: formatDate(b.expiryDate),
-                        units: b.units,
-                      })}
-                    </p>
-                  </div>
-                  <p
-                    className={cn(
-                      'type-label-strong',
-                      b.daysLeft < 0 ? 'text-destructive' : 'text-muted-foreground',
-                    )}
-                  >
-                    {b.daysLeft < 0
-                      ? copy.soon.expired
-                      : oneIfOne(fill(copy.soon.daysLeft, { n: b.daysLeft }), b.daysLeft)}
-                  </p>
+                  <p className="type-label-strong">{formatPaise(t.amountPaise)}</p>
                 </li>
               ))}
             </ul>
           </ListCard>
         ) : null}
       </div>
-
-      {data.lastDays ? (
-        <div className="pd-two">
-          <ListCard
-            testId="pd-chart"
-            title={copy.chart.title}
-            subtitle={copy.chart.subtitle}
-            empty={anyBar ? undefined : copy.chart.empty}
-          >
-            <ol className="pd-bars" aria-label={copy.chart.title}>
-              {data.lastDays.map((d, i, all) => {
-                const isToday = i === all.length - 1;
-                const height = Math.max(4, Math.round((Math.max(d.netPaise, 0) / maxBar) * 100));
-                const amount = shortRupees(d.netPaise);
-                return (
-                  <li
-                    key={d.day}
-                    className="pd-bar"
-                    aria-label={fill(copy.chart.barLabel, { day: weekdayShort(d.day), amount })}
-                  >
-                    <span className="pd-bar-value type-small">{amount}</span>
-                    <span
-                      className={cn('pd-bar-fill', isToday && 'is-today')}
-                      style={{ height: `${height}%` }}
-                    />
-                    <span className="pd-bar-day type-small">{weekdayShort(d.day)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </ListCard>
-
-          {data.topSelling ? (
-            <ListCard
-              testId="pd-top"
-              title={copy.top.title}
-              subtitle={copy.top.subtitle}
-              empty={data.topSelling.length === 0 ? copy.top.empty : undefined}
-            >
-              <ul className="pd-rows">
-                {data.topSelling.map((t) => (
-                  <li key={t.name} className="pd-row" data-testid="pd-top-row">
-                    <div className="pd-row-main">
-                      <p className="type-label-strong">{t.name}</p>
-                      <p className="type-small text-muted-foreground">
-                        {t.quantityUnits} {unitWord(t.unit, t.quantityUnits)}
-                      </p>
-                    </div>
-                    <p className="type-label-strong">{formatPaise(t.amountPaise)}</p>
-                  </li>
-                ))}
-              </ul>
-            </ListCard>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

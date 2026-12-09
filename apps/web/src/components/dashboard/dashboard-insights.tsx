@@ -1,11 +1,12 @@
 'use client';
 
-import { AlertTriangle, HeartPulse, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRight, HeartPulse, ShieldAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { StatCard } from '@/components/ui/stat-card';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
+import { quickLinksFor } from '@/components/dashboard/quick-links';
 import { BarChart, Donut, LineChart, sliceClass } from '@/components/dashboard/charts';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -151,6 +152,7 @@ export function DashboardInsights({
   const dates = data.trend.map((t) => t.date);
   const mixTotal = data.paymentMix.reduce((a, m) => a + m.amountPaise, 0);
   const hasVisits = data.trend.some((t) => t.visits > 0);
+  const quickLinks = quickLinksFor(permissions);
   return (
     <section className="dash-insights" aria-label={copy.title}>
       <div className="kit-card-grid">
@@ -188,89 +190,124 @@ export function DashboardInsights({
           />
         ) : null}
       </div>
-      {s.queue || s.approvals ? <Attention data={data} /> : null}
       {s.queue && !hasVisits ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : null}
-      {s.queue && hasVisits ? (
-        <div className="chart-grid">
-          <div className="chart-card tone-blue">
-            <p>{copy.visitsTrend}</p>
-            <BarChart
-              values={data.trend.map((t) => t.visits)}
-              labels={days}
-              titles={dates}
-              label={copy.visitsTrend}
-              hrefs={data.trend.map((t) => (toReport ? `${toReport}?date=${t.date}` : undefined))}
-            />
-          </div>
-          {s.money ? (
-            <div className="chart-card tone-teal">
-              <p>{copy.collectionTrend}</p>
-              <LineChart
-                values={data.trend.map((t) => t.collectionPaise ?? 0)}
-                labels={days}
-                titles={dates}
-                label={copy.collectionTrend}
-                hrefs={data.trend.map((t) => (toReport ? `${toReport}?date=${t.date}` : undefined))}
-              />
-            </div>
-          ) : null}
-          {s.money && mixTotal > 0 ? (
-            <div className="chart-card tone-violet">
-              <p>{copy.paymentMix}</p>
-              <div className="chart-donut-row">
-                <Donut
-                  slices={data.paymentMix.map((m) => ({
-                    name: m.mode,
-                    value: m.amountPaise,
-                    href: toReport
-                      ? `${toReport}?paymentMode=${encodeURIComponent(m.code)}`
-                      : undefined,
-                  }))}
-                  label={copy.paymentMix}
-                />
-                <ul className="chart-legend type-label">
-                  {data.paymentMix.map((m, i) => (
-                    <li key={m.mode}>
-                      <span className={`chart-dot ${sliceClass(i)}`} aria-hidden="true" />
-                      {toReport ? (
-                        <Link href={`${toReport}?paymentMode=${encodeURIComponent(m.code)}`}>
-                          {m.mode} · {formatPaise(m.amountPaise)}
-                        </Link>
-                      ) : (
-                        <>
-                          {m.mode} · {formatPaise(m.amountPaise)}
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : null}
-          {data.topDoctors.length > 0 ? (
-            <div className="chart-card tone-amber">
-              <p>{copy.topDoctors}</p>
-              <ol className="chart-legend type-label">
-                {data.topDoctors.map((d) => (
-                  <li key={d.doctorId}>
-                    {toReport ? (
-                      <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorId)}`}>
-                        {d.doctor} · {d.visits}
-                      </Link>
-                    ) : (
-                      <>
-                        {d.doctor} · {d.visits}
-                      </>
-                    )}
-                  </li>
+      <div className="pd-main">
+        <div className="pd-col">
+          {quickLinks.length > 0 ? (
+            <section
+              className="pd-card"
+              aria-labelledby="home-quick-title"
+              data-testid="home-quick"
+            >
+              <h2 id="home-quick-title" className="type-section-title">
+                {staffCopy.dashboard.quickTitle}
+              </h2>
+              <div className="pd-quick-grid">
+                {quickLinks.map((l) => (
+                  <Link key={l.id} href={l.href} className="pd-quick-link">
+                    <span className="type-label-strong">
+                      {staffCopy.dashboard.links[l.id].title}
+                    </span>
+                    <ArrowRight aria-hidden="true" className="pd-quick-arrow" />
+                  </Link>
                 ))}
-              </ol>
+              </div>
+            </section>
+          ) : null}
+          {s.queue && hasVisits ? (
+            <div className="chart-grid">
+              <div className="chart-card tone-blue">
+                <p>{copy.visitsTrend}</p>
+                <BarChart
+                  values={data.trend.map((t) => t.visits)}
+                  labels={days}
+                  titles={dates}
+                  label={copy.visitsTrend}
+                  hrefs={data.trend.map((t) =>
+                    toReport ? `${toReport}?date=${t.date}` : undefined,
+                  )}
+                />
+              </div>
+              {s.money ? (
+                <div className="chart-card tone-teal">
+                  <p>{copy.collectionTrend}</p>
+                  <LineChart
+                    values={data.trend.map((t) => t.collectionPaise ?? 0)}
+                    labels={days}
+                    titles={dates}
+                    label={copy.collectionTrend}
+                    hrefs={data.trend.map((t) =>
+                      toReport ? `${toReport}?date=${t.date}` : undefined,
+                    )}
+                  />
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
-      ) : null}
+        <div className="pd-col">
+          {s.queue || s.approvals ? <Attention data={data} /> : null}
+          {s.queue && hasVisits ? (
+            <>
+              {s.money && mixTotal > 0 ? (
+                <div className="chart-card tone-violet">
+                  <p>{copy.paymentMix}</p>
+                  <div className="chart-donut-row">
+                    <Donut
+                      slices={data.paymentMix.map((m) => ({
+                        name: m.mode,
+                        value: m.amountPaise,
+                        href: toReport
+                          ? `${toReport}?paymentMode=${encodeURIComponent(m.code)}`
+                          : undefined,
+                      }))}
+                      label={copy.paymentMix}
+                    />
+                    <ul className="chart-legend type-label">
+                      {data.paymentMix.map((m, i) => (
+                        <li key={m.mode}>
+                          <span className={`chart-dot ${sliceClass(i)}`} aria-hidden="true" />
+                          {toReport ? (
+                            <Link href={`${toReport}?paymentMode=${encodeURIComponent(m.code)}`}>
+                              {m.mode} · {formatPaise(m.amountPaise)}
+                            </Link>
+                          ) : (
+                            <>
+                              {m.mode} · {formatPaise(m.amountPaise)}
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
+              {data.topDoctors.length > 0 ? (
+                <div className="chart-card tone-amber">
+                  <p>{copy.topDoctors}</p>
+                  <ol className="chart-legend type-label">
+                    {data.topDoctors.map((d) => (
+                      <li key={d.doctorId}>
+                        {toReport ? (
+                          <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorId)}`}>
+                            {d.doctor} · {d.visits}
+                          </Link>
+                        ) : (
+                          <>
+                            {d.doctor} · {d.visits}
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 }

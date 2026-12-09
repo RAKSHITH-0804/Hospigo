@@ -157,11 +157,11 @@ describe('the Pharmacist dashboard', () => {
 
   it('lists the prescriptions with the doctor title once, "to give", and expiry in red when today', () => {
     view(pharmacistData);
-    const rows = screen.getAllByTestId('pd-rx-row');
+    const rows = within(screen.getByTestId('pd-rx-list')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText('Token T1 · Dr. Vinayak Hegde')).toBeTruthy();
+    expect(within(rows[0]!).getByText('Dr. Vinayak Hegde')).toBeTruthy();
     // a stored name without the title gets it, a name with it is left alone (never "Dr Dr.")
-    expect(within(rows[1]!).getByText('Token T14 · Dr. Suresh Naik')).toBeTruthy();
+    expect(within(rows[1]!).getByText('Dr. Suresh Naik')).toBeTruthy();
     expect(within(rows[0]!).getByText('2 medicines to give')).toBeTruthy();
     expect(within(rows[1]!).getByText('1 medicine to give')).toBeTruthy();
     expect(within(rows[1]!).getByText(staffCopy.pharmacy.rx.expires.today).className).toMatch(

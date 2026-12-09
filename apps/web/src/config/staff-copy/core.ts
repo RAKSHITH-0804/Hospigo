@@ -1407,6 +1407,7 @@ export const coreCopy = {
       paymentMix: 'How patients paid, last 30 days',
       topDoctors: 'Busiest doctors, last 30 days',
     },
+    quickTitle: 'Quick actions',
     links: {
       register: { title: 'Register a patient', description: 'Add a new patient to this hospital.' },
       patients: { title: 'Find a patient', description: 'Search patients and open their record.' },

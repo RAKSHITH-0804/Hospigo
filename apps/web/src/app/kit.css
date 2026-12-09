@@ -1122,3 +1122,78 @@ h1.type-heading {
   background: var(--table-header);
   font-size: 0.6875rem;
 }
+
+/* ---- Pharmacy dashboard layout (design 01): main column and side column ---- */
+.pd-main {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 64rem) {
+  .pd-main {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+.pd-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.pd-tiles-extra .pb-tile {
+  padding-block: var(--sp-3);
+}
+.pd-card > .ui-table-wrap {
+  margin-inline: calc(var(--sp-4) * -1);
+  margin-bottom: calc(var(--sp-4) * -1);
+  width: auto;
+  border-top: var(--border-width) solid var(--border);
+}
+.pd-quick-grid {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.pd-quick-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  text-decoration: none;
+}
+.pd-quick-link:hover {
+  background: var(--muted);
+}
+.pd-quick-link .type-label-strong {
+  flex: 1;
+}
+.pd-quick-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--primary);
+}
+.pd-quick-arrow {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+.pd-quick .pd-setup-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.pd-card > .ui-table-wrap {
+  margin-inline: calc(var(--sp-4) * -1);
+  width: calc(100% + var(--sp-4) * 2);
+  max-width: none;
+}
+.pd-tiles-extra {
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+.dash-insights .kit-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+}

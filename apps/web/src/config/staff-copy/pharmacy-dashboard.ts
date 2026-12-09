@@ -18,6 +18,22 @@ export const pharmacyDashboardCopy = {
     placeholder: 'Type a medicine name',
     none: 'No medicine found.',
   },
+  table: {
+    patient: 'Patient',
+    token: 'Token',
+    doctor: 'Doctor',
+    items: 'Items',
+    window: 'Window',
+    action: 'Action',
+    none: '-',
+  },
+  quick: {
+    title: 'Quick actions & setup',
+    prescriptions: 'Prescriptions',
+    newSale: 'New sale',
+    stock: 'Stock',
+    orders: 'Purchase orders',
+  },
   cards: {
     prescriptions: 'Prescriptions waiting',
     prescriptionsHintPharmacist: 'from doctors, not yet given',
