@@ -1205,3 +1205,31 @@ h1.type-heading {
 .settings-choose-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
+
+/* Sign-in and password pages: one bounded split card (brand panel left, form right) on a wide screen (design 89-94). */
+.login-hint {
+  margin-top: calc(var(--sp-2) * -1);
+  margin-bottom: var(--sp-3);
+}
+@media (width >= 43.75rem) {
+  .auth-split {
+    width: min(100% - 2 * var(--sp-5), 72rem);
+    min-height: 34rem;
+    margin: var(--sp-6) auto;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
+    grid-template-columns: 1fr 1fr;
+  }
+  .auth-split .login-form-panel {
+    background: var(--card);
+  }
+  .auth-split .login-form-card {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+    max-width: 26rem;
+  }
+}

@@ -1988,10 +1988,18 @@ export const coreCopy = {
     starterFailed:
       'The starter could not run. The hospital needs a main branch and a Super Admin first.',
   },
+  notFound: {
+    code: 'Error 404',
+    title: 'Page not found',
+    description: 'This address does not exist or has moved.',
+    action: 'Go to Hospigo',
+  },
   auth: {
     brandTagline: 'One platform. Every hospital.',
     product: 'A product by Indigo',
     signIn: 'Sign in',
+    signInHint:
+      'Secure access to Hospigo. Leave the access code empty only for Indigo head office.',
     signingIn: 'Signing in…',
     tabHospital: 'Hospital staff',
     tabHq: 'HQ',

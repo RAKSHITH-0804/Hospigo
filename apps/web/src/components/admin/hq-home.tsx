@@ -1,3 +1,4 @@
+import { ArrowRight, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
@@ -30,6 +31,13 @@ export function HqHome({
   health: HqHealth | null;
   staffCount: number | null;
 }) {
+  const quickAll: Array<{ href: string; label: string } | null> = [
+    overview.canManage ? { href: '/admin/onboard', label: consoleCopy.navOnboard } : null,
+    { href: '/admin/library', label: staffCopy.library.navLibrary },
+    { href: '/admin/employees', label: consoleCopy.navEmployees },
+    { href: '/admin/activity', label: copy.navActivity },
+  ];
+  const quickLinks = quickAll.filter((l) => l !== null);
   const byHospital = new Map((counts ?? []).map((c) => [c.hospitalId, c]));
   type Row = IndigoOverview['items'][number];
   const columns: DataTableColumn<Row>[] = [
@@ -122,12 +130,35 @@ export function HqHome({
           description={staffCopy.admin.indigo.emptyHint}
         />
       ) : (
-        <DataTable<Row>
-          caption={staffCopy.hqUi.home.hospitalsHeading}
-          rows={overview.items}
-          columns={columns}
-        />
+        <section
+          className="pd-card"
+          aria-labelledby="hq-hospitals-title"
+          data-testid="hq-hospitals"
+        >
+          <h2 id="hq-hospitals-title" className="type-section-title">
+            {staffCopy.hqUi.home.hospitalsHeading}
+          </h2>
+          <DataTable<Row>
+            ariaLabel={staffCopy.hqUi.home.hospitalsHeading}
+            rows={overview.items}
+            columns={columns}
+          />
+        </section>
       )}
+      <section className="pd-card" aria-labelledby="hq-quick-title" data-testid="hq-quick">
+        <h2 id="hq-quick-title" className="type-section-title">
+          {staffCopy.dashboard.quickTitle}
+        </h2>
+        <div className="pd-quick-grid">
+          {quickLinks.map((l) => (
+            <Link key={l.href} href={l.href} className="pd-quick-link">
+              <Building2 aria-hidden="true" className="pd-quick-icon" />
+              <span className="type-label-strong">{l.label}</span>
+              <ArrowRight aria-hidden="true" className="pd-quick-arrow" />
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
