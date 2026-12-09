@@ -387,9 +387,22 @@ export function PharmacyDashboard({
             href={pharmacyTabHref('stock')}
           />
         ) : null}
+        {!sales && data.dues ? (
+          <Card
+            testId="pd-card-owed"
+            label={copy.cards.owed}
+            value={formatPaise(data.dues.duePaise)}
+            hint={
+              data.dues.customers === 1
+                ? copy.cards.owedHintOne
+                : fill(copy.cards.owedHint, { n: data.dues.customers })
+            }
+            href={pharmacyTabHref('dues')}
+          />
+        ) : null}
       </div>
 
-      {sales || data.dues || data.stockValuePaise !== undefined ? (
+      {sales || (sales && data.dues) || data.stockValuePaise !== undefined ? (
         <div className="pb-tile-grid pd-tiles-extra" data-testid="pd-money">
           {sales && hasSales ? (
             <>
@@ -423,7 +436,7 @@ export function PharmacyDashboard({
               />
             </>
           ) : null}
-          {data.dues ? (
+          {sales && data.dues ? (
             <Card
               testId="pd-card-owed"
               label={copy.cards.owed}

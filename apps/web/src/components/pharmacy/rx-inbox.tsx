@@ -229,7 +229,6 @@ export function RxInbox({
 
   return (
     <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
       {viewItems.length > 1 ? (
         <FilterTabs
           label={copy.viewLabel}

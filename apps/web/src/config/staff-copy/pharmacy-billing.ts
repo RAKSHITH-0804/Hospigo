@@ -57,10 +57,10 @@ export const pharmacyBillingCopy = {
   /** Words for units and quantities on the counter, the bills and the reports. */
   units: {
     LOOSE: 'tablet',
-    STRIP: 'strip',
+    STRIP: 'pack',
     BOX: 'box',
     looseMany: 'tablets',
-    stripMany: 'strips',
+    stripMany: 'packs',
     boxMany: 'boxes',
     and: ' + ',
   },

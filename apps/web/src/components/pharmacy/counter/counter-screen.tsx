@@ -465,6 +465,12 @@ export function CounterScreen({
             </h2>
             {totals ? (
               <dl className="pb-sum" data-pricing={pricing ? 'true' : undefined}>
+                {totals.mrpTotalPaise > 0 ? (
+                  <div>
+                    <dt>{copy.totals.mrp}</dt>
+                    <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
+                  </div>
+                ) : null}
                 {totals.discountPaise > 0 ? (
                   <div>
                     <dt>{copy.totals.discount}</dt>
