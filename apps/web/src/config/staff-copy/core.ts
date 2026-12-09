@@ -97,6 +97,7 @@ export const coreCopy = {
     { prefix: '/app/lab', label: 'Lab and radiology' },
     { prefix: '/app/billing', label: 'Billing' },
     { prefix: '/app/settings', label: 'Settings' },
+    { prefix: '/admin', label: 'HQ' },
     { prefix: '/app/administration', label: 'Administration' },
     { prefix: '/app/profile', label: 'My account' },
     { prefix: '/app', label: 'Hospital' },

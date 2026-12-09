@@ -1233,3 +1233,67 @@ h1.type-heading {
     max-width: 26rem;
   }
 }
+
+/* HQ forms (design 79): a bordered card with a title bar, a body grid and a footer action bar. */
+.hq-form-card {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+.hq-form-head {
+  padding: var(--sp-4);
+  border-bottom: var(--border-width) solid var(--border);
+}
+.hq-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+.hq-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: var(--border-width) solid var(--border);
+  background: var(--muted);
+}
+.hq-form-body .consult-card {
+  border: var(--border-width) solid var(--border);
+}
+.hq-form-two {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.hq-employee {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+
+/* HQ list and form cards (design 80, 82): white card, section title, divided rows, compact row buttons. */
+.hq-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+.hq-card ul > li.cluster-between {
+  padding-block: var(--sp-2);
+  border-top: var(--border-width) solid var(--border);
+}
+.hq-card ul > li.cluster-between button {
+  min-height: 2rem;
+  padding-inline: var(--sp-3);
+  font-size: var(--font-size-label);
+}
