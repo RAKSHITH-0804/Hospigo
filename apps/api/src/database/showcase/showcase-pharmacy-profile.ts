@@ -17,8 +17,8 @@ const PLACES: ReadonlyArray<{
   {
     city: 'Hubballi',
     pincode: '580029',
-    street: '12, Gokul Road',
-    area: 'Gokul Road',
+    street: 'Plot 12, Gokul Road',
+    area: 'Near Navanagar Bus Stop',
     gstin: '29AABCN4521K1Z7',
     phone: '08362345601',
   },
@@ -26,11 +26,13 @@ const PLACES: ReadonlyArray<{
     city: 'Dharwad',
     pincode: '580001',
     street: '5, Subhash Road',
-    area: 'Subhash Road',
+    area: 'Opposite Court Circle',
     gstin: '29AABCN4521K2Z6',
     phone: '08362345602',
   },
 ];
+
+const OLD_AREAS = ['Gokul Road', 'Subhash Road'];
 
 export async function seedPharmacyProfiles(
   prisma: PrismaClient,
@@ -49,12 +51,22 @@ export async function seedPharmacyProfiles(
     const existing = await prisma.pharmacyBusinessProfile.findFirst({
       where: { tenantId: sub.tenantId, branchId: sub.branchId },
     });
-    if (existing) {
-      log(`${label}: profile already exists`);
-      continue;
-    }
     const place =
       PLACES[Math.min(sub.branch.isMain ? 0 : Math.max(position, 1), PLACES.length - 1)]!;
+    if (existing) {
+      // an earlier version of this seed wrote the area as the street name again ("12, Gokul Road" then "Gokul Road");
+      // only that exact old value is corrected, so a profile an admin has edited is never touched
+      if (existing.addressLine2 && OLD_AREAS.includes(existing.addressLine2)) {
+        await prisma.pharmacyBusinessProfile.update({
+          where: { id: existing.id },
+          data: { addressLine1: place.street, addressLine2: place.area },
+        });
+        log(`${label}: profile address corrected`);
+      } else {
+        log(`${label}: profile already exists`);
+      }
+      continue;
+    }
     const profile = await prisma.pharmacyBusinessProfile.create({
       data: {
         tenantId: sub.tenantId,
