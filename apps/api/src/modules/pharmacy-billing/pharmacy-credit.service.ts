@@ -507,7 +507,16 @@ export class PharmacyCreditService {
     });
     const profile = await tx.pharmacyBusinessProfile.findFirstOrThrow({
       where: { tenantId, id: r.profileId },
-      select: { legalName: true, addressLine1: true, gstin: true },
+      select: {
+        legalName: true,
+        addressLine1: true,
+        addressLine2: true,
+        city: true,
+        state: true,
+        pincode: true,
+        phone: true,
+        gstin: true,
+      },
     });
     const user = await tx.user.findFirst({
       where: { tenantId, id: r.receivedBy },
@@ -519,7 +528,17 @@ export class PharmacyCreditService {
       createdAt: r.createdAt.toISOString(),
       totalPaise: r.totalPaise,
       customer,
-      header: profile,
+      header: {
+        legalName: profile.legalName,
+        addressLine1: profile.addressLine1,
+        addressLines: [
+          profile.addressLine1,
+          profile.addressLine2,
+          [profile.city, profile.state, profile.pincode].filter(Boolean).join(', ') || null,
+        ].filter((x, i, all): x is string => !!x && all.indexOf(x) === i),
+        phone: profile.phone,
+        gstin: profile.gstin,
+      },
       receivedByName: user?.displayName ?? null,
       payments: payments.map((p) => ({
         saleId: p.saleId,

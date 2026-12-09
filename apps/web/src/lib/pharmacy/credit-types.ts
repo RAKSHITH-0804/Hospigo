@@ -66,7 +66,13 @@ export type ReceiptView = {
   createdAt: string;
   totalPaise: number;
   customer: { id: string; name: string; phone: string | null };
-  header: { legalName: string; addressLine1: string; gstin: string | null };
+  header: {
+    legalName: string;
+    addressLine1: string;
+    addressLines?: string[];
+    phone?: string | null;
+    gstin: string | null;
+  };
   receivedByName: string | null;
   payments: Array<{
     saleId: string;

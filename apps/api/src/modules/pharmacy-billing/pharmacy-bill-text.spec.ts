@@ -106,3 +106,39 @@ describe('plain text bill', () => {
     expect(lines[at + 1]!.trim()).toMatch(/^[a-z]/);
   });
 });
+
+describe('plain text bill: the extra lines', () => {
+  it('labels the rate "Rate ex.GST" and ends with the thank-you line after the footer', () => {
+    const lines = renderBillText(data(), 80).split('\n');
+    expect(lines.find((l) => l.includes('Particulars'))).toContain('Rate ex.GST');
+    expect(lines[lines.length - 1]!.trim()).toBe('Thank you. Get well soon.');
+  });
+  it('shows the UHID, one "Paid by" line with every mode, and the balance only above zero', () => {
+    const text = renderBillText(
+      data({
+        patientUhid: '2627/00052',
+        payments: [
+          { modeName: 'Cash', amountPaise: 27_248, referenceNo: null },
+          { modeName: 'UPI', amountPaise: 4_880, referenceNo: 'UPI-1' },
+        ],
+        balanceDuePaise: 1_000,
+      }),
+      80,
+    );
+    expect(text).toContain('UHID: 2627/00052');
+    expect(text).toContain('Paid by: Cash 272.48, UPI 48.80 (ref UPI-1)');
+    expect(text).toContain('Balance on credit');
+    const none = renderBillText(data({ balanceDuePaise: 0 }), 80);
+    expect(none).not.toContain('Balance on credit');
+    expect(none).not.toContain('Paid by');
+  });
+  it('keeps up to 12 characters of the manufacturer with "...", as much as the page allows, and drops it on a narrow one', () => {
+    const long = data({
+      lines: [{ ...data().lines[0]!, manufacturer: 'Hindustan Antibiotics' }],
+    });
+    expect(renderBillText(long, 110)).toContain('Hindustan...');
+    expect(renderBillText(long, 80)).not.toContain('Hindustan');
+    expect(renderBillText(long, 80)).toContain('Hindu...');
+    expect(renderBillText(long, 60)).not.toContain('Hindu');
+  });
+});

@@ -156,6 +156,9 @@ describe('BillSheet', () => {
     dateText: '08/12/2026',
     timeText: '10:00',
     customerName: 'Asha Rao',
+    patientUhid: null,
+    payments: [],
+    balanceDuePaise: 0,
     doctorName: null,
     departmentName: null,
     billedByName: 'Priya Sharma',
@@ -199,6 +202,53 @@ describe('BillSheet', () => {
     expect(screen.getByTestId('pb-bill-department').textContent).toBe(
       'Paid by patient, given to hospital department Operation Theatre',
     );
+  });
+
+  it('shows the UHID, one Paid by line per mode, the balance only above zero, and the thank-you line', () => {
+    const { rerender } = render(
+      <BillSheet
+        data={{
+          ...data,
+          patientUhid: '2627/00052',
+          payments: [
+            { modeName: 'Cash', amountPaise: 27248, referenceNo: null },
+            { modeName: 'UPI', amountPaise: 4880, referenceNo: 'UPI-1' },
+          ],
+          balanceDuePaise: 0,
+        }}
+        hospitalName="Lakeview Hospital"
+        branchName="Main Branch"
+      />,
+    );
+    expect(screen.getByText('2627/00052')).toBeTruthy();
+    expect(screen.getByText('Paid by: Cash 272.48')).toBeTruthy();
+    expect(screen.getByText('Paid by: UPI 48.80 (ref UPI-1)')).toBeTruthy();
+    expect(screen.queryByTestId('pb-bill-balance')).toBeNull();
+    expect(screen.getByText('Thank you. Get well soon.')).toBeTruthy();
+    expect(screen.getByText(/Lakeview Hospital · Main Branch/)).toBeTruthy();
+    rerender(
+      <BillSheet
+        data={{
+          ...data,
+          payments: [{ modeName: 'Cash', amountPaise: 1000, referenceNo: null }],
+          balanceDuePaise: 4000,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('pb-bill-balance').textContent).toContain('40.00');
+  });
+
+  it('skips an address line that is empty or the same as the first, and labels the rate without GST', () => {
+    render(
+      <BillSheet
+        data={{
+          ...data,
+          header: { ...data.header, addressLines: ['12 Market Road', '12 Market Road', ' '] },
+        }}
+      />,
+    );
+    expect(screen.getAllByText('12 Market Road')).toHaveLength(1);
+    expect(screen.getByRole('columnheader', { name: 'Rate (excl. GST)' })).toBeTruthy();
   });
 
   it('the plain text layout is the API text in a monospace block as wide as the setting', () => {

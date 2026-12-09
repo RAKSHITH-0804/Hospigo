@@ -813,7 +813,7 @@ a.pb-tile:hover {
   .pb-return-head,
   .pb-return-lines .pb-line {
     display: grid;
-    grid-template-columns: minmax(10rem, 3fr) minmax(7rem, 1fr) 7rem minmax(9rem, 1.2fr);
+    grid-template-columns: minmax(10rem, 3fr) minmax(7rem, 1fr) 7rem minmax(13rem, 1.4fr);
     align-items: center;
     gap: var(--sp-2) var(--sp-3);
   }
@@ -896,4 +896,84 @@ a.pb-tile:hover {
 .pd-bar-day {
   text-align: center;
   line-height: 1.2;
+}
+
+/* ---- print header (shared by the bill, the credit note and the dues receipt) ---- */
+.hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+.hp-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  flex: none;
+}
+.hp-text {
+  text-align: center;
+  min-width: 0;
+}
+.hp-text p {
+  margin: 0;
+}
+/* DUPLICATE: top right, in its own corner, small, never over text */
+.pb-bill-stamp {
+  position: static;
+  display: block;
+  width: fit-content;
+  margin: 0 0 var(--sp-2) auto;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--font-size-small);
+  transform: none;
+  background: var(--card);
+}
+.pb-bill-paid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pb-bill-balance {
+  font-weight: 700;
+}
+.pb-bill-thanks {
+  font-weight: 600;
+}
+/* A4 reads a little bigger so the bill fills the width */
+.pb-bill[data-layout='A4'] {
+  font-size: var(--font-size-body);
+}
+.pb-bill[data-layout='A4'] .pb-bill-table th,
+.pb-bill[data-layout='A4'] .pb-bill-table td {
+  padding: var(--sp-2);
+}
+
+/* Print: no browser header and footer (date, address of the page): the page has no margin of its own, the sheet has
+   about 12 mm of padding inside. */
+/* (the page margin of 0 is set by the print pages themselves, see HospitalPrintHeader's PrintPageNoMargin) */
+@media print {
+  .pb-bill,
+  .pb-bill-text {
+    padding: 12mm;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+  .pb-bill[data-layout='A4'] {
+    width: 210mm;
+    min-height: 297mm;
+  }
+  .pb-bill[data-layout='A5'] {
+    width: 148mm;
+  }
+  .pb-bill-text {
+    width: auto;
+  }
+}
+.pb-return-lines select {
+  min-width: 13rem;
 }

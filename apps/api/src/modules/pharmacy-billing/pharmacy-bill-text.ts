@@ -12,6 +12,8 @@ export type BillTextData = {
   dateText: string;
   timeText: string;
   customerName: string | null;
+  /** the patient's UHID, when the bill comes from a prescription */
+  patientUhid?: string | null;
   doctorName: string | null;
   departmentName: string | null;
   duplicate: boolean;
@@ -31,9 +33,16 @@ export type BillTextData = {
   discountPaise: number;
   roundOffPaise: number;
   totalPaise: number;
+  /** how it was paid, one entry per payment mode */
+  payments?: Array<{ modeName: string; amountPaise: number; referenceNo: string | null }>;
+  /** what is still owed on this bill (shown only above zero) */
+  balanceDuePaise?: number;
   billedByName: string | null;
   footerText: string | null;
 };
+
+/** The closing line of every bill. */
+export const BILL_THANKS = 'Thank you. Get well soon.';
 
 /** 12345 -> "123.45" (negative with a minus) */
 export function rupees(paise: number): string {
@@ -43,6 +52,9 @@ export function rupees(paise: number): string {
 }
 
 const clip = (text: string, width: number) => (text.length > width ? text.slice(0, width) : text);
+/** Up to `width` characters; a longer text ends with "..." so it is clear it was cut. */
+const ellipsis = (text: string, width: number) =>
+  text.length > width ? `${text.slice(0, Math.max(0, width - 3))}...` : text;
 const left = (text: string, width: number) => clip(text, width).padEnd(width);
 const right = (text: string, width: number) => clip(text, width).padStart(width);
 const centre = (text: string, width: number) => {
@@ -90,13 +102,16 @@ export function renderBillText(d: BillTextData, width: number): string {
       out.push(l);
   }
   if (d.customerName) out.push(clip(`Patient: ${d.customerName}`, width));
+  if (d.patientUhid) out.push(clip(`UHID: ${d.patientUhid}`, width));
   if (d.doctorName) out.push(clip(`Doctor: ${d.doctorName}`, width));
   if (d.duplicate) out.push(centre('*** DUPLICATE ***', width));
   out.push(rule);
 
-  // columns: Qty Particulars [Mfr] Batch Exp Rate GST% Amount (Mfr is dropped on a narrow page)
-  const withMfr = width >= 80;
-  const cols = { qty: 5, mfr: withMfr ? 6 : 0, batch: 8, exp: 5, rate: 8, gst: 5, amt: 9 };
+  // columns: Qty Particulars [Mfr] Batch Exp Rate GST% Amount. The manufacturer gets up to 12 characters (cut with "...")
+  // out of what is left after the other columns and 22 characters for the medicine name; with less than 6 it is dropped.
+  const mfrWidth = Math.min(12, width - 49 - 1 - 22);
+  const withMfr = mfrWidth >= 6;
+  const cols = { qty: 5, mfr: withMfr ? mfrWidth : 0, batch: 8, exp: 5, rate: 11, gst: 5, amt: 9 };
   const gaps = withMfr ? 7 : 6;
   const fixed =
     cols.qty + cols.mfr + cols.batch + cols.exp + cols.rate + cols.gst + cols.amt + gaps;
@@ -110,7 +125,7 @@ export function renderBillText(d: BillTextData, width: number): string {
       left('Mfr', cols.mfr),
       left('Batch', cols.batch),
       left('Exp', cols.exp),
-      right('Rate', cols.rate),
+      right('Rate ex.GST', cols.rate),
       right('GST%', cols.gst),
       right('Amount', cols.amt),
     ]),
@@ -122,7 +137,7 @@ export function renderBillText(d: BillTextData, width: number): string {
       row([
         right(`${l.quantity}${UNIT_MARK[l.unit] ?? ''}`, cols.qty),
         left(names[0] ?? '', part),
-        left(l.manufacturer ?? '', cols.mfr),
+        left(ellipsis(l.manufacturer ?? '', cols.mfr), cols.mfr),
         left(l.batchNumber, cols.batch),
         left(l.expiryText, cols.exp),
         right(rupees(l.ratePaise), cols.rate),
@@ -139,8 +154,15 @@ export function renderBillText(d: BillTextData, width: number): string {
   if (d.discountPaise > 0) out.push(money('Discount', -d.discountPaise));
   if (d.roundOffPaise !== 0) out.push(money('Round off', d.roundOffPaise));
   out.push(money('TOTAL', d.totalPaise));
+  const paid = (d.payments ?? []).map(
+    (p) =>
+      `${p.modeName} ${rupees(p.amountPaise)}${p.referenceNo ? ` (ref ${p.referenceNo})` : ''}`,
+  );
+  if (paid.length > 0) for (const l of wrap(`Paid by: ${paid.join(', ')}`, width)) out.push(l);
+  if ((d.balanceDuePaise ?? 0) > 0) out.push(money('Balance on credit', d.balanceDuePaise!));
   out.push(rule);
   if (d.billedByName) out.push(clip(`Billed by: ${d.billedByName}`, width));
   if (d.footerText) for (const l of wrap(d.footerText, width)) out.push(centre(l, width));
+  out.push(centre(BILL_THANKS, width));
   return out.join('\n');
 }

@@ -1,16 +1,29 @@
+import { HospitalPrintHeader } from '@/components/print/hospital-print-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { gstText, unitText } from '@/lib/pharmacy/billing-format';
 import type { PrintData } from '@/lib/pharmacy/bills-types';
 
 const copy = staffCopy.pharmacy.billing.bills.print;
+/** 27248 -> "272.48" (the rupee sign is left out of the Paid by line, as on the plain text bill) */
+const rupeesText = (paise: number) => (paise / 100).toFixed(2);
 
 /**
  * The printed bill. A4 and A5 are a table; the plain text layout is the text the API made, shown as it is in a
  * monospace block as wide as the characters-per-line setting (so dot-matrix paper prints the same columns). The header
  * is the business profile (never the hospital name); a second print says DUPLICATE (the API decides).
  */
-export function BillSheet({ data }: { data: PrintData }) {
+export function BillSheet({
+  data,
+  logoId,
+  hospitalName,
+  branchName,
+}: {
+  data: PrintData;
+  logoId?: string | null;
+  hospitalName?: string | null;
+  branchName?: string | null;
+}) {
   const h = data.header;
   const hasDiscount = data.discountPaise > 0;
   if (data.layout === 'TEXT' && data.text !== null) {
@@ -31,23 +44,12 @@ export function BillSheet({ data }: { data: PrintData }) {
           {copy.duplicate}
         </p>
       ) : null}
-      <header className="pb-bill-head">
-        <h1 className="pb-bill-name">{h.legalName}</h1>
-        {h.addressLines.map((a) => (
-          <p key={a}>{a}</p>
-        ))}
-        {h.phone ? (
-          <p>
-            {copy.phone}: {h.phone}
-          </p>
-        ) : null}
-        {h.licences.length !== 0 ? <p>{h.licences.join(', ')}</p> : null}
-        {h.gstin ? (
-          <p>
-            {copy.gstin}: {h.gstin}
-          </p>
-        ) : null}
-      </header>
+      <HospitalPrintHeader
+        header={h}
+        logoId={logoId}
+        hospitalName={hospitalName}
+        branchName={branchName}
+      />
       <dl className="pb-bill-meta">
         <div>
           <dt>{copy.bill}</dt>
@@ -63,6 +65,12 @@ export function BillSheet({ data }: { data: PrintData }) {
           <div>
             <dt>{copy.patient}</dt>
             <dd>{data.customerName}</dd>
+          </div>
+        ) : null}
+        {data.patientUhid ? (
+          <div>
+            <dt>{copy.uhid}</dt>
+            <dd>{data.patientUhid}</dd>
           </div>
         ) : null}
         {data.doctorName ? (
@@ -138,7 +146,23 @@ export function BillSheet({ data }: { data: PrintData }) {
           <dd data-testid="pb-bill-grand">{formatPaise(data.totalPaise)}</dd>
         </div>
       </dl>
+      {data.payments.length > 0 ? (
+        <ul className="pb-bill-paid" data-testid="pb-bill-paid">
+          {data.payments.map((p, i) => (
+            <li key={i}>
+              {copy.paidBy}: {p.modeName} {rupeesText(p.amountPaise)}
+              {p.referenceNo ? ` (${copy.ref} ${p.referenceNo})` : ''}
+            </li>
+          ))}
+          {data.balanceDuePaise > 0 ? (
+            <li className="pb-bill-balance" data-testid="pb-bill-balance">
+              {copy.balanceOnCredit} {rupeesText(data.balanceDuePaise)}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       {data.footerText ? <p className="pb-bill-footer">{data.footerText}</p> : null}
+      <p className="pb-bill-footer pb-bill-thanks">{copy.thanks}</p>
       {data.billedByName ? (
         <p className="pb-bill-small">{copy.billedBy.replace('{name}', data.billedByName)}</p>
       ) : null}

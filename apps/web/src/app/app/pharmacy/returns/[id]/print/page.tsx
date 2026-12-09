@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { HospitalPrintHeader, PrintPageNoMargin } from '@/components/print/hospital-print-header';
+import { printLogoId } from '@/lib/pharmacy/print-brand';
 import { PrintButton } from '@/components/patients/print-button';
 import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
@@ -44,11 +46,13 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
     return <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>;
   }
   const r = result.data;
+  const logoId = await printLogoId();
   const hasRefund = r.refundPaise > 0;
   const what = (d: string) =>
     d === 'RESTOCK' ? page.restock : d === 'DAMAGED' ? page.damaged : page.expiredAuto;
   return (
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
+      <PrintPageNoMargin />
       <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
         <PrintButton label={copy.print} />
         <Link
@@ -59,18 +63,12 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
         </Link>
       </div>
       <article className="pb-bill" data-layout="A5" data-testid="pb-credit-note-sheet">
-        <header className="pb-bill-head">
-          <h1 className="pb-bill-name">{r.header.legalName}</h1>
-          {r.header.addressLines.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-          {r.header.licences.length !== 0 ? <p>{r.header.licences.join(', ')}</p> : null}
-          {r.header.gstin ? (
-            <p>
-              {copy.gstin}: {r.header.gstin}
-            </p>
-          ) : null}
-        </header>
+        <HospitalPrintHeader
+          header={r.header}
+          logoId={logoId}
+          hospitalName={session.hospitalName}
+          branchName={session.activeBranchName}
+        />
         <h2 className="type-section-title" data-testid="pb-credit-note-number">
           {copy.heading.replace('{number}', r.creditNoteNumber)}
         </h2>

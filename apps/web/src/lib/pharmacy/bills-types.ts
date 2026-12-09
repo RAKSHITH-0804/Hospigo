@@ -90,6 +90,9 @@ export type PrintData = {
   dateText: string;
   timeText: string;
   customerName: string | null;
+  patientUhid: string | null;
+  payments: Array<{ modeName: string; amountPaise: number; referenceNo: string | null }>;
+  balanceDuePaise: number;
   doctorName: string | null;
   departmentName: string | null;
   billedByName: string | null;

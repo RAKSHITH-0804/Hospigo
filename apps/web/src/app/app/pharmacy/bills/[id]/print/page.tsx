@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { PrintPageNoMargin } from '@/components/print/hospital-print-header';
+import { printLogoId } from '@/lib/pharmacy/print-brand';
 import { BillSheet } from '@/components/pharmacy/bill-sheet';
 import { PrintButton } from '@/components/patients/print-button';
 import { AutoPrint } from '@/components/print/auto-print';
@@ -64,8 +66,10 @@ export default async function BillPrintPage({
     return <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>;
   }
   const data = result.data;
+  const logoId = await printLogoId();
   return (
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
+      <PrintPageNoMargin />
       <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
         <PrintButton label={copy.print.print} />
         <span className="type-label">{copy.print.layoutLabel}</span>
@@ -90,7 +94,12 @@ export default async function BillPrintPage({
         </Link>
       </div>
       {auto ? <AutoPrint delayMs={pharmacyPrintConfig.autoPrintDelayMs} /> : null}
-      <BillSheet data={data} />
+      <BillSheet
+        data={data}
+        logoId={logoId}
+        hospitalName={session.hospitalName}
+        branchName={session.activeBranchName}
+      />
     </div>
   );
 }
