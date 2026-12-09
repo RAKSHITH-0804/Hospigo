@@ -37,8 +37,12 @@ export function SettingsShell({
             : staffCopy.settings.description
         }
       />
-      <div className="settings-layout">
-        <SettingsNav sections={sections} activeId={activeId} />
+      <div
+        className={
+          area === 'settings' ? 'settings-layout settings-layout-single' : 'settings-layout'
+        }
+      >
+        {area === 'settings' ? null : <SettingsNav sections={sections} activeId={activeId} />}
         <div className={wide ? 'settings-content settings-content-wide' : 'settings-content'}>
           <section className="form-card settings-card" data-testid="settings-card">
             {activeId && activeSection ? (

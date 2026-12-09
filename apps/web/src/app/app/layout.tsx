@@ -5,6 +5,7 @@ import { AppShell } from '@/components/shell/app-shell';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
+import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { hospitalTerms, termOr } from '@/lib/terminology/server';
@@ -71,6 +72,18 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       badge: i.badge,
     })),
   }));
+  const settingsGroups = groupSettingsSections(
+    visibleSettingsSections(session.permissions, {
+      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      enabledModules: (session.enabledModules ?? []).map((m) => m.code),
+    }),
+  ).map((g) => ({
+    label: staffCopy.settings.groups[g.group],
+    items: g.sections.map((section) => ({
+      href: section.route,
+      label: staffCopy.settings.sections[section.copyKey],
+    })),
+  }));
   const pharmacyOnly = isPharmacyOnly(session.permissions);
   // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
   const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
@@ -87,6 +100,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <div className="viewport-fill">
             <AppShell
               pharmacyGroups={pharmacyGroups}
+              settingsGroups={settingsGroups}
               pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
               brandLabel={staffCopy.brand}
               title={hospitalTitle}

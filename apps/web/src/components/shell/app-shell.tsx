@@ -12,6 +12,7 @@ import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { NavIcon } from '@/components/shell/nav-icon';
 import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
+import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
@@ -92,6 +93,7 @@ function NavLinks({
   collapsed,
   onNavigate,
   pharmacyGroups,
+  settingsGroups,
   showHospitalMenuLink,
 }: {
   groups: ShellNavGroup[];
@@ -100,6 +102,7 @@ function NavLinks({
   onNavigate?: () => void;
   /** The Pharmacy menu; inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  settingsGroups?: SettingsNavGroup[];
   showHospitalMenuLink?: boolean;
 }) {
   const flat = flattenGroups(groups);
@@ -114,6 +117,23 @@ function NavLinks({
       block: 'nearest',
     });
   }, [pathname, pharmacyMode]);
+
+  if (
+    !pharmacyMode &&
+    settingsGroups &&
+    settingsGroups.length > 0 &&
+    (pathname === '/app/settings' || pathname.startsWith('/app/settings/'))
+  ) {
+    return (
+      <SettingsModeNav
+        groups={settingsGroups}
+        pathname={pathname}
+        collapsed={collapsed}
+        homeHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   if (pharmacyMode) {
     return (
@@ -193,6 +213,7 @@ export function AppShell({
   canApprove = false,
   extra,
   pharmacyGroups,
+  settingsGroups,
   pharmacyOnly = false,
   children,
 }: {
@@ -219,6 +240,8 @@ export function AppShell({
   extra?: ReactNode;
   /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  /** The Settings menu: inside Settings the sidebar shows only this (Settings mode). */
+  settingsGroups?: SettingsNavGroup[];
   /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
   pharmacyOnly?: boolean;
   children: ReactNode;
@@ -391,6 +414,7 @@ export function AppShell({
             collapsed={collapsedHere}
             onNavigate={onNavigate}
             pharmacyGroups={pharmacyGroups}
+            settingsGroups={settingsGroups}
             showHospitalMenuLink={!pharmacyOnly}
           />
         </div>

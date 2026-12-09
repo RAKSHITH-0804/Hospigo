@@ -1197,3 +1197,11 @@ h1.type-heading {
 .dash-insights .kit-card-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
 }
+
+/* Settings: the section list lives in the sidebar (Settings mode), so the page is one column. */
+.settings-layout.settings-layout-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.settings-choose-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}

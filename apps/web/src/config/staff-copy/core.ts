@@ -81,6 +81,8 @@ export const coreCopy = {
     settings: 'Settings',
     administration: 'Administration',
     groups: { workspace: 'Workspace', modules: 'Modules', manage: 'Manage' },
+    settingsBack: 'Workspace',
+    settingsMenuLabel: 'Settings sections',
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     branchCaption: 'Branch',
@@ -476,6 +478,8 @@ export const coreCopy = {
     navLabel: 'Administration',
   },
   settings: {
+    chooseSection: 'Choose a section',
+    chooseHint: 'Choose a configuration section.',
     title: 'Settings',
     description:
       'Set up how the hospital and its pharmacy work. These are changed rarely, so they are kept away from the daily work screens.',

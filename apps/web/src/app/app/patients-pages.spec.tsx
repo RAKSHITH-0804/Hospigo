@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import PatientsPage from '@/app/app/patients/page';
 import NewPatientPage from '@/app/app/patients/new/page';
@@ -545,9 +545,21 @@ describe('patients pages', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('/app/settings redirects to the first section the user may see', async () => {
+    it('/app/settings lists every section the user may see (the section chooser)', async () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
-      await expect(SettingsIndexPage()).rejects.toThrow(`REDIRECT:${SETTINGS_SECTIONS[0]!.route}`);
+      render(await SettingsIndexPage());
+      const grid = screen.getByTestId('settings-choose');
+      const first = SETTINGS_SECTIONS[0]!;
+      expect(
+        within(grid)
+          .getByRole('link', { name: staffCopy.settings.sections[first.copyKey] })
+          .getAttribute('href'),
+      ).toBe(first.route);
+    });
+
+    it('/app/settings sends a person with no settings right to the staff home', async () => {
+      requireKindMock.mockResolvedValue(hospitalSession([]));
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:');
     });
 
     it('the registration fields section renders the frame, the nav with aria-current and the server-fetched fields', async () => {
@@ -556,10 +568,6 @@ describe('patients pages', () => {
       const { unmount } = render(await SettingsSectionPage(section('patient-registration')));
       expect(screen.getByRole('heading', { name: staffCopy.settings.title })).toBeTruthy();
       expect(screen.getByText(staffCopy.settings.description)).toBeTruthy();
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      const current = nav.querySelector('[aria-current="page"]');
-      expect(current?.textContent).toBe(staffCopy.settings.sections.patientRegistration);
-      expect(current?.getAttribute('href')).toBe('/app/settings/patient-registration');
       expect(fetchMock).toHaveBeenCalledWith('/settings/patient-fields');
       // only this section's data is fetched: the number screens have their own page
       expect(fetchMock).not.toHaveBeenCalledWith('/patients/uhid/start-number');
@@ -583,10 +591,6 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok(info));
       const { unmount } = render(await SettingsSectionPage(section('patient-numbers')));
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
-        staffCopy.settings.sections.patientNumbers,
-      );
       expect(fetchMock).toHaveBeenCalledWith('/patients/uhid/start-number');
       expect(fetchMock).toHaveBeenCalledWith('/settings/uhid-format');
       expect(fetchMock).not.toHaveBeenCalledWith('/settings/patient-fields');
@@ -653,8 +657,6 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok({ followUpFreeDays: 7, repeatVisitFreeHours: 0, limits: {} }));
       render(await SettingsSectionPage(section('opd-rules')));
-      const plain = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(plain.textContent).not.toContain(staffCopy.settings.sections.doctors);
     });
 
     it('a failed read of the doctors passes the error code to the list', async () => {
@@ -682,8 +684,6 @@ describe('patients pages', () => {
       render(await SettingsSectionPage(section('branding')));
       expect(fetchMock).toHaveBeenCalledWith('/settings/branding');
       expect(propsOf('logo-card')).toEqual({ initial: branding, initialErrorCode: null });
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(nav.textContent).toContain(staffCopy.settings.sections.branding);
     });
 
     it('a failed read of the logo passes the error code to the card', async () => {
