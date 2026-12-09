@@ -33,6 +33,8 @@ import { cn } from '@/lib/utils';
 
 const copy = staffCopy.pharmacy.nav;
 const OPEN_COUNT_ROUTE = '/api/staff/pharmacy/prescriptions/open-count';
+/** How often the red count on Prescriptions is asked for again (milliseconds). */
+const RX_BADGE_REFRESH_MS = 60_000;
 
 /** One small icon per item, used only by the icon-only sidebar. */
 const ICONS: Record<string, LucideIcon> = {
@@ -62,15 +64,33 @@ const ICONS: Record<string, LucideIcon> = {
 export function RxOpenBadge() {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    void patientsApi<{ count: number }>(OPEN_COUNT_ROUTE, { signal: controller.signal }).then(
-      (result) => {
-        if (!controller.signal.aborted && result.ok && Number.isFinite(result.data.count)) {
-          setCount(result.data.count);
-        }
-      },
-    );
-    return () => controller.abort();
+    let controller = new AbortController();
+    const load = () => {
+      controller.abort();
+      controller = new AbortController();
+      const mine = controller;
+      void patientsApi<{ count: number }>(OPEN_COUNT_ROUTE, { signal: mine.signal }).then(
+        (result) => {
+          if (!mine.signal.aborted && result.ok && Number.isFinite(result.data.count)) {
+            setCount(result.data.count);
+          }
+        },
+      );
+    };
+    load();
+    // the count follows the dashboard: asked again every minute and whenever the window comes back into view
+    const timer = window.setInterval(load, RX_BADGE_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
   if (count <= 0) return null;
   return (
