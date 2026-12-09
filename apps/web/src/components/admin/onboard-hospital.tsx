@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { FormGrid } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { OnboardDone } from '@/components/admin/onboard-done';
@@ -101,7 +102,7 @@ export function OnboardHospital({
         <div className="hq-form-body">
           {step === 1 ? (
             <>
-              <div className="grid gap-[var(--space-3)] md:grid-cols-2">
+              <FormGrid>
                 <InputField
                   label={copy.hospitalCode}
                   value={code}
@@ -114,7 +115,7 @@ export function OnboardHospital({
                   disabled={busy}
                   onChange={(e) => setName(e.target.value)}
                 />
-              </div>
+              </FormGrid>
               <div className="flex flex-col gap-[var(--space-3)]">
                 {branches.map((branch, index) => (
                   <fieldset
@@ -174,7 +175,7 @@ export function OnboardHospital({
           ) : null}
           {step === 2 ? (
             <>
-              <div className="grid gap-[var(--space-3)] md:grid-cols-2">
+              <FormGrid>
                 {branches.map((branch, index) => (
                   <InputField
                     key={index}
@@ -184,8 +185,8 @@ export function OnboardHospital({
                     onChange={(e) => setBranch(index, { accessCode: e.target.value })}
                   />
                 ))}
-              </div>
-              <div className="grid gap-[var(--space-3)] md:grid-cols-2">
+              </FormGrid>
+              <FormGrid>
                 <InputField
                   label={copy.adminName}
                   value={adminName}
@@ -199,7 +200,7 @@ export function OnboardHospital({
                   disabled={busy}
                   onChange={(e) => setAdminEmail(e.target.value)}
                 />
-              </div>
+              </FormGrid>
             </>
           ) : null}
           {step === 3 ? (
