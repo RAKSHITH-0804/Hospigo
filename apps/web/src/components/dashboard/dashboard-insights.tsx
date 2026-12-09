@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react';
 import { quickLinksFor } from '@/components/dashboard/quick-links';
 import { BarChart, Donut, LineChart, sliceClass } from '@/components/dashboard/charts';
 import { formatPaise } from '@/config/money';
+import { dayMonth, dayMonthYear } from '@/lib/format-datetime';
+import { shortRupees } from '@/lib/pharmacy/dashboard-format';
 import { staffCopy } from '@/config/staff-copy';
 import type { DashboardSummary } from '@/lib/dashboard/types';
 
@@ -89,7 +91,7 @@ function Attention({ data }: { data: DashboardSummary }) {
 }
 
 /** The day of the month only ("10"): 14 labels of "11-10" cannot fit under 14 bars. */
-const shortDay = (d: string) => String(Number(d.slice(8)));
+const shortDay = (d: string) => dayMonth(d);
 
 /**
  * Real numbers for the active branch from /dashboard/summary (counted from stored rows; a block the
@@ -149,7 +151,7 @@ export function DashboardInsights({
   }
   const s = data.sections;
   const days = data.trend.map((t) => shortDay(t.date));
-  const dates = data.trend.map((t) => t.date);
+  const dates = data.trend.map((t) => dayMonthYear(t.date));
   const mixTotal = data.paymentMix.reduce((a, m) => a + m.amountPaise, 0);
   const hasVisits = data.trend.some((t) => t.visits > 0);
   const quickLinks = quickLinksFor(permissions);
@@ -220,10 +222,12 @@ export function DashboardInsights({
             <div className="chart-grid">
               <div className="chart-card tone-blue">
                 <p>{copy.visitsTrend}</p>
+                <p className="chart-caption">{copy.visitsTrendCaption}</p>
                 <BarChart
                   values={data.trend.map((t) => t.visits)}
                   labels={days}
                   titles={dates}
+                  valueLabels={data.trend.map((t) => String(t.visits))}
                   label={copy.visitsTrend}
                   hrefs={data.trend.map((t) =>
                     toReport ? `${toReport}?date=${t.date}` : undefined,
@@ -233,10 +237,13 @@ export function DashboardInsights({
               {s.money ? (
                 <div className="chart-card tone-teal">
                   <p>{copy.collectionTrend}</p>
+                  <p className="chart-caption">{copy.collectionTrendCaption}</p>
                   <LineChart
                     values={data.trend.map((t) => t.collectionPaise ?? 0)}
                     labels={days}
                     titles={dates}
+                    valueLabels={data.trend.map((t) => `₹${shortRupees(t.collectionPaise ?? 0)}`)}
+                    tipValues={data.trend.map((t) => formatPaise(t.collectionPaise ?? 0))}
                     label={copy.collectionTrend}
                     hrefs={data.trend.map((t) =>
                       toReport ? `${toReport}?date=${t.date}` : undefined,
@@ -254,6 +261,7 @@ export function DashboardInsights({
               {s.money && mixTotal > 0 ? (
                 <div className="chart-card tone-violet">
                   <p>{copy.paymentMix}</p>
+                  <p className="chart-caption">{copy.paymentMixCaption}</p>
                   <div className="chart-donut-row">
                     <Donut
                       slices={data.paymentMix.map((m) => ({
@@ -287,6 +295,7 @@ export function DashboardInsights({
               {data.topDoctors.length > 0 ? (
                 <div className="chart-card tone-amber">
                   <p>{copy.topDoctors}</p>
+                  <p className="chart-caption">{copy.topDoctorsCaption}</p>
                   <ol className="chart-legend type-label">
                     {data.topDoctors.map((d) => (
                       <li key={d.doctorId}>

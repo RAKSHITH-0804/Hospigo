@@ -1418,9 +1418,13 @@ export const coreCopy = {
       mySeen: 'Seen by me today',
       approvals: 'Requests waiting for approval',
       visitsTrend: 'Visits, last 14 days',
+      visitsTrendCaption: 'Patients seen each day. Press a bar to open that day.',
       collectionTrend: 'Money collected, last 14 days',
+      collectionTrendCaption: 'Money taken at reception each day, after refunds.',
       paymentMix: 'How patients paid, last 30 days',
+      paymentMixCaption: 'Share of the money by payment mode, with the amounts.',
       topDoctors: 'Busiest doctors, last 30 days',
+      topDoctorsCaption: 'Visits per doctor, most visits first.',
     },
     quickTitle: 'Quick actions',
     links: {

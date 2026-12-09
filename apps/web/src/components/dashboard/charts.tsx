@@ -10,13 +10,14 @@ import type { ReactNode } from 'react';
 const W = 100;
 const H = 40;
 
+/** One bar or point: a link when it leads somewhere; the hover tip (data-tip) says the full day and value. */
 function Wrap({ href, title, children }: { href?: string; title: string; children: ReactNode }) {
   return href ? (
-    <Link href={href} title={title} className="chart-hit">
+    <Link href={href} aria-label={title} data-tip={title} className="chart-hit">
       {children}
     </Link>
   ) : (
-    <span title={title} className="chart-hit">
+    <span data-tip={title} className="chart-hit">
       {children}
     </span>
   );
@@ -28,6 +29,8 @@ export function BarChart({
   label,
   hrefs,
   titles,
+  valueLabels,
+  tipValues,
 }: {
   values: number[];
   labels: string[];
@@ -36,6 +39,10 @@ export function BarChart({
   hrefs?: Array<string | undefined>;
   /** The full words of each bar for the hover tip (the label under it is short). */
   titles?: string[];
+  /** The value written above each bar (same order as the values). */
+  valueLabels?: string[];
+  /** The value in the hover tip (the full words, for example the exact rupees). */
+  tipValues?: string[];
 }) {
   const max = Math.max(1, ...values);
   return (
@@ -46,9 +53,15 @@ export function BarChart({
       style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
     >
       {values.map((v, i) => (
-        <Wrap key={labels[i] ?? i} href={hrefs?.[i]} title={`${titles?.[i] ?? labels[i]}: ${v}`}>
+        <Wrap
+          key={labels[i] ?? i}
+          href={hrefs?.[i]}
+          title={`${titles?.[i] ?? labels[i]}: ${tipValues?.[i] ?? v}`}
+        >
           <span className="chart-bar-track">
-            <span className="chart-bar-fill" style={{ height: `${(v / max) * 100}%` }} />
+            <span className="chart-bar-fill" style={{ height: `${(v / max) * 100}%` }}>
+              {valueLabels ? <span className="chart-bar-value">{valueLabels[i]}</span> : null}
+            </span>
           </span>
           <span className="chart-bar-label">{labels[i]}</span>
         </Wrap>
@@ -63,14 +76,21 @@ export function LineChart({
   label,
   hrefs,
   titles,
+  valueLabels,
+  tipValues,
 }: {
   values: number[];
   labels: string[];
   label: string;
   hrefs?: Array<string | undefined>;
   titles?: string[];
+  /** The value written at the highest point and at the last point (same order as the values). */
+  valueLabels?: string[];
+  /** The value in the hover tip (the full words, for example the exact rupees). */
+  tipValues?: string[];
 }) {
   const max = Math.max(1, ...values);
+  const peak = values.indexOf(Math.max(...values));
   const step = W / Math.max(1, values.length - 1);
   const pts = values.map((v, i) => `${i * step},${H - 2 - (v / max) * (H - 6)}`);
   return (
@@ -83,11 +103,23 @@ export function LineChart({
         style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
       >
         {values.map((v, i) => (
-          <Wrap key={labels[i] ?? i} href={hrefs?.[i]} title={`${titles?.[i] ?? labels[i]}: ${v}`}>
+          <Wrap
+            key={labels[i] ?? i}
+            href={hrefs?.[i]}
+            title={`${titles?.[i] ?? labels[i]}: ${tipValues?.[i] ?? v}`}
+          >
             <span
               className="chart-dot-point"
               style={{ bottom: `${((H - 2 - (H - 2 - (v / max) * (H - 6))) / H) * 100}%` }}
             />
+            {valueLabels && (i === peak || i === values.length - 1) ? (
+              <span
+                className="chart-point-value"
+                style={{ bottom: `${(((v / max) * (H - 6) + 2) / H) * 100 + 6}%` }}
+              >
+                {valueLabels[i]}
+              </span>
+            ) : null}
             <span className="chart-bar-label">{labels[i]}</span>
           </Wrap>
         ))}

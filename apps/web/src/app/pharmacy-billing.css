@@ -874,3 +874,26 @@ a.pb-tile:hover {
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-panel);
 }
+.pd-bar {
+  position: relative;
+}
+.pd-bar:hover .pd-bar-fill {
+  background: var(--primary);
+}
+.pd-bar[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  bottom: calc(100% - 1rem);
+  z-index: 5;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-control);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pd-bar-day {
+  text-align: center;
+  line-height: 1.2;
+}

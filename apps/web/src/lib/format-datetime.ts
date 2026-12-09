@@ -178,3 +178,28 @@ export function hospitalDayBoundary(
   const guess = new Date(wall);
   return new Date(wall - offsetMinutes(guess, timeZone) * 60_000).toISOString();
 }
+
+const UTC_NOON = (day: string) => new Date(`${day}T12:00:00.000Z`);
+
+/** "9 Dec" for a plain date (YYYY-MM-DD). */
+export function dayMonth(day: string): string {
+  const date = UTC_NOON(day);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/** "9 Dec 2026" for a plain date (YYYY-MM-DD). */
+export function dayMonthYear(day: string): string {
+  const date = UTC_NOON(day);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}

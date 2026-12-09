@@ -287,7 +287,7 @@ describe('the Pharmacy Admin dashboard', () => {
     expect(bars).toHaveLength(7);
     expect(bars[6]!.querySelector('.pd-bar-fill')!.className).toMatch(/is-today/);
     expect(bars[0]!.querySelector('.pd-bar-fill')!.className).not.toMatch(/is-today/);
-    expect(bars[6]!.getAttribute('aria-label')).toBe('Tue: 18.3k');
+    expect(bars[6]!.getAttribute('aria-label')).toBe('Tue 8 Dec 2026: 18.3k');
     const top = within(screen.getByTestId('pd-top-row'));
     expect(top.getByText('Dolo 650')).toBeTruthy();
     expect(top.getByText('310 tablets')).toBeTruthy();

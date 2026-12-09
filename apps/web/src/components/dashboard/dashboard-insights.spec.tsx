@@ -45,7 +45,10 @@ describe('DashboardInsights', () => {
     reply(base());
     render(<DashboardInsights />);
     await waitFor(() => expect(screen.getByText(copy.visitsToday)).toBeTruthy());
-    expect(screen.getByText('9')).toBeTruthy();
+    // the day labels are full dates (10 Nov ...) and each bar has a hover tip with the full date and the value
+    expect(screen.getAllByText('10 Nov').length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-tip="10 Nov 2026: 0"]')).toBeTruthy();
+    expect(screen.getByText(copy.visitsTrendCaption)).toBeTruthy();
     expect(screen.getByText(copy.collectionTrend)).toBeTruthy();
     expect(screen.getByText(/Dr\. Rao/)).toBeTruthy();
     expect(screen.queryByText(copy.approvals)).toBeNull();

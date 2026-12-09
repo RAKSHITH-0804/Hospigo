@@ -9,7 +9,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
-import { formatDate } from '@/lib/format-datetime';
+import { dayMonth, dayMonthYear, formatDate } from '@/lib/format-datetime';
 import { counterRxHref, COUNTER_HREF } from '@/lib/pharmacy/billing-links';
 import type { DashboardAnswer } from '@/lib/pharmacy/dashboard-types';
 import { shortRupees, unitWord, weekdayShort } from '@/lib/pharmacy/dashboard-format';
@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.dashboard;
+const longDayText = (day: string) => `${weekdayShort(day)} ${dayMonthYear(day)}`;
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, String(v)), text);
 
@@ -614,14 +615,19 @@ export function PharmacyDashboard({
                       <li
                         key={d.day}
                         className="pd-bar"
-                        aria-label={fill(copy.chart.barLabel, { day: weekdayShort(d.day), amount })}
+                        aria-label={fill(copy.chart.barLabel, { day: longDayText(d.day), amount })}
+                        title={fill(copy.chart.barLabel, { day: longDayText(d.day), amount })}
                       >
                         <span className="pd-bar-value type-small">{amount}</span>
                         <span
                           className={cn('pd-bar-fill', isToday && 'is-today')}
                           style={{ height: `${height}%` }}
                         />
-                        <span className="pd-bar-day type-small">{weekdayShort(d.day)}</span>
+                        <span className="pd-bar-day type-small">
+                          {weekdayShort(d.day)}
+                          <br />
+                          {dayMonth(d.day)}
+                        </span>
                       </li>
                     );
                   })}
