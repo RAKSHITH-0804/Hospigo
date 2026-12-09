@@ -215,6 +215,9 @@ export function PrescriptionEditor({
       {hideHeading ? null : <h2 className="section-heading">{copy.heading}</h2>}
       {rows.length === 0 ? <p className="type-label text-muted-foreground">{copy.empty}</p> : null}
       {rows.length > 0 ? (
+        <p className="type-small text-muted-foreground">{copy.unitsHint}</p>
+      ) : null}
+      {rows.length > 0 ? (
         <div className="rx-head type-small text-muted-foreground" aria-hidden="true">
           <span>{copy.colMedicine}</span>
           <span>{copy.dose}</span>
@@ -312,7 +315,7 @@ export function PrescriptionEditor({
                 id={doseInputId(row.id)}
                 hideLabel
                 label={`${title}: ${copy.dose}`}
-                placeholder={copy.doseHint}
+                placeholder={copy.dose}
                 autoComplete="off"
                 value={row.dose}
                 onChange={(e) => update(row.id, { dose: e.target.value })}
@@ -320,7 +323,7 @@ export function PrescriptionEditor({
               <InputField
                 hideLabel
                 label={`${title}: ${copy.frequency}`}
-                placeholder={copy.frequencyHint}
+                placeholder={copy.frequency}
                 autoComplete="off"
                 value={row.frequency}
                 onChange={(e) => update(row.id, { frequency: e.target.value })}
@@ -328,7 +331,7 @@ export function PrescriptionEditor({
               <InputField
                 hideLabel
                 label={`${title}: ${copy.duration}`}
-                placeholder={copy.durationHint}
+                placeholder={copy.duration}
                 autoComplete="off"
                 value={row.duration}
                 onChange={(e) => update(row.id, { duration: e.target.value })}

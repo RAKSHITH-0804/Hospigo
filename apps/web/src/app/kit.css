@@ -1415,3 +1415,20 @@ h1.type-heading {
 .ui-btn-link:hover {
   text-decoration: underline;
 }
+
+/* Consult page: each card is as tall as its content (no stretched empty space), and the page keeps room under the last
+   field for the sticky action bar. */
+.consult-page .consult-grid {
+  align-items: start;
+}
+.consult-page {
+  padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
+}
+.consult-page .consult-area-actions:not(:has(button, a, [role='status'])) {
+  display: none;
+}
+.consult-page .consult-area-vitals {
+  height: fit-content;
+  min-height: 0;
+  align-self: start;
+}
