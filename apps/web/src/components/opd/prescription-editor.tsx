@@ -312,7 +312,7 @@ export function PrescriptionEditor({
                 id={doseInputId(row.id)}
                 hideLabel
                 label={`${title}: ${copy.dose}`}
-                placeholder={copy.dose}
+                placeholder={copy.doseHint}
                 autoComplete="off"
                 value={row.dose}
                 onChange={(e) => update(row.id, { dose: e.target.value })}
@@ -320,7 +320,7 @@ export function PrescriptionEditor({
               <InputField
                 hideLabel
                 label={`${title}: ${copy.frequency}`}
-                placeholder={copy.frequency}
+                placeholder={copy.frequencyHint}
                 autoComplete="off"
                 value={row.frequency}
                 onChange={(e) => update(row.id, { frequency: e.target.value })}
@@ -328,7 +328,7 @@ export function PrescriptionEditor({
               <InputField
                 hideLabel
                 label={`${title}: ${copy.duration}`}
-                placeholder={copy.duration}
+                placeholder={copy.durationHint}
                 autoComplete="off"
                 value={row.duration}
                 onChange={(e) => update(row.id, { duration: e.target.value })}

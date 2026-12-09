@@ -22,6 +22,8 @@ export function doseUnits(dose: string): number | null {
 /** "1-0-1" -> 2, "Twice a day" -> 2, "BD" -> 2, "Three times a day" -> 3; "SOS", "before food" -> null. */
 export function timesPerDay(frequency: string): number | null {
   const f = frequency.trim().toLowerCase();
+  // a bare number is "times a day" (the doctor's form takes numbers: 1, 2, 3)
+  if (/^\d$/.test(f)) return Number(f) >= 1 && Number(f) <= 6 ? Number(f) : null;
   const pattern = /^(\d)\s*-\s*(\d)\s*-\s*(\d)(?:\s*-\s*(\d))?$/.exec(f);
   if (pattern) {
     const sum = pattern.slice(1).reduce((n, d) => n + (d === undefined ? 0 : Number(d)), 0);
@@ -44,8 +46,10 @@ export function timesPerDay(frequency: string): number | null {
   return null;
 }
 
-/** "5 days" -> 5, "2 weeks" -> 14, "1 month" -> 30; anything else null. */
+/** "5 days" -> 5, "2 weeks" -> 14, "1 month" -> 30, a bare "15" -> 15 days; anything else null. */
 export function durationDays(duration: string): number | null {
+  const bare = /^\s*(\d{1,3})\s*$/.exec(duration);
+  if (bare) return Number(bare[1]) >= 1 && Number(bare[1]) <= 365 ? Number(bare[1]) : null;
   const m = /^\s*(\d{1,3}|one|two|three|four|five|six)\s*(days?|d|weeks?|wks?|months?)\s*$/i.exec(
     duration,
   );
@@ -118,11 +122,14 @@ export function prescribedUnits(
  * "15 tablets"; "5 ml", "TDS", "5 days" -> "75 ml"; "2 puffs", "Twice a day", "7 days" -> "28 puffs". Null when the
  * dose, the frequency or the duration cannot be read with certainty.
  */
-export function totalDoseText(line: {
-  dose: string;
-  frequency: string;
-  duration: string;
-}): string | null {
+export function totalDoseText(
+  line: {
+    dose: string;
+    frequency: string;
+    duration: string;
+  },
+  medicine?: { unit: string | null },
+): string | null {
   const times = timesPerDay(line.frequency);
   const days = durationDays(line.duration);
   const m = /^\s*(\d{1,3}(?:\.\d)?)\s*([a-z]+)?\s*$/i.exec(line.dose);
@@ -130,7 +137,11 @@ export function totalDoseText(line: {
   const total = Math.round(Number(m[1]) * times * days * 10) / 10;
   if (total < 1 || total > 10_000) return null;
   const word = (m[2] ?? '').toLowerCase();
-  if (word === '') return String(total);
+  if (word === '') {
+    // a bare number counts units of the medicine itself ("15" of a tablet medicine = "15 tablets")
+    const unit = medicine?.unit?.toLowerCase();
+    return unit ? `${total} ${total === 1 ? unit : `${unit}s`}` : String(total);
+  }
   if (word === 'ml') return `${total} ml`;
   const singular = word.replace(/s$/, '');
   return `${total} ${total === 1 ? singular : `${singular}s`}`;

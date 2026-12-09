@@ -1,4 +1,9 @@
-import { durationDays, prescribedUnits, timesPerDay } from './pharmacy-prescribed-units';
+import {
+  totalDoseText,
+  durationDays,
+  prescribedUnits,
+  timesPerDay,
+} from './pharmacy-prescribed-units';
 
 describe('prescribed units', () => {
   it('multiplies dose, times a day and days when all three can be read', () => {
@@ -83,5 +88,37 @@ describe('prescribed units for liquids and inhalers', () => {
     expect(
       prescribedUnits({ dose: '1 tablet', frequency: 'Three times a day', duration: '10 days' }),
     ).toBe(30);
+  });
+});
+
+describe('prescribed units from the numbers the doctor form takes', () => {
+  it('reads a bare number as units, times a day and days', () => {
+    expect(prescribedUnits({ dose: '1', frequency: '1', duration: '15' })).toBe(15);
+    expect(prescribedUnits({ dose: '1', frequency: '3', duration: '10' })).toBe(30);
+    expect(prescribedUnits({ dose: '2', frequency: '2', duration: '5' })).toBe(20);
+  });
+  it('still reads the words, and mixes numbers with words', () => {
+    expect(
+      prescribedUnits({ dose: '1 tablet', frequency: 'Once a day', duration: '15 days' }),
+    ).toBe(15);
+    expect(prescribedUnits({ dose: '1', frequency: 'Twice a day', duration: '1 week' })).toBe(14);
+  });
+  it('gives null for a bare number out of range', () => {
+    expect(prescribedUnits({ dose: '1', frequency: '0', duration: '15' })).toBeNull();
+    expect(prescribedUnits({ dose: '1', frequency: '9', duration: '15' })).toBeNull();
+    expect(prescribedUnits({ dose: '1', frequency: '1', duration: '0' })).toBeNull();
+    expect(prescribedUnits({ dose: '1', frequency: '1', duration: '400' })).toBeNull();
+  });
+  it('writes the whole course with the unit of the medicine for a bare number', () => {
+    expect(totalDoseText({ dose: '1', frequency: '1', duration: '15' }, { unit: 'TABLET' })).toBe(
+      '15 tablets',
+    );
+    expect(totalDoseText({ dose: '1', frequency: '1', duration: '1' }, { unit: 'TABLET' })).toBe(
+      '1 tablet',
+    );
+    expect(totalDoseText({ dose: '1', frequency: '3', duration: '10' })).toBe('30');
+    expect(totalDoseText({ dose: '1 tablet', frequency: 'Once a day', duration: '15 days' })).toBe(
+      '15 tablets',
+    );
   });
 });

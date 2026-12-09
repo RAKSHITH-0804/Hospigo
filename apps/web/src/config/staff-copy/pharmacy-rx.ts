@@ -24,6 +24,15 @@ export const pharmacyRxCopy = {
     linesDone: 'All {total} medicines dealt with',
     completed: 'Completed {when}',
   },
+  /** A bare number the doctor typed, said in words (dose, times a day, days). */
+  readable: {
+    unitOne: '{n} unit',
+    unitMany: '{n} units',
+    timeOne: '{n} time a day',
+    timeMany: '{n} times a day',
+    dayOne: '{n} day',
+    dayMany: '{n} days',
+  },
   table: {
     patient: 'Patient / UHID',
     token: 'Token',

@@ -21,6 +21,7 @@ import {
   listViewLog,
   markLine,
 } from '@/lib/pharmacy/rx-client';
+import { readableDose, readableDuration, readableFrequency } from '@/lib/pharmacy/rx-readable';
 import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText, marksFor, rxErrorMessage } from '@/lib/pharmacy/rx-format';
 import type {
@@ -405,17 +406,22 @@ function RxModal({
             </div>
           ),
         },
-        { id: 'dose', header: copy.detail.columns.dose, cell: (l) => l.dose, hideOnPhone: true },
+        {
+          id: 'dose',
+          header: copy.detail.columns.dose,
+          cell: (l) => readableDose(l),
+          hideOnPhone: true,
+        },
         {
           id: 'freq',
           header: copy.detail.columns.frequency,
-          cell: (l) => l.frequency,
+          cell: (l) => readableFrequency(l),
           hideOnPhone: true,
         },
         {
           id: 'duration',
           header: copy.detail.columns.duration,
-          cell: (l) => l.duration,
+          cell: (l) => readableDuration(l),
           hideOnPhone: true,
         },
         {

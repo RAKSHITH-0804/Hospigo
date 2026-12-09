@@ -1,4 +1,5 @@
 import { staffCopy } from '@/config/staff-copy';
+import { readableRx } from '@/lib/pharmacy/rx-readable';
 import { prescribedLine } from '@/lib/pharmacy/counter-basket';
 import type { CounterMedicine, CounterPrefill } from '@/lib/pharmacy/counter-types';
 import type { RxDetail, RxLine } from '@/lib/pharmacy/rx-types';
@@ -58,7 +59,7 @@ export function prefillFromPrescription(
       prescriptionItemId: l.id,
       medicine,
       ...prescribedLine(medicine, l.prescribedUnits),
-      prescribed: `${l.dose}, ${l.frequency}, ${l.duration}${l.totalDose ? ` = ${l.totalDose}` : ''}`,
+      prescribed: readableRx(l),
     });
   }
   return {

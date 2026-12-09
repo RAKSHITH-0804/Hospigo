@@ -70,7 +70,7 @@ describe('the basket of a prescription', () => {
       ['Atorvastatin 10 mg', 'LOOSE', 15],
       ['Domperidone 10 mg', 'LOOSE', 30],
     ]);
-    expect(out.items[0]!.prescribed).toBe('1 tablet, Once a day, 15 days = 15 tablets');
+    expect(out.items[0]!.prescribed).toBe('1 tablet, Once a day, 15 days');
     expect(out.skipped).toEqual([]);
   });
 

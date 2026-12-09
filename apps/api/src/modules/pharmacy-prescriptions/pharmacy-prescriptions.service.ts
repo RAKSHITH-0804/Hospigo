@@ -359,7 +359,7 @@ export class PharmacyPrescriptionsService {
           /** single units asked for (dose x times a day x days) when it can be read; null otherwise */
           prescribedUnits: prescribedUnits(i, i.medicine ?? undefined),
           /** the whole dose over the course in the dose's own words ("15 tablets", "75 ml") */
-          totalDose: totalDoseText(i),
+          totalDose: totalDoseText(i, i.medicine ?? undefined),
           state: stateOf.get(i.id) ?? 'PENDING',
           status: lineStatus(stateOf.get(i.id), left.expired),
         })),
