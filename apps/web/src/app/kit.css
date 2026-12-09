@@ -1093,12 +1093,12 @@ h1.type-heading {
 }
 
 /* Links inside tables: blue, no underline (design "Open →" actions). */
-.shell-main table a {
+.shell-main table a:not(.ui-btn) {
   color: var(--primary);
   font-weight: 600;
   text-decoration: none;
 }
-.shell-main table a:hover {
+.shell-main table a:not(.ui-btn):hover {
   text-decoration: underline;
 }
 .shell-main table th {
@@ -1339,4 +1339,79 @@ h1.type-heading {
   border: var(--border-width) solid var(--button-border);
   border-radius: var(--radius-control);
   background: var(--card);
+}
+
+/* A button keeps its own text colour in every state, also when it is a link (<a>): normal, hover, focus, visited, active. */
+.ui-btn,
+.ui-btn:visited,
+.ui-btn:hover,
+.ui-btn:focus,
+.ui-btn:focus-visible,
+.ui-btn:active {
+  text-decoration: none;
+}
+.ui-btn-default,
+.ui-btn-default:visited,
+.ui-btn-default:hover,
+.ui-btn-default:focus,
+.ui-btn-default:focus-visible,
+.ui-btn-default:active {
+  color: var(--primary-foreground);
+}
+.ui-btn-outline,
+.ui-btn-outline:visited,
+.ui-btn-outline:hover,
+.ui-btn-outline:focus,
+.ui-btn-outline:focus-visible,
+.ui-btn-outline:active,
+.ui-btn-ghost,
+.ui-btn-ghost:visited,
+.ui-btn-ghost:hover,
+.ui-btn-ghost:focus,
+.ui-btn-ghost:focus-visible,
+.ui-btn-ghost:active {
+  color: var(--foreground);
+}
+.ui-btn-secondary,
+.ui-btn-secondary:visited,
+.ui-btn-secondary:hover,
+.ui-btn-secondary:focus,
+.ui-btn-secondary:focus-visible,
+.ui-btn-secondary:active {
+  color: var(--secondary-foreground);
+}
+.ui-btn-destructive,
+.ui-btn-destructive:visited,
+.ui-btn-destructive:hover,
+.ui-btn-destructive:focus,
+.ui-btn-destructive:focus-visible,
+.ui-btn-destructive:active {
+  color: var(--destructive);
+}
+.ui-btn-success,
+.ui-btn-success:visited,
+.ui-btn-success:hover,
+.ui-btn-success:focus,
+.ui-btn-success:focus-visible,
+.ui-btn-success:active {
+  color: var(--primary-foreground);
+}
+.ui-btn-danger,
+.ui-btn-danger:visited,
+.ui-btn-danger:hover,
+.ui-btn-danger:focus,
+.ui-btn-danger:focus-visible,
+.ui-btn-danger:active {
+  color: var(--tone-rose-fg);
+}
+.ui-btn-link,
+.ui-btn-link:visited,
+.ui-btn-link:hover,
+.ui-btn-link:focus,
+.ui-btn-link:focus-visible,
+.ui-btn-link:active {
+  color: var(--primary);
+}
+.ui-btn-link:hover {
+  text-decoration: underline;
 }
