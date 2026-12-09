@@ -56,6 +56,8 @@ export type CounterCan = {
   customers: boolean;
   /** may set a GST rate (the Set GST link of a blocked medicine) */
   setGst: boolean;
+  /** may change the business profile (Settings, Pharmacy, Business profile) */
+  setProfile?: boolean;
 };
 
 type QuoteState = {
@@ -85,6 +87,9 @@ const lineIndexOf = (field: string | undefined): number | null => {
  * quote (debounced, stale answers dropped); the numbers on screen are the quote's. The bill is made with one
  * idempotency key per attempt: a retry of the same basket reuses it, a changed basket gets a new one.
  */
+const PROFILE_SETTINGS_HREF = '/app/settings/pharmacy-profile';
+const profileMissingText = staffCopy.pharmacy.billing.errors.reasons.PROFILE_MISSING;
+
 export function CounterScreen({
   modes,
   can,
@@ -509,7 +514,17 @@ export function CounterScreen({
           </fieldset>
           {submitError ? (
             <div data-testid="pb-submit-error">
-              <Alert tone="danger">{submitError}</Alert>
+              <Alert tone="danger">
+                {submitError}
+                {can.setProfile && submitError === profileMissingText ? (
+                  <>
+                    {' '}
+                    <Link href={PROFILE_SETTINGS_HREF} className="underline">
+                      {copy.submit.openProfile}
+                    </Link>
+                  </>
+                ) : null}
+              </Alert>
             </div>
           ) : null}
           <div className="pb-actions">

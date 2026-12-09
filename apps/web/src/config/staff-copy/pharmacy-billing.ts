@@ -82,7 +82,7 @@ export const pharmacyBillingCopy = {
     unavailable: 'The pharmacy service is not answering. Try again in a moment.',
     reasons: {
       PROFILE_MISSING:
-        'The pharmacy has no business profile yet. An admin sets it in Billing settings.',
+        'The pharmacy has no business profile yet. An admin sets it in Settings, Pharmacy, Business profile.',
       GST_NOT_SET: 'This medicine has no GST rate yet. An admin must set it before it can be sold.',
       MEDICINE_NOT_AVAILABLE: 'This medicine is switched off here.',
       MEDICINE_NOT_FOUND: 'That medicine was not found.',

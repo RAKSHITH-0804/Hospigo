@@ -82,6 +82,7 @@ export default async function PharmacyCounterPage({
           department: may(PHARMACY_PERMISSION.departmentSupply),
           customers: may(PHARMACY_PERMISSION.customersRead),
           setGst: may(PHARMACY_PERMISSION.mastersWrite),
+          setProfile: may(PHARMACY_PERMISSION.settingsWrite),
         }}
       />
     </div>

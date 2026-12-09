@@ -126,6 +126,7 @@ export const pharmacyBillingCounterCopy = {
     departmentNeeded: 'Enter the department name.',
     waitQuote: 'Wait for the bill to be worked out.',
     reset: 'Clear the basket',
+    openProfile: 'Open the business profile',
     checkAgain: 'Check again',
     unsure:
       'No answer came back, so the bill may already be made. Do not close this page. Press Check again: it asks the same question and can never make a second bill. The basket stays locked until we know.',
