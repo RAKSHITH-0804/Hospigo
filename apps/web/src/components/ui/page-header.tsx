@@ -58,7 +58,9 @@ export function PageHeader({
           <h1 className="type-title font-semibold text-foreground">{title}</h1>
         </div>
         {description ? (
-          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">{description}</p>
+          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? (
