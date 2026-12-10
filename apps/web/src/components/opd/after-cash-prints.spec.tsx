@@ -4,6 +4,7 @@ import { staffCopy } from '@/config/staff-copy';
 
 const printMock = jest.fn(async (path: string) => {
   void path;
+  return { ok: true };
 });
 jest.mock('@/lib/print/direct-print', () => ({
   printDirect: (path: string) => printMock(path),

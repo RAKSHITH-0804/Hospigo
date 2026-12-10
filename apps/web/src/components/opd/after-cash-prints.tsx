@@ -23,17 +23,26 @@ export type AfterCashItem = {
 export function AfterCashPrints({ items }: { items: readonly AfterCashItem[] }) {
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  async function one(item: AfterCashItem) {
-    await printDirect(item.path);
-    setSent((prev) => new Set(prev).add(item.key));
+  async function one(item: AfterCashItem): Promise<boolean> {
+    const result = await printDirect(item.path);
+    if (result.ok) {
+      setSent((prev) => new Set(prev).add(item.key));
+      setFailed(false);
+    } else {
+      setFailed(true);
+    }
+    return result.ok;
   }
 
   async function all() {
     setBusy(true);
     // one after the other, so the printer gets them in order
     for (const item of items) {
-      await one(item);
+      if (!(await one(item))) {
+        break;
+      }
     }
     setBusy(false);
   }
@@ -78,6 +87,11 @@ export function AfterCashPrints({ items }: { items: readonly AfterCashItem[] }) 
           </li>
         ))}
       </ul>
+      {failed ? (
+        <p role="alert" className="type-small text-destructive">
+          {staffCopy.opd.tabs.printError}
+        </p>
+      ) : null}
       <p className="type-small text-muted-foreground">{copy.printLater}</p>
     </section>
   );

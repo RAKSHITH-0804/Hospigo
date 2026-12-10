@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import TestsReceiptPage from '@/app/app/opd/visits/[id]/tests/[billId]/receipt/page';
+import TestsReceiptPage from '@/app/print/opd/visits/[id]/tests/[billId]/receipt/page';
 import TestsToBillPage from '@/app/app/opd/tests/page';
 import RefundRequestsPage from '@/app/app/opd/refunds/page';
 import VisitTestsPage from '@/app/app/opd/visits/[id]/tests/page';

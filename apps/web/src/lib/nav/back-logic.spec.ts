@@ -38,9 +38,7 @@ describe('Back button history', () => {
     );
     expect(backTarget(['/admin/hospitals/h1'], '/admin/hospitals/h1')).toBe('/admin');
     expect(backTarget(['/app/patients/p1/edit'], '/app/patients/p1/edit')).toBe('/app/patients');
-    expect(
-      backTarget(['/app/opd/visits/v1/tests/b1/receipt'], '/app/opd/visits/v1/tests/b1/receipt'),
-    ).toBe('/app/opd');
+    expect(backTarget(['/app/opd/visits/v1/tests'], '/app/opd/visits/v1/tests')).toBe('/app/opd');
   });
 
   it('the two home pages have no Back button', () => {
@@ -111,19 +109,36 @@ describe('Back rules cover every page route', () => {
     '/dev/kit',
   ]);
 
+  /**
+   * Direct printing: the pages under /print are bare documents loaded in a hidden frame. They are not part of the
+   * app, not in any menu and not in any back route; no link points at them.
+   */
+  const PRINT_ONLY = routes.filter((r) => r.startsWith('/print'));
+
+  it('the print-only pages have no back rule and no link into them', () => {
+    expect(PRINT_ONLY.length).toBeGreaterThanOrEqual(5);
+    for (const route of PRINT_ONLY) {
+      expect(fallbackParent(route)).toBeNull();
+      expect(BACK_RULES.some(([pattern]) => pattern.test(route))).toBe(false);
+    }
+  });
+
   it('finds the page routes (51 before the kit gallery)', () => {
     expect(routes.length).toBeGreaterThanOrEqual(51);
   });
 
-  it.each(routes.filter((r) => !OUTSIDE_SHELL.has(r)))('%s has a rule', (route) => {
-    expect(route.startsWith('/app') || route.startsWith('/admin')).toBe(true);
-    const parent = fallbackParent(route);
-    expect(hasNoBack(route) || parent !== null).toBe(true);
-    if (parent) {
-      expect(parent).not.toBe(route);
-      expect(routes.some((r) => r === parent)).toBe(true);
-    }
-  });
+  it.each(routes.filter((r) => !OUTSIDE_SHELL.has(r) && !r.startsWith('/print')))(
+    '%s has a rule',
+    (route) => {
+      expect(route.startsWith('/app') || route.startsWith('/admin')).toBe(true);
+      const parent = fallbackParent(route);
+      expect(hasNoBack(route) || parent !== null).toBe(true);
+      if (parent) {
+        expect(parent).not.toBe(route);
+        expect(routes.some((r) => r === parent)).toBe(true);
+      }
+    },
+  );
 
   it('only the two home pages have no button', () => {
     const none = routes.filter(

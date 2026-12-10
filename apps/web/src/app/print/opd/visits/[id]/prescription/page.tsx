@@ -1,12 +1,11 @@
-import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
-import { PrintStage } from '@/components/print/print-sheet';
-import { EmptyState } from '@/components/states/empty-state';
+import { ClinicalSheet } from '@/components/print/clinical-sheet';
+import { PrintBareMessage } from '@/components/print/print-bare';
 import { staffCopy } from '@/config/staff-copy';
 import { fetchClinicalForPrint, requireClinicalPrint } from '@/lib/opd/print-access';
 import { errorMessageFor } from '@/lib/patients/client';
 import { serverErrorCode } from '@/lib/patients/server';
-import { prescriptionItems, withExtraValues } from '@/lib/print/documents';
+import { buildPrescription } from '@/lib/print/clinical-sheet';
 import {
   fetchLogoImageId,
   fetchPrintValues,
@@ -19,26 +18,20 @@ const copy = staffCopy.print.prescription;
 export const metadata: Metadata = { title: copy.pageTitle };
 
 /**
- * The prescription of a COMPLETED consultation: the slim document that goes to the pharmacy (header,
- * the medicines the doctor entered, the signature). It prints through the hospital's prescription
- * template. The patient's own full copy is the patient report.
+ * The prescription of a COMPLETED consultation as a bare printable document for the hidden print frame: the slim page
+ * that goes to the pharmacy (header, doctor, patient, the Rx mark, the medicines as a table, the instructions, the
+ * signature). No diagnosis or advice here: those are on the patient report. Same login and permission as before.
  */
 export default async function PrescriptionPrintPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ from?: string }>;
 }) {
   const session = await requireClinicalPrint();
   const { id } = await params;
-  // a person who came from the queue (or who may only print) goes back to the queue, not to the notes
-  const fromQueue =
-    (await searchParams)?.from === 'queue' ||
-    !(session.permissions ?? []).includes('opd.notes.read');
   const hospitalName = session.hospitalName?.trim() || staffCopy.brand;
 
-  const [{ consult }, templateResult, logoImageId, extraValues] = await Promise.all([
+  const [{ consult }, templateResult, logoImageId, values] = await Promise.all([
     fetchClinicalForPrint(id, session.permissions ?? []),
     fetchTemplate('PRESCRIPTION'),
     fetchLogoImageId(),
@@ -46,53 +39,34 @@ export default async function PrescriptionPrintPage({
   ]);
 
   if (consult.status === 'notFound') {
-    return <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />;
+    return <PrintBareMessage>{copy.notFoundTitle}</PrintBareMessage>;
   }
   if (consult.status !== 'ok') {
-    return <Alert tone="danger">{errorMessageFor(serverErrorCode(consult))}</Alert>;
+    return <PrintBareMessage>{errorMessageFor(serverErrorCode(consult))}</PrintBareMessage>;
   }
   if (
     consult.data.visit.status !== 'COMPLETED' ||
     consult.data.consultation?.status !== 'COMPLETED'
   ) {
-    return <EmptyState title={copy.notReadyTitle} description={copy.notReadyDescription} />;
+    return <PrintBareMessage>{copy.notReadyTitle}</PrintBareMessage>;
   }
-
+  // The hospital can switch the prescription off; its template also gives the paper (A5 by default).
   const template = readTemplate(templateResult);
-  if (!template) {
-    // There is no older simple prescription printout: say so calmly instead of printing nothing.
-    return (
-      <Alert tone="danger">
-        {errorMessageFor(
-          templateResult.status === 'ok' ? 'UNKNOWN' : serverErrorCode(templateResult),
-        )}
-      </Alert>
-    );
-  }
-  if (!template.enabled) {
-    return <EmptyState title={copy.switchedOffTitle} description={copy.switchedOffDescription} />;
+  if (template && !template.enabled) {
+    return <PrintBareMessage>{copy.switchedOffTitle}</PrintBareMessage>;
   }
 
   return (
-    <PrintStage
-      template={template}
-      items={withExtraValues(
-        prescriptionItems({
-          hospitalName,
-          consultation: consult.data,
-          amended: consult.data.consultation?.amended === true,
-        }),
-        extraValues,
-      )}
-      // the signature is the one the doctor had when the note was completed, never a newer one
-      images={{
-        LOGO: logoImageId,
-        SIGNATURE: consult.data.doctorDetails?.signatureImageId ?? null,
-      }}
-      title={copy.pageTitle}
-      description={`${consult.data.visit.patient.name} · ${consult.data.visit.patient.uhid}`}
-      backHref={fromQueue ? '/app/opd' : `/app/opd/visits/${encodeURIComponent(id)}/consult`}
-      printLabel={copy.print}
+    <ClinicalSheet
+      variant="prescription"
+      data={buildPrescription({
+        consultation: consult.data,
+        hospitalName,
+        logoId: logoImageId,
+        values,
+        template,
+        amended: consult.data.consultation?.amended === true,
+      })}
     />
   );
 }

@@ -4,6 +4,7 @@ import { staffCopy } from '@/config/staff-copy';
 
 const printMock = jest.fn(async (path: string) => {
   void path;
+  return { ok: true };
 });
 jest.mock('@/lib/print/direct-print', () => ({
   printDirect: (path: string) => printMock(path),
@@ -57,7 +58,7 @@ describe('the Print drop-down', () => {
     const { trigger, notice } = setup();
     fireEvent.click(trigger);
     fireEvent.click(screen.getAllByRole('menuitem')[0]!);
-    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/app/patients/p1/card'));
+    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/print/patients/p1/card'));
     expect(notice).toHaveBeenCalledWith(c.printing);
     expect(screen.queryByRole('menu')).toBeNull();
   });
@@ -70,7 +71,7 @@ describe('the Print drop-down', () => {
     );
     expect(apiMock.mock.calls[0]![0]).toContain('/visits?page=1&pageSize=1');
     fireEvent.click(screen.getAllByRole('menuitem')[1]!);
-    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/app/opd/visits/v9/receipt'));
+    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/print/opd/visits/v9/receipt'));
   });
 
   it('the fee receipt is disabled with the hint "No visit yet" when the patient has no visit', async () => {

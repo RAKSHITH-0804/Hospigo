@@ -13,7 +13,7 @@ jest.mock('next/link', () => ({
   ),
 }));
 jest.mock('@/lib/print/direct-print', () => ({
-  printDirect: jest.fn(async () => undefined),
+  printDirect: jest.fn(async () => ({ ok: true })),
   printPaths: jest.requireActual('@/lib/print/direct-print').printPaths,
 }));
 

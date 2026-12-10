@@ -8,8 +8,9 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
-import { visitReceiptPath } from '@/lib/opd/client';
-import { testsReceiptPath, visitTestsPath } from '@/lib/opd/tests-client';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { visitTestsPath } from '@/lib/opd/tests-client';
+import { printPaths } from '@/lib/print/direct-print';
 import type {
   BillView,
   BillsTabData,
@@ -146,12 +147,11 @@ export function VisitsPanel({
             id: 'receipt',
             header: copy.receiptLink,
             cell: (v: VisitView) => (
-              <Link
-                href={visitReceiptPath(v.id)}
-                className="text-primary underline-offset-4 hover:underline"
-              >
-                {copy.receiptLink}
-              </Link>
+              <DirectPrintButton
+                path={printPaths.feeReceipt(v.id)}
+                label={copy.receiptLink}
+                linkStyle
+              />
             ),
           } satisfies DataTableColumn<VisitView>,
         ]
@@ -198,10 +198,10 @@ function billTypeLabel(type: PatientBillListItem['billType']): string {
   return type === 'INVESTIGATION' ? copy.typeInvestigation : copy.typeConsultation;
 }
 
-function billPrintHref(bill: PatientBillListItem): string {
+function billPrintPath(bill: PatientBillListItem): string {
   return bill.billType === 'INVESTIGATION'
-    ? testsReceiptPath(bill.visitId, bill.id)
-    : visitReceiptPath(bill.visitId);
+    ? printPaths.testsReceipt(bill.visitId, bill.id)
+    : printPaths.feeReceipt(bill.visitId);
 }
 
 function BillsUnavailable({ tab }: { tab: BillsTabData }) {
@@ -265,14 +265,7 @@ export function BillsPanel({
     {
       id: 'print',
       header: copy.printBill,
-      cell: (b) => (
-        <Link
-          href={billPrintHref(b)}
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'touch-target')}
-        >
-          {copy.printBill}
-        </Link>
-      ),
+      cell: (b) => <DirectPrintButton path={billPrintPath(b)} label={copy.printBill} />,
     },
     ...(canRequestRefund
       ? [

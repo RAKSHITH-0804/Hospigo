@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import NewVisitPage from '@/app/app/patients/[id]/visits/new/page';
-import VisitReceiptPage from '@/app/app/opd/visits/[id]/receipt/page';
+import VisitReceiptPage from '@/app/print/opd/visits/[id]/receipt/page';
 import { staffCopy } from '@/config/staff-copy';
 
 const requireKindMock = jest.fn();

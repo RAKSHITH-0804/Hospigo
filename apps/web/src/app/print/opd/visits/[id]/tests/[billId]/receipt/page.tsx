@@ -1,8 +1,7 @@
-import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { VisitReceipt } from '@/components/opd/visit-receipt';
+import { PrintBareMessage } from '@/components/print/print-bare';
 import { PrintStage } from '@/components/print/print-sheet';
-import { EmptyState } from '@/components/states/empty-state';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
@@ -23,10 +22,10 @@ import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 export const metadata: Metadata = { title: staffCopy.opd.receipt.pageTitle };
 
 /**
- * Receipt of ONE investigations bill. Uses the TESTS_RECEIPT design (and hospital logo) when the
- * hospital has one; otherwise falls back to the simple VisitReceipt.
+ * Receipt of ONE investigations bill, as a bare printable document for the hidden print frame. Uses the
+ * TESTS_RECEIPT design (and hospital logo) when the hospital has one; otherwise the simple receipt.
  */
-export default async function TestsReceiptPage({
+export default async function TestsReceiptPrintPage({
   params,
 }: {
   params: Promise<{ id: string; billId: string }>;
@@ -44,16 +43,11 @@ export default async function TestsReceiptPage({
   ]);
 
   if (visit.status === 'notFound' || tests.status === 'notFound') {
-    return (
-      <EmptyState
-        title={staffCopy.opd.receipt.notFoundTitle}
-        description={staffCopy.opd.receipt.notFoundDescription}
-      />
-    );
+    return <PrintBareMessage>{staffCopy.opd.receipt.notFoundTitle}</PrintBareMessage>;
   }
   for (const failed of [visit, tests]) {
     if (failed.status !== 'ok') {
-      return <Alert tone="danger">{errorMessageFor(serverErrorCode(failed))}</Alert>;
+      return <PrintBareMessage>{errorMessageFor(serverErrorCode(failed))}</PrintBareMessage>;
     }
   }
   if (visit.status !== 'ok' || tests.status !== 'ok') {
@@ -62,12 +56,7 @@ export default async function TestsReceiptPage({
 
   const bill = tests.data.bills?.find((b) => b.id === billId) ?? null;
   if (!bill) {
-    return (
-      <EmptyState
-        title={staffCopy.opd.receipt.notFoundTitle}
-        description={staffCopy.opd.receipt.notFoundDescription}
-      />
-    );
+    return <PrintBareMessage>{staffCopy.opd.receipt.notFoundTitle}</PrintBareMessage>;
   }
 
   const visitForPrint: VisitView = { ...visit.data, bill, token: null };
@@ -75,21 +64,20 @@ export default async function TestsReceiptPage({
   if (template?.enabled) {
     return (
       <PrintStage
+        bare
         template={template}
         items={withExtraValues(receiptItems(visitForPrint, hospitalName), extraValues)}
         images={{ LOGO: logoImageId }}
         title={staffCopy.opd.receipt.title}
-        description={`${visit.data.patient.name} · ${visit.data.patient.uhid}`}
-        backHref={`/app/opd/visits/${encodeURIComponent(id)}`}
         printLabel={staffCopy.opd.receipt.print}
       />
     );
   }
 
   return (
-    <>
+    <div className="print-bare" data-print-ready="true">
       <style>{slipPageRule(opdWebConfig.receiptPaperSize, opdWebConfig.receiptPageMargin)}</style>
       <VisitReceipt visit={visitForPrint} hospitalName={hospitalName} />
-    </>
+    </div>
   );
 }

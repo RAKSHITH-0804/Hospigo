@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { VisitTestsPanel } from '@/components/opd/visit-tests-panel';
@@ -11,6 +11,15 @@ import type {
   VisitsTabData,
   VisitView,
 } from '@/lib/opd/types';
+
+const printMock = jest.fn(async (path: string) => {
+  void path;
+  return { ok: true };
+});
+jest.mock('@/lib/print/direct-print', () => ({
+  printDirect: (path: string) => printMock(path),
+  printPaths: jest.requireActual('@/lib/print/direct-print').printPaths,
+}));
 
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
@@ -237,13 +246,16 @@ describe('Tests of one visit', () => {
     ...over,
   });
 
-  it('lists every test with its status (an unknown status is shown neutrally) and the bills', () => {
+  it('lists every test with its status (an unknown status is shown neutrally) and the bills', async () => {
     render(<VisitTestsPanel visit={visit()} tests={tests()} canRequestRefund />);
     expect(screen.getByText(copy.doctor.statusBilled)).toBeTruthy();
     expect(screen.getByText('Not taken: elsewhere')).toBeTruthy();
     expect(screen.getByText(copy.doctor.statusOther)).toBeTruthy();
-    expect(screen.getByRole('link', { name: copy.visit.print }).getAttribute('href')).toBe(
-      '/app/opd/visits/visit-1/tests/bill-9/receipt',
+    // direct printing: a button, not a link to a page
+    expect(screen.queryByRole('link', { name: copy.visit.print })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: copy.visit.print }));
+    await waitFor(() =>
+      expect(printMock).toHaveBeenCalledWith('/print/opd/visits/visit-1/tests/bill-9/receipt'),
     );
     expect(screen.getByRole('button', { name: 'Request refund: bill B-9' })).toBeTruthy();
   });

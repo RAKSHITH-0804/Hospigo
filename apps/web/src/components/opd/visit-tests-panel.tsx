@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
 import { EmptyState } from '@/components/states/empty-state';
 import { Badge } from '@/components/ui/badge';
@@ -8,7 +7,8 @@ import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { statusKind } from '@/lib/opd/tests-draft';
 import { orderStatusText } from '@/lib/opd/tests-labels';
-import { testsReceiptPath } from '@/lib/opd/tests-client';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { printPaths } from '@/lib/print/direct-print';
 import type { OrderView, VisitTestsResponse } from '@/lib/opd/tests-types';
 import type { BillView, VisitView } from '@/lib/opd/types';
 import { formatDateOnly } from '@/lib/patients/format';
@@ -49,12 +49,11 @@ export function VisitTestsPanel({
       id: 'receipt',
       header: copy.print,
       cell: (b) => (
-        <Link
-          href={testsReceiptPath(visit.id, b.id)}
-          className="text-primary underline-offset-4 hover:underline"
-        >
-          {copy.print}
-        </Link>
+        <DirectPrintButton
+          path={printPaths.testsReceipt(visit.id, b.id)}
+          label={copy.print}
+          linkStyle
+        />
       ),
     },
     ...(canRequestRefund

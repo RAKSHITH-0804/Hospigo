@@ -25,10 +25,6 @@ export function visitPaidPath(patientId: string, visitId: string): string {
   return `${newVisitPath(patientId)}?visit=${encodeURIComponent(visitId)}`;
 }
 
-export function visitReceiptPath(visitId: string): string {
-  return `/app/opd/visits/${encodeURIComponent(visitId)}/receipt`;
-}
-
 /** Message for an OPD error code; anything unknown falls back to the common wording. */
 export function opdErrorMessageFor(code: string): string {
   const specific = (staffCopy.opd.errors as Record<string, string>)[code];

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
 import { VisitReceipt } from '@/components/opd/visit-receipt';
@@ -11,6 +11,15 @@ import type {
   VisitListResponse,
   VisitView,
 } from '@/lib/opd/types';
+
+const printMock = jest.fn(async (path: string) => {
+  void path;
+  return { ok: true };
+});
+jest.mock('@/lib/print/direct-print', () => ({
+  printDirect: (path: string) => printMock(path),
+  printPaths: jest.requireActual('@/lib/print/direct-print').printPaths,
+}));
 
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
@@ -249,7 +258,7 @@ describe('VisitsPanel and BillsPanel', () => {
   };
   const hrefFor = (page: number) => `/app/patients/p1?tab=visits&vp=${page}`;
 
-  it('lists visits (date, doctor, type, token, status) with receipt links only when bills may be read', () => {
+  it('lists visits (date, doctor, type, token, status) with a Receipt that prints directly, only when bills may be read', async () => {
     const { unmount } = render(
       <VisitsPanel tab={{ status: 'ok', data }} hrefFor={hrefFor} canSeeReceipt />,
     );
@@ -259,14 +268,17 @@ describe('VisitsPanel and BillsPanel', () => {
     expect(within(table).getByText(tabs.statusCompleted)).toBeTruthy();
     expect(within(table).getByText(tabs.statusWaiting)).toBeTruthy();
     expect(within(table).getByText('T7')).toBeTruthy();
-    const links = within(table).getAllByRole('link', { name: tabs.receiptLink });
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/app/opd/visits/v2/receipt',
-      '/app/opd/visits/v1/receipt',
-    ]);
+    // no link opens a receipt page: each Receipt prints from a hidden frame
+    expect(within(table).queryByRole('link', { name: tabs.receiptLink })).toBeNull();
+    const buttons = within(table).getAllByRole('button', { name: tabs.receiptLink });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/print/opd/visits/v2/receipt'));
+    fireEvent.click(buttons[1]!);
+    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/print/opd/visits/v1/receipt'));
     unmount();
     render(<VisitsPanel tab={{ status: 'ok', data }} hrefFor={hrefFor} canSeeReceipt={false} />);
-    expect(screen.queryByRole('link', { name: tabs.receiptLink })).toBeNull();
+    expect(screen.queryByRole('button', { name: tabs.receiptLink })).toBeNull();
   });
 
   it('pages with plain links: previous and next point at the right pages', () => {
@@ -323,7 +335,7 @@ describe('VisitsPanel and BillsPanel', () => {
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
   });
 
-  it('bills: type, date, amount, status and Print; needs billing permission', () => {
+  it('bills: type, date, amount, status and Print (prints directly, opens no page); needs billing permission', async () => {
     const billRow = (over: Partial<PatientBillListItem> = {}): PatientBillListItem => ({
       id: 'b1',
       visitId: 'v1',
@@ -355,11 +367,15 @@ describe('VisitsPanel and BillsPanel', () => {
     expect(within(table).getByText(tabs.typeInvestigation)).toBeTruthy();
     expect(within(table).getAllByText(formatPaise(60_000))).toHaveLength(2);
     expect(within(table).getAllByText(staffCopy.opd.receipt.statusPaid)).toHaveLength(2);
-    const prints = within(table).getAllByRole('link', { name: tabs.printBill });
-    expect(prints.map((l) => l.getAttribute('href'))).toEqual([
-      '/app/opd/visits/v2/tests/b2/receipt',
-      '/app/opd/visits/v1/receipt',
-    ]);
+    expect(within(table).queryByRole('link', { name: tabs.printBill })).toBeNull();
+    const prints = within(table).getAllByRole('button', { name: tabs.printBill });
+    expect(prints).toHaveLength(2);
+    fireEvent.click(prints[0]!);
+    await waitFor(() =>
+      expect(printMock).toHaveBeenCalledWith('/print/opd/visits/v2/tests/b2/receipt'),
+    );
+    fireEvent.click(prints[1]!);
+    await waitFor(() => expect(printMock).toHaveBeenCalledWith('/print/opd/visits/v1/receipt'));
     unmount();
     render(
       <BillsPanel
@@ -370,6 +386,14 @@ describe('VisitsPanel and BillsPanel', () => {
     );
     expect(screen.getByText(tabs.noAccessTitle)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/₹|2627/);
+  });
+
+  it('a print that fails shows a small message on the same page and opens nothing', async () => {
+    printMock.mockResolvedValueOnce({ ok: false });
+    render(<VisitsPanel tab={{ status: 'ok', data }} hrefFor={hrefFor} canSeeReceipt />);
+    fireEvent.click(screen.getAllByRole('button', { name: tabs.receiptLink })[0]!);
+    expect((await screen.findByRole('alert')).textContent).toBe(tabs.printError);
+    expect(screen.queryAllByRole('link', { name: tabs.receiptLink })).toHaveLength(0);
   });
 
   it('bills: an empty result says so', () => {

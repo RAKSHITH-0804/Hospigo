@@ -1,7 +1,6 @@
-import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { PrintStage } from '@/components/print/print-sheet';
-import { EmptyState } from '@/components/states/empty-state';
+import { PrintBareMessage } from '@/components/print/print-bare';
 import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -25,21 +24,12 @@ const copy = staffCopy.print.patientCard;
 export const metadata: Metadata = { title: copy.pageTitle };
 
 /**
- * The patient card: a small gummed label for the patient file. It prints through the hospital's
- * patient card template (paper size 50 x 100 mm by default) with the normal browser print or the
- * Windows printer driver. `?auto=1` opens the print window by itself (the receipt page sends the
- * receptionist here after payment when the hospital has switched that on).
+ * The patient file label (a small gummed label) as a bare printable document for the hidden print frame. It prints
+ * through the hospital's patient card template (10.2 x 5.3 cm by default).
  */
-export default async function PatientCardPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ auto?: string }>;
-}) {
+export default async function PatientCardPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requirePermission('patients.registry.read');
   const { id } = await params;
-  const { auto } = await searchParams;
   const hospitalName = session.hospitalName?.trim() || staffCopy.brand;
   const [detail, templateResult, logoImageId, formConfig, extraValues] = await Promise.all([
     fetchStaffOnServer<PatientDetail>(`${API_PATIENTS}/${encodeURIComponent(id)}`),
@@ -51,26 +41,27 @@ export default async function PatientCardPage({
   const formFields = formConfig.status === 'ok' ? formConfig.data.fields : [];
 
   if (detail.status === 'notFound') {
-    return <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />;
+    return <PrintBareMessage>{copy.notFoundTitle}</PrintBareMessage>;
   }
   if (detail.status !== 'ok') {
-    return <Alert tone="danger">{errorMessageFor(serverErrorCode(detail))}</Alert>;
+    return <PrintBareMessage>{errorMessageFor(serverErrorCode(detail))}</PrintBareMessage>;
   }
   const template = readTemplate(templateResult);
   if (!template) {
     return (
-      <Alert tone="danger">
+      <PrintBareMessage>
         {errorMessageFor(
           templateResult.status === 'ok' ? 'UNKNOWN' : serverErrorCode(templateResult),
         )}
-      </Alert>
+      </PrintBareMessage>
     );
   }
   if (!template.enabled) {
-    return <EmptyState title={copy.switchedOffTitle} description={copy.switchedOffDescription} />;
+    return <PrintBareMessage>{copy.switchedOffTitle}</PrintBareMessage>;
   }
   return (
     <PrintStage
+      bare
       template={template}
       items={withExtraValues(
         patientCardItems(detail.data, hospitalName, formFields, session.activeBranchName ?? null),
@@ -78,10 +69,7 @@ export default async function PatientCardPage({
       )}
       images={{ LOGO: logoImageId }}
       title={copy.title}
-      description={`${detail.data.name} · ${detail.data.uhid}`}
-      backHref={`/app/patients/${encodeURIComponent(detail.data.id)}`}
       printLabel={copy.print}
-      autoPrint={auto === '1'}
     />
   );
 }

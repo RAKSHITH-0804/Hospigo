@@ -1,23 +1,23 @@
 'use client';
 
 import { Alert } from '@/components/ui/alert';
-import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TestsBillPanel } from '@/components/opd/tests-bill-panel';
 import { EmptyState } from '@/components/states/empty-state';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { fill, formatClock } from '@/lib/opd/clinical-format';
-import { loadPendingTests, testsReceiptPath } from '@/lib/opd/tests-client';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { printPaths } from '@/lib/print/direct-print';
+import { loadPendingTests } from '@/lib/opd/tests-client';
 import type { BillTestsResponse, PendingTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
 import type { PaymentModesResponse } from '@/lib/opd/types';
 import { ABORTED_CODE } from '@/lib/patients/client';
 import { EMPTY_VALUE } from '@/lib/patients/format';
-import { cn } from '@/lib/utils';
 
 const copy = staffCopy.opd.tests.reception;
 
@@ -162,12 +162,12 @@ export function TestsToBill({
                 : ''}
             </p>
             <div className="flex flex-wrap gap-[var(--space-2)]">
-              <Link
-                href={testsReceiptPath(done.visitId, done.result.bill.id)}
-                className={cn(buttonVariants({ variant: 'default' }), 'touch-target')}
-              >
-                {copy.printReceipt}
-              </Link>
+              <DirectPrintButton
+                path={printPaths.testsReceipt(done.visitId, done.result.bill.id)}
+                label={copy.printReceipt}
+                variant="default"
+                size="default"
+              />
               <Button
                 type="button"
                 variant="outline"

@@ -5,6 +5,15 @@ import { staffCopy } from '@/config/staff-copy';
 import { clearClientRefreshLatchForTests, setClientActiveBranch } from '@/lib/auth/client-session';
 import type { PendingTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
 
+const printMock = jest.fn(async (path: string) => {
+  void path;
+  return { ok: true };
+});
+jest.mock('@/lib/print/direct-print', () => ({
+  printDirect: (path: string) => printMock(path),
+  printPaths: jest.requireActual('@/lib/print/direct-print').printPaths,
+}));
+
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
     return (
@@ -166,8 +175,11 @@ describe('reception: tests to bill', () => {
     expect(body.notTaken).toBeUndefined();
     expect(screen.getByText(copy.doneTitle)).toBeTruthy();
     expect(screen.getByText(/Asha Rao: bill B-26\/00009 · receipt R-26\/00009/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: copy.printReceipt });
-    expect(link.getAttribute('href')).toBe('/app/opd/visits/visit-1/tests/bill-9/receipt');
+    // the receipt prints directly: a button, no link to a page
+    expect(screen.queryByRole('link', { name: copy.printReceipt })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: copy.printReceipt }));
+    await act(async () => {});
+    expect(printMock).toHaveBeenCalledWith('/print/opd/visits/visit-1/tests/bill-9/receipt');
     // the list was refreshed: the billed patient is gone
     expect(sent()).toContain(PENDING);
   });

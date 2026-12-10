@@ -183,16 +183,16 @@ export function PrintMenu({
     const visitId = lastVisit.status === 'ok' ? lastVisit.id : null;
     close(true);
     if (kind === 'fileLabel') {
-      await printDirect(printPaths.fileLabel(patientId));
-      notify(copy.printing);
+      const result = await printDirect(printPaths.fileLabel(patientId));
+      notify(result.ok ? copy.printing : copy.printFailed);
       return;
     }
     if (!visitId) {
       notify(copy.loadError);
       return;
     }
-    await printDirect(printPaths.feeReceipt(visitId));
-    notify(copy.printing);
+    const result = await printDirect(printPaths.feeReceipt(visitId));
+    notify(result.ok ? copy.printing : copy.printFailed);
   }
 
   const style: CSSProperties | undefined = place
