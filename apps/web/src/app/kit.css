@@ -1520,14 +1520,14 @@ h1.type-heading {
 .patient-actions {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--space-row-action-gap);
 }
 .patient-action-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-touch);
-  height: var(--size-touch);
+  width: var(--size-row-action);
+  height: var(--size-row-action);
   border: var(--border-width) solid var(--input-border);
   border-radius: var(--radius-control);
   background: var(--card);
@@ -1542,8 +1542,8 @@ h1.type-heading {
   outline-offset: var(--sp-1);
 }
 .patient-action-icon {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: var(--size-row-action-icon);
+  height: var(--size-row-action-icon);
 }
 .patient-print-menu {
   display: flex;

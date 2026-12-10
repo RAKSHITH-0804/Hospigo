@@ -198,6 +198,10 @@
   --size-rx-instructions: 8rem;
   --size-button-height: 2rem;
   --size-touch: 2.75rem;
+  /* Patients list row actions: 35px buttons, 16px icons, 6px gap */
+  --size-row-action: 2.1875rem;
+  --size-row-action-icon: 1rem;
+  --space-row-action-gap: 0.375rem;
   /* sidebar items: 36px high, a 6px scrollbar (the sidebar is dense so the whole Pharmacy menu fits a 1080px screen) */
   --size-nav-item: 2.25rem;
   --size-scrollbar: 0.375rem;
