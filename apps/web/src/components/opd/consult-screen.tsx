@@ -344,7 +344,26 @@ export function ConsultScreen({
               className="consult-card consult-card-fill consult-area-note"
               aria-label={copy.notesHeading}
             >
-              <h2 className="section-heading">{copy.notesHeading}</h2>
+              <div className="consult-note-head">
+                <h2 className="section-heading">{copy.notesHeading}</h2>
+                {editable ? (
+                  <div role="group" aria-label={copy.inputMethod} className="consult-input-toggle">
+                    <button type="button" className="consult-toggle-on" aria-pressed="true">
+                      {copy.inputType}
+                    </button>
+                    <button
+                      type="button"
+                      className="consult-toggle-off"
+                      aria-pressed="false"
+                      aria-disabled="true"
+                      title={copy.penSoon}
+                      onClick={(event) => event.preventDefault()}
+                    >
+                      {copy.inputPen}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               {completed ? (
                 <>
                   <p role="status" className="type-label text-muted-foreground">

@@ -476,7 +476,11 @@ export const opdCopy = {
       previousEmpty: 'No earlier completed visits.',
       previousOpen: 'View',
       previousLine: '{date} · {doctor}',
-      notesHeading: 'Note',
+      notesHeading: 'Notes',
+      inputMethod: 'How the notes are written',
+      inputType: 'Type',
+      inputPen: 'Pen · next',
+      penSoon: 'Pen input is coming next. Typing works as before.',
       readOnlyNote: 'You can read this note but not change it.',
     },
     rx: {

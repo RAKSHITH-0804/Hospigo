@@ -3531,30 +3531,88 @@
     'footer';
 }
 
+/* Notes: Symptoms, Diagnosis and Advice side by side on a wide screen, each a large ruled area. */
+.consult-card .note-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.consult-card .note-grid textarea.note-ruled {
+  min-height: 9rem;
+  line-height: 1.75rem;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1.6875rem,
+    color-mix(in oklch, var(--foreground) 14%, transparent) 1.6875rem,
+    color-mix(in oklch, var(--foreground) 14%, transparent) 1.75rem
+  );
+  background-attachment: local;
+}
+
+.consult-note-head,
+.consult-vitals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.consult-input-toggle {
+  display: inline-flex;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.consult-input-toggle button {
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  background: var(--card);
+  font-size: var(--font-size-label);
+}
+
+.consult-input-toggle .consult-toggle-on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.consult-input-toggle [aria-disabled='true'] {
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}
+
+.consult-vitals-band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.consult-vitals-tiles {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+
+.consult-vitals-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+}
+
 .consult-grid:not(:has(.consult-area-note)) {
   grid-template-areas:
     'vitals'
     'actions'
     'footer';
-}
-
-@media (width >= 68.75rem) {
-  .consult-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'vitals vitals'
-      'note rx'
-      'addenda addenda'
-      'actions actions'
-      'footer footer';
-  }
-
-  .consult-grid:not(:has(.consult-area-note)) {
-    grid-template-areas:
-      'vitals vitals'
-      'actions actions'
-      'footer footer';
-  }
 }
 
 .consult-area-header {

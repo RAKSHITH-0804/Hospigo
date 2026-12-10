@@ -54,16 +54,19 @@ export function ConsultNoteFields({
       ) : null}
       <TextareaField
         label={copy.complaints}
+        className="note-ruled"
         value={note.complaints}
         onChange={(e) => onChange({ complaints: e.target.value })}
       />
       <TextareaField
         label={copy.diagnosis}
+        className="note-ruled"
         value={note.diagnosis}
         onChange={(e) => onChange({ diagnosis: e.target.value })}
       />
       <TextareaField
         label={copy.advice}
+        className="note-ruled"
         value={note.advice}
         onChange={(e) => onChange({ advice: e.target.value })}
       />

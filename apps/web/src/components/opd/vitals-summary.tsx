@@ -17,33 +17,35 @@ export function VitalsSummary({
   editHref?: string;
 }) {
   return (
-    <section className="consult-vitals-strip" aria-label={copy.consult.vitalsHeading}>
-      <div className="consult-vitals-main">
+    <section className="consult-vitals-band" aria-label={copy.consult.vitalsHeading}>
+      <div className="consult-vitals-head">
         <h2 className="section-heading">{copy.consult.vitalsHeading}</h2>
-        {readings.length === 0 ? (
-          <p className="type-label text-muted-foreground">{copy.consult.vitalsEmpty}</p>
-        ) : (
-          <ul className="consult-vitals-values">
-            {readings.map((r) => (
-              <li key={r.code} className="flex items-center gap-[var(--space-2)] type-label">
-                <span className="text-muted-foreground">{r.name}</span>
-                <span className="type-label-strong">
-                  {r.value} {r.unit}
-                </span>
-                {r.outOfRange ? <Badge variant="danger">{copy.vitals.outOfRange}</Badge> : null}
-              </li>
-            ))}
-          </ul>
-        )}
+        {editHref ? (
+          <Link
+            href={editHref}
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target shrink-0')}
+          >
+            {copy.consult.vitalsEdit}
+          </Link>
+        ) : null}
       </div>
-      {editHref ? (
-        <Link
-          href={editHref}
-          className={cn(buttonVariants({ variant: 'outline' }), 'touch-target shrink-0')}
-        >
-          {copy.consult.vitalsEdit}
-        </Link>
-      ) : null}
+      {readings.length === 0 ? (
+        <p className="type-label text-muted-foreground">{copy.consult.vitalsEmpty}</p>
+      ) : (
+        <ul className="consult-vitals-tiles">
+          {readings.map((r) => (
+            <li key={r.code} className="consult-vitals-tile" data-out-of-range={r.outOfRange}>
+              <span className="consult-vitals-label type-small text-muted-foreground">
+                {r.name}
+              </span>
+              <span className="consult-vitals-value type-label-strong">
+                {r.value} {r.unit}
+              </span>
+              {r.outOfRange ? <Badge variant="danger">{copy.vitals.outOfRange}</Badge> : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -142,6 +142,21 @@ describe('starting', () => {
     expect(screen.queryByRole('button', { name: copy.start })).toBeNull();
   });
 
+  it('the notes block has the Type | Pen toggle; Pen is a disabled placeholder; the prescription comes below the notes', async () => {
+    api({ [`POST ${url('/start')}`]: () => json({ replayed: false, visit: started() }) });
+    renderScreen({ initial: makeConsult() });
+    await click(copy.start);
+    const group = screen.getByRole('group', { name: copy.inputMethod });
+    const buttons = group.querySelectorAll('button');
+    expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[1]!.textContent).toBe(copy.inputPen);
+    expect(buttons[1]!.getAttribute('aria-disabled')).toBe('true');
+    const notes = document.querySelector('.consult-area-note')!;
+    const rx = document.querySelector('.consult-area-rx')!;
+    expect(notes.compareDocumentPosition(rx) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.note-ruled')).toBeTruthy();
+  });
+
   it('two clicks on Start send one request', async () => {
     let release: (v: unknown) => void = () => undefined;
     fetchMock.mockImplementation(
