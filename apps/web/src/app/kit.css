@@ -1408,3 +1408,63 @@ h1.type-heading {
   min-height: 0;
   align-self: start;
 }
+
+/* Register patient: a dense two-column form; the Already registered panel sits at the right once the phone matches. */
+.patient-register-layout {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (width >= 62rem) {
+  .patient-register-layout[data-panel] {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+}
+.patient-form-dense {
+  display: grid;
+  gap: var(--sp-3) var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.patient-form-dense > .patient-form-cell {
+  grid-column: auto;
+}
+.patient-form-section {
+  gap: var(--sp-2);
+}
+.patient-already-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.patient-already-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.patient-already-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+}
+.patient-already-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.patient-already-actions {
+  display: flex;
+  gap: var(--sp-2);
+}

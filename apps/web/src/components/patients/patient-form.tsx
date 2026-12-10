@@ -20,6 +20,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
+import { citiesOfState, INDIA_STATE_NAMES } from '@/data/india-states-cities';
 import { opdWebConfig } from '@/config/opd';
 import { hospitalTodayIso } from '@/lib/dates/calendar';
 import {
@@ -34,6 +35,7 @@ import {
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 import {
+  buildListPath,
   PATIENTS_API,
   PATIENTS_FORM_CONFIG_API,
   errorMessageFor,
@@ -41,7 +43,6 @@ import {
   patientPath,
   patientsApi,
 } from '@/lib/patients/client';
-import { digitsOnly } from '@/lib/patients/format';
 import {
   buildPatientBody,
   emptyValues,
@@ -57,7 +58,10 @@ import type {
   FormConfigField,
   FormConfigResponse,
   PatientDetail,
+  PatientSearchResponse,
 } from '@/lib/patients/types';
+import { newVisitPath } from '@/lib/opd/client';
+import { ageDisplay, digitsOnly, genderLabel } from '@/lib/patients/format';
 import { cn } from '@/lib/utils';
 
 const copy = staffCopy.patients;
@@ -169,6 +173,17 @@ function catalogToValueKey(catalogKey: string): TextKey | 'dateOfBirth' | 'ageYe
   }
 }
 
+/** Block order of the register form (Patient, Address): the phone number comes first, the address runs State to Pincode. */
+const PATIENT_ORDER = ['phone', 'name', 'gender', 'date_of_birth', 'email'] as const;
+const ADDRESS_ORDER = [
+  'address_state',
+  'address_city',
+  'address_street',
+  'address_area',
+  'address_pincode',
+] as const;
+const FORM_BLOCKS = ['PATIENT', 'ADDRESS', 'OTHER'] as const;
+
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -200,6 +215,8 @@ export function PatientForm(props: Props) {
     seed && 'relativeOpen' in seed ? seed.relativeOpen : false,
   );
   const [summaryCount, setSummaryCount] = useState(0);
+  // people of this hospital who already have the phone number typed (register only)
+  const [phoneMatches, setPhoneMatches] = useState<PatientSearchResponse['items']>([]);
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const cfg = patientsWebConfig;
@@ -249,6 +266,32 @@ export function PatientForm(props: Props) {
       void load();
     }
   }, [load, seed]);
+
+  // Phone first: as soon as the whole number is typed, look for patients that already have it.
+  useEffect(() => {
+    if (mode !== 'register' || values.phone.length !== patientsWebConfig.phoneNationalLength) {
+      setPhoneMatches([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void patientsApi<PatientSearchResponse>(
+        buildListPath({ sort: '', page: 1, pageSize: 5, q: values.phone }),
+        { signal: controller.signal },
+      ).then((res) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setPhoneMatches(
+          res.ok ? res.data.items.filter((p) => (p.phone ?? '').endsWith(values.phone)) : [],
+        );
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [mode, values.phone]);
 
   const fieldsBySection = useMemo(() => {
     const map = new Map<string, FormConfigField[]>();
@@ -736,6 +779,13 @@ export function PatientForm(props: Props) {
           }
           onChange={(e) => setText('phone', digitsOnly(e.target.value, cfg.phoneNationalLength))}
           error={errors.phone || undefined}
+          hint={
+            phoneMatches.length === 0
+              ? undefined
+              : phoneMatches.length === 1
+                ? formCopy.phoneMatchOne
+                : formCopy.phoneMatchMany.replace('{n}', String(phoneMatches.length))
+          }
           autoComplete="off"
         />,
       );
@@ -753,6 +803,60 @@ export function PatientForm(props: Props) {
           error={errors.email || undefined}
           autoComplete="off"
         />,
+      );
+    }
+    if (field.key === 'address_state') {
+      const known = INDIA_STATE_NAMES.includes(values.addressState);
+      return wrapCell(
+        field,
+        <SelectField
+          ref={(el) => setRef('addressState', el)}
+          label={formCopy.addressState}
+          required={field.required}
+          value={values.addressState}
+          onChange={(e) => {
+            setValues((prev) => ({ ...prev, addressState: e.target.value, addressCity: '' }));
+            setErrors((prev) => ({ ...prev, addressState: '', addressCity: '' }));
+          }}
+          error={errors.addressState || undefined}
+        >
+          <option value="">{formCopy.statePlaceholder}</option>
+          {values.addressState && !known ? (
+            <option value={values.addressState}>{values.addressState}</option>
+          ) : null}
+          {INDIA_STATE_NAMES.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </SelectField>,
+      );
+    }
+    if (field.key === 'address_city') {
+      const cities = citiesOfState(values.addressState);
+      const known = cities.includes(values.addressCity);
+      return wrapCell(
+        field,
+        <SelectField
+          ref={(el) => setRef('addressCity', el)}
+          label={formCopy.addressCity}
+          required={field.required}
+          value={values.addressCity}
+          disabled={!values.addressState}
+          hint={values.addressState ? undefined : formCopy.cityNeedsState}
+          onChange={(e) => setText('addressCity', e.target.value)}
+          error={errors.addressCity || undefined}
+        >
+          <option value="">{formCopy.cityPlaceholder}</option>
+          {values.addressCity && !known ? (
+            <option value={values.addressCity}>{values.addressCity}</option>
+          ) : null}
+          {cities.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </SelectField>,
       );
     }
     const addressMap: Record<string, { key: TextKey; label: string }> = {
@@ -841,13 +945,29 @@ export function PatientForm(props: Props) {
     );
   }
 
+  /** The fields of one block, in the order of the design: phone first; State, City, Address line 1, line 2, Pincode. */
+  function orderedFields(sections: string[], order: readonly string[], hideOthers: boolean) {
+    const list = sections.flatMap((section) => fieldsBySection.get(section) ?? []);
+    const rank = (f: FormConfigField) => (f.key ? order.indexOf(f.key) : -2);
+    const builtin = list
+      .filter((f) => f.key && order.includes(f.key))
+      .sort((a, b) => rank(a) - rank(b));
+    const rest = list.filter((f) => !f.key || (!order.includes(f.key) && !hideOthers));
+    return [...builtin, ...rest];
+  }
+
   function renderSectionFields(section: string): ReactNode {
-    const list = fieldsBySection.get(section) ?? [];
+    const list =
+      section === 'PATIENT'
+        ? orderedFields(['PERSONAL', 'CONTACT'], PATIENT_ORDER, false)
+        : section === 'ADDRESS'
+          ? orderedFields(['ADDRESS'], ADDRESS_ORDER, true)
+          : (fieldsBySection.get(section) ?? []);
     if (!list.length) {
       return null;
     }
     return (
-      <div className="patient-form-grid">
+      <div className="patient-form-grid patient-form-dense">
         {list.map((field) => (field.key ? renderBuiltin(field) : renderCustom(field)))}
       </div>
     );
@@ -863,51 +983,51 @@ export function PatientForm(props: Props) {
   return (
     <div className="flex flex-col gap-[var(--space-4)]">
       <PageHeader title={title} backHref={backHref} actions={headerActions} />
-      <Card>
-        <CardContent>
-          <form
-            id={PATIENT_FORM_ELEMENT_ID}
-            onSubmit={onSubmit}
-            noValidate
-            className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
-            aria-busy={submitting || undefined}
-          >
-            {summaryCount ? (
-              <p role="alert" className="type-label-strong text-destructive">
-                {formCopy.validationSummary.replace('{count}', String(summaryCount))}
-              </p>
-            ) : null}
-            {formError ? (
-              <p role="alert" className="type-label-strong text-destructive">
-                {formError}
-              </p>
-            ) : null}
-            {sessionPrompt ? (
-              <div
-                role="alert"
-                className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
-              >
-                <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
-                <p>{formCopy.sessionExpiredBody}</p>
-                <a
-                  href={sessionConfig.loginPath}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-primary underline"
+      <div className="patient-register-layout" data-panel={phoneMatches.length > 0 || undefined}>
+        <Card>
+          <CardContent>
+            <form
+              id={PATIENT_FORM_ELEMENT_ID}
+              onSubmit={onSubmit}
+              noValidate
+              className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
+              aria-busy={submitting || undefined}
+            >
+              {summaryCount ? (
+                <p role="alert" className="type-label-strong text-destructive">
+                  {formCopy.validationSummary.replace('{count}', String(summaryCount))}
+                </p>
+              ) : null}
+              {formError ? (
+                <p role="alert" className="type-label-strong text-destructive">
+                  {formError}
+                </p>
+              ) : null}
+              {sessionPrompt ? (
+                <div
+                  role="alert"
+                  className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
                 >
-                  {formCopy.signInAgain}
-                </a>
-              </div>
-            ) : null}
+                  <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
+                  <p>{formCopy.sessionExpiredBody}</p>
+                  <a
+                    href={sessionConfig.loginPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline"
+                  >
+                    {formCopy.signInAgain}
+                  </a>
+                </div>
+              ) : null}
 
-            {mode === 'edit' ? (
-              <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly narrow />
-            ) : null}
+              {mode === 'edit' ? (
+                <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly narrow />
+              ) : null}
 
-            {PATIENT_FORM_SECTION_ORDER.filter((s) => s !== PATIENT_FORM_SECTION_RELATIVE).map(
-              (section) => {
-                const list = fieldsBySection.get(section) ?? [];
-                if (!list.length) {
+              {FORM_BLOCKS.map((section) => {
+                const content = renderSectionFields(section);
+                if (!content) {
                   return null;
                 }
                 return (
@@ -917,64 +1037,109 @@ export function PatientForm(props: Props) {
                     className="patient-form-section"
                   >
                     <h2 id={`patient-section-${section}`} className="patient-form-section-title">
-                      {sectionTitle(section)}
+                      {section === 'PATIENT' ? formCopy.sectionPatient : sectionTitle(section)}
                     </h2>
-                    {renderSectionFields(section)}
+                    {content}
                   </section>
                 );
-              },
-            )}
+              })}
 
-            {relativeFields.length ? (
-              <section aria-labelledby="patient-section-RELATIVE" className="patient-form-section">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  id="patient-section-RELATIVE"
-                  aria-expanded={showRelative}
-                  onClick={() => setRelativeOpen((open) => !open)}
-                  className="justify-start gap-[var(--space-1)] px-0"
+              {relativeFields.length ? (
+                <section
+                  aria-labelledby="patient-section-RELATIVE"
+                  className="patient-form-section"
                 >
-                  {showRelative ? (
-                    <ChevronDown aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-                  ) : (
-                    <ChevronRight aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-                  )}
-                  {showRelative ? formCopy.relativeToggleHide : formCopy.relativeToggleShow}
-                </Button>
-                {showRelative ? renderSectionFields(PATIENT_FORM_SECTION_RELATIVE) : null}
-              </section>
-            ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    id="patient-section-RELATIVE"
+                    aria-expanded={showRelative}
+                    onClick={() => setRelativeOpen((open) => !open)}
+                    className="justify-start gap-[var(--space-1)] px-0"
+                  >
+                    {showRelative ? (
+                      <ChevronDown aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+                    ) : (
+                      <ChevronRight aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+                    )}
+                    {showRelative ? formCopy.relativeToggleHide : formCopy.relativeToggleShow}
+                  </Button>
+                  {showRelative ? renderSectionFields(PATIENT_FORM_SECTION_RELATIVE) : null}
+                </section>
+              ) : null}
 
-            {duplicates ? (
-              <section
-                aria-labelledby="patient-duplicate-title"
-                className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
-              >
-                <div>
-                  <p id="patient-duplicate-title" className="type-label-strong">
-                    {copy.duplicate.title}
-                  </p>
-                  <p className="type-label">{copy.duplicate.description}</p>
-                </div>
-                <DataTable
-                  columns={duplicateColumns}
-                  rows={duplicates}
-                  ariaLabel={copy.duplicate.title}
-                />
-                <div className="flex flex-wrap gap-[var(--space-2)]">
-                  <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
-                    {copy.duplicate.registerAnyway}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
-                    {copy.duplicate.cancel}
-                  </Button>
-                </div>
-              </section>
-            ) : null}
-          </form>
-        </CardContent>
-      </Card>
+              {duplicates ? (
+                <section
+                  aria-labelledby="patient-duplicate-title"
+                  className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
+                >
+                  <div>
+                    <p id="patient-duplicate-title" className="type-label-strong">
+                      {copy.duplicate.title}
+                    </p>
+                    <p className="type-label">{copy.duplicate.description}</p>
+                  </div>
+                  <DataTable
+                    columns={duplicateColumns}
+                    rows={duplicates}
+                    ariaLabel={copy.duplicate.title}
+                  />
+                  <div className="flex flex-wrap gap-[var(--space-2)]">
+                    <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
+                      {copy.duplicate.registerAnyway}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
+                      {copy.duplicate.cancel}
+                    </Button>
+                  </div>
+                </section>
+              ) : null}
+            </form>
+          </CardContent>
+        </Card>
+        {mode === 'register' && phoneMatches.length > 0 ? (
+          <aside
+            className="patient-already-panel"
+            aria-labelledby="patient-already-title"
+            data-testid="patient-already-panel"
+          >
+            <h2 id="patient-already-title" className="type-section-title">
+              {formCopy.alreadyTitle}
+            </h2>
+            <p className="type-small text-muted-foreground">{formCopy.alreadyHint}</p>
+            <ul className="patient-already-list">
+              {phoneMatches.map((p) => (
+                <li key={p.id} className="patient-already-item">
+                  <div className="patient-already-who">
+                    <span className="type-label-strong">{p.name}</span>
+                    <span className="type-small text-muted-foreground">
+                      {p.uhid} · {genderLabel(p.gender)} · {ageDisplay(p)}
+                    </span>
+                  </div>
+                  <div className="patient-already-actions">
+                    <Link
+                      href={recordHref(p.id)}
+                      aria-label={formCopy.alreadyOpenAria.replace('{name}', p.name)}
+                      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                    >
+                      {formCopy.alreadyOpen}
+                    </Link>
+                    <Link
+                      href={newVisitPath(p.id)}
+                      aria-label={formCopy.alreadyVisitAria.replace('{name}', p.name)}
+                      className={cn(buttonVariants({ size: 'sm' }))}
+                    >
+                      {formCopy.alreadyVisit}
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="type-small">{formCopy.alreadySame}</p>
+            <p className="type-small text-muted-foreground">{formCopy.alreadyShared}</p>
+          </aside>
+        ) : null}
+      </div>
     </div>
   );
 }

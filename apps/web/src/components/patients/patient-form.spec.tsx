@@ -202,8 +202,8 @@ describe('PatientForm (register)', () => {
 
   it('builds sections from form-config; RELATIVE starts collapsed', async () => {
     await renderRegister();
-    expect(screen.getByText(form.sectionPersonal)).toBeTruthy();
-    expect(screen.getByText(form.sectionContact)).toBeTruthy();
+    expect(screen.getByText(form.sectionPatient)).toBeTruthy();
+    expect(screen.getByText(form.sectionAddress)).toBeTruthy();
     expect(screen.getByRole('button', { name: form.relativeToggleShow })).toBeTruthy();
     expect(screen.queryByLabelText(/^Title/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: form.relativeToggleShow }));
@@ -253,10 +253,9 @@ describe('PatientForm (register)', () => {
     pickDob('1990-01-15');
     type(form.phone, '9876543210');
     type(form.addressStreet, '1 Test Street');
-    type(form.addressCross, '2nd Cross');
     type(form.addressArea, 'Mock Area');
-    type(form.addressCity, 'Mockville');
-    type(form.addressState, 'Mockstate');
+    fireEvent.change(field(form.addressState), { target: { value: 'Karnataka' } });
+    fireEvent.change(field(form.addressCity), { target: { value: 'Hubballi' } });
     type(form.addressPincode, '560001');
     fireEvent.click(screen.getByRole('button', { name: form.relativeToggleShow }));
     fireEvent.change(field('Title'), { target: { value: 'opt-mr' } });
@@ -275,10 +274,9 @@ describe('PatientForm (register)', () => {
       dateOfBirth: '1990-01-15',
       phone: '9876543210',
       addressStreet: '1 Test Street',
-      addressCross: '2nd Cross',
       addressArea: 'Mock Area',
-      addressCity: 'Mockville',
-      addressState: 'Mockstate',
+      addressCity: 'Hubballi',
+      addressState: 'Karnataka',
       addressPincode: '560001',
       customFieldValues: [
         { code: 'title', optionId: 'opt-mr' },
@@ -288,6 +286,86 @@ describe('PatientForm (register)', () => {
       ],
     });
     expect('ageYears' in body).toBe(false);
+  });
+
+  it('Phone is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async () => {
+    await renderRegister();
+    const labels = Array.from(document.querySelectorAll('.patient-form-section label'))
+      .map((l) => l.textContent ?? '')
+      .filter((t) =>
+        /^(Phone|Full name|Gender|Email|State|City|Address line 1|Address line 2|Pincode)/.test(t),
+      )
+      .map((t) => t.replace(/[ *].*$/, '').replace(/\s+/g, ' '));
+    expect(labels.indexOf('Phone')).toBe(0);
+    const address = ['State', 'City', 'Address', 'Address', 'Pincode'];
+    const tail = labels.slice(labels.indexOf('State'));
+    expect(tail.slice(0, 5)).toEqual(address);
+    expect(screen.queryByLabelText(form.addressCross)).toBeNull();
+  });
+
+  it('the City list follows the State: it starts empty and disabled, then lists that state only', async () => {
+    await renderRegister();
+    const city = field(form.addressCity) as unknown as HTMLSelectElement;
+    expect(city.disabled).toBe(true);
+    fireEvent.change(field(form.addressState), { target: { value: 'Karnataka' } });
+    expect(city.disabled).toBe(false);
+    const options = Array.from(city.options).map((o) => o.value);
+    expect(options).toContain('Hubballi');
+    expect(options).toContain('Mangaluru');
+    expect(options).not.toContain('Chennai');
+    fireEvent.change(city, { target: { value: 'Hubballi' } });
+    fireEvent.change(field(form.addressState), { target: { value: 'Tamil Nadu' } });
+    // changing the state clears the city, and the new list is that state's
+    expect(city.value).toBe('');
+    expect(Array.from(city.options).map((o) => o.value)).toContain('Chennai');
+    expect(Array.from(city.options).map((o) => o.value)).not.toContain('Hubballi');
+  });
+
+  it('shows Already registered? with Open record and New visit when the phone matches a patient', async () => {
+    await renderRegister({
+      'GET /api/staff/patients': () =>
+        jsonResponse({
+          items: [
+            {
+              id: 'p9',
+              uhid: '2627/00416',
+              name: 'Vasanthi Bhat',
+              gender: 'F',
+              dateOfBirth: null,
+              ageYears: 58,
+              dobIsEstimated: false,
+              phone: '9845778899',
+              registeredBranchId: 'b1',
+              isActive: true,
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 5,
+        }),
+    });
+    expect(screen.queryByTestId('patient-already-panel')).toBeNull();
+    type(form.phone, '9845778899');
+    const panel = await screen.findByTestId('patient-already-panel');
+    expect(panel.textContent).toContain('Vasanthi Bhat');
+    expect(
+      screen.getByRole('link', { name: 'Open the record of Vasanthi Bhat' }).getAttribute('href'),
+    ).toBe('/app/patients/p9');
+    expect(
+      screen
+        .getByRole('link', { name: 'Start a new visit for Vasanthi Bhat' })
+        .getAttribute('href'),
+    ).toBe('/app/patients/p9/visits/new');
+    expect(screen.getByText(form.phoneMatchOne)).toBeTruthy();
+  });
+
+  it('shows no panel for a phone that nobody has', async () => {
+    await renderRegister({
+      'GET /api/staff/patients': () => jsonResponse({ items: [], total: 0, page: 1, pageSize: 5 }),
+    });
+    type(form.phone, '9000000000');
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('patient-already-panel')).toBeNull();
   });
 
   it('sends age only when age mode is chosen', async () => {
