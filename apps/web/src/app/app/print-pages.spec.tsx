@@ -195,7 +195,9 @@ describe('receipt page with a template', () => {
     const { container } = render(await VisitReceiptPage(idParams));
     expect(container.querySelector('.print-sheet')).toBeNull();
     expect(container.querySelector('.visit-receipt')).toBeTruthy();
-    expect(container.querySelector('style')?.textContent).toBe('@page { size: 211mm 147mm; margin: 0; }');
+    expect(container.querySelector('style')?.textContent).toBe(
+      '@page { size: 211mm 147mm; margin: 0; }',
+    );
   });
 
   it('falls back to the older receipt when the template cannot be loaded', async () => {

@@ -17,6 +17,11 @@ export function newVisitPath(patientId: string): string {
   return `/app/patients/${encodeURIComponent(patientId)}/visits/new`;
 }
 
+/** The screen after Take cash: every print of the visit on one page. */
+export function visitDonePath(visitId: string): string {
+  return `/app/opd/visits/${encodeURIComponent(visitId)}/done`;
+}
+
 export function visitReceiptPath(visitId: string): string {
   return `/app/opd/visits/${encodeURIComponent(visitId)}/receipt`;
 }

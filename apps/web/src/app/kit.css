@@ -1564,3 +1564,83 @@ h1.type-heading {
 .patient-print-item:focus-visible {
   background: var(--muted);
 }
+
+/* After Take cash: the prints on one screen, and the visit summary beside them. */
+.after-cash-layout {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (width >= 62rem) {
+  .after-cash-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+}
+.after-cash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--space-card-padding);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.after-cash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+}
+.after-cash-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.after-cash-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+}
+.after-cash-what {
+  display: flex;
+  flex-direction: column;
+}
+.after-cash-state {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.after-cash-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.after-cash-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.after-cash-summary dt {
+  color: var(--muted-foreground);
+}
+.after-cash-summary dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+}
+.after-cash-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}

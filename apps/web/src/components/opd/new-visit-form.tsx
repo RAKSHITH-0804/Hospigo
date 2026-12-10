@@ -18,7 +18,7 @@ import {
   newIdempotencyKey,
   opdErrorMessageFor,
   previewVisit,
-  visitReceiptPath,
+  visitDonePath,
 } from '@/lib/opd/client';
 import { planPayments, type PaymentDraft } from '@/lib/opd/payment-plan';
 import type {
@@ -187,8 +187,8 @@ export function NewVisitForm({
       ...(preview.data.totalPaise > 0 ? { payments: plan.payments } : {}),
     });
     if (result.ok) {
-      router.push(visitReceiptPath(result.data.id));
-      return; // stay locked: the receipt page replaces this screen
+      router.push(visitDonePath(result.data.id));
+      return; // stay locked: the print screen replaces this screen
     }
     if (result.code === 'PRICE_CHANGED') {
       // Nothing was charged. Show the new total before anything is collected.
