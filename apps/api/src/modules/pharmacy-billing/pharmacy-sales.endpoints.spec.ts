@@ -210,14 +210,15 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       });
       expect([r3.status, r3.body.reason]).toEqual([400, 'UNIT_NOT_AVAILABLE']);
       const small = await stocked(1);
+      // short of entered stock the sale goes on (negative stock): 11 tablets asked, 10 entered, 1 goes out as not yet entered
       const r4 = await quote(k.t.pharmacist, {
         lines: [{ medicineId: small.m.id, unit: 'LOOSE', quantity: 11 }],
       });
-      expect([r4.status, r4.body.reason, r4.body.available]).toEqual([
-        409,
-        'INSUFFICIENT_STOCK',
-        10,
-      ]);
+      expect([
+        r4.status,
+        r4.body.lines[0].stockShortUnits,
+        r4.body.lines[0].stockEnteredUnits,
+      ]).toEqual([200, 1, 10]);
       const r5 = await quote(k.t.pharmacist, {
         lines: [{ medicineId: 'nope', unit: 'LOOSE', quantity: 1 }],
       });
@@ -425,12 +426,35 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect([r.status, r.body.reason]).toEqual([409, 'PROFILE_MISSING']);
     });
 
-    it('two sellers of the last strip: one succeeds, the other is refused, stock never goes below zero', async () => {
+    it('two sellers of the last strip: both sell (one of them as stock not yet entered); the shelf shows exactly what was sold', async () => {
       const { m, batch } = await stocked(1);
       const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
       const [a, b] = await Promise.all([
         sell(k.t.pharmacist, { lines: line, payments: cash(10_000) }),
         sell(k.t.admin, { lines: line, payments: cash(10_000) }),
+      ]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      // 10 entered, 20 sold: the ledger and the batch agree on -10
+      expect(await onHand(batch.id)).toBe(-10);
+    });
+
+    it('two sellers of the last strip of a Schedule H1 medicine: one succeeds, the other is refused, stock never goes below zero', async () => {
+      const { m, batch } = await stocked(1, { schedule: 'H1' });
+      const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
+      const register = [
+        {
+          lineIndex: 0,
+          patientName: 'Ravi K',
+          patientAge: 41,
+          patientAddress: '4 Lake View, Mysuru',
+          prescriberName: 'Dr. S. Hegde',
+          prescriberRegNo: 'KMC-998',
+          rxDate: '2026-12-04',
+        },
+      ];
+      const [a, b] = await Promise.all([
+        sell(k.t.pharmacist, { lines: line, register, payments: cash(10_000) }),
+        sell(k.t.admin, { lines: line, register, payments: cash(10_000) }),
       ]);
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       expect(await onHand(batch.id)).toBe(0);

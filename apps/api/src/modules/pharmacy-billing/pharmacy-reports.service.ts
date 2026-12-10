@@ -470,11 +470,17 @@ export class PharmacyReportsService {
            GROUP BY m.id, m.name)
         SELECT *, sum(cost) OVER () AS "tCost", sum(mrp) OVER () AS "tMrp", sum("expiredCost") OVER () AS "tExpired", (count(*) OVER ())::int AS count
           FROM v ORDER BY cost DESC, name, id LIMIT ${PAGE} OFFSET ${(q.page - 1) * PAGE}`;
+      // Negative stock (sold before the goods were entered) is NOT part of the value above: it is counted here.
+      const negative = await tx.$queryRaw<Array<{ medicines: number; units: bigint }>>`
+        SELECT count(DISTINCT b.medicine_id)::int AS medicines, coalesce(-sum(b.quantity_on_hand), 0)::bigint AS units
+          FROM pharmacy_stock_batches b
+         WHERE b.tenant_id = ${actor.tenantId} AND b.branch_id = ${actor.branchId} AND b.quantity_on_hand < 0`;
       return {
         today,
         page: q.page,
         pageSize: PAGE,
         total: n(rows[0]?.count),
+        negative: { medicines: negative[0]?.medicines ?? 0, units: n(negative[0]?.units) },
         totals: {
           costPaise: n(rows[0]?.tCost),
           mrpPaise: n(rows[0]?.tMrp),

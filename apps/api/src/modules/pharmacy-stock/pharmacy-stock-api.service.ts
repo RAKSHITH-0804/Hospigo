@@ -4,7 +4,7 @@ import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.service';
-import { breakdownUnits, type StockBreakdown } from './engine/stock-display';
+import { breakdownUnits, signedBreakdown, type StockBreakdown } from './engine/stock-display';
 import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-engine.service';
 import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
 import { computeReceiptLine } from './engine/stock-money';
@@ -24,7 +24,7 @@ import { parseAdjust, parsePreview, parseReceipt, parseSettings } from './pharma
 import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
 import { StockEngineError } from './engine/stock-errors';
 
-export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY';
+export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY' | 'NEGATIVE';
 
 const clampPage = (n: number | undefined): number =>
   Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : 1), 1);
@@ -38,6 +38,8 @@ const likeOf = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}
 
 function statusOf(qty: number, expiry: string, today: string, soon: number): StockStatus {
   if (qty === 0) return 'EMPTY';
+  // sold before the goods were entered: it stays flagged until a receipt offsets it
+  if (qty < 0) return 'NEGATIVE';
   if (isExpired(expiry, today)) return 'EXPIRED';
   return isNearExpiry(expiry, today, soon) ? 'EXPIRING_SOON' : 'OK';
 }
@@ -363,6 +365,7 @@ export class PharmacyStockApiService {
         out: Prisma.sql`AND sellable_units = 0`,
         expiring: Prisma.sql`AND expiring_units > 0`,
         expired: Prisma.sql`AND expired_units > 0`,
+        negative: Prisma.sql`AND negative_units < 0`,
       }[filter];
       const rows = await tx.$queryRaw<
         Array<{
@@ -378,6 +381,7 @@ export class PharmacyStockApiService {
           sellableUnits: number;
           expiredUnits: number;
           expiringUnits: number;
+          negativeUnits: number;
           earliestExpiry: string | null;
           total: number;
         }>
@@ -393,6 +397,7 @@ export class PharmacyStockApiService {
                  coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date < ${ctx.today}::date), 0)::int AS expired_units,
                  coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${ctx.today}::date
                                                            AND b.expiry_date <= ${soonDate}::date), 0)::int AS expiring_units,
+                 coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.quantity_on_hand < 0), 0)::int AS negative_units,
                  (min(b.expiry_date) FILTER (WHERE b.quantity_on_hand > 0))::text AS earliest_expiry
             FROM medicines m
             LEFT JOIN pharmacy_stock_batches b
@@ -402,10 +407,11 @@ export class PharmacyStockApiService {
         SELECT id, code, name, unit, "unitsPerPack", "packsPerBox", "packUnit",
                reorder_level AS "reorderLevel", active,
                sellable_units AS "sellableUnits", expired_units AS "expiredUnits",
-               expiring_units AS "expiringUnits", earliest_expiry AS "earliestExpiry",
+               expiring_units AS "expiringUnits", negative_units AS "negativeUnits",
+               earliest_expiry AS "earliestExpiry",
                (count(*) OVER ())::int AS total
           FROM agg
-         WHERE (shown OR sellable_units + expired_units > 0) ${having}
+         WHERE (shown OR sellable_units + expired_units > 0 OR negative_units < 0) ${having}
          ORDER BY name, id
          LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
       return {
@@ -425,9 +431,12 @@ export class PharmacyStockApiService {
           active: r.active,
           reorderLevel: r.reorderLevel,
           sellableUnits: r.sellableUnits,
-          sellable: breakdownUnits(r.sellableUnits, r.unitsPerPack, r.packsPerBox),
+          sellable: signedBreakdown(r.sellableUnits, r.unitsPerPack, r.packsPerBox),
           expiredUnits: r.expiredUnits,
           expiringUnits: r.expiringUnits,
+          // sales that went out before their goods were entered (sum of the negative batches, 0 or below)
+          negativeUnits: r.negativeUnits,
+          hasNegative: r.negativeUnits < 0,
           earliestExpiry: r.earliestExpiry,
           belowReorder: r.reorderLevel > 0 && r.sellableUnits <= r.reorderLevel,
           outOfStock: r.sellableUnits === 0,
@@ -457,7 +466,7 @@ export class PharmacyStockApiService {
   ) {
     const expiry = iso(b.expiryDate);
     const status = statusOf(b.quantityOnHand, expiry, ctx.today, ctx.expiringSoonDays!);
-    const breakdown: StockBreakdown = breakdownUnits(
+    const breakdown: StockBreakdown = signedBreakdown(
       b.quantityOnHand,
       b.unitsPerPack,
       b.packsPerBox,
@@ -684,8 +693,24 @@ export class PharmacyStockApiService {
           select: { expiryDate: true, mrpPerPackPaise: true },
         });
         totalPaise += math.lineTotalPaise;
+        // sales that went out before this delivery was entered (negative batches of the medicine in this branch)
+        const owed = await tx.pharmacyStockBatch.aggregate({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            medicineId: medicine.id,
+            quantityOnHand: { lt: 0 },
+          },
+          _sum: { quantityOnHand: true },
+        });
+        const negativeUnits = -(owed._sum.quantityOnHand ?? 0);
+        const cleared = Math.min(math.quantityUnits, negativeUnits);
         lines.push({
           lineNo: i + 1,
+          // units of negative stock this receipt will offset, and what the new batch shows after the save
+          negativeUnits,
+          negativeCleared: cleared,
+          unitsAfterOffset: math.quantityUnits - cleared,
           medicineId: medicine.id,
           unitsPerPack: medicine.unitsPerPack,
           packsPerBox: medicine.packsPerBox,
@@ -716,7 +741,12 @@ export class PharmacyStockApiService {
   }
 
   private receiptView(r: ReceiptResult) {
-    return { replay: r.replay, ...r.receipt, lines: r.lines };
+    return {
+      replay: r.replay,
+      ...r.receipt,
+      lines: r.lines,
+      ...(r.negativeCleared ? { negativeCleared: r.negativeCleared } : {}),
+    };
   }
 
   async receive(actor: PharmacyActor, body: unknown, headerKey: string | null) {

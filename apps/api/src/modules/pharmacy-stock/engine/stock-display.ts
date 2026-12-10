@@ -4,7 +4,24 @@
  * Without a box level there are no boxes (boxes is 0 and the packs carry everything).
  * The API sends this breakdown with the numbers, so the web never repeats the arithmetic.
  */
-export type StockBreakdown = { boxes: number; packs: number; units: number };
+export type StockBreakdown = {
+  boxes: number;
+  packs: number;
+  units: number;
+  /** True when the quantity is below 0 (a sale went out before its goods were entered): the parts then read as the amount short. */
+  negative?: true;
+};
+
+/** Like breakdownUnits, but a quantity below 0 reads as the amount short, marked `negative`. */
+export function signedBreakdown(
+  totalUnits: number,
+  unitsPerPack: number,
+  packsPerBox: number | null,
+): StockBreakdown {
+  return totalUnits < 0
+    ? { ...breakdownUnits(-totalUnits, unitsPerPack, packsPerBox), negative: true }
+    : breakdownUnits(totalUnits, unitsPerPack, packsPerBox);
+}
 
 export function breakdownUnits(
   totalUnits: number,

@@ -122,6 +122,13 @@ export class PharmacyDashboardService {
             onHand: n(x.onHand),
           })),
         };
+        // medicines that went out before their goods were entered (a batch is below 0): receive the goods to fix it
+        const negative = await tx.$queryRaw<Array<{ medicines: number }>>`
+          SELECT count(DISTINCT b.medicine_id)::int AS medicines
+            FROM pharmacy_stock_batches b JOIN medicines m ON m.tenant_id = b.tenant_id AND m.id = b.medicine_id
+           WHERE b.tenant_id = ${actor.tenantId} AND b.branch_id = ${actor.branchId}
+             AND b.quantity_on_hand < 0 AND m.active`;
+        result.negativeStock = { medicines: negative[0]?.medicines ?? 0 };
         result.expiring = {
           count: home.stock.nearExpiry,
           soonDays: soon,

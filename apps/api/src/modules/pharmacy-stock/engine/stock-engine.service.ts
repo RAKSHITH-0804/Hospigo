@@ -5,6 +5,7 @@ import { isRealDate } from '../../opd-prices/local-date';
 import { StockEngineError } from './stock-errors';
 import { isExpired, isNearExpiry } from './stock-expiry';
 import { lockMedicineBranch } from './stock-locks';
+import { offsetPlan } from './stock-negative';
 import {
   STOCK_LIMITS,
   computeReceiptLine,
@@ -144,6 +145,8 @@ export type ReceiptResult = {
     idempotencyKey: string;
   };
   lines: ReceiptLineResult[];
+  /** Units of NEGATIVE stock this receipt cleared, per medicine (a sale had gone out before the goods were entered). */
+  negativeCleared?: Array<{ medicineId: string; units: number }>;
 };
 
 type LockedBatch = {
@@ -523,6 +526,11 @@ export class StockEngine {
       minExpiry: string;
       reference?: MovementReference;
       idempotencyKey: string;
+      /**
+       * The sale is short of entered stock: the batch may go below 0 (negative stock) and may sit inside the expiry stop
+       * window. Only the sale service sets it, and never for Schedule H1 or X. Expired stock is still refused.
+       */
+      allowShortfall?: boolean;
     },
   ): Promise<{ movementId: string; quantityAfter: number; replay: boolean }> {
     const key = checkKey(input.idempotencyKey);
@@ -547,12 +555,12 @@ export class StockEngine {
     }
     const batch = await this.lockBatch(tx, ctx, input.batchId);
     if (batch.expiryDate < ctx.today) throw new StockEngineError('BATCH_EXPIRED', 'batchId');
-    if (batch.expiryDate < input.minExpiry) {
+    if (!input.allowShortfall && batch.expiryDate < input.minExpiry) {
       throw new StockEngineError('BATCH_TOO_NEAR_EXPIRY', 'batchId', {
         expiryDate: batch.expiryDate,
       });
     }
-    if (batch.quantityOnHand < input.quantityUnits) {
+    if (!input.allowShortfall && batch.quantityOnHand < input.quantityUnits) {
       throw new StockEngineError('INSUFFICIENT_STOCK', 'quantityUnits', {
         available: batch.quantityOnHand,
       });
@@ -561,6 +569,59 @@ export class StockEngine {
       reference: input.reference,
     });
     return { movementId: movement.id, quantityAfter: movement.quantityAfter, replay: false };
+  }
+
+  /**
+   * After a receipt: the received units fill the NEGATIVE batches of the medicine first (nearest expiry first), only as
+   * far as the receipt covers. Two ADJUSTMENT movements per batch, in the same transaction as the receipt: minus on the
+   * new batch, plus on the negative one, so the ledger of each batch still adds up. The caller holds the medicine lock.
+   */
+  private async offsetNegatives(
+    tx: TenantTx,
+    ctx: StockCtx,
+    input: {
+      medicineId: string;
+      newBatchId: string;
+      receivedUnits: number;
+      receiptId: string;
+      invoice: string;
+      key: string;
+    },
+  ): Promise<number> {
+    const negatives = await tx.$queryRaw<
+      Array<{ id: string; quantityOnHand: number; expiryDate: string; createdAt: Date }>
+    >`SELECT id, quantity_on_hand AS "quantityOnHand", expiry_date::text AS "expiryDate", created_at AS "createdAt"
+        FROM pharmacy_stock_batches
+       WHERE tenant_id = ${ctx.tenantId} AND branch_id = ${ctx.branchId}
+         AND medicine_id = ${input.medicineId} AND quantity_on_hand < 0 AND id <> ${input.newBatchId}
+       ORDER BY expiry_date, created_at, id
+         FOR UPDATE`;
+    const plan = offsetPlan(input.receivedUnits, negatives);
+    let cleared = 0;
+    for (const [n, step] of plan.entries()) {
+      const reason = `Negative stock cleared by receipt ${input.invoice}`.slice(0, 300);
+      const reference = { type: 'GOODS_RECEIPT', id: input.receiptId };
+      const fresh = await this.lockBatch(tx, ctx, input.newBatchId);
+      await this.writeMovement(
+        tx,
+        ctx,
+        fresh,
+        'ADJUSTMENT',
+        -step.units,
+        `${input.key}#o${n + 1}a`,
+        {
+          reason,
+          reference,
+        },
+      );
+      const old = await this.lockBatch(tx, ctx, step.batchId);
+      await this.writeMovement(tx, ctx, old, 'ADJUSTMENT', step.units, `${input.key}#o${n + 1}b`, {
+        reason,
+        reference,
+      });
+      cleared += step.units;
+    }
+    return cleared;
   }
 
   /** A write-off or expired stock taken out of one batch (a reason is required for a write-off). */
@@ -909,6 +970,7 @@ export class StockEngine {
       throw error;
     }
 
+    const negativeCleared: Array<{ medicineId: string; units: number }> = [];
     for (const [i, item] of computed.entries()) {
       const lineNo = i + 1;
       const moved = await this.receiveOne(tx, ctx, {
@@ -932,6 +994,15 @@ export class StockEngine {
         }
         throw error;
       });
+      const cleared = await this.offsetNegatives(tx, ctx, {
+        medicineId: item.medicine.id,
+        newBatchId: moved.batchId,
+        receivedUnits: item.math.quantityUnits,
+        receiptId,
+        invoice,
+        key: `${key}#${lineNo}`,
+      });
+      if (cleared > 0) negativeCleared.push({ medicineId: item.medicine.id, units: cleared });
       await tx.pharmacyGoodsReceiptLine.create({
         data: {
           tenantId: ctx.tenantId,
@@ -957,7 +1028,8 @@ export class StockEngine {
         },
       });
     }
-    return this.loadReceipt(tx, ctx, receiptId, false);
+    const done = await this.loadReceipt(tx, ctx, receiptId, false);
+    return negativeCleared.length > 0 ? { ...done, negativeCleared } : done;
   }
 
   private async loadReceipt(

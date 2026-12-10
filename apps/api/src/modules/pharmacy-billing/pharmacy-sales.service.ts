@@ -5,6 +5,8 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
+import { lockMedicineBranch } from '../pharmacy-stock/engine/stock-locks';
+import { shortfallVerdict } from '../pharmacy-stock/engine/stock-negative';
 import { financialYearOf, hospitalToday, hospitalZone } from '../pharmacy-stock/engine/stock-time';
 import {
   PharmacyErrorCode,
@@ -70,6 +72,8 @@ type Allocation = {
   levelUnits: number;
   quantityEntered: number;
   quantityUnits: number;
+  /** Units of this line that go out as STOCK NOT YET ENTERED (the batch goes negative); 0 for a normal line. */
+  shortfallUnits: number;
   listAmountPaise: number;
   priceChanged: boolean;
   originalUnitPricePaise: number | null;
@@ -187,6 +191,8 @@ export class PharmacySalesService {
       const mine = batches.filter((b) => b.medicineId === m.id);
 
       const take: Array<{ batch: (typeof batches)[number]; levelQty: number }> = [];
+      // levels (strips, tablets ...) of this line that are not entered in stock, by batch
+      const shortLevels = new Map<string, number>();
       const availableBefore = mine
         .filter((b) => isSellableBatch(isoDate(b.expiryDate)!, today, stopMonths))
         .reduce((n, b) => n + (remaining.get(b.id) ?? 0), 0);
@@ -216,10 +222,46 @@ export class PharmacySalesService {
           remaining.set(batch.id, (remaining.get(batch.id) ?? 0) - levelQty * levelUnits);
         }
         if (need > 0) {
-          return conflictAt('INSUFFICIENT_STOCK', {
-            field: `${f}.quantity`,
-            available: availableBefore,
+          // Short of entered stock: the sale goes on, the shortfall leaves the nearest-expiry batch that is not
+          // expired (it goes negative until the goods are received). Never for Schedule H1 or X; and a medicine with
+          // no unexpired batch has nowhere to put it.
+          const candidates = await tx.pharmacyStockBatch.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              medicineId: m.id,
+              expiryDate: { gte: new Date(`${today}T00:00:00.000Z`) },
+            },
+            orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
           });
+          const verdict = shortfallVerdict({
+            schedule: m.schedule,
+            today,
+            candidates: candidates.map((b) => ({
+              id: b.id,
+              expiryDate: isoDate(b.expiryDate)!,
+              createdAt: b.createdAt,
+              quantityOnHand: b.quantityOnHand,
+            })),
+          });
+          if (!verdict.ok) {
+            return conflictAt(
+              verdict.reason === 'RESTRICTED_SCHEDULE'
+                ? 'STOCK_SHORT_RESTRICTED'
+                : 'INSUFFICIENT_STOCK',
+              { field: `${f}.quantity`, available: availableBefore, short: need * levelUnits },
+            );
+          }
+          const chosen = candidates.find((b) => b.id === verdict.batch.id)!;
+          const already = take.find((t) => t.batch.id === chosen.id);
+          if (already) already.levelQty += need;
+          else take.push({ batch: chosen, levelQty: need });
+          remaining.set(
+            chosen.id,
+            (remaining.get(chosen.id) ?? chosen.quantityOnHand) - need * levelUnits,
+          );
+          shortLevels.set(chosen.id, need);
+          need = 0;
         }
       }
       if (line.batchId) {
@@ -273,6 +315,7 @@ export class PharmacySalesService {
           levelUnits,
           quantityEntered: levelQty,
           quantityUnits: units,
+          shortfallUnits: (shortLevels.get(batch.id) ?? 0) * levelUnits,
           listAmountPaise: list,
           priceChanged: changed,
           originalUnitPricePaise: changed ? original : null,
@@ -337,6 +380,9 @@ export class PharmacySalesService {
         unit: a.unit,
         quantity: a.quantityEntered,
         quantityUnits: a.quantityUnits,
+        // units that go out as stock not yet entered (the batch will show below 0 until the goods are received)
+        stockShortUnits: a.shortfallUnits,
+        stockEnteredUnits: a.quantityUnits - a.shortfallUnits,
         batchId: a.batch.id,
         batchNumber: a.batch.batchNumber,
         expiryDate: a.batch.expiryDate,
@@ -406,15 +452,20 @@ export class PharmacySalesService {
           gstRateBp: number | null;
           sellableUnits: number;
           onHandUnits: number;
+          usableBatches: number;
           mrpPerPackPaise: number | null;
         }>
       >`SELECT m.id, m.code, m.name, m.manufacturer, m.schedule::text AS schedule,
                m.units_per_pack AS "unitsPerPack", m.packs_per_box AS "packsPerBox",
                m.can_be_sold_loose AS "canBeSoldLoose", m.gst_rate_bp AS "gstRateBp",
-               coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${today}::date), 0)::int AS "sellableUnits",
-               coalesce(sum(b.quantity_on_hand), 0)::int AS "onHandUnits",
-               (array_agg(b.mrp_per_pack_paise ORDER BY b.expiry_date, b.created_at)
-                  FILTER (WHERE b.quantity_on_hand > 0 AND b.expiry_date >= ${today}::date))[1] AS "mrpPerPackPaise"
+               coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${today}::date AND b.quantity_on_hand > 0), 0)::int AS "sellableUnits",
+               coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.quantity_on_hand > 0), 0)::int AS "onHandUnits",
+               (count(b.id) FILTER (WHERE b.expiry_date >= ${today}::date))::int AS "usableBatches",
+               coalesce(
+                 (array_agg(b.mrp_per_pack_paise ORDER BY b.expiry_date, b.created_at)
+                    FILTER (WHERE b.quantity_on_hand > 0 AND b.expiry_date >= ${today}::date))[1],
+                 (array_agg(b.mrp_per_pack_paise ORDER BY b.expiry_date, b.created_at)
+                    FILTER (WHERE b.expiry_date >= ${today}::date))[1]) AS "mrpPerPackPaise"
           FROM medicines m
           LEFT JOIN pharmacy_stock_batches b
             ON b.tenant_id = m.tenant_id AND b.medicine_id = m.id AND b.branch_id = ${actor.branchId}
@@ -427,20 +478,27 @@ export class PharmacySalesService {
          ORDER BY ${f.order}
          LIMIT 20`;
       return {
-        items: rows.map(({ onHandUnits, ...r }) => ({
-          ...r,
-          gstSet: r.gstRateBp !== null,
-          canSell: r.sellableUnits > 0 && r.gstRateBp !== null,
-          // why a medicine cannot be sold now (null when it can): the counter tells the person in words
-          blockedReason:
-            r.gstRateBp === null
-              ? ('GST_NOT_SET' as const)
-              : r.sellableUnits > 0
-                ? null
-                : onHandUnits > 0
-                  ? ('EXPIRED' as const)
-                  : ('OUT_OF_STOCK' as const),
-        })),
+        items: rows.map(({ onHandUnits, usableBatches, ...r }) => {
+          // Short of entered stock the sale still goes on (the batch shows below 0 until the goods are received), but
+          // never for Schedule H1 or X, and only when there is an unexpired batch to take the shortfall.
+          const shortfallOk = !['H1', 'NARCOTIC'].includes(r.schedule) && usableBatches > 0;
+          const canSell = r.gstRateBp !== null && (r.sellableUnits > 0 || shortfallOk);
+          return {
+            ...r,
+            gstSet: r.gstRateBp !== null,
+            shortfallOk,
+            canSell,
+            // why a medicine cannot be sold now (null when it can): the counter tells the person in words
+            blockedReason:
+              r.gstRateBp === null
+                ? ('GST_NOT_SET' as const)
+                : canSell
+                  ? null
+                  : onHandUnits > 0
+                    ? ('EXPIRED' as const)
+                    : ('OUT_OF_STOCK' as const),
+          };
+        }),
       };
     });
   }
@@ -612,6 +670,12 @@ export class PharmacySalesService {
     }
 
     const customer = await this.resolveCustomer(tx, actor, input, patient);
+    // One sale (or receipt) at a time per medicine and branch, held to the end of the transaction: the batches are read
+    // AFTER the lock, so two sales at once can never both count the same stock or take the same shortfall. In id order,
+    // so two baskets with the same medicines never wait on each other in a circle.
+    for (const medicineId of [...new Set(input.lines.map((l) => l.medicineId))].sort()) {
+      await lockMedicineBranch(tx, actor.tenantId, actor.branchId, medicineId);
+    }
     const plan = await this.plan(tx, actor, input, today, customer?.id ?? null);
     const allocations = plan.allocations;
 
@@ -724,6 +788,8 @@ export class PharmacySalesService {
           id: sale.id,
         },
         idempotencyKey: `sale-${sale.id}-${n + 1}`,
+        // a shortfall leaves the batch below 0 on purpose (Schedule H1 and X never get here: the plan refused them)
+        allowShortfall: a.shortfallUnits > 0,
       });
     }
     if (plan.offer) {
