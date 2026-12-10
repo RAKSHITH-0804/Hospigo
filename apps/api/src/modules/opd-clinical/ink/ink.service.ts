@@ -64,6 +64,18 @@ export class InkService {
     return (settings?.handwritingConversion ?? true) && (await this.engine.isAvailable());
   }
 
+  /** What the notes screen needs to know: is the conversion on, and may a mouse write on a computer. */
+  async settings(
+    tx: TenantTx,
+    tenantId: string,
+  ): Promise<{ conversionOn: boolean; allowMouse: boolean }> {
+    const row = await tx.opdSettings.findUnique({ where: { tenantId } });
+    return {
+      conversionOn: await this.conversionOn(tx, tenantId),
+      allowMouse: row?.penAllowMouse ?? false,
+    };
+  }
+
   async engineAvailable(): Promise<boolean> {
     return this.engine.isAvailable();
   }
@@ -110,6 +122,36 @@ export class InkService {
       status: stale ? 'FAILED' : row.conversionStatus,
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /**
+   * The state of the conversions of the doctor's OWN visit (no strokes): what the notes screen asks while a block says
+   * Converting. Not an audited note read: it carries only the status and the converted text of what the doctor just wrote.
+   */
+  async status(visitId: string, actor: Actor) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const own = await ownDoctorId(tx, actor);
+      if (!own) {
+        throw clinicalError(403, E.DOCTOR_PROFILE_REQUIRED);
+      }
+      const visit = await findClinicalVisit(tx, actor, visitId, own);
+      const rows = await tx.consultationNoteInk.findMany({
+        where: { tenantId: actor.tenantId, visitId: visit.id, versionId: null },
+      });
+      const ink: Partial<
+        Record<InkColumn, Pick<InkFieldView, 'status' | 'convertedText' | 'updatedAt' | 'source'>>
+      > = {};
+      for (const row of rows) {
+        const v = this.toView(row);
+        ink[COLUMN_OF_ENUM[row.field]] = {
+          source: v.source,
+          status: v.status,
+          convertedText: v.convertedText,
+          updatedAt: v.updatedAt,
+        };
+      }
+      return { ink };
+    });
   }
 
   // ----------------------------------------------------------------------------------- write

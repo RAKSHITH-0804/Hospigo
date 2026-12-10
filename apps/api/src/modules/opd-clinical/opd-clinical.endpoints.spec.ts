@@ -1924,6 +1924,52 @@ describe('OPD clinical endpoints: queue, note, prescription, vitals (HTTP)', () 
       expect(read.body.ink.complaints.strokes).not.toBeNull();
     });
 
+    it('the status route gives the conversion state without strokes, to the doctor of the visit only', async () => {
+      const id = await started(A);
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });
+      let status = await get(A, 'doc1', `/opd/visits/${id}/consultation/ink-status`);
+      expect(status.status).toBe(200);
+      expect(status.body.ink.complaints.status).toBe('PENDING');
+      expect(JSON.stringify(status.body)).not.toContain('pts');
+      await runJobs();
+      status = await get(A, 'doc1', `/opd/visits/${id}/consultation/ink-status`);
+      expect(status.body.ink.complaints).toMatchObject({
+        status: 'DONE',
+        convertedText: 'fake line 1',
+      });
+      expect((await get(A, 'nurse', `/opd/visits/${id}/consultation/ink-status`)).status).toBe(403);
+      expect((await get(A, 'doc2', `/opd/visits/${id}/consultation/ink-status`)).status).toBe(404);
+      expect((await get(B, 'doc1', `/opd/visits/${id}/consultation/ink-status`)).status).toBe(404);
+    });
+
+    it('the notes read says whether the conversion is on and whether a mouse may write', async () => {
+      const id = await started(A);
+      let read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.handwriting).toEqual({ conversionOn: true, allowMouse: false });
+      engine.available = false;
+      await owner.opdSettings.update({
+        where: { tenantId: A.tenant },
+        data: { penAllowMouse: true },
+      });
+      read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.handwriting).toEqual({ conversionOn: false, allowMouse: true });
+      engine.available = true;
+      await owner.opdSettings.update({
+        where: { tenantId: A.tenant },
+        data: { penAllowMouse: false, handwritingConversion: false },
+      });
+      read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.handwriting).toEqual({ conversionOn: false, allowMouse: false });
+      // with the switch off a saved block gets no job and says so
+      const off = await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });
+      expect(off.body.ink.status).toBe('NONE');
+      expect(inkJobs).toHaveLength(0);
+      await owner.opdSettings.update({
+        where: { tenantId: A.tenant },
+        data: { handwritingConversion: true },
+      });
+    });
+
     it('a job reads the newest strokes, and the converted text never overwrites what the doctor typed', async () => {
       const id = await started(A);
       await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });

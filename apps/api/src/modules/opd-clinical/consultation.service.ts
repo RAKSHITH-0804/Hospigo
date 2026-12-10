@@ -744,6 +744,8 @@ export class ConsultationService {
       return {
         visit: toVisitSummary(visit, prefix, today),
         doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, note),
+        /** Pen writing: is the conversion to text on, and may a mouse write on a computer (hospital settings). */
+        handwriting: await this.ink.settings(tx, actor.tenantId),
         ...(await this.noteView(tx, actor, note)),
       };
     });

@@ -155,6 +155,16 @@ export class OpdClinicalController {
     return this.consultations.savePrescription(id, body, actorOf(req));
   }
 
+  @Get('opd/visits/:id/consultation/ink-status')
+  @RequirePermission('opd.notes.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      "The conversion state (and the converted text) of the doctor's own pen writing, without the strokes. The notes screen asks it while a block says Converting.",
+  })
+  async inkStatus(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.ink.status(id, actorOf(req));
+  }
+
   @Put('opd/visits/:id/consultation/ink/:field')
   @HttpCode(200)
   @RequirePermission('opd.notes.write', { module: 'OPD' })
