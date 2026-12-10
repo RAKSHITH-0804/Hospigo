@@ -25,6 +25,7 @@ export const STATUS_VARIANT: Record<BatchStatus, BadgeVariant> = {
   EXPIRING_SOON: 'warning',
   EXPIRED: 'danger',
   EMPTY: 'neutral',
+  NEGATIVE: 'danger',
 };
 
 const WHOLE = /^\d{1,7}$/;

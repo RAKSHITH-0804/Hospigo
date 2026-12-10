@@ -220,4 +220,32 @@ describe('ReportsScreen', () => {
     await waitFor(() => expect(getMock.mock.calls.at(-1)![0]).toBe('reports/stock-value'));
     expect(screen.queryByTestId('pb-report-from')).toBeNull();
   });
+
+  it('the stock value report says how many medicines are negative and that they are not in the value', async () => {
+    getMock.mockResolvedValue({
+      ok: true,
+      data: {
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        negative: { medicines: 3, units: 12 },
+        totals: { costPaise: 1000, mrpPaise: 1500, expiredCostPaise: 0 },
+        items: [
+          {
+            medicineId: 'm1',
+            name: 'Dolo 650',
+            units: 5,
+            costPaise: 1000,
+            mrpPaise: 1500,
+            expiredCostPaise: 0,
+          },
+        ],
+      },
+    });
+    render(<ReportsScreen canRegister />);
+    fireEvent.change(screen.getByTestId('pb-report-select'), { target: { value: 'stock-value' } });
+    const note = await screen.findByTestId('pb-report-negative');
+    expect(note.textContent).toContain('3 medicines have negative stock');
+    expect(note.textContent).toContain('not part of this value');
+  });
 });

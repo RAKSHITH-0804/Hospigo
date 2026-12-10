@@ -464,6 +464,27 @@ export function PharmacyDashboard({
         </div>
       ) : null}
 
+      {data.negativeStock && data.negativeStock.medicines > 0 ? (
+        <Alert tone="warning">
+          <div className="pd-negative" data-testid="pd-negative">
+            <div>
+              <p className="type-label-strong">
+                {data.negativeStock.medicines === 1
+                  ? copy.negative.one
+                  : fill(copy.negative.many, { n: data.negativeStock.medicines })}
+              </p>
+              <p className="type-small">{copy.negative.hint}</p>
+            </div>
+            <Link
+              href={`${pharmacyTabHref('stock')}&filter=negative`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              {copy.negative.action}
+            </Link>
+          </div>
+        </Alert>
+      ) : null}
+
       {!isAdminView && gst > 0 ? (
         <Alert tone="info">
           <span data-testid="pd-gst-banner">

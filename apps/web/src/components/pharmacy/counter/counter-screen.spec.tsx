@@ -181,6 +181,23 @@ describe('the counter', () => {
     expect(link.getAttribute('href')).toBe('/app/pharmacy?tab=medicines#missing-gst');
   });
 
+  it('a line short of entered stock shows the amber notice and the bill continues', async () => {
+    const quote = quoteOf();
+    quote.lines[0] = {
+      ...quote.lines[0]!,
+      stockShortUnits: 10,
+      stockEnteredUnits: 20,
+      quantityUnits: 30,
+    };
+    setup(med({ canSell: true, sellableUnits: 0, shortfallOk: true }), quote);
+    await addMedicine();
+    const note = await screen.findByTestId('pb-not-entered');
+    expect(note.textContent).toContain('Only 20 tablets are entered in stock');
+    expect(note.textContent).toContain('The other 10 tablets go out as stock not yet entered.');
+    expect(note.textContent).toContain('The bill continues. Stock will show −10');
+    expect(screen.getByTestId('pb-make-bill')).toBeTruthy();
+  });
+
   it('makes one bill with one idempotency key even when the button is pressed twice', async () => {
     setup();
     await addMedicine();

@@ -987,3 +987,26 @@ a.pb-tile:hover {
 .pb-return-lines select {
   min-width: 13rem;
 }
+
+/* Negative stock: the amber notice under a basket line, and the dashboard line. */
+.pb-line-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid
+    color-mix(in oklch, var(--warning, var(--primary)) 45%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--warning, var(--primary)) 12%, var(--card));
+  color: var(--foreground);
+}
+.pb-line-notice p {
+  margin: 0;
+}
+.pd-negative {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+}

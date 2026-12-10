@@ -37,7 +37,7 @@ const copy = staffCopy.pharmacy.stock;
 const paging = staffCopy.pagination;
 
 const VIEWS: StockView[] = ['shelf', 'batches', 'receipts'];
-const OVERVIEW_FILTERS: OverviewFilter[] = ['all', 'low', 'expiring', 'expired', 'out'];
+const OVERVIEW_FILTERS: OverviewFilter[] = ['all', 'low', 'expiring', 'expired', 'out', 'negative'];
 const BATCH_FILTERS: BatchFilter[] = ['available', 'expiring', 'expired', 'empty', 'all'];
 
 type Flash = { kind: 'ok' | 'error'; text: string } | null;
@@ -51,19 +51,22 @@ type Slot<T> = { data: T | null; error: string | null };
 export function StockScreen({
   initial,
   initialErrorCode,
+  initialFilter = 'all',
   canReceive,
   canAdjust,
   canSettings,
 }: {
   initial: OverviewResponse | null;
   initialErrorCode: string | null;
+  /** The filter the first answer was asked with (the dashboard links to negative). */
+  initialFilter?: OverviewFilter;
   canReceive: boolean;
   canAdjust: boolean;
   canSettings: boolean;
 }) {
   const [view, setView] = useState<StockView>('shelf');
   const [q, setQ] = useState('');
-  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>('all');
+  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>(initialFilter);
   const [batchFilter, setBatchFilter] = useState<BatchFilter>('available');
   const [page, setPage] = useState(1);
   const [shelf, setShelf] = useState<Slot<OverviewResponse>>({
@@ -323,8 +326,10 @@ function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
       id: 'onShelf',
       header: c.onShelf,
       cell: (r) => (
-        <div className="flex flex-col">
-          <span>{breakdownText(r.sellable, r)}</span>
+        <div className="flex flex-col" data-negative={r.hasNegative ? 'true' : undefined}>
+          <span className={r.sellableUnits < 0 ? 'text-destructive font-semibold' : undefined}>
+            {breakdownText(r.sellable, r)}
+          </span>
           <span className="type-small text-muted-foreground">
             {totalUnitsText(r.sellableUnits, r)}
           </span>
@@ -357,6 +362,10 @@ function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
       cell: (r) =>
         !r.active ? (
           <Badge variant="neutral">{copy.shelf.inactive}</Badge>
+        ) : r.hasNegative ? (
+          <Badge variant="danger" title={copy.shelf.negativeHint}>
+            {copy.shelf.negative}
+          </Badge>
         ) : r.outOfStock ? (
           <Badge variant="danger">{copy.shelf.out}</Badge>
         ) : r.belowReorder ? (

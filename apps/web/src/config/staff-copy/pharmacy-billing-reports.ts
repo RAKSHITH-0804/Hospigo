@@ -111,6 +111,10 @@ export const pharmacyBillingReportsCopy = {
     by: 'Changed by',
   },
   stock: {
+    negativeOne:
+      '1 medicine has negative stock (sold before the goods were entered). It is not part of this value.',
+    negativeMany:
+      '{n} medicines have negative stock (sold before the goods were entered). They are not part of this value.',
     medicine: 'Medicine',
     units: 'Units',
     cost: 'At cost',

@@ -1538,8 +1538,8 @@ h1.type-heading {
   background: var(--muted);
 }
 .patient-action-button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline: var(--border-width) solid var(--ring);
+  outline-offset: var(--sp-1);
 }
 .patient-action-icon {
   width: 1.125rem;

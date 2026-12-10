@@ -212,6 +212,23 @@ export function CounterScreen({
     return out;
   }, [q]);
 
+  // units that go out as stock not yet entered, summed over the batches of one basket line
+  const shortByKey = useMemo(() => {
+    const out: Record<string, { entered: number; short: number }> = {};
+    if (q.quote) {
+      for (const ql of q.quote.lines) {
+        const key = q.keys[ql.inputIndex];
+        if (!key || !ql.stockShortUnits) continue;
+        const seen = out[key] ?? { entered: 0, short: 0 };
+        out[key] = {
+          entered: seen.entered + (ql.stockEnteredUnits ?? 0),
+          short: seen.short + ql.stockShortUnits,
+        };
+      }
+    }
+    return out;
+  }, [q]);
+
   const current = q.quote !== null && q.forSig === quoteSig;
   const total = current && q.quote ? q.quote.totals.totalPaise : 0;
   // "wait for the bill" is gone once the bill is worked out
@@ -438,6 +455,7 @@ export function CounterScreen({
               <CounterBasket
                 lines={lines}
                 quoteByKey={quoteByKey}
+                shortByKey={shortByKey}
                 problems={problems}
                 canPrice={can.priceChange}
                 canDiscount={can.discount}

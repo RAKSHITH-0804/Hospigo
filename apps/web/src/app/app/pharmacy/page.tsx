@@ -48,7 +48,10 @@ export default async function PharmacyPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 } = {}) {
-  const wanted = ((await searchParams) ?? {})[PHARMACY_TAB_PARAM];
+  const params = (await searchParams) ?? {};
+  const wanted = params[PHARMACY_TAB_PARAM];
+  // the dashboard sends a person with negative stock to the stock list that shows only those medicines
+  const stockFilter = params.filter === 'negative' ? 'negative' : 'all';
   const session = await requireKind('HOSPITAL');
   const may = (code: string) => session.permissions?.includes(code) ?? false;
   // Only the list that is open is built and fetched (the sidebar links to ?tab=). No tab (or one the person may not open):
@@ -138,7 +141,11 @@ export default async function PharmacyPage({
   }
 
   if (is('stock') && may(PHARMACY_PERMISSION.stockRead)) {
-    const overview = await get<OverviewResponse>(API_PHARMACY_STOCK_OVERVIEW);
+    const overview = await get<OverviewResponse>(
+      stockFilter === 'negative'
+        ? `${API_PHARMACY_STOCK_OVERVIEW}?filter=negative`
+        : API_PHARMACY_STOCK_OVERVIEW,
+    );
     tabs.push({
       value: 'stock',
       content: (
@@ -146,6 +153,7 @@ export default async function PharmacyPage({
           <StockScreen
             initial={overview.status === 'ok' ? overview.data : null}
             initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
+            initialFilter={stockFilter}
             canReceive={may(PHARMACY_PERMISSION.stockReceive)}
             canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
             canSettings={may(PHARMACY_PERMISSION.settingsWrite)}

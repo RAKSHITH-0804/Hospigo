@@ -113,6 +113,12 @@ export const pharmacyDashboardCopy = {
       access: 'Give pharmacists their access',
     } as Record<string, string>,
   },
+  negative: {
+    many: '{n} medicines have negative stock',
+    one: '1 medicine has negative stock',
+    hint: 'They were sold before the goods were entered. Receive the goods to fix it.',
+    action: 'Receive goods',
+  },
   attention: {
     title: 'Needs attention',
     subtitle: 'Fix these so nothing blocks the counter',

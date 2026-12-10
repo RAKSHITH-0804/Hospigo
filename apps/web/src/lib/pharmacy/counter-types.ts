@@ -16,6 +16,8 @@ export type CounterMedicine = {
   sellableUnits: number;
   mrpPerPackPaise: number | null;
   gstSet: boolean;
+  /** May go beyond the entered stock (not Schedule H1 or X, and there is an unexpired batch). */
+  shortfallOk?: boolean;
   canSell: boolean;
   /** why it cannot be sold now (null when it can) */
   blockedReason?: BlockedReason | null;
@@ -37,6 +39,9 @@ export type QuoteLine = {
   unit: UnitLevel;
   quantity: number;
   quantityUnits: number;
+  /** Units of this line that go out as stock not yet entered (the batch will show below 0); 0 or absent for a normal line. */
+  stockShortUnits?: number;
+  stockEnteredUnits?: number;
   batchId: string;
   batchNumber: string;
   expiryDate: string;

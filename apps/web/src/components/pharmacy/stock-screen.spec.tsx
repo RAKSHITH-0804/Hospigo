@@ -148,6 +148,31 @@ describe('StockScreen shelf view', () => {
     expect(within(table).getByText(copy.shelf.ok)).toBeTruthy();
   });
 
+  it('a negative stock shows a red minus amount and a Negative stock badge (not colour alone)', () => {
+    renderScreen({}, [
+      shelfRow({
+        name: 'Dolo 650',
+        unitsPerPack: 10,
+        packsPerBox: null,
+        sellableUnits: -10,
+        sellable: { boxes: 0, packs: 1, units: 0, negative: true },
+        negativeUnits: -10,
+        hasNegative: true,
+        belowReorder: true,
+      }),
+    ]);
+    const row = screen.getByText('Dolo 650').closest('tr')!;
+    expect(within(row).getByText(/^−1 strip$/)).toBeTruthy();
+    expect(within(row).getByText(/^.10 tablets in all$/)).toBeTruthy();
+    expect(within(row).getByText(copy.shelf.negative)).toBeTruthy();
+    expect(within(row).queryByText(copy.shelf.out)).toBeNull();
+  });
+
+  it('has a Negative stock filter', () => {
+    renderScreen();
+    expect(screen.getByRole('button', { name: copy.overviewFilters.negative })).toBeTruthy();
+  });
+
   it('flags low and out-of-stock rows with words, not colour alone', () => {
     renderScreen({}, [
       shelfRow({ medicineId: 'a', code: 'A', name: 'Low one', belowReorder: true }),
@@ -313,7 +338,7 @@ describe('StockScreen receive goods', () => {
     unitsPerPack: 15,
   };
 
-  async function fillForm() {
+  async function fillForm(lineExtra: Record<string, unknown> = {}) {
     listSuppliersMock.mockResolvedValue({
       ok: true,
       data: {
@@ -349,6 +374,7 @@ describe('StockScreen receive goods', () => {
               expiryDiffersFromBatch: false,
               mrpDiffersFromBatch: false,
             },
+            ...lineExtra,
           },
         ],
       },
@@ -406,6 +432,27 @@ describe('StockScreen receive goods', () => {
         copy.receive.saved.replace('{invoice}', 'INV-9').replace('{total}', '₹4,000.00'),
       ),
     ).toBeTruthy();
+  });
+
+  it('tells the person that the medicine is below zero and what the batch will show after the save', async () => {
+    await fillForm({ negativeUnits: 10, negativeCleared: 10, unitsAfterOffset: 590 });
+    const info = await screen.findByTestId('receive-negative-info');
+    expect(info.textContent).toBe(
+      'Paracetamol 500 mg is at −10: 10 were billed before this receipt. After you save, this batch shows 590.',
+    );
+  });
+
+  it('says so when the receipt covers only part of the negative stock', async () => {
+    await fillForm({ negativeUnits: 10, negativeCleared: 6, unitsAfterOffset: 0 });
+    const info = await screen.findByTestId('receive-negative-info');
+    expect(info.textContent).toContain('covers 6');
+    expect(info.textContent).toContain('stays at −4');
+  });
+
+  it('shows no negative line when nothing is owed', async () => {
+    await fillForm({ negativeUnits: 0, negativeCleared: 0, unitsAfterOffset: 600 });
+    await screen.findByText(`${copy.receive.total}: ₹4,000.00`);
+    expect(screen.queryByTestId('receive-negative-info')).toBeNull();
   });
 
   it('an error from the API is shown in words with the item number and the form stays open', async () => {

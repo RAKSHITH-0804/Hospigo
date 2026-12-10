@@ -29,6 +29,8 @@ export type DashboardAnswer = {
     }>;
   };
   dues?: { customers: number; duePaise: number };
+  /** Medicines whose stock is below 0 (sold before the goods were entered), this branch. */
+  negativeStock?: { medicines: number };
   missingGst?: number;
   sales?: {
     bills: number;

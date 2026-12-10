@@ -27,6 +27,8 @@ type Answer = {
   total?: number;
   items: Row[];
   totals?: Row;
+  /** Stock value only: medicines below 0, left out of the value and counted here. */
+  negative?: { medicines: number; units: number };
 };
 
 type Def = {
@@ -429,6 +431,15 @@ export function ReportsScreen({
             ))}
           </div>
         </div>
+      ) : null}
+      {report === 'stock-value' && data?.negative && data.negative.medicines > 0 ? (
+        <Alert tone="warning">
+          <span data-testid="pb-report-negative">
+            {data.negative.medicines === 1
+              ? copy.stock.negativeOne
+              : copy.stock.negativeMany.replace('{n}', String(data.negative.medicines))}
+          </span>
+        </Alert>
       ) : null}
       {data && data.items.length === 0 ? (
         <p className="type-small text-muted-foreground" data-testid="pb-report-empty">

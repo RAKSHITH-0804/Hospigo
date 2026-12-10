@@ -441,6 +441,26 @@ function LineEditor({
               .replace('{cost}', formatPaise(summary.p.costPerPackPaise))
               .replace('{total}', formatPaise(summary.p.lineTotalPaise))}
           </p>
+          {(summary.p.negativeUnits ?? 0) > 0 ? (
+            <Alert tone="info">
+              <span data-testid="receive-negative-info">
+                {(summary.p.negativeCleared ?? 0) >= (summary.p.negativeUnits ?? 0)
+                  ? copy.negativeInfo
+                      .replace('{name}', m.name)
+                      .replaceAll('{owed}', String(summary.p.negativeUnits))
+                      .replace('{after}', String(summary.p.unitsAfterOffset ?? 0))
+                  : copy.negativeInfoPartly
+                      .replace('{name}', m.name)
+                      .replaceAll('{owed}', String(summary.p.negativeUnits))
+                      .replace('{cleared}', String(summary.p.negativeCleared ?? 0))
+                      .replace(
+                        '{left}',
+                        String((summary.p.negativeUnits ?? 0) - (summary.p.negativeCleared ?? 0)),
+                      )
+                      .replace('{after}', String(summary.p.unitsAfterOffset ?? 0))}
+              </span>
+            </Alert>
+          ) : null}
           {warnings.map((w) => (
             <Alert key={w} tone="warning">
               {w}

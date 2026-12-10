@@ -47,6 +47,10 @@ export const pharmacyBillingCounterCopy = {
     expires: 'Expires {date}',
     nearExpiry: 'Expires soon',
     prescribedLine: 'Prescribed: {text}',
+    notEntered:
+      'Only {entered} are entered in stock. The other {short} go out as stock not yet entered.',
+    notEnteredBill:
+      'The bill continues. Stock will show \u2212{short} until the goods are received.',
     perUnit: 'a {unit}',
     needsRegister: 'Register',
     fixQuantity: 'Enter a whole number, 1 or more.',

@@ -261,6 +261,25 @@ describe('the Pharmacy Admin dashboard', () => {
     expect(screen.queryByTestId('pd-setup')).toBeNull();
   });
 
+  it('says how many medicines have negative stock, with a Receive goods action to the negative list', () => {
+    view({ ...adminData, negativeStock: { medicines: 2 } });
+    const line = screen.getByTestId('pd-negative');
+    expect(line.textContent).toContain('2 medicines have negative stock');
+    expect(
+      within(line).getByRole('link', { name: copy.negative.action }).getAttribute('href'),
+    ).toBe('/app/pharmacy?tab=stock&filter=negative');
+  });
+
+  it('shows no negative line when none is negative, and the singular for one', () => {
+    const first = view({ ...adminData, negativeStock: { medicines: 0 } });
+    expect(screen.queryByTestId('pd-negative')).toBeNull();
+    first.unmount();
+    view({ ...adminData, negativeStock: { medicines: 1 } });
+    expect(screen.getByTestId('pd-negative').textContent).toContain(
+      '1 medicine has negative stock',
+    );
+  });
+
   it('lists what needs attention with the action buttons and a few names', () => {
     view(adminData);
     const gst = within(screen.getByTestId('pd-attention-gst'));
