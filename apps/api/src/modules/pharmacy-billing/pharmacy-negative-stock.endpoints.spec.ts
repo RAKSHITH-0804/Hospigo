@@ -434,6 +434,103 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
     });
   });
 
+  describe('a stock audit counts a negative batch against its negative figure', () => {
+    const startAudit = (medicineId: string) =>
+      k
+        .http()
+        .post('/pharmacy/stock/audits')
+        .set(k.as(k.t.admin))
+        .send({ medicineIds: [medicineId] });
+    const countLine = (auditId: string, lineId: string, countedUnits: number) =>
+      k
+        .http()
+        .put(`/pharmacy/stock/audits/${auditId}/counts`)
+        .set(k.as(k.t.admin))
+        .send({ lines: [{ lineId, countedUnits }] });
+    const approve = (auditId: string) =>
+      k.http().post(`/pharmacy/stock/audits/${auditId}/approve`).set(k.as(k.t.admin)).send();
+    const closeOpen = () =>
+      k.owner.pharmacyStockAudit.updateMany({
+        where: { tenantId: k.A.tenant, status: 'OPEN' },
+        data: { status: 'CANCELLED', cancelledBy: k.t.adminUserId, cancelledAt: new Date() },
+      });
+    afterEach(closeOpen);
+
+    /** 10 entered, 20 sold: the batch is at -10 */
+    const negativeBatch = async () => {
+      const { m, batch } = await stocked(1);
+      expect(
+        (await sell(k.t.pharmacist, { lines: loose(m.id, 20), payments: cash(20_000) })).status,
+      ).toBe(201);
+      expect(await onHand(batch.id)).toBe(-10);
+      return { m, batch };
+    };
+
+    it('lists the negative batch with its negative figure; counting 0 posts +10 and the batch ends at 0', async () => {
+      await closeOpen();
+      const { m, batch } = await negativeBatch();
+      const started = await startAudit(m.id);
+      expect(started.status).toBe(201);
+      expect(started.body.lines[0]).toMatchObject({ systemUnits: -10, countedUnits: null });
+      const lineId = started.body.lines[0].id as string;
+      const counted = await countLine(started.body.id, lineId, 0);
+      expect(counted.status).toBe(200);
+      expect(counted.body.lines[0]).toMatchObject({ countSystemQuantity: -10, difference: 10 });
+      expect((await approve(started.body.id)).status).toBe(200);
+      expect(await onHand(batch.id)).toBe(0);
+      expect(await ledgerSum(batch.id)).toBe(0);
+      const moves = await k.owner.pharmacyStockMovement.findMany({
+        where: { batchId: batch.id, movementType: 'ADJUSTMENT' },
+      });
+      expect(moves.map((x) => x.quantityDelta)).toEqual([10]);
+    });
+
+    it('counting 4 against -10 posts +14 and the batch ends at 4', async () => {
+      await closeOpen();
+      const { m, batch } = await negativeBatch();
+      const started = await startAudit(m.id);
+      await countLine(started.body.id, started.body.lines[0].id, 4);
+      expect((await approve(started.body.id)).status).toBe(200);
+      expect(await onHand(batch.id)).toBe(4);
+      expect(await ledgerSum(batch.id)).toBe(4);
+    });
+
+    it('a sale after the count was typed still blocks the line until it is counted again (the figure moved)', async () => {
+      await closeOpen();
+      const { m, batch } = await negativeBatch();
+      const started = await startAudit(m.id);
+      await countLine(started.body.id, started.body.lines[0].id, 0);
+      expect(
+        (await sell(k.t.pharmacist, { lines: loose(m.id, 5), payments: cash(5_000) })).status,
+      ).toBe(201);
+      const done = await approve(started.body.id);
+      expect([done.status, done.body.reason]).toEqual([409, 'STOCK_MOVED_SINCE_COUNT']);
+      expect(await onHand(batch.id)).toBe(-15);
+    });
+
+    it('approving twice posts nothing twice', async () => {
+      await closeOpen();
+      const { m, batch } = await negativeBatch();
+      const started = await startAudit(m.id);
+      await countLine(started.body.id, started.body.lines[0].id, 0);
+      expect((await approve(started.body.id)).status).toBe(200);
+      expect((await approve(started.body.id)).status).toBe(200);
+      expect(await onHand(batch.id)).toBe(0);
+    });
+
+    it("another hospital's admin cannot count or approve this audit", async () => {
+      await closeOpen();
+      const { m } = await negativeBatch();
+      const started = await startAudit(m.id);
+      const other = await k
+        .http()
+        .post(`/pharmacy/stock/audits/${started.body.id}/approve`)
+        .set(k.as(k.t.adminB))
+        .send();
+      expect(other.status).toBeGreaterThanOrEqual(400);
+    });
+  });
+
   describe('another hospital', () => {
     it("does not see or change this hospital's negative batch: a sale of its own medicine id is not found", async () => {
       const { m } = await stocked(1);

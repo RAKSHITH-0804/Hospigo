@@ -406,7 +406,24 @@ function AuditModal({
       ),
       hideOnPhone: true,
     },
-    { id: 'system', header: c.system, cell: (l) => l.systemUnits, nowrap: true, align: 'end' },
+    {
+      id: 'system',
+      header: c.system,
+      // a batch below 0 (sold before its goods were entered) is counted against its negative figure
+      cell: (l) =>
+        l.systemUnits < 0 ? (
+          <span className="inline-flex flex-wrap items-center justify-end gap-[var(--sp-1)]">
+            <span className="text-destructive font-semibold" data-testid="audit-negative">
+              {`−${-l.systemUnits}`}
+            </span>
+            <Badge variant="danger">{staffCopy.pharmacy.stock.shelf.negative}</Badge>
+          </span>
+        ) : (
+          l.systemUnits
+        ),
+      nowrap: true,
+      align: 'end',
+    },
     {
       id: 'counted',
       header: c.counted,

@@ -587,7 +587,9 @@ export class PharmacyStockActionsService {
         where: {
           tenantId: actor.tenantId,
           branchId: actor.branchId,
-          quantityOnHand: { gt: 0 },
+          // batches with stock AND batches below 0 (a sale went out before its goods were entered): a negative batch is
+          // counted too, against its negative figure
+          quantityOnHand: { not: 0 },
           ...(medicineIds ? { medicineId: { in: medicineIds } } : {}),
         },
         orderBy: [{ medicineId: 'asc' }, { expiryDate: 'asc' }, { id: 'asc' }],

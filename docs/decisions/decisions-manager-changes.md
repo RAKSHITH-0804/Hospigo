@@ -54,6 +54,12 @@ Billing continues when the shelf count is short. Rules:
 - A negative batch that later expires still shows (and is offset by a receipt).
 - Not done: stock audits (counts) and transfers ignore negative batches (they only list positive ones); a hospital-wide report of negative history.
 
+## Stock audit with a negative batch (10 Dec 2026, later)
+
+- **Migration `20261210110000_pharmacy_audit_negative_lines`** (after `20261210100000_pharmacy_negative_stock`): drops `pharmacy_stock_audit_lines_system_chk` (`system_units >= 0`) and re-creates `pharmacy_stock_audit_lines_snapshot_chk` without its `count_system_quantity >= 0` part (the "counted and its snapshot are set together" part stays). No table, column, trigger, RLS or grant change. The counted figure keeps its 0 to 1,000,000 limits.
+- Starting an audit lists batches below 0 as well as batches above 0 (`quantity_on_hand <> 0`), with the negative number as the system figure. Approval is unchanged: it posts counted minus the figure held when the count was typed. System -10, counted 0 posts +10 (batch 0); counted 4 posts +14 (batch 4). The result is never below 0, so the engine and the trigger accept it. A sale made after the count still gives `STOCK_MOVED_SINCE_COUNT`; a second approval posts nothing.
+- The count sheet shows the system figure as a red minus with the "Negative stock" badge.
+
 ## Not run on this machine
 
 A Windows Application Control policy now blocks `pgcrypto.dll` of PostgreSQL 16 (`could not load library ... An Application Control policy has blocked this file`), so `hospigo_test` cannot be rebuilt: **no API test that needs the database and no Playwright run could be executed on 10 Dec 2026**, and `npm run dev:reset` was not run. The pure tests (web, the sample-template and rules specs, the negative-stock rules, the showcase data) did run. The database specs (`pharmacy-negative-stock.endpoints.spec.ts`, the updated sales, print and print-template specs) and the Playwright specs (`manager-changes.spec.ts`, `pharmacy-negative-stock.spec.ts`) are written but **unrun**: run `npm test -w @hospigo/api`, `npm run e2e:fresh`, `npm run e2e:stack` and `npm run e2e` once the policy allows the library.
