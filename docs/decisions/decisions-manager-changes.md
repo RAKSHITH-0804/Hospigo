@@ -1,0 +1,59 @@
+# Decisions: the manager's changes (10 Dec 2026)
+
+Branch `demo/manager-changes` (from `demo/ui-redesign`). The designs are the `.dc.html` files in `docs/ui-redesign/manager-changes-2026-12/` (kept untracked on purpose). Local commits only, nothing pushed.
+
+## Online booking removed
+
+- Tag **`before-online-booking-removal`** marks the commit just before the removal.
+- Removed: the sidebar item, the public `/book/[code]` pages and their component, the `ONLINE_BOOKING` module code from the seed and the showcase hospitals, the `BOOKING` one-time-code purpose, the copy, the CSS, the tests and the docs that named it.
+- Kept on purpose: every database table and every Prisma enum value (no drop migration). Old `hospital_modules` rows that point at the module code are ignored by the app (an unknown module code never reaches the menu).
+- The `patient-auth` module itself stays (the patient login by one-time code, purpose `LOGIN`). Nothing else uses it yet; it is the start of the patient portal.
+
+## Sidebar
+
+Dashboard, Patients, OPD queue, then the other modules in their old order, for every role. One place decides it (`app/app/layout.tsx`).
+
+## To departments removed (Pharmacy)
+
+The menu item, the page, the `sales/department-summary` endpoint and the "Medicines go to a hospital department" option on New sale are gone. The API now refuses `kind: DEPARTMENT_SUPPLY` and `departmentName` (400). The tables, the `pharmacy.department.supply` permission code and old department bills stay readable (no migration, no permission change).
+
+## Print sizes
+
+- **Patient file label: 102 x 53 mm** (the patient card is now this label): built-in preset `CARD_LABEL`, sample designs `card-classic` and `card-band`, `@page` from the template. Black on white. It prints the hospital and branch (from data), the name in capitals, UHID, gender and age, phone and the registered date. The patient detail answer has a new `createdAt` for the date.
+- **Bill and fee receipt: 211 x 147 mm landscape**: new preset `BILL_LANDSCAPE`, the default of `RECEIPT` and `TESTS_RECEIPT`; the OPD receipt fallback page uses `@page { size: 211mm 147mm }`; the pharmacy bill has the print layout `BILL` (old settings `A4` and `A5` print as `BILL`; `TEXT` stays). The shared header, the DUPLICATE stamp, UHID, "Paid by", the thank-you line and the rate excluding GST are kept.
+- A hospital that already saved its own template keeps it; it gets the new size by choosing a new built-in design.
+- **Direct printing**: the page is loaded in a hidden frame and `print()` is called on it, so no preview page opens in the app. A browser still shows its own print window unless Chrome runs with `--kiosk-printing` (noted in the manual test file).
+- New small slip: the visit token, 80 x 50 mm (`/app/opd/visits/[id]/token`).
+
+## Screens
+
+- Consultation: patient card, full-width Vitals band (tiles, label above value), full-width Notes with large ruled areas and a **Type | Pen · next** placeholder (no pen input yet), then the Prescription below. Save, complete and queue logic unchanged.
+- Register patient: phone first; as soon as 10 digits are typed the existing patient search (this hospital) lists patients with that number (**Already registered?**: Open record, New visit); address order State, City, Address line 1 (= `addressStreet`), Address line 2 (= `addressArea`), Pincode; the City list follows the State. All states and union territories are in ONE file, `apps/web/src/data/india-states-cities.ts` (Karnataka by its 31 districts). No schema change. The old "Cross" address box is no longer shown (its value is kept on an edit).
+- Patients list: no "Registered on"; an Actions column with **+** (new visit), a **printer** menu (Patient file label, Visit token, Fee receipt, printed directly) and a **pen** (edit). Every icon button has an `aria-label`. The token and receipt are those of the patient's last visit (new proxy route `GET /api/staff/patients/[id]/visits`).
+- After Take cash: one screen `/app/opd/visits/[id]/done` with the three prints, a Print button each, Print all, and the three navigation buttons.
+
+## Negative stock
+
+Billing continues when the shelf count is short. Rules:
+
+1. **Migration** `20261210100000_pharmacy_negative_stock` (one new migration; the old ones are untouched; no RLS or grant change). It drops the two checks `pharmacy_stock_batches_quantity_chk` (`quantity_on_hand >= 0`) and `pharmacy_stock_movements_after_chk` (`quantity_after >= 0`), and re-creates the movement trigger function with ONE changed rule: a result below 0 is allowed only for a **SALE** or for stock **added** to a batch that is already negative. **Deviation to know about:** the brief said "relax only the two checks"; the trigger function also refused a negative result (`not enough stock in the batch`), so it had to change as well. Write-offs, expired, supplier returns, transfers out and manual adjustments that lower still refuse to go below 0 (in the engine and in the trigger).
+2. **Sale**: a short sale posts a normal SALE movement for the **full** quantity. The shortfall goes into the nearest-expiry batch that is **not expired** (ties: the older batch), merged into that batch's line when it already sells from it. No usable batch: refused (`INSUFFICIENT_STOCK`). **Schedule H1 and X**: refused (`STOCK_SHORT_RESTRICTED`). GST-less medicines are still refused. A line that names a batch still needs that batch to hold the units.
+3. **Concurrency**: the sale takes the per-medicine-and-branch advisory lock (the same one receipts use, in id order) before it reads the batches, and the engine locks each batch row (`FOR UPDATE`) when it posts. Two sales at once are made in turn; two sales of the last units of an H1/X medicine: one is made, the other is refused.
+4. **Receipt**: the normal PURCHASE movement, then (same transaction) two ADJUSTMENT movements per negative batch with the reason "Negative stock cleared by receipt <invoice>": minus on the new batch, plus on the old one, only as far as the receipt covers, nearest expiry first. -10 and a receipt of 100: 90 and 0. -10 and 6: 0 and -4 (still flagged). The preview of the receipt says it before saving (`negativeUnits`, `negativeCleared`, `unitsAfterOffset`).
+5. **Returns**: a return puts units back (RETURN, a positive movement); on a negative batch it is allowed to stay below 0 (-10 + 5 = -5). There is no bill cancellation in Pharmacy, so the return is the reversal.
+6. **Reports**: stock value leaves negatives out and returns `negative: { medicines, units }`; the dashboard returns `negativeStock.medicines`; the stock overview returns `negativeUnits` and `hasNegative` and has the filter `negative`; a batch status can be `NEGATIVE`. The counter list has `shortfallOk` and an out-of-stock medicine that has a usable batch can be sold (not H1/X).
+7. **Screens**: amber notice under the basket line, red negative amount and "Negative stock" badge in the stock list, a dashboard line with **Receive goods**, a note on the stock value report, the info line in the receive window.
+
+### Self-review (attacks)
+
+- Two sales at once: serialised by the medicine lock; the batch row lock backs it. Covered by a spec (not run here, see below).
+- Replay of the same sale key: handled before the lock as before; the movements carry the sale's own keys.
+- Wrong tenant or branch: every batch query is scoped by tenant and branch, row level security is untouched; a spec tries another hospital's medicine id.
+- H1/X: refused in the plan (the engine flag is never set for them). The database trigger still lets any SALE go below 0, so the H1/X rule lives in the sale service (as the register rules already do).
+- Stop window: a shortfall batch may sit inside the expiry stop window (the rule is "not expired"); expired batches are never used.
+- A negative batch that later expires still shows (and is offset by a receipt).
+- Not done: stock audits (counts) and transfers ignore negative batches (they only list positive ones); a hospital-wide report of negative history.
+
+## Not run on this machine
+
+A Windows Application Control policy now blocks `pgcrypto.dll` of PostgreSQL 16 (`could not load library ... An Application Control policy has blocked this file`), so `hospigo_test` cannot be rebuilt: **no API test that needs the database and no Playwright run could be executed on 10 Dec 2026**, and `npm run dev:reset` was not run. The pure tests (web, the sample-template and rules specs, the negative-stock rules, the showcase data) did run. The database specs (`pharmacy-negative-stock.endpoints.spec.ts`, the updated sales, print and print-template specs) and the Playwright specs (`manager-changes.spec.ts`, `pharmacy-negative-stock.spec.ts`) are written but **unrun**: run `npm test -w @hospigo/api`, `npm run e2e:fresh`, `npm run e2e:stack` and `npm run e2e` once the policy allows the library.

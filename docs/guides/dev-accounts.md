@@ -6,12 +6,12 @@ Passwords are never written in this repo. They come from `.env` (table below). T
 
 ## Access codes (staff login only, never shown to patients)
 
-| Hospital                           | Branch         | Access code          | Modules on                                         |
-| ---------------------------------- | -------------- | -------------------- | -------------------------------------------------- |
-| Nandavana Multispeciality Hospital | Hubballi Main  | `nandavana-hubballi` | OPD, IPD, Lab, Radiology, Online booking, Pharmacy |
-| Nandavana Multispeciality Hospital | Dharwad Clinic | `nandavana-dharwad`  | the same                                           |
-| Sagarika Heart and Eye Centre      | Mangaluru Main | `sagarika-mangaluru` | OPD                                                |
-| Sagarika Heart and Eye Centre      | Udupi Clinic   | `sagarika-udupi`     | OPD                                                |
+| Hospital                           | Branch         | Access code          | Modules on                         |
+| ---------------------------------- | -------------- | -------------------- | ---------------------------------- |
+| Nandavana Multispeciality Hospital | Hubballi Main  | `nandavana-hubballi` | OPD, IPD, Lab, Radiology, Pharmacy |
+| Nandavana Multispeciality Hospital | Dharwad Clinic | `nandavana-dharwad`  | the same                           |
+| Sagarika Heart and Eye Centre      | Mangaluru Main | `sagarika-mangaluru` | OPD                                |
+| Sagarika Heart and Eye Centre      | Udupi Clinic   | `sagarika-udupi`     | OPD                                |
 
 A person can sign in only with the code of a branch they are assigned to. Any other code gives the same generic error as a wrong password.
 

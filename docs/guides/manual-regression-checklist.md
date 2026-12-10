@@ -16,7 +16,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 4. Sign out, then press the browser Back button: you cannot see the old page (you are sent to login).
 5. Open the app in two tabs, switch branch (SuperAdmin) in one: the other tab says the branch changed and reloads; it never shows the old branch's data under the new branch's name.
 6. A staff member you **switch off** (Settings, Staff): their next page or action is refused at once. _Known limit: a token they already hold keeps working on routes that need no permission for up to 15 minutes._
-7. `/book/<access code>` says "Coming soon" (online booking is not in release 1). The patient portal login page opens; nothing there shows hospital data without a code.
+7. Online booking is gone (`/book/<access code>` is not found; the tables stay). The patient portal login page opens; nothing there shows hospital data without a code.
 
 ## A. Receptionist (`kavita.rao@lakeshore.example.org`, access code `lakeshore-main`)
 

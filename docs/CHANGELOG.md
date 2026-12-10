@@ -11,6 +11,16 @@
 ### Entry template
 
 ```markdown
+## 10 Dec 2026 (the manager's changes, branch demo/manager-changes)
+
+- Menu order for every role: Dashboard, Patients, OPD queue, then the rest. **Online booking removed** (tag `before-online-booking-removal`; the tables and enum values stay). **To departments removed** from Pharmacy (page, API, New sale option).
+- Doctor consultation: patient card, a full-width vitals band of tiles, full-width ruled notes with a "Pen · next" placeholder, then the prescription below.
+- Register patient: phone first, "Already registered?" panel (Open record, New visit), dense two-column form, State to City list (all of India, Karnataka by district, one data file), address order State, City, Address line 1, Address line 2, Pincode.
+- Patients list: no "Registered on"; an Actions column (new visit, a print menu that prints directly, edit).
+- Print sizes: patient file label 102 x 53 mm; bills and fee receipts 211 x 147 mm landscape; direct printing from a hidden frame; a visit token slip; one screen after Take cash with every print and Print all.
+- **Negative stock**: a short sale goes on (the nearest-expiry unexpired batch goes below 0), refused for Schedule H1 and X, a receipt offsets it, reports leave it out of the stock value and count it, screens show it. New migration `20261210100000_pharmacy_negative_stock`.
+- Details, the self-review and what could not be run: `docs/decisions/decisions-manager-changes.md`.
+
 ## 9 Dec 2026 (Bill this, blocked medicines, realistic dev data)
 
 - **Bill this** puts every sellable medicine of the prescription into the basket with the quantity worked out from dose x times a day x days, rounded up (a syrup in ml and an inhaler in puffs are rounded up to whole bottles and inhalers when the strength text says how much one holds). The prescription has no exact-quantity field, so the quantity is always worked out; the doctor's words show under the medicine name ("Prescribed: 1 tablet, Once a day, 15 days = 15 tablets"). The prescription window has a **Whole course** column.
