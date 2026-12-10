@@ -36,6 +36,20 @@ describe('transfer error messages', () => {
     );
   });
 
+  it('says in words that a medicine at negative stock cannot be sent, naming the item', () => {
+    const text = transferErrorMessage(
+      fail({
+        code: 'PHARMACY_CONFLICT',
+        status: 409,
+        reason: 'NEGATIVE_STOCK',
+        field: 'lines.1.medicineId',
+      }),
+    );
+    expect(text).toContain(copy.conflicts.NEGATIVE_STOCK!);
+    expect(text).toContain('2');
+    expect(copy.conflicts.NEGATIVE_STOCK).toMatch(/Receive the goods first/);
+  });
+
   it('puts the item number in front when the refusal names an item', () => {
     const text = transferErrorMessage(
       fail({

@@ -60,6 +60,11 @@ Billing continues when the shelf count is short. Rules:
 - Starting an audit lists batches below 0 as well as batches above 0 (`quantity_on_hand <> 0`), with the negative number as the system figure. Approval is unchanged: it posts counted minus the figure held when the count was typed. System -10, counted 0 posts +10 (batch 0); counted 4 posts +14 (batch 4). The result is never below 0, so the engine and the trigger accept it. A sale made after the count still gives `STOCK_MOVED_SINCE_COUNT`; a second approval posts nothing.
 - The count sheet shows the system figure as a red minus with the "Negative stock" badge.
 
+## Transfers refuse negative stock (10 Dec 2026, later)
+
+- A transfer line for a medicine that has ANY batch below 0 in the sending branch is refused with the reason `NEGATIVE_STOCK` ("... is at negative stock here. Receive the goods first, then send."). The shelf count of such a medicine cannot be trusted until a receipt clears the negative. The whole transfer is refused and nothing is written; other medicines can be sent in their own transfer.
+- A negative batch is never sent from (the stock engine only issues from batches above 0); the new check also covers a medicine that has a negative batch AND a positive one.
+
 ## Not run on this machine
 
 A Windows Application Control policy now blocks `pgcrypto.dll` of PostgreSQL 16 (`could not load library ... An Application Control policy has blocked this file`), so `hospigo_test` cannot be rebuilt: **no API test that needs the database and no Playwright run could be executed on 10 Dec 2026**, and `npm run dev:reset` was not run. The pure tests (web, the sample-template and rules specs, the negative-stock rules, the showcase data) did run. The database specs (`pharmacy-negative-stock.endpoints.spec.ts`, the updated sales, print and print-template specs) and the Playwright specs (`manager-changes.spec.ts`, `pharmacy-negative-stock.spec.ts`) are written but **unrun**: run `npm test -w @hospigo/api`, `npm run e2e:fresh`, `npm run e2e:stack` and `npm run e2e` once the policy allows the library.

@@ -116,6 +116,8 @@ export const pharmacyTransfersCopy = {
       MEDICINE_OFF_AT_DESTINATION: 'A medicine on the list is switched off at the other branch.',
       MEDICINE_INACTIVE: 'A medicine on the list is switched off.',
       INSUFFICIENT_STOCK: 'There is not enough unexpired stock of a medicine on the list.',
+      NEGATIVE_STOCK:
+        'This medicine is at negative stock here (sold before its goods were entered). Receive the goods first, then send it.',
       IDEMPOTENCY_KEY_REUSED: 'This request changed after it was sent. Reload and try again.',
       ALREADY_RECEIVED: 'This transfer was already confirmed with other numbers.',
       MEDICINE_OFF_FOR_BRANCH:

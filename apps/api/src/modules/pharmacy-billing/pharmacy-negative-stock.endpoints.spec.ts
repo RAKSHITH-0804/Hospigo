@@ -41,6 +41,9 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
     });
     return { m, batch };
   };
+  /** any user of hospital A (a movement and a cancelled audit need a person) */
+  const userId = async () =>
+    (await k.owner.user.findFirstOrThrow({ where: { tenantId: k.A.tenant } })).id;
   const loose = (medicineId: string, quantity: number) => [{ medicineId, unit: 'LOOSE', quantity }];
   const register = {
     lineIndex: 0,
@@ -364,7 +367,7 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
         k.owner.pharmacyStockMovement.create({
           data: {
             tenantId: k.A.tenant,
-            branchId: k.A.branch,
+            branchId: batch.branchId,
             medicineId: m.id,
             batchId: batch.id,
             movementType: 'WRITE_OFF',
@@ -372,7 +375,7 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
             costPerPackPaise: 5_000,
             unitsPerPack: 10,
             reason: 'Too much',
-            createdBy: k.t.adminUserId,
+            createdBy: await userId(),
             idempotencyKey: `${key()}-db-key`,
           },
         }),
@@ -449,10 +452,10 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
         .send({ lines: [{ lineId, countedUnits }] });
     const approve = (auditId: string) =>
       k.http().post(`/pharmacy/stock/audits/${auditId}/approve`).set(k.as(k.t.admin)).send();
-    const closeOpen = () =>
+    const closeOpen = async () =>
       k.owner.pharmacyStockAudit.updateMany({
         where: { tenantId: k.A.tenant, status: 'OPEN' },
-        data: { status: 'CANCELLED', cancelledBy: k.t.adminUserId, cancelledAt: new Date() },
+        data: { status: 'CANCELLED', cancelledBy: await userId(), cancelledAt: new Date() },
       });
     afterEach(closeOpen);
 

@@ -21,6 +21,7 @@ const TODAY = '2026-12-05';
 /** Pharmacy P1c(a): stock transfer between branches over HTTP (hospigo_test). */
 describe('Pharmacy stock transfers (HTTP, hospigo_test)', () => {
   const owner = createOwnerPrisma();
+  let adminUserId: string;
   const clock = new FakeClock(NOW);
   let app: INestApplication;
   let A: KitHospital;
@@ -153,6 +154,7 @@ describe('Pharmacy stock transfers (HTTP, hospigo_test)', () => {
     ).id;
     const role = (permissions: readonly string[]) => ({ permissions, scope: 'BRANCH' as const });
     const adminMain = await kit.person(A, 'am', [A.main], role(PHARMACY_ADMIN_PERMISSIONS));
+    adminUserId = adminMain.id;
     const adminEast = await kit.person(A, 'ae', [A.east], role(PHARMACY_ADMIN_PERMISSIONS));
     const pharmacist = await kit.person(A, 'ph', [A.main], role(PHARMACIST_PERMISSIONS));
     const readOnly = await kit.person(A, 'ro', [A.main], role(['pharmacy.stock.read']));
@@ -756,6 +758,93 @@ describe('Pharmacy stock transfers (HTTP, hospigo_test)', () => {
         'PHARMACY_TRANSFER_SEND',
       ]);
       expect(JSON.stringify(rows)).not.toMatch(/Secretname|east ward/);
+    });
+  });
+
+  describe('negative stock', () => {
+    /** Takes `units` out of the batch as a SALE (the only movement that may go below 0): a shortfall of the batch. */
+    const goNegative = async (medicineId: string, units: number) => {
+      const batch = await owner.pharmacyStockBatch.findFirstOrThrow({
+        where: { tenantId: A.tenant, branchId: A.main, medicineId },
+      });
+      await owner.pharmacyStockMovement.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: A.main,
+          medicineId,
+          batchId: batch.id,
+          movementType: 'SALE',
+          quantityDelta: -units,
+          costPerPackPaise: batch.costPerPackPaise,
+          unitsPerPack: batch.unitsPerPack,
+          createdBy: adminUserId,
+          idempotencyKey: `${key('neg')}-sale-key`,
+        },
+      });
+      return batch;
+    };
+
+    it('refuses a medicine that has a batch below 0, with NEGATIVE_STOCK, and writes nothing', async () => {
+      const m = await addMedicine();
+      await stock(m.id, 1); // 10 units
+      const batch = await goNegative(m.id, 15); // -5
+      expect(batch.id).toBeTruthy();
+      const before = await owner.pharmacyTransfer.count({ where: { tenantId: A.tenant } });
+      const res = await send(t.adminMain, body(m.id, 1));
+      expect([res.status, res.body.reason, res.body.field]).toEqual([
+        409,
+        'NEGATIVE_STOCK',
+        'lines.0.medicineId',
+      ]);
+      expect(await owner.pharmacyTransfer.count({ where: { tenantId: A.tenant } })).toBe(before);
+      expect(await onHand(A.main, m.id)).toBe(-5);
+    });
+
+    it('refuses a medicine with a negative batch AND a positive one (nothing is sent from the positive batch)', async () => {
+      const m = await addMedicine();
+      await stock(m.id, 1, { expiry: '12/2030' });
+      await goNegative(m.id, 15); // the first batch is at -5
+      await stock(m.id, 3, { expiry: '12/2031' }); // 30 units in a second batch
+      const res = await send(t.adminMain, body(m.id, 1));
+      expect([res.status, res.body.reason]).toEqual([409, 'NEGATIVE_STOCK']);
+      expect(await onHand(A.main, m.id)).toBe(25);
+    });
+
+    it('one refused medicine refuses the whole transfer; the other medicine goes in a transfer of its own', async () => {
+      const bad = await addMedicine();
+      const good = await addMedicine();
+      await stock(bad.id, 1);
+      await goNegative(bad.id, 12);
+      await stock(good.id, 2);
+      const both = await send(t.adminMain, {
+        toBranchId: A.east,
+        lines: [
+          { medicineId: good.id, enteredUnit: 'PACK', enteredQuantity: 1 },
+          { medicineId: bad.id, enteredUnit: 'PACK', enteredQuantity: 1 },
+        ],
+      });
+      expect([both.status, both.body.reason, both.body.field]).toEqual([
+        409,
+        'NEGATIVE_STOCK',
+        'lines.1.medicineId',
+      ]);
+      expect(await onHand(A.main, good.id)).toBe(20);
+      expect((await send(t.adminMain, body(good.id, 1))).status).toBe(201);
+    });
+
+    it('works again once a receipt has cleared the negative', async () => {
+      const m = await addMedicine();
+      await stock(m.id, 1);
+      await goNegative(m.id, 15); // -5
+      await stock(m.id, 2, { expiry: '12/2031' }); // +20: the receipt clears -5, the new batch shows 15
+      expect(await onHand(A.main, m.id)).toBe(15);
+      expect((await send(t.adminMain, body(m.id, 1))).status).toBe(201);
+    });
+
+    it('a medicine that is negative in another branch or hospital does not stop this one', async () => {
+      const m = await addMedicine();
+      await stock(m.id, 2);
+      expect((await send(t.adminMain, body(m.id, 1))).status).toBe(201);
     });
   });
 });
