@@ -37,7 +37,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  navItems.push(...modules);
+  // OPD queue sits right after Patients for every role; the other modules keep their order
+  navItems.push(
+    ...modules.filter((item) => item.href === '/app/opd'),
+    ...modules.filter((item) => item.href !== '/app/opd'),
+  );
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
