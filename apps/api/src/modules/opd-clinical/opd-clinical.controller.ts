@@ -21,10 +21,13 @@ import { ConsultationService } from './consultation.service';
 import {
   AddendumDto,
   AmendConsultationDto,
+  InkSaveDto,
   RecordVitalsDto,
   SaveNoteDto,
   SavePrescriptionDto,
 } from './dto/clinical.dto';
+import { INK_URL_FIELDS, type InkUrlField } from './ink/ink.config';
+import { InkService } from './ink/ink.service';
 import { OPD_CLINICAL_CONFIG as C } from './opd-clinical.config';
 import { VitalsService } from './vitals.service';
 
@@ -32,6 +35,13 @@ import { VitalsService } from './vitals.service';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 type HttpReq = { auth?: AccessClaims };
+
+function inkField(value: string): InkUrlField {
+  if (!(INK_URL_FIELDS as string[]).includes(value)) {
+    throw new BadRequestException('field must be symptoms, diagnosis or advice');
+  }
+  return value as InkUrlField;
+}
 
 /** Branch, tenant and user come ONLY from the verified token, never from the request. */
 function actorOf(req: HttpReq): Actor {
@@ -51,6 +61,7 @@ export class OpdClinicalController {
   constructor(
     private readonly consultations: ConsultationService,
     private readonly vitals: VitalsService,
+    private readonly ink: InkService,
   ) {}
 
   // ---------------------------------------------------------------------------- medicines
@@ -142,6 +153,30 @@ export class OpdClinicalController {
     @Body() body: SavePrescriptionDto,
   ) {
     return this.consultations.savePrescription(id, body, actorOf(req));
+  }
+
+  @Put('opd/visits/:id/consultation/ink/:field')
+  @HttpCode(200)
+  @RequirePermission('opd.notes.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Save the pen writing of one block (symptoms, diagnosis or advice) as strokes, or put the block back to typing. The strokes are stored first; the conversion to text runs in the background on our own server.',
+  })
+  async saveInk(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @Param('field') field: string,
+    @Body() body: InkSaveDto,
+  ) {
+    return this.ink.save(id, inkField(field), body, actorOf(req));
+  }
+
+  @Post('opd/visits/:id/consultation/ink/:field/convert')
+  @HttpCode(200)
+  @RequirePermission('opd.notes.write', { module: 'OPD' })
+  @ApiOperation({ summary: 'Convert the saved pen writing of one block to text again' })
+  async convertInk(@Req() req: HttpReq, @Param('id') id: string, @Param('field') field: string) {
+    return this.ink.convertAgain(id, inkField(field), actorOf(req));
   }
 
   @Post('opd/visits/:id/complete')

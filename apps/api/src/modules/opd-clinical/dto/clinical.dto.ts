@@ -5,6 +5,8 @@ import {
   ArrayMinSize,
   IsArray,
   IsDefined,
+  IsIn,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -44,6 +46,43 @@ export class SaveNoteDto {
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   followUpDate?: string;
+}
+
+/** Pen writing of one block: the strokes (checked by the service), or source TYPED to go back to typing. */
+export class InkSaveDto {
+  @ApiPropertyOptional({
+    description:
+      'The strokes: { v: 1, width, height, lineHeight?, strokes: [{ pts: [[x, y, pressure, time]] }] }',
+  })
+  @IsOptional()
+  @IsObject()
+  strokes?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ enum: ['TYPED'] })
+  @IsOptional()
+  @IsIn(['TYPED'])
+  source?: 'TYPED';
+}
+
+/** The pen writing an Admin changes in an amend, per block. */
+export class AmendInkDto {
+  @ApiPropertyOptional({ type: InkSaveDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InkSaveDto)
+  symptoms?: InkSaveDto;
+
+  @ApiPropertyOptional({ type: InkSaveDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InkSaveDto)
+  diagnosis?: InkSaveDto;
+
+  @ApiPropertyOptional({ type: InkSaveDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InkSaveDto)
+  advice?: InkSaveDto;
 }
 
 export class AddendumDto {
@@ -168,6 +207,15 @@ export class AmendConsultationDto {
   @IsString()
   @MaxLength(C.noteTextMaxLength)
   advice?: string;
+
+  @ApiPropertyOptional({
+    type: AmendInkDto,
+    description: 'Pen writing to change (the old writing is kept as a version)',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AmendInkDto)
+  ink?: AmendInkDto;
 
   @ApiPropertyOptional({ description: 'YYYY-MM-DD, or an empty text to clear' })
   @IsOptional()

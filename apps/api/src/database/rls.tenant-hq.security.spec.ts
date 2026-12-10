@@ -842,6 +842,18 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.consultations = note.id;
+    // a pen-writing sample of the note, made while the note is still a draft (a completed note's ink is frozen)
+    const noteInk = await prisma.consultationNoteInk.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        consultationId: note.id,
+        visitId: money.visit.id,
+        field: 'SYMPTOMS',
+        strokes: { v: 1, width: 1, height: 1, strokes: [] },
+      },
+    });
+    sampleB.consultation_note_inks = noteInk.id;
     const reading = await prisma.visitVitals.create({
       data: {
         tenantId: tenantB,

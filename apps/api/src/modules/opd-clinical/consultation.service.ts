@@ -25,6 +25,9 @@ import { OPD_CLINICAL_AUDIT as AUDIT, OPD_CLINICAL_CONFIG as C } from './opd-cli
 import { clinicalError, ClinicalErrorCode as E } from './opd-clinical.errors';
 import { OPD_INVESTIGATIONS_CONFIG as INVESTIGATIONS_C } from '../opd-investigations/opd-investigations.config';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
+import { INK_FIELDS, type InkColumn } from './ink/ink.config';
+import { InkService, type InkChange, type InkView } from './ink/ink.service';
+import { checkInk } from './ink/strokes';
 
 const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
 const clean = (s: string | undefined): string | null => {
@@ -182,9 +185,13 @@ export function effectiveSnapshotOf(
     : snapshotOfOriginal(note as unknown as NoteRow);
 }
 
-function toNoteView(note: NoteRow | null) {
+function toNoteView(
+  note: NoteRow | null,
+  ink: InkView = {},
+  versionInk: Record<string, InkColumn[]> = {},
+) {
   if (!note) {
-    return { consultation: null, prescription: [], addenda: [], versions: [] };
+    return { consultation: null, prescription: [], addenda: [], versions: [], ink };
   }
   const now = effectiveSnapshot(note);
   return {
@@ -203,8 +210,12 @@ function toNoteView(note: NoteRow | null) {
       updatedAt: note.updatedAt.toISOString(),
     },
     prescription: now.prescription,
+    /** Pen writing by note column (symptoms are `complaints`); empty for a typed note. */
+    ink,
     versions: note.versions.map((v) => ({
       versionNo: v.versionNo,
+      /** Blocks whose pen writing this version replaced (the older writing is kept). */
+      inkFields: versionInk[v.id] ?? [],
       reason: v.reason,
       editedBy: { id: v.editor.id, name: v.editor.displayName },
       at: v.createdAt.toISOString(),
@@ -231,6 +242,7 @@ export class ConsultationService {
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly ink: InkService,
   ) {}
 
   // ----------------------------------------------------------------------------- medicines
@@ -416,6 +428,12 @@ export class ConsultationService {
               ...fields,
             },
           });
+      // a block filled by pen keeps its converted text in step with the text the doctor typed or corrected
+      await this.ink.followText(tx, actor.tenantId, saved.id, {
+        complaints: fields.complaints,
+        diagnosis: fields.diagnosis,
+        advice: fields.advice,
+      });
       // Audit: which fields hold text, never the text itself.
       await this.audit(tx, actor, AUDIT.noteSaved, 'consultation', saved.id, {
         visitId: visit.id,
@@ -423,7 +441,7 @@ export class ConsultationService {
           (f) => fields[f] !== null,
         ),
       });
-      return toNoteView(await this.findNote(tx, actor, visit.id));
+      return this.noteView(tx, actor, await this.findNote(tx, actor, visit.id));
     });
   }
 
@@ -470,7 +488,7 @@ export class ConsultationService {
         itemCount: rows.length,
         unlistedCount: rows.filter((r) => r.isUnlisted).length,
       });
-      return toNoteView(await this.findNote(tx, actor, visit.id));
+      return this.noteView(tx, actor, await this.findNote(tx, actor, visit.id));
     });
   }
 
@@ -487,14 +505,16 @@ export class ConsultationService {
           replayed: true,
           visit: toVisitSummary(visit, prefix, today),
           doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, note),
-          ...toNoteView(note),
+          ...(await this.noteView(tx, actor, note)),
         };
       }
       this.requireInConsultation(visit);
+      // pen writing counts as written even when its text is still being converted or could not be
       if (
         !note ||
         (clean(note.complaints ?? undefined) === null &&
-          clean(note.diagnosis ?? undefined) === null)
+          clean(note.diagnosis ?? undefined) === null &&
+          !(await this.ink.hasPenText(tx, actor.tenantId, note.id)))
       ) {
         throw clinicalError(400, E.NOTE_EMPTY);
       }
@@ -520,7 +540,7 @@ export class ConsultationService {
         replayed: false,
         visit: toVisitSummary(fresh, prefix, today),
         doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, closed),
-        ...toNoteView(closed),
+        ...(await this.noteView(tx, actor, closed)),
       };
     });
   }
@@ -546,7 +566,29 @@ export class ConsultationService {
     if (reason === null || reason.length < C.amendReasonMinLength) {
       throw clinicalError(400, E.AMEND_REASON_REQUIRED);
     }
-    return this.tenantDb.withTenant(
+    const inkChanges: InkChange[] = [];
+    for (const [urlField, change] of Object.entries(body.ink ?? {}) as Array<
+      [keyof typeof INK_FIELDS, { strokes?: unknown; source?: string } | undefined]
+    >) {
+      if (!change) {
+        continue;
+      }
+      const column = INK_FIELDS[urlField].column;
+      if (change.source === 'TYPED') {
+        inkChanges.push({ column, source: 'TYPED' });
+        continue;
+      }
+      const checked = checkInk(change.strokes);
+      if (!checked.ok) {
+        throw clinicalError(
+          checked.reason === 'TOO_LARGE' ? 413 : 400,
+          checked.reason === 'TOO_LARGE' ? E.INK_TOO_LARGE : E.INK_INVALID,
+        );
+      }
+      inkChanges.push({ column, strokes: checked.doc });
+    }
+    const toConvert: string[] = [];
+    const result = await this.tenantDb.withTenant(
       async (tx) => {
         await lockVisit(tx, actor, visitId, null);
         const visit = await findClinicalVisit(tx, actor, visitId, null);
@@ -621,10 +663,15 @@ export class ConsultationService {
           }
           testsAdded = add.length;
         }
-        if (changed.length === 0 && testsAdded === 0) {
+        if (changed.length === 0 && testsAdded === 0 && inkChanges.length === 0) {
           throw clinicalError(409, E.AMEND_NOTHING_CHANGED);
         }
-        if (after.complaints === null && after.diagnosis === null) {
+        if (
+          after.complaints === null &&
+          after.diagnosis === null &&
+          !(await this.ink.hasPenText(tx, actor.tenantId, note.id)) &&
+          !inkChanges.some((c) => 'strokes' in c && c.column !== 'advice')
+        ) {
           throw clinicalError(400, E.NOTE_EMPTY);
         }
         const versionNo = note.versions.length + 1;
@@ -640,23 +687,41 @@ export class ConsultationService {
             editedBy: actor.userId,
           },
         });
+        // the old pen writing is copied to this version BEFORE the live writing changes (the database insists)
+        toConvert.push(
+          ...(await this.ink.amend(
+            tx,
+            actor,
+            { id: note.id, visitId: visit.id },
+            version.id,
+            inkChanges,
+          )),
+        );
         // Audit: which parts changed and the version number, never the words.
         await this.audit(tx, actor, AUDIT.noteAmended, 'consultation_version', version.id, {
           visitId: visit.id,
           consultationId: note.id,
           versionNo,
-          changed: testsAdded > 0 ? [...changed, 'testsAdded'] : changed,
+          changed: [
+            ...changed,
+            ...(testsAdded > 0 ? ['testsAdded'] : []),
+            ...inkChanges.map((c) => `ink:${c.column}`),
+          ],
           testsAdded,
         });
         const fresh = await this.findNote(tx, actor, visit.id);
         return {
           visit: toVisitSummary(visit, prefix, today),
           doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, fresh),
-          ...toNoteView(fresh),
+          ...(await this.noteView(tx, actor, fresh)),
         };
       },
       { amendAddsTests: (body.addTestIds?.length ?? 0) > 0 },
     );
+    for (const inkId of toConvert) {
+      await this.ink.enqueue(actor, inkId);
+    }
+    return result;
   }
 
   // ---------------------------------------------------------------------------------- read
@@ -679,7 +744,7 @@ export class ConsultationService {
       return {
         visit: toVisitSummary(visit, prefix, today),
         doctorDetails: await loadDoctorDetails(tx, actor, visit.doctorProfileId, note),
-        ...toNoteView(note),
+        ...(await this.noteView(tx, actor, note)),
       };
     });
   }
@@ -724,6 +789,18 @@ export class ConsultationService {
     if (visit.status !== 'IN_CONSULTATION') {
       throw clinicalError(409, E.VISIT_NOT_IN_CONSULTATION, { status: visit.status });
     }
+  }
+
+  /** The note as the screens read it, with the pen writing of its blocks. */
+  private async noteView(tx: TenantTx, actor: Actor, note: NoteRow | null) {
+    if (!note) {
+      return toNoteView(null);
+    }
+    return toNoteView(
+      note,
+      await this.ink.view(tx, actor.tenantId, note.id),
+      await this.ink.versionFields(tx, actor.tenantId, note.id),
+    );
   }
 
   async findNote(tx: TenantTx, actor: Actor, visitId: string) {

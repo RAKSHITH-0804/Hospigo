@@ -8,6 +8,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { createOwnerPrisma, createPgClient, withTenant } from '../../database/db-test.util';
+import { FakeHandwritingEngine } from './ink/engine/fake-engine';
+import { HANDWRITING_ENGINE } from './ink/engine/handwriting-engine';
+import { INK_QUEUE, type InkJobData } from './ink/ink.queue';
+import type { InkService } from './ink/ink.service';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -98,6 +102,9 @@ describe('OPD clinical endpoints: queue, note, prescription, vitals (HTTP)', () 
   jest.setTimeout(120_000);
   const owner = createOwnerPrisma();
   const clock = new FakeClock(new Date());
+  // pen writing: a fake engine and a queue that only collects the jobs (no model, no Redis job)
+  const engine = new FakeHandwritingEngine();
+  const inkJobs: InkJobData[] = [];
   let app: INestApplication;
   let tokenService: import('../auth/token.service').TokenService;
   const stamp = Date.now();
@@ -343,6 +350,14 @@ describe('OPD clinical endpoints: queue, note, prescription, vitals (HTTP)', () 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(CLOCK)
       .useValue(clock)
+      .overrideProvider(HANDWRITING_ENGINE)
+      .useValue(engine)
+      .overrideProvider(INK_QUEUE)
+      .useValue({
+        add: async (job: InkJobData) => {
+          inkJobs.push(job);
+        },
+      })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
     app.useGlobalPipes(
@@ -1798,6 +1813,251 @@ describe('OPD clinical endpoints: queue, note, prescription, vitals (HTTP)', () 
         },
       });
       expect(inserted.doctorDetails).toBeNull();
+    });
+  });
+
+  // ------------------------------------------------------------------- pen writing (handwriting)
+
+  describe('pen writing: strokes, conversion jobs, locking and versions', () => {
+    const strokes = (lines = 2) => ({
+      v: 1,
+      width: 800,
+      height: 600,
+      lineHeight: 52,
+      strokes: Array.from({ length: lines }, (_, i) => ({
+        pts: [
+          [10, 20 + i * 52, 0.5, 0],
+          [60, 30 + i * 52, 0.6, 10],
+          [110, 22 + i * 52, 0.5, 20],
+        ],
+      })),
+    });
+    const inkUrl = (id: string, field = 'symptoms') =>
+      `/opd/visits/${id}/consultation/ink/${field}`;
+    const ink = () =>
+      app.get<InkService>(
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('./ink/ink.service').InkService,
+      );
+    const runJobs = async () => {
+      while (inkJobs.length > 0) {
+        await ink().process(inkJobs.shift()!);
+      }
+    };
+    beforeEach(() => {
+      engine.available = true;
+      engine.failWith = null;
+      engine.text = null;
+      inkJobs.length = 0;
+    });
+
+    it('stores the strokes first, converts in the background and writes the text into the note column too', async () => {
+      const id = await started(A);
+      const saved = await put(A, 'doc1', inkUrl(id), { strokes: strokes() });
+      expect(saved.status).toBe(200);
+      expect(saved.body.field).toBe('complaints');
+      expect(saved.body.ink).toMatchObject({
+        source: 'PEN',
+        status: 'PENDING',
+        convertedText: null,
+      });
+      expect(inkJobs).toHaveLength(1);
+      const row = await owner.consultationNoteInk.findFirstOrThrow({ where: { visitId: id } });
+      expect((row.strokes as Loose).strokes).toHaveLength(2);
+      expect(row.conversionStatus).toBe('PENDING');
+      // the audit names the block and the number of points, never the writing
+      const audits = await auditRows(A, 'OPD_NOTE_INK_SAVE', row.id);
+      expect(audits).toHaveLength(1);
+      expect(JSON.stringify(audits[0]!.metadata)).not.toContain('"pts"');
+      expect(audits[0]!.metadata).toMatchObject({ field: 'complaints', source: 'PEN', points: 6 });
+
+      await runJobs();
+      const read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.ink.complaints).toMatchObject({
+        source: 'PEN',
+        status: 'DONE',
+        convertedText: 'fake line 1\nfake line 2',
+      });
+      const note = await owner.consultation.findFirstOrThrow({ where: { visitId: id } });
+      expect(note.complaints).toBe('fake line 1\nfake line 2');
+      const converted = await auditRows(A, 'OPD_NOTE_INK_CONVERT', row.id);
+      expect(converted[0]!.metadata).toMatchObject({ status: 'DONE', field: 'complaints' });
+      expect(JSON.stringify(converted[0]!.metadata)).not.toContain('fake line');
+    });
+
+    it('a failed or switched-off engine never blocks the doctor: strokes stay, text stays empty, the doctor types', async () => {
+      const id = await started(A);
+      engine.failWith = 'FAILED';
+      await put(A, 'doc1', inkUrl(id, 'diagnosis'), { strokes: strokes(1) });
+      await runJobs();
+      let read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.ink.diagnosis).toMatchObject({ status: 'FAILED', convertedText: null });
+      expect(read.body.ink.diagnosis.strokes.strokes).toHaveLength(1);
+      // the doctor types the text; the pen block follows it
+      expect((await saveNote(A, 'doc1', id, { diagnosis: 'Typed after failure' })).status).toBe(
+        200,
+      );
+      read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.ink.diagnosis.convertedText).toBe('Typed after failure');
+      // engine off: no job, status NONE; "Convert again" says FAILED and queues nothing
+      engine.available = false;
+      const off = await put(A, 'doc1', inkUrl(id, 'advice'), { strokes: strokes(1) });
+      expect(off.body.ink.status).toBe('NONE');
+      expect(inkJobs).toHaveLength(0);
+      const again = await post(A, 'doc1', `${inkUrl(id, 'advice')}/convert`);
+      expect(again.status).toBe(200);
+      expect(again.body.ink.status).toBe('FAILED');
+      // engine back on: Convert again queues a job
+      engine.available = true;
+      expect((await post(A, 'doc1', `${inkUrl(id, 'advice')}/convert`)).body.ink.status).toBe(
+        'PENDING',
+      );
+      expect(inkJobs).toHaveLength(1);
+    });
+
+    it('a row that stays PENDING for more than 10 minutes reads as FAILED', async () => {
+      const id = await started(A);
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });
+      clock.set(new Date(Date.now() + 11 * 60 * 1000));
+      const read = await get(A, 'doc1', `/opd/visits/${id}/consultation`);
+      expect(read.body.ink.complaints.status).toBe('FAILED');
+      expect(read.body.ink.complaints.strokes).not.toBeNull();
+    });
+
+    it('a job reads the newest strokes, and the converted text never overwrites what the doctor typed', async () => {
+      const id = await started(A);
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(2) });
+      expect(inkJobs).toHaveLength(2);
+      await runJobs();
+      let row = await owner.consultationNoteInk.findFirstOrThrow({ where: { visitId: id } });
+      expect(row.convertedText).toBe('fake line 1\nfake line 2');
+      // the doctor writes again and types text in the box before the job finishes: the typed text stays
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(3) });
+      await saveNote(A, 'doc1', id, { complaints: 'Typed by hand' });
+      await runJobs();
+      row = await owner.consultationNoteInk.findFirstOrThrow({ where: { visitId: id } });
+      expect(row.conversionStatus).toBe('DONE');
+      expect(
+        (await owner.consultation.findFirstOrThrow({ where: { visitId: id } })).complaints,
+      ).toBe('Typed by hand');
+    });
+
+    it('rejects bad strokes, bad fields and every person without notes.write; other hospitals get 404', async () => {
+      const id = await started(A);
+      expect((await put(A, 'doc1', inkUrl(id), { strokes: { v: 1 } })).status).toBe(400);
+      expect(
+        (
+          await put(A, 'doc1', inkUrl(id), {
+            strokes: { ...strokes(), strokes: [{ pts: [[1, 2, 3]] }] },
+          })
+        ).status,
+      ).toBe(400);
+      expect((await put(A, 'doc1', inkUrl(id, 'followup'), { strokes: strokes() })).status).toBe(
+        400,
+      );
+      expect((await put(A, 'doc1', inkUrl(id), { strokes: strokes(), extra: 1 })).status).toBe(400);
+      for (const who of ['recv', 'nurse', 'printer', 'amender', 'nobody']) {
+        expect((await put(A, who, inkUrl(id), { strokes: strokes() })).status).toBe(403);
+        expect((await post(A, who, `${inkUrl(id)}/convert`)).status).toBe(403);
+      }
+      expect((await put(B, 'doc1', inkUrl(id), { strokes: strokes() })).status).toBe(404);
+      // another doctor's visit is not found either
+      expect((await put(A, 'doc2', inkUrl(id), { strokes: strokes() })).status).toBe(404);
+      expect(await owner.consultationNoteInk.count({ where: { visitId: id } })).toBe(0);
+    });
+
+    it('a note written only by pen can be completed; reception cannot read ink, but the print route carries it', async () => {
+      const id = await started(A);
+      await put(A, 'doc1', inkUrl(id, 'diagnosis'), { strokes: strokes() });
+      // reception and nurse-without-write see no ink on the notes screen route
+      expect((await get(A, 'recv', `/opd/visits/${id}/consultation`)).status).toBe(403);
+      engine.failWith = 'FAILED';
+      await runJobs();
+      expect((await complete(A, 'doc1', id)).status).toBe(200);
+      // locked: no more writing after completion
+      const late = await put(A, 'doc1', inkUrl(id, 'diagnosis'), { strokes: strokes(3) });
+      expect(late.status).toBe(409);
+      const printed = await get(A, 'printer', `/opd/visits/${id}/print-data`);
+      expect(printed.status).toBe(200);
+      expect(printed.body.consultation.ink.diagnosis.strokes.strokes).toHaveLength(2);
+    });
+
+    it('the database refuses to change completed ink without an Admin amend, and an amend keeps the original ink as a version', async () => {
+      const id = await started(A);
+      await saveNote(A, 'doc1', id, { diagnosis: 'Base' });
+      await put(A, 'doc1', inkUrl(id, 'advice'), { strokes: strokes(1) });
+      await runJobs();
+      await complete(A, 'doc1', id);
+      // direct database change of the live strokes: refused by the trigger
+      await expect(
+        owner.consultationNoteInk.updateMany({
+          where: { visitId: id },
+          data: { strokes: { v: 1, width: 1, height: 1, strokes: [] } },
+        }),
+      ).rejects.toThrow();
+      // the Admin's amend: version first, old ink copied, then the live ink changes
+      const amended = await post(A, 'amender', `/opd/visits/${id}/consultation/amend`, {
+        reason: 'Doctor rewrote the advice',
+        ink: { advice: { strokes: strokes(3) } },
+      });
+      expect(amended.status).toBe(201);
+      expect(amended.body.versions[0].inkFields).toEqual(['advice']);
+      const rows = await owner.consultationNoteInk.findMany({
+        where: { visitId: id },
+        orderBy: { createdAt: 'asc' },
+      });
+      const history = rows.filter((r) => r.versionId !== null);
+      const live = rows.filter((r) => r.versionId === null);
+      expect(history).toHaveLength(1);
+      expect((history[0]!.strokes as Loose).strokes).toHaveLength(1);
+      expect(history[0]!.convertedText).toBe('fake line 1');
+      expect((live[0]!.strokes as Loose).strokes).toHaveLength(3);
+      // a history row can never be changed or deleted
+      await expect(
+        owner.consultationNoteInk.update({
+          where: { id: history[0]!.id },
+          data: { convertedText: 'x' },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        owner.consultationNoteInk.delete({ where: { id: live[0]!.id } }),
+      ).rejects.toThrow();
+      // the conversion of the new writing finishes on the completed note (allowed: it was PENDING)
+      await runJobs();
+      const done = await owner.consultationNoteInk.findFirstOrThrow({ where: { id: live[0]!.id } });
+      expect(done.conversionStatus).toBe('DONE');
+      const noteId = (await owner.consultation.findFirstOrThrow({ where: { visitId: id } })).id;
+      expect((await auditRows(A, 'OPD_NOTE_INK_AMEND', noteId)).length).toBe(1);
+    });
+
+    it('ink rows follow tenant isolation: another hospital sees none through the app role', async () => {
+      const id = await started(A);
+      await put(A, 'doc1', inkUrl(id), { strokes: strokes(1) });
+      const client = createPgClient('app');
+      await client.connect();
+      try {
+        const asB = await withTenant(client, B.tenant, async () =>
+          client.query(
+            'SELECT count(*)::int AS n FROM consultation_note_inks WHERE visit_id = $1',
+            [id],
+          ),
+        );
+        expect(asB.rows[0].n).toBe(0);
+        const none = await withTenant(client, null, async () =>
+          client.query('SELECT count(*)::int AS n FROM consultation_note_inks'),
+        );
+        expect(none.rows[0].n).toBe(0);
+        const asA = await withTenant(client, A.tenant, async () =>
+          client.query(
+            'SELECT count(*)::int AS n FROM consultation_note_inks WHERE visit_id = $1',
+            [id],
+          ),
+        );
+        expect(asA.rows[0].n).toBe(1);
+      } finally {
+        await client.end();
+      }
     });
   });
 
