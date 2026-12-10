@@ -1,9 +1,10 @@
 /**
  * Negative stock, the two small rules that need no database (so they are tested on their own).
  *
- *   1. Where a sale shortfall goes: the batch with the NEAREST expiry that is NOT expired (ties: the older batch).
+ *   1. Where a sale shortfall goes: the batch a NORMAL SALE would use: not expired AND outside the expiry stop window,
+ *      earliest expiry first (ties: the older batch). The batch may hold 0 units (all stock is used up first).
  *      A medicine of Schedule H1 or X never goes short (the register needs real stock), and a medicine with no
- *      unexpired batch at all has nowhere to put the shortfall: both are refused with a clear reason.
+ *      sellable batch at all has nowhere to put the shortfall: both are refused with a clear reason.
  *   2. How a receipt offsets it: the received units first fill the negative batches (nearest expiry first), only as
  *      far as the receipt covers. A receipt of 100 over -10 leaves 90 on the new batch and 0 on the old one; a receipt
  *      of 6 over -10 leaves 0 on the new batch and -4 on the old one.
@@ -20,7 +21,7 @@ export type ShortfallCandidate = {
 };
 
 export type ShortfallVerdict<T extends ShortfallCandidate> =
-  { ok: true; batch: T } | { ok: false; reason: 'RESTRICTED_SCHEDULE' | 'NO_USABLE_BATCH' };
+  { ok: true; batch: T } | { ok: false; reason: 'RESTRICTED_SCHEDULE' | 'NO_SELLABLE_BATCH' };
 
 /** The batch that takes a sale shortfall, or the reason there is none. */
 export function shortfallVerdict<T extends ShortfallCandidate>(input: {
@@ -28,12 +29,14 @@ export function shortfallVerdict<T extends ShortfallCandidate>(input: {
   candidates: readonly T[];
   /** the hospital day, YYYY-MM-DD */
   today: string;
+  /** True when a batch with this expiry (YYYY-MM-DD) may be sold today: outside the expiry stop window. */
+  isSellable: (expiryDate: string) => boolean;
 }): ShortfallVerdict<T> {
   if (SHORTFALL_BLOCKED_SCHEDULES.includes(input.schedule)) {
     return { ok: false, reason: 'RESTRICTED_SCHEDULE' };
   }
   const usable = input.candidates
-    .filter((b) => b.expiryDate >= input.today)
+    .filter((b) => b.expiryDate >= input.today && input.isSellable(b.expiryDate))
     .sort(
       (a, b) =>
         a.expiryDate.localeCompare(b.expiryDate) ||
@@ -41,7 +44,7 @@ export function shortfallVerdict<T extends ShortfallCandidate>(input: {
         a.id.localeCompare(b.id),
     );
   const first = usable[0];
-  return first ? { ok: true, batch: first } : { ok: false, reason: 'NO_USABLE_BATCH' };
+  return first ? { ok: true, batch: first } : { ok: false, reason: 'NO_SELLABLE_BATCH' };
 }
 
 export type NegativeBatch = {

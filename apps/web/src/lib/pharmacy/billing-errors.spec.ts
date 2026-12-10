@@ -17,6 +17,8 @@ describe('billing error sentences', () => {
       'PROFILE_MISSING',
       'GST_NOT_SET',
       'INSUFFICIENT_STOCK',
+      'NO_SELLABLE_BATCH',
+      'STOCK_SHORT_RESTRICTED',
       'BATCH_TOO_NEAR_EXPIRY',
       'PRICE_ABOVE_MRP',
       'REASON_REQUIRED',

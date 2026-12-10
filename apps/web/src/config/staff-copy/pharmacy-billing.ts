@@ -89,6 +89,8 @@ export const pharmacyBillingCopy = {
       UNIT_NOT_AVAILABLE: 'This medicine cannot be sold in that unit.',
       LOOSE_NOT_ALLOWED: 'This medicine cannot be sold loose.',
       INSUFFICIENT_STOCK: 'There is not enough stock. Available: {available}.',
+      NO_SELLABLE_BATCH:
+        'Every batch of this medicine is expired or too close to its expiry date, so the missing stock cannot be sold. Receive new stock first.',
       STOCK_SHORT_RESTRICTED:
         'Schedule H1 and X medicines are sold only from stock that is entered. Only {available} are entered, so this line cannot be sold. Receive the goods first.',
       BATCH_EXPIRED: 'That batch has expired.',

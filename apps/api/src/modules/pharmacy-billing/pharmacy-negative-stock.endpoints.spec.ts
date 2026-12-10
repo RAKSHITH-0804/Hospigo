@@ -118,10 +118,44 @@ describe('Pharmacy negative stock (HTTP, hospigo_test)', () => {
       }
     });
 
-    it('is refused when the medicine has no usable batch (nothing was ever received)', async () => {
+    it('is refused with NO_SELLABLE_BATCH when the medicine has no batch at all (nothing was ever received)', async () => {
       const m = await k.medicine({ canBeSoldLoose: true });
       const res = await sell(k.t.pharmacist, { lines: loose(m.id, 1), payments: cash(1_000) });
-      expect([res.status, res.body.reason]).toEqual([409, 'INSUFFICIENT_STOCK']);
+      expect([res.status, res.body.reason]).toEqual([409, 'NO_SELLABLE_BATCH']);
+    });
+
+    it('skips a batch inside the expiry stop window, like any sale: the shortfall goes to the next batch a normal sale would use', async () => {
+      const m = await k.medicine({ canBeSoldLoose: true });
+      // 01/2027 ends on 31 Jan 2027: inside the 3 month window of 8 Dec 2026; 12/2031 is outside it
+      expect(
+        (await k.receive(m.id, supplier, { enteredQuantity: 1, expiry: '01/2027' })).status,
+      ).toBe(201);
+      expect(
+        (await k.receive(m.id, supplier, { enteredQuantity: 1, expiry: '12/2031' })).status,
+      ).toBe(201);
+      const batches = await k.owner.pharmacyStockBatch.findMany({
+        where: { tenantId: k.A.tenant, medicineId: m.id },
+        orderBy: { expiryDate: 'asc' },
+      });
+      const res = await sell(k.t.pharmacist, { lines: loose(m.id, 25), payments: cash(25_000) });
+      expect(res.status).toBe(201);
+      expect(await onHand(batches[0]!.id)).toBe(10);
+      expect(await onHand(batches[1]!.id)).toBe(-15);
+    });
+
+    it('is refused when every batch is inside the stop window or expired, and the counter list does not offer it', async () => {
+      const m = await k.medicine({ canBeSoldLoose: true });
+      expect(
+        (await k.receive(m.id, supplier, { enteredQuantity: 1, expiry: '01/2027' })).status,
+      ).toBe(201);
+      const res = await sell(k.t.pharmacist, { lines: loose(m.id, 25), payments: cash(25_000) });
+      expect([res.status, res.body.reason]).toEqual([409, 'NO_SELLABLE_BATCH']);
+      const list = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .set(k.as(k.t.pharmacist))
+        .query({ ids: m.id });
+      expect(list.body.items[0]).toMatchObject({ canSell: false, shortfallOk: false });
     });
 
     it('still refuses a GST-less medicine, and a named batch that does not hold the units', async () => {

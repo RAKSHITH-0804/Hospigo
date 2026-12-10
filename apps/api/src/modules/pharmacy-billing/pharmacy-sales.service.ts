@@ -237,6 +237,7 @@ export class PharmacySalesService {
           const verdict = shortfallVerdict({
             schedule: m.schedule,
             today,
+            isSellable: (expiry) => isSellableBatch(expiry, today, stopMonths),
             candidates: candidates.map((b) => ({
               id: b.id,
               expiryDate: isoDate(b.expiryDate)!,
@@ -248,7 +249,7 @@ export class PharmacySalesService {
             return conflictAt(
               verdict.reason === 'RESTRICTED_SCHEDULE'
                 ? 'STOCK_SHORT_RESTRICTED'
-                : 'INSUFFICIENT_STOCK',
+                : 'NO_SELLABLE_BATCH',
               { field: `${f}.quantity`, available: availableBefore, short: need * levelUnits },
             );
           }
@@ -439,6 +440,7 @@ export class PharmacySalesService {
   private async counterRows(actor: PharmacyActor, f: { where: Prisma.Sql; order: Prisma.Sql }) {
     return this.tenantDb.withTenant(async (tx) => {
       const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
+      const defaultStopMonths = (await this.settingsOf(tx, actor.tenantId)).defaultExpiryStopMonths;
       const rows = await tx.$queryRaw<
         Array<{
           id: string;
@@ -452,7 +454,9 @@ export class PharmacySalesService {
           gstRateBp: number | null;
           sellableUnits: number;
           onHandUnits: number;
-          usableBatches: number;
+          /** expiry dates (YYYY-MM-DD) of the unexpired batches; the stop window is applied below */
+          unexpiredExpiries: string[] | null;
+          stopMonths: number | null;
           mrpPerPackPaise: number | null;
         }>
       >`SELECT m.id, m.code, m.name, m.manufacturer, m.schedule::text AS schedule,
@@ -460,7 +464,8 @@ export class PharmacySalesService {
                m.can_be_sold_loose AS "canBeSoldLoose", m.gst_rate_bp AS "gstRateBp",
                coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${today}::date AND b.quantity_on_hand > 0), 0)::int AS "sellableUnits",
                coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.quantity_on_hand > 0), 0)::int AS "onHandUnits",
-               (count(b.id) FILTER (WHERE b.expiry_date >= ${today}::date))::int AS "usableBatches",
+               array_agg(b.expiry_date::text) FILTER (WHERE b.expiry_date >= ${today}::date) AS "unexpiredExpiries",
+               m.expiry_stop_months AS "stopMonths",
                coalesce(
                  (array_agg(b.mrp_per_pack_paise ORDER BY b.expiry_date, b.created_at)
                     FILTER (WHERE b.quantity_on_hand > 0 AND b.expiry_date >= ${today}::date))[1],
@@ -478,10 +483,14 @@ export class PharmacySalesService {
          ORDER BY ${f.order}
          LIMIT 20`;
       return {
-        items: rows.map(({ onHandUnits, usableBatches, ...r }) => {
+        items: rows.map(({ onHandUnits, unexpiredExpiries, stopMonths, ...r }) => {
           // Short of entered stock the sale still goes on (the batch shows below 0 until the goods are received), but
           // never for Schedule H1 or X, and only when there is an unexpired batch to take the shortfall.
-          const shortfallOk = !['H1', 'NARCOTIC'].includes(r.schedule) && usableBatches > 0;
+          // a normal sale's rule: there must be a batch outside the expiry stop window to take the shortfall
+          const months = stopMonths ?? defaultStopMonths;
+          const shortfallOk =
+            !['H1', 'NARCOTIC'].includes(r.schedule) &&
+            (unexpiredExpiries ?? []).some((e) => isSellableBatch(e, today, months));
           const canSell = r.gstRateBp !== null && (r.sellableUnits > 0 || shortfallOk);
           return {
             ...r,

@@ -527,8 +527,8 @@ export class StockEngine {
       reference?: MovementReference;
       idempotencyKey: string;
       /**
-       * The sale is short of entered stock: the batch may go below 0 (negative stock) and may sit inside the expiry stop
-       * window. Only the sale service sets it, and never for Schedule H1 or X. Expired stock is still refused.
+       * The sale is short of entered stock: the batch may go below 0 (negative stock). Only the sale service sets it, and
+       * never for Schedule H1 or X. The batch must still be outside the expiry stop window (as for any sale).
        */
       allowShortfall?: boolean;
     },
@@ -555,7 +555,7 @@ export class StockEngine {
     }
     const batch = await this.lockBatch(tx, ctx, input.batchId);
     if (batch.expiryDate < ctx.today) throw new StockEngineError('BATCH_EXPIRED', 'batchId');
-    if (!input.allowShortfall && batch.expiryDate < input.minExpiry) {
+    if (batch.expiryDate < input.minExpiry) {
       throw new StockEngineError('BATCH_TOO_NEAR_EXPIRY', 'batchId', {
         expiryDate: batch.expiryDate,
       });
