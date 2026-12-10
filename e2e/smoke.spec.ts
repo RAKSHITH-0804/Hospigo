@@ -38,7 +38,7 @@ async function takeVisitWithCash(page: Page, doctor: RegExp): Promise<string> {
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
   return page.url().split('/visits/')[1]!.split('/')[0]!;
 }
 
@@ -52,9 +52,12 @@ test('reception registers a patient and takes a visit with cash payment', async 
   visitId = await takeVisitWithCash(page, /Sunita Deshpande/);
   const receipt = page.locator('main');
   await expect(receipt).toContainText(patientName);
-  await expect(receipt).toContainText('Token: T');
+  // since 10 Dec 2026 Take cash opens ONE screen with every print (token, fee receipt, file label)
+  await expect(receipt).toContainText('Payment done');
+  await expect(receipt).toContainText(/Token\s*T\d+/);
   await expect(receipt).toContainText('Paid');
-  await expect(receipt).toContainText('Payment: Cash');
+  await expect(receipt).toContainText('Cash');
+  await expect(receipt.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
 });
 
 test('the nurse records vitals', async ({ browser }) => {

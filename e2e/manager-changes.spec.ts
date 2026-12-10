@@ -1,0 +1,220 @@
+import { expect, test, type Page } from '@playwright/test';
+import { closeSessions, copy, sharedSession } from './helpers';
+
+/**
+ * The manager's changes of 10 Dec 2026: the menu order, no Online booking, phone-first registration with the State to
+ * City list, the Patients list actions with direct printing, and the one screen after Take cash. The negative-stock
+ * sale is in pharmacy-negative-stock.spec.ts.
+ */
+test.describe.configure({ mode: 'serial' });
+test.afterAll(closeSessions);
+
+const patients = copy.patients;
+const form = patients.form;
+const after = copy.opd.afterCash;
+const stamp = Date.now();
+const name = `Manager Probe ${stamp}`;
+const phone = `9${String(stamp).slice(-9)}`;
+let patientUrl = '';
+let patientId = '';
+
+/** Never open the real print window in a test; remember what was asked to print. */
+async function trapPrint(page: Page) {
+  await page.addInitScript(() => {
+    window.print = () => undefined;
+  });
+}
+
+test('the sidebar order is Dashboard, Patients, OPD queue, and there is no Online booking', async ({
+  browser,
+}) => {
+  for (const role of ['reception', 'doctor', 'superadmin'] as const) {
+    const page = await sharedSession(browser, role);
+    await page.goto('/app');
+    const labels = await page
+      .locator('nav.shell-nav a')
+      .evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    const at = (label: string) => labels.indexOf(label);
+    expect(at(copy.nav.dashboard)).toBe(0);
+    expect(at(copy.nav.patients)).toBeGreaterThan(at(copy.nav.dashboard));
+    expect(at(copy.nav.opdQueue)).toBe(at(copy.nav.patients) + 1);
+    expect(labels).not.toContain('Online booking');
+  }
+});
+
+test('registering: the phone number is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto('/app/patients/new');
+  const labels = await page
+    .locator('.patient-form-section label')
+    .evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
+  expect(labels[0]).toMatch(/^Phone/);
+  const address = labels.filter((t) =>
+    /^(State|City|Address line 1|Address line 2|Pincode)/.test(t),
+  );
+  expect(address.map((t) => t.replace(/ \*$/, ''))).toEqual([
+    'State',
+    'City',
+    'Address line 1',
+    'Address line 2',
+    'Pincode',
+  ]);
+});
+
+test('the City list follows the State: Karnataka lists Hubballi, Tamil Nadu lists Chennai', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto('/app/patients/new');
+  const city = page.getByLabel(form.addressCity, { exact: true });
+  await expect(city).toBeDisabled();
+  await page.getByLabel(form.addressState, { exact: true }).selectOption('Karnataka');
+  await expect(city).toBeEnabled();
+  await expect(city.locator('option', { hasText: 'Hubballi' })).toHaveCount(1);
+  await expect(city.locator('option', { hasText: 'Chennai' })).toHaveCount(0);
+  await city.selectOption('Hubballi');
+  await page.getByLabel(form.addressState, { exact: true }).selectOption('Tamil Nadu');
+  await expect(city).toHaveValue('');
+  await expect(city.locator('option', { hasText: 'Chennai' })).toHaveCount(1);
+});
+
+test('register a patient with the new form, then the same phone shows Already registered with Open record and New visit', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto('/app/patients/new');
+  await page.getByLabel(/^Phone/).fill(phone);
+  await page.getByLabel('Full name *').fill(name);
+  await page.getByRole('button', { name: 'Age', exact: true }).click();
+  await page.getByLabel('Age in years').fill('58');
+  await page.getByLabel(form.addressState, { exact: true }).selectOption('Karnataka');
+  await page.getByLabel(form.addressCity, { exact: true }).selectOption('Hubballi');
+  await page.getByLabel('Address line 1').fill('14, Vidyanagar Main Road');
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
+  patientUrl = page.url();
+  patientId = patientUrl.split('/patients/')[1]!;
+
+  await page.goto('/app/patients/new');
+  await page.getByLabel(/^Phone/).fill(phone);
+  const panel = page.getByTestId('patient-already-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText(name);
+  await expect(panel.getByRole('link', { name: `Open the record of ${name}` })).toHaveAttribute(
+    'href',
+    `/app/patients/${patientId}`,
+  );
+  await expect(panel.getByRole('link', { name: `Start a new visit for ${name}` })).toHaveAttribute(
+    'href',
+    `/app/patients/${patientId}/visits/new`,
+  );
+  // a number nobody has shows no panel
+  await page.getByLabel(/^Phone/).fill('9000000000');
+  await expect(panel).toHaveCount(0);
+});
+
+test('the Patients list has an Actions column (no Registered on) with three labelled icon buttons', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await trapPrint(page);
+  await page.goto('/app/patients');
+  await page.getByRole('searchbox').fill(name);
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /Registered on/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('columnheader', { name: patients.search.columns.actions }),
+  ).toBeVisible();
+  const a = patients.search.actions;
+  await expect(row.getByRole('link', { name: a.newVisit.replace('{name}', name) })).toBeVisible();
+  await expect(row.getByRole('link', { name: a.edit.replace('{name}', name) })).toHaveAttribute(
+    'href',
+    `/app/patients/${patientId}/edit`,
+  );
+  // the printer opens the menu; the label prints from a hidden frame (no preview page, no new tab)
+  const popups: unknown[] = [];
+  page.on('popup', (p) => popups.push(p));
+  await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
+  await expect(page.getByRole('menuitem')).toHaveText([
+    a.printFileLabel,
+    a.printVisitToken,
+    a.printFeeReceipt,
+  ]);
+  await page.getByRole('menuitem', { name: a.printFileLabel }).click();
+  await expect(page.locator('iframe.print-frame')).toHaveAttribute(
+    'src',
+    `/app/patients/${patientId}/card`,
+  );
+  await expect(page).toHaveURL(/\/app\/patients(\?|$)/);
+  expect(popups).toHaveLength(0);
+  // the token needs a visit: this patient has none yet
+  await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
+  await page.getByRole('menuitem', { name: a.printVisitToken }).click();
+  await expect(page.getByTestId('patient-action-notice')).toContainText(a.noVisit);
+});
+
+test('after Take cash ONE screen holds the visit token, the fee receipt and the file label, each with its own Print, plus Print all', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await trapPrint(page);
+  await page.goto(patientUrl);
+  await page.getByRole('link', { name: 'New visit' }).click();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
+  await page
+    .getByRole('button', { name: /Take cash/ })
+    .first()
+    .click();
+  await page.waitForURL(/\/done$/);
+  const main = page.locator('main');
+  await expect(main).toContainText(after.lead);
+  await expect(main).toContainText(after.printHint);
+  const visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
+  for (const title of [after.visitToken, after.feeReceipt, after.fileLabel]) {
+    await expect(main.getByRole('button', { name: `Print ${title}` })).toBeVisible();
+  }
+  await expect(main.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
+  // one Print: that one document goes to a hidden frame, and it is marked as sent
+  await main.getByRole('button', { name: `Print ${after.feeReceipt}` }).click();
+  await expect(page.locator('iframe.print-frame').first()).toHaveAttribute(
+    'src',
+    `/app/opd/visits/${visitId}/receipt`,
+  );
+  await expect(main.getByText(after.sent)).toHaveCount(1);
+  // the navigation buttons
+  await expect(main.getByRole('link', { name: after.toQueue })).toHaveAttribute('href', '/app/opd');
+  await expect(main.getByRole('link', { name: after.newVisit })).toHaveAttribute(
+    'href',
+    '/app/patients',
+  );
+  await expect(main.getByRole('link', { name: after.backToPatient })).toHaveAttribute(
+    'href',
+    `/app/patients/${patientId}`,
+  );
+  // the token slip and the file label pages exist and show the data
+  await page.goto(`/app/opd/visits/${visitId}/token`);
+  await expect(page.getByTestId('token-slip')).toContainText(name);
+  await expect(page.getByTestId('token-slip-number')).toContainText(/T\d+/);
+  await page.goto(`/app/patients/${patientId}/card`);
+  await expect(page.locator('body')).toContainText(name.toUpperCase());
+});
+
+test('the Patients list can now print the token and the fee receipt of the last visit', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await trapPrint(page);
+  await page.goto('/app/patients');
+  await page.getByRole('searchbox').fill(name);
+  const row = page.getByRole('row').filter({ hasText: name });
+  const a = patients.search.actions;
+  await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
+  await page.getByRole('menuitem', { name: a.printVisitToken }).click();
+  await expect(page.locator('iframe.print-frame').last()).toHaveAttribute(
+    'src',
+    /\/app\/opd\/visits\/[a-z0-9]+\/token$/,
+  );
+});

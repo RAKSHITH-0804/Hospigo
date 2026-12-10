@@ -70,7 +70,7 @@ test('the patient Bills tab lists the consultation bill with its type and a Prin
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
   await page.goto(patientUrl);
   await page.getByText(copy.patients.record.tabBills, { exact: true }).first().click();
   const main = page.locator('main');

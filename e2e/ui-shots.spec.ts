@@ -64,7 +64,7 @@ test('prepare: a started consultation', async ({ browser }) => {
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
   visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);
   await doctor.getByRole('button', { name: 'Start consultation' }).click();

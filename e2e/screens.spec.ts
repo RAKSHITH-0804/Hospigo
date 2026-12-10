@@ -47,7 +47,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
   visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
 
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);

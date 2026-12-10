@@ -29,7 +29,7 @@ test('register and take cash, then the queue shows the patient; search and filte
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
 
   await page.goto('/app/opd', { waitUntil: 'networkidle' });
   // the count cards and the tabs are there; the row of the new patient is listed

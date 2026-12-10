@@ -35,7 +35,7 @@ export async function makePrescription(
       .getByRole('button', { name: /Take cash/ })
       .first()
       .click();
-    await page.waitForURL(/\/receipt$/);
+    await page.waitForURL(/\/done$/);
     const visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
     const d = doctor.page;
     await d.goto(`/app/opd/visits/${visitId}/consult`);
