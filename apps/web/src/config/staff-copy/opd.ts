@@ -561,8 +561,6 @@ export const opdCopy = {
     print: 'Print',
     printOne: 'Print {what}',
     sent: 'Sent to printer',
-    visitToken: 'Visit token',
-    tokenDetail: 'Token {token} · small slip',
     feeReceipt: 'Fee receipt',
     feeReceiptDetail: '21.1 × 14.7 cm',
     fileLabel: 'Patient file label',

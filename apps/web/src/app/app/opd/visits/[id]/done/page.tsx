@@ -40,12 +40,6 @@ export default async function VisitDonePage({ params }: { params: Promise<{ id: 
     : null;
   const items = [
     {
-      key: 'token',
-      title: copy.visitToken,
-      detail: copy.tokenDetail.replace('{token}', token),
-      path: printPaths.visitToken(v.id),
-    },
-    {
       key: 'receipt',
       title: copy.feeReceipt,
       detail: copy.feeReceiptDetail,

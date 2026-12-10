@@ -3,7 +3,6 @@ import { directPrintConfig } from '@/config/print';
 /** The pages a person prints from a list or from the after-payment screen. */
 export const printPaths = {
   fileLabel: (patientId: string) => `/app/patients/${encodeURIComponent(patientId)}/card`,
-  visitToken: (visitId: string) => `/app/opd/visits/${encodeURIComponent(visitId)}/token`,
   feeReceipt: (visitId: string) => `/app/opd/visits/${encodeURIComponent(visitId)}/receipt`,
 } as const;
 

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PatientClinicalHistory } from '@/components/patients/patient-clinical-history';
+import { PrintMenu } from '@/components/print/print-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { patientsWebConfig } from '@/config/patients';
 import { staffCopy } from '@/config/staff-copy';
@@ -185,18 +186,7 @@ export function PatientRecord({
                 {staffCopy.opd.newVisit.action}
               </Link>
             ) : null}
-            <Link
-              href={`${base}/slip`}
-              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-            >
-              {copy.record.printSlipAction}
-            </Link>
-            <Link
-              href={`${base}/card`}
-              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-            >
-              {copy.record.printCardAction}
-            </Link>
+            <PrintMenu patientId={patient.id} name={patient.name} variant="button" />
             {canWrite ? (
               <Link href={`${base}/edit`} className={cn(buttonVariants(), 'touch-target')}>
                 {copy.record.editAction}

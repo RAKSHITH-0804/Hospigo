@@ -9,9 +9,8 @@ describe('direct printing', () => {
     document.querySelectorAll('iframe').forEach((f) => f.remove());
   });
 
-  it('the paths of the three documents', () => {
+  it('the paths of the two documents', () => {
     expect(printPaths.fileLabel('p 1')).toBe('/app/patients/p%201/card');
-    expect(printPaths.visitToken('v1')).toBe('/app/opd/visits/v1/token');
     expect(printPaths.feeReceipt('v1')).toBe('/app/opd/visits/v1/receipt');
   });
 

@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import PatientSlipPage from '@/app/app/patients/[id]/slip/page';
 import VisitReceiptPage from '@/app/app/opd/visits/[id]/receipt/page';
 import PrescriptionPrintPage from '@/app/app/opd/visits/[id]/prescription/page';
 import PatientReportPrintPage from '@/app/app/opd/visits/[id]/report/page';
@@ -83,15 +82,6 @@ const visit = {
     lines: [],
     payments: [],
   },
-};
-
-const patient = {
-  id: 'p1',
-  uhid: 'HSP-0001',
-  name: 'Asha Rao',
-  gender: null,
-  ageYears: 34,
-  phone: '9876543210',
 };
 
 function completedConsult(status: 'COMPLETED' | 'IN_CONSULTATION' = 'COMPLETED') {
@@ -216,49 +206,6 @@ describe('receipt page with a template', () => {
     routes.set('/opd/visits/p1', { status: 'notFound' });
     render(await VisitReceiptPage(idParams));
     expect(screen.getByText(staffCopy.opd.receipt.notFoundTitle)).toBeTruthy();
-  });
-});
-
-describe('registration slip page with a template', () => {
-  const template = withFields(makeTemplate('REGISTRATION_SLIP'), [
-    'uhid',
-    'patientName',
-    'branchName',
-  ]);
-
-  it('prints through the slip template with the active branch name', async () => {
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    routes.set('/print-templates/REGISTRATION_SLIP', ok(template));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('.print-sheet')).toBeTruthy();
-    expect(screen.getByText('HSP-0001')).toBeTruthy();
-    expect(screen.getByText('Main Branch')).toBeTruthy();
-    expect(screen.queryByText('9876543210')).toBeNull(); // phone is off
-  });
-
-  it('prints the logo on the registration slip', async () => {
-    const base2 = withFields(makeTemplate('REGISTRATION_SLIP'), ['patientName']);
-    const t = withBoxes(base2, [
-      ...base2.layout.elements,
-      { id: 'logo', type: 'IMAGE', slot: 'LOGO', xMm: 5, yMm: 5, widthMm: 30, heightMm: 20 },
-    ]);
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    routes.set('/print-templates/REGISTRATION_SLIP', ok(t));
-    routes.set('/settings/branding', ok({ logo: { id: 'logo-5' }, canWrite: false, limits: {} }));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('img.print-image')!.getAttribute('src')).toBe(
-      '/api/staff/images/logo-5',
-    );
-  });
-
-  it('falls back to the older slip without a usable template', async () => {
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('.print-sheet')).toBeNull();
-    expect(container.querySelector('.patient-slip')).toBeTruthy();
   });
 });
 

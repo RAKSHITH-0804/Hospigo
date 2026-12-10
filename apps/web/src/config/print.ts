@@ -10,9 +10,6 @@ export const directPrintConfig = {
   removeAfterMs: 120_000,
 } as const;
 
-/** The small slip with the visit token: 80 mm wide, 50 mm tall. */
-export const tokenSlipPageCss = '@page { size: 80mm 50mm; margin: 0; }';
-
 export const printDesignerConfig = {
   /** Boxes on one page (the API refuses more). */
   maxElements: 40,

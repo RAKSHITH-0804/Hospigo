@@ -1,12 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import PatientsPage from '@/app/app/patients/page';
 import NewPatientPage from '@/app/app/patients/new/page';
 import PatientRecordPage from '@/app/app/patients/[id]/page';
 import EditPatientPage from '@/app/app/patients/[id]/edit/page';
-import PatientSlipPage from '@/app/app/patients/[id]/slip/page';
 import MyProfilePage from '@/app/app/profile/page';
 import SettingsIndexPage from '@/app/app/settings/page';
 import SettingsSectionPage from '@/app/app/settings/[section]/page';
@@ -73,11 +72,6 @@ jest.mock('@/components/patients/patient-form', () => ({
 jest.mock('@/components/patients/patient-record', () => ({
   PatientRecord: (props: Record<string, unknown>) => (
     <div data-testid="patient-record" data-props={JSON.stringify(props)} />
-  ),
-}));
-jest.mock('@/components/patients/patient-slip', () => ({
-  PatientSlip: (props: Record<string, unknown>) => (
-    <div data-testid="patient-slip" data-props={JSON.stringify(props)} />
   ),
 }));
 jest.mock('@/components/patients/uhid-start-card', () => ({
@@ -450,76 +444,6 @@ describe('patients pages', () => {
     fetchMock.mockImplementation(byPath(ok(formConfig), { status: 'notFound' }));
     render(await EditPatientPage(idParams));
     expect(propsOf('patient-form').boot).toEqual({ failure: 'notFound' });
-  });
-
-  it('slip page requires read, passes the session hospital name and injects @page size', async () => {
-    requireKindMock.mockResolvedValue(hospitalSession([]));
-    await expect(PatientSlipPage(idParams)).rejects.toThrow(NO_PERMISSION);
-
-    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? ok(formConfig) : ok(patient)),
-    );
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip')).toEqual({
-      patient,
-      hospitalName: 'Demo Hospital One',
-      relative: '',
-    });
-    expect(container.querySelector('style')?.textContent).toBe('@page { size: A4; margin: 0; }');
-  });
-
-  it('slip page falls back to the brand when the hospital has no name', async () => {
-    requireKindMock.mockResolvedValue(
-      hospitalSession(['patients.registry.read'], { hospitalName: null }),
-    );
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? ok(formConfig) : ok(patient)),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').hospitalName).toBe(staffCopy.brand);
-  });
-
-  it('slip page prints the relation and the relative name together, and still works without the form config', async () => {
-    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
-    const withRelative = {
-      ...patient,
-      customFieldValues: [
-        { code: 'relation_type', optionLabel: 'S/O' },
-        { code: 'relative_name', valueText: 'Ravi Kumar' },
-      ],
-    };
-    const relativeFields = [
-      {
-        code: 'relation_type',
-        label: 'r',
-        dataType: 'DROPDOWN',
-        required: false,
-        sortOrder: 1,
-        section: 'RELATIVE',
-      },
-      {
-        code: 'relative_name',
-        label: 'n',
-        dataType: 'TEXT',
-        required: false,
-        sortOrder: 2,
-        section: 'RELATIVE',
-      },
-    ];
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(
-        path.includes('form-config') ? ok({ fields: relativeFields }) : ok(withRelative),
-      ),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').relative).toBe('S/O Ravi Kumar');
-    cleanup();
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? { status: 'error' } : ok(withRelative)),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').relative).toBe('');
   });
 
   describe('settings routes', () => {

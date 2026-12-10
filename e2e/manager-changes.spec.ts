@@ -138,25 +138,27 @@ test('the Patients list has an Actions column (no Registered on) with three labe
   const popups: unknown[] = [];
   page.on('popup', (p) => popups.push(p));
   await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
-  await expect(page.getByRole('menuitem')).toHaveText([
-    a.printFileLabel,
-    a.printVisitToken,
-    a.printFeeReceipt,
-  ]);
-  await page.getByRole('menuitem', { name: a.printFileLabel }).click();
+  const pm = patients.printMenu;
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await expect(page.getByRole('menuitem').nth(0)).toContainText(pm.fileLabel);
+  await expect(page.getByRole('menuitem').nth(1)).toContainText(pm.feeReceipt);
+  await expect(page.getByRole('menu')).not.toContainText(/token/i);
+  await page.getByRole('menuitem', { name: new RegExp(pm.fileLabel) }).click();
   await expect(page.locator('iframe.print-frame')).toHaveAttribute(
     'src',
     `/app/patients/${patientId}/card`,
   );
   await expect(page).toHaveURL(/\/app\/patients(\?|$)/);
   expect(popups).toHaveLength(0);
-  // the token needs a visit: this patient has none yet
+  // the fee receipt needs a visit: this patient has none yet, so the item is disabled with the hint
   await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
-  await page.getByRole('menuitem', { name: a.printVisitToken }).click();
-  await expect(page.getByTestId('patient-action-notice')).toContainText(a.noVisit);
+  await expect(page.getByTestId('print-item-feeReceipt')).toBeDisabled();
+  await expect(page.getByTestId('print-item-feeReceipt')).toContainText(pm.noVisit);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('after Take cash ONE screen holds the visit token, the fee receipt and the file label, each with its own Print, plus Print all', async ({
+test('after Take cash ONE screen holds the fee receipt and the file label, each with its own Print, plus Print all', async ({
   browser,
 }) => {
   const page = await sharedSession(browser, 'reception');
@@ -173,10 +175,10 @@ test('after Take cash ONE screen holds the visit token, the fee receipt and the 
   await expect(main).toContainText(after.lead);
   await expect(main).toContainText(after.printHint);
   const visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
-  for (const title of [after.visitToken, after.feeReceipt, after.fileLabel]) {
+  for (const title of [after.feeReceipt, after.fileLabel]) {
     await expect(main.getByRole('button', { name: `Print ${title}` })).toBeVisible();
   }
-  await expect(main.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Print all (2)' })).toBeVisible();
   // one Print: that one document goes to a hidden frame, and it is marked as sent
   await main.getByRole('button', { name: `Print ${after.feeReceipt}` }).click();
   await expect(page.locator('iframe.print-frame').first()).toHaveAttribute(
@@ -194,17 +196,12 @@ test('after Take cash ONE screen holds the visit token, the fee receipt and the 
     'href',
     `/app/patients/${patientId}`,
   );
-  // the token slip and the file label pages exist and show the data
-  await page.goto(`/app/opd/visits/${visitId}/token`);
-  await expect(page.getByTestId('token-slip')).toContainText(name);
-  await expect(page.getByTestId('token-slip-number')).toContainText(/T\d+/);
+  // the file label page exists and shows the data
   await page.goto(`/app/patients/${patientId}/card`);
   await expect(page.locator('body')).toContainText(name.toUpperCase());
 });
 
-test('the Patients list can now print the token and the fee receipt of the last visit', async ({
-  browser,
-}) => {
+test('the Patients list can now print the fee receipt of the last visit', async ({ browser }) => {
   const page = await sharedSession(browser, 'reception');
   await trapPrint(page);
   await page.goto('/app/patients');
@@ -212,9 +209,9 @@ test('the Patients list can now print the token and the fee receipt of the last 
   const row = page.getByRole('row').filter({ hasText: name });
   const a = patients.search.actions;
   await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
-  await page.getByRole('menuitem', { name: a.printVisitToken }).click();
+  await page.getByTestId('print-item-feeReceipt').click();
   await expect(page.locator('iframe.print-frame').last()).toHaveAttribute(
     'src',
-    /\/app\/opd\/visits\/[a-z0-9]+\/token$/,
+    /\/app\/opd\/visits\/[a-z0-9]+\/receipt$/,
   );
 });

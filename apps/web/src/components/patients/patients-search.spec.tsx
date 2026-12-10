@@ -413,7 +413,7 @@ describe('PatientsSearch', () => {
     ).toBe('/app/patients/p1/edit');
   });
 
-  it('the print button opens a menu with the file label, the visit token and the fee receipt', async () => {
+  it('the print button opens a menu with only the file label and the fee receipt', async () => {
     renderSearch(initialState({ result: page([item()]) }), { canWrite: true });
     fireEvent.click(
       screen.getByRole('button', {
@@ -421,11 +421,10 @@ describe('PatientsSearch', () => {
       }),
     );
     const names = screen.getAllByRole('menuitem').map((m) => m.textContent);
-    expect(names).toEqual([
-      copy.search.actions.printFileLabel,
-      copy.search.actions.printVisitToken,
-      copy.search.actions.printFeeReceipt,
-    ]);
+    expect(names).toHaveLength(2);
+    expect(names[0]).toContain(copy.printMenu.fileLabel);
+    expect(names[1]).toContain(copy.printMenu.feeReceipt);
+    expect(names.join(' ')).not.toMatch(/token/i);
   });
 
   it('a person who may not register has no New visit or edit button, only the print menu', () => {

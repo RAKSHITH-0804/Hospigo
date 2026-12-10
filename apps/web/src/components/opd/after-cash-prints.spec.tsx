@@ -11,7 +11,6 @@ jest.mock('@/lib/print/direct-print', () => ({
 
 const copy = staffCopy.opd.afterCash;
 const items: AfterCashItem[] = [
-  { key: 'token', title: copy.visitToken, detail: 'Token T22 · small slip', path: '/t' },
   { key: 'receipt', title: copy.feeReceipt, detail: copy.feeReceiptDetail, path: '/r' },
   { key: 'label', title: copy.fileLabel, detail: copy.fileLabelDetail, path: '/l' },
 ];
@@ -19,9 +18,9 @@ const items: AfterCashItem[] = [
 beforeEach(() => printMock.mockClear());
 
 describe('the prints after Take cash', () => {
-  it('shows one row per document, each with its own Print button, and Print all (3)', () => {
+  it('shows one row per document, each with its own Print button, and Print all (2)', () => {
     render(<AfterCashPrints items={items} />);
-    expect(screen.getByRole('button', { name: 'Print all (3)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print all (2)' })).toBeTruthy();
     for (const item of items) {
       expect(screen.getByRole('button', { name: `Print ${item.title}` })).toBeTruthy();
     }
@@ -37,11 +36,11 @@ describe('the prints after Take cash', () => {
     expect(screen.getAllByText(copy.sent)).toHaveLength(1);
   });
 
-  it('Print all prints the three, in order', async () => {
+  it('Print all prints the two, in order', async () => {
     render(<AfterCashPrints items={items} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Print all (3)' }));
-    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(3));
-    expect(printMock.mock.calls.map((c) => c[0])).toEqual(['/t', '/r', '/l']);
-    await waitFor(() => expect(screen.getAllByText(copy.sent)).toHaveLength(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Print all (2)' }));
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(2));
+    expect(printMock.mock.calls.map((c) => c[0])).toEqual(['/r', '/l']);
+    await waitFor(() => expect(screen.getAllByText(copy.sent)).toHaveLength(2));
   });
 });

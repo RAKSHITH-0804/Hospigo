@@ -1481,41 +1481,6 @@ h1.type-heading {
   pointer-events: none;
 }
 
-/* The visit token slip: 80 x 50 mm, black on white. */
-.token-slip {
-  display: flex;
-  flex-direction: column;
-  gap: 1mm;
-  width: 80mm;
-  height: 50mm;
-  box-sizing: border-box;
-  padding: 4mm;
-  background: white;
-  color: black;
-  text-align: center;
-}
-.token-slip-hospital {
-  margin: 0;
-  font-size: 9pt;
-  font-weight: 600;
-}
-.token-slip-label {
-  margin: 0;
-  font-size: 8pt;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.token-slip-number {
-  margin: 0;
-  font-size: 30pt;
-  font-weight: 700;
-  line-height: 1.1;
-}
-.token-slip-line {
-  margin: 0;
-  font-size: 9pt;
-}
-
 /* Patients list: the three icon buttons of a row. */
 .patient-actions {
   display: inline-flex;
@@ -1545,24 +1510,44 @@ h1.type-heading {
   width: var(--size-row-action-icon);
   height: var(--size-row-action-icon);
 }
-.patient-print-menu {
+.print-menu-panel {
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
-  min-width: 12rem;
-  padding: var(--sp-1);
+  width: 16rem;
+  max-width: calc(100vw - var(--sp-4));
+  padding: var(--sp-2);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-overlay);
 }
-.patient-print-item {
-  min-height: var(--size-touch);
-  padding: 0 var(--sp-3);
+.print-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--sp-2) var(--sp-3);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
+  color: var(--foreground);
   text-align: start;
   cursor: pointer;
 }
-.patient-print-item:hover,
-.patient-print-item:focus-visible {
+.print-menu-item:hover:not(:disabled),
+.print-menu-item:focus-visible {
   background: var(--muted);
+}
+.print-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.print-menu-item-title {
+  font-weight: 600;
+}
+.print-menu-item-hint {
+  font-size: var(--font-size-small);
+  color: var(--muted-foreground);
 }
 
 /* After Take cash: the prints on one screen, and the visit summary beside them. */

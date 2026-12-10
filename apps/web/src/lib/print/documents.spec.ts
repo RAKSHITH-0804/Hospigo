@@ -2,13 +2,11 @@ import { staffCopy } from '@/config/staff-copy';
 import type { ConsultationResponse, VitalsResponse } from '@/lib/opd/clinical-types';
 import type { VisitTestsResponse } from '@/lib/opd/tests-types';
 import type { VisitView } from '@/lib/opd/types';
-import type { PatientDetail } from '@/lib/patients/types';
 import {
   patientCardItems,
   patientReportItems,
   prescriptionItems,
   receiptItems,
-  slipItems,
   withExtraValues,
 } from './documents';
 import { DOC_FIELD_ORDER } from './form';
@@ -283,97 +281,9 @@ describe('receiptItems', () => {
   });
 });
 
-const patient: PatientDetail = {
-  id: 'p1',
-  uhid: 'HSP-0001',
-  name: 'Asha Rao',
-  gender: 'F',
-  dateOfBirth: null,
-  ageYears: 34,
-  dobIsEstimated: false,
-  phone: ' 9876543210 ',
-  email: null,
-  addressStreet: '12 Lake Road',
-  addressCross: null,
-  addressArea: '  ',
-  addressCity: 'Mysuru',
-  addressState: 'Karnataka',
-  addressPincode: '570001',
-  registeredBranchId: 'b1',
-  isActive: true,
-  customFieldValues: [],
-};
-
 describe('the designer value lists', () => {
   it('are the same as the API lists, so every value the API can print is offered in the designer', () => {
     expect(DOC_FIELD_ORDER).toEqual(API_FIELDS);
-  });
-});
-
-describe('slipItems', () => {
-  it('has exactly the slip fields of the API in order and joins only the address parts that exist', () => {
-    const items = slipItems(patient, 'Main Branch', 'Demo Hospital');
-    expect(items.map((i) => i.key)).toEqual([...API_FIELDS.REGISTRATION_SLIP]);
-    expect(textOf(items, 'address')).toBe('12 Lake Road, Mysuru, Karnataka, 570001');
-    expect(textOf(items, 'phone')).toBe('9876543210');
-    expect(textOf(items, 'branchName')).toBe('Main Branch');
-    expect(textOf(items, 'age')).toBe('34 y');
-  });
-
-  it('prints the relation and the relative name together on one line', () => {
-    const fields = [
-      {
-        code: 'relation_type',
-        label: 'r',
-        dataType: 'DROPDOWN',
-        required: false,
-        sortOrder: 1,
-        section: 'RELATIVE',
-      },
-      {
-        code: 'relative_name',
-        label: 'n',
-        dataType: 'TEXT',
-        required: false,
-        sortOrder: 2,
-        section: 'RELATIVE',
-      },
-    ];
-    const items = slipItems(
-      {
-        ...patient,
-        customFieldValues: [
-          { code: 'relative_name', valueText: 'Ravi Kumar' },
-          { code: 'relation_type', optionLabel: 'S/O' },
-        ],
-      },
-      null,
-      'Demo Hospital',
-      fields,
-    );
-    expect(textOf(items, 'relative')).toBe('S/O Ravi Kumar');
-    // without the form config or values nothing is printed
-    expect(textOf(slipItems(patient, null, 'Demo Hospital'), 'relative')).toBe('');
-  });
-
-  it('prints nothing for what the patient does not have', () => {
-    const items = slipItems(
-      {
-        ...patient,
-        phone: null,
-        gender: null,
-        ageYears: null,
-        addressStreet: null,
-        addressCity: null,
-        addressState: null,
-        addressPincode: null,
-      },
-      null,
-      'Demo Hospital',
-    );
-    for (const key of ['phone', 'gender', 'age', 'address', 'branchName', 'registeredOn']) {
-      expect({ key, value: textOf(items, key) }).toEqual({ key, value: '' });
-    }
   });
 });
 
@@ -618,8 +528,5 @@ describe('patientCardItems and the receptionist name', () => {
     expect(textOf(items, 'receptionistName')).toBe('Receptionist One');
     expect(textOf(items, 'age')).toBe('~5 m 12 d');
     expect(textOf(items, 'address')).toBe('Main Road, Hubli');
-    expect(textOf(slipItems(patient, 'Main', 'Demo Hospital'), 'receptionistName')).toBe(
-      'Receptionist One',
-    );
   });
 });

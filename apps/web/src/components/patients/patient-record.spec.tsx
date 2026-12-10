@@ -3,7 +3,6 @@ import path from 'path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { PatientRecord } from '@/components/patients/patient-record';
-import { PatientSlip } from '@/components/patients/patient-slip';
 import { staffCopy } from '@/config/staff-copy';
 import { safePaperSize, slipPageRule } from '@/lib/patients/format';
 import type { PatientDetail } from '@/lib/patients/types';
@@ -114,14 +113,13 @@ describe('PatientRecord', () => {
     );
   });
 
-  it('links to edit (write only) and slip', () => {
+  it('links to edit (write only); one Print menu replaces the slip and card buttons', () => {
     const { unmount } = render(<PatientRecord patient={detail} labels={labels} canWrite />);
     expect(screen.getByRole('link', { name: copy.record.editAction }).getAttribute('href')).toBe(
       '/app/patients/p1/edit',
     );
-    expect(
-      screen.getByRole('link', { name: copy.record.printSlipAction }).getAttribute('href'),
-    ).toBe('/app/patients/p1/slip');
+    expect(screen.getByRole('button', { name: copy.printMenu.trigger })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /slip|card/i })).toBeNull();
     unmount();
     render(<PatientRecord patient={detail} labels={labels} canWrite={false} />);
     expect(screen.queryByRole('link', { name: copy.record.editAction })).toBeNull();
@@ -138,28 +136,6 @@ describe('PatientRecord', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: copy.record.tabOverview }));
     expect(screen.getByText(copy.record.sectionDemographics)).toBeTruthy();
-  });
-});
-
-describe('PatientSlip', () => {
-  it('renders the hospital name and patient details inside the print root', () => {
-    const { container } = render(<PatientSlip patient={detail} hospitalName="Demo Hospital One" />);
-    expect(screen.getByText('Demo Hospital One')).toBeTruthy();
-    const slip = container.querySelector('.patient-slip');
-    expect(slip).toBeTruthy();
-    expect(container.querySelector('.patient-slip-print-root')?.contains(slip)).toBe(true);
-    expect(slip?.textContent).toContain('NREG0001');
-    expect(slip?.textContent).toContain('Mock Alpha');
-    expect(slip?.textContent).toContain('+919876543210');
-    expect(container.querySelector('.no-print')?.textContent).toContain(copy.slip.print);
-  });
-
-  it('prints through window.print', () => {
-    const printMock = jest.fn();
-    window.print = printMock;
-    render(<PatientSlip patient={detail} hospitalName="Demo Hospital One" />);
-    fireEvent.click(screen.getByRole('button', { name: copy.slip.print }));
-    expect(printMock).toHaveBeenCalledTimes(1);
   });
 });
 

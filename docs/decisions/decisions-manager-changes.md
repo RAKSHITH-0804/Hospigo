@@ -23,14 +23,14 @@ The menu item, the page, the `sales/department-summary` endpoint and the "Medici
 - **Bill and fee receipt: 211 x 147 mm landscape**: new preset `BILL_LANDSCAPE`, the default of `RECEIPT` and `TESTS_RECEIPT`; the OPD receipt fallback page uses `@page { size: 211mm 147mm }`; the pharmacy bill has the print layout `BILL` (old settings `A4` and `A5` print as `BILL`; `TEXT` stays). The shared header, the DUPLICATE stamp, UHID, "Paid by", the thank-you line and the rate excluding GST are kept.
 - A hospital that already saved its own template keeps it; it gets the new size by choosing a new built-in design.
 - **Direct printing**: the page is loaded in a hidden frame and `print()` is called on it, so no preview page opens in the app. A browser still shows its own print window unless Chrome runs with `--kiosk-printing` (noted in the manual test file).
-- New small slip: the visit token, 80 x 50 mm (`/app/opd/visits/[id]/token`).
+- The small visit-token slip (80 x 50 mm) was built first and then **removed** by decision (see "Review round 2" below). The token number stays on the fee receipt.
 
 ## Screens
 
 - Consultation: patient card, full-width Vitals band (tiles, label above value), full-width Notes with large ruled areas and a **Type | Pen · next** placeholder (no pen input yet), then the Prescription below. Save, complete and queue logic unchanged.
 - Register patient: phone first; as soon as 10 digits are typed the existing patient search (this hospital) lists patients with that number (**Already registered?**: Open record, New visit); address order State, City, Address line 1 (= `addressStreet`), Address line 2 (= `addressArea`), Pincode; the City list follows the State. All states and union territories are in ONE file, `apps/web/src/data/india-states-cities.ts` (Karnataka by its 31 districts). No schema change. The old "Cross" address box is no longer shown (its value is kept on an edit).
-- Patients list: no "Registered on"; an Actions column with **+** (new visit), a **printer** menu (Patient file label, Visit token, Fee receipt, printed directly) and a **pen** (edit). Every icon button has an `aria-label`. The token and receipt are those of the patient's last visit (new proxy route `GET /api/staff/patients/[id]/visits`).
-- After Take cash: one screen `/app/opd/visits/[id]/done` with the three prints, a Print button each, Print all, and the three navigation buttons.
+- Patients list: no "Registered on"; an Actions column with **+** (new visit), a **printer** drop-down (Patient file label, Fee receipt, printed directly) and a **pen** (edit). Every icon button has an `aria-label`. The token and receipt are those of the patient's last visit (new proxy route `GET /api/staff/patients/[id]/visits`).
+- After Take cash: one screen with the prints, a Print button each, Print all, and the three navigation buttons (first built as `/app/opd/visits/[id]/done`; see "Review round 2").
 
 ## Negative stock
 
