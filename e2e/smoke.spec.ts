@@ -82,7 +82,7 @@ test('the doctor writes a consultation, completes it, and both prints open (repo
   await doctor.getByRole('button', { name: 'Save draft' }).waitFor();
   await doctor.getByLabel('Symptoms').fill('Fever and cough for two days');
   await doctor.getByLabel('Diagnosis').fill('Viral fever');
-  await doctor.getByRole('button', { name: 'Review and complete' }).click();
+  await doctor.getByRole('button', { name: 'Complete consultation' }).click();
   await doctor.getByRole('dialog').getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(doctor.locator('main')).toContainText('This consultation is completed');
   // the patient report (the patient's copy, with the diagnosis) and the slim prescription (pharmacy)

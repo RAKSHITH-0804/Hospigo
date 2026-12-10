@@ -462,6 +462,7 @@ export const coreCopy = {
       noVisit: 'No visit yet',
       checking: 'Checking the last visit',
       printing: 'Sent to the printer.',
+      printFailed: 'The print window could not be opened. Try again.',
       loadError: 'The last visit could not be found. Try again.',
     },
     record: {
@@ -1272,6 +1273,14 @@ export const coreCopy = {
       cardLabel: 'Offer the patient card after payment',
       cardHint:
         'Shows a Print patient card button on the receipt page. Off by default. Only switch it on when a label printer is ready.',
+      handwritingLabel: 'Convert pen writing to text',
+      handwritingHint:
+        "The doctor's pen writing is read into text on this hospital's own server. Nothing leaves it. The doctor can always correct the text.",
+      handwritingMissing:
+        'Not available: the handwriting reader is not installed on the server. Pen writing is still saved and the doctor types the text. Ask Indigo to install it.',
+      mouseLabel: 'Allow mouse writing on computers',
+      mouseHint:
+        'Off by default: on a tablet only the pen writes. Switch it on to write with a mouse on a computer.',
       notSavedYet: 'Not saved yet: these are the standard values.',
       save: 'Save',
       saving: 'Saving…',
@@ -1897,6 +1906,8 @@ export const coreCopy = {
       medicineLine: '{name} · {dose} · {frequency} · {duration}',
       vitalLine: '{name}: {value} {unit}',
       amended: 'Amended',
+      rx: 'Rx',
+      instructions: 'Instructions:',
     },
     patientReport: {
       pageTitle: 'Patient report',
@@ -1908,8 +1919,40 @@ export const coreCopy = {
       switchedOffDescription: 'An Admin can switch it on in Settings, under Printing.',
       print: 'Print patient report',
       medicineLine: '{name} · {dose} · {frequency} · {duration}',
+      sections: {
+        vitals: 'Vitals',
+        symptoms: 'Symptoms',
+        diagnosis: 'Diagnosis',
+        tests: 'Lab tests',
+        medicines: 'Medicines',
+        advice: 'Advice',
+        followUp: 'Follow-up',
+      },
       vitalLine: '{name}: {value} {unit}',
       amended: 'Amended',
+    },
+    /** Shared words of the flow-layout prescription and patient report. */
+    clinicalSheet: {
+      regNo: 'Reg. no: {no}',
+      patient: 'Patient:',
+      age: 'Age:',
+      gender: 'Gender:',
+      uhid: 'UHID:',
+      date: 'Date:',
+      token: 'Token:',
+      colNo: 'No',
+      colMedicine: 'Medicine',
+      colDose: 'Dose',
+      colFrequency: 'Frequency',
+      colDays: 'Days',
+      daysUnit: '{n} days',
+      timesADay: '{n} times a day',
+      vitalPair: '{name} {value} {unit}',
+      amended: 'Amended',
+      signatureAlt: 'Signature',
+      handwriting: 'Handwritten {section}',
+      emptyNote: 'Nothing recorded.',
+      loadError: 'The page could not be prepared for printing.',
     },
     patientCard: {
       pageTitle: 'Patient file label',

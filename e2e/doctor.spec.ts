@@ -3,7 +3,7 @@ import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers'
 
 /**
  * Doctor (UI refactor run 2, stage f): the consult page with the save bar that never covers a field
- * (1280x720 and 390), "Review and complete" asks first, a completed visit is locked, the doctor's own
+ * (1280x720 and 390), "Complete consultation" asks first, a completed visit is locked, the doctor's own
  * queue, and the read-only patient view.
  */
 test.describe.configure({ mode: 'serial' });
@@ -106,7 +106,7 @@ test('keyboard: Tab reaches Save draft and Enter saves', async ({ browser }) => 
   });
 });
 
-test('Review and complete asks first; Cancel keeps the draft; Complete locks the visit', async ({
+test('Complete consultation asks first; Cancel keeps the draft; Complete locks the visit', async ({
   browser,
 }) => {
   const page = await sharedSession(browser, 'doctor');

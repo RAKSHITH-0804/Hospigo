@@ -114,3 +114,37 @@ The approved v2 designs are `RegisterPatient`, `PatientsList`, `NewVisitPaid` an
 - The `REGISTRATION_SLIP` template kind stays in the API and in the Printing designer (removing an enum value needs its own decision). A hospital that designs one cannot print it from the app any more. Follow-up.
 - `GET /patients/uhid/next` is under the register permission (`patients.registry.write`), not the settings one.
 - The CSS of the age toggle, the in-row print menu, the token slip and the old record grid was removed with the code that used it.
+
+## Pen writing, direct printing and the flowing prints (11 Dec 2026)
+
+Designs: `docs/ui-redesign/manager-changes-2026-12/` (ConsultNotesType, ConsultNotesPen, PenWriting, PatientReport, Prescription).
+
+### Direct printing, no preview pages
+
+- Every document prints from a hidden frame (`printDirect`). The frame loads a **bare print-only page** under `/print/...` (no sidebar, top bar or links): file label, fee receipt, investigation receipt, prescription, patient report. Each page asks for the normal login and the same permission as before. None is in a menu, a back route or a link (a test checks the back rules).
+- `printDirect` now says whether it worked (the page must carry `data-print-ready`, and load within 20 s). A failure shows a small message on the same page.
+- **Deleted:** the OPD queue Receipt page, the Prescription and Patient report preview pages, the investigation receipt preview and the patient-card preview under `/app`. Callers (Visits list, Bills list, tests screens, consultation, print menu) now print directly.
+- **Open point:** the Receipt page held the Symptoms box reception used to correct the symptoms after billing. That box is gone with the page; the component `reception-symptoms-editor.tsx` is kept but not shown anywhere yet (see follow-ups).
+- The prescription and the patient report are now one **flowing A5 page** (`ClinicalSheet`): header, doctor and patient once, sections one under the other, empty sections left out, long words break, sections never split, the signature stays with the last section. Paper = the hospital's template for the document (A5 default); the designed boxes of those two templates are no longer used for printing. Header and footer lines come from print values with the codes `header_address`, `header_contact` and `footer_note`.
+
+### Pen writing
+
+- Blocks: Symptoms, Diagnosis, Advice. Each remembers how it was filled (typed or pen); they can be mixed. Follow-up date and the prescription stay typed.
+- The writing page replaces the consultation in place (the consultation stays mounted, hidden: nothing is lost). Pointer Events: only `pen` draws; touch never draws and scrolls the page by hand; a mouse draws only with the hospital setting **Allow mouse writing on computers**. Strokes keep x, y, pressure, time; saved as JSON, never as pictures.
+- API order: strokes saved first, then a background job converts. Block shows Converting, then text; if it fails or the engine is off the strokes stay and the doctor types. A conversion PENDING for more than 10 minutes reads as FAILED; **Convert again** queues it once more.
+- The converted text is written into the old note column (complaints, diagnosis, advice) so search, amend versions and old reports work. Typed text never gets overwritten by a late conversion. Printing a pen block uses the strokes; a typed block uses the text.
+- Limits: 2 MB and 50,000 points per block (API and database CHECK; the web route and the API accept a larger body only on the ink route).
+- Permissions: ink follows `opd.notes.write` (save, convert, status) and `opd.notes.read`. Reception cannot read ink on the notes screen. **The print-data route (`opd.prints.clinical`, reception and nurse) carries the strokes of a COMPLETED note, because they are what gets printed** (the same people already receive the note text there).
+- Audit: `OPD_NOTE_INK_SAVE`, `OPD_NOTE_INK_CONVERT`, `OPD_NOTE_INK_AMEND`: ids, field names, point counts, status and milliseconds. Never the writing or the text.
+
+### Versions (Admin amend)
+
+Table `consultation_note_inks`: one live row per block, history rows with `version_id`. In an amend the API creates the version row, **copies the live ink to a history row, then updates the live row**. The trigger refuses the update unless, in the same transaction, a version row exists (its `xmin` is the current transaction) and a history row holds the old state; history rows are never changed or deleted; nothing is deleted. A conversion finishing on a completed note is allowed only for a row that was PENDING with unchanged strokes. The old `consultations_content_chk` was replaced by the same rule inside `consultations_guard` (a finished note needs text OR pen writing in Symptoms or Diagnosis), keeping the doctor-details copy.
+
+### OCR on our own server
+
+- Provider interface `HandwritingEngine` (like the mail provider); engine `TrocrEngine` (TrOCR small handwritten, ONNX, `onnxruntime-node`, CPU) in a **worker thread**, one job at a time (queue concurrency 1), per-line timeout (`HANDWRITING_LINE_TIMEOUT_MS`, default 20 s). No outside call at runtime.
+- Model folder from `HANDWRITING_MODEL_DIR`. `npm run ocr:install -w @hospigo/api` downloads once (on a PC with internet) and checks every big file against the SHA-256 the publisher lists, then writes `SHA256SUMS`; the API checks that file when it starts to use the engine. To use an offline server: copy the whole folder by hand and set the variable there. `npm run ocr:check -w @hospigo/api` is the real-engine check (CI never downloads a model; tests use a fake engine).
+- Model licence: TrOCR is published by Microsoft under the MIT licence (the ONNX conversion by Xenova follows it). Confirm on the model card before shipping to a hospital.
+- Limits: English/Latin script only; one line at a time; accuracy on fast doctor handwriting is fair, which is why the text is always editable. Speed per line was not measured by me (estimate 1 to 3 s on a normal CPU).
+- Hospital switch **Convert pen writing to text** (opd_settings.handwriting_conversion, default on). If no model is installed the switch is disabled in Settings with a message.

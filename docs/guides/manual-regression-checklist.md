@@ -269,7 +269,7 @@ Run on desktop (1440 or 1280) and again on a phone width (390). Demo logins only
 
 **Doctor**
 
-11. Consult page: the **Save draft / Review and complete** bar stays at the bottom of the screen while you scroll; click into every field: none is hidden behind the bar (also at 768 and 390). Vitals stay on the left on wide screens. **Review and complete** asks "Complete this consultation?"; Cancel keeps the draft. There is no allergy field.
+11. Consult page: the **Save draft / Complete consultation** bar stays at the bottom of the screen while you scroll; click into every field: none is hidden behind the bar (also at 768 and 390). Vitals stay on the left on wide screens. **Complete consultation** asks "Complete this consultation?"; Cancel keeps the draft. There is no allergy field.
 
 **Admin and Super Admin**
 

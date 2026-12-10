@@ -11,6 +11,13 @@
 ### Entry template
 
 ```markdown
+## 11 Dec 2026 (pen writing, direct printing, flowing prints; branch demo/manager-changes)
+
+- **Pen writing** for Symptoms, Diagnosis and Advice: full writing page, Pointer Events (only the pen draws), strokes saved as JSON, converted to text in the background on our own server (TrOCR in a worker thread, provider interface, per-hospital switch, `ocr:install` and `ocr:check` scripts). New table `consultation_note_inks` (RLS, freeze trigger, versions on Admin amend), migration `20261211090000_handwriting_notes` (also two OPD settings and the finished-note rule moved into the guard trigger).
+- **Direct printing everywhere**: bare `/print/...` pages for the label, fee receipt, test receipt, prescription and patient report; the preview pages were deleted. A failed print shows a small message on the same page.
+- **Prescription and patient report** are flowing A5 pages (empty sections hidden, long text wraps, continue on page 2, signature with the last section).
+- Notes block rebuilt (one row, reception strip, follow-up chips, locked layout with a "Completed · locked" chip). "Review and complete" is now "Complete consultation".
+
 ## 10 Dec 2026 (the manager's changes, branch demo/manager-changes)
 
 - Menu order for every role: Dashboard, Patients, OPD queue, then the rest. **Online booking removed** (tag `before-online-booking-removal`; the tables and enum values stay). **To departments removed** from Pharmacy (page, API, New sale option).

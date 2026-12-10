@@ -56,9 +56,10 @@ export function assertOrigin(request: Request): NextResponse | null {
 
 export async function readJsonBody(
   request: Request,
+  limitBytes: number = sessionConfig.bodyLimitBytes,
 ): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse }> {
   const raw = await request.text();
-  if (raw.length > sessionConfig.bodyLimitBytes) {
+  if (raw.length > limitBytes) {
     return {
       ok: false,
       response: NextResponse.json(

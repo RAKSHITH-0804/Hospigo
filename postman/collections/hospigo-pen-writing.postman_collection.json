@@ -1,0 +1,773 @@
+{
+  "info": {
+    "name": "Hospigo pen writing (handwritten notes)",
+    "description": "Pen writing of note blocks: strokes saved first, conversion state, limits, permissions, locking. Select the Hospigo Local environment (staffPassword). The API must run on port 3000 with the 20261211090000 migration applied. Conversion needs the handwriting model on the server; without it the status is NONE or FAILED and the strokes stay saved (the checks accept both). Do not put any password or token in this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "kavita.rao@lakeshore.example.org"
+    },
+    {
+      "key": "doctorAEmail",
+      "value": "sunita.deshpande@lakeshore.example.org"
+    },
+    {
+      "key": "doctorBEmail",
+      "value": "prakash.hegde@lakeshore.example.org"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "lakshmi.menon@lakeshore.example.org"
+    },
+    {
+      "key": "southDoctorEmail",
+      "value": "amit.verma@greenfield.example.org"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Receptionist (north main)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('select the Hospigo Local environment: staffPassword must be set', () => {",
+                  "  pm.expect(pm.variables.get(\"staffPassword\"), 'staffPassword').to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('has tokens', () => { pm.expect(j.accessToken).to.be.a('string'); });",
+                  "pm.collectionVariables.set('cRecvAccess', j.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Login Doctor 2 (north main)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorAEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('has tokens', () => { pm.expect(j.accessToken).to.be.a('string'); });",
+                  "pm.collectionVariables.set('cDocAAccess', j.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6 Pick doctors 2 and 3",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cRecvAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "doctors"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const a = items.find(d => d.name === 'Sunita Deshpande');",
+                  "const b = items.find(d => d.name === 'Prakash Hegde');",
+                  "pm.test('doctors 2 and 3 are available with a fee', () => {",
+                  "  pm.expect(a, 'Sunita Deshpande').to.exist; pm.expect(b, 'Prakash Hegde').to.exist;",
+                  "  pm.expect(a.available).to.eql(true); pm.expect(b.available).to.eql(true);",
+                  "});",
+                  "pm.collectionVariables.set('cDocAProfile', a.id);",
+                  "pm.collectionVariables.set('cDocBProfile', b.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 Register patient A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cRecvAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"{{cPatientName}}\",\"ageYears\":35,\"phone\":\"{{cPatientPhone}}\",\"confirmDuplicate\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.collectionVariables.set('cPatient', pm.response.json().id);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const stamp = Date.now() + Math.floor(Math.random() * 1000);",
+                  "pm.collectionVariables.set('cPatientName', 'Clinical5a ' + stamp);",
+                  "pm.collectionVariables.set('cPatientPhone', '7' + String(stamp).slice(-9));",
+                  "pm.collectionVariables.set('cKey', 'PM5A-' + stamp + '-' + Math.floor(Math.random() * 1e6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8 Reception takes payment: visit 1 for Doctor 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cRecvAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\":\"{{cPatient}}\",\"doctorProfileId\":\"{{cDocAProfile}}\",\"visitType\":\"NEW\",\"idempotencyKey\":\"{{cKey}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const j = pm.response.json();",
+                  "pm.test('paid visit is WAITING with a token', () => { pm.expect(j.status).to.eql('WAITING'); pm.expect(j.token).to.be.an('object'); });",
+                  "pm.collectionVariables.set('cVisit1', j.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Pen writing",
+      "item": [
+        {
+          "name": "9 Doctor starts the consultation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "start"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Doctor saves the Symptoms writing (strokes first)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/symptoms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "symptoms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"strokes\": {\"v\": 1, \"width\": 1000, \"height\": 624, \"lineHeight\": 52, \"strokes\": [{\"pts\": [[10, 20, 0.5, 0], [60, 30, 0.6, 10], [110, 22, 0.5, 20]]}, {\"pts\": [[10, 72, 0.5, 40], [60, 82, 0.6, 50]]}]}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "const j=pm.response.json();",
+                  "pm.test('stored as pen strokes, conversion pending or off',()=>{pm.expect(j.field).to.eql('complaints');pm.expect(j.ink.source).to.eql('PEN');pm.expect(j.ink.status).to.be.oneOf(['PENDING','NONE']);pm.expect(j.ink.strokes.strokes.length).to.eql(2);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Bad strokes are refused (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/diagnosis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "diagnosis"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"strokes\": {\"v\": 1, \"width\": 1000}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400',()=>pm.response.to.have.status(400));",
+                  "pm.test('code',()=>pm.expect(pm.response.json().code).to.eql('INK_INVALID'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Unknown block is refused (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/followup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "followup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"strokes\": {\"v\": 1, \"width\": 1000, \"height\": 624, \"lineHeight\": 52, \"strokes\": [{\"pts\": [[10, 20, 0.5, 0], [60, 30, 0.6, 10], [110, 22, 0.5, 20]]}, {\"pts\": [[10, 72, 0.5, 40], [60, 82, 0.6, 50]]}]}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400',()=>pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Reception cannot save ink (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cRecvAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/symptoms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "symptoms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"strokes\": {\"v\": 1, \"width\": 1000, \"height\": 624, \"lineHeight\": 52, \"strokes\": [{\"pts\": [[10, 20, 0.5, 0], [60, 30, 0.6, 10], [110, 22, 0.5, 20]]}, {\"pts\": [[10, 72, 0.5, 40], [60, 82, 0.6, 50]]}]}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403',()=>pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 Conversion state, without strokes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink-status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "const j=pm.response.json();",
+                  "pm.test('state only, no strokes',()=>{pm.expect(j.ink.complaints.status).to.be.oneOf(['PENDING','DONE','FAILED','NONE']);pm.expect(JSON.stringify(j)).to.not.include('pts');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 Notes read says whether conversion is on",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "const j=pm.response.json();",
+                  "pm.test('handwriting settings and the ink are in the read',()=>{pm.expect(j.handwriting).to.have.keys('conversionOn','allowMouse');pm.expect(j.ink.complaints.strokes.strokes.length).to.eql(2);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 Convert again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/symptoms/convert",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "symptoms",
+                "convert"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "pm.test('queued or says why not',()=>pm.expect(pm.response.json().ink.status).to.be.oneOf(['PENDING','FAILED']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 A note written only by pen can be completed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 After completion the writing is locked (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cDocAAccess}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{cVisit1}}/consultation/ink/symptoms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{cVisit1}}",
+                "consultation",
+                "ink",
+                "symptoms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"strokes\": {\"v\": 1, \"width\": 1000, \"height\": 624, \"lineHeight\": 52, \"strokes\": [{\"pts\": [[10, 20, 0.5, 0], [60, 30, 0.6, 10], [110, 22, 0.5, 20]]}, {\"pts\": [[10, 72, 0.5, 40], [60, 82, 0.6, 50]]}]}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409',()=>pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3720,3 +3720,436 @@
 .consult-footer-previous .section-heading {
   margin: 0;
 }
+
+/*
+ * Direct printing: the bare print pages, and the flowing prescription and patient report.
+ * The page rule (@page size and margin) is injected by the page itself, because @page cannot use CSS variables.
+ */
+.print-root {
+  background: Canvas;
+  color: CanvasText;
+}
+.print-bare {
+  margin: 0;
+  padding: 0;
+}
+.print-bare-message {
+  padding: var(--space-4);
+  font-size: 1rem;
+}
+
+/* The flowing sheet: every block wraps inside the page; a long unbroken word breaks instead of running off the edge. */
+.csheet {
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 9pt;
+  line-height: 1.35;
+  color: CanvasText;
+  background: Canvas;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.csheet * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.csheet p,
+.csheet h1,
+.csheet h2 {
+  margin: 0;
+}
+.csheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  padding-bottom: 2mm;
+  border-bottom: 1px solid CanvasText;
+  text-align: center;
+}
+.csheet-logo {
+  height: 12mm;
+  width: auto;
+  max-width: 24mm;
+  object-fit: contain;
+}
+.csheet-hospital {
+  font-size: 13pt;
+  font-weight: 700;
+}
+.csheet-small {
+  font-size: 7pt;
+  opacity: 0.8;
+}
+.csheet-strong {
+  font-weight: 700;
+}
+.csheet-doctor {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 2mm 0;
+  border-bottom: 1px solid CanvasText;
+}
+.csheet-right {
+  text-align: right;
+}
+.csheet-patient {
+  padding: 2mm 0;
+  border-bottom: 1px solid CanvasText;
+  font-size: 8pt;
+}
+.csheet-amended {
+  font-weight: 700;
+}
+.csheet-rx {
+  padding-top: 2mm;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22pt;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.csheet-body {
+  display: block;
+  padding-top: 2mm;
+  /* room for the footer line that repeats on every printed page */
+  padding-bottom: 12mm;
+}
+.csheet-section {
+  /* a section stays whole on a page; a very long one may still continue on the next */
+  break-inside: avoid;
+  padding-bottom: 2mm;
+}
+.csheet-heading {
+  padding-bottom: 0.5mm;
+  margin-bottom: 1mm;
+  border-bottom: 1px solid CanvasText;
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.csheet-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.csheet-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.csheet-ink {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+.ink-stroke {
+  fill: none;
+  stroke: CanvasText;
+  stroke-width: 1.4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.csheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8pt;
+}
+.csheet-table th {
+  padding: 0.5mm 1mm 0.5mm 0;
+  border-bottom: 1px solid CanvasText;
+  font-size: 7pt;
+  text-align: left;
+}
+.csheet-table td {
+  padding: 0.8mm 1mm 0.8mm 0;
+  vertical-align: top;
+}
+.csheet-table tr {
+  break-inside: avoid;
+}
+.csheet-col-no {
+  width: 7mm;
+}
+.csheet-medicine {
+  font-weight: 700;
+}
+.csheet-instructions {
+  padding-top: 2mm;
+}
+.csheet-tail {
+  /* the last section and the signature are never split from each other */
+  break-inside: avoid;
+}
+.csheet-signature {
+  width: 45%;
+  margin: 8mm 0 0 auto;
+  text-align: center;
+  font-size: 8pt;
+}
+.csheet-sign-name {
+  padding-top: 1mm;
+  border-top: 1px solid CanvasText;
+}
+.csheet-sign-img {
+  display: block;
+  max-width: 100%;
+  max-height: 14mm;
+  margin: 0 auto 1mm;
+  object-fit: contain;
+}
+.csheet-foot {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding-top: 1mm;
+  border-top: 1px solid CanvasText;
+  text-align: center;
+  font-size: 7pt;
+  opacity: 0.8;
+}
+@media screen {
+  /* seen only when someone opens the address by hand: a paper-sized sheet, never part of the app */
+  .csheet {
+    max-width: 148mm;
+    margin: 0 auto;
+    padding: 10mm;
+  }
+}
+
+/* Notes block (Type and Pen), the pen writing page and the locked note blocks. */
+
+.consult-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.reception-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--card-foreground);
+  overflow-wrap: anywhere;
+}
+/* One row: Symptoms, Diagnosis, Advice and a narrow Follow-up column. 4 columns wide, 2 on a tablet, 1 on a phone. */
+.notes-row {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (width >= 40rem) {
+  .notes-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 72rem) {
+  .notes-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(11rem, 0.7fr);
+  }
+}
+.note-block,
+.notes-followup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.note-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.note-chip {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.note-box {
+  min-width: 0;
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  overflow: hidden;
+}
+/* typed text wraps inside its block; a long unbroken word breaks instead of running off the edge */
+.note-text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+}
+.note-box textarea {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.note-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 8rem;
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.note-ink {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+}
+.note-ink .ink-stroke {
+  stroke: var(--primary);
+  stroke-width: 2px;
+}
+.ink-rule {
+  stroke: var(--border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.note-converted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--accent);
+}
+.note-converted-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.note-converted textarea {
+  min-height: 4rem;
+  padding: 0;
+}
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.followup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.followup-chip {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--button-border);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.followup-locked {
+  font-weight: 700;
+  font-size: 1rem;
+}
+.note-locked-chip {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* The writing page (inside the consultation route, in place of the consultation). */
+.pen-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.pen-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.pen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pen-scroll {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(100dvh - 20rem);
+  min-height: 18rem;
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+.pen-sheet {
+  position: relative;
+  width: 100%;
+  /* ruled lines: one every --pen-line (set from the page scale) */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--pen-line) - 1px),
+    var(--border) calc(var(--pen-line) - 1px),
+    var(--border) var(--pen-line)
+  );
+}
+.pen-canvas {
+  display: block;
+  width: 100%;
+  /* the pen writes; a finger scrolls (done by hand, because the surface must not pan under the pen) */
+  touch-action: none;
+  cursor: crosshair;
+  color: var(--card-foreground);
+}
+.pen-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted-foreground);
+}
+.pen-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pen-error {
+  color: var(--destructive);
+}

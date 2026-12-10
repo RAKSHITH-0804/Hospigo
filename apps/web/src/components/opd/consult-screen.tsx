@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConsultAddenda } from '@/components/opd/consult-addenda';
 import { ConsultAmendPanel } from '@/components/opd/consult-amend-panel';
-import { ConsultNoteFields } from '@/components/opd/consult-note-fields';
+import { ConsultNoteFields, type NoteMode } from '@/components/opd/consult-note-fields';
 import {
   PrescriptionEditor,
   type MedicineSearchSettings,
@@ -16,15 +16,23 @@ import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { PenWritingPage } from '@/components/opd/pen-writing-page';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { printPaths } from '@/lib/print/direct-print';
+import { penConfig } from '@/config/pen';
 import { staffCopy } from '@/config/staff-copy';
 import {
   completeConsultation,
+  convertInkAgain,
+  loadInkStatus,
+  saveInk,
   saveNote,
   savePrescription,
   startConsultation,
   vitalsPath,
 } from '@/lib/opd/clinical-client';
 import { fill, formatClock } from '@/lib/opd/clinical-format';
+import { hasWriting, type InkColumn, type InkDoc, type InkViewMap } from '@/lib/opd/ink';
 import type {
   AddendumView,
   ClinicalVisit,
@@ -32,6 +40,7 @@ import type {
   VitalsReadingView,
 } from '@/lib/opd/clinical-types';
 import { opdErrorMessageFor } from '@/lib/opd/client';
+import { ageDisplay, genderLabel } from '@/lib/patients/format';
 import { canCompleteNote, noteFromView, noteToBody, type NoteDraft } from '@/lib/opd/note-draft';
 import { emptyRxRow, rxFromView, toRxPayload, type RxDraft } from '@/lib/opd/prescription-draft';
 import {
@@ -109,6 +118,19 @@ export function ConsultScreen({
   const [tests, setTests] = useState<TestChip[]>(() => chipsFromOrders(initialTests));
   const testsRef = useRef(tests);
   testsRef.current = tests;
+  // pen writing: how each block was filled, the writing page that is open, and what it is doing
+  const [mode, setMode] = useState<NoteMode>('type');
+  const [ink, setInk] = useState<InkViewMap>(() => initial.ink ?? {});
+  const inkRef = useRef(ink);
+  inkRef.current = ink;
+  const [writing, setWriting] = useState<{
+    column: InkColumn;
+    initial: InkDoc | null;
+    onSave: (doc: InkDoc) => Promise<string | null>;
+  } | null>(null);
+  const [inkSaving, setInkSaving] = useState(false);
+  const [inkError, setInkError] = useState<string | null>(null);
+  const handwriting = initial.handwriting ?? { conversionOn: false, allowMouse: false };
   const [revision, setRevision] = useState(0);
   const [starting, setStarting] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -213,6 +235,120 @@ export function ConsultScreen({
     setActionError(null);
   }
 
+  /** Opens the writing page for one block of the note (Pen mode). Nothing typed so far is lost: this screen stays mounted. */
+  function onWrite(column: InkColumn) {
+    if (!editable) {
+      return;
+    }
+    setInkError(null);
+    setWriting({
+      column,
+      initial: inkRef.current[column]?.strokes ?? null,
+      onSave: async (doc) => {
+        const result = await saveInk(visit.id, column, { strokes: doc });
+        if (!result.ok) {
+          return copy.saveInkError;
+        }
+        setInk((prev) => {
+          const next = { ...prev };
+          if (result.data.ink) {
+            next[column] = result.data.ink;
+          } else {
+            delete next[column];
+          }
+          return next;
+        });
+        return null;
+      },
+    });
+  }
+
+  async function onSaveInk(doc: InkDoc) {
+    if (!writing || inkSaving) {
+      return;
+    }
+    setInkSaving(true);
+    setInkError(null);
+    const problem = await writing.onSave(doc);
+    setInkSaving(false);
+    if (problem) {
+      setInkError(problem);
+      return;
+    }
+    setWriting(null);
+    window.history.back();
+  }
+
+  async function onConvertAgain(column: InkColumn) {
+    const result = await convertInkAgain(visit.id, column);
+    if (result.ok && result.data.ink) {
+      const next = result.data.ink;
+      setInk((prev) => ({ ...prev, [column]: next }));
+    } else if (!result.ok) {
+      setActionError(copy.saveInkError);
+    }
+  }
+
+  // While a block says Converting, ask now and then how the conversion stands (status and text only, no strokes).
+  const converting = Object.values(ink).some((v) => v?.status === 'PENDING');
+  useEffect(() => {
+    if (!converting || !editable) {
+      return;
+    }
+    const timer = window.setInterval(async () => {
+      const result = await loadInkStatus(visit.id);
+      if (!result.ok) {
+        return;
+      }
+      const before = inkRef.current;
+      const updates = result.data.ink;
+      setInk((prev) => {
+        const next = { ...prev };
+        for (const column of Object.keys(updates) as InkColumn[]) {
+          const u = updates[column];
+          const current = prev[column];
+          if (
+            u &&
+            current &&
+            (current.status !== u.status || current.convertedText !== u.convertedText)
+          ) {
+            next[column] = {
+              ...current,
+              status: u.status,
+              convertedText: u.convertedText,
+              updatedAt: u.updatedAt,
+            };
+          }
+        }
+        return next;
+      });
+      // the converted text fills an EMPTY box, or one still holding the text of the last conversion; typing is never overwritten
+      setNote((n) => {
+        let changed = false;
+        const patch: Partial<NoteDraft> = {};
+        for (const column of Object.keys(updates) as InkColumn[]) {
+          const u = updates[column];
+          const was = before[column];
+          if (u && was?.status === 'PENDING' && u.status === 'DONE' && u.convertedText !== null) {
+            const typed = n[column].trim();
+            if (typed === '' || typed === (was.convertedText ?? '').trim()) {
+              patch[column] = u.convertedText;
+              changed = true;
+            }
+          }
+        }
+        if (!changed) {
+          return n;
+        }
+        const merged = { ...n, ...patch };
+        // the server already holds this text in the note column: it is not a change to save again
+        savedNote.current = JSON.stringify(noteToBody(merged));
+        return merged;
+      });
+    }, penConfig.pollMs);
+    return () => window.clearInterval(timer);
+  }, [converting, editable, visit.id]);
+
   function addTest(test: TestItem) {
     setTests((t) => addChip(t, test));
     setRevision((r) => r + 1);
@@ -248,7 +384,10 @@ export function ConsultScreen({
       return;
     }
     setActionError(null);
-    if (!canCompleteNote(note)) {
+    const penWritten = (['complaints', 'diagnosis'] as const).some(
+      (c) => inkRef.current[c]?.source === 'PEN' && hasWriting(inkRef.current[c]?.strokes),
+    );
+    if (!canCompleteNote(note) && !penWritten) {
       setActionError(copy.needsText);
       return;
     }
@@ -286,6 +425,7 @@ export function ConsultScreen({
     setVersions(result.data.versions ?? []);
     setNote(noteFromView(result.data.consultation));
     setRows(rxFromView(result.data.prescription));
+    setInk(result.data.ink ?? {});
   }
 
   const status = autosave.state;
@@ -303,247 +443,323 @@ export function ConsultScreen({
 
   const showClinical = visit.status === 'IN_CONSULTATION' || completed;
 
-  return (
-    <div className="consult-page content-container-inner">
-      <PageHeader title={copy.title} backHref={backHref} />
-      <div className="consult-area-header">
-        <VisitHeader visit={visit} />
+  // The writing page takes the place of the screen while it is open; the screen stays mounted (hidden), so nothing
+  // typed or chosen is lost when the doctor goes back.
+  let penPage: ReactNode = null;
+  if (writing) {
+    const blockLabel = {
+      complaints: copy.complaints,
+      diagnosis: copy.diagnosis,
+      advice: copy.advice,
+    }[writing.column];
+    const receptionText = visit.receptionSymptoms
+      ? fill(copy.receptionLine, {
+          name: visit.receptionistName ?? '',
+          text: visit.receptionSymptoms,
+        })
+      : null;
+    const patientLine = [
+      visit.patient.name,
+      visit.patient.uhid,
+      visit.token?.label,
+      visit.patient.gender ? genderLabel(visit.patient.gender) : null,
+      visit.patient.ageYears === null ? null : ageDisplay(visit.patient),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    penPage = (
+      <div className="consult-page content-container-inner">
+        <PenWritingPage
+          title={blockLabel}
+          patientLine={patientLine}
+          receptionLine={receptionText}
+          initial={writing.initial}
+          allowMouse={handwriting.allowMouse}
+          convertOn={handwriting.conversionOn}
+          saving={inkSaving}
+          error={inkError}
+          onSave={(doc) => void onSaveInk(doc)}
+          onCancel={() => {
+            setWriting(null);
+            setInkError(null);
+          }}
+        />
       </div>
+    );
+  }
 
-      {visit.status === 'WAITING' ? (
-        <div className="consult-card flex flex-col gap-[var(--space-2)]">
-          <p className="type-label text-muted-foreground">
-            {canWrite ? copy.waitingNote : copy.notStartedReadOnly}
-          </p>
-          {canWrite ? (
-            <div>
-              <Button
-                type="button"
-                className="touch-target"
-                disabled={starting}
-                onClick={() => void onStart()}
-              >
-                {starting ? copy.starting : copy.start}
-              </Button>
-            </div>
-          ) : null}
+  return (
+    <>
+      {penPage}
+      <div hidden={writing !== null} className="consult-page content-container-inner">
+        <PageHeader title={copy.title} backHref={backHref} />
+        <div className="consult-area-header">
+          <VisitHeader visit={visit} />
         </div>
-      ) : null}
 
-      <div className="consult-grid">
-        <section className="consult-card consult-area-vitals" aria-label={copy.vitalsHeading}>
-          <VitalsSummary
-            readings={vitals}
-            editHref={canRecordVitals ? vitalsPath(visit.id) : undefined}
-          />
-        </section>
-
-        {showClinical ? (
-          <>
-            <section
-              className="consult-card consult-card-fill consult-area-note"
-              aria-label={copy.notesHeading}
-            >
-              <div className="consult-note-head">
-                <h2 className="section-heading">{copy.notesHeading}</h2>
-                {editable ? (
-                  <div role="group" aria-label={copy.inputMethod} className="consult-input-toggle">
-                    <button type="button" className="consult-toggle-on" aria-pressed="true">
-                      {copy.inputType}
-                    </button>
-                    <button
-                      type="button"
-                      className="consult-toggle-off"
-                      aria-pressed="false"
-                      aria-disabled="true"
-                      title={copy.penSoon}
-                      onClick={(event) => event.preventDefault()}
-                    >
-                      {copy.inputPen}
-                    </button>
-                  </div>
-                ) : null}
+        {visit.status === 'WAITING' ? (
+          <div className="consult-card flex flex-col gap-[var(--space-2)]">
+            <p className="type-label text-muted-foreground">
+              {canWrite ? copy.waitingNote : copy.notStartedReadOnly}
+            </p>
+            {canWrite ? (
+              <div>
+                <Button
+                  type="button"
+                  className="touch-target"
+                  disabled={starting}
+                  onClick={() => void onStart()}
+                >
+                  {starting ? copy.starting : copy.start}
+                </Button>
               </div>
-              {completed ? (
-                <>
-                  <p role="status" className="type-label text-muted-foreground">
-                    {copy.completedBanner}
-                  </p>
-                  <div className="flex flex-wrap gap-[var(--space-2)]">
-                    <Link
-                      href={`/app/opd/visits/${encodeURIComponent(visit.id)}/prescription`}
-                      className={cn(buttonVariants({ variant: 'outline' }), 'touch-target w-fit')}
-                    >
-                      {staffCopy.print.prescription.print}
-                    </Link>
-                    <Link
-                      href={`/app/opd/visits/${encodeURIComponent(visit.id)}/report`}
-                      className={cn(buttonVariants({ variant: 'outline' }), 'touch-target w-fit')}
-                    >
-                      {staffCopy.print.patientReport.print}
-                    </Link>
-                  </div>
-                </>
-              ) : null}
-              {!canWrite && !completed ? (
-                <p className="type-label text-muted-foreground">{copy.readOnlyNote}</p>
-              ) : null}
-              <ConsultNoteFields
-                note={note}
-                onChange={changeNote}
-                readOnly={!editable}
-                receptionLine={
-                  visit.receptionSymptoms
-                    ? staffCopy.opd.symptoms.line
-                        .replace('{name}', visit.receptionistName ?? '')
-                        .replace('{text}', visit.receptionSymptoms)
-                    : null
-                }
-                calendar={{
-                  weekStart: settings.calendarWeekStart,
-                  quickDays: settings.followUpQuickDays,
-                  minDate: visit.visitDate,
-                }}
-              />
-            </section>
-
-            <section
-              className="consult-card consult-card-fill consult-area-rx"
-              aria-label={staffCopy.opd.clinical.rx.heading}
-            >
-              <h2 className="section-heading">{staffCopy.opd.clinical.rx.heading}</h2>
-              <PrescriptionEditor
-                rows={rows}
-                onChange={changeRows}
-                nextId={() => nextRowId.current++}
-                readOnly={!editable}
-                search={settings}
-                hideHeading
-                stockCheck={canCheckStock && editable}
-              />
-              {settings.testsSearch && (canOrderTests || tests.length > 0) ? (
-                <TestsBox
-                  chips={tests}
-                  onAdd={addTest}
-                  onRemove={removeTest}
-                  readOnly={!editable || !canOrderTests}
-                  search={settings.testsSearch}
-                />
-              ) : null}
-              {editable && incomplete > 0 ? (
-                <p role="status" className="type-small text-destructive">
-                  {fill(copy.incompleteRowsHint, { count: incomplete })}
-                </p>
-              ) : null}
-            </section>
-
-            {completed ? (
-              <section
-                className="consult-card consult-area-addenda"
-                aria-label={staffCopy.opd.clinical.addenda.heading}
-              >
-                <h2 className="section-heading">{staffCopy.opd.clinical.addenda.heading}</h2>
-                <ConsultAddenda
-                  visitId={visit.id}
-                  addenda={addenda}
-                  canAdd={false}
-                  onChange={setAddenda}
-                  hideHeading
-                />
-              </section>
             ) : null}
+          </div>
+        ) : null}
 
-            {completed && noteView ? (
+        <div className="consult-grid">
+          <section className="consult-card consult-area-vitals" aria-label={copy.vitalsHeading}>
+            <VitalsSummary
+              readings={vitals}
+              editHref={canRecordVitals ? vitalsPath(visit.id) : undefined}
+            />
+          </section>
+
+          {showClinical ? (
+            <>
               <section
-                className="consult-card consult-area-addenda"
-                aria-label={staffCopy.opd.clinical.amend.heading}
+                className="consult-card consult-card-fill consult-area-note"
+                aria-label={copy.notesHeading}
               >
-                <h2 className="section-heading">
-                  {staffCopy.opd.clinical.amend.heading}
-                  {noteView?.amended
-                    ? ` · ${fill(staffCopy.opd.clinical.amend.amendedMark, { version: noteView.currentVersion ?? 0 })}`
-                    : ''}
-                </h2>
-                <ConsultAmendPanel
-                  visitId={visit.id}
-                  key={noteView.currentVersion ?? 0}
-                  note={noteView}
-                  versions={versions}
-                  canAmend={canAmend}
-                  prescription={rxView}
-                  search={settings}
-                  onAmended={(result) => {
-                    setNoteView(result.consultation);
-                    setVersions(result.versions ?? []);
-                    setNote(noteFromView(result.consultation));
-                    setRows(rxFromView(result.prescription));
-                    setRxView(result.prescription);
+                <div className="consult-note-head">
+                  <div>
+                    <h2 className="section-heading">{copy.notesHeading}</h2>
+                    <p className="type-small text-muted-foreground">
+                      {completed
+                        ? canAmend
+                          ? copy.completedEditNote
+                          : copy.completedBanner
+                        : copy.notesSavedHint}
+                    </p>
+                  </div>
+                  {editable ? (
+                    <div
+                      role="group"
+                      aria-label={copy.inputMethod}
+                      className="consult-input-toggle"
+                    >
+                      <button
+                        type="button"
+                        className={mode === 'type' ? 'consult-toggle-on' : 'consult-toggle-off'}
+                        aria-pressed={mode === 'type'}
+                        onClick={() => setMode('type')}
+                      >
+                        {copy.inputType}
+                      </button>
+                      <button
+                        type="button"
+                        className={mode === 'pen' ? 'consult-toggle-on' : 'consult-toggle-off'}
+                        aria-pressed={mode === 'pen'}
+                        onClick={() => setMode('pen')}
+                      >
+                        {copy.inputPen}
+                      </button>
+                    </div>
+                  ) : null}
+                  {completed ? (
+                    <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+                      <span className="note-locked-chip">{copy.completedLocked}</span>
+                      <DirectPrintButton
+                        path={printPaths.prescription(visit.id)}
+                        label={staffCopy.print.prescription.print}
+                        size="default"
+                      />
+                      <DirectPrintButton
+                        path={printPaths.patientReport(visit.id)}
+                        label={staffCopy.print.patientReport.print}
+                        size="default"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+                {!canWrite && !completed ? (
+                  <p className="type-label text-muted-foreground">{copy.readOnlyNote}</p>
+                ) : null}
+                <ConsultNoteFields
+                  note={note}
+                  onChange={changeNote}
+                  readOnly={!editable}
+                  mode={mode}
+                  ink={ink}
+                  onWrite={onWrite}
+                  onConvertAgain={(column) => void onConvertAgain(column)}
+                  receptionLine={
+                    visit.receptionSymptoms
+                      ? fill(copy.receptionLine, {
+                          name: visit.receptionistName ?? '',
+                          text: visit.receptionSymptoms,
+                        })
+                      : null
+                  }
+                  calendar={{
+                    weekStart: settings.calendarWeekStart,
+                    quickDays: settings.followUpQuickDays,
+                    minDate: visit.visitDate,
                   }}
                 />
               </section>
-            ) : null}
-          </>
-        ) : null}
 
-        <div ref={barRef} className="consult-area-actions consult-actions-block">
-          {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
+              <section
+                className="consult-card consult-card-fill consult-area-rx"
+                aria-label={staffCopy.opd.clinical.rx.heading}
+              >
+                <h2 className="section-heading">{staffCopy.opd.clinical.rx.heading}</h2>
+                <PrescriptionEditor
+                  rows={rows}
+                  onChange={changeRows}
+                  nextId={() => nextRowId.current++}
+                  readOnly={!editable}
+                  search={settings}
+                  hideHeading
+                  stockCheck={canCheckStock && editable}
+                />
+                {settings.testsSearch && (canOrderTests || tests.length > 0) ? (
+                  <TestsBox
+                    chips={tests}
+                    onAdd={addTest}
+                    onRemove={removeTest}
+                    readOnly={!editable || !canOrderTests}
+                    search={settings.testsSearch}
+                  />
+                ) : null}
+                {editable && incomplete > 0 ? (
+                  <p role="status" className="type-small text-destructive">
+                    {fill(copy.incompleteRowsHint, { count: incomplete })}
+                  </p>
+                ) : null}
+              </section>
 
-          {editable && !initial.doctorDetails.registrationNo ? (
-            <p role="note" className="settings-reminder type-label">
-              {staffCopy.doctorProfile.consultReminder}{' '}
-              <Link href="/app/profile" className="underline">
-                {staffCopy.doctorProfile.consultReminderLink}
-              </Link>
-            </p>
+              {completed ? (
+                <section
+                  className="consult-card consult-area-addenda"
+                  aria-label={staffCopy.opd.clinical.addenda.heading}
+                >
+                  <h2 className="section-heading">{staffCopy.opd.clinical.addenda.heading}</h2>
+                  <ConsultAddenda
+                    visitId={visit.id}
+                    addenda={addenda}
+                    canAdd={false}
+                    onChange={setAddenda}
+                    hideHeading
+                  />
+                </section>
+              ) : null}
+
+              {completed && noteView ? (
+                <section
+                  className="consult-card consult-area-addenda"
+                  aria-label={staffCopy.opd.clinical.amend.heading}
+                >
+                  <h2 className="section-heading">
+                    {staffCopy.opd.clinical.amend.heading}
+                    {noteView?.amended
+                      ? ` · ${fill(staffCopy.opd.clinical.amend.amendedMark, { version: noteView.currentVersion ?? 0 })}`
+                      : ''}
+                  </h2>
+                  <ConsultAmendPanel
+                    visitId={visit.id}
+                    key={noteView.currentVersion ?? 0}
+                    note={noteView}
+                    versions={versions}
+                    canAmend={canAmend}
+                    prescription={rxView}
+                    search={settings}
+                    ink={ink}
+                    onWriteInk={(column, current, apply) => {
+                      setInkError(null);
+                      setWriting({
+                        column,
+                        initial: current,
+                        onSave: async (doc) => {
+                          apply(doc);
+                          return null;
+                        },
+                      });
+                    }}
+                    onAmended={(result) => {
+                      setNoteView(result.consultation);
+                      setVersions(result.versions ?? []);
+                      setNote(noteFromView(result.consultation));
+                      setRows(rxFromView(result.prescription));
+                      setRxView(result.prescription);
+                      setInk(result.ink ?? {});
+                    }}
+                  />
+                </section>
+              ) : null}
+            </>
           ) : null}
 
-          {editable ? (
-            <div className="consult-actions">
-              <Button
-                type="button"
-                variant="outline"
-                className="touch-target"
-                disabled={completing || status.phase === 'saving'}
-                onClick={() => void autosave.saveNow()}
-              >
-                {copy.saveDraft}
-              </Button>
-              <Button
-                type="button"
-                className="touch-target"
-                disabled={completing}
-                onClick={onComplete}
-              >
-                {completing ? copy.completing : copy.complete}
-              </Button>
-              <p role="status" className="type-small text-muted-foreground">
-                {saveLine}
+          <div ref={barRef} className="consult-area-actions consult-actions-block">
+            {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
+
+            {editable && !initial.doctorDetails.registrationNo ? (
+              <p role="note" className="settings-reminder type-label">
+                {staffCopy.doctorProfile.consultReminder}{' '}
+                <Link href="/app/profile" className="underline">
+                  {staffCopy.doctorProfile.consultReminderLink}
+                </Link>
               </p>
-            </div>
+            ) : null}
+
+            {editable ? (
+              <div className="consult-actions">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="touch-target"
+                  disabled={completing || status.phase === 'saving'}
+                  onClick={() => void autosave.saveNow()}
+                >
+                  {copy.saveDraft}
+                </Button>
+                <Button
+                  type="button"
+                  className="touch-target"
+                  disabled={completing}
+                  onClick={onComplete}
+                >
+                  {completing ? copy.completing : copy.complete}
+                </Button>
+                <p role="status" className="type-small text-muted-foreground">
+                  {saveLine}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {confirming ? (
+            <ConfirmDialog
+              title={copy.completeConfirmTitle}
+              confirmLabel={copy.completeConfirmAction}
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => void doComplete()}
+            >
+              {copy.completeConfirmBody}
+            </ConfirmDialog>
           ) : null}
-        </div>
 
-        {confirming ? (
-          <ConfirmDialog
-            title={copy.completeConfirmTitle}
-            confirmLabel={copy.completeConfirmAction}
-            onCancel={() => setConfirming(false)}
-            onConfirm={() => void doComplete()}
-          >
-            {copy.completeConfirmBody}
-          </ConfirmDialog>
-        ) : null}
-
-        <div className="consult-area-footer consult-footer">
-          <div className="consult-footer-previous">{children}</div>
-          <Link
-            href={backHref}
-            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target shrink-0')}
-          >
-            {copy.backToQueue}
-          </Link>
+          <div className="consult-area-footer consult-footer">
+            <div className="consult-footer-previous">{children}</div>
+            <Link
+              href={backHref}
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target shrink-0')}
+            >
+              {copy.backToQueue}
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
