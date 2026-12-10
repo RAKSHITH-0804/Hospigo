@@ -42,7 +42,7 @@ function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | u
 /** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
 function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
   const labels = staffCopy.nav.groups;
-  const modules = new Set(['ipd', 'pharmacy', 'lab', 'booking']);
+  const modules = new Set(['ipd', 'pharmacy', 'lab']);
   const manage = new Set(['administration', 'settings']);
   const out: ShellNavGroup[] = [
     {

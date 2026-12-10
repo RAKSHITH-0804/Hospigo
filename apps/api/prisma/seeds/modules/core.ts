@@ -3,7 +3,6 @@
 export const modules = [
   { code: 'IPD', name: 'Inpatient' },
   { code: 'LAB', name: 'Laboratory' },
-  { code: 'ONLINE_BOOKING', name: 'Online Booking' },
 ] as const;
 
 export const permissions = [

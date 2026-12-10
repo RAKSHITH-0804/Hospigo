@@ -6,9 +6,6 @@ import LoginPage from './login/page';
 import AdminLayout from './admin/layout';
 import StaffLayout from './app/layout';
 import StaffDashboardPage from './app/page';
-import BookLayout from './book/[code]/layout';
-import { BookingComingSoon } from '@/components/book/booking-coming-soon';
-import { staffCopy } from '@/config/staff-copy';
 import { EmptyState } from '@/components/states/empty-state';
 import { ErrorState } from '@/components/states/error-state';
 import { LoadingState } from '@/components/states/loading-state';
@@ -144,15 +141,6 @@ describe('web shell smoke', () => {
     const layout = await StaffLayout({ children: page });
     render(layout);
     expect(screen.getByRole('status').textContent).toMatch(/permission/i);
-  });
-
-  it('renders the public booking page and layout', () => {
-    render(
-      <BookLayout>
-        <BookingComingSoon />
-      </BookLayout>,
-    );
-    expect(screen.getByRole('heading', { name: staffCopy.booking.heading })).toBeTruthy();
   });
 
   it('renders loading, empty, and error states', () => {

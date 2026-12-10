@@ -50,7 +50,7 @@ export type ShellNavItem = {
  * and an entry that needs one (Pharmacy) is hidden from anyone without it.
  *
  * Entries WITHOUT a permission prefix are placeholders of modules that have no permission codes yet (IPD, Lab,
- * Online booking). They stay visible to every working role, but a person who holds Pharmacy permissions only (a
+ * ...). They stay visible to every working role, but a person who holds Pharmacy permissions only (a
  * pharmacist) never sees them. When those modules get codes, they get a prefix and follow the main rule.
  */
 export function shellNavFromEnabledModules(

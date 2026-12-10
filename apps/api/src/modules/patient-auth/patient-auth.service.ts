@@ -21,7 +21,7 @@ export type PatientTokenPair = {
   expiresIn: number;
 };
 
-type OtpPurpose = 'LOGIN' | 'BOOKING';
+type OtpPurpose = 'LOGIN';
 
 type AttemptRow = {
   id: string;

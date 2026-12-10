@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { staffCopy } from '@/config/staff-copy';
 
-/** The frame of the public pages (booking, patient portal): a navy brand bar and a centred white panel. */
+/** The frame of the public pages (patient portal): a navy brand bar and a centred white panel. */
 export function PublicFrame({ children }: { children: ReactNode }) {
   return (
     <div className="public-frame">

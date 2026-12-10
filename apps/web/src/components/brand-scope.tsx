@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-/** Applies a hospital brand colour through CSS variables for staff and booking shells. */
+/** Applies a hospital brand colour through CSS variables for the staff shells. */
 export function BrandScope({ brandColor, children }: { brandColor: string; children: ReactNode }) {
   const style = {
     '--brand': brandColor,

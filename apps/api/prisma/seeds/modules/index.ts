@@ -13,7 +13,6 @@ export const MODULES: readonly CatalogModule[] = [
   ...pharmacy.modules,
   ...core.modules.filter((m) => m.code === 'LAB'),
   ...radiology.modules,
-  ...core.modules.filter((m) => m.code === 'ONLINE_BOOKING'),
 ];
 
 export const PERMISSIONS: readonly CatalogPermission[] = [

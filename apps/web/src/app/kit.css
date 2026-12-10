@@ -1048,7 +1048,7 @@ h1.type-heading {
   color: var(--primary);
 }
 
-/* Public pages (booking, patient portal): brand bar and one centred panel. */
+/* Public pages (patient portal): brand bar and one centred panel. */
 .public-frame {
   display: flex;
   min-height: 100dvh;

@@ -29,19 +29,12 @@ const SUPER_ADMIN = [
 ];
 const ADMIN = ['opd.visits.read', 'opd.refunds.approve', 'user.read', 'pharmacy.stock.read'];
 
-const SHARED = ['/app', '/app/ipd', '/app/lab', '/app/billing'];
-const SHARED_WITH_OPD = ['/app', '/app/opd', '/app/ipd', '/app/lab', '/app/billing'];
+const SHARED = ['/app', '/app/ipd', '/app/lab'];
+const SHARED_WITH_OPD = ['/app', '/app/opd', '/app/ipd', '/app/lab'];
 
 describe('sidebar module entries need the module AND a permission of the module', () => {
   it('Super Admin and Admin see exactly what they saw before: every module entry', () => {
-    const everything = [
-      '/app',
-      '/app/opd',
-      '/app/ipd',
-      '/app/pharmacy',
-      '/app/lab',
-      '/app/billing',
-    ];
+    const everything = ['/app', '/app/opd', '/app/ipd', '/app/pharmacy', '/app/lab'];
     expect(hrefs(SUPER_ADMIN)).toEqual(everything);
     expect(hrefs(ADMIN)).toEqual(everything);
   });
@@ -49,17 +42,11 @@ describe('sidebar module entries need the module AND a permission of the module'
   it.each(['DOCTOR', 'NURSE', 'RECEPTIONIST'])(
     '%s sees exactly what they saw before: OPD and the shared entries, no Pharmacy',
     (key) => {
-      expect(hrefs(template(key))).toEqual([
-        '/app',
-        '/app/opd',
-        '/app/ipd',
-        '/app/lab',
-        '/app/billing',
-      ]);
+      expect(hrefs(template(key))).toEqual(['/app', '/app/opd', '/app/ipd', '/app/lab']);
     },
   );
 
-  it('a Pharmacist and a Pharmacy Admin see Dashboard and Pharmacy only: no OPD, IPD, Lab or Online booking', () => {
+  it('a Pharmacist and a Pharmacy Admin see Dashboard and Pharmacy only: no OPD, IPD or Lab', () => {
     expect(hrefs(template('PHARMACIST'))).toEqual(['/app', '/app/pharmacy']);
     expect(hrefs(template('PHARMACY_ADMIN'))).toEqual(['/app', '/app/pharmacy']);
   });
@@ -111,7 +98,7 @@ describe('a module without a permission prefix has no permission codes in the ca
     expect(MODULE_NAV_BY_CODE.PHARMACY!.permissionPrefix).toBe('pharmacy.');
   });
 
-  it('IPD, LAB, RADIOLOGY and ONLINE_BOOKING have no codes yet; when one gets its first code its prefix must be set', () => {
+  it('IPD, LAB and RADIOLOGY have no codes yet; when one gets its first code its prefix must be set', () => {
     for (const [code, cfg] of Object.entries(MODULE_NAV_BY_CODE)) {
       if (!cfg.permissionPrefix) {
         expect(prefixesInCatalog.has(code.toLowerCase())).toBe(false);

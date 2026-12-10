@@ -220,18 +220,17 @@ describe('menu words and icons come from the copy file', () => {
     expect(MODULE_NAV_BY_CODE.IPD!.label).toBe(staffCopy.nav.ipdWards);
     expect(MODULE_NAV_BY_CODE.PHARMACY!.label).toBe(staffCopy.nav.pharmacy);
     expect(MODULE_NAV_BY_CODE.LAB!.label).toBe(staffCopy.nav.labRadiology);
-    expect(MODULE_NAV_BY_CODE.ONLINE_BOOKING!.label).toBe(staffCopy.nav.onlineBooking);
     expect(shellNavFromEnabledModules([])[0]!.label).toBe(staffCopy.nav.dashboard);
   });
 
-  it('the module menu keeps every entry: opd, ipd, pharmacy, lab and radiology (one), online booking', () => {
+  it('the module menu keeps every entry: opd, ipd, pharmacy, lab and radiology (one); online booking is gone', () => {
     const items = shellNavFromEnabledModules([
       { code: 'OPD', name: 'x' },
       { code: 'IPD', name: 'x' },
       { code: 'PHARMACY', name: 'x' },
       { code: 'LAB', name: 'x' },
       { code: 'RADIOLOGY', name: 'x' },
-      { code: 'ONLINE_BOOKING', name: 'x' },
+      { code: 'ONLINE_BOOKING', name: 'x' }, // an old row: ignored
     ]);
     expect(items.map((i) => i.href)).toEqual([
       '/app',
@@ -239,7 +238,6 @@ describe('menu words and icons come from the copy file', () => {
       '/app/ipd',
       '/app/pharmacy',
       '/app/lab',
-      '/app/billing',
     ]);
   });
 

@@ -5,13 +5,7 @@ const SRC_ROOT = __dirname;
 const GLOBALS = join(SRC_ROOT, 'app', 'globals.css');
 
 /** Non-shell page wrappers must not lock the document viewport. */
-const PAGE_WRAPPER_SELECTORS = [
-  '.booking-page',
-  '.booking-body',
-  '.booking-card',
-  '.booking-card-grid',
-  '.login-page',
-];
+const PAGE_WRAPPER_SELECTORS = ['.login-page'];
 
 /**
  * Staff app chrome intentionally fills the viewport: sidebar + top bar stay put
@@ -22,12 +16,10 @@ const SHELL_LOCK_SELECTORS = ['.viewport-fill', '.shell-root', '.shell-main-colu
 const LAYOUT_SOURCES = [
   join(SRC_ROOT, 'app', 'layout.tsx'),
   join(SRC_ROOT, 'app', 'login', 'layout.tsx'),
-  join(SRC_ROOT, 'app', 'book', '[code]', 'layout.tsx'),
   join(SRC_ROOT, 'app', 'admin', 'layout.tsx'),
   join(SRC_ROOT, 'app', 'app', 'layout.tsx'),
   join(SRC_ROOT, 'components', 'brand-scope.tsx'),
   join(SRC_ROOT, 'components', 'shell', 'app-shell.tsx'),
-  join(SRC_ROOT, 'components', 'book', 'booking-coming-soon.tsx'),
   join(SRC_ROOT, 'app', 'login', 'page.tsx'),
 ];
 
@@ -97,7 +89,7 @@ describe('scroll-lock guard', () => {
       }
       if (
         /\boverflow-hidden\b/.test(source) &&
-        /booking-page|login-page/.test(source) &&
+        /login-page/.test(source) &&
         !/shell-root|viewport-fill/.test(rel)
       ) {
         offenders.push(`${rel}: overflow-hidden near page wrapper`);

@@ -75,7 +75,6 @@ export const coreCopy = {
     ipdWards: 'IPD wards',
     pharmacy: 'Pharmacy',
     labRadiology: 'Lab and radiology',
-    onlineBooking: 'Online booking',
     patients: 'Patients',
     patientsDescription: 'Search and register patients',
     settings: 'Settings',
@@ -2282,12 +2281,6 @@ export const coreCopy = {
       checking: 'Checking status',
       loadError: 'Status could not be loaded.',
     },
-  },
-  /** The public booking page (not open yet). */
-  booking: {
-    title: 'Online booking',
-    heading: 'Online booking is coming soon',
-    body: 'Booking an OPD appointment online is not open yet. Please contact the hospital desk to book.',
   },
   /** Settings, OPD, Prices (Step 8b, part B). */
   masters: {

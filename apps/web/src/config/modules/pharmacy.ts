@@ -21,7 +21,7 @@ export function hasPharmacyPermission(permissions: readonly string[] | undefined
 
 /**
  * True when the person holds permissions and every one of them is a Pharmacy permission (a pharmacist or a
- * pharmacy admin). Such a person has no use for the shared placeholder entries (IPD, Lab, Online booking).
+ * pharmacy admin). Such a person has no use for the shared placeholder entries (IPD, Lab).
  */
 export function isPharmacyOnly(permissions: readonly string[] | undefined): boolean {
   const held = permissions ?? [];
