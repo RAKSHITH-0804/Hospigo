@@ -15,6 +15,7 @@ export function PageHeader({
   backToPrevious,
   breadcrumbs,
   className,
+  leading,
 }: {
   title: string;
   description?: string;
@@ -26,6 +27,8 @@ export function PageHeader({
   /** Where the person is (parents as links, then this page). */
   breadcrumbs?: readonly Crumb[];
   className?: string;
+  /** Something before the title block (for example the avatar of a person). */
+  leading?: ReactNode;
 }) {
   return (
     <header
@@ -34,6 +37,7 @@ export function PageHeader({
         className,
       )}
     >
+      {leading ? <div className="shrink-0">{leading}</div> : null}
       <div className="min-w-0 flex-1 basis-48">
         <WorkspaceEyebrow />
         {breadcrumbs && breadcrumbs.length > 0 ? (

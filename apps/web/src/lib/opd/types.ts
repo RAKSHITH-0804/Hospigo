@@ -158,3 +158,57 @@ export type BillsTabData =
 
 /** pricingNote the API puts on a consultation line made free by the repeat-visit window. */
 export const REPEAT_VISIT_NOTE = 'REPEAT_VISIT_FREE_WINDOW';
+
+/** One visit of the patient page summary (the API trims it to what the caller may see). */
+export type OverviewVisit = {
+  id: string;
+  visitDate: string;
+  createdAt: string;
+  status: VisitView['status'];
+  visitType: VisitType;
+  token: { label: string } | null;
+  doctor: { name: string; department: string | null };
+  /** The words reception typed: the only clinical-looking line reception ever gets. */
+  receptionSymptoms: string | null;
+  /** Only with opd.billing.read. */
+  feePaise?: number | null;
+  /** Only with opd.notes.read (the doctor's side). */
+  diagnosis?: string | null;
+};
+
+export type OverviewBill = {
+  id: string;
+  visitId: string;
+  billNumber: string;
+  billType: string;
+  billDate: string;
+  totalPaise: number;
+  paidPaise: number;
+  refundedPaise: number;
+  receiptNumbers: string[];
+  modes: string[];
+};
+
+/**
+ * `GET /patients/:id/overview`: the last 3 visits, the last 3 bills, the free follow-up window and up to 3 other
+ * patients with the same phone. A part the caller may not see is null (the page hides that card).
+ */
+export type PatientOverviewData = {
+  registeredBranchName: string;
+  visits: { total: number; items: OverviewVisit[] } | null;
+  bills: { total: number; netPaidPaise: number; items: OverviewBill[] } | null;
+  followUp: { until: string; days: number; doctorName: string } | null;
+  samePhone: Array<{
+    id: string;
+    uhid: string;
+    name: string;
+    gender: string | null;
+    ageYears: number | null;
+  }>;
+};
+
+/** What the record page hands the Overview tab. */
+export type PatientOverviewState =
+  | { status: 'ok'; data: PatientOverviewData }
+  | { status: 'none' }
+  | { status: 'error'; message: string };

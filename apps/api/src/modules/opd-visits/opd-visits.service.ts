@@ -13,6 +13,13 @@ import { zonedParts } from '../patients/uhid.util';
 import { opdError, OpdErrorCode } from './opd-visit.errors';
 import { allocateBillingNumber, planPayments, type PaymentPlanLine } from './billing-helpers';
 import { OPD_AUDIT, OPD_VISITS_CONFIG as C } from './opd-visits.config';
+import {
+  followUpFreeUntil,
+  PATIENT_OVERVIEW_LIMITS,
+  type OverviewBill,
+  type OverviewVisit,
+  type PatientOverview,
+} from './patient-overview';
 
 export type Actor = { tenantId: string; userId: string; branchId: string };
 
@@ -1030,6 +1037,217 @@ export class OpdVisitsService {
         total,
         page,
         pageSize,
+      };
+    });
+  }
+
+  /**
+   * The summary the patient page shows on its Overview tab, in ONE database transaction and with fixed limits (the
+   * last three visits, the last three bills, three other patients with the same phone), so the page never loads whole
+   * lists. Who sees what:
+   *  - visits need opd.visits.read (a doctor without billing sees only their own visits, as in the Visits tab);
+   *  - the fee of a visit and the bills need opd.billing.read;
+   *  - the diagnosis of a completed visit needs opd.notes.read (reception only ever gets the symptoms line);
+   *  - everything is the ACTIVE branch and this hospital; the other patients with the same phone are this hospital's.
+   * A part the caller may not see is null, so the screen hides that card.
+   */
+  async getPatientOverview(patientId: string, actor: Actor): Promise<PatientOverview> {
+    const [canVisits, canBills, canClinical] = await Promise.all([
+      this.access.can('opd.visits.read', actor.branchId, 'OPD'),
+      this.access.can('opd.billing.read', actor.branchId, 'OPD'),
+      this.access.can('opd.notes.read', actor.branchId, 'OPD'),
+    ]);
+    return this.tenantDb.withTenant(async (tx) => {
+      const patient = await tx.patient.findFirst({
+        where: { id: patientId, tenantId: actor.tenantId },
+        select: { id: true, phone: true, registeredBranch: { select: { name: true } } },
+      });
+      if (!patient) {
+        throw opdError(404, OpdErrorCode.PATIENT_NOT_FOUND);
+      }
+      const settings = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
+      const timeZone = settings?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
+      const followUpDays = settings?.followUpFreeDays ?? OPD_SETTINGS_DEFAULTS.followUpFreeDays;
+      const today = localDate(this.clock.now(), timeZone);
+      const scope = await this.readScope(tx, actor);
+      const L = PATIENT_OVERVIEW_LIMITS;
+
+      const visitWhere: Prisma.OpdVisitWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        patientId,
+        ...(scope.ownDoctorId ? { doctorProfileId: scope.ownDoctorId } : {}),
+      };
+      const billWhere: Prisma.BillWhereInput = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        visit: { patientId },
+      };
+
+      type VisitSummaryRow = {
+        id: string;
+        status: string;
+        visitType: string;
+        visitDate: Date;
+        createdAt: Date;
+        tokenNo: number | null;
+        receptionSymptoms: string | null;
+        doctor: { user: { displayName: string }; department: string | null };
+        bills?: Array<{ totalPaise: number }>;
+        consultation?: { status: string; diagnosis: string | null } | null;
+      };
+
+      const loadVisits = async (): Promise<
+        PatientOverview['visits'] & { followUp: PatientOverview['followUp'] }
+      > => {
+        const [total, rows, prefix, lastCompleted] = await Promise.all([
+          tx.opdVisit.count({ where: visitWhere }),
+          tx.opdVisit.findMany({
+            where: visitWhere,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: L.recentVisits,
+            select: {
+              id: true,
+              status: true,
+              visitType: true,
+              visitDate: true,
+              createdAt: true,
+              tokenNo: true,
+              receptionSymptoms: true,
+              doctor: { select: { department: true, user: { select: { displayName: true } } } },
+              ...(canBills
+                ? {
+                    bills: {
+                      where: { billType: 'CONSULTATION' },
+                      select: { totalPaise: true },
+                      take: 1,
+                    },
+                  }
+                : {}),
+              ...(canClinical
+                ? { consultation: { select: { status: true, diagnosis: true } } }
+                : {}),
+            },
+          }),
+          this.tokenPrefix(tx, actor.tenantId),
+          tx.opdVisit.findFirst({
+            where: { ...visitWhere, status: 'COMPLETED' },
+            orderBy: [{ visitDate: 'desc' }, { createdAt: 'desc' }],
+            select: {
+              visitDate: true,
+              doctor: { select: { user: { select: { displayName: true } } } },
+            },
+          }),
+        ]);
+        const items: OverviewVisit[] = (rows as unknown as VisitSummaryRow[]).map((r) => ({
+          id: r.id,
+          visitDate: isoDate(r.visitDate),
+          createdAt: r.createdAt.toISOString(),
+          status: r.status,
+          visitType: r.visitType,
+          token: r.tokenNo !== null ? { label: `${prefix}${r.tokenNo}` } : null,
+          doctor: { name: r.doctor.user.displayName, department: r.doctor.department },
+          receptionSymptoms: r.receptionSymptoms,
+          ...(canBills ? { feePaise: r.bills?.[0]?.totalPaise ?? null } : {}),
+          ...(canClinical
+            ? {
+                diagnosis: r.consultation?.status === 'COMPLETED' ? r.consultation.diagnosis : null,
+              }
+            : {}),
+        }));
+        const until = lastCompleted
+          ? followUpFreeUntil(lastCompleted.visitDate, today, followUpDays)
+          : null;
+        return {
+          total,
+          items,
+          followUp:
+            lastCompleted && until
+              ? {
+                  until,
+                  days: followUpDays,
+                  doctorName: lastCompleted.doctor.user.displayName,
+                }
+              : null,
+        };
+      };
+
+      const loadBills = async (): Promise<NonNullable<PatientOverview['bills']>> => {
+        const [total, rows, sums] = await Promise.all([
+          tx.bill.count({ where: billWhere }),
+          tx.bill.findMany({
+            where: billWhere,
+            orderBy: [{ billDate: 'desc' }, { id: 'desc' }],
+            take: L.recentBills,
+            select: {
+              id: true,
+              visitId: true,
+              billNumber: true,
+              billType: true,
+              billDate: true,
+              totalPaise: true,
+              paidPaise: true,
+              refundedPaise: true,
+              payments: {
+                orderBy: { paidAt: 'asc' },
+                select: {
+                  paymentMode: { select: { name: true } },
+                  receipt: { select: { receiptNumber: true } },
+                },
+              },
+            },
+          }),
+          tx.bill.aggregate({ where: billWhere, _sum: { paidPaise: true, refundedPaise: true } }),
+        ]);
+        const items: OverviewBill[] = rows.map((b) => ({
+          id: b.id,
+          visitId: b.visitId,
+          billNumber: b.billNumber,
+          billType: b.billType,
+          billDate: b.billDate.toISOString(),
+          totalPaise: b.totalPaise,
+          paidPaise: b.paidPaise,
+          refundedPaise: b.refundedPaise,
+          receiptNumbers: [...new Set(b.payments.map((p) => p.receipt.receiptNumber))],
+          modes: [...new Set(b.payments.map((p) => p.paymentMode.name))],
+        }));
+        return {
+          total,
+          items,
+          netPaidPaise: (sums._sum.paidPaise ?? 0) - (sums._sum.refundedPaise ?? 0),
+        };
+      };
+
+      const [visits, bills, samePhone] = await Promise.all([
+        canVisits ? loadVisits() : Promise.resolve(null),
+        canBills ? loadBills() : Promise.resolve(null),
+        patient.phone
+          ? tx.patient.findMany({
+              where: {
+                tenantId: actor.tenantId,
+                phone: patient.phone,
+                id: { not: patientId },
+                isActive: true,
+              },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              take: L.samePhone,
+              select: { id: true, uhid: true, name: true, gender: true, dateOfBirth: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      return {
+        registeredBranchName: patient.registeredBranch.name,
+        visits: visits ? { total: visits.total, items: visits.items } : null,
+        bills,
+        followUp: visits?.followUp ?? null,
+        samePhone: samePhone.map((p) => ({
+          id: p.id,
+          uhid: p.uhid,
+          name: p.name,
+          gender: p.gender,
+          ageYears: ageAtVisit(p.dateOfBirth, today).ageYears,
+        })),
       };
     });
   }

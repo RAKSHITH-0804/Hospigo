@@ -1695,3 +1695,136 @@ h1.type-heading {
   flex-wrap: wrap;
   gap: var(--sp-2);
 }
+
+/* Patient page: the avatar and the Overview cards (3 columns wide, 2 medium, 1 narrow). */
+.patient-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+  font-size: var(--font-size-section);
+  font-weight: 700;
+}
+.overview-grid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (width >= 40rem) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overview-card-wide {
+    grid-column: span 2;
+  }
+}
+@media (width >= 64rem) {
+  .overview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.overview-card {
+  min-width: 0;
+  padding: var(--space-card-padding);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.overview-card-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--font-size-section);
+  font-weight: 700;
+}
+.overview-facts {
+  display: grid;
+  gap: var(--sp-3) var(--sp-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  margin: 0;
+}
+.overview-fact dt {
+  font-size: var(--font-size-small);
+  color: var(--muted-foreground);
+}
+.overview-fact dd {
+  margin: var(--sp-1) 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.overview-note-green {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+  font-size: var(--font-size-label);
+}
+.overview-line {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--font-size-label);
+}
+.overview-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: var(--border-width) solid var(--border);
+}
+.overview-sub {
+  display: block;
+  font-size: var(--font-size-small);
+  color: var(--muted-foreground);
+}
+.overview-total {
+  font-size: var(--font-size-section);
+}
+.overview-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.overview-table th,
+.overview-table td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--border-width) solid var(--border);
+  text-align: start;
+}
+.overview-table th {
+  background: var(--muted);
+  font-size: var(--font-size-small);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.overview-table .overview-num {
+  text-align: end;
+}
+.record-view-all {
+  margin-top: var(--sp-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.record-view-all:hover {
+  text-decoration: underline;
+}
+.record-view-all:focus-visible {
+  outline: var(--border-width) solid var(--ring);
+  outline-offset: var(--sp-1);
+}

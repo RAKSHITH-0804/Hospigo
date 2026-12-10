@@ -6,10 +6,16 @@ import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
 import { opdWebConfig } from '@/config/opd';
 import { opdErrorMessageFor } from '@/lib/opd/client';
-import { apiPatientBillsPath, apiPatientVisitsPath } from '@/lib/opd/server';
+import {
+  apiPatientBillsPath,
+  apiPatientOverviewPath,
+  apiPatientVisitsPath,
+} from '@/lib/opd/server';
 import type {
   BillsTabData,
   PatientBillListResponse,
+  PatientOverviewData,
+  PatientOverviewState,
   VisitListResponse,
   VisitsTabData,
 } from '@/lib/opd/types';
@@ -55,7 +61,7 @@ export default async function PatientRecordPage({
   const initialTab = typeof query.tab === 'string' ? query.tab : undefined;
 
   // Independent fetches run in parallel (one wait, not sequential).
-  const [detail, config, visits, bills] = await Promise.all([
+  const [detail, config, visits, bills, summary] = await Promise.all([
     fetchStaffOnServer<PatientDetail>(`${API_PATIENTS}/${encodeURIComponent(id)}`),
     fetchStaffOnServer<FormConfigResponse>(API_PATIENT_FORM_CONFIG),
     canReadVisits
@@ -70,6 +76,9 @@ export default async function PatientRecordPage({
           pageSize: opdWebConfig.visitsPageSize,
         })
       : Promise.resolve(null),
+    // ONE summary call (last 3 visits and bills, follow-up window, same phone): the API leaves out what this
+    // caller may not see
+    fetchStaffOnServer<PatientOverviewData>(apiPatientOverviewPath(id)),
   ]);
 
   let visitsTab: VisitsTabData = { status: 'noAccess' };
@@ -104,19 +113,19 @@ export default async function PatientRecordPage({
     return <Alert tone="danger">{errorMessageFor(serverErrorCode(detail))}</Alert>;
   }
 
-  const labels: Record<string, string> = {};
-  if (config.status === 'ok') {
-    for (const field of config.data.fields ?? []) {
-      if (field.code) {
-        labels[field.code] = field.label;
-      }
-    }
-  }
+  const formFields = config.status === 'ok' ? (config.data.fields ?? []) : [];
+  const overview: PatientOverviewState =
+    summary.status === 'ok'
+      ? { status: 'ok', data: summary.data }
+      : summary.status === 'forbidden'
+        ? { status: 'none' }
+        : { status: 'error', message: opdErrorMessageFor(serverErrorCode(summary)) };
 
   return (
     <PatientRecord
       patient={detail.data}
-      labels={labels}
+      formFields={formFields}
+      overview={overview}
       canWrite={canWrite}
       canCreateVisit={canCreateVisit}
       canReadBills={canReadBills}

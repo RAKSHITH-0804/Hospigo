@@ -7,6 +7,11 @@ export function apiPatientVisitsPath(patientId: string): string {
   return `/patients/${encodeURIComponent(patientId)}/visits`;
 }
 
+/** The patient page summary (last 3 visits and bills, follow-up window, same phone). */
+export function apiPatientOverviewPath(patientId: string): string {
+  return `/patients/${encodeURIComponent(patientId)}/overview`;
+}
+
 export function apiPatientBillsPath(patientId: string): string {
   return `/patients/${encodeURIComponent(patientId)}/bills`;
 }

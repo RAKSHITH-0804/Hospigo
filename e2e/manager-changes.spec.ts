@@ -228,3 +228,106 @@ test('the Patients list can now print the fee receipt of the last visit', async 
     /\/app\/opd\/visits\/[a-z0-9]+\/receipt$/,
   );
 });
+
+const ov = patients.record.overview;
+const record = patients.record;
+
+test('Register patient: the age follows the date of birth, the Next UHID box and the three blocks are there', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto('/app/patients/new');
+  // the three blocks of the design
+  await expect(page.getByRole('heading', { name: form.sectionPatient })).toBeVisible();
+  await expect(page.getByRole('heading', { name: form.sectionKinReference })).toBeVisible();
+  await expect(page.getByRole('heading', { name: form.sectionAddress })).toBeVisible();
+  // the number the next patient will get: a preview, with its note
+  const box = page.getByTestId('next-uhid');
+  await expect(box).toContainText(form.nextUhidLabel);
+  await expect(box).toContainText(form.nextUhidNote);
+  await expect(page.getByTestId('next-uhid-value')).toHaveText(/\d/);
+  // no Age / Date of birth toggle: typed digits become dd-mm-yyyy and the age is worked out and locked
+  const dob = page.getByPlaceholder(form.dobPlaceholder);
+  const age = page.getByTestId('patient-age');
+  await expect(age).toBeEditable();
+  await dob.fill('10052006');
+  await expect(dob).toHaveValue('10-05-2006');
+  await expect(age).toHaveValue(/^\d+ y \d+ m \d+ d$/);
+  await expect(age).not.toBeEditable();
+  await dob.fill('');
+  await expect(age).toBeEditable();
+  // the registration date is today and cannot be typed
+  await expect(page.getByLabel(form.registrationDate)).not.toBeEditable();
+});
+
+test('Register patient: a phone that is already registered shows the match strip with Open record and New visit', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto('/app/patients/new');
+  await page.getByLabel(/^Phone/).fill(phone);
+  const strip = page.getByTestId('patient-already-panel');
+  await expect(strip).toBeVisible();
+  await expect(strip).toContainText(form.alreadyOne);
+  await expect(strip.getByRole('link', { name: `Open the record of ${name}` })).toBeVisible();
+  await expect(strip.getByRole('link', { name: `Start a new visit for ${name}` })).toBeVisible();
+});
+
+test('the patient page Overview for reception: the cards, the money, and never a diagnosis', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto(patientUrl);
+  const cards = page.getByTestId('patient-overview');
+  for (const title of [
+    record.sectionDemographics,
+    record.sectionContact,
+    record.sectionAddress,
+    ov.sectionLatestVisit,
+    ov.sectionRecentBills,
+    ov.sectionRegistration,
+    ov.sectionRecentVisits,
+  ]) {
+    await expect(cards.getByRole('region', { name: title })).toBeVisible();
+  }
+  await expect(cards.getByTestId('overview-latest-visit')).toContainText(/T\d+/);
+  await expect(cards.getByTestId('overview-recent-bills')).toContainText('₹');
+  await expect(cards).not.toContainText(/diagnosis/i);
+  // the header: initials, name, one print menu, no slip or card buttons
+  await expect(page.getByRole('img', { name: /Initials of/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Print slip|Print patient card/ })).toHaveCount(0);
+  // View all bills switches to the Bills tab of the same page
+  await cards.getByRole('button', { name: ov.viewAllBills }).click();
+  await expect(page.getByRole('tab', { name: record.tabBills })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page).toHaveURL(new RegExp(`${patientId}(\\?|$)`));
+});
+
+test('the patient page Overview for a doctor: the person cards, no bills card and no money', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'doctor');
+  await page.goto(patientUrl);
+  const cards = page.getByTestId('patient-overview');
+  await expect(cards.getByRole('region', { name: record.sectionDemographics })).toBeVisible();
+  await expect(cards.getByRole('region', { name: ov.sectionRegistration })).toBeVisible();
+  await expect(cards.getByRole('region', { name: ov.sectionRecentBills })).toHaveCount(0);
+  await expect(cards).not.toContainText('₹');
+  await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
+});
+
+test('there is no Visit token anywhere: not in the print menus, not after Take cash', async ({
+  browser,
+}) => {
+  const page = await sharedSession(browser, 'reception');
+  await page.goto(patientUrl);
+  await page.getByRole('button', { name: patients.printMenu.trigger }).click();
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await expect(page.getByRole('menu')).not.toContainText(/visit token/i);
+  await page.keyboard.press('Escape');
+  const gone = await page.goto(`/app/opd/visits/${patientId}/token`);
+  expect(gone?.status()).toBe(404);
+});

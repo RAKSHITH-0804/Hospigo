@@ -2754,21 +2754,6 @@
   }
 
   /* Record page: 1 column phone, 2 medium, 3 wide. */
-  /* The fields of one record block: as many columns as the block is wide enough for. */
-  .record-cols {
-    display: grid;
-    gap: var(--space-3) var(--space-5);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  }
-
-  /* The record blocks (demographics, contact, address) sit side by side on a wide screen. */
-  .patient-record-grid {
-    display: grid;
-    align-items: start;
-    gap: var(--space-3);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  }
-
   .dashboard-links {
     display: grid;
     margin: 0;

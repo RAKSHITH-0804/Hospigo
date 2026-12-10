@@ -164,8 +164,22 @@ function ok(data: unknown) {
   return { status: 'ok', data };
 }
 
+const OVERVIEW_PATH = '/patients/p1/overview';
+const overviewData = {
+  registeredBranchName: 'Main',
+  visits: { total: 0, items: [] },
+  bills: null,
+  followUp: null,
+  samePhone: [],
+};
+
 function byPath(configResult: unknown, otherResult: unknown) {
-  return async (requested: string) => (requested === CONFIG_PATH ? configResult : otherResult);
+  return async (requested: string) =>
+    requested === CONFIG_PATH
+      ? configResult
+      : requested === OVERVIEW_PATH
+        ? ok(overviewData)
+        : otherResult;
 }
 
 describe('patients pages', () => {
@@ -291,13 +305,16 @@ describe('patients pages', () => {
     requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
     fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
     render(await PatientRecordPage(idParams));
+    // one summary call for the Overview tab, in parallel with the patient and the form fields
     expect(fetchMock.mock.calls.map((call) => call[0]).sort()).toEqual([
       CONFIG_PATH,
       '/patients/p1',
+      OVERVIEW_PATH,
     ]);
     expect(propsOf('patient-record')).toEqual({
       patient,
-      labels: { title: 'Title' },
+      formFields: formConfig.fields,
+      overview: { status: 'ok', data: overviewData },
       canWrite: false,
       canCreateVisit: false,
       canReadBills: false,
@@ -308,6 +325,30 @@ describe('patients pages', () => {
       visitsTab: { status: 'noAccess' },
       billsTab: { status: 'noAccess' },
     });
+  });
+
+  it('the Overview summary: a refusal means no cards (not an error), another failure is shown calmly, and the page still opens', async () => {
+    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
+    fetchMock.mockImplementation(async (requested: string) =>
+      requested === CONFIG_PATH
+        ? ok(formConfig)
+        : requested === OVERVIEW_PATH
+          ? { status: 'forbidden' }
+          : ok(patient),
+    );
+    const first = render(await PatientRecordPage(idParams));
+    expect(propsOf('patient-record').overview).toEqual({ status: 'none' });
+    first.unmount();
+    fetchMock.mockImplementation(async (requested: string) =>
+      requested === CONFIG_PATH
+        ? ok(formConfig)
+        : requested === OVERVIEW_PATH
+          ? { status: 'error', code: 'UNKNOWN' }
+          : ok(patient),
+    );
+    render(await PatientRecordPage(idParams));
+    expect(propsOf('patient-record').overview).toMatchObject({ status: 'error' });
+    expect(propsOf('patient-record').patient).toEqual(patient);
   });
 
   it('record page passes the refund and tests permissions on (Step 6b)', async () => {
