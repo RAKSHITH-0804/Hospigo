@@ -671,29 +671,23 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(await onHand(batch.id)).toBe(100 - 10 - 3);
     });
 
-    it('a department supply bill needs its own right and names the department', async () => {
+    it('a department supply is no longer possible: the kind and the department name are refused', async () => {
       const { m } = await stocked(2);
       const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
-      const body = {
-        kind: 'DEPARTMENT_SUPPLY',
-        departmentName: 'Operation Theatre',
-        lines: line,
-        payments: cash(10_000),
-      };
-      const denied = await sell(k.t.pharmacist, body);
-      expect([denied.status, denied.body.reason]).toEqual([403, 'DEPARTMENT_RIGHT_MISSING']);
-      const ok = await sell(k.t.admin, body);
-      expect(ok.status).toBe(201);
-      expect(ok.body).toMatchObject({
-        saleKind: 'DEPARTMENT_SUPPLY',
-        departmentName: 'Operation Theatre',
-      });
-      const move = await k.owner.pharmacyStockMovement.findFirstOrThrow({
-        where: { referenceId: ok.body.id },
-      });
-      expect(move.referenceType).toBe('DEPARTMENT_SUPPLY');
-      expect((await sell(k.t.admin, { ...body, departmentName: '' })).status).toBe(400);
-      expect((await sell(k.t.admin, { ...body, kind: 'SALE' })).status).toBe(400);
+      const body = { lines: line, payments: cash(10_000) };
+      expect(
+        (
+          await sell(k.t.admin, {
+            ...body,
+            kind: 'DEPARTMENT_SUPPLY',
+            departmentName: 'Operation Theatre',
+          })
+        ).status,
+      ).toBe(400);
+      expect((await sell(k.t.admin, { ...body, departmentName: 'Operation Theatre' })).status).toBe(
+        400,
+      );
+      expect((await sell(k.t.admin, { ...body, kind: 'SALE' })).status).toBe(201);
     });
   });
 

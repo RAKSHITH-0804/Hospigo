@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo Pharmacy billing (Parts 8 to 19)",
-    "description": "Pharmacy billing: business profile, GST, counter sale (quote, sale, replay, price change), bill print, returns and credit notes, offers and discounts, cash shifts, reports and the home summary. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack, and use the stack on port 3100. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. The collection makes its own medicine, supplier and stock each run (unique code from the clock). Credit sales, dues, discounts by an admin, department supply, expired-batch returns and the race tests need seeded people and time and are proved by apps/api/src/modules/pharmacy-billing/*.endpoints.spec.ts.",
+    "description": "Pharmacy billing: business profile, GST, counter sale (quote, sale, replay, price change), bill print, returns and credit notes, offers and discounts, cash shifts, reports and the home summary. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack, and use the stack on port 3100. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. The collection makes its own medicine, supplier and stock each run (unique code from the clock). Credit sales, dues, discounts by an admin, expired-batch returns and the race tests need seeded people and time and are proved by apps/api/src/modules/pharmacy-billing/*.endpoints.spec.ts.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -760,56 +760,6 @@
                 "pharmacy",
                 "offers"
               ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Pharmacist is refused department supply",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{pPharm}}"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "pm-dept-{{runId}}-key"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/pharmacy/sales",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "pharmacy",
-                "sales"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\"kind\": \"DEPARTMENT_SUPPLY\", \"departmentName\": \"OT\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1}], \"payments\": []}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           },
           "event": [

@@ -79,7 +79,6 @@ export default async function PharmacyCounterPage({
           priceChange: may(PHARMACY_PERMISSION.salesPriceChange),
           discount: may(PHARMACY_PERMISSION.salesDiscount),
           offers: may(PHARMACY_PERMISSION.offersApply),
-          department: may(PHARMACY_PERMISSION.departmentSupply),
           customers: may(PHARMACY_PERMISSION.customersRead),
           setGst: may(PHARMACY_PERMISSION.mastersWrite),
           setProfile: may(PHARMACY_PERMISSION.settingsWrite),

@@ -19,7 +19,6 @@ export const pharmacyNavCopy = {
     orders: 'Purchase orders',
     transfers: 'Transfers',
     changes: 'Stock changes',
-    department: 'To departments',
     medicines: 'Medicines',
     suppliers: 'Suppliers',
     customers: 'Customers',
@@ -44,8 +43,6 @@ export const pharmacyNavCopy = {
     transfers: 'Medicines sent to, or received from, another branch of this hospital.',
     changes:
       'Write-offs, expired stock, returns to suppliers and stock counts. Every change keeps its reason.',
-    department:
-      'Medicines given to a hospital department (OT, a ward). They leave the stock without a bill to a patient.',
     medicines:
       'The medicine list: name, pack, GST rate and reorder level. Set a GST rate on every medicine before it can be sold.',
     suppliers: 'The companies you buy from. You need a supplier to receive goods.',

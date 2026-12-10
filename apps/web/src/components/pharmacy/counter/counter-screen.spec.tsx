@@ -22,7 +22,6 @@ const can: CounterCan = {
   priceChange: false,
   discount: false,
   offers: false,
-  department: false,
   customers: false,
   setGst: false,
 };

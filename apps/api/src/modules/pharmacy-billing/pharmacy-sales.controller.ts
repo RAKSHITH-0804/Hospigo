@@ -157,15 +157,6 @@ export class PharmacySalesController {
     });
   }
 
-  @Get('sales/department-summary')
-  @RequirePermission(P.salesRead, MODULE)
-  @ApiOperation({
-    summary: 'What was given to hospital departments and paid for by patients, per department',
-  })
-  departmentSummary(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
-    return this.sales.departmentSummary(actorOf(req), { from: textOf(from), to: textOf(to) });
-  }
-
   @Get('sales/:id')
   @RequireAnyPermission([...COUNTER, { code: P.salesRead, module: MODULE.module }])
   @ApiOperation({ summary: 'One bill (a pharmacist sees only their own)' })

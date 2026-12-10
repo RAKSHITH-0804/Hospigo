@@ -90,7 +90,6 @@ export type SaleOptions = {
   couponCode: string;
   billDiscountText: string;
   billDiscountReason: string;
-  department: { on: boolean; name: string };
   prescriptionId: string | null;
 };
 
@@ -119,8 +118,7 @@ export function saleBody(lines: BasketLine[], o: SaleOptions) {
   const billDiscount = o.billDiscountText.trim() === '' ? null : paiseOfInput(o.billDiscountText);
   const customer = o.customer && Object.keys(o.customer).length > 0 ? o.customer : null;
   return {
-    kind: o.department.on ? ('DEPARTMENT_SUPPLY' as const) : ('SALE' as const),
-    ...(o.department.on ? { departmentName: o.department.name.trim() } : {}),
+    kind: 'SALE' as const,
     ...(customer ? { customer } : {}),
     ...(o.prescriptionId ? { prescriptionId: o.prescriptionId } : {}),
     ...(o.doctorName.trim() !== '' ? { doctorName: o.doctorName.trim() } : {}),

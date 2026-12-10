@@ -37,7 +37,6 @@ const options = (over: Partial<SaleOptions> = {}): SaleOptions => ({
   couponCode: '',
   billDiscountText: '',
   billDiscountReason: '',
-  department: { on: false, name: '' },
   prescriptionId: null,
   ...over,
 });
@@ -105,13 +104,8 @@ describe('the sale body', () => {
       discountReason: 'regular customer',
     });
   });
-  it('a department supply carries the department and no walk-in customer', () => {
-    const body = saleBody(
-      [newLine(med())],
-      options({ department: { on: true, name: ' Ward 3 ' } }),
-    );
-    expect(body.kind).toBe('DEPARTMENT_SUPPLY');
-    expect(body).toMatchObject({ departmentName: 'Ward 3' });
+  it('a sale is always a plain sale (no department supply)', () => {
+    expect(saleBody([newLine(med())], options()).kind).toBe('SALE');
   });
   it('a customer, doctor, coupon and bill discount are passed', () => {
     const body = saleBody(

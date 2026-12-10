@@ -30,7 +30,7 @@ export const BILLING_RULES: readonly Rule[] = [
   { method: 'POST', pattern: re('sales/quote') },
   { method: 'POST', pattern: re('sales') },
   { method: 'GET', pattern: re('sales') },
-  { method: 'GET', pattern: re('sales/(mine|department-summary)') },
+  { method: 'GET', pattern: re('sales/mine') },
   { method: 'GET', pattern: re(`sales/${ID}`) },
   { method: 'GET', pattern: re(`sales/${ID}/print-data`) },
   { method: 'GET', pattern: re(`sales/${ID}/returns`) },

@@ -40,7 +40,6 @@ export const pharmacyCopy = {
     dues: 'Dues',
     returns: 'Returns',
     shifts: 'Shifts',
-    department: 'To departments',
     reports: 'Reports',
     settings: 'Billing settings',
   } as Record<string, string>,

@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
-import { CheckField, FormGrid } from '@/components/ui/form-blocks';
+import { FormGrid } from '@/components/ui/form-blocks';
 import { SearchBox } from '@/components/ui/search-box';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -28,8 +28,6 @@ export type CustomerState = {
   coupon: string;
   billDiscount: string;
   billDiscountReason: string;
-  departmentOn: boolean;
-  departmentName: string;
 };
 
 export const EMPTY_CUSTOMER: CustomerState = {
@@ -41,18 +39,15 @@ export const EMPTY_CUSTOMER: CustomerState = {
   coupon: '',
   billDiscount: '',
   billDiscountReason: '',
-  departmentOn: false,
-  departmentName: '',
 };
 
-/** The customer box (walk-in or a saved customer), the doctor, a coupon, a bill discount and the department switch. */
+/** The customer box (walk-in or a saved customer), the doctor, a coupon, a coupon and a bill discount. */
 export function CounterCustomerBox({
   value,
   onChange,
   canPickCustomer,
   canCoupon,
   canBillDiscount,
-  canDepartment,
   fromPrescription,
 }: {
   value: CustomerState;
@@ -60,7 +55,6 @@ export function CounterCustomerBox({
   canPickCustomer: boolean;
   canCoupon: boolean;
   canBillDiscount: boolean;
-  canDepartment: boolean;
   /** The patient and doctor come from a prescription: shown, not typed. */
   fromPrescription?: boolean;
 }) {
@@ -230,26 +224,6 @@ export function CounterCustomerBox({
           </>
         ) : null}
       </FormGrid>
-      {canDepartment ? (
-        <div className="pb-dept">
-          <CheckField label={extras.department} help={extras.departmentHint}>
-            <input
-              type="checkbox"
-              aria-label={extras.department}
-              checked={value.departmentOn}
-              onChange={(e) => set({ departmentOn: e.target.checked })}
-            />
-          </CheckField>
-          {value.departmentOn ? (
-            <InputField
-              label={extras.departmentName}
-              value={value.departmentName}
-              maxLength={80}
-              onChange={(e) => set({ departmentName: e.target.value })}
-            />
-          ) : null}
-        </div>
-      ) : null}
     </section>
   );
 }

@@ -40,7 +40,6 @@ describe('the Pharmacy sub-menu shows only what the role may open', () => {
       'orders',
       'transfers',
       'changes',
-      'department',
       'medicines',
       'suppliers',
       'customers',

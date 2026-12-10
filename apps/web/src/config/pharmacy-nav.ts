@@ -103,13 +103,6 @@ export const PHARMACY_NAV_ITEMS: readonly PharmacyNavItem[] = [
     allowed: (may) => may(P.stockWriteoff) || may(P.stockAdjust),
   },
   {
-    key: 'department',
-    group: 'stock',
-    tab: 'department',
-    href: pharmacyTabHref('department'),
-    allowed: (may) => may(P.salesRead),
-  },
-  {
     key: 'medicines',
     group: 'lists',
     tab: 'medicines',

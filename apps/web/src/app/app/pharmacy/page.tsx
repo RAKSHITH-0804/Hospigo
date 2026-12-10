@@ -8,7 +8,6 @@ import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { ReportsScreen } from '@/components/pharmacy/reports-screen';
-import { DepartmentScreen } from '@/components/pharmacy/department-screen';
 import { ReturnsScreen } from '@/components/pharmacy/returns-screen';
 import { OffersScreen } from '@/components/pharmacy/offers-screen';
 import { CustomersScreen } from '@/components/pharmacy/customers-screen';
@@ -27,7 +26,6 @@ import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/s
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { apiPath } from '@/lib/pharmacy/billing-api';
-import type { DepartmentSummary } from '@/lib/pharmacy/shifts-types';
 import type { ReturnRow } from '@/lib/pharmacy/returns-types';
 import type { OfferRow } from '@/lib/pharmacy/offers-types';
 import type { CustomerRow, DueRow } from '@/lib/pharmacy/credit-types';
@@ -98,7 +96,6 @@ export default async function PharmacyPage({
           may(PHARMACY_PERMISSION.dispenseWrite)),
       apiPath(mayReadSalesNow ? 'sales' : 'sales/mine'),
     ],
-    [is('department') && mayReadSalesNow, apiPath('sales/department-summary')],
     [is('returns') && mayReadSalesNow, apiPath('returns')],
     [is('offers') && may(PHARMACY_PERMISSION.offersManage), apiPath('offers')],
     [is('customers') && may(PHARMACY_PERMISSION.customersRead), apiPath('customers')],
@@ -249,14 +246,6 @@ export default async function PharmacyPage({
           branchName={session.activeBranchName?.trim() || ''}
         />
       ),
-    });
-  }
-
-  if (is('department') && mayReadSales) {
-    const department = await get<DepartmentSummary>(apiPath('sales/department-summary'));
-    tabs.push({
-      value: 'department',
-      content: <DepartmentScreen initial={department.status === 'ok' ? department.data : null} />,
     });
   }
 

@@ -52,7 +52,6 @@ export type CounterCan = {
   priceChange: boolean;
   discount: boolean;
   offers: boolean;
-  department: boolean;
   customers: boolean;
   /** may set a GST rate (the Set GST link of a blocked medicine) */
   setGst: boolean;
@@ -154,7 +153,6 @@ export function CounterScreen({
       couponCode: customer.coupon,
       billDiscountText: customer.billDiscount,
       billDiscountReason: customer.billDiscountReason,
-      department: { on: customer.departmentOn, name: customer.departmentName },
       prescriptionId: rx?.prescriptionId ?? null,
     }),
     [customer, rx],
@@ -256,8 +254,6 @@ export function CounterScreen({
       )
         return copy.submit.reasonNeeded;
     }
-    if (customer.departmentOn && customer.departmentName.trim() === '')
-      return copy.submit.departmentNeeded;
     if (!current) return copy.submit.waitQuote;
     const paid = paidOf(payments);
     if (paid === null) return staffCopy.pharmacy.billing.counter.pay.badAmount;
@@ -458,7 +454,6 @@ export function CounterScreen({
               canPickCustomer={can.customers}
               canCoupon={can.offers}
               canBillDiscount={can.discount}
-              canDepartment={can.department}
               fromPrescription={rx !== undefined}
             />
           </fieldset>

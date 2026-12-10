@@ -48,9 +48,7 @@ export function HospitalPrintHeader({
   const hasContact = contact.length !== 0;
   return (
     <header className="pb-bill-head hp-head" data-testid="hp-head">
-      {logoId ? (
-        <img src={imageUrl(logoId)} alt="" className="hp-logo" />
-      ) : null}
+      {logoId ? <img src={imageUrl(logoId)} alt="" className="hp-logo" /> : null}
       <div className="hp-text">
         <h1 className="pb-bill-name">{header.legalName}</h1>
         {where ? <p>{where}</p> : null}

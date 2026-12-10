@@ -98,10 +98,6 @@ export const pharmacyBillingCounterCopy = {
     coupon: 'Coupon code',
     billDiscount: 'Discount on the whole bill (rupees)',
     billDiscountReason: 'Why the discount is given',
-    department: 'Medicines go to a hospital department',
-    departmentName: 'Department',
-    departmentHint:
-      'The patient pays this bill. The medicines are given to the department named here.',
   },
   pay: {
     title: 'Payment',
@@ -123,7 +119,6 @@ export const pharmacyBillingCounterCopy = {
     noLines: 'Add a medicine first.',
     fixLines: 'Fix the lines marked in the basket.',
     reasonNeeded: 'A reason is needed for the price change or discount.',
-    departmentNeeded: 'Enter the department name.',
     waitQuote: 'Wait for the bill to be worked out.',
     reset: 'Clear the basket',
     openProfile: 'Open the business profile',

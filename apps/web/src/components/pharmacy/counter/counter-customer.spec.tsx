@@ -33,7 +33,6 @@ function Harness(props: Partial<React.ComponentProps<typeof CounterCustomerBox>>
       canPickCustomer
       canCoupon
       canBillDiscount
-      canDepartment
       {...props}
     />
   );
@@ -101,12 +100,8 @@ describe('the customer box: a three-way switch', () => {
     expect(screen.getByLabelText(copy.walkIn)).toBeTruthy();
   });
 
-  it('the department checkbox sits on the same line as its label, with the help under it', () => {
+  it('has no department option any more (To departments was removed)', () => {
     render(<Harness />);
-    const line = screen
-      .getByRole('checkbox', { name: extras.department })
-      .closest('.check-field-line')!;
-    expect(line.textContent).toContain(extras.department);
-    expect(document.querySelector('.check-field-help')!.textContent).toBe(extras.departmentHint);
+    expect(screen.queryByText(/hospital department/i)).toBeNull();
   });
 });

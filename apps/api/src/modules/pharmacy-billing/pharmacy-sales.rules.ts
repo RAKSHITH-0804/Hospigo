@@ -43,7 +43,7 @@ export type PaymentInput = {
 };
 
 export type SaleInput = {
-  kind: 'SALE' | 'DEPARTMENT_SUPPLY';
+  kind: 'SALE';
   departmentName: string | null;
   customer: { id?: string; name?: string; phone?: string } | null;
   prescriptionId: string | null;
@@ -199,13 +199,10 @@ const SALE_KNOWN = [
 export function parseSale(body: unknown, forQuote: boolean): SaleInput {
   const r = objectOf(body, SALE_KNOWN);
   const kind = r.kind === undefined ? 'SALE' : r.kind;
-  if (kind !== 'SALE' && kind !== 'DEPARTMENT_SUPPLY')
-    throw new BillingRuleError('kind', 'KIND_INVALID');
-  let departmentName: string | null = null;
-  if (kind === 'DEPARTMENT_SUPPLY') {
-    departmentName = text(r.departmentName ?? '', 'departmentName', 80);
-    if (departmentName === '') throw new BillingRuleError('departmentName', 'DEPARTMENT_REQUIRED');
-  } else if (r.departmentName !== undefined && r.departmentName !== null) {
+  // "To departments" was removed (10 Dec 2026): only a plain sale can be made. Old department bills stay readable.
+  if (kind !== 'SALE') throw new BillingRuleError('kind', 'KIND_INVALID');
+  const departmentName: string | null = null;
+  if (r.departmentName !== undefined && r.departmentName !== null) {
     throw new BillingRuleError('departmentName', 'DEPARTMENT_NOT_ALLOWED');
   }
   let customer: SaleInput['customer'] = null;

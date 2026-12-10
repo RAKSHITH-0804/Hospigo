@@ -514,9 +514,6 @@ export class PharmacySalesService {
         reason: hasRx ? 'DISPENSE_RIGHT_MISSING' : 'SALES_RIGHT_MISSING',
       });
     }
-    if (input.kind === 'DEPARTMENT_SUPPLY' && !(await this.can(actor, P.departmentSupply))) {
-      throw pharmacyError(403, PharmacyErrorCode.FORBIDDEN, { reason: 'DEPARTMENT_RIGHT_MISSING' });
-    }
 
     const run = () =>
       this.tenantDb.withTenant((tx) => this.createIn(tx, actor, input, key, hash), {
@@ -723,7 +720,7 @@ export class PharmacySalesService {
           await this.stopMonthsOf(tx, actor.tenantId, a.medicine.id, plan.settings),
         ),
         reference: {
-          type: input.kind === 'DEPARTMENT_SUPPLY' ? 'DEPARTMENT_SUPPLY' : 'PHARMACY_SALE',
+          type: 'PHARMACY_SALE',
           id: sale.id,
         },
         idempotencyKey: `sale-${sale.id}-${n + 1}`,
@@ -1140,59 +1137,6 @@ export class PharmacySalesService {
         items: rows.map(({ total: _t, createdAt, ...r }) => ({
           ...r,
           createdAt: createdAt.toISOString(),
-        })),
-      };
-    });
-  }
-
-  /**
-   * What the pharmacy gave to hospital departments (OT, Emergency ...) and was paid for by patients, per department and
-   * per medicine, for a date range. The record a Stores module can later turn into stock moves.
-   */
-  async departmentSummary(actor: PharmacyActor, q: { from?: string; to?: string }) {
-    return this.tenantDb.withTenant(async (tx) => {
-      const zone = await hospitalZone(tx, actor.tenantId);
-      const ok = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
-      const from = ok(q.from);
-      const to = ok(q.to);
-      const rows = await tx.$queryRaw<
-        Array<{ department: string; bills: number; units: bigint; totalPaise: bigint }>
-      >`SELECT s.department_name AS department, count(DISTINCT s.id)::int AS bills,
-               sum(l.quantity_units) AS units, sum(l.line_total_paise) AS "totalPaise"
-          FROM pharmacy_sales s
-          JOIN pharmacy_sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
-         WHERE s.tenant_id = ${actor.tenantId} AND s.branch_id = ${actor.branchId}
-           AND s.sale_kind = 'DEPARTMENT_SUPPLY'
-           AND (${from}::date IS NULL OR (s.created_at AT TIME ZONE ${zone})::date >= ${from}::date)
-           AND (${to}::date IS NULL OR (s.created_at AT TIME ZONE ${zone})::date <= ${to}::date)
-         GROUP BY s.department_name
-         ORDER BY s.department_name`;
-      const items = await tx.$queryRaw<
-        Array<{ department: string; medicineId: string; medicineName: string; units: bigint }>
-      >`SELECT s.department_name AS department, l.medicine_id AS "medicineId", l.medicine_name AS "medicineName",
-               sum(l.quantity_units) AS units
-          FROM pharmacy_sales s
-          JOIN pharmacy_sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
-         WHERE s.tenant_id = ${actor.tenantId} AND s.branch_id = ${actor.branchId}
-           AND s.sale_kind = 'DEPARTMENT_SUPPLY'
-           AND (${from}::date IS NULL OR (s.created_at AT TIME ZONE ${zone})::date >= ${from}::date)
-           AND (${to}::date IS NULL OR (s.created_at AT TIME ZONE ${zone})::date <= ${to}::date)
-         GROUP BY s.department_name, l.medicine_id, l.medicine_name
-         ORDER BY s.department_name, l.medicine_name
-         LIMIT 2000`;
-      return {
-        departments: rows.map((r) => ({
-          department: r.department,
-          bills: r.bills,
-          units: Number(r.units),
-          totalPaise: Number(r.totalPaise),
-          medicines: items
-            .filter((i) => i.department === r.department)
-            .map((i) => ({
-              medicineId: i.medicineId,
-              medicineName: i.medicineName,
-              units: Number(i.units),
-            })),
         })),
       };
     });
