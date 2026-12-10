@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, sharedSession } from './helpers';
+import { closeSessions, sharedSession, waitForPaidVisit } from './helpers';
 import { personNameFor } from './realistic';
 
 /**
@@ -47,8 +47,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/done$/);
-  visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
+  visitId = await waitForPaidVisit(page);
 
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);
   await doctor.getByRole('button', { name: 'Start consultation' }).click();

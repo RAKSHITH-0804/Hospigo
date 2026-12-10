@@ -10,7 +10,7 @@ import type { OpdDoctor, VisitPreview } from '@/lib/opd/types';
 const pushMock = jest.fn();
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock, replace: jest.fn(), refresh: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: pushMock, refresh: jest.fn() }),
 }));
 
 jest.mock('next/link', () => {
@@ -205,12 +205,14 @@ describe('NewVisitForm', () => {
     expect(calls(OPD_PREVIEW_API)[1]).toMatchObject({ visitType: 'FOLLOW_UP' });
   });
 
-  it('TAKE CASH sends the shown total and one key, then opens the print screen', async () => {
+  it('TAKE CASH sends the shown total and one key, then replaces this page with the paid view (same address, ?visit=)', async () => {
     route({});
     render(<NewVisitForm patient={patient} doctors={doctors} paymentModes={paymentModes} />);
     await chooseDoctor('Dr Meena');
     fireEvent.click(payButton());
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/app/opd/visits/visit-1/done'));
+    await waitFor(() =>
+      expect(pushMock).toHaveBeenCalledWith('/app/patients/p1/visits/new?visit=visit-1'),
+    );
     const [sent] = calls(OPD_VISITS_API);
     expect(sent).toMatchObject({
       patientId: 'p1',
@@ -560,7 +562,9 @@ describe('NewVisitForm: payment rows and split payment', () => {
     expect((payButton() as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(payButton());
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/app/opd/visits/visit-1/done'));
+    await waitFor(() =>
+      expect(pushMock).toHaveBeenCalledWith('/app/patients/p1/visits/new?visit=visit-1'),
+    );
     const [sent] = calls(OPD_VISITS_API);
     expect(sent.payments).toEqual([
       { paymentModeCode: 'UPI', amountPaise: 30_000, referenceNo: 'UTR-5551' },

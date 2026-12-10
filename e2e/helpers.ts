@@ -106,3 +106,12 @@ export async function closeSessions(): Promise<void> {
   }
   sessions.clear();
 }
+
+/**
+ * After Take cash the SAME page (/app/patients/<id>/visits/new) shows the paid view and the address becomes
+ * ?visit=<id>. Waits for it and returns the id of the new visit.
+ */
+export async function waitForPaidVisit(page: Page): Promise<string> {
+  await page.waitForURL(/\/visits\/new\?visit=[^&]+/);
+  return new URL(page.url()).searchParams.get('visit')!;
+}

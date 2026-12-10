@@ -78,6 +78,7 @@ export function AfterCashPrints({ items }: { items: readonly AfterCashItem[] }) 
           </li>
         ))}
       </ul>
+      <p className="type-small text-muted-foreground">{copy.printLater}</p>
     </section>
   );
 }

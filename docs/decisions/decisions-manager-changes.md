@@ -68,3 +68,24 @@ Billing continues when the shelf count is short. Rules:
 ## Not run on this machine
 
 A Windows Application Control policy now blocks `pgcrypto.dll` of PostgreSQL 16 (`could not load library ... An Application Control policy has blocked this file`), so `hospigo_test` cannot be rebuilt: **no API test that needs the database and no Playwright run could be executed on 10 Dec 2026**, and `npm run dev:reset` was not run. The pure tests (web, the sample-template and rules specs, the negative-stock rules, the showcase data) did run. The database specs (`pharmacy-negative-stock.endpoints.spec.ts`, the updated sales, print and print-template specs) and the Playwright specs (`manager-changes.spec.ts`, `pharmacy-negative-stock.spec.ts`) are written but **unrun**: run `npm test -w @hospigo/api`, `npm run e2e:fresh`, `npm run e2e:stack` and `npm run e2e` once the policy allows the library.
+
+## Review round 2 (10 Dec 2026, later): v2 designs
+
+The approved v2 designs are `RegisterPatient`, `PatientsList`, `NewVisitPaid` and `PatientOverview` (`.dc.html`) in `docs/ui-redesign/manager-changes-2026-12/`; `AfterCash.dc.html` is deleted. One commit per numbered item of the review.
+
+### 3. After Take cash: the same page
+
+- The separate page `/app/opd/visits/[id]/done` is **removed** (it now answers 404). After Take cash the New visit page (`/app/patients/<id>/visits/new`) replaces itself in place: the client calls `router.replace('<same route>?visit=<id>')` (the history entry is replaced, so Back never returns to a form that could bill again) and the SERVER page draws the paid view from the saved visit.
+- A reload of `...?visit=<id>` therefore shows the same paid view, never an empty form. The visit must belong to the patient in the address; another patient's visit, or one that does not exist, shows "Visit not found" and no form. The submit itself is unchanged (one idempotency key per attempt, the in-flight guard, the server's idempotent create).
+- The paid view: green banner, a locked Visit card (patient, UHID, visit type, symptoms, doctor, a large token, fee, paid, receipt number), the Print card (Fee receipt, Patient file label, a Print button each, Print all (2); direct printing, no preview page) and the three buttons. The doctor's department is not on the visit answer, so only the doctor's name is shown (assumption).
+
+### 2. Print drop-down; Visit token and the registration slip removed
+
+- One component, `components/print/print-menu.tsx`, serves the Patients list (icon button) and the patient page (labelled **Print** button; it replaces "Print slip" and "Print patient card"). The panel is a portal on the page body, fixed under the button (flips upward near the bottom of the window), so a table row never changes height. It closes on a click outside, Escape, a choice, a scroll or a resize; arrow keys, Home and End move between the items; roles `menu` and `menuitem`.
+- Items: **Patient file label** (10.2 x 5.3 cm) and **Fee receipt** (21.1 x 14.7 cm, the last visit). The last visit is looked up when the menu opens; with no visit the Fee receipt item is disabled with the hint "No visit yet".
+- **Visit token removed**: its slip page and route, its print path, the page CSS, its copy, tests and docs. The token number is printed on the Fee receipt (the fallback receipt page and the `Token` line of the built-in bill designs).
+- **Registration slip removed** from the web app: the page `/app/patients/[id]/slip`, the `PatientSlip` component, `slipItems` and their tests and copy. The `REGISTRATION_SLIP` template kind stays in the API and in the Printing designer (removing it needs an enum and data decision); a hospital that designs one can no longer print it. Logged as a follow-up.
+
+### 1. Row action buttons
+
+35 px buttons, 16 px icons, 6 px gap (tokens in `globals.css`); the row padding is the table's 8 px (already so). Labels, tooltips and the role-based visibility are unchanged (a doctor sees only the printer).

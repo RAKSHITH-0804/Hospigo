@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { signedIn } from './helpers';
+import { signedIn, waitForPaidVisit } from './helpers';
 import { personNameFor } from './realistic';
 import { post } from './pharmacy-billing-setup';
 
@@ -35,8 +35,7 @@ export async function makePrescription(
       .getByRole('button', { name: /Take cash/ })
       .first()
       .click();
-    await page.waitForURL(/\/done$/);
-    const visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
+    const visitId = await waitForPaidVisit(page);
     const d = doctor.page;
     await d.goto(`/app/opd/visits/${visitId}/consult`);
     const base = `/api/staff/opd/visits/${visitId}`;

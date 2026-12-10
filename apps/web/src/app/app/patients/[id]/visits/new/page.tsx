@@ -1,20 +1,29 @@
 import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import { NewVisitForm } from '@/components/opd/new-visit-form';
+import { VisitPaid } from '@/components/opd/visit-paid';
 import { EmptyState } from '@/components/states/empty-state';
 import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
-import { API_OPD_DOCTORS, API_OPD_PAYMENT_MODES } from '@/lib/opd/server';
-import type { OpdDoctorsResponse, PaymentModesResponse } from '@/lib/opd/types';
+import { API_OPD_DOCTORS, API_OPD_PAYMENT_MODES, apiVisitPath } from '@/lib/opd/server';
+import type { OpdDoctorsResponse, PaymentModesResponse, VisitView } from '@/lib/opd/types';
 import { errorMessageFor } from '@/lib/patients/client';
 import { API_PATIENTS, fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import type { PatientDetail } from '@/lib/patients/types';
 
 export const metadata: Metadata = { title: staffCopy.opd.newVisit.title };
 
-export default async function NewVisitPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NewVisitPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requirePermission('opd.visits.create');
   const { id } = await params;
+  const query = (await searchParams) ?? {};
+  const savedVisitId = typeof query.visit === 'string' && query.visit ? query.visit : null;
 
   // Creating a visit also takes the money: both permissions are needed (the API checks again).
   if (!session.permissions?.includes('opd.billing.collect')) {
@@ -24,6 +33,24 @@ export default async function NewVisitPage({ params }: { params: Promise<{ id: s
         description={staffCopy.opd.newVisit.noPermissionDescription}
       />
     );
+  }
+
+  // After Take cash this same address carries ?visit=<id>: draw the saved, locked visit (never the form again, so
+  // a reload can never bill twice). The visit must belong to the patient in the address.
+  if (savedVisitId) {
+    const saved = await fetchStaffOnServer<VisitView>(apiVisitPath(savedVisitId));
+    if (saved.status === 'ok' && saved.data.patient.id === id) {
+      return <VisitPaid visit={saved.data} />;
+    }
+    if (saved.status === 'ok' || saved.status === 'notFound') {
+      return (
+        <EmptyState
+          title={staffCopy.opd.afterCash.notFoundTitle}
+          description={staffCopy.opd.afterCash.notFoundDescription}
+        />
+      );
+    }
+    return <Alert tone="danger">{errorMessageFor(serverErrorCode(saved))}</Alert>;
   }
 
   // Independent first-paint fetches run in parallel.

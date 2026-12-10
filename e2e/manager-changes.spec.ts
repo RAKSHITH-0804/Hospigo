@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, copy, sharedSession } from './helpers';
+import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
 /**
  * The manager's changes of 10 Dec 2026: the menu order, no Online booking, phone-first registration with the State to
@@ -170,11 +170,25 @@ test('after Take cash ONE screen holds the fee receipt and the file label, each 
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/done$/);
+  // the SAME page, locked: no other route, the address only gets ?visit=<id>
+  const visitId = await waitForPaidVisit(page);
+  await expect(page).toHaveURL(
+    new RegExp(`/app/patients/${patientId}/visits/new\\?visit=${visitId}$`),
+  );
   const main = page.locator('main');
-  await expect(main).toContainText(after.lead);
+  await expect(main).toContainText(after.created);
   await expect(main).toContainText(after.printHint);
-  const visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
+  await expect(main.getByTestId('visit-paid-token')).toContainText(/T\d+/);
+  await expect(main.getByRole('button', { name: /Take cash/ })).toHaveCount(0);
+  // a reload is safe: the server draws the same paid view, never an empty form that could bill twice
+  await page.reload();
+  await expect(page.getByTestId('visit-paid')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Take cash/ })).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  // the old separate page is gone
+  const gone = await page.goto(`/app/opd/visits/${visitId}/done`);
+  expect(gone?.status()).toBe(404);
+  await page.goBack();
   for (const title of [after.feeReceipt, after.fileLabel]) {
     await expect(main.getByRole('button', { name: `Print ${title}` })).toBeVisible();
   }

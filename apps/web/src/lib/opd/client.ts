@@ -17,9 +17,12 @@ export function newVisitPath(patientId: string): string {
   return `/app/patients/${encodeURIComponent(patientId)}/visits/new`;
 }
 
-/** The screen after Take cash: every print of the visit on one page. */
-export function visitDonePath(visitId: string): string {
-  return `/app/opd/visits/${encodeURIComponent(visitId)}/done`;
+/**
+ * The SAME page after Take cash: the New visit address with the new visit in `?visit=`. The page reads it on the
+ * server and shows the locked, paid view, so a reload never shows an empty form that could bill twice.
+ */
+export function visitPaidPath(patientId: string, visitId: string): string {
+  return `${newVisitPath(patientId)}?visit=${encodeURIComponent(visitId)}`;
 }
 
 export function visitReceiptPath(visitId: string): string {

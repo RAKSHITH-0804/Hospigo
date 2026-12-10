@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, copy, sharedSession } from './helpers';
+import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
 /**
  * Phase 2.4 items 8 and 9 in a real browser (reception of the demo hospital): the date of birth can be
@@ -70,7 +70,7 @@ test('the patient Bills tab lists the consultation bill with its type and a Prin
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/done$/);
+  await waitForPaidVisit(page);
   await page.goto(patientUrl);
   await page.getByText(copy.patients.record.tabBills, { exact: true }).first().click();
   const main = page.locator('main');

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeSessions, copy, sharedSession } from './helpers';
+import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
 /**
  * Reception (UI refactor run 2, stage e): the queue cards, filter tabs and search, and that reception
@@ -29,7 +29,7 @@ test('register and take cash, then the queue shows the patient; search and filte
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/done$/);
+  await waitForPaidVisit(page);
 
   await page.goto('/app/opd', { waitUntil: 'networkidle' });
   // the count cards and the tabs are there; the row of the new patient is listed

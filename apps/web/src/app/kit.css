@@ -1555,12 +1555,36 @@ h1.type-heading {
   display: grid;
   gap: var(--sp-4);
   align-items: start;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
-@media (width >= 62rem) {
-  .after-cash-layout {
-    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-  }
+.after-cash-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+.after-cash-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border-radius: 50%;
+  background: var(--tone-green-solid);
+  color: white;
+}
+.after-cash-token-row {
+  align-items: center;
+}
+.after-cash-token {
+  font-size: var(--font-size-title);
+  line-height: 1.1;
+  color: var(--primary);
 }
 .after-cash-card {
   display: flex;

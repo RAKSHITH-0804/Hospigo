@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, sharedSession } from './helpers';
+import { closeSessions, sharedSession, waitForPaidVisit } from './helpers';
 import { personNameFor } from './realistic';
 
 /**
@@ -38,8 +38,7 @@ async function takeVisitWithCash(page: Page, doctor: RegExp): Promise<string> {
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/done$/);
-  return page.url().split('/visits/')[1]!.split('/')[0]!;
+  return waitForPaidVisit(page);
 }
 
 let patientName = '';
