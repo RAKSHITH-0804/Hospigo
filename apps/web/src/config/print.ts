@@ -2,6 +2,17 @@
  * The print designer's numbers in one place (sizes in millimetres unless the name says otherwise).
  * The API checks the limits again; these only keep the screen from offering what would be refused.
  */
+/** Direct printing (no preview page): the page is loaded in a hidden frame and printed from there. */
+export const directPrintConfig = {
+  /** Wait after the frame has loaded, so the page has drawn (logo, fonts) before the print window opens. */
+  settleMs: 700,
+  /** The frame is removed this long after the print window was opened (it may still be reading it). */
+  removeAfterMs: 120_000,
+} as const;
+
+/** The small slip with the visit token: 80 mm wide, 50 mm tall. */
+export const tokenSlipPageCss = '@page { size: 80mm 50mm; margin: 0; }';
+
 export const printDesignerConfig = {
   /** Boxes on one page (the API refuses more). */
   maxElements: 40,

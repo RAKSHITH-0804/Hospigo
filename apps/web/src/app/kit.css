@@ -1468,3 +1468,99 @@ h1.type-heading {
   display: flex;
   gap: var(--sp-2);
 }
+
+/* Direct printing: the hidden frame that holds the page being printed. */
+.print-frame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The visit token slip: 80 x 50 mm, black on white. */
+.token-slip {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  width: 80mm;
+  height: 50mm;
+  box-sizing: border-box;
+  padding: 4mm;
+  background: white;
+  color: black;
+  text-align: center;
+}
+.token-slip-hospital {
+  margin: 0;
+  font-size: 9pt;
+  font-weight: 600;
+}
+.token-slip-label {
+  margin: 0;
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.token-slip-number {
+  margin: 0;
+  font-size: 30pt;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.token-slip-line {
+  margin: 0;
+  font-size: 9pt;
+}
+
+/* Patients list: the three icon buttons of a row. */
+.patient-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.patient-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.patient-action-button:hover {
+  background: var(--muted);
+}
+.patient-action-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.patient-action-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.patient-print-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: var(--sp-1);
+}
+.patient-print-item {
+  min-height: var(--size-touch);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.patient-print-item:hover,
+.patient-print-item:focus-visible {
+  background: var(--muted);
+}

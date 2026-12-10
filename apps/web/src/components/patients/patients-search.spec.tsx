@@ -393,15 +393,46 @@ describe('PatientsSearch', () => {
     expect(urlCalls()[1]).toContain('sort=uhid_asc');
   });
 
-  it('Registered on header still sorts newest / oldest', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(page([item()])));
-    renderSearch(initialState({}, { sort: 'uhid_desc', col: 'uhid' }));
+  it('has no Registered on column; the Actions column has a New visit button, a print menu and an edit button', async () => {
+    renderSearch(initialState({ result: page([item()]) }), { canWrite: true });
+    expect(screen.queryByRole('columnheader', { name: /Registered on/i })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: copy.search.columns.actions })).toBeTruthy();
+    const a = copy.search.actions;
+    expect(
+      screen
+        .getByRole('link', { name: a.newVisit.replace('{name}', 'Mock Alpha') })
+        .getAttribute('href'),
+    ).toBe('/app/patients/p1/visits/new');
+    expect(
+      screen.getByRole('button', { name: a.print.replace('{name}', 'Mock Alpha') }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: a.edit.replace('{name}', 'Mock Alpha') })
+        .getAttribute('href'),
+    ).toBe('/app/patients/p1/edit');
+  });
+
+  it('the print button opens a menu with the file label, the visit token and the fee receipt', async () => {
+    renderSearch(initialState({ result: page([item()]) }), { canWrite: true });
     fireEvent.click(
-      screen.getByRole('button', { name: /Sort by Registered on|Sort Registered on/i }),
+      screen.getByRole('button', {
+        name: copy.search.actions.print.replace('{name}', 'Mock Alpha'),
+      }),
     );
-    await flush();
-    expect(urlCalls()[0]).toContain('sort=newest');
-    expect(window.location.search).toContain('col=registered');
+    const names = screen.getAllByRole('menuitem').map((m) => m.textContent);
+    expect(names).toEqual([
+      copy.search.actions.printFileLabel,
+      copy.search.actions.printVisitToken,
+      copy.search.actions.printFeeReceipt,
+    ]);
+  });
+
+  it('a person who may not register has no New visit or edit button, only the print menu', () => {
+    renderSearch(initialState({ result: page([item()]) }), { canWrite: false });
+    expect(screen.queryByRole('link', { name: /New visit for/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Edit details of/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Print for/ })).toBeTruthy();
   });
 });
 
