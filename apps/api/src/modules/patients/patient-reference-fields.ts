@@ -70,7 +70,8 @@ export const REGISTRATION_FORM_FIELD_SET: readonly RegistrationFieldDefinition[]
     options: ['S/o', 'D/o', 'W/o', 'H/o', 'F/o', 'M/o', 'Other'],
   },
   { code: 'relative_name', label: 'Relative name', dataType: 'TEXT', section: 'RELATIVE' },
-  { code: 'consultant', label: 'Consultant', dataType: 'TEXT', section: 'RELATIVE' },
+  // Consultant is NOT in the relative section: the patient label prints every field of that section as "the relative"
+  { code: 'consultant', label: 'Consultant', dataType: 'TEXT', section: 'OTHER' },
   { code: 'referred_by', label: 'Referred by', dataType: 'TEXT', section: 'OTHER' },
   {
     code: 'category',

@@ -7,6 +7,8 @@
 --  * A hospital that already has a custom field with the same code OR the same name (any letters) keeps its own
 --    field untouched: nothing is overwritten or duplicated.
 --  * The new fields follow the hospital's existing fields in the form order (sort_order = highest + 1, +2, ...).
+--  * The Title sits in the PERSONAL section, Relation and Relative name in RELATIVE (the patient label prints that
+--    section as "the relative"), the others in OTHER.
 --  * No table, column, index, grant or policy changes: the tables keep their row level security. The codes are the
 --    ones the registration form and the patient label already read (relation_type, relative_name).
 --  * New hospitals get the same set from the hospital starter (--registration-fields); keep the two in step with
@@ -23,7 +25,7 @@ INSERT INTO "_pf_defs" ("code", "label", "data_type", "section", "rank") VALUES
   ('title', 'Title', 'DROPDOWN', 'PERSONAL', 1),
   ('relation_type', 'Relation', 'DROPDOWN', 'RELATIVE', 2),
   ('relative_name', 'Relative name', 'TEXT', 'RELATIVE', 3),
-  ('consultant', 'Consultant', 'TEXT', 'RELATIVE', 4),
+  ('consultant', 'Consultant', 'TEXT', 'OTHER', 4),
   ('referred_by', 'Referred by', 'TEXT', 'OTHER', 5),
   ('category', 'Category', 'DROPDOWN', 'OTHER', 6),
   ('organisation', 'Organisation', 'TEXT', 'OTHER', 7),

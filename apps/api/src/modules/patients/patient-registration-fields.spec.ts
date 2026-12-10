@@ -39,14 +39,15 @@ describe('the registration form field set', () => {
     expect(options('category')).toEqual(['General', 'Staff', 'Senior citizen', 'Insured']);
   });
 
-  it('the Title sits in the Patient block, the others after the person in the next-of-kin and reference block', () => {
+  it('the Title sits in the Patient block, the others in the next-of-kin and reference block; only the relation and the relative name are "the relative" of the patient label', () => {
     const section = (code: string) =>
       REGISTRATION_FORM_FIELD_SET.find((f) => f.code === code)?.section;
     expect(section('title')).toBe('PERSONAL');
-    for (const code of ['relation_type', 'relative_name', 'consultant']) {
-      expect(section(code)).toBe('RELATIVE');
-    }
-    for (const code of ['referred_by', 'category', 'organisation', 'staff_number']) {
+    // the patient label prints every field of the RELATIVE section as "the relative"
+    expect(
+      REGISTRATION_FORM_FIELD_SET.filter((f) => f.section === 'RELATIVE').map((f) => f.code),
+    ).toEqual(['relation_type', 'relative_name']);
+    for (const code of ['consultant', 'referred_by', 'category', 'organisation', 'staff_number']) {
       expect(section(code)).toBe('OTHER');
     }
   });
