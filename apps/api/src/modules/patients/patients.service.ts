@@ -685,6 +685,8 @@ export class PatientsService {
         registeredBranchId: patient.registeredBranchId,
         /** The person who registered the patient (printed on the slip and the patient card). */
         createdByName: patient.creator.displayName,
+        /** When the patient was registered (printed on the patient file label). */
+        createdAt: patient.createdAt.toISOString(),
         isActive: patient.isActive,
         customFieldValues: patient.customFieldValues.map((v) => ({
           code: v.field.code,

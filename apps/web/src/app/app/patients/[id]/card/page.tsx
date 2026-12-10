@@ -72,7 +72,10 @@ export default async function PatientCardPage({
   return (
     <PrintStage
       template={template}
-      items={withExtraValues(patientCardItems(detail.data, hospitalName, formFields), extraValues)}
+      items={withExtraValues(
+        patientCardItems(detail.data, hospitalName, formFields, session.activeBranchName ?? null),
+        extraValues,
+      )}
       images={{ LOGO: logoImageId }}
       title={copy.title}
       description={`${detail.data.name} · ${detail.data.uhid}`}

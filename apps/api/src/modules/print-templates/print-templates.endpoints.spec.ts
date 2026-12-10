@@ -260,11 +260,11 @@ describe('print templates (HTTP)', () => {
       const res = await get(A, 'reception', '/print-templates');
       expect(res.body.items.map((i: Loose) => [i.docType, i.source, i.paper, i.mode])).toEqual([
         ['REGISTRATION_SLIP', 'DEFAULT', 'A5', 'FULL'],
-        ['RECEIPT', 'DEFAULT', 'A5', 'FULL'],
+        ['RECEIPT', 'DEFAULT', 'CUSTOM', 'FULL'],
         ['PRESCRIPTION', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_REPORT', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_CARD', 'DEFAULT', 'LABEL', 'FULL'],
-        ['TESTS_RECEIPT', 'DEFAULT', 'A5', 'FULL'],
+        ['TESTS_RECEIPT', 'DEFAULT', 'CUSTOM', 'FULL'],
       ]);
       const one = await get(A, 'reception', '/print-templates/RECEIPT');
       expect(one.body).toMatchObject({
@@ -284,13 +284,14 @@ describe('print templates (HTTP)', () => {
       });
     });
 
-    it('lists the five built-in presets with what each gives every document', async () => {
+    it('lists the six built-in presets with what each gives every document', async () => {
       const res = await get(A, 'admin', '/print-templates/presets');
       expect(res.body.items.map((i: Loose) => i.key)).toEqual([
         'A4_FULL',
         'A5_FULL',
         'LABEL_SLIP',
         'CARD_LABEL',
+        'BILL_LANDSCAPE',
         'PREPRINTED_BILL',
       ]);
       for (const item of res.body.items) {

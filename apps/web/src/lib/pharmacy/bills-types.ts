@@ -73,7 +73,8 @@ export type SaleView = {
   }>;
 };
 
-export type BillLayout = 'A4' | 'A5' | 'TEXT';
+/** BILL is the printed bill (211 x 147 mm, landscape); A4 and A5 are kept for old settings and are printed as BILL. */
+export type BillLayout = 'BILL' | 'A4' | 'A5' | 'TEXT';
 
 export type PrintData = {
   layout: BillLayout;

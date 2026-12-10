@@ -24,7 +24,7 @@ const copy = staffCopy.pharmacy.billing.bills;
 
 export const metadata: Metadata = { title: copy.print.pageTitle };
 
-const LAYOUTS: readonly BillLayout[] = ['A4', 'A5', 'TEXT'];
+const LAYOUTS: readonly BillLayout[] = ['BILL', 'TEXT'];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -70,6 +70,7 @@ export default async function BillPrintPage({
   return (
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
       <PrintPageNoMargin />
+      {data.layout !== 'TEXT' ? <style>{pharmacyPrintConfig.billPageCss}</style> : null}
       <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
         <PrintButton label={copy.print.print} />
         <span className="type-label">{copy.print.layoutLabel}</span>
@@ -83,7 +84,7 @@ export default async function BillPrintPage({
             })}
             aria-current={l === data.layout ? 'true' : undefined}
           >
-            {l === 'TEXT' ? copy.detail.printText : l}
+            {l === 'TEXT' ? copy.detail.printText : copy.detail.printBill}
           </Link>
         ))}
         <Link

@@ -156,6 +156,7 @@ export const PRINT_FIELDS: Record<PrintDocType, readonly string[]> = {
   /** The patient card: a small gummed label. */
   PATIENT_CARD: [
     'hospitalName',
+    'branchName',
     'uhid',
     'patientName',
     'relative',
@@ -163,6 +164,7 @@ export const PRINT_FIELDS: Record<PrintDocType, readonly string[]> = {
     'gender',
     'address',
     'phone',
+    'registeredOn',
     'receptionistName',
   ],
   /** Investigations / tests bill receipt (same money fields as RECEIPT, no visit token). */
@@ -295,14 +297,24 @@ export const PRESETS: Record<string, Preset> = {
     },
   },
   CARD_LABEL: {
-    name: 'Patient card label (50 x 100 mm)',
+    name: 'Patient file label (102 x 53 mm)',
     paper: 'LABEL',
-    widthMm: 100,
-    heightMm: 50,
+    widthMm: 102,
+    heightMm: 53,
     orientation: 'LANDSCAPE',
     marginMm: 3,
     mode: 'FULL',
     fontSizePt: 8,
+  },
+  BILL_LANDSCAPE: {
+    name: 'Bill and fee receipt (211 x 147 mm, landscape)',
+    paper: 'CUSTOM',
+    widthMm: 211,
+    heightMm: 147,
+    orientation: 'LANDSCAPE',
+    marginMm: 8,
+    mode: 'FULL',
+    fontSizePt: 10,
   },
   PREPRINTED_BILL: {
     name: 'Pre-printed stationery (only the data is printed)',
@@ -324,6 +336,10 @@ export type DefaultPaper = (typeof DEFAULT_PAPERS)[number];
 export function defaultPresetKey(docType: PrintDocType, paper: DefaultPaper = 'A5'): string {
   if (docType === 'PATIENT_CARD') {
     return 'CARD_LABEL';
+  }
+  // the fee receipts are always the landscape bill (211 x 147 mm)
+  if (docType === 'RECEIPT' || docType === 'TESTS_RECEIPT') {
+    return 'BILL_LANDSCAPE';
   }
   return paper === 'A4' ? 'A4_FULL' : 'A5_FULL';
 }

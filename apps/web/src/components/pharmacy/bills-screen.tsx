@@ -417,15 +417,15 @@ function BillModal({
             ) : null}
           </dl>
           <div className="flex flex-wrap items-center gap-[var(--sp-3)]">
-            {(['A4', 'A5', 'TEXT'] as const).map((layout) => (
+            {(['BILL', 'TEXT'] as const).map((layout) => (
               <Link
                 key={layout}
                 href={`${billPrintHref(bill.id)}?layout=${layout}`}
                 target="_blank"
-                className={buttonVariants({ variant: layout === 'A5' ? 'default' : 'outline' })}
+                className={buttonVariants({ variant: layout === 'BILL' ? 'default' : 'outline' })}
                 data-testid={`pb-print-${layout}`}
               >
-                {d.print} {layout === 'A4' ? d.printA4 : layout === 'A5' ? d.printA5 : d.printText}
+                {d.print} {layout === 'BILL' ? d.printBill : d.printText}
               </Link>
             ))}
             {canReturn ? (

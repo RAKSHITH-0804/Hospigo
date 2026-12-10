@@ -496,6 +496,10 @@ a.pb-tile:hover {
 .pb-bill[data-layout='A5'] {
   width: min(100%, var(--size-pb-a5-width));
 }
+/* the bill and the fee receipt: 211 x 147 mm, landscape */
+.pb-bill[data-layout='BILL'] {
+  width: min(100%, 211mm);
+}
 .pb-bill-head {
   text-align: center;
 }
@@ -969,6 +973,12 @@ a.pb-tile:hover {
   }
   .pb-bill[data-layout='A5'] {
     width: 148mm;
+  }
+  .pb-bill[data-layout='BILL'] {
+    width: 211mm;
+    min-height: 147mm;
+    padding: 8mm;
+    font-size: 9pt;
   }
   .pb-bill-text {
     width: auto;

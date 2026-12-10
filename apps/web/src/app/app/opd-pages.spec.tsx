@@ -210,7 +210,9 @@ describe('OPD pages (server)', () => {
       const { container } = render(await VisitReceiptPage(idParams));
       expect(fetchMock).toHaveBeenCalledWith('/opd/visits/p1');
       expect(propsOf('visit-receipt')).toMatchObject({ hospitalName: 'Demo Hospital One' });
-      expect(container.querySelector('style')?.textContent).toBe('@page { size: A5; margin: 0; }');
+      expect(container.querySelector('style')?.textContent).toBe(
+        '@page { size: 211mm 147mm; margin: 0; }',
+      );
     });
 
     it('not found and errors show calm messages', async () => {

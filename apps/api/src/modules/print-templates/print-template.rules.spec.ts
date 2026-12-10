@@ -128,15 +128,22 @@ describe('print template presets and defaults', () => {
       expect(t.enabled).toBe(true);
       expect(() => validateTemplate(docType, t)).not.toThrow();
     }
-    expect(defaultInput('RECEIPT')).toMatchObject({ paper: 'A5', mode: 'FULL' });
+    // 10 Dec 2026: the fee receipts are the landscape bill, 211 x 147 mm
+    expect(defaultInput('RECEIPT')).toMatchObject({
+      paper: 'CUSTOM',
+      widthMm: 211,
+      heightMm: 147,
+      orientation: 'LANDSCAPE',
+      mode: 'FULL',
+    });
     // Step 2.1a: A5 is the default of every document but the label (a hospital setting)
     expect(defaultInput('REGISTRATION_SLIP')).toMatchObject({ paper: 'A5' });
     expect(defaultInput('PRESCRIPTION')).toMatchObject({ paper: 'A5' });
     expect(defaultInput('PATIENT_REPORT')).toMatchObject({ paper: 'A5' });
     expect(defaultInput('PATIENT_CARD')).toMatchObject({
       paper: 'LABEL',
-      widthMm: 100,
-      heightMm: 50,
+      widthMm: 102,
+      heightMm: 53,
       preset: 'CARD_LABEL',
     });
     // a hospital that chose A4 gets A4 (except the label)

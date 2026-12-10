@@ -59,6 +59,7 @@ export const pharmacyBillingBillsCopy = {
     due: 'Left to pay',
     close: 'Close',
     print: 'Print',
+    printBill: 'Bill, 21.1 x 14.7 cm',
     printA4: 'A4',
     printA5: 'A5',
     printText: 'Plain text',

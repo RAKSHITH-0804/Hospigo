@@ -15,7 +15,7 @@ import { divRound } from './pharmacy-sale-pricing';
 export const PRINT_AUDIT = {
   print: { action: 'PHARMACY_BILL_PRINT', entityType: 'pharmacy_sales' },
 } as const;
-const LAYOUTS = ['A4', 'A5', 'TEXT'] as const;
+const LAYOUTS = ['BILL', 'A4', 'A5', 'TEXT'] as const;
 type Layout = (typeof LAYOUTS)[number];
 
 const dateText = (d: Date, zone: string) => {
@@ -108,8 +108,10 @@ export class PharmacyBillPrintService {
         where: { tenantId: actor.tenantId, profileId: profile.id, active: true },
         orderBy: { createdAt: 'asc' },
       });
-      const layout: Layout =
-        (layoutParam as Layout | undefined) ?? (settings?.printPaperDefault as Layout) ?? 'A5';
+      const asked: Layout =
+        (layoutParam as Layout | undefined) ?? (settings?.printPaperDefault as Layout) ?? 'BILL';
+      // the printed bill is one size, 211 x 147 mm landscape (A4 and A5 are old settings); the plain text stays
+      const layout: Layout = asked === 'TEXT' ? 'TEXT' : 'BILL';
       const chars = settings?.textCharsPerLine ?? 80;
       const header = {
         legalName: profile.legalName,

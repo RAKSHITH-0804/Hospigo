@@ -4,7 +4,7 @@ import type { ConsultationResponse, VitalsResponse } from '@/lib/opd/clinical-ty
 import { fill } from '@/lib/opd/clinical-format';
 import type { VisitTestsResponse } from '@/lib/opd/tests-types';
 import { REPEAT_VISIT_NOTE, type BillView, type VisitView } from '@/lib/opd/types';
-import { ageDisplay, formatDateOnly, genderLabel } from '@/lib/patients/format';
+import { ageDisplay, formatDateOnly, formatRegisteredOn, genderLabel } from '@/lib/patients/format';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { relativeLine } from '@/lib/patients/relative';
 import type { PrintItem } from './types';
@@ -155,10 +155,12 @@ export function slipItems(
 }
 
 /** The patient card: a small label for the patient file. */
+/** The patient file label (102 x 53 mm): hospital and branch from the session, the name in capitals, the date of registration. */
 export function patientCardItems(
   patient: PatientDetail,
   hospitalName: string,
   formFields: readonly FormConfigField[] = [],
+  branchName: string | null = null,
 ): PrintItem[] {
   const address = [
     patient.addressStreet,
@@ -173,13 +175,15 @@ export function patientCardItems(
     .join(', ');
   return [
     text('hospitalName', hospitalName),
+    text('branchName', branchName),
     text('uhid', patient.uhid),
-    text('patientName', patient.name),
+    text('patientName', patient.name.toLocaleUpperCase('en-IN')),
     text('relative', relativeLine(patient.customFieldValues, formFields)),
     text('age', patient.ageYears === null ? '' : ageDisplay(patient)),
     text('gender', patient.gender ? genderLabel(patient.gender) : ''),
     text('address', address),
     text('phone', patient.phone),
+    text('registeredOn', patient.createdAt ? formatRegisteredOn(patient.createdAt) : ''),
     text('receptionistName', patient.createdByName),
   ];
 }

@@ -130,7 +130,7 @@ describe('BillsScreen', () => {
     expect(document.body.textContent).toContain('95.24');
     expect(document.body.textContent).toContain('31/12/2031');
     expect(screen.getByTestId('pb-bill-total').textContent).toContain('100.00');
-    expect(screen.getByTestId('pb-print-A4').getAttribute('href')).toContain('layout=A4');
+    expect(screen.getByTestId('pb-print-BILL').getAttribute('href')).toContain('layout=BILL');
     expect(screen.getByTestId('pb-return-bill')).toBeTruthy();
     unmount();
     render(<BillsScreen initial={page([row()])} mineOnly={false} canReturn={false} />);
