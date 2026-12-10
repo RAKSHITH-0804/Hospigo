@@ -20,6 +20,7 @@
 - Print sizes: patient file label 102 x 53 mm; bills and fee receipts 211 x 147 mm landscape; direct printing from a hidden frame; a visit token slip; one screen after Take cash with every print and Print all.
 - **Negative stock**: a short sale goes on (the nearest-expiry unexpired batch goes below 0), refused for Schedule H1 and X, a receipt offsets it, reports leave it out of the stock value and count it, screens show it. New migration `20261210100000_pharmacy_negative_stock`.
 - Details, the self-review and what could not be run: `docs/decisions/decisions-manager-changes.md`.
+- **Review round 2 (v2 designs):** Patients list buttons 35 px; one floating **Print** drop-down (Patient file label, Fee receipt) on the list and the patient page, **Visit token and the registration slip removed**; after Take cash the **same New visit page** shows the paid view (`?visit=`, reload-safe; `/opd/visits/<id>/done` removed); **Register patient** as a 12-column card with Date of birth and Age side by side (live age, `20 y 7 m 0 d`), **Next UHID** box (new `GET /patients/uhid/next`), phone match strip, and the optional fields Title, Relation, Relative name, Consultant, Referred by, Category, Organisation, Staff number (new migration `20261210120000_patient_registration_fields`); **Patient overview** filled with cards from one limited call (new `GET /patients/:id/overview`), privacy by permission. Details: `docs/decisions/decisions-manager-changes.md`.
 
 ## 9 Dec 2026 (Bill this, blocked medicines, realistic dev data)
 
