@@ -19,8 +19,7 @@ test('prepare: a paid visit that the doctor has started', async ({ browser }) =>
   const doctor = await sharedSession(browser, 'doctor');
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(`Doctor Probe ${stamp}`);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('52');
+  await page.getByTestId('patient-age').fill('52');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);

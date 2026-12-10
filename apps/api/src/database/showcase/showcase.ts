@@ -310,7 +310,12 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
   }
 
   // the starter masters (payment modes, vitals fields, number series, OPD rules, registration item)
-  await runHospitalStarter(prisma, { ...defaultStarterOptions(hospital.code), dryRun: false });
+  await runHospitalStarter(prisma, {
+    ...defaultStarterOptions(hospital.code),
+    dryRun: false,
+    // the registration form's optional fields (Title, Relation, Consultant, Referred by, ...)
+    registrationFields: true,
+  });
   // the registration fee and the test prices
   const registration = await prisma.chargeItem.findUniqueOrThrow({
     where: { tenantId_code: { tenantId, code: 'REG' } },

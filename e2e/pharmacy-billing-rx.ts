@@ -24,8 +24,7 @@ export async function makePrescription(
     const page = reception.page;
     await page.goto('/app/patients/new');
     await page.getByLabel('Full name *').fill(patientName);
-    await page.getByRole('button', { name: 'Age', exact: true }).click();
-    await page.getByLabel('Age in years').fill('41');
+    await page.getByTestId('patient-age').fill('41');
     await page.getByLabel('Phone *').fill(`9${String(stamp + seq).slice(-9)}`);
     await page.getByRole('button', { name: 'Register', exact: true }).click();
     await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);

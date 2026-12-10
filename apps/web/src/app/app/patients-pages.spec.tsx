@@ -261,15 +261,27 @@ describe('patients pages', () => {
     await expect(NewPatientPage()).rejects.toThrow(NO_PERMISSION);
 
     requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.write']));
-    fetchMock.mockResolvedValue(ok(formConfig));
-    render(await NewPatientPage());
-    expect(fetchMock).toHaveBeenCalledWith(CONFIG_PATH);
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/patients/uhid/next' ? ok({ nextUhidPreview: '2627/00418' }) : ok(formConfig),
+    );
+    const first = render(await NewPatientPage());
+    expect(fetchMock.mock.calls.map((call) => call[0]).sort()).toEqual([
+      CONFIG_PATH,
+      '/patients/uhid/next',
+    ]);
     expect(propsOf('patient-form')).toMatchObject({
       mode: 'register',
       title: staffCopy.pageTitles.patientRegister,
       backHref: '/app/patients',
-      boot: { fields: formConfig.fields },
+      boot: { fields: formConfig.fields, nextUhid: '2627/00418' },
     });
+    first.unmount();
+    // the number is only a preview: when it cannot be read the form still opens, without the box
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/patients/uhid/next' ? { status: 'forbidden' } : ok(formConfig),
+    );
+    render(await NewPatientPage());
+    expect(propsOf('patient-form').boot).toEqual({ fields: formConfig.fields, nextUhid: null });
   });
 
   it('record page requires registry read and fetches patient and form-config together', async () => {

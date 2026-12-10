@@ -13,6 +13,15 @@ export type ReferenceFieldDefinition = {
   options?: readonly string[];
 };
 
+/** A ready-made custom field of the registration form (fixed code, any section). */
+export type RegistrationFieldDefinition = {
+  code: string;
+  label: string;
+  dataType: 'TEXT' | 'DROPDOWN';
+  section: 'PERSONAL' | 'RELATIVE' | 'OTHER';
+  options?: readonly string[];
+};
+
 export const REFERENCE_FIELD_SET: readonly ReferenceFieldDefinition[] = [
   { label: 'Referred by', dataType: 'TEXT', section: 'OTHER' },
   {
@@ -36,3 +45,40 @@ export function codeFromLabel(label: string): string {
     .replace(/^_+|_+$/g, '');
   return `cf_${slug || 'field'}`.slice(0, CUSTOM_FIELD_CODE_MAX - 4);
 }
+
+/**
+ * The optional fields of the registration form (manager's design, 10 Dec 2026): Title, then Relation,
+ * Relative name, Consultant, Referred by, Category, Organisation and Staff number. They are ordinary custom
+ * fields (the same mechanism as the reference set above), optional, switched on, in this order. The codes are the
+ * ones the registration form and the printed patient label already read (`relation_type`, `relative_name`). The
+ * migration `20261210120000_patient_registration_fields` adds the same set to every existing hospital that does not
+ * have a field with the same code or the same name (any letters); keep the two lists in step.
+ */
+export const REGISTRATION_FORM_FIELD_SET: readonly RegistrationFieldDefinition[] = [
+  {
+    code: 'title',
+    label: 'Title',
+    dataType: 'DROPDOWN',
+    section: 'PERSONAL',
+    options: ['Mr.', 'Mrs.', 'Ms.', 'Master', 'Baby', 'Dr.'],
+  },
+  {
+    code: 'relation_type',
+    label: 'Relation',
+    dataType: 'DROPDOWN',
+    section: 'RELATIVE',
+    options: ['S/o', 'D/o', 'W/o', 'H/o', 'F/o', 'M/o', 'Other'],
+  },
+  { code: 'relative_name', label: 'Relative name', dataType: 'TEXT', section: 'RELATIVE' },
+  { code: 'consultant', label: 'Consultant', dataType: 'TEXT', section: 'RELATIVE' },
+  { code: 'referred_by', label: 'Referred by', dataType: 'TEXT', section: 'OTHER' },
+  {
+    code: 'category',
+    label: 'Category',
+    dataType: 'DROPDOWN',
+    section: 'OTHER',
+    options: ['General', 'Staff', 'Senior citizen', 'Insured'],
+  },
+  { code: 'organisation', label: 'Organisation', dataType: 'TEXT', section: 'OTHER' },
+  { code: 'staff_number', label: 'Staff number', dataType: 'TEXT', section: 'OTHER' },
+];

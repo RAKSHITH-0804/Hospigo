@@ -96,6 +96,9 @@ export type UhidStartNumberResponse = {
   periodLabel: string | null;
 };
 
+/** The preview the register screen shows (never the number that is finally given). */
+export type NextUhidResponse = { nextUhidPreview: string };
+
 export type RegisterPatientBody = {
   name: string;
   gender?: string;

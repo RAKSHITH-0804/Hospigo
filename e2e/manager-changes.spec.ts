@@ -87,8 +87,7 @@ test('register a patient with the new form, then the same phone shows Already re
   await page.goto('/app/patients/new');
   await page.getByLabel(/^Phone/).fill(phone);
   await page.getByLabel('Full name *').fill(name);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('58');
+  await page.getByTestId('patient-age').fill('58');
   await page.getByLabel(form.addressState, { exact: true }).selectOption('Karnataka');
   await page.getByLabel(form.addressCity, { exact: true }).selectOption('Hubballi');
   await page.getByLabel('Address line 1').fill('14, Vidyanagar Main Road');

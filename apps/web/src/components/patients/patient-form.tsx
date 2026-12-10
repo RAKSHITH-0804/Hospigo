@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -18,15 +19,16 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
-import { DatePicker } from '@/components/ui/date-picker';
 import { PageHeader } from '@/components/ui/page-header';
 import { citiesOfState, INDIA_STATE_NAMES } from '@/data/india-states-cities';
-import { opdWebConfig } from '@/config/opd';
 import { hospitalTodayIso } from '@/lib/dates/calendar';
 import {
+  PATIENT_FORM_ADDRESS_ORDER,
   PATIENT_FORM_ELEMENT_ID,
+  PATIENT_FORM_EXTRA_CELL_SPAN,
+  PATIENT_FORM_PATIENT_ORDER,
   PATIENT_FORM_SECTION_ORDER,
-  PATIENT_FORM_SECTION_RELATIVE,
+  patientFormFieldId,
   patientFormFieldSpan,
   PATIENT_AGE_DAYS_MAX,
   PATIENT_AGE_MONTHS_MAX,
@@ -38,6 +40,7 @@ import {
   buildListPath,
   PATIENTS_API,
   PATIENTS_FORM_CONFIG_API,
+  UHID_NEXT_API,
   errorMessageFor,
   fieldErrorMessageFor,
   patientPath,
@@ -49,7 +52,6 @@ import {
   isEmptyBody,
   isSupportedCustomType,
   valuesFromDetail,
-  type DobMode,
   type FormValues,
   type TextKey,
 } from '@/lib/patients/payload';
@@ -57,9 +59,17 @@ import type {
   DuplicateMatch,
   FormConfigField,
   FormConfigResponse,
+  NextUhidResponse,
   PatientDetail,
   PatientSearchResponse,
 } from '@/lib/patients/types';
+import {
+  ageFromDob,
+  formatAgeParts,
+  formatDobInput,
+  isoToDisplayDate,
+  parseDobText,
+} from '@/lib/patients/age';
 import { newVisitPath } from '@/lib/opd/client';
 import { ageDisplay, digitsOnly, genderLabel } from '@/lib/patients/format';
 import { cn } from '@/lib/utils';
@@ -75,6 +85,8 @@ export type PatientFormBoot = {
   detail?: PatientDetail;
   /** Server fetch failed: show not-found or the error code message. */
   failure?: 'notFound' | { code: string };
+  /** The formatted UHID the next new patient will get (register only; absent when it could not be read). */
+  nextUhid?: string | null;
 };
 
 type Props = ({ mode: 'register'; patientId?: undefined } | { mode: 'edit'; patientId: string }) & {
@@ -95,29 +107,27 @@ function bootState(boot: PatientFormBoot | undefined) {
   }
   const fields = boot.fields ?? [];
   const values = boot.detail ? valuesFromDetail(boot.detail) : undefined;
-  const relativeOpen = Boolean(
-    values &&
-    fields.some(
-      (f) => f.section === PATIENT_FORM_SECTION_RELATIVE && f.code && values.custom[f.code],
-    ),
-  );
   return {
     phase: 'ready' as Phase,
     fields,
     uhid: boot.detail?.uhid ?? '',
     values,
-    relativeOpen,
+    registeredOn: boot.detail?.createdAt ?? '',
+    nextUhid: boot.nextUhid ?? '',
   };
 }
 
-function wrapCell(field: FormConfigField, node: ReactNode): ReactNode {
+function wrapCell(field: FormConfigField, node: ReactNode, span?: number, key?: string): ReactNode {
   if (!node) {
     return null;
   }
-  const span = patientFormFieldSpan(field);
-  const key = field.key ?? field.code ?? String(span);
+  const cells = span ?? patientFormFieldSpan(field);
   return (
-    <div key={key} className="patient-form-cell" data-span={String(span)}>
+    <div
+      key={key ?? field.key ?? field.code ?? String(cells)}
+      className="patient-form-cell"
+      data-span={String(cells)}
+    >
       {node}
     </div>
   );
@@ -125,23 +135,6 @@ function wrapCell(field: FormConfigField, node: ReactNode): ReactNode {
 
 function recordHref(id: string): string {
   return `/app/patients/${encodeURIComponent(id)}`;
-}
-
-function sectionTitle(section: string): string {
-  switch (section) {
-    case 'PERSONAL':
-      return formCopy.sectionPersonal;
-    case 'CONTACT':
-      return formCopy.sectionContact;
-    case 'ADDRESS':
-      return formCopy.sectionAddress;
-    case 'RELATIVE':
-      return formCopy.sectionRelative;
-    case 'OTHER':
-      return formCopy.sectionOther;
-    default:
-      return formCopy.sectionOther;
-  }
 }
 
 function catalogToValueKey(catalogKey: string): TextKey | 'dateOfBirth' | 'ageYears' | null {
@@ -173,16 +166,12 @@ function catalogToValueKey(catalogKey: string): TextKey | 'dateOfBirth' | 'ageYe
   }
 }
 
-/** Block order of the register form (Patient, Address): the phone number comes first, the address runs State to Pincode. */
-const PATIENT_ORDER = ['phone', 'name', 'gender', 'date_of_birth', 'email'] as const;
-const ADDRESS_ORDER = [
-  'address_state',
-  'address_city',
-  'address_street',
-  'address_area',
-  'address_pincode',
+/** The three blocks of the form, in the order of the design (each takes the fields of its sections). */
+const FORM_BLOCKS = [
+  { id: 'PATIENT', sections: ['PERSONAL', 'CONTACT'] },
+  { id: 'KIN', sections: ['RELATIVE', 'OTHER'] },
+  { id: 'ADDRESS', sections: ['ADDRESS'] },
 ] as const;
-const FORM_BLOCKS = ['PATIENT', 'ADDRESS', 'OTHER'] as const;
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -211,9 +200,15 @@ export function PatientForm(props: Props) {
   const [sessionPrompt, setSessionPrompt] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateMatch[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [relativeOpen, setRelativeOpen] = useState(
-    seed && 'relativeOpen' in seed ? seed.relativeOpen : false,
+  // The date of birth as typed (dd-mm-yyyy); the iso date and the age live in `values`.
+  const [dobText, setDobText] = useState(() =>
+    seed && 'values' in seed && seed.values ? isoToDisplayDate(seed.values.dateOfBirth) : '',
   );
+  const [registeredOn, setRegisteredOn] = useState(
+    seed && 'registeredOn' in seed ? seed.registeredOn : '',
+  );
+  // The UHID the next new patient will get: a preview, the server gives the real number at Register.
+  const [nextUhid, setNextUhid] = useState(seed && 'nextUhid' in seed ? seed.nextUhid : '');
   const [summaryCount, setSummaryCount] = useState(0);
   // people of this hospital who already have the phone number typed (register only)
   const [phoneMatches, setPhoneMatches] = useState<PatientSearchResponse['items']>([]);
@@ -250,12 +245,8 @@ export function PatientForm(props: Props) {
       setUhid(detail.data.uhid);
       setInitial(next);
       setValues(next);
-      const hasRelative = (config.data?.fields ?? []).some(
-        (f) => f.section === PATIENT_FORM_SECTION_RELATIVE && f.code && next.custom[f.code],
-      );
-      if (hasRelative) {
-        setRelativeOpen(true);
-      }
+      setDobText(isoToDisplayDate(next.dateOfBirth));
+      setRegisteredOn(detail.data.createdAt ?? '');
     }
     setPhase('ready');
   }, [mode, patientId]);
@@ -318,17 +309,59 @@ export function PatientForm(props: Props) {
     setErrors((prev) => ({ ...prev, [`custom:${code}`]: '' }));
   }
 
-  function setDobMode(next: DobMode) {
+  const today = hospitalTodayIso();
+  const dobParsed = parseDobText(dobText, today, cfg.ageMax);
+  const dobAge = dobParsed.status === 'ok' ? ageFromDob(dobParsed.iso, today) : null;
+
+  /** The typed digits become dd-mm-yyyy; a valid date fills the age, an empty text gives the age field back. */
+  function onDobChange(raw: string) {
+    const text = formatDobInput(raw);
+    setDobText(text);
+    const parsed = parseDobText(text, today, cfg.ageMax);
     setValues((prev) => ({
       ...prev,
-      dobMode: next,
-      dateOfBirth: '',
-      ageYears: '',
-      ageMonths: '',
-      ageDays: '',
+      dobMode: text === '' ? 'age' : 'dob',
+      dateOfBirth: parsed.status === 'ok' ? parsed.iso : '',
+      // the age of a date of birth is never typed: the typed years (and the months and days of an old estimate)
+      // are dropped as soon as the date of birth is used
+      ageYears: text === '' ? prev.ageYears : '',
+      ageMonths: text === '' ? prev.ageMonths : '',
+      ageDays: text === '' ? prev.ageDays : '',
     }));
     setErrors((prev) => ({ ...prev, dateOfBirth: '', ageYears: '' }));
   }
+
+  function onAgeChange(raw: string) {
+    const next = digitsOnly(raw, cfg.ageMaxDigits);
+    setValues((prev) => ({ ...prev, dobMode: 'age', ageYears: next, dateOfBirth: '' }));
+    setErrors((prev) => ({ ...prev, ageYears: '', dateOfBirth: '' }));
+  }
+
+  /** The next UHID is only a preview: read it again when the page shows and after every registration. */
+  const refreshNextUhid = useCallback(async () => {
+    if (mode !== 'register') {
+      return;
+    }
+    const result = await patientsApi<NextUhidResponse>(UHID_NEXT_API);
+    setNextUhid(result.ok ? result.data.nextUhidPreview : '');
+  }, [mode]);
+
+  // The next UHID box: read on load when the page did not bring it, and again whenever the tab comes back.
+  useEffect(() => {
+    if (mode !== 'register' || phase !== 'ready') {
+      return;
+    }
+    if (!nextUhid) {
+      void refreshNextUhid();
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNextUhid();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [mode, phase, refreshNextUhid]);
 
   function setRef(key: string, el: HTMLElement | null) {
     fieldRefs.current[key] = el;
@@ -344,25 +377,30 @@ export function PatientForm(props: Props) {
         continue;
       }
       if (field.key === 'date_of_birth') {
-        const active = values.dobMode === 'dob' ? values.dateOfBirth : values.ageYears;
-        const activeKey = values.dobMode === 'dob' ? 'dateOfBirth' : 'ageYears';
-        if (!active.trim()) {
-          if (field.required) {
-            next[activeKey] = formCopy.fieldErrorRequired;
+        if (dobParsed.status === 'empty') {
+          const years = values.ageYears.trim();
+          if (!years) {
+            if (field.required) {
+              next.ageYears = formCopy.fieldErrorAgeOrDobRequired;
+            }
+          } else {
+            const age = Number(years);
+            if (!Number.isInteger(age) || age < cfg.ageMin || age > cfg.ageMax) {
+              next.ageYears = formCopy.fieldErrorInvalid;
+            }
+            const months = values.ageMonths.trim();
+            const days = values.ageDays.trim();
+            if (months && !(Number(months) >= 0 && Number(months) <= PATIENT_AGE_MONTHS_MAX)) {
+              next.ageYears = formCopy.fieldErrorInvalid;
+            }
+            if (days && !(Number(days) >= 0 && Number(days) <= PATIENT_AGE_DAYS_MAX)) {
+              next.ageYears = formCopy.fieldErrorInvalid;
+            }
           }
-        } else if (values.dobMode === 'age') {
-          const age = Number(active);
-          if (!Number.isInteger(age) || age < cfg.ageMin || age > cfg.ageMax) {
-            next.ageYears = formCopy.fieldErrorInvalid;
-          }
-          const months = values.ageMonths.trim();
-          const days = values.ageDays.trim();
-          if (months && !(Number(months) >= 0 && Number(months) <= PATIENT_AGE_MONTHS_MAX)) {
-            next.ageYears = formCopy.fieldErrorInvalid;
-          }
-          if (days && !(Number(days) >= 0 && Number(days) <= PATIENT_AGE_DAYS_MAX)) {
-            next.ageYears = formCopy.fieldErrorInvalid;
-          }
+        } else if (dobParsed.status === 'future') {
+          next.dateOfBirth = formCopy.fieldErrorDobFuture;
+        } else if (dobParsed.status !== 'ok') {
+          next.dateOfBirth = formCopy.fieldErrorDobInvalid;
         }
         continue;
       }
@@ -430,7 +468,7 @@ export function PatientForm(props: Props) {
     for (const section of PATIENT_FORM_SECTION_ORDER) {
       for (const field of fieldsBySection.get(section) ?? []) {
         if (field.key === 'date_of_birth') {
-          order.push(values.dobMode === 'dob' ? 'dateOfBirth' : 'ageYears');
+          order.push('dateOfBirth', 'ageYears');
         } else if (field.key) {
           const vk = catalogToValueKey(field.key);
           if (vk) {
@@ -459,14 +497,16 @@ export function PatientForm(props: Props) {
     for (const [key, code] of Object.entries(apiErrors)) {
       const message = fieldErrorMessageFor(code);
       if (key === 'ageYears') {
-        next.ageYears = message;
-        if (values.dobMode === 'dob') {
+        // the age is the date of birth's when one is typed: say it once, on the box that holds the problem
+        if (dobText) {
           next.dateOfBirth = message;
+        } else {
+          next.ageYears = message;
         }
         continue;
       }
       if (key === 'date_of_birth') {
-        if (values.dobMode === 'dob') {
+        if (dobText) {
           next.dateOfBirth = message;
         } else {
           next.ageYears = message;
@@ -501,12 +541,6 @@ export function PatientForm(props: Props) {
     const count = Object.values(found).filter(Boolean).length;
     setSummaryCount(count);
     if (count > 0) {
-      const relativeHasError = (fieldsBySection.get(PATIENT_FORM_SECTION_RELATIVE) ?? []).some(
-        (f) => f.code && found[`custom:${f.code}`],
-      );
-      if (relativeHasError) {
-        setRelativeOpen(true);
-      }
       focusFirstInvalid(() => focusFirstError(found));
       return;
     }
@@ -552,6 +586,8 @@ export function PatientForm(props: Props) {
     setSubmitting(false);
     if (result.ok) {
       setDuplicates(null);
+      // the number just given is gone: show the next one at once (the next page load reads it again)
+      void refreshNextUhid();
       router.push(recordHref(result.data.id));
       return;
     }
@@ -568,12 +604,6 @@ export function PatientForm(props: Props) {
       const mapped = mapApiFieldErrors(result.fieldErrors);
       setErrors(mapped);
       setSummaryCount(Object.keys(mapped).length);
-      const relativeHasError = (fieldsBySection.get(PATIENT_FORM_SECTION_RELATIVE) ?? []).some(
-        (f) => f.code && mapped[`custom:${f.code}`],
-      );
-      if (relativeHasError) {
-        setRelativeOpen(true);
-      }
       focusFirstInvalid(() => focusFirstError(mapped));
       return;
     }
@@ -593,6 +623,20 @@ export function PatientForm(props: Props) {
 
   const headerActions = (
     <>
+      {mode === 'register' && nextUhid ? (
+        <div className="next-uhid-box" data-testid="next-uhid">
+          <div>
+            <p className="next-uhid-label">{formCopy.nextUhidLabel}</p>
+            <p className="next-uhid-note">{formCopy.nextUhidNote}</p>
+          </div>
+          <b className="next-uhid-value" data-testid="next-uhid-value">
+            {nextUhid}
+          </b>
+        </div>
+      ) : null}
+      <Link href={cancelHref} className={cn(buttonVariants({ variant: 'outline' }))}>
+        {formCopy.cancel}
+      </Link>
       <Button type="submit" form={PATIENT_FORM_ELEMENT_ID} disabled={submitting}>
         {submitting
           ? formCopy.submitting
@@ -600,16 +644,19 @@ export function PatientForm(props: Props) {
             ? formCopy.submitSave
             : formCopy.submitRegister}
       </Button>
-      <Link href={cancelHref} className={cn(buttonVariants({ variant: 'outline' }))}>
-        {formCopy.cancel}
-      </Link>
     </>
   );
+  const headerDescription = mode === 'register' ? formCopy.registerLead : undefined;
 
   if (phase === 'loading') {
     return (
       <div className="flex flex-col gap-[var(--space-4)]">
-        <PageHeader title={title} backHref={backHref} actions={headerActions} />
+        <PageHeader
+          title={title}
+          description={headerDescription}
+          backHref={backHref}
+          actions={headerActions}
+        />
         <LoadingState label={copy.search.loading} />
       </div>
     );
@@ -628,7 +675,12 @@ export function PatientForm(props: Props) {
   if (phase === 'error') {
     return (
       <div className="flex flex-col gap-[var(--space-4)]">
-        <PageHeader title={title} backHref={backHref} actions={headerActions} />
+        <PageHeader
+          title={title}
+          description={headerDescription}
+          backHref={backHref}
+          actions={headerActions}
+        />
         <p role="alert" className="type-label text-destructive">
           {loadError ?? staffCopy.errors.tryAgain}
         </p>
@@ -682,84 +734,55 @@ export function PatientForm(props: Props) {
       );
     }
     if (field.key === 'date_of_birth') {
-      const ageError = errors.ageYears || errors.dateOfBirth || undefined;
-      const inputId = 'patient-age-or-dob';
-      return wrapCell(
-        field,
-        <div className="patient-age-cell">
-          <label htmlFor={inputId} className="type-label">
-            {formCopy.dobOrAgeLabel}
-            {field.required ? (
-              <span className="text-destructive" aria-hidden="true">
-                {' '}
-                {staffCopy.field.requiredMark}
-              </span>
-            ) : null}
-          </label>
-          <div className="patient-age-row">
-            <div className="patient-age-mode" role="group">
-              <button
-                type="button"
-                aria-pressed={values.dobMode === 'dob'}
-                onClick={() => setDobMode('dob')}
-              >
-                {formCopy.dobModeDob}
-              </button>
-              <button
-                type="button"
-                aria-pressed={values.dobMode === 'age'}
-                onClick={() => setDobMode('age')}
-              >
-                {formCopy.dobModeAge}
-              </button>
-            </div>
-            {values.dobMode === 'dob' ? (
-              <div className="patient-dob-box">
-                <DatePicker
-                  label={formCopy.dobPick}
-                  hideLabel
-                  jump
-                  typed
-                  value={values.dateOfBirth}
-                  max={hospitalTodayIso()}
-                  weekStart={opdWebConfig.calendarWeekStart}
-                  quickDays={[]}
-                  onChange={(iso) => {
-                    setValues((prev) => ({ ...prev, dateOfBirth: iso, ageYears: '' }));
-                    setErrors((prev) => ({ ...prev, dateOfBirth: '', ageYears: '' }));
-                  }}
-                />
-              </div>
-            ) : (
-              <input
-                id={inputId}
-                ref={(el) => setRef('ageYears', el)}
-                type="text"
-                inputMode="numeric"
-                aria-label={formCopy.ageYears}
-                placeholder={formCopy.ageUnitYears}
-                aria-required={field.required || undefined}
-                aria-invalid={ageError ? true : undefined}
-                value={values.ageYears}
-                maxLength={cfg.ageMaxDigits}
-                onChange={(e) => {
-                  const next = digitsOnly(e.target.value, cfg.ageMaxDigits);
-                  setValues((prev) => ({ ...prev, ageYears: next, dateOfBirth: '' }));
-                  setErrors((prev) => ({ ...prev, ageYears: '', dateOfBirth: '' }));
-                }}
-                className={cn(
-                  'field-control patient-age-input min-h-[var(--size-input-height)] h-[var(--size-input-height)] rounded-[var(--radius-control)] border bg-card px-[var(--space-3)] text-[length:var(--font-size-input)] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  ageError ? 'border-destructive' : 'border-[var(--input-border)]',
-                )}
-              />
-            )}
-          </div>
-          {ageError ? (
-            <p role="alert" className="type-small text-destructive">
-              {ageError}
-            </p>
-          ) : null}
-        </div>,
+      // The date of birth and the age sit side by side. A valid date of birth works the age out (the age field
+      // is then read-only); with no date of birth the age is typed in years.
+      const ageReadOnly = dobText !== '';
+      const ageShown = ageReadOnly
+        ? dobAge
+          ? formatAgeParts(dobAge, copy.ageUnits)
+          : ''
+        : values.ageYears;
+      return (
+        <>
+          {wrapCell(
+            field,
+            <InputField
+              ref={(el) => setRef('dateOfBirth', el)}
+              label={formCopy.dateOfBirth}
+              required={field.required}
+              inputMode="numeric"
+              placeholder={formCopy.dobPlaceholder}
+              maxLength={10}
+              value={dobText}
+              onChange={(e) => onDobChange(e.target.value)}
+              error={errors.dateOfBirth || undefined}
+              autoComplete="off"
+            />,
+            undefined,
+            'date_of_birth',
+          )}
+          {wrapCell(
+            field,
+            <InputField
+              ref={(el) => setRef('ageYears', el)}
+              label={formCopy.age}
+              required={field.required}
+              inputMode="numeric"
+              placeholder={formCopy.agePlaceholder}
+              maxLength={ageReadOnly ? undefined : cfg.ageMaxDigits}
+              value={ageShown}
+              readOnly={ageReadOnly}
+              aria-readonly={ageReadOnly || undefined}
+              data-testid="patient-age"
+              onChange={(e) => onAgeChange(e.target.value)}
+              error={errors.ageYears || undefined}
+              hint={formCopy.ageHint}
+              autoComplete="off"
+            />,
+            PATIENT_FORM_EXTRA_CELL_SPAN,
+            'age',
+          )}
+        </>
       );
     }
     if (field.key === 'phone') {
@@ -779,13 +802,6 @@ export function PatientForm(props: Props) {
           }
           onChange={(e) => setText('phone', digitsOnly(e.target.value, cfg.phoneNationalLength))}
           error={errors.phone || undefined}
-          hint={
-            phoneMatches.length === 0
-              ? undefined
-              : phoneMatches.length === 1
-                ? formCopy.phoneMatchOne
-                : formCopy.phoneMatchMany.replace('{n}', String(phoneMatches.length))
-          }
           autoComplete="off"
         />,
       );
@@ -945,201 +961,214 @@ export function PatientForm(props: Props) {
     );
   }
 
-  /** The fields of one block, in the order of the design: phone first; State, City, Address line 1, line 2, Pincode. */
-  function orderedFields(sections: string[], order: readonly string[], hideOthers: boolean) {
+  /**
+   * The fields of one block: the known ones in the order of the design, then the rest in the hospital's own order.
+   * With `hideUnlistedBuiltins` a built-in field that is not in the list (the old Cross box) is not shown.
+   */
+  function blockFields(
+    sections: readonly string[],
+    order: readonly string[],
+    hideUnlistedBuiltins: boolean,
+  ): FormConfigField[] {
     const list = sections.flatMap((section) => fieldsBySection.get(section) ?? []);
-    const rank = (f: FormConfigField) => (f.key ? order.indexOf(f.key) : -2);
-    const builtin = list
-      .filter((f) => f.key && order.includes(f.key))
-      .sort((a, b) => rank(a) - rank(b));
-    const rest = list.filter((f) => !f.key || (!order.includes(f.key) && !hideOthers));
-    return [...builtin, ...rest];
+    const rank = (f: FormConfigField) => order.indexOf(patientFormFieldId(f));
+    const known = list.filter((f) => rank(f) >= 0).sort((a, b) => rank(a) - rank(b));
+    const rest = list.filter((f) => rank(f) < 0 && !(hideUnlistedBuiltins && f.key));
+    return [...known, ...rest];
   }
 
-  function renderSectionFields(section: string): ReactNode {
+  const registrationDate = isoToDisplayDate(
+    mode === 'edit' && registeredOn ? hospitalTodayIso(new Date(registeredOn)) : today,
+  );
+
+  function renderBlock(block: (typeof FORM_BLOCKS)[number]['id']): ReactNode {
     const list =
-      section === 'PATIENT'
-        ? orderedFields(['PERSONAL', 'CONTACT'], PATIENT_ORDER, false)
-        : section === 'ADDRESS'
-          ? orderedFields(['ADDRESS'], ADDRESS_ORDER, true)
-          : (fieldsBySection.get(section) ?? []);
+      block === 'PATIENT'
+        ? blockFields(['PERSONAL', 'CONTACT'], PATIENT_FORM_PATIENT_ORDER, false)
+        : block === 'ADDRESS'
+          ? blockFields(['ADDRESS'], PATIENT_FORM_ADDRESS_ORDER, true)
+          : blockFields(['RELATIVE', 'OTHER'], [], false);
     if (!list.length) {
       return null;
     }
     return (
-      <div className="patient-form-grid patient-form-dense">
-        {list.map((field) => (field.key ? renderBuiltin(field) : renderCustom(field)))}
+      <div className="patient-form-grid">
+        {list.map((field) => (
+          <Fragment key={field.key ?? field.code}>
+            {field.key ? renderBuiltin(field) : renderCustom(field)}
+          </Fragment>
+        ))}
+        {block === 'PATIENT' ? (
+          <div
+            key="registration-date"
+            className="patient-form-cell"
+            data-span={String(PATIENT_FORM_EXTRA_CELL_SPAN)}
+          >
+            <InputField
+              label={formCopy.registrationDate}
+              value={registrationDate}
+              readOnly
+              aria-readonly="true"
+            />
+          </div>
+        ) : null}
       </div>
     );
   }
 
-  const relativeFields = fieldsBySection.get(PATIENT_FORM_SECTION_RELATIVE) ?? [];
-  const relativeHasValue = relativeFields.some(
-    (f) => f.code && (values.custom[f.code] ?? '').trim(),
-  );
-  const relativeHasError = relativeFields.some((f) => f.code && errors[`custom:${f.code}`]);
-  const showRelative = relativeOpen || relativeHasValue || relativeHasError;
+  function blockTitle(block: (typeof FORM_BLOCKS)[number]['id']): string {
+    return block === 'PATIENT'
+      ? formCopy.sectionPatient
+      : block === 'KIN'
+        ? formCopy.sectionKinReference
+        : formCopy.sectionAddress;
+  }
 
   return (
     <div className="flex flex-col gap-[var(--space-4)]">
-      <PageHeader title={title} backHref={backHref} actions={headerActions} />
-      <div className="patient-register-layout" data-panel={phoneMatches.length > 0 || undefined}>
-        <Card>
-          <CardContent>
-            <form
-              id={PATIENT_FORM_ELEMENT_ID}
-              onSubmit={onSubmit}
-              noValidate
-              className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
-              aria-busy={submitting || undefined}
-            >
-              {summaryCount ? (
-                <p role="alert" className="type-label-strong text-destructive">
-                  {formCopy.validationSummary.replace('{count}', String(summaryCount))}
-                </p>
-              ) : null}
-              {formError ? (
-                <p role="alert" className="type-label-strong text-destructive">
-                  {formError}
-                </p>
-              ) : null}
-              {sessionPrompt ? (
-                <div
-                  role="alert"
-                  className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
+      <PageHeader
+        title={title}
+        description={headerDescription}
+        backHref={backHref}
+        actions={headerActions}
+      />
+      <Card>
+        <CardContent>
+          <form
+            id={PATIENT_FORM_ELEMENT_ID}
+            onSubmit={onSubmit}
+            noValidate
+            className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
+            aria-busy={submitting || undefined}
+          >
+            {summaryCount ? (
+              <p role="alert" className="type-label-strong text-destructive">
+                {formCopy.validationSummary.replace('{count}', String(summaryCount))}
+              </p>
+            ) : null}
+            {formError ? (
+              <p role="alert" className="type-label-strong text-destructive">
+                {formError}
+              </p>
+            ) : null}
+            {sessionPrompt ? (
+              <div
+                role="alert"
+                className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
+              >
+                <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
+                <p>{formCopy.sessionExpiredBody}</p>
+                <a
+                  href={sessionConfig.loginPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-primary underline"
                 >
-                  <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
-                  <p>{formCopy.sessionExpiredBody}</p>
-                  <a
-                    href={sessionConfig.loginPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-primary underline"
-                  >
-                    {formCopy.signInAgain}
-                  </a>
-                </div>
-              ) : null}
+                  {formCopy.signInAgain}
+                </a>
+              </div>
+            ) : null}
 
-              {mode === 'edit' ? (
-                <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly narrow />
-              ) : null}
+            {mode === 'edit' ? (
+              <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly narrow />
+            ) : null}
 
-              {FORM_BLOCKS.map((section) => {
-                const content = renderSectionFields(section);
-                if (!content) {
-                  return null;
-                }
-                return (
-                  <section
-                    key={section}
-                    aria-labelledby={`patient-section-${section}`}
-                    className="patient-form-section"
-                  >
-                    <h2 id={`patient-section-${section}`} className="patient-form-section-title">
-                      {section === 'PATIENT' ? formCopy.sectionPatient : sectionTitle(section)}
-                    </h2>
-                    {content}
-                  </section>
-                );
-              })}
-
-              {relativeFields.length ? (
+            {FORM_BLOCKS.map((block) => {
+              const content = renderBlock(block.id);
+              if (!content) {
+                return null;
+              }
+              return (
                 <section
-                  aria-labelledby="patient-section-RELATIVE"
+                  key={block.id}
+                  aria-labelledby={`patient-section-${block.id}`}
                   className="patient-form-section"
                 >
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    id="patient-section-RELATIVE"
-                    aria-expanded={showRelative}
-                    onClick={() => setRelativeOpen((open) => !open)}
-                    className="justify-start gap-[var(--space-1)] px-0"
-                  >
-                    {showRelative ? (
-                      <ChevronDown aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-                    ) : (
-                      <ChevronRight aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-                    )}
-                    {showRelative ? formCopy.relativeToggleHide : formCopy.relativeToggleShow}
-                  </Button>
-                  {showRelative ? renderSectionFields(PATIENT_FORM_SECTION_RELATIVE) : null}
+                  <h2 id={`patient-section-${block.id}`} className="patient-form-section-title">
+                    {blockTitle(block.id)}
+                  </h2>
+                  {block.id === 'PATIENT' && mode === 'register' && phoneMatches.length > 0 ? (
+                    <div
+                      className="patient-match-strip"
+                      role="status"
+                      aria-labelledby="patient-already-title"
+                      data-testid="patient-already-panel"
+                    >
+                      <TriangleAlert aria-hidden="true" className="patient-match-icon" />
+                      <div className="patient-match-body">
+                        <p id="patient-already-title" className="type-label-strong">
+                          {phoneMatches.length === 1
+                            ? formCopy.alreadyOne
+                            : formCopy.alreadyMany.replace('{n}', String(phoneMatches.length))}
+                        </p>
+                        <ul className="patient-already-list">
+                          {phoneMatches.map((p) => (
+                            <li key={p.id} className="patient-already-item">
+                              <div className="patient-already-who">
+                                <span className="type-label-strong">{p.name}</span>
+                                <span className="type-small text-muted-foreground">
+                                  {p.uhid} · {genderLabel(p.gender)} · {ageDisplay(p)}
+                                </span>
+                              </div>
+                              <div className="patient-already-actions">
+                                <Link
+                                  href={recordHref(p.id)}
+                                  aria-label={formCopy.alreadyOpenAria.replace('{name}', p.name)}
+                                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                                >
+                                  {formCopy.alreadyOpen}
+                                </Link>
+                                <Link
+                                  href={newVisitPath(p.id)}
+                                  aria-label={formCopy.alreadyVisitAria.replace('{name}', p.name)}
+                                  className={cn(buttonVariants({ size: 'sm' }))}
+                                >
+                                  {formCopy.alreadyVisit}
+                                </Link>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="type-small text-muted-foreground">
+                          {formCopy.alreadySame} {formCopy.alreadyShared}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+                  {content}
                 </section>
-              ) : null}
+              );
+            })}
 
-              {duplicates ? (
-                <section
-                  aria-labelledby="patient-duplicate-title"
-                  className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
-                >
-                  <div>
-                    <p id="patient-duplicate-title" className="type-label-strong">
-                      {copy.duplicate.title}
-                    </p>
-                    <p className="type-label">{copy.duplicate.description}</p>
-                  </div>
-                  <DataTable
-                    columns={duplicateColumns}
-                    rows={duplicates}
-                    ariaLabel={copy.duplicate.title}
-                  />
-                  <div className="flex flex-wrap gap-[var(--space-2)]">
-                    <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
-                      {copy.duplicate.registerAnyway}
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
-                      {copy.duplicate.cancel}
-                    </Button>
-                  </div>
-                </section>
-              ) : null}
-            </form>
-          </CardContent>
-        </Card>
-        {mode === 'register' && phoneMatches.length > 0 ? (
-          <aside
-            className="patient-already-panel"
-            aria-labelledby="patient-already-title"
-            data-testid="patient-already-panel"
-          >
-            <h2 id="patient-already-title" className="type-section-title">
-              {formCopy.alreadyTitle}
-            </h2>
-            <p className="type-small text-muted-foreground">{formCopy.alreadyHint}</p>
-            <ul className="patient-already-list">
-              {phoneMatches.map((p) => (
-                <li key={p.id} className="patient-already-item">
-                  <div className="patient-already-who">
-                    <span className="type-label-strong">{p.name}</span>
-                    <span className="type-small text-muted-foreground">
-                      {p.uhid} · {genderLabel(p.gender)} · {ageDisplay(p)}
-                    </span>
-                  </div>
-                  <div className="patient-already-actions">
-                    <Link
-                      href={recordHref(p.id)}
-                      aria-label={formCopy.alreadyOpenAria.replace('{name}', p.name)}
-                      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-                    >
-                      {formCopy.alreadyOpen}
-                    </Link>
-                    <Link
-                      href={newVisitPath(p.id)}
-                      aria-label={formCopy.alreadyVisitAria.replace('{name}', p.name)}
-                      className={cn(buttonVariants({ size: 'sm' }))}
-                    >
-                      {formCopy.alreadyVisit}
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="type-small">{formCopy.alreadySame}</p>
-            <p className="type-small text-muted-foreground">{formCopy.alreadyShared}</p>
-          </aside>
-        ) : null}
-      </div>
+            {duplicates ? (
+              <section
+                aria-labelledby="patient-duplicate-title"
+                className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
+              >
+                <div>
+                  <p id="patient-duplicate-title" className="type-label-strong">
+                    {copy.duplicate.title}
+                  </p>
+                  <p className="type-label">{copy.duplicate.description}</p>
+                </div>
+                <DataTable
+                  columns={duplicateColumns}
+                  rows={duplicates}
+                  ariaLabel={copy.duplicate.title}
+                />
+                <div className="flex flex-wrap gap-[var(--space-2)]">
+                  <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
+                    {copy.duplicate.registerAnyway}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
+                    {copy.duplicate.cancel}
+                  </Button>
+                </div>
+              </section>
+            ) : null}
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

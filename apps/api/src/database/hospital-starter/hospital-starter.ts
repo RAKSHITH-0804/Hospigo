@@ -1,6 +1,7 @@
 import {
   codeFromLabel,
   REFERENCE_FIELD_SET,
+  REGISTRATION_FORM_FIELD_SET,
 } from '../../modules/patients/patient-reference-fields';
 import type { Prisma, PrismaClient, UhidResetRule } from '../../generated/prisma';
 import {
@@ -44,6 +45,8 @@ export type StarterOptions = {
   uhid: { prefix: string; width: number; resetRule: StarterResetRule };
   /** Also add the ready-made reference fields (Referred by, Category, ...) to the registration form. */
   referenceFields: boolean;
+  /** Also add the registration form's optional fields (Title, Relation, Relative name, Consultant, Referred by, ...). */
+  registrationFields: boolean;
 };
 
 export type StarterReport = {
@@ -75,6 +78,7 @@ export function defaultStarterOptions(hospitalCode: string): StarterOptions {
     seriesPrefix: {},
     uhid: { prefix: '', width: 5, resetRule: 'FINANCIAL_YEAR' },
     referenceFields: false,
+    registrationFields: false,
   };
 }
 
@@ -358,9 +362,26 @@ export async function runHospitalStarter(
       }
     }
 
-    // The ready-made reference fields (Referred by, Category, ...), only when asked for. A field whose
-    // name is already used is left exactly as it is: nothing is overwritten.
+    // The ready-made custom fields, only when asked for: the registration form's set (Title, Relation, ...) and
+    // the reference set (Referred by, Category, ...). A field whose name (any letters) or code is already used is
+    // left exactly as it is: nothing is overwritten.
+    const fieldSets: Array<{
+      report: string;
+      defs: ReadonlyArray<{
+        code?: string;
+        label: string;
+        dataType: 'TEXT' | 'DROPDOWN';
+        section: 'PERSONAL' | 'RELATIVE' | 'OTHER';
+        options?: readonly string[];
+      }>;
+    }> = [];
+    if (options.registrationFields) {
+      fieldSets.push({ report: 'Registration field', defs: REGISTRATION_FORM_FIELD_SET });
+    }
     if (options.referenceFields) {
+      fieldSets.push({ report: 'Reference field', defs: REFERENCE_FIELD_SET });
+    }
+    if (fieldSets.length > 0) {
       const existingCustom = await tx.patientCustomField.findMany({
         where: { tenantId },
         select: { label: true, code: true },
@@ -372,53 +393,56 @@ export async function runHospitalStarter(
         _max: { sortOrder: true },
       });
       let sortOrder = top._max.sortOrder ?? 0;
-      for (const def of REFERENCE_FIELD_SET) {
-        if (labels.has(def.label.toLowerCase())) {
-          report.kept.push(`Reference field ${def.label}`);
-          continue;
-        }
-        report.created.push(`Reference field ${def.label}`);
-        if (options.dryRun) {
-          continue;
-        }
-        const base = codeFromLabel(def.label);
-        let code = base;
-        for (let n = 2; codes.has(code); n += 1) {
-          code = `${base}_${n}`;
-        }
-        codes.add(code);
-        const field = await tx.patientCustomField.create({
-          data: {
-            tenantId,
-            code,
-            label: def.label,
-            dataType: def.dataType,
-            section: def.section,
-          },
-        });
-        if (def.options) {
-          await tx.patientCustomFieldOption.createMany({
-            data: def.options.map((label, index) => ({
+      for (const set of fieldSets) {
+        for (const def of set.defs) {
+          if (labels.has(def.label.toLowerCase()) || (def.code && codes.has(def.code))) {
+            report.kept.push(`${set.report} ${def.label}`);
+            continue;
+          }
+          report.created.push(`${set.report} ${def.label}`);
+          if (options.dryRun) {
+            continue;
+          }
+          const base = def.code ?? codeFromLabel(def.label);
+          let code = base;
+          for (let n = 2; codes.has(code); n += 1) {
+            code = `${base}_${n}`;
+          }
+          codes.add(code);
+          labels.add(def.label.toLowerCase());
+          const field = await tx.patientCustomField.create({
+            data: {
               tenantId,
-              fieldId: field.id,
-              label,
-              sortOrder: index,
-            })),
+              code,
+              label: def.label,
+              dataType: def.dataType,
+              section: def.section,
+            },
+          });
+          if (def.options) {
+            await tx.patientCustomFieldOption.createMany({
+              data: def.options.map((label, index) => ({
+                tenantId,
+                fieldId: field.id,
+                label,
+                sortOrder: index,
+              })),
+            });
+          }
+          sortOrder += 1;
+          await tx.patientFieldSetting.create({
+            data: {
+              tenantId,
+              customFieldId: field.id,
+              isEnabled: true,
+              isRequired: false,
+              label: def.label,
+              sortOrder,
+              changedBy: superAdminId,
+              changedAt: new Date(),
+            },
           });
         }
-        sortOrder += 1;
-        await tx.patientFieldSetting.create({
-          data: {
-            tenantId,
-            customFieldId: field.id,
-            isEnabled: true,
-            isRequired: false,
-            label: def.label,
-            sortOrder,
-            changedBy: superAdminId,
-            changedAt: new Date(),
-          },
-        });
       }
     }
 

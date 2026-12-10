@@ -75,6 +75,7 @@ const ROUTES = [
   { method: 'get' as const, path: '/patients/search?name=Abc' },
   { method: 'get' as const, path: '/patients' },
   { method: 'get' as const, path: '/patients/uhid/start-number' },
+  { method: 'get' as const, path: '/patients/uhid/next' },
   { method: 'get' as const, path: '/patients/000000000000000000000000' },
   { method: 'post' as const, path: '/patients' },
   { method: 'patch' as const, path: '/patients/000000000000000000000000' },
@@ -937,6 +938,58 @@ describe('Patients registry endpoints (HTTP)', () => {
     expect(res.body.nextUhidPreview).toBeDefined();
     expect(res.body).not.toHaveProperty('id');
     expect(res.body).not.toHaveProperty('uhid');
+  });
+
+  it('GET uhid/next: the formatted next UHID for the register screen, under the register permission only', async () => {
+    const recv = await hospitalLogin(northAccess, northRecvEmail);
+    const nurse = await hospitalLogin(northAccess, northNurseEmail);
+    const southRecv = await hospitalLogin(southAccess, southRecvEmail);
+    const beforeCounters = await owner.uhidCounter.count({ where: { tenantId: northTenantId } });
+
+    const first = await request(app.getHttpServer())
+      .get('/patients/uhid/next')
+      .set('Authorization', `Bearer ${recv}`)
+      .expect(200);
+    // only the formatted preview: no running number, reset rule or period, and it is not the :id route
+    expect(Object.keys(first.body)).toEqual(['nextUhidPreview']);
+    expect(first.body.nextUhidPreview).toMatch(/^NREG/);
+    const second = await request(app.getHttpServer())
+      .get('/patients/uhid/next')
+      .set('Authorization', `Bearer ${recv}`)
+      .expect(200);
+    expect(second.body.nextUhidPreview).toBe(first.body.nextUhidPreview);
+    // reading reserves nothing
+    expect(await owner.uhidCounter.count({ where: { tenantId: northTenantId } })).toBe(
+      beforeCounters,
+    );
+
+    // the settings read is not enough, and a person who may not register gets nothing
+    await request(app.getHttpServer())
+      .get('/patients/uhid/next')
+      .set('Authorization', `Bearer ${nurse}`)
+      .expect(403);
+    await request(app.getHttpServer()).get('/patients/uhid/next').expect(401);
+
+    // another hospital sees its own number, never this one's
+    const south = await request(app.getHttpServer())
+      .get('/patients/uhid/next')
+      .set('Authorization', `Bearer ${southRecv}`)
+      .expect(200);
+    expect(south.body.nextUhidPreview).toMatch(/^SREG/);
+    expect(south.body.nextUhidPreview).not.toBe(first.body.nextUhidPreview);
+
+    // after a registration the preview moves on by one
+    const created = await request(app.getHttpServer())
+      .post('/patients')
+      .set('Authorization', `Bearer ${recv}`)
+      .send({ name: 'Next Uhid Probe', dateOfBirth: '1993-03-03', phone: '9111000777' })
+      .expect((res) => expect([200, 201]).toContain(res.status));
+    expect(created.body.uhid).toBe(first.body.nextUhidPreview);
+    const after = await request(app.getHttpServer())
+      .get('/patients/uhid/next')
+      .set('Authorization', `Bearer ${recv}`)
+      .expect(200);
+    expect(after.body.nextUhidPreview).not.toBe(first.body.nextUhidPreview);
   });
 
   it('GET uhid/start-number: preview, no writes, auth, isolation; PUT raises current NEVER period', async () => {

@@ -16,6 +16,8 @@ export { AUTH_REFRESH_SESSION_API, clearClientRefreshLatchForTests, refreshSessi
 export const PATIENTS_API = '/api/staff/patients';
 export const PATIENTS_FORM_CONFIG_API = `${PATIENTS_API}/form-config`;
 export const UHID_START_NUMBER_API = `${PATIENTS_API}/uhid/start-number`;
+/** The formatted UHID the next new patient will get (register screen; needs only the register permission). */
+export const UHID_NEXT_API = `${PATIENTS_API}/uhid/next`;
 /** Returned (never shown) when the caller cancelled the request. */
 export const ABORTED_CODE = 'ABORTED';
 

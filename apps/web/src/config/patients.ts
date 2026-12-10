@@ -134,39 +134,82 @@ export const PATIENT_FORM_DEFAULT_DOB_MODE = 'dob' as const;
 export const PATIENT_AGE_MONTHS_MAX = 11;
 export const PATIENT_AGE_DAYS_MAX = 30;
 
-/** Grid column spans on the 12-col register form (wide). */
+/** Grid column spans on the 12-col register form (wide), by data type for fields without their own entry. */
 export const PATIENT_FORM_SPAN_BY_DATA_TYPE = {
   TEXT: 4,
-  NUMBER: 2,
-  DATE: 2,
-  DROPDOWN: 2,
+  NUMBER: 3,
+  DATE: 3,
+  DROPDOWN: 3,
 } as const;
 
-/** Explicit spans keyed by form-config field key or custom code. */
+/**
+ * Explicit spans keyed by form-config field key or custom code (a leading `cf_` is ignored, so the fields an Admin
+ * adds with one click, `cf_referred_by`, size like the ones the migration adds, `referred_by`). The Age cell, which
+ * sits beside the date of birth, and the read-only Registration date are 3 wide as well.
+ */
 export const PATIENT_FORM_FIELD_SPANS: Readonly<Record<string, number>> = {
-  name: 4,
-  gender: 2,
-  date_of_birth: 3,
+  // Patient
   phone: 3,
-  email: 4,
-  address_street: 4,
-  address_cross: 3,
-  address_area: 3,
-  address_city: 2,
-  address_state: 3,
-  address_pincode: 2,
+  title: 2,
+  name: 4,
+  gender: 3,
+  date_of_birth: 3,
+  email: 3,
+  // Next of kin and reference
+  relation_type: 3,
+  relation: 3,
+  relative_name: 5,
+  consultant: 4,
   referred_by: 3,
   category: 3,
   organisation: 3,
   staff_number: 3,
+  // Address
+  address_state: 3,
+  address_city: 3,
+  address_street: 6,
+  address_area: 9,
+  address_pincode: 3,
+  address_cross: 3,
 };
+
+/** Width of the Age cell (beside the date of birth) and of the read-only Registration date. */
+export const PATIENT_FORM_EXTRA_CELL_SPAN = 3;
+
+/**
+ * The order the register form shows the known fields in (the design): the phone number first, then the title and
+ * the name. A field that is not in the list follows, in the hospital's own order. The fields shown are always the
+ * hospital's settings: a field that is switched off, or that the hospital does not have, is simply not there.
+ */
+export const PATIENT_FORM_PATIENT_ORDER: readonly string[] = [
+  'phone',
+  'title',
+  'name',
+  'gender',
+  'date_of_birth',
+  'email',
+];
+
+/** Address: State, City, Address line 1, Address line 2, Pincode (the old Cross box is not shown). */
+export const PATIENT_FORM_ADDRESS_ORDER: readonly string[] = [
+  'address_state',
+  'address_city',
+  'address_street',
+  'address_area',
+  'address_pincode',
+];
+
+/** `cf_referred_by` and `referred_by` are the same field for the form. */
+export function patientFormFieldId(field: { key?: string | null; code?: string | null }): string {
+  return (field.key || field.code || '').replace(/^cf_/, '');
+}
 
 export function patientFormFieldSpan(field: {
   key?: string | null;
   code?: string | null;
   dataType: string;
 }): number {
-  const id = field.key || field.code || '';
+  const id = patientFormFieldId(field);
   if (id && PATIENT_FORM_FIELD_SPANS[id] != null) {
     return PATIENT_FORM_FIELD_SPANS[id];
   }
