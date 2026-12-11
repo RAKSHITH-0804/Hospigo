@@ -509,6 +509,60 @@ export class StockEngine {
     return { movementId: movement.id, quantityAfter: movement.quantityAfter, replay: false };
   }
 
+  /**
+   * A sale out of ONE named batch (the pharmacist picked it, or the counter suggested it). The batch is locked, must
+   * still hold the units and must not expire before `minExpiry` (the first day it may still be sold: the caller works
+   * it out from the expiry stop window). Idempotent by key. Not enough units is INSUFFICIENT_STOCK, nothing written.
+   */
+  async sellFromBatch(
+    tx: TenantTx,
+    ctx: StockCtx,
+    input: {
+      batchId: string;
+      quantityUnits: number;
+      minExpiry: string;
+      reference?: MovementReference;
+      idempotencyKey: string;
+    },
+  ): Promise<{ movementId: string; quantityAfter: number; replay: boolean }> {
+    const key = checkKey(input.idempotencyKey);
+    if (
+      !wholeAtLeast(input.quantityUnits, 1) ||
+      input.quantityUnits > STOCK_LIMITS.maxUnitsPerLine
+    ) {
+      throw new StockEngineError('QUANTITY_INVALID', 'quantityUnits');
+    }
+    checkReference(input.reference);
+    const replayed = await this.replayOf(
+      tx,
+      ctx,
+      key,
+      (m) =>
+        m.batchId === input.batchId &&
+        m.quantityDelta === -input.quantityUnits &&
+        m.movementType === 'SALE',
+    );
+    if (replayed) {
+      return { movementId: replayed.id, quantityAfter: replayed.quantityAfter, replay: true };
+    }
+    const batch = await this.lockBatch(tx, ctx, input.batchId);
+    if (batch.expiryDate < ctx.today) throw new StockEngineError('BATCH_EXPIRED', 'batchId');
+    if (batch.expiryDate < input.minExpiry) {
+      throw new StockEngineError('BATCH_TOO_NEAR_EXPIRY', 'batchId', {
+        expiryDate: batch.expiryDate,
+      });
+    }
+    if (batch.quantityOnHand < input.quantityUnits) {
+      throw new StockEngineError('INSUFFICIENT_STOCK', 'quantityUnits', {
+        available: batch.quantityOnHand,
+      });
+    }
+    const movement = await this.writeMovement(tx, ctx, batch, 'SALE', -input.quantityUnits, key, {
+      reference: input.reference,
+    });
+    return { movementId: movement.id, quantityAfter: movement.quantityAfter, replay: false };
+  }
+
   /** A write-off or expired stock taken out of one batch (a reason is required for a write-off). */
   async writeOff(
     tx: TenantTx,
@@ -972,7 +1026,7 @@ export class StockEngine {
     tx: TenantTx,
     ctx: StockCtx,
     batch: LockedBatch,
-    type: 'SUPPLIER_RETURN' | 'WRITE_OFF' | 'EXPIRED' | 'RETURN' | 'ADJUSTMENT',
+    type: 'SUPPLIER_RETURN' | 'WRITE_OFF' | 'EXPIRED' | 'RETURN' | 'ADJUSTMENT' | 'SALE',
     delta: number,
     key: string,
     extra: { reason?: string | null; reference?: MovementReference },

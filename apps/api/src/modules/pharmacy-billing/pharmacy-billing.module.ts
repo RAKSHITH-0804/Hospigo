@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common';
+import { CLOCK, SystemClock } from '../../common/clock';
+import { AccessModule } from '../access/access.module';
+import { AuthModule } from '../auth/auth.module';
+import { PharmacyStockModule } from '../pharmacy-stock/pharmacy-stock.module';
+import { PharmacyBillingProfileController } from './pharmacy-billing-profile.controller';
+import { PharmacyBillingProfileService } from './pharmacy-billing-profile.service';
+import { PharmacyMedicineBillingController } from './pharmacy-medicine-billing.controller';
+import { PharmacyMedicineBillingService } from './pharmacy-medicine-billing.service';
+import { PharmacySalesController } from './pharmacy-sales.controller';
+import { PharmacySalesService } from './pharmacy-sales.service';
+import { PharmacyNumbering } from './pharmacy-numbering';
+
+/** Pharmacy billing (Parts 8 to 19). Part 8: the business profile, number series and billing settings. */
+@Module({
+  imports: [AuthModule, AccessModule, PharmacyStockModule],
+  controllers: [
+    PharmacyBillingProfileController,
+    PharmacyMedicineBillingController,
+    PharmacySalesController,
+  ],
+  providers: [
+    { provide: CLOCK, useClass: SystemClock },
+    PharmacyBillingProfileService,
+    PharmacyMedicineBillingService,
+    PharmacySalesService,
+    PharmacyNumbering,
+  ],
+  exports: [PharmacyNumbering],
+})
+export class PharmacyBillingModule {}

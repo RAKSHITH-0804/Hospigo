@@ -255,6 +255,20 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
       required: false,
       example: 'Yes',
     },
+    {
+      key: 'gstRatePercent',
+      header: 'GST %',
+      aliases: ['gst', 'gstpercent', 'gstrate', 'gstrate%', 'tax', 'taxpercent'],
+      required: false,
+      example: 12,
+    },
+    {
+      key: 'expiryStopMonths',
+      header: 'Expiry stop months',
+      aliases: ['expirystopmonths', 'expirystop', 'stopmonths'],
+      required: false,
+      example: 3,
+    },
   ],
   // Pharmacy P1-2. Every optional column: a blank cell on an existing supplier leaves that detail as it is.
   SUPPLIERS: [

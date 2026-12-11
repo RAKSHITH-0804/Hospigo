@@ -6,6 +6,8 @@ import { StockEngineError, type StockErrorCode } from './engine/stock-errors';
 const CONFLICTS = new Set<StockErrorCode>([
   'INSUFFICIENT_STOCK',
   'EXPIRY_MISMATCH',
+  'BATCH_EXPIRED',
+  'BATCH_TOO_NEAR_EXPIRY',
   'MRP_MISMATCH',
   'PACK_STRUCTURE_CHANGED',
   'MEDICINE_INACTIVE',

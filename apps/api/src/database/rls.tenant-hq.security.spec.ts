@@ -1031,6 +1031,123 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Pharmacy P8: a business profile with a licence and a number counter.
+    const profileB = await prisma.pharmacyBusinessProfile.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        legalName: 'Iso pharmacy',
+        addressLine1: 'Iso road',
+      },
+    });
+    sampleB.pharmacy_business_profiles = profileB.id;
+    sampleB.pharmacy_drug_licences = (
+      await prisma.pharmacyDrugLicence.create({
+        data: {
+          tenantId: tenantB,
+          profileId: profileB.id,
+          label: 'Retail',
+          number: `ISO-${stamp}`,
+        },
+      })
+    ).id;
+    sampleB.pharmacy_number_counters = (
+      await prisma.pharmacyNumberCounter.create({
+        data: {
+          tenantId: tenantB,
+          profileId: profileB.id,
+          kind: 'BILL',
+          financialYear: 2026,
+          lastNumber: 1,
+        },
+      })
+    ).id;
+    // Pharmacy Part 10: a customer, a sale with a line and a payment (the ledger rows come from triggers), and an H1 register entry.
+    sampleB.pharmacy_customers = (
+      await prisma.pharmacyCustomer.create({
+        data: { tenantId: tenantB, name: 'Iso customer', customerType: 'WALK_IN' },
+      })
+    ).id;
+    await prisma.$transaction(async (tx) => {
+      const sale = await tx.pharmacySale.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          profileId: profileB.id,
+          saleNumber: `ISO-${stamp}`,
+          financialYear: 2026,
+          customerId: sampleB.pharmacy_customers!,
+          mrpTotalPaise: 100,
+          taxablePaise: 90,
+          gstPaise: 10,
+          totalPaise: 100,
+          billedBy: sampleB.users!,
+          idempotencyKey: `iso-sale-${stamp}-key`,
+          requestHash: 'h',
+        },
+      });
+      sampleB.pharmacy_sales = sale.id;
+      const line = await tx.pharmacySaleLine.create({
+        data: {
+          tenantId: tenantB,
+          saleId: sale.id,
+          lineNo: 1,
+          medicineId: sourceBatch.medicineId,
+          medicineName: 'Iso medicine',
+          schedule: 'H1',
+          batchId: sourceBatch.id,
+          batchNumber: sourceBatch.batchNumber,
+          expiryDate: sourceBatch.expiryDate,
+          unitLevel: 'LOOSE',
+          quantityEntered: 1,
+          quantityUnits: 1,
+          unitsPerPack: 10,
+          mrpPerPackPaise: 1000,
+          listAmountPaise: 100,
+          amountPaise: 100,
+          gstRateBp: 1200,
+          taxablePaise: 90,
+          gstPaise: 10,
+          lineTotalPaise: 100,
+        },
+      });
+      sampleB.pharmacy_sale_lines = line.id;
+      sampleB.pharmacy_sale_payments = (
+        await tx.pharmacySalePayment.create({
+          data: {
+            tenantId: tenantB,
+            saleId: sale.id,
+            branchId: branchB,
+            paymentModeId: sampleB.payment_modes!,
+            amountPaise: 100,
+            receivedBy: sampleB.users!,
+          },
+        })
+      ).id;
+      sampleB.pharmacy_schedule_register = (
+        await tx.pharmacyScheduleRegisterEntry.create({
+          data: {
+            tenantId: tenantB,
+            saleId: sale.id,
+            saleLineId: line.id,
+            branchId: branchB,
+            medicineId: sourceBatch.medicineId,
+            schedule: 'H1',
+            quantityUnits: 1,
+            patientName: 'Iso patient',
+            patientAddress: 'Iso road',
+            prescriberName: 'Dr Iso',
+            prescriberRegNo: 'ISO-1',
+            rxDate: new Date('2026-12-05T00:00:00Z'),
+          },
+        })
+      ).id;
+    });
+    sampleB.pharmacy_ledger_entries = (
+      await prisma.pharmacyLedgerEntry.findFirstOrThrow({
+        where: { saleId: sampleB.pharmacy_sales! },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

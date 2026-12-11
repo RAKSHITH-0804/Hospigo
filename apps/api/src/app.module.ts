@@ -30,6 +30,7 @@ import { OpdVisitsModule } from './modules/opd-visits/opd-visits.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { PharmacyNoticesModule } from './modules/pharmacy-notices/pharmacy-notices.module';
 import { PharmacyPrescriptionsModule } from './modules/pharmacy-prescriptions/pharmacy-prescriptions.module';
+import { PharmacyBillingModule } from './modules/pharmacy-billing/pharmacy-billing.module';
 import { PharmacyPurchaseOrdersModule } from './modules/pharmacy-purchase-orders/pharmacy-purchase-orders.module';
 import { PharmacyStockActionsModule } from './modules/pharmacy-stock-actions/pharmacy-stock-actions.module';
 import { PharmacyStockModule } from './modules/pharmacy-stock/pharmacy-stock.module';
@@ -69,6 +70,7 @@ import { StorageModule } from './modules/storage/storage.module';
     PharmacyNoticesModule,
     PharmacyTransfersModule,
     PharmacyPurchaseOrdersModule,
+    PharmacyBillingModule,
     PharmacyStockActionsModule,
     DashboardModule,
     TerminologyModule,

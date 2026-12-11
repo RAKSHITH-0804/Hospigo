@@ -30,6 +30,10 @@ export type MedicineFields = {
   schedule: MedicineScheduleCode;
   hsnCode: string | null;
   reorderLevel: number;
+  /** basis points; null = not set (sales refused), 0 = a real 0% */
+  gstRateBp: number | null;
+  /** null = the hospital default */
+  expiryStopMonths: number | null;
   active: boolean;
 };
 export type MedicineCreate = MedicineFields & { code: string };
@@ -51,6 +55,8 @@ const KNOWN = new Set([
   'schedule',
   'hsnCode',
   'reorderLevel',
+  'gstRateBp',
+  'expiryStopMonths',
   'active',
 ]);
 
@@ -154,6 +160,16 @@ function readFields(r: Record<string, unknown>): Partial<MedicineFields> {
   if ('reorderLevel' in r) {
     out.reorderLevel = wholeNumber(r.reorderLevel, 'reorderLevel', 0, C.reorderLevelMax);
   }
+  if ('gstRateBp' in r) {
+    out.gstRateBp =
+      r.gstRateBp === null ? null : wholeNumber(r.gstRateBp, 'gstRateBp', 0, C.gstRateBpMax);
+  }
+  if ('expiryStopMonths' in r) {
+    out.expiryStopMonths =
+      r.expiryStopMonths === null
+        ? null
+        : wholeNumber(r.expiryStopMonths, 'expiryStopMonths', 0, C.expiryStopMonthsMax);
+  }
   if ('active' in r) {
     if (typeof r.active !== 'boolean') throw new MedicineRuleError('active', 'ACTIVE_INVALID');
     out.active = r.active;
@@ -192,6 +208,8 @@ export function parseMedicineCreate(body: unknown): MedicineCreate {
     schedule: f.schedule ?? 'NONE',
     hsnCode: f.hsnCode ?? null,
     reorderLevel: f.reorderLevel ?? 0,
+    gstRateBp: f.gstRateBp ?? null,
+    expiryStopMonths: f.expiryStopMonths ?? null,
     active: f.active ?? true,
   };
 }

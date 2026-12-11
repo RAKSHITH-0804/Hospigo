@@ -26,6 +26,19 @@ export const PHARMACY_PERMISSION = {
   returnsApprove: 'pharmacy.returns.approve',
   reportsRead: 'pharmacy.reports.read',
   settingsWrite: 'pharmacy.settings.write',
+  salesRead: 'pharmacy.sales.read',
+  salesPriceChange: 'pharmacy.sales.pricechange',
+  salesDiscount: 'pharmacy.sales.discount',
+  offersApply: 'pharmacy.offers.apply',
+  offersManage: 'pharmacy.offers.manage',
+  creditSell: 'pharmacy.credit.sell',
+  creditSettle: 'pharmacy.credit.settle',
+  customersWrite: 'pharmacy.customers.write',
+  returnsCreate: 'pharmacy.returns.create',
+  shiftUse: 'pharmacy.shift.use',
+  shiftReview: 'pharmacy.shift.review',
+  registerRead: 'pharmacy.register.read',
+  departmentSupply: 'pharmacy.department.supply',
 } as const;
 
 export const PHARMACY_HEALTH_PERMISSION = PHARMACY_PERMISSION.stockRead;

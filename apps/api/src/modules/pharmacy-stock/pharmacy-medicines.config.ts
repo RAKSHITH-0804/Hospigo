@@ -56,6 +56,9 @@ export const PHARMACY_MEDICINES_CONFIG = {
   unitsPerPackMax: 100_000,
   packsPerBoxMax: 10_000,
   reorderLevelMax: 10_000_000,
+  /** 100% in basis points (the highest GST slab plus room for a cess is far below this) */
+  gstRateBpMax: 10_000,
+  expiryStopMonthsMax: 60,
   listDefaultPageSize: 25,
   listMaxPageSize: 100,
   searchMaxLength: 60,
@@ -85,6 +88,8 @@ export const PHARMACY_MEDICINE_EXPORT_COLUMNS = [
   { key: 'packsPerBox', header: 'Packs per box' },
   { key: 'packUnit', header: 'Pack unit' },
   { key: 'canBeSoldLoose', header: 'Sold loose' },
+  { key: 'gstRatePercent', header: 'GST %' },
+  { key: 'expiryStopMonths', header: 'Expiry stop months' },
 ] as const;
 
 export function isPackUnit(value: string): value is PackUnitCode {
