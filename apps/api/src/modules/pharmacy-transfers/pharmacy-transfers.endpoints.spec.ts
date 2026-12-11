@@ -766,6 +766,7 @@ describe('Pharmacy stock transfers (HTTP, hospigo_test)', () => {
     const goNegative = async (medicineId: string, units: number) => {
       const batch = await owner.pharmacyStockBatch.findFirstOrThrow({
         where: { tenantId: A.tenant, branchId: A.main, medicineId },
+        orderBy: { expiryDate: 'asc' },
       });
       await owner.pharmacyStockMovement.create({
         data: {
@@ -803,8 +804,9 @@ describe('Pharmacy stock transfers (HTTP, hospigo_test)', () => {
     it('refuses a medicine with a negative batch AND a positive one (nothing is sent from the positive batch)', async () => {
       const m = await addMedicine();
       await stock(m.id, 1, { expiry: '12/2030' });
-      await goNegative(m.id, 15); // the first batch is at -5
+      // a later receipt would offset a negative that already exists, so both batches are received first
       await stock(m.id, 3, { expiry: '12/2031' }); // 30 units in a second batch
+      await goNegative(m.id, 15); // the nearest-expiry batch is at -5
       const res = await send(t.adminMain, body(m.id, 1));
       expect([res.status, res.body.reason]).toEqual([409, 'NEGATIVE_STOCK']);
       expect(await onHand(A.main, m.id)).toBe(25);

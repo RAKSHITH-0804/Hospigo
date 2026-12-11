@@ -270,8 +270,9 @@ describe('print templates (HTTP)', () => {
       expect(one.body).toMatchObject({
         docType: 'RECEIPT',
         source: 'DEFAULT',
-        pageWidthMm: 148,
-        pageHeightMm: 210,
+        // the fee receipt is always the landscape bill
+        pageWidthMm: 211,
+        pageHeightMm: 147,
         updatedAt: null,
         enabled: true,
       });
@@ -408,7 +409,7 @@ describe('print templates (HTTP)', () => {
       const first = log[0]!;
       expect(first.metadata).toMatchObject({ docType: 'RECEIPT', created: true });
       expect((first.metadata as Loose).changed).toEqual(
-        expect.arrayContaining(['paper', 'mode', 'layout']),
+        expect.arrayContaining(['preset', 'widthMm', 'heightMm', 'margins', 'mode', 'layout']),
       );
       expect(log[1]!.metadata).toMatchObject({ created: false });
       expect((log[1]!.metadata as Loose).changed).toEqual(['layout']);
@@ -585,7 +586,7 @@ describe('print templates (HTTP)', () => {
       const before = (await audits(A, 'PRINT_TEMPLATE_RESET')).length;
       const res = await del(A, 'admin', '/print-templates/RECEIPT');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ docType: 'RECEIPT', source: 'DEFAULT', paper: 'A5' });
+      expect(res.body).toMatchObject({ docType: 'RECEIPT', source: 'DEFAULT', paper: 'CUSTOM' });
       expect(await rows(A, 'RECEIPT')).toHaveLength(0);
       const log = await audits(A, 'PRINT_TEMPLATE_RESET');
       expect(log).toHaveLength(before + 1);

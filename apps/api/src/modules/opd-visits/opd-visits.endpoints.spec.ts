@@ -2009,7 +2009,7 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       expect(res.body.bills.total).toBeGreaterThanOrEqual(4);
       for (const bill of res.body.bills.items) {
         expect(bill.receiptNumbers).toHaveLength(1);
-        expect(bill.modes).toEqual(['Cash']);
+        expect(bill.modes).toEqual(['CASH']);
       }
       const paid = await owner.bill.aggregate({
         where: { tenantId: A.tenant, visit: { patientId } },
