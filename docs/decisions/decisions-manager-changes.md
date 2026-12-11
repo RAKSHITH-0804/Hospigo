@@ -148,3 +148,9 @@ Table `consultation_note_inks`: one live row per block, history rows with `versi
 - Model licence: TrOCR is published by Microsoft under the MIT licence (the ONNX conversion by Xenova follows it). Confirm on the model card before shipping to a hospital.
 - Limits: English/Latin script only; one line at a time; accuracy on fast doctor handwriting is fair, which is why the text is always editable. Speed per line was not measured by me (estimate 1 to 3 s on a normal CPU).
 - Hospital switch **Convert pen writing to text** (opd_settings.handwriting_conversion, default on). If no model is installed the switch is disabled in Settings with a message.
+
+### Follow-ups after merge (11 Dec 2026)
+
+- **(a) Counter list `canSell`.** The pharmacy counter list must show `canSell: false` when the only unexpired stock of a medicine is inside the expiry stop window (today `sellableUnits` ignores the window, so it says `true` while the sale itself is refused with NO_SELLABLE_BATCH). The spec that states the rule, in `pharmacy-negative-stock.endpoints.spec.ts`, is marked `it.failing`; it stays until this is fixed and turns red when the behaviour is fixed, so the marker is removed then.
+- **(b) "Negative stock" filter chip on the stock batches list.** The batches list hides negative batches under its default filter `available` (they show under `all`). Add a "Negative stock" filter chip. Needs a design first; no code until then.
+- **(c) e2e not run.** The Playwright e2e specs (`e2e/`) were not run for this work (they need the dev servers). Their paths for the receipt were updated to the `/print/...` pages by hand and are unverified.
