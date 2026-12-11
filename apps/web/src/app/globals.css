@@ -4,6 +4,7 @@
 @import './components.css';
 @import './tokens.css';
 @import './kit.css';
+@import './pharmacy-billing.css';
 
 @custom-variant dark (&:is(.dark *));
 

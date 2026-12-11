@@ -1,7 +1,7 @@
 import { forwardRef, type HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-export type BadgeVariant = 'success' | 'warning' | 'info' | 'neutral' | 'danger';
+export type BadgeVariant = 'success' | 'warning' | 'info' | 'neutral' | 'danger' | 'navy';
 
 const VARIANT_CLASS: Record<BadgeVariant, string> = {
   success: 'bg-[var(--badge-success)] text-[var(--badge-success-foreground)]',
@@ -9,6 +9,7 @@ const VARIANT_CLASS: Record<BadgeVariant, string> = {
   info: 'bg-[var(--badge-info)] text-[var(--badge-info-foreground)]',
   neutral: 'bg-[var(--badge-neutral)] text-[var(--badge-neutral-foreground)]',
   danger: 'bg-[var(--badge-danger)] text-[var(--badge-danger-foreground)]',
+  navy: 'bg-[var(--badge-navy)] text-[var(--badge-navy-foreground)]',
 };
 
 export const Badge = forwardRef<

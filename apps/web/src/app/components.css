@@ -353,6 +353,8 @@ html:root {
   --badge-info-foreground: var(--tone-blue-fg);
   --badge-neutral: oklch(0.95 0.008 240);
   --badge-neutral-foreground: oklch(0.4 0.03 250);
+  --badge-navy: var(--sidebar);
+  --badge-navy-foreground: var(--sidebar-foreground);
   --badge-danger: var(--tone-rose-bg);
   --badge-danger-foreground: var(--tone-rose-fg);
 }

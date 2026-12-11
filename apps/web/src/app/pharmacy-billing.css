@@ -1,0 +1,105 @@
+/*
+ * Pharmacy billing screens: ONE navy and blue palette, from the theme tokens only (the sidebar navy, the primary blue,
+ * the accent tint). No green and no other colour is introduced here; an error uses the existing danger token.
+ */
+.pb-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--size-pb-tile-min), 1fr));
+  gap: var(--sp-3);
+}
+.pb-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--foreground);
+  text-decoration: none;
+  box-shadow: var(--shadow-panel);
+}
+a.pb-tile:hover {
+  border-color: var(--primary);
+}
+.pb-tile[data-tone='navy'] {
+  background: var(--sidebar);
+  border-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+.pb-tile[data-tone='blue'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-foreground);
+}
+.pb-tile-label {
+  font-size: var(--font-size-small);
+  opacity: 0.8;
+}
+.pb-tile-value {
+  font-size: var(--size-stat-value);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.pb-tile-hint {
+  font-size: var(--font-size-small);
+  opacity: 0.8;
+}
+
+/* the group labels inside the tab bar of the Pharmacy page */
+.kit-tab-group {
+  align-self: center;
+  margin-left: var(--sp-3);
+  padding-left: var(--sp-3);
+  border-left: var(--border-width) solid var(--border);
+  color: var(--sidebar);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.kit-tab-group:first-child {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* badges in the navy and blue palette (the shared Badge also has these as the variants navy and info) */
+.pb-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+.pb-chip[data-tone='navy'] {
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+.pb-chip[data-tone='blue'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.pb-chip[data-tone='line'] {
+  border: var(--border-width) solid var(--sidebar);
+  color: var(--sidebar);
+}
+
+/* a small bar chart (reports): blue bars on a navy line */
+.pb-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-1);
+  height: var(--size-pb-chart-height);
+  border-bottom: var(--border-width) solid var(--sidebar);
+}
+.pb-bar {
+  flex: 1 1 0;
+  min-width: var(--sp-1);
+  background: var(--primary);
+  border-radius: var(--sp-1) var(--sp-1) 0 0;
+}
+.pb-bar[data-tone='navy'] {
+  background: var(--sidebar);
+}

@@ -2,7 +2,11 @@ import { PurchaseOrdersScreen } from '@/components/pharmacy/purchase-orders-scre
 import { RxInbox } from '@/components/pharmacy/rx-inbox';
 import { TransfersScreen } from '@/components/pharmacy/transfers-screen';
 import { OpeningStockPanel } from '@/components/pharmacy/opening-stock-panel';
+import { MissingGstPanel } from '@/components/pharmacy/missing-gst-panel';
+import { StockAlertsPanel } from '@/components/pharmacy/stock-alerts-panel';
 import { MedicinesScreen } from '@/components/pharmacy/medicines-screen';
+import { BillingSettingsScreen } from '@/components/pharmacy/billing-settings-screen';
+import { PharmacyHomeTiles } from '@/components/pharmacy/home-tiles';
 import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-home';
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
@@ -13,6 +17,13 @@ import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharma
 import { API_PHARMACY_SUPPLIERS, type SuppliersResponse } from '@/lib/pharmacy/supplier-types';
 import { API_PHARMACY_MEDICINES, type MedicinesResponse } from '@/lib/pharmacy/types';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { apiPath } from '@/lib/pharmacy/billing-api';
+import type {
+  BillingSettings,
+  CounterRow,
+  HomeSummary,
+  ProfileAnswer,
+} from '@/lib/pharmacy/billing-types';
 import { PHARMACY_TAB_PARAM } from '@/lib/pharmacy/tab-link';
 
 /**
@@ -39,12 +50,15 @@ export default async function PharmacyPage({
     tabs.push({
       value: 'medicines',
       content: (
-        <MedicinesScreen
-          initial={medicines.status === 'ok' ? medicines.data : null}
-          initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
-          canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
-          activeBranchId={session.activeBranchId ?? ''}
-        />
+        <div className="section-stack">
+          <MedicinesScreen
+            initial={medicines.status === 'ok' ? medicines.data : null}
+            initialErrorCode={medicines.status === 'ok' ? null : serverErrorCode(medicines)}
+            canWrite={may(PHARMACY_PERMISSION.mastersWrite)}
+            activeBranchId={session.activeBranchId ?? ''}
+          />
+          <MissingGstPanel canWrite={may(PHARMACY_PERMISSION.mastersWrite)} />
+        </div>
       ),
     });
     tabs.push({
@@ -64,13 +78,16 @@ export default async function PharmacyPage({
     tabs.push({
       value: 'stock',
       content: (
-        <StockScreen
-          initial={overview.status === 'ok' ? overview.data : null}
-          initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
-          canReceive={may(PHARMACY_PERMISSION.stockReceive)}
-          canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
-          canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
-        />
+        <div className="section-stack">
+          <StockScreen
+            initial={overview.status === 'ok' ? overview.data : null}
+            initialErrorCode={overview.status === 'ok' ? null : serverErrorCode(overview)}
+            canReceive={may(PHARMACY_PERMISSION.stockReceive)}
+            canAdjust={may(PHARMACY_PERMISSION.stockAdjust)}
+            canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
+          />
+          <StockAlertsPanel />
+        </div>
       ),
     });
   }
@@ -130,5 +147,48 @@ export default async function PharmacyPage({
     });
   }
 
-  return <PharmacyHome tabs={tabs} initialTab={typeof wanted === 'string' ? wanted : undefined} />;
+  if (may(PHARMACY_PERMISSION.settingsWrite)) {
+    // profile, billing rules and counters are asked together (one wait, not three)
+    const [profile, rules, counters] = await Promise.all([
+      fetchStaffOnServer<ProfileAnswer>(apiPath('profile')),
+      fetchStaffOnServer<BillingSettings>(apiPath('billing-settings')),
+      may(PHARMACY_PERMISSION.shiftReview)
+        ? fetchStaffOnServer<{ items: CounterRow[] }>(apiPath('counters'))
+        : Promise.resolve(null),
+    ]);
+    tabs.push({
+      value: 'settings',
+      content: (
+        <BillingSettingsScreen
+          profile={profile.status === 'ok' ? profile.data : null}
+          settings={rules.status === 'ok' ? rules.data : null}
+          counters={counters && counters.status === 'ok' ? counters.data.items : null}
+          activeBranchId={session.activeBranchId ?? ''}
+        />
+      ),
+    });
+  }
+
+  // the numbers of today (only for a person who holds a right to some of them; the API answers each block by right)
+  const mayHome = [
+    PHARMACY_PERMISSION.salesRead,
+    PHARMACY_PERMISSION.stockRead,
+    PHARMACY_PERMISSION.mastersRead,
+    PHARMACY_PERMISSION.creditSettle,
+    PHARMACY_PERMISSION.shiftUse,
+    PHARMACY_PERMISSION.shiftReview,
+  ].some(may);
+  const home = mayHome ? await fetchStaffOnServer<HomeSummary>(apiPath('home-summary')) : null;
+
+  return (
+    <PharmacyHome
+      tabs={tabs}
+      initialTab={typeof wanted === 'string' ? wanted : undefined}
+      top={
+        home && home.status === 'ok' ? (
+          <PharmacyHomeTiles summary={home.data} tabs={tabs.map((t) => t.value)} />
+        ) : null
+      }
+    />
+  );
 }

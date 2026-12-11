@@ -46,6 +46,15 @@ export type PatientsApiError = {
   max?: number;
   /** Seconds to wait before asking for another code (a refusal of too many requests). */
   retryAfterSec?: number;
+  /** Pharmacy billing: small facts that explain a refusal. */
+  available?: number;
+  limitPaise?: number;
+  outstandingPaise?: number;
+  refundPaise?: number;
+  duePaise?: number;
+  maxDays?: number;
+  remainingUnits?: number;
+  expiryDate?: string;
 };
 export type PatientsApiResult<T> = PatientsApiOk<T> | PatientsApiError;
 
@@ -86,6 +95,8 @@ function readFieldErrors(value: unknown): Record<string, string> | undefined {
   }
   return Object.keys(out).length ? out : undefined;
 }
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
 async function fetchPatientsOnce<T>(
   path: string,
@@ -144,6 +155,14 @@ async function fetchPatientsOnce<T>(
       pendingPaise: typeof record.pendingPaise === 'number' ? record.pendingPaise : undefined,
       max: typeof record.max === 'number' ? record.max : undefined,
       retryAfterSec: typeof record.retryAfterSec === 'number' ? record.retryAfterSec : undefined,
+      available: num(record.available),
+      limitPaise: num(record.limitPaise),
+      outstandingPaise: num(record.outstandingPaise),
+      refundPaise: num(record.refundPaise),
+      duePaise: num(record.duePaise),
+      maxDays: num(record.maxDays),
+      remainingUnits: num(record.remainingUnits),
+      expiryDate: typeof record.expiryDate === 'string' ? record.expiryDate : undefined,
     };
   } catch (error) {
     if (init.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
