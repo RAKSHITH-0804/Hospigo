@@ -11,3 +11,4 @@ postman/collections/*.json
 
 # Design reference files (prototype, briefs): kept exactly as delivered
 docs/design/
+docs/ui-redesign/
