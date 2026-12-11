@@ -43,3 +43,4 @@ apps/web/.next-e2e
 e2e/.output
 test-results
 playwright-report
+.overnight-state.md
