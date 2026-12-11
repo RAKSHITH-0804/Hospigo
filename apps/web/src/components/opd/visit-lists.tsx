@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
+import { SymptomsLine } from '@/components/opd/symptoms-line';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { visitTestsPath } from '@/lib/opd/tests-client';
 import { printPaths } from '@/lib/print/direct-print';
@@ -111,6 +112,7 @@ export function VisitsPanel({
   canSeeReceipt,
   canRequestRefund = false,
   canSeeTests = false,
+  canEditSymptoms = false,
 }: {
   tab: VisitsTabData;
   hrefFor: (page: number) => string;
@@ -120,6 +122,8 @@ export function VisitsPanel({
   canRequestRefund?: boolean;
   /** Reception may open the tests of a visit (opd.investigations.bill). */
   canSeeTests?: boolean;
+  /** Reception may change the symptoms of a waiting visit (opd.visits.create). */
+  canEditSymptoms?: boolean;
 }) {
   if (tab.status !== 'ok') {
     return <Unavailable tab={tab} />;
@@ -141,6 +145,22 @@ export function VisitsPanel({
       header: copy.statusCaption,
       cell: (v) => <Badge variant={STATUS_VARIANT[v.status]}>{STATUS_LABEL[v.status]}</Badge>,
     },
+    ...(canEditSymptoms || tab.data.items.some((v) => v.receptionSymptoms)
+      ? [
+          {
+            id: 'symptoms',
+            header: staffCopy.opd.symptoms.colSymptoms,
+            cell: (v: VisitView) => (
+              <SymptomsLine
+                key={`${v.id}-${v.receptionSymptoms ?? ''}`}
+                visitId={v.id}
+                initial={v.receptionSymptoms ?? null}
+                editable={canEditSymptoms && v.status === 'WAITING'}
+              />
+            ),
+          } satisfies DataTableColumn<VisitView>,
+        ]
+      : []),
     ...(canSeeReceipt
       ? [
           {

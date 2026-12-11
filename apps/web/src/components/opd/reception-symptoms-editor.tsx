@@ -16,9 +16,15 @@ const copy = staffCopy.opd.symptoms;
 export function ReceptionSymptomsEditor({
   visitId,
   initial,
+  onSaved,
+  onCancel,
 }: {
   visitId: string;
   initial: string | null;
+  /** Called with the saved text (the list shows it at once). */
+  onSaved?: (text: string | null) => void;
+  /** When given, a Cancel button closes the editor. */
+  onCancel?: () => void;
 }) {
   const [text, setText] = useState(initial ?? '');
   const [saving, setSaving] = useState(false);
@@ -32,6 +38,7 @@ export function ReceptionSymptomsEditor({
     if (result.ok) {
       setText(result.data.receptionSymptoms ?? '');
       setMessage({ kind: 'ok', text: copy.saved });
+      onSaved?.(result.data.receptionSymptoms ?? null);
       return;
     }
     setMessage({
@@ -64,6 +71,17 @@ export function ReceptionSymptomsEditor({
         >
           {saving ? copy.saving : copy.save}
         </Button>
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            disabled={saving}
+            onClick={onCancel}
+          >
+            {copy.cancel}
+          </Button>
+        ) : null}
         {message ? (
           <p
             role={message.kind === 'error' ? 'alert' : 'status'}

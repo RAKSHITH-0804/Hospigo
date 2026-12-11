@@ -130,6 +130,7 @@ export default async function PatientRecordPage({
       canCreateVisit={canCreateVisit}
       canReadBills={canReadBills}
       canRequestRefund={permissions.includes('opd.refunds.request')}
+      canEditSymptoms={permissions.includes('opd.visits.create')}
       canSeeTests={permissions.includes('opd.investigations.bill')}
       canViewHistory={permissions.includes('patients.history.view_all')}
       visitsTab={visitsTab}

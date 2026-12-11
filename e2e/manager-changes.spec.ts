@@ -196,7 +196,7 @@ test('after Take cash ONE screen holds the fee receipt and the file label, each 
   await main.getByRole('button', { name: `Print ${after.feeReceipt}` }).click();
   await expect(page.locator('iframe.print-frame').first()).toHaveAttribute(
     'src',
-    `/app/opd/visits/${visitId}/receipt`,
+    `/print/opd/visits/${visitId}/receipt`,
   );
   await expect(main.getByText(after.sent)).toHaveCount(1);
   // the navigation buttons
@@ -225,7 +225,7 @@ test('the Patients list can now print the fee receipt of the last visit', async 
   await page.getByTestId('print-item-feeReceipt').click();
   await expect(page.locator('iframe.print-frame').last()).toHaveAttribute(
     'src',
-    /\/app\/opd\/visits\/[a-z0-9]+\/receipt$/,
+    /\/print\/opd\/visits\/[a-z0-9]+\/receipt$/,
   );
 });
 

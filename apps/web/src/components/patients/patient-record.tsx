@@ -29,6 +29,7 @@ export function PatientRecord({
   canCreateVisit = false,
   canReadBills = false,
   canRequestRefund = false,
+  canEditSymptoms = false,
   canSeeTests = false,
   canViewHistory = false,
   visitsTab = { status: 'noAccess' },
@@ -46,6 +47,8 @@ export function PatientRecord({
   /** opd.billing.read: bills (and receipts) are shown. */
   canReadBills?: boolean;
   canRequestRefund?: boolean;
+  /** Reception may change the symptoms of a waiting visit (opd.visits.create). */
+  canEditSymptoms?: boolean;
   canSeeTests?: boolean;
   /** A doctor (or the Indigo Owner) may open the whole history of any patient, read-only (logged). */
   canViewHistory?: boolean;
@@ -115,6 +118,7 @@ export function PatientRecord({
             canSeeReceipt={canReadBills}
             canRequestRefund={canRequestRefund && canReadBills}
             canSeeTests={canSeeTests}
+            canEditSymptoms={canEditSymptoms}
           />
         }
         bills={

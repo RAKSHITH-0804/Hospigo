@@ -58,6 +58,7 @@ export default async function OpdPage({
         canPrintClinical={permissions.includes('opd.prints.clinical')}
         canRecordVitals={permissions.includes('opd.vitals.write')}
         canRequestCancel={permissions.includes('opd.refunds.request')}
+        canEditSymptoms={permissions.includes('opd.visits.create')}
       />
     </>
   );
