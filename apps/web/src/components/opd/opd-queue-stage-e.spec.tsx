@@ -105,7 +105,8 @@ describe('OPD queue for reception (stage e)', () => {
     expect(screen.queryByRole('link', { name: copy.open })).toBeNull();
     expect(screen.queryByRole('link', { name: copy.vitals })).toBeNull();
     expect(screen.queryByRole('link', { name: copy.view })).toBeNull();
-    expect(screen.getAllByRole('link', { name: copy.printPrescription }).length).toBe(1);
-    expect(screen.getAllByRole('link', { name: copy.printReport }).length).toBe(1);
+    // direct printing: buttons, no link to a page
+    expect(screen.getAllByRole('button', { name: copy.printPrescription }).length).toBe(1);
+    expect(screen.getAllByRole('button', { name: copy.printReport }).length).toBe(1);
   });
 });

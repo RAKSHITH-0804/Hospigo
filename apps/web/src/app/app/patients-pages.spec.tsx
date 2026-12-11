@@ -320,6 +320,7 @@ describe('patients pages', () => {
       canReadBills: false,
       // Step 6b: reception actions for tests and refunds follow their own permissions
       canRequestRefund: false,
+      canEditSymptoms: false,
       canSeeTests: false,
       canViewHistory: false,
       visitsTab: { status: 'noAccess' },
