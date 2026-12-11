@@ -110,6 +110,7 @@ describe('Pharmacy old data import (HTTP, hospigo_test)', () => {
     expect(
       (await k.http().post(`/imports/${res.body.id}/post`).set(k.as(k.t.admin))).status,
     ).toBeLessThan(300);
+    await k.app.get(ImportsService).idle(); // posting runs in the background too
     const a = await k.owner.medicine.findFirstOrThrow({
       where: { tenantId: k.A.tenant, code: c1 },
     });
