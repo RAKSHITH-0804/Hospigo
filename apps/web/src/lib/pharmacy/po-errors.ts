@@ -1,3 +1,4 @@
+import { rateLimitMessage } from './errors';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
@@ -14,6 +15,8 @@ export function poItemOf(field: string | undefined): number | null {
  * `rows` maps the number the API counted back to the row of the form (rows left blank are not sent).
  */
 export function poErrorMessage(error: PatientsApiError, rows?: readonly number[]): string {
+  const limited = rateLimitMessage(error);
+  if (limited) return limited;
   if (error.status === 404 && error.code === 'PHARMACY_NOT_FOUND') return copy.notFound;
   let text: string | null = null;
   if (error.code === 'PHARMACY_INVALID') {

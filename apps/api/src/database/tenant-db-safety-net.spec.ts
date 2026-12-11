@@ -10,6 +10,10 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/pharmacy-billing/pharmacy-reports.service.ts',
+    'Pharmacy reports: grouped reads with the totals computed in SQL, tenant and branch filtered, values as parameters, on the TenantDb tx',
+  ],
+  [
     'modules/pharmacy-billing/pharmacy-shifts.service.ts',
     'Pharmacy shifts: the row lock of a shift while it closes and the expected amounts per payment mode, tenant filtered, values as parameters',
   ],

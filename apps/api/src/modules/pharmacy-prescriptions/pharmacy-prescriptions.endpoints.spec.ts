@@ -944,6 +944,15 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       }
     }
 
+    it('the newest-first page of a branch has its own index, and the page query uses it', async () => {
+      const idx = await owner.$queryRaw<
+        Array<{ indexdef: string }>
+      >`SELECT indexdef FROM pg_indexes WHERE indexname = 'consultations_inbox_idx'`;
+      expect(idx).toHaveLength(1);
+      expect(idx[0]!.indexdef).toMatch(/tenant_id, branch_id, completed_at DESC, id DESC/);
+      expect(idx[0]!.indexdef).toMatch(/WHERE \(status = 'COMPLETED'/);
+    });
+
     it('open prescriptions beyond the first 1000 newer ones still appear, and the totals are real', async () => {
       const template = await makeRx(A, { lines: 1 });
       expect((await mark(t.admin, template.itemIds[0]!, 'NOT_TAKEN')).status).toBe(200); // completed, not open
@@ -957,11 +966,24 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       );
       const before = (await list(t.admin, { filter: 'all' })).body.total as number;
       const tag = await bulkCopies(template, 1005, TODAY_NOON);
+      // fresh statistics for the copied tables: without them the planner may choose a slow plan for the first big list
+      // and, on a busy machine, the list runs past the usual 5 second transaction limit (a 500 that looks like a flaky test)
+      for (const table of [
+        'patients',
+        'opd_visits',
+        'consultations',
+        'prescription_items',
+        'pharmacy_rx_line_states',
+      ]) {
+        await owner.$executeRawUnsafe(`ANALYZE ${table}`);
+      }
       // 1005 newer, completed prescriptions; the old open one is older than all of them
       const open1 = await list(t.admin, { pageSize: '100' });
       expect(ids(open1)).toContain(olderOpen.consultationId);
       expect(ids(open1).some((id) => id.startsWith(tag))).toBe(false); // completed ones are not "open"
       const all = await list(t.admin, { filter: 'all', pageSize: '100' });
+      if (all.status !== 200)
+        throw new Error(`inbox list answered ${all.status}: ${JSON.stringify(all.body)}`);
       expect(all.body.total).toBe(before + 1005);
       // boundary: the last page holds exactly the rest, and a page past the end is empty with the same total
       const pages = Math.ceil(all.body.total / 100);
@@ -993,6 +1015,7 @@ describe('Pharmacy prescription inbox (HTTP, hospigo_test)', () => {
       // the other hospital neither
       const other = await list(t.adminB, { filter: 'all', pageSize: '100' });
       expect(ids(other).some((id) => id.startsWith(tag))).toBe(false);
-    });
+      // it writes 1000+ rows and pages through them: in a full run on a busy machine it needs more than the usual 20 seconds
+    }, 180_000);
   });
 });

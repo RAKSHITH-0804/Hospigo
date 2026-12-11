@@ -25,6 +25,23 @@ const ZIP64_MARK = 0xffffffff;
  * limit, and its real size must equal the stated size.
  */
 export function inspectXlsx(buf: Buffer): void {
+  // a PDF or a Word file is told apart from a broken Excel file, so the person is told to convert it first
+  if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') {
+    throw new ImportFileError('PDF_NOT_SUPPORTED');
+  }
+  if (
+    buf.length >= 8 &&
+    buf.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))
+  ) {
+    throw new ImportFileError('OLD_OFFICE_NOT_SUPPORTED');
+  }
+  if (
+    buf.length >= 22 &&
+    buf.readUInt32LE(0) === LOCAL_HEADER &&
+    buf.includes('word/document.xml')
+  ) {
+    throw new ImportFileError('WORD_NOT_SUPPORTED');
+  }
   if (buf.length < 22 || buf.readUInt32LE(0) !== LOCAL_HEADER) {
     throw new ImportFileError('NOT_XLSX');
   }

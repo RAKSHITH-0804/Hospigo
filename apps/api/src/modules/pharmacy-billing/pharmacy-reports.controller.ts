@@ -1,0 +1,147 @@
+import { Controller, Get, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
+import { TokenKinds } from '../auth/token-kinds.decorator';
+import {
+  PharmacyRateClass,
+  PharmacyRateLimitGuard,
+} from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { PHARMACY_PERMISSION as P } from '../pharmacy-stock/pharmacy-stock.config';
+import { MODULE, actorOf, numberOf, textOf, type HttpReq } from './pharmacy-billing.http';
+import { PharmacyReportsService } from './pharmacy-reports.service';
+
+type HttpRes = { setHeader: (name: string, value: string) => unknown };
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const HOME = [
+  P.salesRead,
+  P.stockRead,
+  P.mastersRead,
+  P.creditSettle,
+  P.shiftUse,
+  P.shiftReview,
+].map((code) => ({ code, module: MODULE.module }));
+
+/**
+ * Pharmacy Part 18: the reports (pharmacy.reports.read, admin) and the home summary (each block only for those who may
+ * see it). The Schedule H1 and X register needs pharmacy.register.read. Hospital staff outside the pharmacy hold none.
+ */
+@ApiTags('pharmacy')
+@ApiBearerAuth()
+@Controller('pharmacy')
+@UseGuards(PharmacyRateLimitGuard)
+@TokenKinds('HOSPITAL')
+@ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
+export class PharmacyReportsController {
+  constructor(private readonly reports: PharmacyReportsService) {}
+
+  private q(from?: string, to?: string, page?: string) {
+    return { from: textOf(from), to: textOf(to), page: numberOf(page) ?? 1 };
+  }
+
+  @Get('home-summary')
+  @RequireAnyPermission(HOME)
+  @ApiOperation({ summary: 'The numbers of the Pharmacy home (only what the caller may see)' })
+  home(@Req() req: HttpReq) {
+    return this.reports.home(actorOf(req));
+  }
+
+  @Get('reports/daily-sales')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Sales per day with discount, GST, round-off, returns and the net' })
+  daily(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.reports.dailySales(actorOf(req), this.q(from, to, page));
+  }
+
+  @Get('reports/payment-modes')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Money taken, dues taken and refunds paid, per payment mode' })
+  modes(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.byPaymentMode(actorOf(req), this.q(from, to));
+  }
+
+  @Get('reports/gst-summary')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({
+    summary: 'GST by rate for filing: bills less credit notes, CGST and SGST halves',
+  })
+  gst(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.gstSummary(actorOf(req), this.q(from, to));
+  }
+
+  @Get('reports/gst-summary/export')
+  @PharmacyRateClass('export')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'The GST summary as an Excel file' })
+  async gstExport(
+    @Req() req: HttpReq,
+    @Res({ passthrough: true }) res: HttpRes,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const bytes = await this.reports.gstSummaryXlsx(actorOf(req), this.q(from, to));
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', 'attachment; filename="pharmacy-gst-summary.xlsx"');
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(bytes);
+  }
+
+  @Get('reports/returns')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Credit notes with reason, value and refund' })
+  returns(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.reports.returnsReport(actorOf(req), this.q(from, to, page));
+  }
+
+  @Get('reports/discounts')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Bills with a discount: the offer or the reason typed, and who billed' })
+  discounts(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.reports.discountsReport(actorOf(req), this.q(from, to, page));
+  }
+
+  @Get('reports/price-changes')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Prices changed at the counter: original, new, reason, user' })
+  priceChanges(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.reports.priceChanges(actorOf(req), this.q(from, to, page));
+  }
+
+  @Get('reports/register')
+  @RequirePermission(P.registerRead, MODULE)
+  @ApiOperation({ summary: 'The Schedule H1 and X register' })
+  register(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.reports.register(actorOf(req), this.q(from, to, page));
+  }
+
+  @Get('reports/stock-value')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'Stock on the shelf at cost and at MRP, expired stock apart' })
+  stockValue(@Req() req: HttpReq, @Query('page') page?: string) {
+    return this.reports.stockValue(actorOf(req), { page: numberOf(page) ?? 1 });
+  }
+}

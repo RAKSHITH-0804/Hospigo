@@ -29,6 +29,16 @@
 
 ## Unreleased
 
+## 2026-12-08 — Pharmacy billing, Parts 8 to 19 (12 stacked local branches, not pushed)
+
+- **Commit hash(es):** see `git log` of `feature/pharmacy-p8-business-profile` then `feature/pharmacy-p9-medicine-settings` then `feature/pharmacy-p10-counter-sale` then `feature/pharmacy-p11-bill-print` then `feature/pharmacy-p12-credit-dues` then `feature/pharmacy-p13-discounts-offers` then `feature/pharmacy-p14-returns` then `feature/pharmacy-p15-cash-closing` then `feature/pharmacy-p16-department-supply` then `feature/pharmacy-p17-old-data-import` then `feature/pharmacy-p18-reports-home` then `feature/pharmacy-p19-hardening`.
+- **Added:** pharmacy business profile and number series; GST and expiry window per medicine; counter sale and quote; the pharmacy's own ledger; bill print data (A4, A5, plain text); customers, credit and dues; offers and discounts; returns and credit notes; counters, shifts and cash closing; department supply summary; old-data import helpers; admin reports and the home summary; a clear 429 message; a Pharmacy browser smoke test; a Postman collection.
+- **Changed:** Pharmacist and Pharmacy Admin role templates (13 new permission codes, 30 in all); old `.xls` upload now answers its own reason.
+- **Database (migrations, roles, RLS):** `20261208090000_pharmacy_business_profile`, `20261208100000_pharmacy_medicine_settings`, `20261208110000_pharmacy_sales`, `20261208120000_pharmacy_credit_dues`, `20261208130000_pharmacy_offers`, `20261208140000_pharmacy_returns`, `20261208150000_pharmacy_cash_closing`; every new table has forced row level security; money tables are append-only.
+- **Tests:** see `docs/decisions/decisions-pharmacy-billing.md` and the final report of the run.
+- **Decisions:** `docs/decisions/decisions-pharmacy-billing.md`.
+- **Follow-ups and open items:** the web screens of Parts 8 to 18 are not built; manager questions listed in the decisions file.
+
 ## 2026-12-06 — Pharmacy review fixes, other items (branch `feature/pharmacy-review-fixes`)
 
 - **Inbox:** the prescription inbox no longer cuts off at 1000 prescriptions: the status, "open only" and search filters and the paging run in SQL, the total is real (`candidateCap` removed).

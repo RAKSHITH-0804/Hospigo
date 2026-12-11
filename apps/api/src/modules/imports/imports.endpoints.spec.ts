@@ -1105,7 +1105,7 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
     // an old .xls (compound file)
     await refuse(
       Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...new Array(64).fill(0)]),
-      'NOT_XLSX',
+      'OLD_OFFICE_NOT_SUPPORTED', // Part 17: told apart so the person is asked to save it as .xlsx
       'old.xls',
     );
     // a zip that is not a workbook
