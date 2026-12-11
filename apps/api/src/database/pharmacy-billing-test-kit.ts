@@ -255,6 +255,10 @@ export async function bootBillingKit(prefix: string) {
       );
       return person.token(A.main);
     },
+    /** a new staff member of hospital A (a user with no role) to link a STAFF customer to */
+    async newStaff() {
+      return kit.person(A, `st${tag()}`, [A.main]);
+    },
     /** a staff member (a user of hospital A) to link a STAFF customer to */
     staffUserId: receptionist.id,
     close: async () => {

@@ -22,6 +22,7 @@ import {
 import { PHARMACY_BILLING_CONFIG as C } from './pharmacy-billing.config';
 import { isSellableBatch, minSellableExpiry } from './pharmacy-expiry-window';
 import { PharmacyNumbering } from './pharmacy-numbering';
+import { shiftForMoney } from './pharmacy-shift-scope';
 import {
   listAmount,
   listUnitPrice,
@@ -30,6 +31,7 @@ import {
   unitsOfLevel,
   type UnitLevel,
 } from './pharmacy-sale-pricing';
+import { applyDiscounts, type AppliedOffer } from './pharmacy-discounts';
 import { SALE_LIMITS, parseSale, type SaleInput } from './pharmacy-sales.rules';
 
 const conflictAt = (reason: string, extra?: Record<string, unknown>): never => {
@@ -51,6 +53,7 @@ type Allocation = {
     manufacturer: string | null;
     hsnCode: string | null;
     schedule: string;
+    form: string | null;
     gstRateBp: number;
   };
   batch: {
@@ -75,6 +78,9 @@ type Allocation = {
   taxablePaise: number;
   gstPaise: number;
   lineTotalPaise: number;
+  discountPaise: number;
+  discountReason: string | null;
+  offerId: string | null;
   prescriptionItemId: string | null;
   nearExpiry: boolean;
 };
@@ -84,6 +90,7 @@ type Settings = {
   gstOnDiscountedPrice: boolean;
   defaultExpiryStopMonths: number;
   expiringSoonDays: number;
+  allowOfferStacking: boolean;
 };
 
 export type Plan = {
@@ -97,6 +104,7 @@ export type Plan = {
     totalPaise: number;
   };
   settings: Settings;
+  offer: AppliedOffer | null;
   today: string;
 };
 
@@ -126,6 +134,7 @@ export class PharmacySalesService {
       gstOnDiscountedPrice: row?.gstOnDiscountedPrice ?? true,
       defaultExpiryStopMonths: row?.defaultExpiryStopMonths ?? 3,
       expiringSoonDays: row?.expiringSoonDays ?? 90,
+      allowOfferStacking: row?.allowOfferStacking ?? false,
     };
   }
 
@@ -137,6 +146,7 @@ export class PharmacySalesService {
     actor: PharmacyActor,
     input: SaleInput,
     today: string,
+    customerId: string | null,
   ): Promise<Plan> {
     const settings = await this.settingsOf(tx, actor.tenantId);
     const ids = [...new Set(input.lines.map((l) => l.medicineId))];
@@ -246,6 +256,7 @@ export class PharmacySalesService {
             manufacturer: m.manufacturer,
             hsnCode: m.hsnCode,
             schedule: m.schedule,
+            form: m.form,
             gstRateBp: m.gstRateBp,
           },
           batch: {
@@ -270,21 +281,38 @@ export class PharmacySalesService {
           taxablePaise: g.taxable,
           gstPaise: g.gst,
           lineTotalPaise: g.total,
+          discountPaise: 0,
+          discountReason: null,
+          offerId: null,
           prescriptionItemId: line.prescriptionItemId ?? null,
           nearExpiry: expiry <= isoPlusDays(today, settings.expiringSoonDays),
         });
       }
     }
-    const sum = (k: 'listAmountPaise' | 'taxablePaise' | 'gstPaise' | 'lineTotalPaise') =>
-      allocations.reduce((n, a) => n + a[k], 0);
+    const offer = await applyDiscounts({
+      tx,
+      tenantId: actor.tenantId,
+      input,
+      lines: allocations,
+      customerId,
+      now: this.clock.now(),
+      gstOnDiscountedPrice: settings.gstOnDiscountedPrice,
+      allowStacking: settings.allowOfferStacking,
+      canDiscount: await this.can(actor, P.salesDiscount),
+      canOffer: await this.can(actor, P.offersApply),
+    });
+    const sum = (
+      k: 'listAmountPaise' | 'taxablePaise' | 'gstPaise' | 'lineTotalPaise' | 'discountPaise',
+    ) => allocations.reduce((n, a) => n + a[k], 0);
     const rounded = roundBill(sum('lineTotalPaise'), settings.roundingMode);
     return {
       allocations,
       settings,
       today,
+      offer,
       totals: {
         mrpTotalPaise: sum('listAmountPaise'),
-        discountPaise: 0,
+        discountPaise: sum('discountPaise'),
         taxablePaise: sum('taxablePaise'),
         gstPaise: sum('gstPaise'),
         roundOffPaise: rounded.roundOff,
@@ -320,6 +348,8 @@ export class PharmacySalesService {
         priceChanged: a.priceChanged,
         enteredUnitPricePaise: a.enteredUnitPricePaise,
         amountPaise: a.amountPaise,
+        discountPaise: a.discountPaise,
+        offerId: a.offerId,
         gstRateBp: a.medicine.gstRateBp,
         ratePaise: a.taxablePaise,
         gstPaise: a.gstPaise,
@@ -327,6 +357,7 @@ export class PharmacySalesService {
         needsRegister: a.medicine.schedule === 'H1' || a.medicine.schedule === 'NARCOTIC',
       })),
       totals: plan.totals,
+      offer: plan.offer,
     };
   }
 
@@ -334,7 +365,7 @@ export class PharmacySalesService {
     const input = parsed(() => parseSale(body, true));
     return this.tenantDb.withTenant(async (tx) => {
       const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
-      return this.planView(await this.plan(tx, actor, input, today));
+      return this.planView(await this.plan(tx, actor, input, today, input.customer?.id ?? null));
     });
   }
 
@@ -473,6 +504,7 @@ export class PharmacySalesService {
       today,
     };
     const profile = await this.numbering.requireProfile(tx, actor.tenantId, actor.branchId);
+    const shiftId = await shiftForMoney(tx, actor);
 
     // prescription: the patient, the doctor and the date come from it
     let patientId: string | null = null;
@@ -520,7 +552,7 @@ export class PharmacySalesService {
     }
 
     const customer = await this.resolveCustomer(tx, actor, input, patient);
-    const plan = await this.plan(tx, actor, input, today);
+    const plan = await this.plan(tx, actor, input, today, customer?.id ?? null);
     const allocations = plan.allocations;
 
     // payments: modes, references, and the credit rule
@@ -570,12 +602,13 @@ export class PharmacySalesService {
         doctorName,
         rxDate: rxDate ? new Date(`${rxDate}T00:00:00Z`) : null,
         mrpTotalPaise: t.mrpTotalPaise,
-        discountPaise: 0,
+        discountPaise: t.discountPaise,
         taxablePaise: t.taxablePaise,
         gstPaise: t.gstPaise,
         roundOffPaise: t.roundOffPaise,
         totalPaise: t.totalPaise,
         billedBy: actor.userId,
+        shiftId,
         idempotencyKey: key,
         requestHash: hash,
       },
@@ -608,6 +641,9 @@ export class PharmacySalesService {
           enteredUnitPricePaise: a.enteredUnitPricePaise,
           priceChangeReason: a.priceChangeReason,
           amountPaise: a.amountPaise,
+          discountPaise: a.discountPaise,
+          discountReason: a.discountReason,
+          offerId: a.offerId,
           gstRateBp: a.medicine.gstRateBp,
           taxablePaise: a.taxablePaise,
           gstPaise: a.gstPaise,
@@ -628,6 +664,17 @@ export class PharmacySalesService {
           id: sale.id,
         },
         idempotencyKey: `sale-${sale.id}-${n + 1}`,
+      });
+    }
+    if (plan.offer) {
+      await tx.pharmacyOfferRedemption.create({
+        data: {
+          tenantId: actor.tenantId,
+          offerId: plan.offer.id,
+          saleId: sale.id,
+          customerId: customer?.id ?? null,
+          discountPaise: plan.offer.discountPaise,
+        },
       });
     }
     for (const r of register) {
@@ -660,6 +707,7 @@ export class PharmacySalesService {
           amountPaise: p.amountPaise,
           referenceNo: p.referenceNo,
           receivedBy: actor.userId,
+          shiftId,
         },
       });
     }
@@ -694,6 +742,8 @@ export class PharmacySalesService {
           kind: input.kind,
           lines: allocations.length,
           priceChanged: allocations.filter((a) => a.priceChanged).length,
+          discounted: allocations.filter((a) => a.discountPaise > 0).length,
+          offer: plan.offer !== null,
           onCredit: due > 0,
           register: register.length,
           prescription: hasRxFlag(input),
@@ -772,18 +822,35 @@ export class PharmacySalesService {
   private async checkCredit(
     tx: TenantTx,
     actor: PharmacyActor,
-    customer: { id: string; creditAllowed: boolean; creditLimitPaise: number | null } | null,
+    customer: {
+      id: string;
+      creditAllowed: boolean;
+      creditLimitPaise: number | null;
+      staffUserId: string | null;
+    } | null,
     due: number,
   ) {
     if (!customer || !customer.creditAllowed) return conflictAt('CREDIT_NOT_ALLOWED');
     if (!(await this.can(actor, P.creditSell))) {
       throw pharmacyError(403, PharmacyErrorCode.FORBIDDEN, { reason: 'CREDIT_RIGHT_MISSING' });
     }
-    if (customer.creditLimitPaise !== null) {
+    if (customer.staffUserId) {
+      const u = await tx.user.findFirst({
+        where: { tenantId: actor.tenantId, id: customer.staffUserId },
+        select: { isActive: true },
+      });
+      if (!u?.isActive) return conflictAt('CREDIT_NOT_ALLOWED');
+    }
+    const settings = await tx.pharmacySettings.findUnique({
+      where: { tenantId: actor.tenantId },
+      select: { creditLimitDefaultPaise: true },
+    });
+    const limit = customer.creditLimitPaise ?? settings?.creditLimitDefaultPaise ?? null;
+    if (limit !== null) {
       const outstanding = await this.outstandingOf(tx, actor.tenantId, customer.id);
-      if (outstanding + due > customer.creditLimitPaise) {
+      if (outstanding + due > limit) {
         return conflictAt('CREDIT_LIMIT_EXCEEDED', {
-          limitPaise: customer.creditLimitPaise,
+          limitPaise: limit,
           outstandingPaise: outstanding,
         });
       }
@@ -852,6 +919,11 @@ export class PharmacySalesService {
       where: { tenantId, saleId: id },
       orderBy: { paidAt: 'asc' },
     });
+    const returned = await tx.pharmacyReturnLine.groupBy({
+      by: ['saleLineId'],
+      where: { tenantId, saleLineId: { in: lines.map((l) => l.id) } },
+      _sum: { quantityUnits: true },
+    });
     const modes = await tx.paymentMode.findMany({
       where: { tenantId, id: { in: payments.map((p) => p.paymentModeId) } },
       select: { id: true, code: true, name: true },
@@ -900,12 +972,15 @@ export class PharmacySalesService {
         unit: l.unitLevel,
         quantity: l.quantityEntered,
         quantityUnits: l.quantityUnits,
+        returnedUnits: returned.find((r) => r.saleLineId === l.id)?._sum.quantityUnits ?? 0,
         priceChanged: l.priceChanged,
         originalUnitPricePaise: l.originalUnitPricePaise,
         enteredUnitPricePaise: l.enteredUnitPricePaise,
         priceChangeReason: l.priceChangeReason,
         amountPaise: l.amountPaise,
         discountPaise: l.discountPaise,
+        discountReason: l.discountReason,
+        offerId: l.offerId,
         gstRateBp: l.gstRateBp,
         ratePaise: l.taxablePaise,
         gstPaise: l.gstPaise,

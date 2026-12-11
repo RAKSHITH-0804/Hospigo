@@ -20,6 +20,9 @@ export type SaleLineInput = {
   unitPricePaise?: number;
   priceChangeReason?: string;
   prescriptionItemId?: string;
+  /** an ad-hoc discount on this line in paise (needs the discount right and a reason) */
+  discountPaise?: number;
+  discountReason?: string;
 };
 
 export type RegisterInput = {
@@ -48,6 +51,10 @@ export type SaleInput = {
   lines: SaleLineInput[];
   register: RegisterInput[];
   payments: PaymentInput[];
+  /** a coupon code of an offer */
+  couponCode: string | null;
+  /** an ad-hoc discount on the whole bill, spread over the lines (needs the discount right and a reason) */
+  billDiscount: { amountPaise: number; reason: string } | null;
   idempotencyKey: string | null;
 };
 
@@ -78,6 +85,8 @@ function parseLine(raw: unknown, i: number): SaleLineInput {
     'unitPricePaise',
     'priceChangeReason',
     'prescriptionItemId',
+    'discountPaise',
+    'discountReason',
   ]);
   if (r.unit !== 'LOOSE' && r.unit !== 'STRIP' && r.unit !== 'BOX') {
     throw new BillingRuleError(`${f}.unit`, 'UNIT_INVALID');
@@ -104,6 +113,14 @@ function parseLine(raw: unknown, i: number): SaleLineInput {
     }
   } else if (r.priceChangeReason !== undefined && r.priceChangeReason !== null) {
     throw new BillingRuleError(`${f}.priceChangeReason`, 'REASON_WITHOUT_PRICE');
+  }
+  if (r.discountPaise !== undefined && r.discountPaise !== null) {
+    line.discountPaise = whole(r.discountPaise, `${f}.discountPaise`, 1, SALE_LIMITS.maxMoneyPaise);
+    const reason = text(r.discountReason ?? '', `${f}.discountReason`, SALE_LIMITS.reasonMax);
+    if (reason === '') throw new BillingRuleError(`${f}.discountReason`, 'REASON_REQUIRED');
+    line.discountReason = reason;
+  } else if (r.discountReason !== undefined && r.discountReason !== null) {
+    throw new BillingRuleError(`${f}.discountReason`, 'REASON_WITHOUT_DISCOUNT');
   }
   return line;
 }
@@ -153,6 +170,17 @@ function parsePayment(raw: unknown, i: number): PaymentInput {
   };
 }
 
+function parseBillDiscount(raw: unknown): SaleInput['billDiscount'] {
+  if (raw === undefined || raw === null) return null;
+  const r = objectOf(raw, ['amountPaise', 'reason']);
+  const reason = text(r.reason ?? '', 'billDiscount.reason', SALE_LIMITS.reasonMax);
+  if (reason === '') throw new BillingRuleError('billDiscount.reason', 'REASON_REQUIRED');
+  return {
+    amountPaise: whole(r.amountPaise, 'billDiscount.amountPaise', 1, SALE_LIMITS.maxMoneyPaise),
+    reason,
+  };
+}
+
 const SALE_KNOWN = [
   'kind',
   'departmentName',
@@ -162,6 +190,8 @@ const SALE_KNOWN = [
   'lines',
   'register',
   'payments',
+  'couponCode',
+  'billDiscount',
   'idempotencyKey',
 ] as const;
 
@@ -233,6 +263,15 @@ export function parseSale(body: unknown, forQuote: boolean): SaleInput {
     lines,
     register,
     payments,
+    couponCode:
+      r.couponCode === undefined || r.couponCode === null
+        ? null
+        : /^[A-Za-z0-9_-]{3,30}$/.test(String(r.couponCode))
+          ? String(r.couponCode).toUpperCase()
+          : (() => {
+              throw new BillingRuleError('couponCode', 'COUPON_INVALID');
+            })(),
+    billDiscount: parseBillDiscount(r.billDiscount),
     idempotencyKey: key,
   };
 }

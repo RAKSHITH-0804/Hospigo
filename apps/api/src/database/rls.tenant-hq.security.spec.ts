@@ -1148,6 +1148,131 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         where: { saleId: sampleB.pharmacy_sales! },
       })
     ).id;
+    // Pharmacy Part 12: a dues receipt.
+    sampleB.pharmacy_due_receipts = (
+      await prisma.pharmacyDueReceipt.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          profileId: profileB.id,
+          receiptNumber: `ISO-R-${stamp}`,
+          financialYear: 2026,
+          customerId: sampleB.pharmacy_customers!,
+          totalPaise: 100,
+          receivedBy: sampleB.users!,
+          idempotencyKey: `iso-due-${stamp}-key`,
+          requestHash: 'h',
+        },
+      })
+    ).id;
+    // Pharmacy Part 13: an offer with a target and one use.
+    const offerB = await prisma.pharmacyOffer.create({
+      data: {
+        tenantId: tenantB,
+        name: 'Iso offer',
+        kind: 'PERCENT',
+        value: 500,
+        validFrom: new Date('2026-01-01T00:00:00Z'),
+        validTo: new Date('2027-01-01T00:00:00Z'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.pharmacy_offers = offerB.id;
+    sampleB.pharmacy_offer_targets = (
+      await prisma.pharmacyOfferTarget.create({
+        data: { tenantId: tenantB, offerId: offerB.id, category: 'Tablet' },
+      })
+    ).id;
+    sampleB.pharmacy_offer_redemptions = (
+      await prisma.pharmacyOfferRedemption.create({
+        data: {
+          tenantId: tenantB,
+          offerId: offerB.id,
+          saleId: sampleB.pharmacy_sales!,
+          discountPaise: 5,
+        },
+      })
+    ).id;
+    // Pharmacy Part 14: a return of that sale with its line and its refund.
+    await prisma.$transaction(async (tx) => {
+      const ret = await tx.pharmacyReturn.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          saleId: sampleB.pharmacy_sales!,
+          profileId: profileB.id,
+          creditNoteNumber: `ISO-CN-${stamp}`,
+          financialYear: 2026,
+          reason: 'Iso return',
+          totalPaise: 100,
+          taxablePaise: 90,
+          gstPaise: 10,
+          refundPaise: 100,
+          dueReductionPaise: 0,
+          createdBy: sampleB.users!,
+          idempotencyKey: `iso-ret-${stamp}-key`,
+          requestHash: 'h',
+        },
+      });
+      sampleB.pharmacy_returns = ret.id;
+      sampleB.pharmacy_return_lines = (
+        await tx.pharmacyReturnLine.create({
+          data: {
+            tenantId: tenantB,
+            returnId: ret.id,
+            lineNo: 1,
+            saleLineId: sampleB.pharmacy_sale_lines!,
+            batchId: sourceBatch.id,
+            unitLevel: 'LOOSE',
+            quantityEntered: 1,
+            quantityUnits: 1,
+            amountPaise: 100,
+            taxablePaise: 90,
+            gstPaise: 10,
+            disposition: 'RESTOCK',
+          },
+        })
+      ).id;
+      sampleB.pharmacy_return_refunds = (
+        await tx.pharmacyReturnRefund.create({
+          data: {
+            tenantId: tenantB,
+            returnId: ret.id,
+            saleId: sampleB.pharmacy_sales!,
+            branchId: branchB,
+            paymentModeId: sampleB.payment_modes!,
+            amountPaise: 100,
+            paidBy: sampleB.users!,
+          },
+        })
+      ).id;
+    });
+    // Pharmacy Part 15: a counter, a closed shift and its count.
+    const counterB = await prisma.pharmacyCounter.create({
+      data: { tenantId: tenantB, branchId: branchB, name: `Iso counter ${stamp}` },
+    });
+    sampleB.pharmacy_counters = counterB.id;
+    const shiftB = await prisma.pharmacyShift.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        counterId: counterB.id,
+        userId: sampleB.users!,
+      },
+    });
+    sampleB.pharmacy_shifts = shiftB.id;
+    sampleB.pharmacy_shift_counts = (
+      await prisma.pharmacyShiftCount.create({
+        data: {
+          tenantId: tenantB,
+          shiftId: shiftB.id,
+          paymentModeId: sampleB.payment_modes!,
+          expectedPaise: 0,
+          countedPaise: 0,
+          differencePaise: 0,
+        },
+      })
+    ).id;
     // Step 6a: a test the doctor ordered (only possible while the visit is IN_CONSULTATION).
     const testItem = await prisma.chargeItem.create({
       data: {

@@ -338,6 +338,16 @@ model Hospital {
   pharmacyDrugLicences        PharmacyDrugLicence[]
   pharmacyNumberCounters      PharmacyNumberCounter[]
   pharmacyCustomers           PharmacyCustomer[]
+  pharmacyDueReceipts         PharmacyDueReceipt[]
+  pharmacyOffers              PharmacyOffer[]
+  pharmacyReturns             PharmacyReturn[]
+  pharmacyCounters            PharmacyCounter[]
+  pharmacyShifts              PharmacyShift[]
+  pharmacyShiftCounts         PharmacyShiftCount[]
+  pharmacyReturnLines         PharmacyReturnLine[]
+  pharmacyReturnRefunds       PharmacyReturnRefund[]
+  pharmacyOfferTargets        PharmacyOfferTarget[]
+  pharmacyOfferRedemptions    PharmacyOfferRedemption[]
   pharmacySales               PharmacySale[]
   pharmacySaleLines           PharmacySaleLine[]
   pharmacySalePayments        PharmacySalePayment[]
@@ -2445,6 +2455,15 @@ model PharmacySettings {
   textCharsPerLine        Int      @default(80) @map("text_chars_per_line")
   /// Part 9: months before expiry when a batch can no longer be sold (a medicine may have its own).
   defaultExpiryStopMonths Int      @default(3) @map("default_expiry_stop_months")
+  /// Part 12: the credit limit of a customer who has none of their own (null = no limit).
+  creditLimitDefaultPaise Int?     @map("credit_limit_default_paise")
+  /// Part 13: may an ad-hoc discount be given on a line that already has an offer.
+  allowOfferStacking      Boolean  @default(false) @map("allow_offer_stacking")
+  /// Part 14: days after the sale a return is still taken (null = no limit), and whether a return needs an approver.
+  returnMaxDays           Int?     @map("return_max_days")
+  returnNeedsApproval     Boolean  @default(false) @map("return_needs_approval")
+  /// Part 15: sell, take dues and refund only inside an open shift.
+  requireOpenShift        Boolean  @default(false) @map("require_open_shift")
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -2892,6 +2911,7 @@ model PharmacySale {
   billedBy       String    @map("billed_by")
   idempotencyKey String    @map("idempotency_key")
   requestHash    String    @map("request_hash")
+  shiftId        String?   @map("shift_id")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital Hospital           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -2959,6 +2979,8 @@ model PharmacySalePayment {
   referenceNo   String?  @map("reference_no")
   receivedBy    String   @map("received_by")
   paidAt        DateTime @default(now()) @map("paid_at") @db.Timestamptz(3)
+  dueReceiptId  String?  @map("due_receipt_id")
+  shiftId       String?  @map("shift_id")
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -3009,4 +3031,207 @@ model PharmacyScheduleRegisterEntry {
   @@unique([tenantId, id])
   @@unique([tenantId, saleLineId], map: "pharmacy_schedule_register_line_key")
   @@map("pharmacy_schedule_register")
+}
+
+/// Pharmacy Part 12: a receipt for money taken against dues. Append-only.
+model PharmacyDueReceipt {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  branchId       String   @map("branch_id")
+  profileId      String   @map("profile_id")
+  receiptNumber  String   @map("receipt_number")
+  financialYear  Int      @map("financial_year")
+  customerId     String   @map("customer_id")
+  totalPaise     Int      @map("total_paise")
+  receivedBy     String   @map("received_by")
+  idempotencyKey String   @map("idempotency_key")
+  requestHash    String   @map("request_hash")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, profileId, receiptNumber], map: "pharmacy_due_receipts_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_due_receipts_idempotency_key")
+  @@map("pharmacy_due_receipts")
+}
+
+/// Pharmacy Part 13: an offer on pharmacy bills (percent or amount, dated, automatic or coupon). Never deleted.
+model PharmacyOffer {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  name           String
+  kind           String
+  value          Int
+  validFrom      DateTime @map("valid_from") @db.Timestamptz(3)
+  validTo        DateTime @map("valid_to") @db.Timestamptz(3)
+  appliesTo      String   @default("ALL") @map("applies_to")
+  mode           String   @default("AUTO")
+  couponCode     String?  @map("coupon_code")
+  maxUses        Int?     @map("max_uses")
+  maxPerCustomer Int?     @map("max_per_customer")
+  minBillPaise   Int?     @map("min_bill_paise")
+  active         Boolean  @default(true)
+  createdBy      String   @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_offers")
+}
+
+/// Pharmacy Part 13: the medicines or forms an offer is limited to.
+model PharmacyOfferTarget {
+  id         String  @id @default(cuid())
+  tenantId   String  @map("tenant_id")
+  offerId    String  @map("offer_id")
+  medicineId String? @map("medicine_id")
+  category   String?
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_offer_targets")
+}
+
+/// Pharmacy Part 13: one use of an offer on one bill. Append-only; the limits count these.
+model PharmacyOfferRedemption {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  offerId       String   @map("offer_id")
+  saleId        String   @map("sale_id")
+  customerId    String?  @map("customer_id")
+  discountPaise Int      @map("discount_paise")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, saleId], map: "pharmacy_offer_redemptions_sale_key")
+  @@map("pharmacy_offer_redemptions")
+}
+
+/// Pharmacy Part 14: a customer return against one bill, with a credit note number. Append-only.
+model PharmacyReturn {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  branchId          String   @map("branch_id")
+  saleId            String   @map("sale_id")
+  profileId         String   @map("profile_id")
+  creditNoteNumber  String   @map("credit_note_number")
+  financialYear     Int      @map("financial_year")
+  reason            String
+  totalPaise        Int      @map("total_paise")
+  taxablePaise      Int      @map("taxable_paise")
+  gstPaise          Int      @map("gst_paise")
+  refundPaise       Int      @default(0) @map("refund_paise")
+  dueReductionPaise Int      @default(0) @map("due_reduction_paise")
+  createdBy         String   @map("created_by")
+  approvedBy        String?  @map("approved_by")
+  idempotencyKey    String   @map("idempotency_key")
+  requestHash       String   @map("request_hash")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, profileId, creditNoteNumber], map: "pharmacy_returns_number_key")
+  @@unique([tenantId, idempotencyKey], map: "pharmacy_returns_idempotency_key")
+  @@map("pharmacy_returns")
+}
+
+/// Pharmacy Part 14: one returned line (where the stock went: RESTOCK, DAMAGED or EXPIRED). Append-only.
+model PharmacyReturnLine {
+  id              String @id @default(cuid())
+  tenantId        String @map("tenant_id")
+  returnId        String @map("return_id")
+  lineNo          Int    @map("line_no")
+  saleLineId      String @map("sale_line_id")
+  batchId         String @map("batch_id")
+  unitLevel       String @map("unit_level")
+  quantityEntered Int    @map("quantity_entered")
+  quantityUnits   Int    @map("quantity_units")
+  amountPaise     Int    @map("amount_paise")
+  taxablePaise    Int    @map("taxable_paise")
+  gstPaise        Int    @map("gst_paise")
+  disposition     String
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, returnId, lineNo], map: "pharmacy_return_lines_line_key")
+  @@map("pharmacy_return_lines")
+}
+
+/// Pharmacy Part 14: money paid back for a return, per payment mode. Append-only.
+model PharmacyReturnRefund {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  returnId      String   @map("return_id")
+  saleId        String   @map("sale_id")
+  branchId      String   @map("branch_id")
+  paymentModeId String   @map("payment_mode_id")
+  amountPaise   Int      @map("amount_paise")
+  referenceNo   String?  @map("reference_no")
+  shiftId       String?  @map("shift_id")
+  paidBy        String   @map("paid_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_return_refunds")
+}
+
+/// Pharmacy Part 15: a billing counter of a branch. Switched off, never deleted.
+model PharmacyCounter {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  branchId  String   @map("branch_id")
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_counters")
+}
+
+/// Pharmacy Part 15: one person at one counter from open to close. A closed shift never changes.
+model PharmacyShift {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  branchId          String    @map("branch_id")
+  counterId         String    @map("counter_id")
+  userId            String    @map("user_id")
+  status            String    @default("OPEN")
+  openingFloatPaise Int       @default(0) @map("opening_float_paise")
+  openedAt          DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy          String?   @map("closed_by")
+  differenceReason  String?   @map("difference_reason")
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("pharmacy_shifts")
+}
+
+/// Pharmacy Part 15: expected, counted and the difference per payment mode, written once when a shift closes.
+model PharmacyShiftCount {
+  id              String @id @default(cuid())
+  tenantId        String @map("tenant_id")
+  shiftId         String @map("shift_id")
+  paymentModeId   String @map("payment_mode_id")
+  expectedPaise   Int    @map("expected_paise")
+  countedPaise    Int    @map("counted_paise")
+  differencePaise Int    @map("difference_paise")
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, shiftId, paymentModeId], map: "pharmacy_shift_counts_mode_key")
+  @@map("pharmacy_shift_counts")
 }

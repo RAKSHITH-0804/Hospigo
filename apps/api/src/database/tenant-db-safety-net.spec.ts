@@ -10,6 +10,22 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/pharmacy-billing/pharmacy-shifts.service.ts',
+    'Pharmacy shifts: the row lock of a shift while it closes and the expected amounts per payment mode, tenant filtered, values as parameters',
+  ],
+  [
+    'modules/pharmacy-billing/pharmacy-returns.service.ts',
+    'Pharmacy returns: the row lock of the original bill (SELECT ... FOR UPDATE, tenant, branch and id filtered), values as parameters',
+  ],
+  [
+    'modules/pharmacy-billing/pharmacy-discounts.ts',
+    'Pharmacy offers: the row lock of an offer (SELECT ... FOR UPDATE, tenant and id filtered) while its limits are counted, values as parameters',
+  ],
+  [
+    'modules/pharmacy-billing/pharmacy-credit.service.ts',
+    'Pharmacy dues: grouped reads of what customers owe and the FOR UPDATE lock of their open bills, tenant, branch and customer filtered, values as parameters',
+  ],
+  [
     'modules/pharmacy-billing/pharmacy-sales.service.ts',
     'Pharmacy counter: medicine search, bill list and customer dues sums, tenant and branch filtered, values as parameters, on the TenantDb tx',
   ],

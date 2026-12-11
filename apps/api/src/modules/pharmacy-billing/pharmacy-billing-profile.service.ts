@@ -254,6 +254,11 @@ export class PharmacyBillingProfileService {
         printPaperDefault: true,
         textCharsPerLine: true,
         defaultExpiryStopMonths: true,
+        creditLimitDefaultPaise: true,
+        allowOfferStacking: true,
+        returnMaxDays: true,
+        returnNeedsApproval: true,
+        requireOpenShift: true,
       },
     });
     return {
@@ -262,6 +267,11 @@ export class PharmacyBillingProfileService {
       printPaperDefault: row?.printPaperDefault ?? 'A5',
       textCharsPerLine: row?.textCharsPerLine ?? 80,
       defaultExpiryStopMonths: row?.defaultExpiryStopMonths ?? 3,
+      creditLimitDefaultPaise: row?.creditLimitDefaultPaise ?? null,
+      allowOfferStacking: row?.allowOfferStacking ?? false,
+      returnMaxDays: row?.returnMaxDays ?? null,
+      returnNeedsApproval: row?.returnNeedsApproval ?? false,
+      requireOpenShift: row?.requireOpenShift ?? false,
     };
   }
 

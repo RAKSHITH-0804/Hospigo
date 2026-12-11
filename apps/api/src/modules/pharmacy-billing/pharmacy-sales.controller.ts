@@ -25,6 +25,7 @@ import {
   textOf,
   type HttpReq,
 } from './pharmacy-billing.http';
+import { PharmacyBillPrintService } from './pharmacy-bill-print.service';
 import { PharmacySalesService } from './pharmacy-sales.service';
 
 const COUNTER = [
@@ -44,7 +45,10 @@ const COUNTER = [
 @TokenKinds('HOSPITAL')
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class PharmacySalesController {
-  constructor(private readonly sales: PharmacySalesService) {}
+  constructor(
+    private readonly sales: PharmacySalesService,
+    private readonly prints: PharmacyBillPrintService,
+  ) {}
 
   @Get('counter/medicines')
   @RequireAnyPermission(COUNTER)
@@ -110,6 +114,15 @@ export class PharmacySalesController {
   @ApiOperation({ summary: 'One bill (a pharmacist sees only their own)' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
     return this.sales.get(actorOf(req), idOf(id));
+  }
+
+  @Get('sales/:id/print-data')
+  @RequireAnyPermission([...COUNTER, { code: P.salesRead, module: MODULE.module }])
+  @ApiOperation({
+    summary: 'Everything a bill print needs (A4, A5 or plain text); a second print says DUPLICATE',
+  })
+  printData(@Req() req: HttpReq, @Param('id') id: string, @Query('layout') layout?: string) {
+    return this.prints.printData(actorOf(req), idOf(id), textOf(layout));
   }
 
   @Get('customers/:id/purchases')

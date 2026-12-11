@@ -73,3 +73,27 @@ export function roundBill(total: number, mode: RoundingMode): { total: number; r
   const rounded = mode === 'DOWN' ? rupees * 100 : (paise >= 50 ? rupees + 1 : rupees) * 100;
   return { total: rounded, roundOff: rounded - total };
 }
+
+/**
+ * Share `total` paise over lines in proportion to their `caps` (the most each line can take), never giving a line more
+ * than its cap, and giving every paisa out (the leftover paise go one each to the lines with the most room).
+ * `total` must not exceed the sum of the caps.
+ */
+export function spreadAmount(total: number, caps: number[]): number[] {
+  const sum = caps.reduce((n, c) => n + c, 0);
+  if (total > sum || total < 0) throw new Error('spreadAmount: total outside the capacity');
+  if (sum === 0) return caps.map(() => 0);
+  const shares = caps.map((c) => Number((BigInt(total) * BigInt(c)) / BigInt(sum)));
+  let left = total - shares.reduce((n, s) => n + s, 0);
+  const order = caps
+    .map((_, i) => i)
+    .sort((a, b) => caps[b]! - shares[b]! - (caps[a]! - shares[a]!) || a - b);
+  for (const i of order) {
+    if (left === 0) break;
+    if (shares[i]! < caps[i]!) {
+      shares[i]! += 1;
+      left -= 1;
+    }
+  }
+  return shares;
+}
