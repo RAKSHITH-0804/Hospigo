@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy, signedIn } from './helpers';
+import { medicineNameFor, runTail, supplierNameFor } from './realistic';
 
 /**
  * Pharmacy P1-4b: the Stock tab. A PharmacyAdmin makes a supplier and a medicine, receives goods in boxes,
@@ -10,7 +11,7 @@ import { copy, signedIn } from './helpers';
 const s = copy.pharmacy.stock;
 const m = copy.pharmacy.medicines;
 const sup = copy.pharmacy.suppliers;
-const suffix = Date.now().toString(36).toUpperCase();
+const suffix = runTail();
 
 test.describe.configure({ mode: 'serial' });
 
@@ -26,9 +27,9 @@ test.afterAll(async () => {
 });
 
 const medCode = `STK${suffix}`;
-const medName = `E2E Stock Tablet ${medCode}`;
+const medName = medicineNameFor(medCode);
 const supCode = `SSUP${suffix}`;
-const supName = `E2E Stock Supplier ${supCode}`;
+const supName = supplierNameFor(supCode);
 const invoice = `INV-${suffix}`;
 
 async function openStock(page: Page) {

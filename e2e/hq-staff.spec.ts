@@ -20,11 +20,11 @@ let northId = '';
 test('HQ Staff sees only the assigned hospital, with no edit buttons', async ({ browser }) => {
   const page = await hqSession(browser, 'staff');
   await page.goto('/admin', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('row', { name: /Demo North Clinic/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Demo South Clinic/ })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Lakeshore Hospital/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Greenfield Hospital/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: con.navEmployees })).toHaveCount(0);
   await page
-    .getByRole('row', { name: /Demo North Clinic/ })
+    .getByRole('row', { name: /Lakeshore Hospital/ })
     .getByRole('link', { name: hq.open })
     .click();
   await expect(page).toHaveURL(/\/admin\/hospitals\//);

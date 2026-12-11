@@ -11,11 +11,11 @@
     },
     {
       "key": "superEmail",
-      "value": "superadmin@demo-north.example.test"
+      "value": "anil.kulkarni@lakeshore.example.org"
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "hqAdminEmail",
@@ -53,7 +53,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -97,7 +97,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"branchadmin@demo-north.example.test\",\"password\":\"{{branchAdminPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"meera.iyer@lakeshore.example.org\",\"password\":\"{{branchAdminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -141,7 +141,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -279,7 +279,7 @@
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
                   "const items = pm.response.json().items;",
-                  "const north = items.find(h => h.code === 'DEMO_NORTH'); const south = items.find(h => h.code === 'DEMO_SOUTH');",
+                  "const north = items.find(h => h.code === 'LAKESHORE'); const south = items.find(h => h.code === 'GREENFIELD');",
                   "pm.test('both demo hospitals are listed', () => { pm.expect(north).to.exist; pm.expect(south).to.exist; });",
                   "pm.collectionVariables.set('xNorthId', north.id); pm.collectionVariables.set('xSouthId', south.id);",
                   "const main = north.branches.find(b => b.isMain);",

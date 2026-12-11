@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { copy, signedIn } from './helpers';
+import { medicineNameFor, runTail } from './realistic';
 
 /**
  * Pharmacy P1-1: the Medicines tab. A PharmacyAdmin adds, edits, switches off and filters medicines and
@@ -8,7 +9,7 @@ import { copy, signedIn } from './helpers';
  * screens. Every medicine is made with a code of its own, so runs never collide.
  */
 const m = copy.pharmacy.medicines;
-const suffix = Date.now().toString(36).toUpperCase();
+const suffix = runTail();
 let n = 0;
 const code = (p: string) => `${p}${suffix}${(n += 1)}`;
 
@@ -46,8 +47,8 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
   await expect(page.getByRole('button', { name: m.add })).toBeVisible();
 
   // Add
-  const c = code('E2E');
-  const name = `E2E Amoxicillin ${c}`;
+  const c = code('AMX');
+  const name = medicineNameFor(c);
   await page.getByRole('button', { name: m.add }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.labels.code, { exact: true }).fill(c);
@@ -122,7 +123,7 @@ test('a PharmacyAdmin switches a medicine off for the branch and the branch filt
   await page.goto('/app/pharmacy');
   await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
   const c = code('BRN');
-  const name = `E2E Branch medicine ${c}`;
+  const name = medicineNameFor(c);
   await page.getByRole('button', { name: m.add }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.labels.code, { exact: true }).fill(c);
@@ -206,7 +207,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   ]);
   sheet.addRow([
     good,
-    `E2E Uploaded ${good}`,
+    medicineNameFor(good),
     'Cetirizine',
     'Tablet',
     'Yes',
@@ -218,8 +219,8 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
     '3004',
     25,
   ]);
-  sheet.addRow([old, `E2E Old style ${old}`, '', '', 'Yes']);
-  sheet.addRow([bad, `E2E Bad ${bad}`, '', '', 'Yes', '', '', 0]);
+  sheet.addRow([old, medicineNameFor(old), '', '', 'Yes']);
+  sheet.addRow([bad, medicineNameFor(bad), '', '', 'Yes', '', '', 0]);
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
 
   // the page is rendered on the server first; wait until it is interactive before choosing the file
@@ -245,7 +246,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   // back on the Pharmacy page the uploaded medicine is listed with its new columns; the bad one is not
   await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
   await search(page, good);
-  const row = rowOf(page, `E2E Uploaded ${good}`);
+  const row = rowOf(page, medicineNameFor(good));
   await expect(row).toBeVisible();
   await expect(
     row.getByText(
@@ -254,7 +255,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   ).toBeVisible();
   await expect(row.getByText(m.schedules.H!)).toBeVisible();
   await search(page, old);
-  await expect(rowOf(page, `E2E Old style ${old}`)).toBeVisible();
+  await expect(rowOf(page, medicineNameFor(old))).toBeVisible();
   await search(page, bad);
   await expect(page.getByText(m.empty)).toBeVisible();
 });

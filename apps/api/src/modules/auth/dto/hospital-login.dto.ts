@@ -2,12 +2,12 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 
 export class HospitalLoginDto {
-  @ApiProperty({ example: 'demo-north-main' })
+  @ApiProperty({ example: 'lakeshore-main' })
   @IsString()
   @MinLength(1)
   accessCode!: string;
 
-  @ApiProperty({ example: 'staff@demo-north.example.test' })
+  @ApiProperty({ example: 'suresh.patil@lakeshore.example.org' })
   @IsEmail()
   email!: string;
 

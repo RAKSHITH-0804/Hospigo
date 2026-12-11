@@ -1,7 +1,7 @@
 'use client';
 
 import { Pill } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
@@ -36,6 +36,11 @@ export function PharmacyHome({
   const [current, setCurrent] = useState(
     tabs.find((t) => t.value === initialTab)?.value ?? tabs[0]?.value ?? '',
   );
+  // a link that only changes ?tab= (a tile of the home numbers) keeps this component mounted: follow the address
+  useEffect(() => {
+    const wanted = tabs.find((t) => t.value === initialTab)?.value;
+    if (wanted) setCurrent(wanted);
+  }, [initialTab]);
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.home.title} description={copy.home.description} actions={actions} />

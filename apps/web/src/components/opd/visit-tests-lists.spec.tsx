@@ -52,7 +52,7 @@ const visit = (over: Partial<VisitView> = {}): VisitView => ({
     ageYears: 30,
     age: { years: 30, months: 0, days: 5 },
   },
-  doctor: { id: 'd1', code: 'D2', name: 'Doctor North 2' },
+  doctor: { id: 'd1', code: 'D2', name: 'Sunita Deshpande' },
   previousVisitId: null,
   token: { date: '2026-11-20', no: 3, label: 'T3' },
   queuedAt: '2026-11-20T04:00:00.000Z',

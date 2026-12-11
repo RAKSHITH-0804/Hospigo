@@ -11,15 +11,15 @@
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "pharmacistEmail",
-      "value": "pharmacist1@demo-north.example.test"
+      "value": "arjun.reddy@lakeshore.example.org"
     },
     {
       "key": "pharmacyAdminEmail",
-      "value": "pharmacyadmin1@demo-north.example.test"
+      "value": "priya.sharma@lakeshore.example.org"
     }
   ],
   "item": [
@@ -49,7 +49,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacyAdminEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +93,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{pharmacistEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +137,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"

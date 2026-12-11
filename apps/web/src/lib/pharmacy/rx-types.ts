@@ -39,12 +39,16 @@ export type RxList = {
 export type RxLine = {
   id: string;
   lineNo: number;
+  /** the catalogue medicine; null for an unlisted one */
+  medicineId: string | null;
   medicineName: string;
   isUnlisted: boolean;
   dose: string;
   frequency: string;
   duration: string;
   instructions: string | null;
+  /** single units asked for (dose x times a day x days) when the API could read all three; else null */
+  prescribedUnits: number | null;
   state: RxLineStatus;
   status: RxLineStatus;
 };

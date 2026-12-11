@@ -1,3 +1,4 @@
+import { pharmacyBillingCounterCopy } from './pharmacy-billing-counter';
 import { pharmacyBillingListsCopy } from './pharmacy-billing-lists';
 import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
 
@@ -8,6 +9,7 @@ import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
 export const pharmacyBillingCopy = {
   settings: pharmacyBillingSettingsCopy,
   lists: pharmacyBillingListsCopy,
+  counter: pharmacyBillingCounterCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',
@@ -57,7 +59,7 @@ export const pharmacyBillingCopy = {
   } as Record<string, string>,
   saleKind: {
     SALE: 'Sale',
-    DEPARTMENT_SUPPLY: 'To department',
+    DEPARTMENT_SUPPLY: 'Given to department',
   } as Record<string, string>,
   /** One calm sentence for every reason the API can give; the mapper falls back to a generic one. */
   errors: {

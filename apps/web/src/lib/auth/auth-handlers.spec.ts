@@ -65,8 +65,8 @@ describe('auth route handlers', () => {
         method: 'POST',
         headers: originHeaders(),
         body: JSON.stringify({
-          accessCode: 'demo-north-main',
-          email: 'staff@demo-north.example.test',
+          accessCode: 'lakeshore-main',
+          email: 'suresh.patil@lakeshore.example.org',
           password: 'x',
         }),
       }),
@@ -191,7 +191,7 @@ describe('auth route handlers', () => {
       headers: new Headers(),
       json: async () => ({
         message: 'Password rejected: TOO_SHORT',
-        email: 'mustchange@demo-north.example.test',
+        email: 'divya.nambiar@lakeshore.example.org',
         password: 'should-never-log',
       }),
     });
@@ -237,8 +237,8 @@ describe('auth route handlers', () => {
         method: 'POST',
         headers: originHeaders(),
         body: JSON.stringify({
-          accessCode: 'demo-north-main',
-          email: 'mustchange@demo-north.example.test',
+          accessCode: 'lakeshore-main',
+          email: 'divya.nambiar@lakeshore.example.org',
           password: 'x',
         }),
       }),
@@ -295,8 +295,8 @@ describe('auth route handlers', () => {
     });
     const { POST } = await import('@/app/api/auth/hospital-login/route');
     const loginBody = JSON.stringify({
-      accessCode: 'demo-north-main',
-      email: 'staff@demo-north.example.test',
+      accessCode: 'lakeshore-main',
+      email: 'suresh.patil@lakeshore.example.org',
       password: 'x',
     });
 

@@ -48,7 +48,7 @@ test('prepare: find a hospital', async ({ browser }) => {
   const page = await hqSession(browser, 'admin');
   await page.goto('/admin', { waitUntil: 'networkidle' });
   await page
-    .getByRole('row', { name: /Demo North Clinic/ })
+    .getByRole('row', { name: /Lakeshore Hospital/ })
     .getByRole('link', { name: hq.open })
     .click();
   await page.waitForURL(/\/admin\/hospitals\//);

@@ -65,7 +65,7 @@ test('the patient Bills tab lists the consultation bill with its type and a Prin
   const patientUrl = page.url();
   // a visit with cash makes the consultation bill
   await page.getByRole('link', { name: 'New visit' }).click();
-  await page.getByRole('radio', { name: /Doctor North 2/ }).check();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
   await page
     .getByRole('button', { name: /Take cash/ })
     .first()

@@ -337,12 +337,12 @@ Visits of one patient in the active branch, newest first: `{ items, total, page,
 {
   "visitType": "NEW",
   "visitDate": "2026-11-18",
-  "doctor": { "id": "clxdoctor01", "code": "DR002", "name": "Doctor North 2" },
+  "doctor": { "id": "clxdoctor01", "code": "DR002", "name": "Sunita Deshpande" },
   "lines": [
     {
       "kind": "CONSULTATION",
       "code": "DR002",
-      "description": "Doctor North 2",
+      "description": "Sunita Deshpande",
       "quantity": 1,
       "unitPricePaise": 50000,
       "lineTotalPaise": 50000,

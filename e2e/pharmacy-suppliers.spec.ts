@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { copy, signedIn } from './helpers';
+import { runTail, supplierNameFor } from './realistic';
 
 /**
  * Pharmacy P1-2: the Suppliers tab. A PharmacyAdmin adds, edits, switches off and filters suppliers and
@@ -8,7 +9,7 @@ import { copy, signedIn } from './helpers';
  * Every supplier is made with a code of its own, so runs never collide.
  */
 const s = copy.pharmacy.suppliers;
-const suffix = Date.now().toString(36).toUpperCase();
+const suffix = runTail();
 let n = 0;
 const code = (p: string) => `${p}${suffix}${(n += 1)}`;
 
@@ -56,7 +57,7 @@ test('a PharmacyAdmin adds a supplier, edits it, switches it off and finds it by
   const page = admin.page;
   await openTab(page);
   const c = code('SUP');
-  const name = `E2E Distributors ${c}`;
+  const name = supplierNameFor(c);
   await page.getByRole('button', { name: s.add }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(s.labels.code, { exact: true }).fill(c);
@@ -89,7 +90,9 @@ test('a PharmacyAdmin adds a supplier, edits it, switches it off and finds it by
   await dialog.getByRole('button', { name: s.save }).click();
   await expect(dialog.getByText(s.errors.reasons.EMAIL_INVALID!)).toBeVisible();
   const renamed = `${name} Ltd`;
-  await dialog.getByLabel(s.labels.email, { exact: true }).fill('orders@e2e.example');
+  await dialog
+    .getByLabel(s.labels.email, { exact: true })
+    .fill('orders@sahyadri-pharma.example.org');
   await dialog.getByLabel(s.labels.name, { exact: true }).fill(renamed);
   await dialog.getByRole('button', { name: s.save }).click();
   await expect(page.getByText(s.saved)).toBeVisible();
@@ -151,7 +154,7 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
   ]);
   sheet.addRow([
     good,
-    `E2E Uploaded ${good}`,
+    supplierNameFor(good),
     'A. Rao',
     '98765 43210',
     'a@rao.example',
@@ -160,8 +163,8 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
     'DL-X',
     'Yes',
   ]);
-  sheet.addRow([small, `E2E Minimal ${small}`]);
-  sheet.addRow([bad, `E2E Bad ${bad}`, '', 'call me']);
+  sheet.addRow([small, supplierNameFor(small)]);
+  sheet.addRow([bad, supplierNameFor(bad), '', 'call me']);
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
 
   await page.getByLabel(copy.imports.fileLabel).setInputFiles({
@@ -184,12 +187,12 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
   await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
   await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
   await search(page, good);
-  const row = rowOf(page, `E2E Uploaded ${good}`);
+  const row = rowOf(page, supplierNameFor(good));
   await expect(row).toBeVisible();
   await expect(row.getByText('A. Rao')).toBeVisible();
   await expect(row.getByText('GST-X')).toBeVisible();
   await search(page, small);
-  await expect(rowOf(page, `E2E Minimal ${small}`)).toBeVisible();
+  await expect(rowOf(page, supplierNameFor(small))).toBeVisible();
   await search(page, bad);
   await expect(page.getByText(s.empty)).toBeVisible();
 });

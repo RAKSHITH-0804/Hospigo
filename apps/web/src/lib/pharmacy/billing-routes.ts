@@ -26,6 +26,7 @@ export const BILLING_RULES: readonly Rule[] = [
   { method: 'PATCH', pattern: re('medicines-gst/bulk') },
   { method: 'GET', pattern: re('alerts/(missing-gst|low-stock|near-expiry)') },
   { method: 'GET', pattern: re('counter/(medicines|payment-modes)') },
+  { method: 'GET', pattern: re(`counter/medicines/${ID}/batches`) },
   { method: 'POST', pattern: re('sales/quote') },
   { method: 'POST', pattern: re('sales') },
   { method: 'GET', pattern: re('sales') },

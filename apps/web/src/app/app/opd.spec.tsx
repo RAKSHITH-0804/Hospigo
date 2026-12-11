@@ -22,7 +22,7 @@ jest.mock('@/lib/auth/guards', () => ({
   requireKind: jest.fn(async () => ({
     id: 'u1',
     displayName: 'Staff User',
-    email: 'staff@demo-north.example.test',
+    email: 'suresh.patil@lakeshore.example.org',
     kind: 'HOSPITAL',
     hospitalName: 'Demo Hospital One',
     activeBranchId: 'b1',

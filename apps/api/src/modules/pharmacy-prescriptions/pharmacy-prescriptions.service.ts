@@ -1,3 +1,4 @@
+import { prescribedUnits } from './pharmacy-prescribed-units';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
@@ -262,6 +263,7 @@ export class PharmacyPrescriptionsService {
           select: {
             id: true,
             lineNo: true,
+            medicineId: true,
             medicineName: true,
             isUnlisted: true,
             dose: true,
@@ -319,12 +321,16 @@ export class PharmacyPrescriptionsService {
         lines: c.prescriptionItems.map((i) => ({
           id: i.id,
           lineNo: i.lineNo,
+          /** the catalogue medicine (null for an unlisted one): what the counter bills */
+          medicineId: i.medicineId,
           medicineName: i.medicineName,
           isUnlisted: i.isUnlisted,
           dose: i.dose,
           frequency: i.frequency,
           duration: i.duration,
           instructions: i.instructions,
+          /** single units asked for (dose x times a day x days) when it can be read; null otherwise */
+          prescribedUnits: prescribedUnits(i),
           state: stateOf.get(i.id) ?? 'PENDING',
           status: lineStatus(stateOf.get(i.id), left.expired),
         })),

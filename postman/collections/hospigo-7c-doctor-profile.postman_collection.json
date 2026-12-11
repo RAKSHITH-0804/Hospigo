@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo 7c doctor profile",
-    "description": "Step 7c (API): doctor profile details (printed name, qualifications, speciality, registration number) and the copy a completed prescription keeps. BEFORE RUNNING: (1) npm run prisma:migrate -w @hospigo/api  (2) re-run the dev seed so the roles get the new permissions: NODE_ENV=development npm run prisma:seed -w @hospigo/api  (3) restart the API on port 3000. Select the Hospigo Local environment (staffPassword and superadminPassword), then Run collection. It uses Doctor North 3, puts that profile back as it was, and makes ONE paid visit and one completed prescription to prove the copy never changes. About 4 logins count against the login IP limit (20 per minute).",
+    "description": "Step 7c (API): doctor profile details (printed name, qualifications, speciality, registration number) and the copy a completed prescription keeps. BEFORE RUNNING: (1) npm run prisma:migrate -w @hospigo/api  (2) re-run the dev seed so the roles get the new permissions: NODE_ENV=development npm run prisma:seed -w @hospigo/api  (3) restart the API on port 3000. Select the Hospigo Local environment (staffPassword and superadminPassword), then Run collection. It uses Prakash Hegde, puts that profile back as it was, and makes ONE paid visit and one completed prescription to prove the copy never changes. About 4 logins count against the login IP limit (20 per minute).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -9,7 +9,7 @@
       "name": "0 Setup",
       "item": [
         {
-          "name": "1 Login Doctor North 3",
+          "name": "1 Login Prakash Hegde",
           "request": {
             "method": "POST",
             "header": [
@@ -31,7 +31,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -78,7 +78,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -124,7 +124,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -170,7 +170,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -999,7 +999,7 @@
       "name": "3 A completed prescription keeps its copy",
       "item": [
         {
-          "name": "24 Find Doctor North 3",
+          "name": "24 Find Prakash Hegde",
           "request": {
             "method": "GET",
             "header": [
@@ -1517,19 +1517,19 @@
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "doctorEmail",
-      "value": "doctor3@demo-north.example.test"
+      "value": "prakash.hegde@lakeshore.example.org"
     },
     {
       "key": "superEmail",
-      "value": "superadmin@demo-north.example.test"
+      "value": "anil.kulkarni@lakeshore.example.org"
     },
     {
       "key": "southSuperEmail",
-      "value": "superadmin@demo-south.example.test"
+      "value": "vikram.singh@greenfield.example.org"
     }
   ]
 }

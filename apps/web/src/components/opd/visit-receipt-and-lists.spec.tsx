@@ -105,9 +105,9 @@ describe('VisitReceipt', () => {
   const copy = staffCopy.opd.receipt;
 
   it('shows token, numbers, patient, doctor, lines, total and the cash payment, in paise-exact money', () => {
-    render(<VisitReceipt visit={visit()} hospitalName="Demo North Clinic" />);
+    render(<VisitReceipt visit={visit()} hospitalName="Lakeshore Hospital" />);
     const receipt = screen.getByLabelText(copy.title);
-    expect(within(receipt).getByText('Demo North Clinic')).toBeTruthy();
+    expect(within(receipt).getByText('Lakeshore Hospital')).toBeTruthy();
     expect(within(receipt).getByTestId('receipt-token').textContent).toBe('T7');
     for (const text of [
       '2627/00012',

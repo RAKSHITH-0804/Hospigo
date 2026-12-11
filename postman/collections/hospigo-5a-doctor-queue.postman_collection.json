@@ -31,7 +31,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -80,7 +80,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorAEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorAEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -126,7 +126,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{doctorBEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{doctorBEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -172,7 +172,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{nurseEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -218,7 +218,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southDoctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southDoctorEmail}}\",\"password\":\"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -275,10 +275,10 @@
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
                   "const items = pm.response.json().items;",
-                  "const a = items.find(d => d.name === 'Doctor North 2');",
-                  "const b = items.find(d => d.name === 'Doctor North 3');",
+                  "const a = items.find(d => d.name === 'Sunita Deshpande');",
+                  "const b = items.find(d => d.name === 'Prakash Hegde');",
                   "pm.test('doctors 2 and 3 are available with a fee', () => {",
-                  "  pm.expect(a, 'Doctor North 2').to.exist; pm.expect(b, 'Doctor North 3').to.exist;",
+                  "  pm.expect(a, 'Sunita Deshpande').to.exist; pm.expect(b, 'Prakash Hegde').to.exist;",
                   "  pm.expect(a.available).to.eql(true); pm.expect(b.available).to.eql(true);",
                   "});",
                   "pm.collectionVariables.set('cDocAProfile', a.id);",
@@ -1827,23 +1827,23 @@
     },
     {
       "key": "receptionEmail",
-      "value": "receptionist1@demo-north.example.test"
+      "value": "kavita.rao@lakeshore.example.org"
     },
     {
       "key": "doctorAEmail",
-      "value": "doctor2@demo-north.example.test"
+      "value": "sunita.deshpande@lakeshore.example.org"
     },
     {
       "key": "doctorBEmail",
-      "value": "doctor3@demo-north.example.test"
+      "value": "prakash.hegde@lakeshore.example.org"
     },
     {
       "key": "nurseEmail",
-      "value": "nurse1@demo-north.example.test"
+      "value": "lakshmi.menon@lakeshore.example.org"
     },
     {
       "key": "southDoctorEmail",
-      "value": "doctor1@demo-south.example.test"
+      "value": "amit.verma@greenfield.example.org"
     }
   ]
 }

@@ -11,7 +11,7 @@
     },
     {
       "key": "superEmail",
-      "value": "superadmin@demo-north.example.test"
+      "value": "anil.kulkarni@lakeshore.example.org"
     },
     {
       "key": "hqAdminEmail",
@@ -137,7 +137,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -186,7 +186,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+                  "const north = pm.response.json().items.find(h => h.code === 'LAKESHORE');",
                   "pm.test('north is listed', () => pm.expect(north).to.exist);",
                   "pm.collectionVariables.set('northId', north.id);"
                 ]

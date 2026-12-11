@@ -59,7 +59,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
   patientUrl = page.url();
   await page.getByRole('link', { name: 'New visit' }).click();
-  await page.getByRole('radio', { name: /Doctor North 2/ }).check();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
   await page
     .getByRole('button', { name: /Take cash/ })
     .first()

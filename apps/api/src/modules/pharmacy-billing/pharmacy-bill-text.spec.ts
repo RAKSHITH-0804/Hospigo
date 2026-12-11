@@ -85,7 +85,7 @@ describe('plain text bill', () => {
       data({ departmentName: 'Operation Theatre', duplicate: true, roundOffPaise: 0 }),
       80,
     );
-    expect(t).toContain('Given to hospital department: Operation Theatre');
+    expect(t).toContain('Paid by patient, given to hospital department Operation Theatre');
     expect(t).toContain('*** DUPLICATE ***');
     expect(t).not.toContain('Round off');
     expect(t).not.toContain('Discount');

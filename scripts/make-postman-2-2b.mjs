@@ -63,14 +63,14 @@ const setup = [
   login(
     '3 Login Super Admin (north main)',
     '/auth/hospital/login',
-    { accessCode: 'demo-north-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
+    { accessCode: 'lakeshore-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
     'hSuper',
   ),
   req('4 HQ Admin finds north and HQ Staff', 'GET', '/indigo/hospitals', {
     token: 'hqAdmin',
     tests: [
       status(200),
-      "const north = pm.response.json().items.find(h => h.code === 'DEMO_NORTH');",
+      "const north = pm.response.json().items.find(h => h.code === 'LAKESHORE');",
       "pm.test('north is listed', () => pm.expect(north).to.exist);",
       "pm.collectionVariables.set('northId', north.id);",
     ],
@@ -203,7 +203,7 @@ const collection = {
   },
   variable: [
     { key: 'baseUrl', value: 'http://127.0.0.1:3000' },
-    { key: 'superEmail', value: 'superadmin@demo-north.example.test' },
+    { key: 'superEmail', value: 'anil.kulkarni@lakeshore.example.org' },
     { key: 'hqAdminEmail', value: 'hq.admin@indigo.example.org' },
     { key: 'hqStaffEmail', value: 'hq.staff@indigo.example.org' },
   ],

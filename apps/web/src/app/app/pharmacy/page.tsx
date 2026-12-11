@@ -11,6 +11,10 @@ import { PharmacyHome, type PharmacyTab } from '@/components/pharmacy/pharmacy-h
 import { StockChangesScreen } from '@/components/pharmacy/stock-changes-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
+import Link from 'next/link';
+import { buttonVariants } from '@/components/ui/button';
+import { staffCopy } from '@/config/staff-copy';
+import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
 import { requireKind } from '@/lib/auth/guards';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import { API_PHARMACY_STOCK_OVERVIEW, type OverviewResponse } from '@/lib/pharmacy/stock-types';
@@ -108,6 +112,7 @@ export default async function PharmacyPage({
             may(PHARMACY_PERMISSION.dispenseWrite) || may(PHARMACY_PERMISSION.prescriptionsPrint)
           }
           canPrint={may(PHARMACY_PERMISSION.prescriptionsPrint)}
+          canBill={may(PHARMACY_PERMISSION.dispenseWrite)}
           canLog={may(PHARMACY_PERMISSION.settingsWrite)}
           canSettings={may(PHARMACY_PERMISSION.settingsWrite)}
         />
@@ -184,6 +189,17 @@ export default async function PharmacyPage({
     <PharmacyHome
       tabs={tabs}
       initialTab={typeof wanted === 'string' ? wanted : undefined}
+      actions={
+        may(PHARMACY_PERMISSION.salesWrite) || may(PHARMACY_PERMISSION.dispenseWrite) ? (
+          <Link
+            href={COUNTER_HREF}
+            className={buttonVariants({ variant: 'default' })}
+            data-testid="pb-new-sale-link"
+          >
+            {staffCopy.pharmacy.billing.newSale}
+          </Link>
+        ) : null
+      }
       top={
         home && home.status === 'ok' ? (
           <PharmacyHomeTiles summary={home.data} tabs={tabs.map((t) => t.value)} />

@@ -183,7 +183,7 @@ Tenant ids and module lists come from the access token context — never from cl
 ```bash
 curl -sS -X POST "$API_URL/auth/hospital/login" \
   -H 'Content-Type: application/json' \
-  -d '{"accessCode":"demo-north-main","email":"staff@demo-north.example.test","password":"<password>"}'
+  -d '{"accessCode":"lakeshore-main","email":"suresh.patil@lakeshore.example.org","password":"<password>"}'
 
 curl -sS -X POST "$API_URL/auth/hq/login" \
   -H 'Content-Type: application/json' \

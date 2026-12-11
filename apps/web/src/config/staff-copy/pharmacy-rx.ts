@@ -55,6 +55,7 @@ export const pharmacyRxCopy = {
     close: 'Close',
     opened: 'Opening or printing this prescription is recorded.',
     print: 'Print prescription',
+    billThis: 'Bill this',
     columns: {
       medicine: 'Medicine',
       dose: 'Dose',

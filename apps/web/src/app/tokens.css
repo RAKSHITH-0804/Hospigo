@@ -98,6 +98,12 @@ html:root {
   --size-pb-money-field: 7rem;
   --size-pb-qty-field: 4.5rem;
   --size-pb-pre-ch: 100ch;
+  --size-pb-counter-side: 23rem;
+  --size-pb-line-name: 11rem;
+  --size-pb-unit-field: 7rem;
+  --size-pb-results-max: 22rem;
+  --size-pb-pay-label: 4.5rem;
+  --size-pb-grand: 1.5rem;
 
   /* Motion: 150 to 200 ms, none for people who ask for less */
   --duration-fast: 150ms;

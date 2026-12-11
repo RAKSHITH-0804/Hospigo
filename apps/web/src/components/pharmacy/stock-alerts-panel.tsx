@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
+import { formatDate } from '@/lib/format-datetime';
 import { billingGet } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import type { LowStockRow, NearExpiryRow, Paged } from '@/lib/pharmacy/billing-types';
@@ -110,7 +111,7 @@ function NearExpiry() {
   const columns: DataTableColumn<NearRow>[] = [
     { id: 'name', header: c.name, cell: (r) => r.name },
     { id: 'batch', header: c.batch, cell: (r) => r.batchNumber },
-    { id: 'expiry', header: c.expiry, cell: (r) => r.expiryDate },
+    { id: 'expiry', header: c.expiry, cell: (r) => formatDate(r.expiryDate) },
     { id: 'units', header: c.onHand, cell: (r) => String(r.quantityOnHand) },
     {
       id: 'left',

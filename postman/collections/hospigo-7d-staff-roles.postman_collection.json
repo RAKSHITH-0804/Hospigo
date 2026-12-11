@@ -1,7 +1,7 @@
 {
  "info": {
   "name": "Hospigo 7d staff and roles",
-  "description": "Step 7d (API): staff list, add, change, switch off and on, roles and permissions, the staff code format and My profile for every role. BEFORE RUNNING: (1) npm run prisma:migrate -w @hospigo/api  (2) re-run the dev seed so the roles get the new permission list: NODE_ENV=development npm run prisma:seed -w @hospigo/api  (3) restart the API on port 3000. Select the Hospigo Local environment (staffPassword and superadminPassword), then Run collection. It adds ONE test role (Postman 7d role) and ONE test person (pm7d.test@demo-north.example.test), switched OFF at the end; later runs reuse them, so nothing piles up. The staff code format is put back. Nothing is deleted anywhere. The email code flows that need a real mailbox are proven in the automated tests; here only the refusals are checked. About 3 logins count against the login IP limit (20 per minute).",
+  "description": "Step 7d (API): staff list, add, change, switch off and on, roles and permissions, the staff code format and My profile for every role. BEFORE RUNNING: (1) npm run prisma:migrate -w @hospigo/api  (2) re-run the dev seed so the roles get the new permission list: NODE_ENV=development npm run prisma:seed -w @hospigo/api  (3) restart the API on port 3000. Select the Hospigo Local environment (staffPassword and superadminPassword), then Run collection. It adds ONE test role (Postman 7d role) and ONE test person (farhan.sheikh@lakeshore.example.org), switched OFF at the end; later runs reuse them, so nothing piles up. The staff code format is put back. Nothing is deleted anywhere. The email code flows that need a real mailbox are proven in the automated tests; here only the refusals are checked. About 3 logins count against the login IP limit (20 per minute).",
   "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
  },
  "variable": [
@@ -11,15 +11,15 @@
   },
   {
    "key": "superEmail",
-   "value": "superadmin@demo-north.example.test"
+   "value": "anil.kulkarni@lakeshore.example.org"
   },
   {
    "key": "receptionEmail",
-   "value": "receptionist1@demo-north.example.test"
+   "value": "kavita.rao@lakeshore.example.org"
   },
   {
    "key": "southSuperEmail",
-   "value": "superadmin@demo-south.example.test"
+   "value": "vikram.singh@greenfield.example.org"
   }
  ],
  "item": [
@@ -49,7 +49,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+       "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
        "options": {
         "raw": {
          "language": "json"
@@ -96,7 +96,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"accessCode\":\"demo-north-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+       "raw": "{\"accessCode\":\"lakeshore-main\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
        "options": {
         "raw": {
          "language": "json"
@@ -142,7 +142,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"accessCode\":\"demo-south-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+       "raw": "{\"accessCode\":\"greenfield-main\",\"email\":\"{{southSuperEmail}}\",\"password\":\"{{superadminPassword}}\"}",
        "options": {
         "raw": {
          "language": "json"
@@ -403,7 +403,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?q=demo-north",
+       "raw": "{{baseUrl}}/staff?q=lakeshore",
        "host": [
         "{{baseUrl}}"
        ],
@@ -413,7 +413,7 @@
        "query": [
         {
          "key": "q",
-         "value": "demo-north"
+         "value": "lakeshore"
         }
        ]
       }
@@ -425,7 +425,7 @@
         "type": "text/javascript",
         "exec": [
          "pm.test('200', () => pm.response.to.have.status(200));",
-         "pm.test('nobody from north', () => pm.response.json().items.forEach(s => pm.expect(s.email).to.not.include('demo-north')));"
+         "pm.test('nobody from north', () => pm.response.json().items.forEach(s => pm.expect(s.email).to.not.include('lakeshore')));"
         ]
        }
       }
@@ -1205,7 +1205,7 @@
         "type": "text/javascript",
         "exec": [
          "pm.test('200', () => pm.response.to.have.status(200));",
-         "const mine = pm.response.json().items.find(s => s.email === 'pm7d.test@demo-north.example.test'); pm.collectionVariables.set('sId', mine ? mine.id : '');"
+         "const mine = pm.response.json().items.find(s => s.email === 'farhan.sheikh@lakeshore.example.org'); pm.collectionVariables.set('sId', mine ? mine.id : '');"
         ]
        }
       }
@@ -1236,7 +1236,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"name\":\"Postman Seven D\",\"email\":\"PM7D.Test@demo-north.example.test\",\"phone\":\"98765 43210\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+       "raw": "{\"name\":\"Postman Seven D\",\"email\":\"farhan.sheikh@lakeshore.example.org\",\"phone\":\"98765 43210\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
        "options": {
         "raw": {
          "language": "json"
@@ -1251,7 +1251,7 @@
         "type": "text/javascript",
         "exec": [
          "pm.test('201 the first time, 400 email DUPLICATE afterwards (any letter case)', () => { if (pm.collectionVariables.get('sId')) { pm.response.to.have.status(400); pm.expect(pm.response.json().reason).to.eql('DUPLICATE'); } else { pm.response.to.have.status(201); } });",
-         "if (pm.response.code === 201) { const j = pm.response.json(); pm.collectionVariables.set('sId', j.staff.id); pm.test('invited, with a code in the chosen format, email stored in lower case', () => { pm.expect(j.staff.status).to.eql('INVITED'); pm.expect(j.staff.code).to.match(/^PM7\\d{4,}$/); pm.expect(j.staff.email).to.eql('pm7d.test@demo-north.example.test'); pm.expect(j.activationSent).to.be.a('boolean'); pm.expect(j.staff).to.not.have.property('passwordHash'); }); }"
+         "if (pm.response.code === 201) { const j = pm.response.json(); pm.collectionVariables.set('sId', j.staff.id); pm.test('invited, with a code in the chosen format, email stored in lower case', () => { pm.expect(j.staff.status).to.eql('INVITED'); pm.expect(j.staff.code).to.match(/^PM7\\d{4,}$/); pm.expect(j.staff.email).to.eql('farhan.sheikh@lakeshore.example.org'); pm.expect(j.activationSent).to.be.a('boolean'); pm.expect(j.staff).to.not.have.property('passwordHash'); }); }"
         ]
        }
       }
@@ -1282,7 +1282,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"name\": \"Evil\", \"email\": \"evil@demo-north.example.test\", \"branchIds\": [\"{{mainBranchId}}\"], \"roles\": [{\"roleId\": \"{{rId}}\"}]}",
+       "raw": "{\"name\": \"Evil\", \"email\": \"imran.qureshi@lakeshore.example.org\", \"branchIds\": [\"{{mainBranchId}}\"], \"roles\": [{\"roleId\": \"{{rId}}\"}]}",
        "options": {
         "raw": {
          "language": "json"
@@ -1327,7 +1327,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"name\":\"No Branch\",\"email\":\"nobranch.pm7d@demo-north.example.test\",\"branchIds\":[],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+       "raw": "{\"name\":\"No Branch\",\"email\":\"karthik.nair@lakeshore.example.org\",\"branchIds\":[],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
        "options": {
         "raw": {
          "language": "json"
@@ -1373,7 +1373,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"name\":\"No Role\",\"email\":\"norole.pm7d@demo-north.example.test\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[]}",
+       "raw": "{\"name\":\"No Role\",\"email\":\"nandini.rao@lakeshore.example.org\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[]}",
        "options": {
         "raw": {
          "language": "json"
@@ -1465,7 +1465,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"name\":\"Cross\",\"email\":\"cross.pm7d@demo-south.example.test\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
+       "raw": "{\"name\":\"Cross\",\"email\":\"harish.menon@greenfield.example.org\",\"branchIds\":[\"{{mainBranchId}}\"],\"roles\":[{\"roleId\":\"{{rId}}\"}]}",
        "options": {
         "raw": {
          "language": "json"
@@ -1824,7 +1824,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?q=superadmin@demo-north",
+       "raw": "{{baseUrl}}/staff?q=superadmin@lakeshore",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1834,7 +1834,7 @@
        "query": [
         {
          "key": "q",
-         "value": "superadmin@demo-north"
+         "value": "superadmin@lakeshore"
         }
        ]
       }

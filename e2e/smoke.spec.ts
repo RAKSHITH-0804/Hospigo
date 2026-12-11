@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeSessions, sharedSession } from './helpers';
+import { personNameFor } from './realistic';
 
 /**
  * The main OPD flow, end to end in a real browser, with the seeded DEMO users (fake hospitals).
@@ -18,7 +19,7 @@ let seq = 0;
 
 async function registerPatient(page: Page, label: string): Promise<{ name: string; url: string }> {
   seq += 1;
-  const name = `E2E ${label} ${stamp}${seq}`;
+  const name = personNameFor(`${label}${stamp}${seq}`);
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(name);
   await page.getByRole('button', { name: 'Age', exact: true }).click();
@@ -48,7 +49,7 @@ test('reception registers a patient and takes a visit with cash payment', async 
   const page = await sharedSession(browser, 'reception');
   const patient = await registerPatient(page, 'Smoke');
   patientName = patient.name;
-  visitId = await takeVisitWithCash(page, /Doctor North 2/);
+  visitId = await takeVisitWithCash(page, /Sunita Deshpande/);
   const receipt = page.locator('main');
   await expect(receipt).toContainText(patientName);
   await expect(receipt).toContainText('Token: T');
@@ -103,7 +104,7 @@ test('the doctor writes a consultation, completes it, and both prints open (repo
 test('reception asks to cancel a visit and an Admin approves it', async ({ browser }) => {
   const page = await sharedSession(browser, 'reception');
   const patient = await registerPatient(page, 'Cancel');
-  await takeVisitWithCash(page, /Doctor North 3/);
+  await takeVisitWithCash(page, /Prakash Hegde/);
   await page.goto(patient.url);
   await page.getByText('Visits', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Cancel visit' }).first().click();

@@ -15,38 +15,38 @@ const ACCOUNTS: Record<
   }
 > = {
   reception: {
-    email: 'receptionist1@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'kavita.rao@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
   nurse: {
-    email: 'nurse1@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'lakshmi.menon@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
   doctor: {
-    email: 'doctor2@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'sunita.deshpande@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
   superadmin: {
-    email: 'superadmin@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'anil.kulkarni@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_SUPERADMIN_PASSWORD',
   },
   branchadmin: {
-    email: 'branchadmin@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'meera.iyer@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_BRANCH_ADMIN_PASSWORD',
   },
   pharmacist: {
-    email: 'pharmacist1@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'arjun.reddy@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
   pharmacyadmin: {
-    email: 'pharmacyadmin1@demo-north.example.test',
-    accessCode: 'demo-north-main',
+    email: 'priya.sharma@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
 };

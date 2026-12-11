@@ -18,7 +18,7 @@ import {
   DEV_SEED_STATES,
 } from './dev-patient-names';
 
-const DEMO_HOSPITAL_CODES = ['DEMO_NORTH', 'DEMO_SOUTH'] as const;
+const DEMO_HOSPITAL_CODES = ['LAKESHORE', 'GREENFIELD'] as const;
 
 /**
  * Dev-only fake patients for DEMO_* hospitals.
@@ -60,7 +60,7 @@ export async function seedDevPatients(prisma: PrismaClient): Promise<void> {
     }
 
     const customFields =
-      code === 'DEMO_NORTH'
+      code === 'LAKESHORE'
         ? await prisma.patientCustomField.findMany({
             where: { tenantId: hospital.id, isActive: true },
             include: { options: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } } },
@@ -68,7 +68,7 @@ export async function seedDevPatients(prisma: PrismaClient): Promise<void> {
         : [];
 
     const toCreate = DEV_SEED_PATIENT_TARGET - existing;
-    const phoneBase = code === 'DEMO_NORTH' ? 7_000_000_000 : 7_100_000_000;
+    const phoneBase = code === 'LAKESHORE' ? 7_000_000_000 : 7_100_000_000;
 
     for (let i = 0; i < toCreate; i++) {
       const index = existing + i;
@@ -130,7 +130,7 @@ export async function seedDevPatients(prisma: PrismaClient): Promise<void> {
               },
             });
 
-            if (code === 'DEMO_NORTH' && index % 4 === 0 && customFields.length > 0) {
+            if (code === 'LAKESHORE' && index % 4 === 0 && customFields.length > 0) {
               for (const field of customFields.slice(0, 3)) {
                 if (field.dataType === 'DROPDOWN' && field.options[0]) {
                   await tx.patientCustomFieldValue.create({

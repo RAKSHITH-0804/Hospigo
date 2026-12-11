@@ -115,7 +115,7 @@ describe('shell frame', () => {
   it('expanded header puts hospital name on its own ellipsis row', async () => {
     render(
       <AppShell
-        title="Demo North Clinic"
+        title="Lakeshore Hospital"
         brandLabel={staffCopy.brand}
         items={[{ href: '/app', label: 'Dashboard', icon: 'dashboard' }]}
         userDisplayName="Ada"
@@ -131,7 +131,7 @@ describe('shell frame', () => {
     const sidebar = screen.getByTestId('shell-sidebar');
     const hospital = sidebar.querySelector('.shell-brand-hospital');
     expect(hospital).toBeTruthy();
-    expect(hospital?.textContent).toBe('Demo North Clinic');
+    expect(hospital?.textContent).toBe('Lakeshore Hospital');
     expect(hospital?.classList.contains('shell-brand-hospital')).toBe(true);
     expect(hospital?.classList.contains('truncate')).toBe(true);
     const wordmark = within(sidebar).getByText(staffCopy.brand);

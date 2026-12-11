@@ -56,6 +56,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(strip).toMatchObject({
         amountPaise: 10_000,
         ratePaise: 8_929,
+        unitRatePaise: 8_929,
         gstPaise: 1_071,
         gstRateBp: 1200,
         listUnitPricePaise: 10_000,
@@ -63,6 +64,8 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(loose).toMatchObject({
         amountPaise: 3_000,
         quantityUnits: 3,
+        // three tablets: the price of ONE tablet without GST (same as the bill print)
+        unitRatePaise: Math.round(loose.ratePaise / 3),
         listUnitPricePaise: 1_000,
       });
       expect(box).toMatchObject({ amountPaise: 50_000, quantityUnits: 50 });
@@ -107,6 +110,52 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         lines: [{ medicineId: m.id, unit: 'STRIP', quantity: 2, batchId: late.id }],
       });
       expect(o.body.lines.map((l: { batchNumber: string }) => l.batchNumber)).toEqual(['LATE']);
+    });
+
+    it('the batch list of a medicine for the counter: earliest expiry first, nothing inside the stop window, empty batches left out', async () => {
+      const m = await k.medicine();
+      for (const [batchNumber, expiry, qty] of [
+        ['LATER', '12/2030', 2],
+        ['SOON', '04/2027', 3],
+        ['TOONEAR', '02/2027', 4],
+      ] as const) {
+        await k.receive(m.id, supplier, { enteredQuantity: qty, expiry, batchNumber });
+      }
+      const r = await k
+        .http()
+        .get(`/pharmacy/counter/medicines/${m.id}/batches`)
+        .set(k.as(k.t.pharmacist));
+      expect(r.status).toBe(200);
+      expect(
+        r.body.items.map((b: { batchNumber: string; units: number }) => [b.batchNumber, b.units]),
+      ).toEqual([
+        ['SOON', 30],
+        ['LATER', 20],
+      ]);
+      expect(Object.keys(r.body.items[0]).sort()).toEqual([
+        'batchNumber',
+        'expiryDate',
+        'id',
+        'units',
+      ]);
+      // a batch of it can be named in a quote
+      const quoteNamed = await quote(k.t.pharmacist, {
+        lines: [{ medicineId: m.id, unit: 'STRIP', quantity: 1, batchId: r.body.items[1].id }],
+      });
+      expect(quoteNamed.body.lines[0].batchNumber).toBe('LATER');
+      // hospital B does not see the medicine; a receptionist is refused
+      expect(
+        (await k.http().get(`/pharmacy/counter/medicines/${m.id}/batches`).set(k.as(k.t.adminB)))
+          .body.items ?? [],
+      ).toEqual([]);
+      expect(
+        (
+          await k
+            .http()
+            .get(`/pharmacy/counter/medicines/${m.id}/batches`)
+            .set(k.as(k.t.receptionist))
+        ).status,
+      ).toBe(403);
     });
 
     it('a batch inside the stop window (3 months) is never suggested and cannot be named; one day outside is sold', async () => {
@@ -482,6 +531,31 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       });
     });
 
+    it('a prescription line carries the units it asks for, and the counter finds medicines by id, not by name', async () => {
+      const { m } = await stocked(4);
+      const r = await k.rx({ lines: 1 });
+      const detail = await k
+        .http()
+        .get(`/pharmacy/prescriptions/${r.consultationId}`)
+        .set(k.as(k.t.pharmacist));
+      // 1 tablet, 3 times a day, 5 days
+      expect(detail.body.lines[0].prescribedUnits).toBe(15);
+      const byId = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .query({ ids: m.id })
+        .set(k.as(k.t.pharmacist));
+      expect(byId.status).toBe(200);
+      expect(byId.body.items.map((x: { id: string }) => x.id)).toEqual([m.id]);
+      expect(byId.body.items[0].canSell).toBe(true);
+      const other = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .query({ ids: m.id })
+        .set(k.as(k.t.adminB));
+      expect(other.body.items ?? []).toEqual([]);
+    });
+
     it('a sale made on a prescription takes the patient and doctor from it and marks the lines given', async () => {
       const { m } = await stocked(4, { schedule: 'H1' });
       const r = await k.rx({ lines: 2 });
@@ -626,6 +700,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       const routes: Array<[string, string]> = [
         ['get', '/pharmacy/counter/medicines?q=ab'],
         ['get', '/pharmacy/counter/payment-modes'],
+        ['get', '/pharmacy/counter/medicines/abc123/batches'],
         ['post', '/pharmacy/sales/quote'],
         ['post', '/pharmacy/sales'],
         ['get', '/pharmacy/sales'],

@@ -24,6 +24,7 @@ import { isSellableBatch, minSellableExpiry } from './pharmacy-expiry-window';
 import { PharmacyNumbering } from './pharmacy-numbering';
 import { shiftForMoney } from './pharmacy-shift-scope';
 import {
+  divRound,
   listAmount,
   listUnitPrice,
   roundBill,
@@ -352,6 +353,8 @@ export class PharmacySalesService {
         offerId: a.offerId,
         gstRateBp: a.medicine.gstRateBp,
         ratePaise: a.taxablePaise,
+        /** the price of ONE entered unit without GST: what the bill prints as Rate */
+        unitRatePaise: divRound(a.taxablePaise, a.quantityEntered),
         gstPaise: a.gstPaise,
         lineTotalPaise: a.lineTotalPaise,
         needsRegister: a.medicine.schedule === 'H1' || a.medicine.schedule === 'NARCOTIC',
@@ -373,6 +376,21 @@ export class PharmacySalesService {
   async searchMedicines(actor: PharmacyActor, q: string) {
     const term = q.trim().slice(0, SALE_LIMITS.searchMax);
     if (term.length < 2) return { items: [] };
+    return this.counterRows(actor, {
+      where: Prisma.sql`(m.name ILIKE ${likeOf(term)} OR m.code ILIKE ${likeOf(term)})`,
+      order: Prisma.sql`(m.name ILIKE ${likeOf(term).slice(1)}) DESC, m.name, m.id`,
+    });
+  }
+
+  /** The same rows for medicines named by id (a prescription brought to the counter): no name lookup. */
+  async medicinesByIds(actor: PharmacyActor, ids: string[]) {
+    return this.counterRows(actor, {
+      where: Prisma.sql`m.id IN (${Prisma.join(ids)})`,
+      order: Prisma.sql`m.name, m.id`,
+    });
+  }
+
+  private async counterRows(actor: PharmacyActor, f: { where: Prisma.Sql; order: Prisma.Sql }) {
     return this.tenantDb.withTenant(async (tx) => {
       const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
       const rows = await tx.$queryRaw<
@@ -399,12 +417,12 @@ export class PharmacySalesService {
           LEFT JOIN pharmacy_stock_batches b
             ON b.tenant_id = m.tenant_id AND b.medicine_id = m.id AND b.branch_id = ${actor.branchId}
          WHERE m.tenant_id = ${actor.tenantId} AND m.active
-           AND (m.name ILIKE ${likeOf(term)} OR m.code ILIKE ${likeOf(term)})
+           AND ${f.where}
            AND NOT EXISTS (SELECT 1 FROM pharmacy_branch_medicines pb
                             WHERE pb.tenant_id = m.tenant_id AND pb.branch_id = ${actor.branchId}
                               AND pb.medicine_id = m.id AND NOT pb.enabled)
          GROUP BY m.id
-         ORDER BY (m.name ILIKE ${`${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}) DESC, m.name, m.id
+         ORDER BY ${f.order}
          LIMIT 20`;
       return {
         items: rows.map((r) => ({
@@ -412,6 +430,40 @@ export class PharmacySalesService {
           gstSet: r.gstRateBp !== null,
           canSell: r.sellableUnits > 0 && r.gstRateBp !== null,
         })),
+      };
+    });
+  }
+
+  /** The batches the counter may pick for a line: stock on hand, not expired and outside the stop window. */
+  async counterBatches(actor: PharmacyActor, medicineId: string) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const m = await tx.medicine.findFirst({
+        where: { tenantId: actor.tenantId, id: medicineId, active: true },
+        select: { id: true, expiryStopMonths: true },
+      });
+      if (!m) return notFound();
+      const settings = await this.settingsOf(tx, actor.tenantId);
+      const today = hospitalToday(this.clock.now(), await hospitalZone(tx, actor.tenantId));
+      const stopMonths = m.expiryStopMonths ?? settings.defaultExpiryStopMonths;
+      const rows = await tx.pharmacyStockBatch.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId,
+          quantityOnHand: { gt: 0 },
+        },
+        orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, batchNumber: true, expiryDate: true, quantityOnHand: true },
+      });
+      return {
+        items: rows
+          .filter((b) => isSellableBatch(isoDate(b.expiryDate)!, today, stopMonths))
+          .map((b) => ({
+            id: b.id,
+            batchNumber: b.batchNumber,
+            expiryDate: isoDate(b.expiryDate),
+            units: b.quantityOnHand,
+          })),
       };
     });
   }
@@ -983,6 +1035,7 @@ export class PharmacySalesService {
         offerId: l.offerId,
         gstRateBp: l.gstRateBp,
         ratePaise: l.taxablePaise,
+        unitRatePaise: divRound(l.taxablePaise, l.quantityEntered),
         gstPaise: l.gstPaise,
         lineTotalPaise: l.lineTotalPaise,
       })),

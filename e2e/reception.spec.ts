@@ -24,7 +24,7 @@ test('register and take cash, then the queue shows the patient; search and filte
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
   await page.getByRole('link', { name: 'New visit' }).click();
-  await page.getByRole('radio', { name: /Doctor North 2/ }).check();
+  await page.getByRole('radio', { name: /Sunita Deshpande/ }).check();
   await page
     .getByRole('button', { name: /Take cash/ })
     .first()

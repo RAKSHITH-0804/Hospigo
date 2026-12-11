@@ -51,15 +51,15 @@ const setup = [
   login(
     'Login SuperAdmin (north main)',
     '/auth/hospital/login',
-    { accessCode: 'demo-north-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
+    { accessCode: 'lakeshore-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
     'xSuper',
   ),
   login(
     'Login Branch Admin (north main)',
     '/auth/hospital/login',
     {
-      accessCode: 'demo-north-main',
-      email: 'branchadmin@demo-north.example.test',
+      accessCode: 'lakeshore-main',
+      email: 'meera.iyer@lakeshore.example.org',
       password: '{{branchAdminPassword}}',
     },
     'xBranchAdmin',
@@ -67,7 +67,7 @@ const setup = [
   login(
     'Login Receptionist (north main)',
     '/auth/hospital/login',
-    { accessCode: 'demo-north-main', email: '{{receptionEmail}}', password: '{{staffPassword}}' },
+    { accessCode: 'lakeshore-main', email: '{{receptionEmail}}', password: '{{staffPassword}}' },
     'xRecv',
   ),
   login(
@@ -87,7 +87,7 @@ const setup = [
     tests: [
       status(200),
       'const items = pm.response.json().items;',
-      "const north = items.find(h => h.code === 'DEMO_NORTH'); const south = items.find(h => h.code === 'DEMO_SOUTH');",
+      "const north = items.find(h => h.code === 'LAKESHORE'); const south = items.find(h => h.code === 'GREENFIELD');",
       "pm.test('both demo hospitals are listed', () => { pm.expect(north).to.exist; pm.expect(south).to.exist; });",
       "pm.collectionVariables.set('xNorthId', north.id); pm.collectionVariables.set('xSouthId', south.id);",
       'const main = north.branches.find(b => b.isMain);',
@@ -338,8 +338,8 @@ const collection = {
   },
   variable: [
     { key: 'baseUrl', value: 'http://127.0.0.1:3000' },
-    { key: 'superEmail', value: 'superadmin@demo-north.example.test' },
-    { key: 'receptionEmail', value: 'receptionist1@demo-north.example.test' },
+    { key: 'superEmail', value: 'anil.kulkarni@lakeshore.example.org' },
+    { key: 'receptionEmail', value: 'kavita.rao@lakeshore.example.org' },
     { key: 'hqAdminEmail', value: 'hq.admin@indigo.example.org' },
     { key: 'hqStaffEmail', value: 'hq.staff@indigo.example.org' },
   ],

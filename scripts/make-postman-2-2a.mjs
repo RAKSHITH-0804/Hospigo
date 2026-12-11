@@ -51,13 +51,13 @@ const setup = [
   login(
     '1 Login Super Admin (north main)',
     '/auth/hospital/login',
-    { accessCode: 'demo-north-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
+    { accessCode: 'lakeshore-main', email: '{{superEmail}}', password: '{{superadminPassword}}' },
     'hSuper',
   ),
   login(
     '2 Login Receptionist (north main)',
     '/auth/hospital/login',
-    { accessCode: 'demo-north-main', email: '{{receptionEmail}}', password: '{{staffPassword}}' },
+    { accessCode: 'lakeshore-main', email: '{{receptionEmail}}', password: '{{staffPassword}}' },
     'hRecv',
   ),
   login(
@@ -193,8 +193,8 @@ const collection = {
   },
   variable: [
     { key: 'baseUrl', value: 'http://127.0.0.1:3000' },
-    { key: 'superEmail', value: 'superadmin@demo-north.example.test' },
-    { key: 'receptionEmail', value: 'receptionist1@demo-north.example.test' },
+    { key: 'superEmail', value: 'anil.kulkarni@lakeshore.example.org' },
+    { key: 'receptionEmail', value: 'kavita.rao@lakeshore.example.org' },
     { key: 'hqAdminEmail', value: 'hq.admin@indigo.example.org' },
     { key: 'hqStaffEmail', value: 'hq.staff@indigo.example.org' },
   ],

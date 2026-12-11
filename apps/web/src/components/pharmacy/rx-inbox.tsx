@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { counterRxHref } from '@/lib/pharmacy/billing-links';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EntityCard } from '@/components/ui/entity-card';
 import { InputField } from '@/components/ui/field';
@@ -62,11 +64,14 @@ type View = 'inbox' | 'log';
 export function RxInbox({
   canMark,
   canPrint,
+  canBill = false,
   canLog,
   canSettings,
 }: {
   canMark: boolean;
   canPrint: boolean;
+  /** may open the counter with this prescription (Bill this) */
+  canBill?: boolean;
   canLog: boolean;
   canSettings: boolean;
 }) {
@@ -307,6 +312,7 @@ export function RxInbox({
           id={openId}
           canMark={canMark}
           canPrint={canPrint}
+          canBill={canBill}
           onClose={() => setOpenId(null)}
           onChanged={reload}
         />
@@ -358,12 +364,14 @@ function RxModal({
   id,
   canMark,
   canPrint,
+  canBill,
   onClose,
   onChanged,
 }: {
   id: string;
   canMark: boolean;
   canPrint: boolean;
+  canBill: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -508,6 +516,15 @@ function RxModal({
           </p>
           {flash ? <Alert tone="danger">{flash}</Alert> : null}
           <div className="cluster">
+            {canBill && (detail.status === 'OPEN' || detail.status === 'PARTLY_DISPENSED') ? (
+              <Link
+                className={buttonVariants({ variant: 'default' })}
+                href={counterRxHref(detail.consultationId)}
+                data-testid="pb-bill-this"
+              >
+                {copy.detail.billThis}
+              </Link>
+            ) : null}
             {canPrint ? (
               <a
                 className="type-label text-primary underline-offset-4 hover:underline"
