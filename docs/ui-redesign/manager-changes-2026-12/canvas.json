@@ -1,0 +1,104 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-10T07:30:00Z"
+ },
+ "title": "Hospigo manager changes: screens to approve",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Consult.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1360,
+   "h": 1700,
+   "title": "Doctor consultation",
+   "expand": "fill"
+  },
+  "RegisterPatient.dc.html": {
+   "x": 1440,
+   "y": 0,
+   "w": 1360,
+   "h": 1060,
+   "title": "Register patient (revised)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PatientsList.dc.html": {
+   "x": 2880,
+   "y": 0,
+   "w": 1360,
+   "h": 1000,
+   "title": "Patients list: smaller actions, print menu (revised)",
+   "expand": "fill"
+  },
+  "NewVisitPaid.dc.html": {
+   "x": 1440,
+   "y": 1140,
+   "w": 1360,
+   "h": 820,
+   "title": "New visit after Take cash: same page (revised)",
+   "expand": "fill"
+  },
+  "PatientOverview.dc.html": {
+   "x": 2880,
+   "y": 1140,
+   "w": 1360,
+   "h": 1180,
+   "title": "Patient overview (revised)",
+   "expand": "fill"
+  },
+  "FileLabel.dc.html": {
+   "x": 0,
+   "y": 2480,
+   "w": 860,
+   "h": 940,
+   "title": "Patient file label 10.2 x 5.3 cm"
+  },
+  "Bill.dc.html": {
+   "x": 940,
+   "y": 2480,
+   "w": 880,
+   "h": 880,
+   "title": "Bill 21.1 x 14.7 cm"
+  },
+  "MenuAfter.dc.html": {
+   "x": 1900,
+   "y": 2480,
+   "w": 1360,
+   "h": 1200,
+   "title": "Menu after the changes"
+  },
+  "NegativeStock.dc.html": {
+   "x": 0,
+   "y": 3760,
+   "w": 1360,
+   "h": 860,
+   "title": "Negative stock: billing continues"
+  }
+ },
+ "order": [
+  "Consult.dc.html",
+  "RegisterPatient.dc.html",
+  "PatientsList.dc.html",
+  "NewVisitPaid.dc.html",
+  "PatientOverview.dc.html",
+  "FileLabel.dc.html",
+  "Bill.dc.html",
+  "MenuAfter.dc.html",
+  "NegativeStock.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -280,
+   "text": "Manager changes: screens to approve (revised 10 Dec evening)",
+   "kind": "title1",
+   "maxW": 4240
+  }
+ },
+ "designSystems": []
+}
