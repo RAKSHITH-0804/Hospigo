@@ -38,16 +38,31 @@ export function StockHint({ medicineId }: { medicineId: string }) {
     return <p className="type-small text-muted-foreground">{copy.failed}</p>;
   }
   const { item } = state;
+  const same = item.sameInStock ?? [];
+  const sameLine =
+    same.length > 0 ? (
+      <p className="type-small text-foreground" data-testid="stock-hint-same">
+        {copy.sameInStock.replace('{names}', same.join(', '))}
+      </p>
+    ) : null;
   if (item.offForBranch) {
-    return <p className="type-small text-destructive">{copy.off}</p>;
+    return (
+      <>
+        <p className="type-small text-destructive">{copy.off}</p>
+        {sameLine}
+      </>
+    );
   }
   return item.inStock ? (
     <p className="type-small text-foreground" data-testid="stock-hint">
       {copy.inStock.replace('{text}', breakdownText(item.available, item))}
     </p>
   ) : (
-    <p className="type-small text-destructive" data-testid="stock-hint">
-      {copy.none}
-    </p>
+    <>
+      <p className="type-small text-destructive" data-testid="stock-hint">
+        {copy.none}
+      </p>
+      {sameLine}
+    </>
   );
 }

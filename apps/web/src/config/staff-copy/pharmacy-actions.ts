@@ -56,7 +56,7 @@ export const pharmacyActionsCopy = {
   },
   returns: {
     newButton: 'New supplier return',
-    empty: 'No supplier returns yet.',
+    empty: 'No supplier returns yet. Use one to send expired or damaged stock back to a supplier.',
     columns: {
       when: 'Returned',
       supplier: 'Supplier',
@@ -76,6 +76,9 @@ export const pharmacyActionsCopy = {
       batchSearch: 'Add a batch',
       batchPlaceholder: 'Medicine name, code or batch number',
       batchNone: 'No batch matches.',
+      medicine: 'Medicine and batch',
+      itemsLabel: 'Batches to return',
+      noItems: 'No batch added yet. Search a batch above.',
       itemN: 'Item {n}',
       units: 'Units',
       reason: 'Reason (required)',

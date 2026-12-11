@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/states/empty-state';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { PatientRowActions } from '@/components/patients/patient-row-actions';
 import { Pagination } from '@/components/ui/pagination';
 import {
   directionForSort,
@@ -77,6 +78,7 @@ export function PatientsSearch({
   const [hint, setHint] = useState(initial.hint);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Latest values for timers and async callbacks (no stale closures, no effect loops).
   const paramsRef = useRef(params);
@@ -273,11 +275,16 @@ export function PatientsSearch({
       hideOnPhone: true,
     },
     {
-      id: 'registeredOn',
-      header: copy.search.columns.registeredOn,
-      cell: (row) => formatRegisteredOn(row.createdAt, dateLocale),
-      hideOnPhone: true,
-      ...sortColumn(PatientListSortColumn.REGISTERED, copy.search.columns.registeredOn),
+      id: 'actions',
+      header: copy.search.columns.actions,
+      cell: (row) => (
+        <PatientRowActions
+          patientId={row.id}
+          name={row.name}
+          canWrite={canWrite}
+          onNotice={setNotice}
+        />
+      ),
     },
   ];
 
@@ -377,6 +384,15 @@ export function PatientsSearch({
             data-busy={busy ? 'true' : 'false'}
           >
             <div className="flex min-w-0 flex-col gap-[var(--space-3)]">
+              {notice ? (
+                <p
+                  role="status"
+                  className="type-small text-muted-foreground"
+                  data-testid="patient-action-notice"
+                >
+                  {notice}
+                </p>
+              ) : null}
               <DataTable
                 columns={columns}
                 rows={result.items}

@@ -62,7 +62,7 @@ describe('Pharmacy bill print (HTTP, hospigo_test)', () => {
     const r = await print(k.t.pharmacist, saleId, 'A4');
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({
-      layout: 'A4',
+      layout: 'BILL',
       duplicate: false,
       saleNumber: number,
       customerName: 'Meera Nair',
@@ -127,7 +127,8 @@ describe('Pharmacy bill print (HTTP, hospigo_test)', () => {
       .put('/pharmacy/billing-settings')
       .set(k.as(k.t.admin))
       .send({ printPaperDefault: 'A5' });
-    expect((await print(k.t.pharmacist, saleId)).body.layout).toBe('A5');
+    // an old A5 setting prints as the bill (211 x 147 mm)
+    expect((await print(k.t.pharmacist, saleId)).body.layout).toBe('BILL');
   });
 
   it('refuses a bad layout; a pharmacist prints only their own bills; an admin any; others see nothing', async () => {

@@ -57,6 +57,40 @@ export class PharmacyReportsController {
     return this.reports.dailySales(actorOf(req), this.q(from, to, page));
   }
 
+  @Get('reports/day-collection')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({
+    summary:
+      'Money taken at the counter in one day, by person: cash, UPI, on credit, sold, returns, net',
+  })
+  dayCollection(
+    @Req() req: HttpReq,
+    @Query('date') date?: string,
+    @Query('userId') userId?: string,
+  ) {
+    return this.reports.dayCollection(actorOf(req), { date: textOf(date), userId: textOf(userId) });
+  }
+
+  @Get('reports/day-collection/export')
+  @PharmacyRateClass('export')
+  @RequirePermission(P.reportsRead, MODULE)
+  @ApiOperation({ summary: 'The day collection as an Excel file' })
+  async dayCollectionExport(
+    @Req() req: HttpReq,
+    @Res({ passthrough: true }) res: HttpRes,
+    @Query('date') date?: string,
+    @Query('userId') userId?: string,
+  ) {
+    const bytes = await this.reports.dayCollectionXlsx(actorOf(req), {
+      date: textOf(date),
+      userId: textOf(userId),
+    });
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', 'attachment; filename="pharmacy-day-collection.xlsx"');
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(bytes);
+  }
+
   @Get('reports/payment-modes')
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Money taken, dues taken and refunds paid, per payment mode' })

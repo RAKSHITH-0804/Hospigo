@@ -4,7 +4,7 @@ import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.service';
-import { breakdownUnits, type StockBreakdown } from './engine/stock-display';
+import { breakdownUnits, signedBreakdown, type StockBreakdown } from './engine/stock-display';
 import { StockEngine, type ReceiptResult, type StockCtx } from './engine/stock-engine.service';
 import { daysToExpiry, isExpired, isNearExpiry } from './engine/stock-expiry';
 import { computeReceiptLine } from './engine/stock-money';
@@ -24,7 +24,7 @@ import { parseAdjust, parsePreview, parseReceipt, parseSettings } from './pharma
 import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
 import { StockEngineError } from './engine/stock-errors';
 
-export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY';
+export type StockStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY' | 'NEGATIVE';
 
 const clampPage = (n: number | undefined): number =>
   Math.max(Math.trunc(Number.isFinite(n) ? Number(n) : 1), 1);
@@ -38,6 +38,8 @@ const likeOf = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}
 
 function statusOf(qty: number, expiry: string, today: string, soon: number): StockStatus {
   if (qty === 0) return 'EMPTY';
+  // sold before the goods were entered: it stays flagged until a receipt offsets it
+  if (qty < 0) return 'NEGATIVE';
   if (isExpired(expiry, today)) return 'EXPIRED';
   return isNearExpiry(expiry, today, soon) ? 'EXPIRING_SOON' : 'OK';
 }
@@ -200,7 +202,15 @@ export class PharmacyStockApiService {
       const [medicines, off, batches] = await Promise.all([
         tx.medicine.findMany({
           where: { tenantId: actor.tenantId, id: { in: ids } },
-          select: { id: true, unit: true, packUnit: true, unitsPerPack: true, packsPerBox: true },
+          select: {
+            id: true,
+            unit: true,
+            packUnit: true,
+            unitsPerPack: true,
+            packsPerBox: true,
+            composition: true,
+            strength: true,
+          },
         }),
         tx.pharmacyBranchMedicine.findMany({
           where: {
@@ -226,6 +236,12 @@ export class PharmacyStockApiService {
       const units = new Map<string, number>();
       for (const b of batches)
         units.set(b.medicineId, (units.get(b.medicineId) ?? 0) + b.quantityOnHand);
+      const sameInStock = await this.sameMedicineInStock(
+        tx,
+        actor,
+        ctx.today,
+        medicines.filter((m) => (offSet.has(m.id) ? 0 : (units.get(m.id) ?? 0)) === 0),
+      );
       return {
         today: ctx.today,
         items: medicines.map((m) => {
@@ -236,6 +252,9 @@ export class PharmacyStockApiService {
             available: breakdownUnits(available, m.unitsPerPack, m.packsPerBox),
             inStock: available > 0,
             offForBranch: offSet.has(m.id),
+            // brand names only (never a quantity, price or batch) of medicines with the same composition and
+            // strength that ARE in stock here; empty when this one is in stock or nothing matches
+            sameInStock: sameInStock.get(m.id) ?? [],
             unit: m.unit,
             packUnit: m.packUnit,
             unitsPerPack: m.unitsPerPack,
@@ -244,6 +263,79 @@ export class PharmacyStockApiService {
         }),
       };
     });
+  }
+
+  /**
+   * For medicines that are NOT in stock here: the names of other active medicines with the same composition (the
+   * generic name) and the same strength that can be sold in this branch today. Names only, at most three each.
+   */
+  private async sameMedicineInStock(
+    tx: TenantTx,
+    actor: PharmacyActor,
+    today: string,
+    notInStock: ReadonlyArray<{ id: string; composition: string | null; strength: string | null }>,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const asked = notInStock
+      .map((m) => ({
+        id: m.id,
+        composition: (m.composition ?? '').trim(),
+        strength: (m.strength ?? '').trim(),
+      }))
+      .filter((m) => m.composition !== '');
+    if (asked.length === 0) return result;
+    const key = (composition: string, strength: string) =>
+      `${composition.toLowerCase()}|${strength.toLowerCase()}`;
+    const candidates = await tx.medicine.findMany({
+      where: {
+        tenantId: actor.tenantId,
+        active: true,
+        OR: asked.map((m) => ({
+          composition: { equals: m.composition, mode: 'insensitive' as const },
+          strength: m.strength === '' ? null : { equals: m.strength, mode: 'insensitive' as const },
+        })),
+      },
+      select: { id: true, name: true, composition: true, strength: true },
+      orderBy: { name: 'asc' },
+    });
+    if (candidates.length === 0) return result;
+    const candidateIds = candidates.map((c) => c.id);
+    const [stocked, off] = await Promise.all([
+      tx.pharmacyStockBatch.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId: { in: candidateIds },
+          quantityOnHand: { gt: 0 },
+          expiryDate: { gte: new Date(`${today}T00:00:00.000Z`) },
+        },
+        select: { medicineId: true },
+      }),
+      tx.pharmacyBranchMedicine.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          medicineId: { in: candidateIds },
+          enabled: false,
+        },
+        select: { medicineId: true },
+      }),
+    ]);
+    const offIds = new Set(off.map((o) => o.medicineId));
+    const sellable = new Set(stocked.map((b) => b.medicineId).filter((id) => !offIds.has(id)));
+    for (const m of asked) {
+      const names = candidates
+        .filter(
+          (c) =>
+            c.id !== m.id &&
+            sellable.has(c.id) &&
+            key((c.composition ?? '').trim(), (c.strength ?? '').trim()) ===
+              key(m.composition, m.strength),
+        )
+        .map((c) => c.name);
+      if (names.length > 0) result.set(m.id, names.slice(0, 3));
+    }
+    return result;
   }
 
   // ------------------------------------------------------------------------------------------ overview
@@ -273,6 +365,7 @@ export class PharmacyStockApiService {
         out: Prisma.sql`AND sellable_units = 0`,
         expiring: Prisma.sql`AND expiring_units > 0`,
         expired: Prisma.sql`AND expired_units > 0`,
+        negative: Prisma.sql`AND negative_units < 0`,
       }[filter];
       const rows = await tx.$queryRaw<
         Array<{
@@ -288,6 +381,7 @@ export class PharmacyStockApiService {
           sellableUnits: number;
           expiredUnits: number;
           expiringUnits: number;
+          negativeUnits: number;
           earliestExpiry: string | null;
           total: number;
         }>
@@ -303,6 +397,7 @@ export class PharmacyStockApiService {
                  coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date < ${ctx.today}::date), 0)::int AS expired_units,
                  coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.expiry_date >= ${ctx.today}::date
                                                            AND b.expiry_date <= ${soonDate}::date), 0)::int AS expiring_units,
+                 coalesce(sum(b.quantity_on_hand) FILTER (WHERE b.quantity_on_hand < 0), 0)::int AS negative_units,
                  (min(b.expiry_date) FILTER (WHERE b.quantity_on_hand > 0))::text AS earliest_expiry
             FROM medicines m
             LEFT JOIN pharmacy_stock_batches b
@@ -312,10 +407,11 @@ export class PharmacyStockApiService {
         SELECT id, code, name, unit, "unitsPerPack", "packsPerBox", "packUnit",
                reorder_level AS "reorderLevel", active,
                sellable_units AS "sellableUnits", expired_units AS "expiredUnits",
-               expiring_units AS "expiringUnits", earliest_expiry AS "earliestExpiry",
+               expiring_units AS "expiringUnits", negative_units AS "negativeUnits",
+               earliest_expiry AS "earliestExpiry",
                (count(*) OVER ())::int AS total
           FROM agg
-         WHERE (shown OR sellable_units + expired_units > 0) ${having}
+         WHERE (shown OR sellable_units + expired_units > 0 OR negative_units < 0) ${having}
          ORDER BY name, id
          LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
       return {
@@ -335,9 +431,12 @@ export class PharmacyStockApiService {
           active: r.active,
           reorderLevel: r.reorderLevel,
           sellableUnits: r.sellableUnits,
-          sellable: breakdownUnits(r.sellableUnits, r.unitsPerPack, r.packsPerBox),
+          sellable: signedBreakdown(r.sellableUnits, r.unitsPerPack, r.packsPerBox),
           expiredUnits: r.expiredUnits,
           expiringUnits: r.expiringUnits,
+          // sales that went out before their goods were entered (sum of the negative batches, 0 or below)
+          negativeUnits: r.negativeUnits,
+          hasNegative: r.negativeUnits < 0,
           earliestExpiry: r.earliestExpiry,
           belowReorder: r.reorderLevel > 0 && r.sellableUnits <= r.reorderLevel,
           outOfStock: r.sellableUnits === 0,
@@ -367,7 +466,7 @@ export class PharmacyStockApiService {
   ) {
     const expiry = iso(b.expiryDate);
     const status = statusOf(b.quantityOnHand, expiry, ctx.today, ctx.expiringSoonDays!);
-    const breakdown: StockBreakdown = breakdownUnits(
+    const breakdown: StockBreakdown = signedBreakdown(
       b.quantityOnHand,
       b.unitsPerPack,
       b.packsPerBox,
@@ -594,8 +693,24 @@ export class PharmacyStockApiService {
           select: { expiryDate: true, mrpPerPackPaise: true },
         });
         totalPaise += math.lineTotalPaise;
+        // sales that went out before this delivery was entered (negative batches of the medicine in this branch)
+        const owed = await tx.pharmacyStockBatch.aggregate({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            medicineId: medicine.id,
+            quantityOnHand: { lt: 0 },
+          },
+          _sum: { quantityOnHand: true },
+        });
+        const negativeUnits = -(owed._sum.quantityOnHand ?? 0);
+        const cleared = Math.min(math.quantityUnits, negativeUnits);
         lines.push({
           lineNo: i + 1,
+          // units of negative stock this receipt will offset, and what the new batch shows after the save
+          negativeUnits,
+          negativeCleared: cleared,
+          unitsAfterOffset: math.quantityUnits - cleared,
           medicineId: medicine.id,
           unitsPerPack: medicine.unitsPerPack,
           packsPerBox: medicine.packsPerBox,
@@ -626,7 +741,12 @@ export class PharmacyStockApiService {
   }
 
   private receiptView(r: ReceiptResult) {
-    return { replay: r.replay, ...r.receipt, lines: r.lines };
+    return {
+      replay: r.replay,
+      ...r.receipt,
+      lines: r.lines,
+      ...(r.negativeCleared ? { negativeCleared: r.negativeCleared } : {}),
+    };
   }
 
   async receive(actor: PharmacyActor, body: unknown, headerKey: string | null) {

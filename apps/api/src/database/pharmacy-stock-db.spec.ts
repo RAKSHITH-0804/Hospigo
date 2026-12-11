@@ -447,13 +447,33 @@ describe('pharmacy stock tables, rules and triggers (hospigo_test)', () => {
       expect(await qty(id)).toBe(12);
     });
 
-    it('never negative: a movement that would go below zero is refused and changes nothing', async () => {
+    it('below zero only from a sale shortfall: a short SALE is allowed, every other movement that would go below zero is refused and changes nothing', async () => {
       const id = await stocked(A, 2);
-      await expect(mv(A, { id }, 'SALE', -3)).rejects.toThrow(/not enough stock/);
+      // a lowering adjustment, a write-off and a transfer out still refuse
       await expect(mv(A, { id }, 'ADJUSTMENT', -3, { reason: 'x' })).rejects.toThrow(
         /not enough stock/,
       );
+      await expect(mv(A, { id }, 'WRITE_OFF', -3, { reason: 'x' })).rejects.toThrow(
+        /not enough stock/,
+      );
       expect(await qty(id)).toBe(2);
+      // the sale shortfall is allowed and is recorded as one SALE movement for the full quantity
+      expect((await mv(A, { id }, 'SALE', -3)).rows[0].quantity_after).toBe(-1);
+      expect(await qty(id)).toBe(-1);
+      // a batch that is already negative: another short sale goes further down
+      expect((await mv(A, { id }, 'SALE', -2)).rows[0].quantity_after).toBe(-3);
+      // stock added to a negative batch offsets it (a receipt, a return, a raise)
+      expect(
+        (await mv(A, { id }, 'ADJUSTMENT', 5, { reason: 'offset' })).rows[0].quantity_after,
+      ).toBe(2);
+      // a lowering movement that would take a NEGATIVE batch lower is still refused
+      const id2 = await stocked(A, 1);
+      await mv(A, { id: id2 }, 'SALE', -3);
+      await expect(mv(A, { id: id2 }, 'ADJUSTMENT', -1, { reason: 'x' })).rejects.toThrow(
+        /not enough stock/,
+      );
+      expect(await qty(id2)).toBe(-2);
+      // the cache itself can still never be written directly
       await expect(
         ownerClient.query(`UPDATE pharmacy_stock_batches SET quantity_on_hand = -1 WHERE id = $1`, [
           id,
@@ -466,7 +486,9 @@ describe('pharmacy stock tables, rules and triggers (hospigo_test)', () => {
       await ownerClient.query('BEGIN');
       try {
         await ownerClient.query('SAVEPOINT s1');
-        await expect(mv(A, { id }, 'SALE', -9)).rejects.toThrow(/not enough stock/);
+        await expect(mv(A, { id }, 'ADJUSTMENT', -9, { reason: 'x' })).rejects.toThrow(
+          /not enough stock/,
+        );
         await ownerClient.query('ROLLBACK TO SAVEPOINT s1');
         expect(
           (await ownerClient.query(`SELECT current_setting('hospigo.stock_update', true) AS f`))

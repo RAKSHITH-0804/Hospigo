@@ -1,12 +1,12 @@
+import { ArrowRight, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
-import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { HqHospitalsTable } from '@/components/admin/hq-hospitals-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { staffCopy } from '@/config/staff-copy';
-import { formatDateTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
 import type { HqCounts, HqHealth, IndigoOverview } from '@/lib/indigo/types';
 import { cn } from '@/lib/utils';
@@ -30,61 +30,20 @@ export function HqHome({
   health: HqHealth | null;
   staffCount: number | null;
 }) {
-  const byHospital = new Map((counts ?? []).map((c) => [c.hospitalId, c]));
-  type Row = IndigoOverview['items'][number];
-  const columns: DataTableColumn<Row>[] = [
-    {
-      id: 'name',
-      header: copy.colName,
-      cell: (h) => <span className="font-semibold">{h.name}</span>,
-    },
-    { id: 'code', header: copy.colCode, cell: (h) => h.code, hideOnPhone: true },
-    {
-      id: 'modules',
-      header: copy.colModules,
-      cell: (h) => h.modules.join(', '),
-      hideOnPhone: true,
-    },
-    {
-      id: 'status',
-      header: copy.colStatus,
-      cell: (h) => <StatusBadge kind="hospital" value={h.status} />,
-    },
-    ...(counts
-      ? [
-          {
-            id: 'visits',
-            header: copy.colVisitsToday,
-            cell: (h: Row) => byHospital.get(h.id)?.visitsToday ?? '-',
-          },
-          {
-            id: 'last',
-            header: copy.colLastActivity,
-            cell: (h: Row) => {
-              const last = byHospital.get(h.id)?.lastActivity;
-              return last ? formatDateTime(last) : copy.noActivity;
-            },
-            hideOnPhone: true,
-          },
-        ]
-      : []),
-    {
-      id: 'open',
-      header: '',
-      cell: (h) => (
-        <Link href={`/admin/hospitals/${h.id}`} className="underline">
-          {copy.open}
-        </Link>
-      ),
-    },
+  const quickAll: Array<{ href: string; label: string } | null> = [
+    overview.canManage ? { href: '/admin/onboard', label: consoleCopy.navOnboard } : null,
+    { href: '/admin/library', label: staffCopy.library.navLibrary },
+    { href: '/admin/employees', label: consoleCopy.navEmployees },
+    { href: '/admin/activity', label: copy.navActivity },
   ];
+  const quickLinks = quickAll.filter((l) => l !== null);
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
         title={copy.homeTitle}
         description={copy.countsHint}
         actions={
-          overview.canManage ? (
+          overview.canManage && overview.items.length === 0 ? (
             <Link
               href="/admin/onboard"
               className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
@@ -122,12 +81,22 @@ export function HqHome({
           description={staffCopy.admin.indigo.emptyHint}
         />
       ) : (
-        <DataTable<Row>
-          caption={staffCopy.hqUi.home.hospitalsHeading}
-          rows={overview.items}
-          columns={columns}
-        />
+        <HqHospitalsTable rows={overview.items} counts={counts} canManage={overview.canManage} />
       )}
+      <section className="pd-card" aria-labelledby="hq-quick-title" data-testid="hq-quick">
+        <h2 id="hq-quick-title" className="type-section-title">
+          {staffCopy.dashboard.quickTitle}
+        </h2>
+        <div className="pd-quick-grid">
+          {quickLinks.map((l) => (
+            <Link key={l.href} href={l.href} className="pd-quick-link">
+              <Building2 aria-hidden="true" className="pd-quick-icon" />
+              <span className="type-label-strong">{l.label}</span>
+              <ArrowRight aria-hidden="true" className="pd-quick-arrow" />
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

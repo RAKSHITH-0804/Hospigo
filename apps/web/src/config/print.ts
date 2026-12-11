@@ -2,6 +2,16 @@
  * The print designer's numbers in one place (sizes in millimetres unless the name says otherwise).
  * The API checks the limits again; these only keep the screen from offering what would be refused.
  */
+/** Direct printing (no preview page): the page is loaded in a hidden frame and printed from there. */
+export const directPrintConfig = {
+  /** Wait after the frame has loaded, so the page has drawn (logo, fonts) before the print window opens. */
+  settleMs: 700,
+  /** The frame is removed this long after the print window was opened (it may still be reading it). */
+  removeAfterMs: 120_000,
+  /** The page must have loaded within this time, else the print is reported as failed. */
+  loadTimeoutMs: 20_000,
+} as const;
+
 export const printDesignerConfig = {
   /** Boxes on one page (the API refuses more). */
   maxElements: 40,
@@ -76,4 +86,22 @@ export const printDesignerConfig = {
 export const printConfig = {
   /** The patient card opens the print window this long after the page has shown (the page needs time to paint). */
   autoPrintDelayMs: 600,
+} as const;
+
+/**
+ * The prescription and the patient report are printed as a flowing page (sections follow each other; a long note
+ * continues on page 2). Paper comes from the hospital's template for the document (A5 by default); the margin is here.
+ */
+export const clinicalSheetConfig = {
+  /** Used when the hospital has no usable template for the document. */
+  fallbackPaperMm: { width: 148, height: 210 },
+  pageMarginMm: 10,
+  /** Print values (Settings, Print values) whose code puts a line in the header or the footer of both documents. */
+  valueCodes: {
+    address: 'header_address',
+    contact: 'header_contact',
+    footer: 'footer_note',
+  },
+  /** Handwriting on paper: the line stays this many CSS pixels thick whatever the size of the writing. */
+  inkStrokePx: 1.4,
 } as const;

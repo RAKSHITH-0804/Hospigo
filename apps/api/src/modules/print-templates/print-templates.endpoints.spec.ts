@@ -260,18 +260,19 @@ describe('print templates (HTTP)', () => {
       const res = await get(A, 'reception', '/print-templates');
       expect(res.body.items.map((i: Loose) => [i.docType, i.source, i.paper, i.mode])).toEqual([
         ['REGISTRATION_SLIP', 'DEFAULT', 'A5', 'FULL'],
-        ['RECEIPT', 'DEFAULT', 'A5', 'FULL'],
+        ['RECEIPT', 'DEFAULT', 'CUSTOM', 'FULL'],
         ['PRESCRIPTION', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_REPORT', 'DEFAULT', 'A5', 'FULL'],
         ['PATIENT_CARD', 'DEFAULT', 'LABEL', 'FULL'],
-        ['TESTS_RECEIPT', 'DEFAULT', 'A5', 'FULL'],
+        ['TESTS_RECEIPT', 'DEFAULT', 'CUSTOM', 'FULL'],
       ]);
       const one = await get(A, 'reception', '/print-templates/RECEIPT');
       expect(one.body).toMatchObject({
         docType: 'RECEIPT',
         source: 'DEFAULT',
-        pageWidthMm: 148,
-        pageHeightMm: 210,
+        // the fee receipt is always the landscape bill
+        pageWidthMm: 211,
+        pageHeightMm: 147,
         updatedAt: null,
         enabled: true,
       });
@@ -284,13 +285,14 @@ describe('print templates (HTTP)', () => {
       });
     });
 
-    it('lists the five built-in presets with what each gives every document', async () => {
+    it('lists the six built-in presets with what each gives every document', async () => {
       const res = await get(A, 'admin', '/print-templates/presets');
       expect(res.body.items.map((i: Loose) => i.key)).toEqual([
         'A4_FULL',
         'A5_FULL',
         'LABEL_SLIP',
         'CARD_LABEL',
+        'BILL_LANDSCAPE',
         'PREPRINTED_BILL',
       ]);
       for (const item of res.body.items) {
@@ -407,7 +409,7 @@ describe('print templates (HTTP)', () => {
       const first = log[0]!;
       expect(first.metadata).toMatchObject({ docType: 'RECEIPT', created: true });
       expect((first.metadata as Loose).changed).toEqual(
-        expect.arrayContaining(['paper', 'mode', 'layout']),
+        expect.arrayContaining(['preset', 'widthMm', 'heightMm', 'margins', 'mode', 'layout']),
       );
       expect(log[1]!.metadata).toMatchObject({ created: false });
       expect((log[1]!.metadata as Loose).changed).toEqual(['layout']);
@@ -584,7 +586,7 @@ describe('print templates (HTTP)', () => {
       const before = (await audits(A, 'PRINT_TEMPLATE_RESET')).length;
       const res = await del(A, 'admin', '/print-templates/RECEIPT');
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ docType: 'RECEIPT', source: 'DEFAULT', paper: 'A5' });
+      expect(res.body).toMatchObject({ docType: 'RECEIPT', source: 'DEFAULT', paper: 'CUSTOM' });
       expect(await rows(A, 'RECEIPT')).toHaveLength(0);
       const log = await audits(A, 'PRINT_TEMPLATE_RESET');
       expect(log).toHaveLength(before + 1);

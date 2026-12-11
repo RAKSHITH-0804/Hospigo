@@ -215,6 +215,9 @@ export function PrescriptionEditor({
       {hideHeading ? null : <h2 className="section-heading">{copy.heading}</h2>}
       {rows.length === 0 ? <p className="type-label text-muted-foreground">{copy.empty}</p> : null}
       {rows.length > 0 ? (
+        <p className="type-small text-muted-foreground">{copy.unitsHint}</p>
+      ) : null}
+      {rows.length > 0 ? (
         <div className="rx-head type-small text-muted-foreground" aria-hidden="true">
           <span>{copy.colMedicine}</span>
           <span>{copy.dose}</span>

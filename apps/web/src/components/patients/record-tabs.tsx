@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -13,6 +13,26 @@ const TAB_VALUES: readonly string[] = [RECORD_TAB_OVERVIEW, RECORD_TAB_VISITS, R
 
 export function isRecordTab(value: string | null | undefined): value is string {
   return typeof value === 'string' && TAB_VALUES.includes(value);
+}
+
+const RecordTabContext = createContext<((tab: string) => void) | null>(null);
+
+/**
+ * "View all visits" and "View all bills" of the Overview tab: they switch to that tab of the SAME page (no new
+ * page). The rest of the Overview stays a server-rendered block.
+ */
+export function ViewAllTabLink({ tab, children }: { tab: string; children: ReactNode }) {
+  const select = useContext(RecordTabContext);
+  return (
+    <button
+      type="button"
+      className="record-view-all"
+      disabled={!select}
+      onClick={() => select?.(tab)}
+    >
+      {children}
+    </button>
+  );
 }
 
 /**
@@ -33,7 +53,7 @@ export function RecordTabs({
 }) {
   const [tab, setTab] = useState(isRecordTab(initialTab) ? initialTab : RECORD_TAB_OVERVIEW);
   return (
-    <>
+    <RecordTabContext.Provider value={setTab}>
       <Tabs
         items={[
           { value: RECORD_TAB_OVERVIEW, label: copy.tabOverview },
@@ -52,6 +72,6 @@ export function RecordTabs({
       <TabPanel when={RECORD_TAB_BILLS} value={tab}>
         {bills}
       </TabPanel>
-    </>
+    </RecordTabContext.Provider>
   );
 }

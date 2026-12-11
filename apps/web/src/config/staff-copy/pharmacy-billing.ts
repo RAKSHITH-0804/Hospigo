@@ -1,3 +1,9 @@
+import { pharmacyBillingReportsCopy } from './pharmacy-billing-reports';
+import { pharmacyBillingShiftsCopy } from './pharmacy-billing-shifts';
+import { pharmacyBillingReturnsCopy } from './pharmacy-billing-returns';
+import { pharmacyBillingOffersCopy } from './pharmacy-billing-offers';
+import { pharmacyBillingCreditCopy } from './pharmacy-billing-credit';
+import { pharmacyBillingBillsCopy } from './pharmacy-billing-bills';
 import { pharmacyBillingCounterCopy } from './pharmacy-billing-counter';
 import { pharmacyBillingListsCopy } from './pharmacy-billing-lists';
 import { pharmacyBillingSettingsCopy } from './pharmacy-billing-settings';
@@ -10,6 +16,12 @@ export const pharmacyBillingCopy = {
   settings: pharmacyBillingSettingsCopy,
   lists: pharmacyBillingListsCopy,
   counter: pharmacyBillingCounterCopy,
+  bills: pharmacyBillingBillsCopy,
+  credit: pharmacyBillingCreditCopy,
+  offers: pharmacyBillingOffersCopy,
+  returns: pharmacyBillingReturnsCopy,
+  shifts: pharmacyBillingShiftsCopy,
+  reports: pharmacyBillingReportsCopy,
   /** The group labels shown in the tab bar (the sections of a group sit side by side). */
   groups: {
     sell: 'Sell',
@@ -45,10 +57,10 @@ export const pharmacyBillingCopy = {
   /** Words for units and quantities on the counter, the bills and the reports. */
   units: {
     LOOSE: 'tablet',
-    STRIP: 'strip',
+    STRIP: 'pack',
     BOX: 'box',
     looseMany: 'tablets',
-    stripMany: 'strips',
+    stripMany: 'packs',
     boxMany: 'boxes',
     and: ' + ',
   },
@@ -70,13 +82,17 @@ export const pharmacyBillingCopy = {
     unavailable: 'The pharmacy service is not answering. Try again in a moment.',
     reasons: {
       PROFILE_MISSING:
-        'The pharmacy has no business profile yet. An admin sets it in Billing settings.',
+        'The pharmacy has no business profile yet. An admin sets it in Settings, Pharmacy, Business profile.',
       GST_NOT_SET: 'This medicine has no GST rate yet. An admin must set it before it can be sold.',
       MEDICINE_NOT_AVAILABLE: 'This medicine is switched off here.',
       MEDICINE_NOT_FOUND: 'That medicine was not found.',
       UNIT_NOT_AVAILABLE: 'This medicine cannot be sold in that unit.',
       LOOSE_NOT_ALLOWED: 'This medicine cannot be sold loose.',
       INSUFFICIENT_STOCK: 'There is not enough stock. Available: {available}.',
+      NO_SELLABLE_BATCH:
+        'Every batch of this medicine is expired or too close to its expiry date, so the missing stock cannot be sold. Receive new stock first.',
+      STOCK_SHORT_RESTRICTED:
+        'Schedule H1 and X medicines are sold only from stock that is entered. Only {available} are entered, so this line cannot be sold. Receive the goods first.',
       BATCH_EXPIRED: 'That batch has expired.',
       BATCH_TOO_NEAR_EXPIRY: 'That batch expires too soon to be sold (it expires on {expiryDate}).',
       BATCH_NOT_FOUND: 'That batch was not found.',

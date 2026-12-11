@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { closeSessions, copy, sharedSession } from './helpers';
+import { menuLink, menuLabels, openFromMenu } from './pharmacy-menu';
 
 /**
  * Pharmacy smoke: one sign-in per person (the login route is rate limited), every tab of the Pharmacy page opened once.
@@ -8,7 +9,7 @@ import { closeSessions, copy, sharedSession } from './helpers';
  * scrolls sideways at phone width, and the buttons that should (or should not) exist for that role are checked.
  * The tab labels and button words come from the copy file; nothing is typed here.
  */
-const tabs = copy.pharmacy.tabs;
+const tabs = copy.pharmacy.nav.items;
 const PHONE = { width: 375, height: 812 };
 const WIDE = { width: 1366, height: 768 };
 
@@ -23,13 +24,12 @@ function watch(page: Page) {
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 }
 
-/** Opens one tab and waits until its panel has settled (no loading line left). */
+/** Opens one item of the Pharmacy sub-menu and waits until its page has settled (no loading line left). */
 async function openTab(page: Page, label: string) {
   await page.goto('/app/pharmacy');
-  const tab = page.getByRole('tab', { name: label, exact: true });
-  await expect(tab).toBeVisible();
-  await tab.click();
-  const panel = page.getByRole('tabpanel');
+  await expect(menuLink(page, label)).toBeVisible();
+  await openFromMenu(page, label);
+  const panel = page.locator('main');
   await expect(panel).toBeVisible();
   await page.waitForLoadState('networkidle');
   return panel;
@@ -63,8 +63,8 @@ test.describe('Pharmacist', () => {
     watch(page);
     await page.setViewportSize(WIDE);
     await page.goto('/app/pharmacy');
-    await expect(page.getByRole('tab', { name: tabs.medicines!, exact: true })).toBeVisible();
-    const names = (await page.getByRole('tab').allTextContents()).map((t) => t.trim());
+    await expect(menuLink(page, tabs.medicines!)).toBeVisible();
+    const names = await menuLabels(page);
     for (const key of ['inbox', 'medicines', 'stock', 'transfers', 'changes']) {
       expect(names, `tab ${key}`).toContain(tabs[key]);
     }
@@ -129,8 +129,8 @@ test.describe('PharmacyAdmin', () => {
     watch(page);
     await page.setViewportSize(WIDE);
     await page.goto('/app/pharmacy');
-    await expect(page.getByRole('tab', { name: tabs.medicines!, exact: true })).toBeVisible();
-    const names = (await page.getByRole('tab').allTextContents()).map((t) => t.trim());
+    await expect(menuLink(page, tabs.medicines!)).toBeVisible();
+    const names = await menuLabels(page);
     for (const key of [
       'inbox',
       'medicines',

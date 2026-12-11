@@ -12,7 +12,13 @@ export const PHARMACY_STOCK_ROUTES = {
 } as const;
 
 /** How a quantity reads on the shelf (sent by the API; the web never repeats the arithmetic). */
-export type StockBreakdown = { boxes: number; packs: number; units: number };
+export type StockBreakdown = {
+  boxes: number;
+  packs: number;
+  units: number;
+  /** Below 0: a sale went out before its goods were entered; the parts then read as the amount short. */
+  negative?: true;
+};
 
 export type OverviewRow = {
   medicineId: string;
@@ -29,6 +35,9 @@ export type OverviewRow = {
   expiredUnits: number;
   expiringUnits: number;
   earliestExpiry: string | null;
+  /** Sum of the batches below 0 (0 or less) and whether there is one. */
+  negativeUnits?: number;
+  hasNegative?: boolean;
   belowReorder: boolean;
   outOfStock: boolean;
 };
@@ -42,7 +51,7 @@ export type OverviewResponse = {
   items: OverviewRow[];
 };
 
-export type BatchStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY';
+export type BatchStatus = 'OK' | 'EXPIRING_SOON' | 'EXPIRED' | 'EMPTY' | 'NEGATIVE';
 
 export type BatchRow = {
   id: string;
@@ -160,6 +169,10 @@ export type PreviewLine = {
   lineTotalPaise: number;
   costPerPackPaise: number;
   mrpPerPackPaise: number;
+  /** Sales that went out before this delivery was entered (units below 0), what this receipt offsets, and what the new batch shows after saving. */
+  negativeUnits?: number;
+  negativeCleared?: number;
+  unitsAfterOffset?: number;
   warnings: {
     mrpBelowCost: boolean;
     medicineInactive: boolean;
@@ -190,6 +203,6 @@ export type StockSettings = {
   maxDays: number;
 };
 
-export type OverviewFilter = 'all' | 'low' | 'expiring' | 'expired' | 'out';
+export type OverviewFilter = 'all' | 'low' | 'expiring' | 'expired' | 'out' | 'negative';
 export type BatchFilter = 'available' | 'expiring' | 'expired' | 'empty' | 'all';
 export type StockView = 'shelf' | 'batches' | 'receipts';

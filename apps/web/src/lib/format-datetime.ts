@@ -146,3 +146,60 @@ export function formatDateAndTime(iso: string | null | undefined): string {
   }
   return `${formatDate(iso)} ${formatClock(date)}`;
 }
+
+/** "GMT+5:30" -> minutes east of UTC (330). */
+function offsetMinutes(at: Date, timeZone: string): number {
+  const name =
+    new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+      .formatToParts(at)
+      .find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+  const match = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
+  if (!match) return 0;
+  const minutes = Number(match[2]) * 60 + Number(match[3] ?? 0);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+/**
+ * The first or the last moment of a hospital day ("2026-12-08") as an ISO instant, for the API (an offer is valid from
+ * the start of its first day to the end of its last day, in the hospital's own zone, never the browser's).
+ */
+export function hospitalDayBoundary(
+  day: string,
+  edge: 'start' | 'end',
+  timeZone: string = hospitalTimeZone(),
+): string {
+  const plain = PLAIN_DATE.exec(day);
+  if (!plain) {
+    return '';
+  }
+  const [y, m, d] = [Number(plain[1]), Number(plain[2]), Number(plain[3])];
+  const wall =
+    edge === 'start' ? Date.UTC(y, m - 1, d, 0, 0, 0, 0) : Date.UTC(y, m - 1, d, 23, 59, 59, 999);
+  const guess = new Date(wall);
+  return new Date(wall - offsetMinutes(guess, timeZone) * 60_000).toISOString();
+}
+
+const UTC_NOON = (day: string) => new Date(`${day}T12:00:00.000Z`);
+
+/** "9 Dec" for a plain date (YYYY-MM-DD). */
+export function dayMonth(day: string): string {
+  const date = UTC_NOON(day);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/** "9 Dec 2026" for a plain date (YYYY-MM-DD). */
+export function dayMonthYear(day: string): string {
+  const date = UTC_NOON(day);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}

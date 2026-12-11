@@ -14,7 +14,9 @@ Variables each collection needs in your environment (names only):
   `superPassword`, `nursePassword`, `doctorPassword`, `branchAdminPassword`, `southPassword`
   (open the collection, tab Variables, to see which ones it reads)
 
-Exact steps, the environment file (five variables only), the run order and the 65-second spacing: `docs/guides/postman-run.md`. The tiny PNG used by 7e is `postman/fixtures/logo-64.png` (run Newman from the repository root).
+The 11 **Pharmacy** collections (`hospigo-p1-0-pharmacy-access` and `hospigo-pharmacy-*`) hold no hospital, branch code or login: `branchCode` and the emails are collection variables with the Nandavana defaults (same method as the OPD collections), the passwords (`staffPassword`, and `superadminPassword` for access, suppliers and medicines) come from the environment. So they run on `Hospigo Local` as it is; for the isolated stack import `postman/environments/hospigo-isolated.postman_environment.json` (no secrets, overrides with the Lakeshore values). Their data starts with `MT-` and is new on each run.
+
+Exact steps, the environment files, the run order and the 65-second spacing: `docs/guides/postman-run.md`. The tiny PNG used by 7e is `postman/fixtures/logo-64.png` (run Newman from the repository root).
 Before adding a collection, scan it: no `eyJ` tokens, no `Bearer <literal>`, no password literals.
 
 ## Rate limit on login

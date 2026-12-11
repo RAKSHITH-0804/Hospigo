@@ -1917,6 +1917,234 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
 
   // ------------------------------------------------ hardening (attacks from the self-review)
 
+  describe('GET /patients/:id/overview (the patient page summary)', () => {
+    const overview = (h: Hospital, who: string, patientId: string) =>
+      http().get(`/patients/${patientId}/overview`).set('Authorization', `Bearer ${h.tokens[who]}`);
+
+    /** A user of hospital `h` (main branch) with exactly these permissions. */
+    async function extraUser(h: Hospital, key: string, codes: readonly string[]): Promise<string> {
+      const perms = await owner.permission.findMany({ where: { code: { in: [...codes] } } });
+      expect(perms).toHaveLength(codes.length);
+      const user = await owner.user.create({
+        data: {
+          tenantId: h.tenant,
+          code: `${key}${stamp}${(seq += 1)}`.slice(0, 40),
+          email: `ov_${key}_${stamp}_${seq}@example.test`,
+          displayName: `Person ${key}`,
+          passwordHash: 'x',
+        },
+      });
+      await owner.userBranch.create({
+        data: { tenantId: h.tenant, userId: user.id, branchId: h.main },
+      });
+      const role = await owner.role.create({
+        data: { tenantId: h.tenant, code: `R_${key}_${stamp}_${seq}`, name: key },
+      });
+      for (const perm of perms) {
+        await owner.rolePermission.create({
+          data: { tenantId: h.tenant, roleId: role.id, permissionId: perm.id },
+        });
+      }
+      const assignment = await owner.roleAssignment.create({
+        data: { tenantId: h.tenant, userId: user.id, roleId: role.id, scopeType: 'BRANCH' },
+      });
+      await owner.roleAssignmentBranch.create({
+        data: { tenantId: h.tenant, assignmentId: assignment.id, branchId: h.main },
+      });
+      return tokenService.signHospitalAccess({
+        tenantId: h.tenant,
+        userId: user.id,
+        branchId: h.main,
+      });
+    }
+
+    it('401 without a token; 403 without patients.registry.read; 404 for an unknown patient and for another hospital', async () => {
+      const { patientId } = await visit(A);
+      await http().get(`/patients/${patientId}/overview`).expect(401);
+      // visits.read + billing.read are not enough: the patient page needs the registry
+      expect((await overview(A, 'recvNoCollect', patientId)).status).toBe(403);
+      expect((await overview(A, 'nobody', patientId)).status).toBe(403);
+      const unknown = await overview(A, 'recv', 'no-such-patient');
+      expect(unknown.status).toBe(404);
+      const foreign = await overview(B, 'recv', patientId);
+      expect(foreign.status).toBe(404);
+      expect(foreign.body).toEqual(unknown.body);
+    });
+
+    it('reception: the last 3 visits (newest first) with the symptoms line and the fee, the last 3 bills with receipt and mode, the total paid; never a diagnosis', async () => {
+      const first = await visit(A, { doctor: A.doc1 });
+      const patientId = first.patientId;
+      for (const doctor of [A.doc2, A.doc1, A.doc1]) {
+        await visit(A, { patient: patientId, doctor, type: 'NEW' });
+      }
+      const ids = (
+        await owner.opdVisit.findMany({
+          where: { tenantId: A.tenant, patientId },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        })
+      ).map((v) => v.id);
+      expect(ids).toHaveLength(4);
+      await http()
+        .put(`/opd/visits/${ids[0]}/reception-symptoms`)
+        .set('Authorization', `Bearer ${A.tokens.recv}`)
+        .send({ receptionSymptoms: 'Fever and body ache since yesterday' })
+        .expect(200);
+
+      const res = await overview(A, 'recv', patientId);
+      expect(res.status).toBe(200);
+      expect(res.body.registeredBranchName).toBeTruthy();
+      expect(res.body.visits.total).toBe(4);
+      expect(res.body.visits.items).toHaveLength(3);
+      expect(res.body.visits.items.map((v: { id: string }) => v.id)).toEqual(ids.slice(0, 3));
+      const latest = res.body.visits.items[0];
+      expect(latest.receptionSymptoms).toBe('Fever and body ache since yesterday');
+      expect(latest.token.label).toMatch(/\d+$/);
+      expect(latest.doctor.name).toBeTruthy();
+      expect(latest.feePaise).toBeGreaterThan(0);
+      // clinical information is never in the answer for reception
+      expect(res.body.visits.items.every((v: object) => !('diagnosis' in v))).toBe(true);
+      expect(JSON.stringify(res.body)).not.toMatch(/diagnosis|complaints|advice/i);
+      // bills: at most 3, newest first, with the receipt and the mode
+      expect(res.body.bills.items.length).toBeLessThanOrEqual(3);
+      expect(res.body.bills.total).toBeGreaterThanOrEqual(4);
+      for (const bill of res.body.bills.items) {
+        expect(bill.receiptNumbers).toHaveLength(1);
+        expect(bill.modes).toEqual(['CASH']);
+      }
+      const paid = await owner.bill.aggregate({
+        where: { tenantId: A.tenant, visit: { patientId } },
+        _sum: { paidPaise: true, refundedPaise: true },
+      });
+      expect(res.body.bills.netPaidPaise).toBe(
+        (paid._sum.paidPaise ?? 0) - (paid._sum.refundedPaise ?? 0),
+      );
+    });
+
+    it('a clinician (notes, no billing) gets the diagnosis of a completed visit and no money; a registry-only user gets no visits and no bills', async () => {
+      const { res, patientId } = await visit(A, { doctor: A.doc1 });
+      await complete(res.body.id);
+      const clinician = await extraUser(A, 'clin', [
+        'patients.registry.read',
+        'opd.visits.read',
+        'opd.notes.read',
+      ]);
+      const seen = await http()
+        .get(`/patients/${patientId}/overview`)
+        .set('Authorization', `Bearer ${clinician}`);
+      expect(seen.status).toBe(200);
+      expect(seen.body.visits.items[0].diagnosis).toBe('test note');
+      expect(seen.body.visits.items[0]).not.toHaveProperty('feePaise');
+      expect(seen.body.bills).toBeNull();
+      expect(JSON.stringify(seen.body)).not.toMatch(/paise|receipt|billNumber/i);
+
+      const registryOnly = await extraUser(A, 'regonly', ['patients.registry.read']);
+      const bare = await http()
+        .get(`/patients/${patientId}/overview`)
+        .set('Authorization', `Bearer ${registryOnly}`);
+      expect(bare.status).toBe(200);
+      expect(bare.body.visits).toBeNull();
+      expect(bare.body.bills).toBeNull();
+      expect(bare.body.followUp).toBeNull();
+      expect(bare.body.registeredBranchName).toBeTruthy();
+    });
+
+    it('a doctor without billing sees only their own visits in the summary, and no bills', async () => {
+      const mine = await visit(A, { doctor: A.doc1 });
+      await visit(A, { patient: mine.patientId, doctor: A.doc2 });
+      // the seeded doctors may only read visits: give doctor 1 the registry as well, nothing else
+      const perm = await owner.permission.findUniqueOrThrow({
+        where: { code: 'patients.registry.read' },
+      });
+      const role = await owner.role.create({
+        data: { tenantId: A.tenant, code: `R_regdoc_${stamp}_${(seq += 1)}`, name: 'regdoc' },
+      });
+      await owner.rolePermission.create({
+        data: { tenantId: A.tenant, roleId: role.id, permissionId: perm.id },
+      });
+      const assignment = await owner.roleAssignment.create({
+        data: {
+          tenantId: A.tenant,
+          userId: A.users.doc1,
+          roleId: role.id,
+          scopeType: 'BRANCH',
+        },
+      });
+      await owner.roleAssignmentBranch.create({
+        data: { tenantId: A.tenant, assignmentId: assignment.id, branchId: A.main },
+      });
+      const seen = await overview(A, 'doc1', mine.patientId);
+      expect(seen.status).toBe(200);
+      expect(seen.body.visits.total).toBe(1);
+      expect(seen.body.visits.items).toHaveLength(1);
+      expect(seen.body.visits.items[0].id).toBe(mine.res.body.id);
+      expect(seen.body.bills).toBeNull();
+      expect(JSON.stringify(seen.body)).not.toMatch(/paise|receipt|billNumber/i);
+    });
+
+    it('the free follow-up window shows only after a completed visit and only while it is open', async () => {
+      const { res, patientId } = await visit(A, { doctor: A.doc1 });
+      const none = await overview(A, 'recv', patientId);
+      expect(none.body.followUp).toBeNull();
+      await complete(res.body.id);
+      const open = await overview(A, 'recv', patientId);
+      expect(open.body.followUp).toMatchObject({ doctorName: expect.any(String) });
+      const visitDay = res.body.visitDate as string;
+      const days = open.body.followUp.days as number;
+      expect(open.body.followUp.until).toBe(
+        new Date(Date.parse(`${visitDay}T00:00:00Z`) + days * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+      );
+      // a month later the window is closed
+      clock.set(new Date(Date.now() + (days + 3) * 86_400_000));
+      const closed = await overview(A, 'recv', patientId);
+      expect(closed.body.followUp).toBeNull();
+    });
+
+    it('lists at most 3 OTHER patients of this hospital with the same phone, never itself and never another hospital', async () => {
+      const patientId = await newPatient(A);
+      const me = await owner.patient.findUniqueOrThrow({ where: { id: patientId } });
+      for (let i = 0; i < 4; i += 1) {
+        await owner.patient.create({
+          data: {
+            tenantId: A.tenant,
+            uhid: `SP${stamp}${(seq += 1)}`,
+            registeredBranchId: A.main,
+            name: `Same Phone ${i}`,
+            phone: me.phone,
+            createdBy: A.user,
+          },
+        });
+      }
+      await owner.patient.create({
+        data: {
+          tenantId: B.tenant,
+          uhid: `SP${stamp}${(seq += 1)}`,
+          registeredBranchId: B.main,
+          name: 'Other Hospital Same Phone',
+          phone: me.phone,
+          createdBy: B.user,
+        },
+      });
+      const res = await overview(A, 'recv', patientId);
+      expect(res.status).toBe(200);
+      expect(res.body.samePhone).toHaveLength(3);
+      const names = res.body.samePhone.map((p: { name: string }) => p.name);
+      expect(names.every((n: string) => n.startsWith('Same Phone'))).toBe(true);
+      expect(res.body.samePhone.some((p: { id: string }) => p.id === patientId)).toBe(false);
+      expect(JSON.stringify(res.body)).not.toContain('Other Hospital');
+    });
+
+    it("the summary is the ACTIVE branch only: the other branch's receptionist sees no visits and no bills of the main branch", async () => {
+      const { patientId } = await visit(A);
+      const east = await overview(A, 'recvEast', patientId);
+      expect(east.status).toBe(200);
+      expect(east.body.visits).toEqual({ total: 0, items: [] });
+      expect(east.body.bills).toMatchObject({ total: 0, items: [], netPaidPaise: 0 });
+      expect(east.body.followUp).toBeNull();
+    });
+  });
+
   describe('hardening', () => {
     it('a hospital without bill/receipt number settings gets a clear 409 and nothing is stored', async () => {
       const row = await owner.numberSeriesSettings.findFirstOrThrow({

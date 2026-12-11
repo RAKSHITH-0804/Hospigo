@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -205,104 +206,139 @@ function NewReturnModal({
   }
 
   return (
-    <Modal title={f.title} onClose={onClose}>
-      <div className="section-stack">
-        <p className="type-small text-muted-foreground">{f.intro}</p>
-        <SelectField
-          label={f.supplier}
-          value={supplierId}
-          onChange={(event) => {
-            setSupplierId(event.target.value);
-            touch();
-          }}
-        >
-          <option value="">{f.supplierPlaceholder}</option>
-          {(suppliers ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </SelectField>
-        <InputField
-          label={f.credit}
-          value={credit}
-          maxLength={60}
-          onChange={(event) => {
-            setCredit(event.target.value);
-            touch();
-          }}
-        />
-        <InputField
-          label={f.note}
-          value={note}
-          maxLength={300}
-          onChange={(event) => {
-            setNote(event.target.value);
-            touch();
-          }}
-        />
-        <StockPicker<BatchRow>
-          label={f.batchSearch}
-          placeholder={f.batchPlaceholder}
-          noneText={f.batchNone}
-          search={searchBatches}
-          render={(b) => (
-            <>
-              <span className="type-label-strong">{b.medicineName}</span>{' '}
-              <span className="type-small text-muted-foreground">
-                {b.batchNumber} · {breakdownText(b.breakdown, b)}
-              </span>
-            </>
-          )}
-          onPick={(b) => {
-            if (items.some((i) => i.batch.id === b.id)) return;
-            touch();
-            setItems((list) => [
-              ...list,
-              { key: newIdempotencyKey(), batch: b, units: '', reason: '' },
-            ]);
-          }}
-        />
-        {items.map((item, index) => (
-          <div key={item.key} className="cluster-end">
-            <span className="type-label-strong">
-              {f.itemN.replace('{n}', String(index + 1))}: {item.batch.medicineName},{' '}
-              {item.batch.batchNumber}
-            </span>
-            <InputField
-              label={f.units}
-              inputMode="numeric"
-              value={item.units}
-              maxLength={7}
-              onChange={(event) => update(item.key, { units: event.target.value })}
-            />
-            <InputField
-              label={f.reason}
-              value={item.reason}
-              maxLength={300}
-              onChange={(event) => update(item.key, { reason: event.target.value })}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                touch();
-                setItems((list) => list.filter((i) => i.key !== item.key));
-              }}
-            >
-              {f.remove}
-            </Button>
-          </div>
-        ))}
-        {message ? <Alert tone="danger">{message}</Alert> : null}
-        <div className="cluster">
-          <Button type="button" onClick={() => void onSave()} disabled={busy}>
-            {busy ? f.saving : f.save}
-          </Button>
+    <Modal
+      title={f.title}
+      onClose={onClose}
+      form
+      footer={
+        <FormActions end>
           <Button type="button" variant="ghost" onClick={onClose}>
             {f.cancel}
           </Button>
-        </div>
+          <Button type="button" onClick={() => void onSave()} disabled={busy}>
+            {busy ? f.saving : f.save}
+          </Button>
+        </FormActions>
+      }
+    >
+      <div className="section-stack">
+        <p className="type-small text-muted-foreground">{f.intro}</p>
+        <FormGrid>
+          <SelectField
+            label={f.supplier}
+            value={supplierId}
+            onChange={(event) => {
+              setSupplierId(event.target.value);
+              touch();
+            }}
+          >
+            <option value="">{f.supplierPlaceholder}</option>
+            {(suppliers ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </SelectField>
+          <InputField
+            label={f.credit}
+            value={credit}
+            maxLength={60}
+            onChange={(event) => {
+              setCredit(event.target.value);
+              touch();
+            }}
+          />
+          <div className="form-span">
+            <InputField
+              label={f.note}
+              value={note}
+              maxLength={300}
+              onChange={(event) => {
+                setNote(event.target.value);
+                touch();
+              }}
+            />
+          </div>
+          <div className="form-span">
+            <StockPicker<BatchRow>
+              label={f.batchSearch}
+              placeholder={f.batchPlaceholder}
+              noneText={f.batchNone}
+              search={searchBatches}
+              render={(b) => (
+                <>
+                  <span className="type-label-strong">{b.medicineName}</span>{' '}
+                  <span className="type-small text-muted-foreground">
+                    {b.batchNumber} · {breakdownText(b.breakdown, b)}
+                  </span>
+                </>
+              )}
+              onPick={(b) => {
+                if (items.some((i) => i.batch.id === b.id)) return;
+                touch();
+                setItems((list) => [
+                  ...list,
+                  { key: newIdempotencyKey(), batch: b, units: '', reason: '' },
+                ]);
+              }}
+            />
+          </div>
+        </FormGrid>
+        {items.length === 0 ? (
+          <p className="type-small text-muted-foreground">{f.noItems}</p>
+        ) : (
+          <ItemGrid
+            label={f.itemsLabel}
+            columns={[
+              { id: 'medicine', label: f.medicine, width: 'minmax(12rem, 3fr)' },
+              { id: 'units', label: f.units, width: '7rem', align: 'end' },
+              { id: 'reason', label: f.reason, width: 'minmax(10rem, 3fr)' },
+              { id: 'remove', label: f.remove, width: '6rem', hiddenLabel: true },
+            ]}
+          >
+            {items.map((item) => (
+              <ItemRow key={item.key} testId="return-item-row">
+                <ItemCell label={f.medicine}>
+                  <span className="type-label-strong">
+                    {item.batch.medicineName}, {item.batch.batchNumber}
+                  </span>
+                </ItemCell>
+                <ItemCell label={f.units} align="end">
+                  <InputField
+                    label={f.units}
+                    hideLabel
+                    inputMode="numeric"
+                    value={item.units}
+                    maxLength={7}
+                    onChange={(event) => update(item.key, { units: event.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={f.reason}>
+                  <InputField
+                    label={f.reason}
+                    hideLabel
+                    value={item.reason}
+                    maxLength={300}
+                    onChange={(event) => update(item.key, { reason: event.target.value })}
+                  />
+                </ItemCell>
+                <ItemCell label={f.remove}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      touch();
+                      setItems((list) => list.filter((i) => i.key !== item.key));
+                    }}
+                  >
+                    {f.remove}
+                  </Button>
+                </ItemCell>
+              </ItemRow>
+            ))}
+          </ItemGrid>
+        )}
+        {message ? <Alert tone="danger">{message}</Alert> : null}
       </div>
     </Modal>
   );
@@ -326,7 +362,11 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
   }, [id]);
 
   return (
-    <Modal title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')} onClose={onClose}>
+    <Modal
+      title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')}
+      onClose={onClose}
+      form
+    >
       {failed ? (
         <Alert tone="danger">{staffCopy.pharmacy.actions.loadError}</Alert>
       ) : !detail ? (

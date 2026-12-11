@@ -9,7 +9,25 @@ export const pharmacyOpeningCopy = {
   uploading: 'Checking…',
   noFile: 'Choose an Excel file first.',
   pastTitle: 'Past imports',
-  pastEmpty: 'No opening stock has been imported for this branch yet.',
+  pastEmpty: 'No opening stock has been loaded for this branch yet.',
+  howTitle: 'How it works',
+  uploadTitle: 'Upload your file',
+  steps: [
+    { title: 'Download the Excel template', text: 'One row for each batch on your shelf.' },
+    {
+      title: 'Fill it in',
+      text: 'Medicine, batch number, expiry date, quantity and cost price.',
+    },
+    {
+      title: 'Upload and check',
+      text: 'You see a preview first. Nothing is saved until you approve.',
+    },
+  ],
+  beforeYouStart: 'Before you start:',
+  beforeText:
+    'add your {medicines} and {suppliers}, and set GST on each medicine, so the file can be matched.',
+  medicinesLink: 'medicines',
+  suppliersLink: 'suppliers',
   loading: 'Loading…',
   loadError: 'The opening stock imports could not be loaded. Try again.',
   retry: 'Try again',

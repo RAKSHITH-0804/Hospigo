@@ -166,12 +166,12 @@ export function ReceiveGoodsModal({
   };
 
   return (
-    <Modal title={copy.title} onClose={onClose}>
+    <Modal title={copy.title} onClose={onClose} form>
       <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <fieldset disabled={saving} className="section-stack">
-          <div className="settings-columns">
+          <div className="form-grid">
             {supplier ? (
               <div className="flex flex-col gap-[var(--space-1)]">
                 <span className="type-label">{copy.supplier}</span>
@@ -375,7 +375,7 @@ function LineEditor({
         />
       )}
 
-      <div className="settings-columns">
+      <div className="form-grid">
         <InputField
           label={copy.batch}
           value={line.batchNumber}
@@ -441,6 +441,26 @@ function LineEditor({
               .replace('{cost}', formatPaise(summary.p.costPerPackPaise))
               .replace('{total}', formatPaise(summary.p.lineTotalPaise))}
           </p>
+          {(summary.p.negativeUnits ?? 0) > 0 ? (
+            <Alert tone="info">
+              <span data-testid="receive-negative-info">
+                {(summary.p.negativeCleared ?? 0) >= (summary.p.negativeUnits ?? 0)
+                  ? copy.negativeInfo
+                      .replace('{name}', m.name)
+                      .replaceAll('{owed}', String(summary.p.negativeUnits))
+                      .replace('{after}', String(summary.p.unitsAfterOffset ?? 0))
+                  : copy.negativeInfoPartly
+                      .replace('{name}', m.name)
+                      .replaceAll('{owed}', String(summary.p.negativeUnits))
+                      .replace('{cleared}', String(summary.p.negativeCleared ?? 0))
+                      .replace(
+                        '{left}',
+                        String((summary.p.negativeUnits ?? 0) - (summary.p.negativeCleared ?? 0)),
+                      )
+                      .replace('{after}', String(summary.p.unitsAfterOffset ?? 0))}
+              </span>
+            </Alert>
+          ) : null}
           {warnings.map((w) => (
             <Alert key={w} tone="warning">
               {w}

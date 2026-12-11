@@ -470,11 +470,17 @@ export class PharmacyReportsService {
            GROUP BY m.id, m.name)
         SELECT *, sum(cost) OVER () AS "tCost", sum(mrp) OVER () AS "tMrp", sum("expiredCost") OVER () AS "tExpired", (count(*) OVER ())::int AS count
           FROM v ORDER BY cost DESC, name, id LIMIT ${PAGE} OFFSET ${(q.page - 1) * PAGE}`;
+      // Negative stock (sold before the goods were entered) is NOT part of the value above: it is counted here.
+      const negative = await tx.$queryRaw<Array<{ medicines: number; units: bigint }>>`
+        SELECT count(DISTINCT b.medicine_id)::int AS medicines, coalesce(-sum(b.quantity_on_hand), 0)::bigint AS units
+          FROM pharmacy_stock_batches b
+         WHERE b.tenant_id = ${actor.tenantId} AND b.branch_id = ${actor.branchId} AND b.quantity_on_hand < 0`;
       return {
         today,
         page: q.page,
         pageSize: PAGE,
         total: n(rows[0]?.count),
+        negative: { medicines: negative[0]?.medicines ?? 0, units: n(negative[0]?.units) },
         totals: {
           costPaise: n(rows[0]?.tCost),
           mrpPaise: n(rows[0]?.tMrp),
@@ -571,5 +577,207 @@ export class PharmacyReportsService {
       }
       return out;
     });
+  }
+
+  // ------------------------------------------------------------------------------------ day collection
+
+  /**
+   * Money taken at the counter in one hospital day, by person (Reports > Day collection and the dashboard cards).
+   * Bills are grouped by who made them: what was paid at billing (cash, UPI, other) and what was left on credit; credit
+   * notes by who made them. Money received later on dues and money refunded are shown apart (they move the drawer too).
+   * One query set; nothing is computed in the browser.
+   */
+  async dayCollection(actor: PharmacyActor, q: { date?: string; userId?: string }) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const r = await this.rangeOf(tx, actor, q.date, q.date);
+      return this.collectionIn(tx, actor, r, q.userId);
+    });
+  }
+
+  async dayCollectionXlsx(
+    actor: PharmacyActor,
+    q: { date?: string; userId?: string },
+  ): Promise<Buffer> {
+    const data = await this.dayCollection(actor, q);
+    const wb = new ExcelJS.Workbook();
+    const sheet = wb.addWorksheet('Day collection');
+    sheet.columns = [
+      { header: 'Date', key: 'date', width: 12 },
+      { header: 'Person', key: 'name', width: 26 },
+      { header: 'Bills', key: 'bills', width: 8 },
+      { header: 'Cash', key: 'cash', width: 14 },
+      { header: 'UPI', key: 'upi', width: 14 },
+      { header: 'Other modes', key: 'other', width: 14 },
+      { header: 'On credit', key: 'credit', width: 14 },
+      { header: 'Sold', key: 'sold', width: 14 },
+      { header: 'Credit notes', key: 'returns', width: 12 },
+      { header: 'Returns', key: 'returned', width: 14 },
+      { header: 'Net', key: 'net', width: 14 },
+    ];
+    sheet.getRow(1).font = { bold: true };
+    const rs = (p: number) => p / 100;
+    for (const r of data.rows) {
+      sheet.addRow({
+        date: data.date,
+        name: r.name,
+        bills: r.bills,
+        cash: rs(r.cashPaise),
+        upi: rs(r.upiPaise),
+        other: rs(r.otherPaise),
+        credit: rs(r.creditPaise),
+        sold: rs(r.soldPaise),
+        returns: r.returns,
+        returned: rs(r.returnedPaise),
+        net: rs(r.netPaise),
+      });
+    }
+    const t = data.totals;
+    sheet.addRow({
+      date: data.date,
+      name: 'Total',
+      bills: t.bills,
+      cash: rs(t.cashPaise),
+      upi: rs(t.upiPaise),
+      other: rs(t.otherPaise),
+      credit: rs(t.creditPaise),
+      sold: rs(t.soldPaise),
+      returns: t.returns,
+      returned: rs(t.returnedPaise),
+      net: rs(t.netPaise),
+    }).font = { bold: true };
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  async collectionIn(tx: TenantTx, actor: PharmacyActor, r: Range, userId?: string) {
+    const who = (col: string) =>
+      userId ? Prisma.sql`AND ${Prisma.raw(col)} = ${userId}` : Prisma.empty;
+    const [bills, returns, dues, refunds] = await Promise.all([
+      tx.$queryRaw<
+        Array<{
+          userId: string;
+          name: string;
+          bills: number;
+          sold: bigint;
+          cash: bigint;
+          upi: bigint;
+          other: bigint;
+        }>
+      >`
+        SELECT s.billed_by AS "userId", u.display_name AS name, count(*)::int AS bills,
+               coalesce(sum(s.total_paise), 0) AS sold,
+               coalesce(sum(pay.cash), 0) AS cash, coalesce(sum(pay.upi), 0) AS upi, coalesce(sum(pay.other), 0) AS other
+          FROM pharmacy_sales s
+          JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.billed_by
+          LEFT JOIN LATERAL (
+            SELECT coalesce(sum(p.amount_paise) FILTER (WHERE m.code = 'CASH'), 0) AS cash,
+                   coalesce(sum(p.amount_paise) FILTER (WHERE m.code = 'UPI'), 0) AS upi,
+                   coalesce(sum(p.amount_paise) FILTER (WHERE m.code NOT IN ('CASH', 'UPI')), 0) AS other
+              FROM pharmacy_sale_payments p
+              JOIN payment_modes m ON m.tenant_id = p.tenant_id AND m.id = p.payment_mode_id
+             WHERE p.tenant_id = s.tenant_id AND p.sale_id = s.id AND p.due_receipt_id IS NULL) pay ON true
+         WHERE s.tenant_id = ${actor.tenantId} AND s.branch_id = ${actor.branchId}
+           AND ${this.day('s.created_at', r)} ${who('s.billed_by')}
+         GROUP BY s.billed_by, u.display_name`,
+      tx.$queryRaw<Array<{ userId: string; name: string; n: number; total: bigint }>>`
+        SELECT x.created_by AS "userId", u.display_name AS name, count(*)::int AS n,
+               coalesce(sum(x.total_paise), 0) AS total
+          FROM pharmacy_returns x JOIN users u ON u.tenant_id = x.tenant_id AND u.id = x.created_by
+         WHERE x.tenant_id = ${actor.tenantId} AND x.branch_id = ${actor.branchId}
+           AND ${this.day('x.created_at', r)} ${who('x.created_by')}
+         GROUP BY x.created_by, u.display_name`,
+      tx.$queryRaw<Array<{ cash: bigint; upi: bigint; other: bigint }>>`
+        SELECT coalesce(sum(p.amount_paise) FILTER (WHERE m.code = 'CASH'), 0) AS cash,
+               coalesce(sum(p.amount_paise) FILTER (WHERE m.code = 'UPI'), 0) AS upi,
+               coalesce(sum(p.amount_paise) FILTER (WHERE m.code NOT IN ('CASH', 'UPI')), 0) AS other
+          FROM pharmacy_sale_payments p
+          JOIN payment_modes m ON m.tenant_id = p.tenant_id AND m.id = p.payment_mode_id
+         WHERE p.tenant_id = ${actor.tenantId} AND p.branch_id = ${actor.branchId}
+           AND p.due_receipt_id IS NOT NULL AND ${this.day('p.paid_at', r)} ${who('p.received_by')}`,
+      tx.$queryRaw<Array<{ cash: bigint; upi: bigint; other: bigint }>>`
+        SELECT coalesce(sum(f.amount_paise) FILTER (WHERE m.code = 'CASH'), 0) AS cash,
+               coalesce(sum(f.amount_paise) FILTER (WHERE m.code = 'UPI'), 0) AS upi,
+               coalesce(sum(f.amount_paise) FILTER (WHERE m.code NOT IN ('CASH', 'UPI')), 0) AS other
+          FROM pharmacy_return_refunds f
+          JOIN payment_modes m ON m.tenant_id = f.tenant_id AND m.id = f.payment_mode_id
+          JOIN pharmacy_returns x ON x.tenant_id = f.tenant_id AND x.id = f.return_id
+         WHERE f.tenant_id = ${actor.tenantId} AND f.branch_id = ${actor.branchId}
+           AND ${this.day('f.created_at', r)} ${who('x.created_by')}`,
+    ]);
+    type Row = {
+      userId: string;
+      name: string;
+      bills: number;
+      cashPaise: number;
+      upiPaise: number;
+      otherPaise: number;
+      creditPaise: number;
+      soldPaise: number;
+      returns: number;
+      returnedPaise: number;
+      netPaise: number;
+    };
+    const byUser = new Map<string, Row>();
+    const row = (id: string, name: string): Row => {
+      let x = byUser.get(id);
+      if (!x) {
+        x = {
+          userId: id,
+          name,
+          bills: 0,
+          cashPaise: 0,
+          upiPaise: 0,
+          otherPaise: 0,
+          creditPaise: 0,
+          soldPaise: 0,
+          returns: 0,
+          returnedPaise: 0,
+          netPaise: 0,
+        };
+        byUser.set(id, x);
+      }
+      return x;
+    };
+    for (const b of bills) {
+      const x = row(b.userId, b.name);
+      x.bills = b.bills;
+      x.soldPaise = n(b.sold);
+      x.cashPaise = n(b.cash);
+      x.upiPaise = n(b.upi);
+      x.otherPaise = n(b.other);
+      x.creditPaise = x.soldPaise - x.cashPaise - x.upiPaise - x.otherPaise;
+    }
+    for (const x of returns) {
+      const y = row(x.userId, x.name);
+      y.returns = x.n;
+      y.returnedPaise = n(x.total);
+    }
+    const rows = [...byUser.values()]
+      .map((x) => ({ ...x, netPaise: x.soldPaise - x.returnedPaise }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId));
+    const sum = (key: keyof Row) => rows.reduce((t, x) => t + (x[key] as number), 0);
+    return {
+      date: r.from,
+      rows,
+      totals: {
+        bills: sum('bills'),
+        cashPaise: sum('cashPaise'),
+        upiPaise: sum('upiPaise'),
+        otherPaise: sum('otherPaise'),
+        creditPaise: sum('creditPaise'),
+        soldPaise: sum('soldPaise'),
+        returns: sum('returns'),
+        returnedPaise: sum('returnedPaise'),
+        netPaise: sum('netPaise'),
+      },
+      // money that moves the drawer or the bank on top of the bills of the day
+      later: {
+        duesCashPaise: n(dues[0]?.cash),
+        duesUpiPaise: n(dues[0]?.upi),
+        duesOtherPaise: n(dues[0]?.other),
+        refundCashPaise: n(refunds[0]?.cash),
+        refundUpiPaise: n(refunds[0]?.upi),
+        refundOtherPaise: n(refunds[0]?.other),
+      },
+    };
   }
 }

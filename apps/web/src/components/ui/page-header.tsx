@@ -5,6 +5,7 @@ import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { HistoryBackButton } from '@/components/ui/history-back-button';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
+import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 
 export function PageHeader({
   title,
@@ -14,6 +15,7 @@ export function PageHeader({
   backToPrevious,
   breadcrumbs,
   className,
+  leading,
 }: {
   title: string;
   description?: string;
@@ -25,12 +27,19 @@ export function PageHeader({
   /** Where the person is (parents as links, then this page). */
   breadcrumbs?: readonly Crumb[];
   className?: string;
+  /** Something before the title block (for example the avatar of a person). */
+  leading?: ReactNode;
 }) {
   return (
     <header
-      className={cn('flex flex-wrap items-start justify-between gap-[var(--space-3)]', className)}
+      className={cn(
+        'page-header flex flex-wrap items-start justify-between gap-[var(--space-3)]',
+        className,
+      )}
     >
+      {leading ? <div className="shrink-0">{leading}</div> : null}
       <div className="min-w-0 flex-1 basis-48">
+        <WorkspaceEyebrow />
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <div className="mb-[var(--sp-1)]">
             <Breadcrumb items={breadcrumbs} />
@@ -53,7 +62,9 @@ export function PageHeader({
           <h1 className="type-title font-semibold text-foreground">{title}</h1>
         </div>
         {description ? (
-          <p className="mt-[var(--space-1)] type-label text-muted-foreground">{description}</p>
+          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? (

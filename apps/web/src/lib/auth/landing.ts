@@ -1,4 +1,4 @@
-import { PHARMACY_PERMISSION_PREFIX } from '@/config/modules/pharmacy';
+import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { sessionConfig } from '@/config/session';
 
 /** Where the Pharmacy-only staff land (the Pharmacy home). */
@@ -14,10 +14,7 @@ export function landingPathFor(
   permissions: readonly string[] | undefined,
   enabledModuleCodes: readonly string[] | undefined,
 ): string {
-  const held = permissions ?? [];
-  const pharmacyOnly =
-    held.length > 0 && held.every((code) => code.startsWith(PHARMACY_PERMISSION_PREFIX));
-  if (pharmacyOnly && (enabledModuleCodes ?? []).includes('PHARMACY')) {
+  if (isPharmacyOnly(permissions) && (enabledModuleCodes ?? []).includes('PHARMACY')) {
     return PHARMACY_HOME;
   }
   return sessionConfig.homeHospital;

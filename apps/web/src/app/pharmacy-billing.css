@@ -130,6 +130,9 @@ a.pb-tile:hover {
   min-width: 0;
 }
 .pb-panel {
+  --size-input-height: 2.5rem;
+  --size-button-height: 2.5rem;
+  --font-size-input: 0.875rem;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
@@ -184,12 +187,12 @@ a.pb-tile:hover {
   text-align: left;
   cursor: pointer;
 }
-.pb-result:hover:not(:disabled),
+.pb-result:hover:not([aria-disabled='true']),
 .pb-result:focus-visible {
   background: var(--accent);
   color: var(--accent-foreground);
 }
-.pb-result:disabled {
+.pb-result[aria-disabled='true'] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -226,6 +229,38 @@ a.pb-tile:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
+}
+/* one column grid for the heading row and every line, so the columns stay aligned (a wide screen only) */
+@media (min-width: 48rem) {
+  .pb-lines-head,
+  .pb-line {
+    display: grid;
+    grid-template-columns:
+      minmax(10rem, 3fr) var(--size-pb-unit-field) var(--size-pb-qty-field)
+      minmax(4.5rem, 1fr) 4rem minmax(5.5rem, 1fr) 2.75rem;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .pb-lines-head {
+    padding: var(--sp-2) 0;
+    border-bottom: var(--border-width) solid var(--border);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .pb-line > select,
+  .pb-line > div:has(select),
+  .pb-line > div:has(input) {
+    width: auto;
+  }
+}
+.pb-lines-head {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .pb-lines-head {
+    display: grid;
+  }
 }
 .pb-line-name {
   display: flex;
@@ -419,6 +454,202 @@ a.pb-tile:hover {
   }
 }
 
+/* ---- lists with filters (bills, customers, dues, returns...) ---- */
+.pb-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-pb-filter-min)), 1fr));
+  align-items: end;
+  gap: var(--sp-3);
+}
+.pb-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin: 0;
+}
+.pb-facts dt {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.pb-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.pb-facts-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+}
+
+/* ---- the printed bill ---- */
+.pb-bill {
+  position: relative;
+  margin-inline: auto;
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--font-size-small);
+}
+.pb-bill[data-layout='A4'] {
+  width: min(100%, var(--size-pb-a4-width));
+}
+.pb-bill[data-layout='A5'] {
+  width: min(100%, var(--size-pb-a5-width));
+}
+/* the bill and the fee receipt: 211 x 147 mm, landscape */
+.pb-bill[data-layout='BILL'] {
+  width: min(100%, 211mm);
+}
+.pb-bill-head {
+  text-align: center;
+}
+.pb-bill-head p {
+  margin: 0;
+}
+.pb-bill-name {
+  margin: 0;
+  color: var(--sidebar);
+  font-size: var(--font-size-heading);
+  font-weight: 700;
+}
+.pb-bill-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+  margin: var(--sp-3) 0;
+}
+.pb-bill-meta dt {
+  display: inline;
+  color: var(--muted-foreground);
+}
+.pb-bill-meta dt::after {
+  content: ': ';
+}
+.pb-bill-meta dd {
+  display: inline;
+  margin: 0;
+  font-weight: 600;
+}
+.pb-bill-department {
+  margin: 0 0 var(--sp-2);
+  font-weight: 600;
+}
+.pb-bill-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pb-bill-table th,
+.pb-bill-table td {
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: var(--border-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.pb-bill-table .pb-num {
+  text-align: right;
+}
+.pb-bill-totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0 0 auto;
+  max-width: 16rem;
+}
+.pb-bill-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.pb-bill-totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pb-bill-grand {
+  padding-top: var(--sp-1);
+  border-top: var(--border-width) solid var(--sidebar);
+  font-size: var(--font-size-heading);
+  font-weight: 700;
+}
+.pb-bill-small {
+  color: var(--muted-foreground);
+}
+.pb-bill-footer {
+  margin: var(--sp-3) 0 0;
+  text-align: center;
+}
+.pb-bill-stamp {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border: calc(var(--border-width) * 2) solid var(--sidebar);
+  border-radius: var(--radius-control);
+  color: var(--sidebar);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  transform: rotate(-6deg);
+}
+/* plain text: a monospace block as wide as the characters per line of the settings, never wider than its box */
+.pb-bill-text {
+  box-sizing: content-box;
+  width: calc(var(--pb-chars, 80) * 1ch);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--sp-3);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);
+  font-size: var(--font-size-small);
+  line-height: 1.3;
+  white-space: pre;
+}
+@media print {
+  .pb-bill,
+  .pb-bill-text {
+    border: 0;
+    padding: 0;
+  }
+}
+
+.pb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pb-chips .pb-chip button {
+  margin-left: var(--sp-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pb-close-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-3);
+}
+.pb-close-row > div:first-child {
+  flex: 1 1 var(--size-pb-filter-min);
+}
+
+.pb-report-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--sidebar);
+  border-radius: var(--radius-panel);
+}
+
 /* a locked basket (the outcome of the last "make the bill" is not known yet) */
 .pb-lock {
   display: contents;
@@ -429,4 +660,353 @@ a.pb-tile:hover {
 }
 .pb-line-batch {
   padding-top: var(--sp-1);
+}
+
+/* ---- Pharmacy dashboard (pd-*): the same tokens as the tiles above, no new colour ---- */
+.pd-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+.pd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.pd-two {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+}
+.pd-rows {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: var(--border-width) solid var(--border);
+}
+.pd-row:first-child {
+  border-top: 0;
+}
+.pd-row-main {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.pd-row-side {
+  text-align: end;
+}
+.pd-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.pd-empty {
+  margin: 0;
+}
+.pd-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.pd-setup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.pd-setup-head h2 {
+  margin: 0;
+}
+.pd-setup-bar {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+  max-width: 16rem;
+}
+.pd-setup-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  column-gap: var(--sp-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 13.75rem;
+  overflow-y: auto;
+}
+.pd-setup-step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 2rem;
+}
+.pd-step-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--border);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.pd-setup-step.is-done .pd-step-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.pd-setup-step.is-done .pd-step-text {
+  color: var(--muted-foreground);
+}
+.pd-step-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pd-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: end;
+  height: 12rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  height: 100%;
+}
+.pd-bar-fill {
+  width: 100%;
+  max-width: 3rem;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--accent);
+}
+.pd-bar-fill.is-today {
+  background: var(--sidebar);
+}
+
+/* the return page: heading row and lines share one grid (a wide screen only) */
+@media (min-width: 48rem) {
+  .pb-return-head,
+  .pb-return-lines .pb-line {
+    display: grid;
+    grid-template-columns: minmax(10rem, 3fr) minmax(7rem, 1fr) 7rem minmax(13rem, 1.4fr);
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+  }
+}
+.pb-rx-skipped-list {
+  margin: var(--sp-1) 0 0;
+  padding-inline-start: var(--sp-4);
+  list-style: disc;
+}
+
+/* ---- redesign: Pharmacy in the design's style (white metric tiles, muted group labels) ---- */
+.pb-tile,
+.pb-tile[data-tone='navy'],
+.pb-tile[data-tone='blue'] {
+  gap: 0.125rem;
+  padding: 1rem 1.125rem;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.pb-tile-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.pb-tile-value {
+  margin-block: 0.4375rem 0.0625rem;
+  font-size: 1.8125rem;
+  font-weight: 740;
+  letter-spacing: -0.03em;
+}
+.pb-tile[data-tone='blue'] .pb-tile-value {
+  color: var(--primary);
+}
+.pb-tile-hint {
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.kit-tab-group {
+  color: var(--eyebrow);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.pb-bars {
+  border-bottom-color: var(--border);
+}
+.pb-bar {
+  background: var(--chart-secondary);
+  border-radius: 0.3125rem 0.3125rem 0 0;
+}
+.pb-bar[data-tone='navy'] {
+  background: var(--chart-primary);
+}
+.pb-panel {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+.pd-bar {
+  position: relative;
+}
+.pd-bar:hover .pd-bar-fill {
+  background: var(--primary);
+}
+.pd-bar[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  bottom: calc(100% - 1rem);
+  z-index: 5;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-control);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pd-bar-day {
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* ---- print header (shared by the bill, the credit note and the dues receipt) ---- */
+.hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+.hp-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  flex: none;
+}
+.hp-text {
+  text-align: center;
+  min-width: 0;
+}
+.hp-text p {
+  margin: 0;
+}
+/* DUPLICATE: top right, in its own corner, small, never over text */
+.pb-bill-stamp {
+  position: static;
+  display: block;
+  width: fit-content;
+  margin: 0 0 var(--sp-2) auto;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--font-size-small);
+  transform: none;
+  background: var(--card);
+}
+.pb-bill-paid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pb-bill-balance {
+  font-weight: 700;
+}
+.pb-bill-thanks {
+  font-weight: 600;
+}
+/* A4 reads a little bigger so the bill fills the width */
+.pb-bill[data-layout='A4'] {
+  font-size: var(--font-size-body);
+}
+.pb-bill[data-layout='A4'] .pb-bill-table th,
+.pb-bill[data-layout='A4'] .pb-bill-table td {
+  padding: var(--sp-2);
+}
+
+/* Print: no browser header and footer (date, address of the page): the page has no margin of its own, the sheet has
+   about 12 mm of padding inside. */
+/* (the page margin of 0 is set by the print pages themselves, see HospitalPrintHeader's PrintPageNoMargin) */
+@media print {
+  .pb-bill,
+  .pb-bill-text {
+    padding: 12mm;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+  .pb-bill[data-layout='A4'] {
+    width: 210mm;
+    min-height: 297mm;
+  }
+  .pb-bill[data-layout='A5'] {
+    width: 148mm;
+  }
+  .pb-bill[data-layout='BILL'] {
+    width: 211mm;
+    min-height: 147mm;
+    padding: 8mm;
+    font-size: 9pt;
+  }
+  .pb-bill-text {
+    width: auto;
+  }
+}
+.pb-return-lines select {
+  min-width: 13rem;
+}
+
+/* Negative stock: the amber notice under a basket line, and the dashboard line. */
+.pb-line-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid
+    color-mix(in oklch, var(--warning, var(--primary)) 45%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--warning, var(--primary)) 12%, var(--card));
+  color: var(--foreground);
+}
+.pb-line-notice p {
+  margin: 0;
+}
+.pd-negative {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
 }

@@ -131,6 +131,66 @@ describe('hospital starter script (hospigo_test only)', () => {
     expect(await owner.auditLog.count({ where: { tenantId: h.tenantId } })).toBe(0);
   });
 
+  it('the registration form fields are added only when asked, optional and switched on, never over a field of the same name or code, and a second run changes nothing', async () => {
+    const h = await emptyHospital();
+    await runHospitalStarter(owner, options(h.code));
+    expect(await owner.patientCustomField.count({ where: { tenantId: h.tenantId } })).toBe(0);
+
+    // the hospital already has its own Consultant (other letters) and a field with the code of Title
+    const mine = await owner.patientCustomField.create({
+      data: {
+        tenantId: h.tenantId,
+        code: 'cf_consultant',
+        label: 'CONSULTANT',
+        dataType: 'TEXT',
+        section: 'OTHER',
+      },
+    });
+    const myTitle = await owner.patientCustomField.create({
+      data: {
+        tenantId: h.tenantId,
+        code: 'title',
+        label: 'Salutation',
+        dataType: 'TEXT',
+        section: 'OTHER',
+      },
+    });
+
+    const real = await runHospitalStarter(owner, options(h.code, { registrationFields: true }));
+    expect(real.created).toEqual([
+      'Registration field Relation',
+      'Registration field Relative name',
+      'Registration field Referred by',
+      'Registration field Category',
+      'Registration field Organisation',
+      'Registration field Staff number',
+    ]);
+    expect(real.kept).toEqual(
+      expect.arrayContaining(['Registration field Title', 'Registration field Consultant']),
+    );
+    const fields = await owner.patientCustomField.findMany({
+      where: { tenantId: h.tenantId },
+      include: { options: true },
+    });
+    expect(fields).toHaveLength(8);
+    expect(fields.find((f) => f.id === mine.id)).toMatchObject({ label: 'CONSULTANT' });
+    expect(fields.find((f) => f.id === myTitle.id)).toMatchObject({ label: 'Salutation' });
+    const relation = fields.find((f) => f.code === 'relation_type')!;
+    expect(relation.section).toBe('RELATIVE');
+    expect(relation.options.map((o) => o.label).sort()).toEqual(
+      ['D/o', 'F/o', 'H/o', 'M/o', 'Other', 'S/o', 'W/o'].sort(),
+    );
+    const settings = await owner.patientFieldSetting.findMany({
+      where: { tenantId: h.tenantId, customFieldId: relation.id },
+    });
+    expect(settings).toHaveLength(1);
+    expect(settings[0]).toMatchObject({ isEnabled: true, isRequired: false });
+
+    const again = await runHospitalStarter(owner, options(h.code, { registrationFields: true }));
+    expect(again.created.filter((c) => c.startsWith('Registration field'))).toEqual([]);
+    expect(await owner.patientCustomField.count({ where: { tenantId: h.tenantId } })).toBe(8);
+  });
+
   it('the reference field set is added only when asked, never overwrites, and a second run changes nothing', async () => {
     const h = await emptyHospital();
     // not asked for: no custom field

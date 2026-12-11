@@ -16,3 +16,10 @@ Branch `feature/pharmacy-p6-doctor-stock-check` (stacked on `feature/pharmacy-p1
 
 - The Doctor starting set does not hold the tick yet (role template decision).
 - Which other branch has the stock; reserved stock; a warning when the doctor prescribes more than is in stock.
+
+## Update 9 Dec 2026: every doctor, and the same medicine in stock (Rakshith)
+
+1. `pharmacy.stock.check` is in the ready-made Doctor template and in `FLOOR_PERMISSION_CODES` (without that, a hospital or branch with no Pharmacy could not assign a Doctor role: nobody there holds the code). No custom role and no tick per doctor any more.
+2. `roles:upgrade` adds it to existing Doctor roles. Rule: a non-system, active role named Doctor (or code DOCTOR) that holds `opd.doctors.own`; only the `pharmacy.*` codes of the Doctor template; adding only (a switched-off row stays off, so an admin who switched it off on purpose is respected). This is the one exception to "custom roles are never touched".
+3. The doctor still sees a quantity only. The medicine master has a free-text `composition` (the generic name) and `strength`, so `availability` now also returns `sameInStock`: up to three names of OTHER active medicines with the same composition and strength (case ignored, blanks not matched) that can be sold in this branch today. Names only.
+4. Open: composition is free text, so "Paracetamol" and "Paracetamol IP" do not match; a real generic-name list would be a later decision.

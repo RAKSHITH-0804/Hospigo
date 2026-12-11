@@ -150,7 +150,7 @@ function PrintTab({
         {docTypes.map((docType) => {
           const options = library.templates.filter((t) => t.docType === docType && !t.retired);
           return (
-            <div key={docType} className="consult-card flex flex-col gap-[var(--space-2)]">
+            <div key={docType} className="hq-card">
               <SelectField
                 label={`${labels[docType] ?? docType} · ${copy.printWhole}`}
                 value={choice[docType] ?? ''}
@@ -182,7 +182,7 @@ function PrintTab({
             </div>
           );
         })}
-        <div className="consult-card flex flex-col gap-[var(--space-2)]">
+        <div className="hq-card">
           <SelectField
             label={copy.printLogo}
             value={logoId}

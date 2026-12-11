@@ -78,8 +78,8 @@ function AssignPanel({
   }
 
   return (
-    <section className="consult-card flex flex-col gap-[var(--space-3)]">
-      <h2 className="type-small font-medium">{copy.assignHeading}</h2>
+    <section className="hq-card">
+      <h2 className="type-section-title">{copy.assignHeading}</h2>
       <SelectField
         label={staffCopy.terms.chooseHospital}
         value={hospitalId}
@@ -250,8 +250,8 @@ export function IndigoLibrary({
       <Message notice={notice} />
 
       <div className="settings-columns">
-        <section className="consult-card flex flex-col gap-[var(--space-2)]">
-          <h2 className="type-small font-medium">{copy.templatesHeading}</h2>
+        <section className="hq-card">
+          <h2 className="type-section-title">{copy.templatesHeading}</h2>
           {noTemplates ? (
             <p className="type-small text-muted-foreground">{copy.noTemplates}</p>
           ) : (
@@ -288,11 +288,8 @@ export function IndigoLibrary({
         </section>
 
         <div className="flex flex-col gap-[var(--space-3)]">
-          <form
-            onSubmit={(event) => void create(event)}
-            className="consult-card flex flex-col gap-[var(--space-2)]"
-          >
-            <h2 className="type-small font-medium">{copy.newTemplate}</h2>
+          <form onSubmit={(event) => void create(event)} className="hq-card">
+            <h2 className="type-section-title">{copy.newTemplate}</h2>
             <p className="type-small text-muted-foreground">{copy.newTemplateHint}</p>
             <InputField
               label={copy.templateName}
@@ -346,8 +343,8 @@ export function IndigoLibrary({
             </Button>
           </form>
 
-          <section className="consult-card flex flex-col gap-[var(--space-2)]">
-            <h2 className="type-small font-medium">{copy.logosHeading}</h2>
+          <section className="hq-card">
+            <h2 className="type-section-title">{copy.logosHeading}</h2>
             {noLogos ? (
               <p className="type-small text-muted-foreground">{copy.noLogos}</p>
             ) : (

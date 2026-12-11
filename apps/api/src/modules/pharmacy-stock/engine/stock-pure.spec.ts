@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { StockEngineError } from './stock-errors';
-import { breakdownUnits } from './stock-display';
+import { breakdownUnits, signedBreakdown } from './stock-display';
 import {
   daysToExpiry,
   isExpired,
@@ -249,5 +249,24 @@ describe('financial year and batch numbers', () => {
     expect(code(() => normalizeBatchNumber('a'.repeat(41)))).toBe('BATCH_NUMBER_INVALID');
     expect(code(() => normalizeBatchNumber('bad;drop'))).toBe('BATCH_NUMBER_INVALID');
     expect(code(() => normalizeBatchNumber('-leading'))).toBe('BATCH_NUMBER_INVALID');
+  });
+});
+
+describe('signedBreakdown (negative stock reads as the amount short)', () => {
+  it('a positive quantity reads as before, a negative one as the amount short marked negative', () => {
+    expect(signedBreakdown(757, 15, 10)).toEqual({ boxes: 5, packs: 0, units: 7 });
+    expect(signedBreakdown(-10, 10, null)).toEqual({
+      boxes: 0,
+      packs: 1,
+      units: 0,
+      negative: true,
+    });
+    expect(signedBreakdown(-25, 10, null)).toEqual({
+      boxes: 0,
+      packs: 2,
+      units: 5,
+      negative: true,
+    });
+    expect(signedBreakdown(0, 10, null)).toEqual({ boxes: 0, packs: 0, units: 0 });
   });
 });

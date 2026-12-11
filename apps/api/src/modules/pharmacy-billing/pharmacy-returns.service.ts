@@ -424,7 +424,7 @@ export class PharmacyReturnsService {
             profile.addressLine1,
             profile.addressLine2,
             [profile.city, profile.state, profile.pincode].filter(Boolean).join(', ') || null,
-          ].filter((x): x is string => !!x),
+          ].filter((x, i, all): x is string => !!x && all.indexOf(x) === i),
           phone: profile.phone,
           gstin: profile.gstin,
           licences: licences.map((l) => `${l.label} ${l.number}`),

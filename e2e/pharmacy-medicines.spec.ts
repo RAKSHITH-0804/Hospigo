@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { copy, signedIn } from './helpers';
 import { medicineNameFor, runTail } from './realistic';
+import { menuLink, openFromMenu } from './pharmacy-menu';
 
 /**
  * Pharmacy P1-1: the Medicines tab. A PharmacyAdmin adds, edits, switches off and filters medicines and
@@ -32,7 +33,11 @@ const packText = (pack: string, units: number, packsPerBox: number) =>
   `${m.packLine.replace('{pack}', pack).replace('{n}', String(units))} · ${m.boxLine.replace('{n}', String(packsPerBox))} · ${m.soldLoose}`;
 
 const rowOf = (page: Page, name: string) =>
-  page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
+  // a medicine with no GST yet is also listed in the Missing GST panel (rows with a Select box): only the list rows count
+  page
+    .getByRole('row')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .filter({ hasNot: page.getByRole('checkbox') });
 
 async function search(page: Page, text: string) {
   await page.getByRole('searchbox', { name: m.searchLabel }).fill(text);
@@ -41,9 +46,9 @@ async function search(page: Page, text: string) {
 test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by filter', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/pharmacy$/);
-  await expect(page.getByRole('tab', { name: copy.pharmacy.tabs.medicines })).toBeVisible();
+  await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
+  await expect(page).toHaveURL(/tab=medicines/);
+  await expect(menuLink(page, copy.pharmacy.nav.items.medicines)).toBeVisible();
   await expect(page.getByRole('button', { name: m.add })).toBeVisible();
 
   // Add
@@ -121,7 +126,7 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
 test('a PharmacyAdmin switches a medicine off for the branch and the branch filter finds it', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
+  await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
   const c = code('BRN');
   const name = medicineNameFor(c);
   await page.getByRole('button', { name: m.add }).click();
@@ -154,9 +159,9 @@ test('a PharmacyAdmin switches a medicine off for the branch and the branch filt
 test('a Pharmacist may read and download but not add, edit or upload', async () => {
   const page = pharmacist.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/pharmacy$/);
-  await expect(page.getByRole('tab', { name: copy.pharmacy.tabs.medicines })).toBeVisible();
+  await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
+  await expect(page).toHaveURL(/tab=medicines/);
+  await expect(menuLink(page, copy.pharmacy.nav.items.medicines)).toBeVisible();
   await expect(page.getByRole('searchbox', { name: m.searchLabel })).toBeVisible();
   await expect(page.getByRole('button', { name: m.add })).toHaveCount(0);
   await expect(page.getByRole('link', { name: m.upload })).toHaveCount(0);
@@ -174,7 +179,7 @@ test('a Pharmacist may read and download but not add, edit or upload', async () 
 test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the medicine is in the list', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
+  await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
   await page.getByRole('link', { name: m.upload }).click();
   await expect(page).toHaveURL(/\/app\/pharmacy\/upload$/);
   // only the two Pharmacy lists are offered (never the OPD lists), and the sample file is a real Excel file
@@ -268,7 +273,7 @@ for (const size of [
   test(`the Medicines tab fits a ${size.name} screen without sideways scrolling`, async () => {
     const page = admin.page;
     await page.goto('/app/pharmacy');
-    await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
+    await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
     await page.setViewportSize({ width: size.width, height: size.height });
     await expect(page.getByRole('searchbox', { name: m.searchLabel })).toBeVisible();
     await expect(page.getByRole('button', { name: m.add })).toBeVisible();

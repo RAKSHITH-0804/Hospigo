@@ -16,6 +16,9 @@ jest.mock('next/link', () => {
   };
 });
 
+// jsdom has no canvas: the writing page then simply draws nothing
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+
 const copy = staffCopy.opd.clinical.consult;
 const fetchMock = jest.fn();
 const AUTOSAVE_MS = 5000;
@@ -121,7 +124,10 @@ describe('starting', () => {
         consultation: makeNote(),
       }),
     });
-    expect(screen.getByText('Asha Rao: Cold cough with fever since yesterday')).toBeTruthy();
+    // one strip above the blocks: who noted it at billing, then what they noted
+    const strip = screen.getByTestId('reception-strip');
+    expect(strip.textContent).toContain(copy.receptionNoted);
+    expect(strip.textContent).toContain('Asha Rao: Cold cough with fever since yesterday');
     // the doctor's own free-text box is still there and empty
     expect((screen.getByLabelText('Symptoms') as HTMLTextAreaElement).tagName).toBe('TEXTAREA');
   });
@@ -140,6 +146,50 @@ describe('starting', () => {
     expect(sent()).toEqual([`POST ${url('/start')}`]);
     expect(screen.getByLabelText(copy.complaints)).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.start })).toBeNull();
+  });
+
+  it('the notes card: header with the Type | Pen toggle, the four blocks in ONE row, the prescription below', async () => {
+    api({ [`POST ${url('/start')}`]: () => json({ replayed: false, visit: started() }) });
+    renderScreen({ initial: makeConsult() });
+    await click(copy.start);
+    expect(screen.getByText(copy.notesSavedHint)).toBeTruthy();
+    const group = screen.getByRole('group', { name: copy.inputMethod });
+    const buttons = group.querySelectorAll('button');
+    expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[1]!.textContent).toBe(copy.inputPen);
+    // Pen is on now: not disabled
+    expect(buttons[1]!.getAttribute('aria-disabled')).toBeNull();
+    const row = document.querySelector('.notes-row')!;
+    expect([...row.children].map((c) => c.getAttribute('data-testid'))).toEqual([
+      'note-complaints',
+      'note-diagnosis',
+      'note-advice',
+      'note-followUp',
+    ]);
+    // the Symptoms label appears once (no duplicate label above the box)
+    expect(screen.getAllByText(copy.complaints)).toHaveLength(1);
+    const notes = document.querySelector('.consult-area-note')!;
+    const rx = document.querySelector('.consult-area-rx')!;
+    expect(notes.compareDocumentPosition(rx) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // quick chips under the follow-up date
+    for (const label of ['7 days', '14 days', copy.quickMonth]) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    }
+  });
+
+  it('Pen mode: tapping a block opens the writing page in place; Cancel returns with nothing lost', async () => {
+    api({ [`POST ${url('/start')}`]: () => json({ replayed: false, visit: started() }) });
+    renderScreen({ initial: makeConsult() });
+    await click(copy.start);
+    fireEvent.change(screen.getByLabelText(copy.advice), { target: { value: 'Rest well' } });
+    await click(copy.inputPen);
+    // an empty block is a place to tap; a typed one keeps its text
+    expect(screen.getAllByText(copy.tapToWrite).length).toBe(2);
+    fireEvent.click(screen.getAllByRole('button', { name: copy.tapToWrite })[0]!);
+    expect(screen.getByTestId('pen-page')).toBeTruthy();
+    await click(staffCopy.opd.clinical.consult.penPage.cancel);
+    expect(screen.queryByTestId('pen-page')).toBeNull();
+    expect((screen.getByLabelText(copy.advice) as HTMLTextAreaElement).value).toBe('Rest well');
   });
 
   it('two clicks on Start send one request', async () => {
@@ -340,7 +390,7 @@ describe('the note boxes and the calendar', () => {
 });
 
 describe('completing asks first (run 2)', () => {
-  it('Review and complete opens a question; Cancel sends nothing; the page has no allergy element', async () => {
+  it('Complete consultation opens a question; Cancel sends nothing; the page has no allergy element', async () => {
     api({ [`PUT ${url('/consultation')}`]: okNote });
     renderScreen();
     type(copy.diagnosis, 'cold');
@@ -518,13 +568,17 @@ describe('after completion', () => {
     expect(screen.getByText(/Dr Meena on/)).toBeTruthy();
   });
 
-  it('offers to print the prescription of a completed consultation, and not before', () => {
+  it('offers to print the prescription and the report of a completed consultation (directly), and not before', () => {
     const done = renderScreen({ initial: completedConsult() });
-    const link = screen.getByRole('link', { name: staffCopy.print.prescription.print });
-    expect(link.getAttribute('href')).toMatch(/^\/app\/opd\/visits\/[^/]+\/prescription$/);
+    // printing is direct: buttons, never links to a page
+    expect(screen.queryByRole('link', { name: staffCopy.print.prescription.print })).toBeNull();
+    expect(screen.queryByRole('link', { name: staffCopy.print.patientReport.print })).toBeNull();
+    expect(screen.getByRole('button', { name: staffCopy.print.prescription.print })).toBeTruthy();
+    expect(screen.getByRole('button', { name: staffCopy.print.patientReport.print })).toBeTruthy();
+    expect(screen.getByText(copy.completedLocked)).toBeTruthy();
     done.unmount();
     renderScreen();
-    expect(screen.queryByRole('link', { name: staffCopy.print.prescription.print })).toBeNull();
+    expect(screen.queryByRole('button', { name: staffCopy.print.prescription.print })).toBeNull();
   });
 
   it('addenda are retired: the doctor sees the old ones but gets no form to add one (Step 2.1b)', () => {

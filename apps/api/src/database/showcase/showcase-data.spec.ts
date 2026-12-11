@@ -7,7 +7,15 @@ import {
 } from '../../modules/pharmacy-stock/pharmacy-medicines.rules';
 import { parseSupplierCreate } from '../../modules/pharmacy-stock/pharmacy-suppliers.rules';
 import { PHARMACY_ROLE_TEMPLATES } from '../../modules/pharmacy-stock/pharmacy-roles';
-import { MEDICINES, SHOWCASE_HOSPITALS } from './showcase-data';
+import {
+  MEDICINES,
+  PINNED_CODES,
+  PINNED_PRESCRIPTION,
+  REGIMENS,
+  SHOWCASE_HOSPITALS,
+  WITHOUT_GST,
+} from './showcase-data';
+import { prescribedUnits } from '../../modules/pharmacy-prescriptions/pharmacy-prescribed-units';
 import { SHOWCASE_INDIGO_PEOPLE } from './showcase-library';
 
 const BANNED = /\b(demo|test|dev|mock|seed)\b/i;
@@ -111,6 +119,49 @@ describe('showcase data (development database)', () => {
       expect(s.email).toMatch(/@[a-z-]+\.example\.org$/);
       expect(s.drugLicenceNo.length).toBeGreaterThan(5);
       expect(s.contactPerson.split(' ').length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('every medicine has a GST rate of 5% or 12%, except exactly three left blank on purpose', () => {
+    const blank = MEDICINES.filter((m) => m.gstRateBp === null).map((m) => m.code);
+    expect(blank.sort()).toEqual([...WITHOUT_GST].sort());
+    expect(blank).toHaveLength(3);
+    for (const m of MEDICINES.filter((x) => x.gstRateBp !== null)) {
+      expect([500, 1200]).toContain(m.gstRateBp);
+    }
+    // the three blank ones are not on the prescription that Bill this is tried with
+    for (const code of WITHOUT_GST) expect(PINNED_CODES.has(code)).toBe(false);
+  });
+
+  it('tablets and capsules can be sold loose; bottles, tubes and inhalers are sold whole', () => {
+    for (const m of MEDICINES) {
+      expect({ code: m.code, loose: m.canBeSoldLoose }).toEqual({
+        code: m.code,
+        loose: m.unit === 'TABLET' || m.unit === 'CAPSULE',
+      });
+    }
+  });
+
+  it('a prescription dose fits the form of the medicine (no ml for a tablet)', () => {
+    const forms = new Set(MEDICINES.map((m) => m.form));
+    for (const form of forms) expect(REGIMENS[form]).toBeTruthy();
+    for (const [form, regimen] of Object.entries(REGIMENS)) {
+      const joined = regimen.doses.join(' ');
+      if (form === 'Tablet') expect(joined).toMatch(/^(1 tablet)+$/);
+      if (form === 'Capsule') expect(joined).toMatch(/^(1 capsule)+$/);
+      if (form === 'Syrup') expect(joined).toMatch(/ml/);
+      if (form === 'Inhaler') expect(joined).toMatch(/puff/);
+      if (form !== 'Syrup') expect(joined).not.toMatch(/\bml\b/);
+    }
+  });
+
+  it('the prescription of Vasanthi Bhat gives 15, 15 and 30 units, and all three can be sold', () => {
+    const units = PINNED_PRESCRIPTION.lines.map((l) => prescribedUnits(l));
+    expect(units).toEqual([15, 15, 30]);
+    for (const l of PINNED_PRESCRIPTION.lines) {
+      const m = MEDICINES.find((x) => x.code === l.code)!;
+      expect(m.gstRateBp).not.toBeNull();
+      expect(m.canBeSoldLoose).toBe(true);
     }
   });
 });

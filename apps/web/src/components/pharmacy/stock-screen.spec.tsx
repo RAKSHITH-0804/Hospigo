@@ -148,6 +148,31 @@ describe('StockScreen shelf view', () => {
     expect(within(table).getByText(copy.shelf.ok)).toBeTruthy();
   });
 
+  it('a negative stock shows a red minus amount and a Negative stock badge (not colour alone)', () => {
+    renderScreen({}, [
+      shelfRow({
+        name: 'Dolo 650',
+        unitsPerPack: 10,
+        packsPerBox: null,
+        sellableUnits: -10,
+        sellable: { boxes: 0, packs: 1, units: 0, negative: true },
+        negativeUnits: -10,
+        hasNegative: true,
+        belowReorder: true,
+      }),
+    ]);
+    const row = screen.getByText('Dolo 650').closest('tr')!;
+    expect(within(row).getByText(/^−1 strip$/)).toBeTruthy();
+    expect(within(row).getByText(/^.10 tablets in all$/)).toBeTruthy();
+    expect(within(row).getByText(copy.shelf.negative)).toBeTruthy();
+    expect(within(row).queryByText(copy.shelf.out)).toBeNull();
+  });
+
+  it('has a Negative stock filter', () => {
+    renderScreen();
+    expect(screen.getByRole('button', { name: copy.overviewFilters.negative })).toBeTruthy();
+  });
+
   it('flags low and out-of-stock rows with words, not colour alone', () => {
     renderScreen({}, [
       shelfRow({ medicineId: 'a', code: 'A', name: 'Low one', belowReorder: true }),
@@ -313,7 +338,7 @@ describe('StockScreen receive goods', () => {
     unitsPerPack: 15,
   };
 
-  async function fillForm() {
+  async function fillForm(lineExtra: Record<string, unknown> = {}) {
     listSuppliersMock.mockResolvedValue({
       ok: true,
       data: {
@@ -349,6 +374,7 @@ describe('StockScreen receive goods', () => {
               expiryDiffersFromBatch: false,
               mrpDiffersFromBatch: false,
             },
+            ...lineExtra,
           },
         ],
       },
@@ -408,6 +434,27 @@ describe('StockScreen receive goods', () => {
     ).toBeTruthy();
   });
 
+  it('tells the person that the medicine is below zero and what the batch will show after the save', async () => {
+    await fillForm({ negativeUnits: 10, negativeCleared: 10, unitsAfterOffset: 590 });
+    const info = await screen.findByTestId('receive-negative-info');
+    expect(info.textContent).toBe(
+      'Paracetamol 500 mg is at −10: 10 were billed before this receipt. After you save, this batch shows 590.',
+    );
+  });
+
+  it('says so when the receipt covers only part of the negative stock', async () => {
+    await fillForm({ negativeUnits: 10, negativeCleared: 6, unitsAfterOffset: 0 });
+    const info = await screen.findByTestId('receive-negative-info');
+    expect(info.textContent).toContain('covers 6');
+    expect(info.textContent).toContain('stays at −4');
+  });
+
+  it('shows no negative line when nothing is owed', async () => {
+    await fillForm({ negativeUnits: 0, negativeCleared: 0, unitsAfterOffset: 600 });
+    await screen.findByText(`${copy.receive.total}: ₹4,000.00`);
+    expect(screen.queryByTestId('receive-negative-info')).toBeNull();
+  });
+
   it('an error from the API is shown in words with the item number and the form stays open', async () => {
     saveReceiptMock.mockResolvedValue({
       ok: false,
@@ -431,40 +478,13 @@ describe('StockScreen receive goods', () => {
   });
 });
 
-describe('StockScreen expiring-soon days', () => {
-  it('saves a valid number and refuses a bad one without asking the API', async () => {
-    settingsMock.mockResolvedValue({
-      ok: true,
-      data: { expiringSoonDays: 60, defaultDays: 90, minDays: 1, maxDays: 730 },
-    });
-    renderScreen();
-    const field = screen.getByLabelText(copy.settings.label);
-    fireEvent.change(field, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    expect(
-      await screen.findByText(copy.settings.invalid.replace('{min}', '1').replace('{max}', '730')),
-    ).toBeTruthy();
-    expect(settingsMock).not.toHaveBeenCalled();
-
-    overviewMock.mockResolvedValue({ ok: true, data: overview([shelfRow()]) });
-    fireEvent.change(field, { target: { value: '60' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    await waitFor(() => expect(settingsMock).toHaveBeenCalledWith(60));
-    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
-  });
-
-  it('the save button waits while it saves: a second press sends nothing more', async () => {
-    let finish: (v: unknown) => void = () => undefined;
-    settingsMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+describe('StockScreen: the expiring-soon days now live in Settings', () => {
+  it('shows no form, only a Change in Settings link, and only for people who may change it', () => {
     overviewMock.mockResolvedValue({ ok: true, data: overview([shelfRow()]) });
     renderScreen();
-    fireEvent.change(screen.getByLabelText(copy.settings.label), { target: { value: '45' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.settings.save }));
-    const busy = await screen.findByRole('button', { name: copy.settings.saving });
-    expect((busy as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(busy);
-    expect(settingsMock).toHaveBeenCalledTimes(1);
-    finish({ ok: true, data: { expiringSoonDays: 45, defaultDays: 90, minDays: 1, maxDays: 730 } });
-    expect(await screen.findByText(copy.settings.saved)).toBeTruthy();
+    expect(screen.queryByLabelText(copy.settings.label)).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.settings.save })).toBeNull();
+    const link = screen.getByRole('link', { name: staffCopy.pharmacy.nav.changeInSettings });
+    expect(link.getAttribute('href')).toBe('/app/settings/pharmacy-stock');
   });
 });

@@ -7,19 +7,28 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
     },
     {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
     },
     {
       "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
+      "value": "mahesh.shetty@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "pharmacistEmail",
+      "value": "lakshmi.prabhu@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
     }
   ],
   "item": [
@@ -49,7 +58,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +102,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +146,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -687,6 +696,20 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Passwords come from the Postman environment only (they are never stored in this file).",
+          "const need = [\"staffPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + ' (the password from .env). See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

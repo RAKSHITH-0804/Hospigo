@@ -1,6 +1,8 @@
 /** Staff copy of the counter (selling screen). Wired in by pharmacy-billing.ts as `counter`. */
 export const pharmacyBillingCounterCopy = {
-  title: 'Counter',
+  title: 'New sale',
+  purpose:
+    'Search a medicine, add it to the basket, take the payment and make the bill. To bill a doctor’s prescription, open it from Prescriptions.',
   description: 'Search a medicine, set the quantity, take the payment and make the bill.',
   back: 'Back to Pharmacy',
   search: {
@@ -15,6 +17,14 @@ export const pharmacyBillingCounterCopy = {
     searching: 'Searching…',
     add: 'Add',
     schedule: 'Schedule {s}',
+    blocked: {
+      GST_NOT_SET: '{name} cannot be sold yet: its GST rate is not set.',
+      OUT_OF_STOCK: '{name} is out of stock at this branch.',
+      EXPIRED:
+        '{name} cannot be sold: every batch here has expired or is too close to its expiry date.',
+    } as Record<string, string>,
+    setGst: 'Set GST',
+    askAdmin: 'Ask your pharmacy admin to set the GST rate.',
   },
   basket: {
     title: 'Basket',
@@ -36,6 +46,11 @@ export const pharmacyBillingCounterCopy = {
     priceChanged: 'Price changed',
     expires: 'Expires {date}',
     nearExpiry: 'Expires soon',
+    prescribedLine: 'Prescribed: {text}',
+    notEntered:
+      'Only {entered} are entered in stock. The other {short} go out as stock not yet entered.',
+    notEnteredBill:
+      'The bill continues. Stock will show \u2212{short} until the goods are received.',
     perUnit: 'a {unit}',
     needsRegister: 'Register',
     fixQuantity: 'Enter a whole number, 1 or more.',
@@ -64,6 +79,9 @@ export const pharmacyBillingCounterCopy = {
     walkIn: 'Walk-in name',
     phone: 'Phone',
     doctor: 'Doctor',
+    modeLabel: 'The bill is for',
+    modes: { walkin: 'Walk-in', saved: 'Saved customer', staff: 'Staff or IPD' },
+    pickStaff: 'Find a staff member or IPD patient',
     pick: 'Find a customer',
     pickPlaceholder: 'Name or phone of a staff, IPD or saved customer',
     clear: 'Use a walk-in instead',
@@ -84,10 +102,6 @@ export const pharmacyBillingCounterCopy = {
     coupon: 'Coupon code',
     billDiscount: 'Discount on the whole bill (rupees)',
     billDiscountReason: 'Why the discount is given',
-    department: 'Medicines go to a hospital department',
-    departmentName: 'Department',
-    departmentHint:
-      'The patient pays this bill. The medicines are given to the department named here.',
   },
   pay: {
     title: 'Payment',
@@ -109,9 +123,9 @@ export const pharmacyBillingCounterCopy = {
     noLines: 'Add a medicine first.',
     fixLines: 'Fix the lines marked in the basket.',
     reasonNeeded: 'A reason is needed for the price change or discount.',
-    departmentNeeded: 'Enter the department name.',
     waitQuote: 'Wait for the bill to be worked out.',
     reset: 'Clear the basket',
+    openProfile: 'Open the business profile',
     checkAgain: 'Check again',
     unsure:
       'No answer came back, so the bill may already be made. Do not close this page. Press Check again: it asks the same question and can never make a second bill. The basket stays locked until we know.',
@@ -158,8 +172,18 @@ export const pharmacyBillingCounterCopy = {
     banner: 'Prescription of {name}, doctor {doctor}. Check the quantities and make the bill.',
     quantityUnknown:
       'The prescription does not say how many for: {names}. They start at one; set the quantity.',
-    skipped:
-      'Not on this bill: {names}. They are not in the catalogue, not in stock, have no GST rate yet, or were already dealt with.',
+    skippedTitle: 'Not on this bill:',
+    reasons: {
+      GST_NOT_SET: '{name}: GST rate not set. Ask your pharmacy admin to set it.',
+      OUT_OF_STOCK: '{name}: out of stock at this branch.',
+      OUT_OF_STOCK_SAME: '{name}: out of stock at this branch (same medicine in stock: {same}).',
+      EXPIRED: '{name}: every batch here has expired or is too close to its expiry date.',
+      NOT_LISTED: '{name}: not in the medicine list.',
+      NOT_AT_BRANCH: '{name}: not available at this branch (switched off or removed).',
+      DONE_GIVEN: '{name}: already given.',
+      DONE_MARKED: '{name}: already marked (not taken or bought outside).',
+      DONE_EXPIRED: '{name}: the prescription line has expired.',
+    } as Record<string, string>,
   },
   loadError: 'The counter could not be loaded. Try again.',
 } as const;

@@ -52,8 +52,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
   const stamp = Date.now();
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(`UI Shots ${stamp}`);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('44');
+  await page.getByTestId('patient-age').fill('44');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
@@ -64,7 +63,7 @@ test('prepare: a patient with a paid visit that the doctor has started', async (
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await page.waitForURL(/\/done$/);
   visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);
   await doctor.getByRole('button', { name: 'Start consultation' }).click();

@@ -7,6 +7,12 @@ export type OpdRules = {
   defaultPrintPaper?: 'A4' | 'A5';
   /** Offer the patient card print button after payment. */
   patientCardAutoPrint?: boolean;
+  /** Convert pen writing to text on the hospital's own server. */
+  handwritingConversion?: boolean;
+  /** Let a mouse write on the pen page of a computer. */
+  penAllowMouse?: boolean;
+  /** false when no handwriting model is installed on the server. */
+  handwritingEngineAvailable?: boolean;
   paperChoices?: readonly ('A4' | 'A5')[];
   persisted: boolean;
   limits: {

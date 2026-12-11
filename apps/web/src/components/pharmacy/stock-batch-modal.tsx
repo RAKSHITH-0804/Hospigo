@@ -25,6 +25,7 @@ export const STATUS_VARIANT: Record<BatchStatus, BadgeVariant> = {
   EXPIRING_SOON: 'warning',
   EXPIRED: 'danger',
   EMPTY: 'neutral',
+  NEGATIVE: 'danger',
 };
 
 const WHOLE = /^\d{1,7}$/;
@@ -108,14 +109,14 @@ export function StockBatchModal({
     : copy.title.replace('{batch}', '…');
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} form>
       {loadError ? (
         <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
       ) : !batch ? (
         <p className="type-label text-muted-foreground">{copy.loading}</p>
       ) : (
         <div className="section-stack">
-          <dl className="settings-columns">
+          <dl className="form-grid">
             <Fact label={copy.facts.medicine}>
               <span className="type-label-strong">{batch.medicineName}</span>
               <span className="type-small text-muted-foreground"> {batch.medicineCode}</span>
@@ -149,7 +150,7 @@ export function StockBatchModal({
               <p className="type-small text-muted-foreground">{copy.adjustHint}</p>
               {error ? <Alert tone="danger">{error}</Alert> : null}
               {saved && !error ? <Alert tone="success">{copy.adjustSaved}</Alert> : null}
-              <fieldset disabled={saving} className="settings-columns">
+              <fieldset disabled={saving} className="form-grid">
                 <SelectField
                   label={copy.adjustDirection}
                   value={direction}

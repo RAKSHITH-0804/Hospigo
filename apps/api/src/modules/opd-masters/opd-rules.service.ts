@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  HANDWRITING_ENGINE,
+  type HandwritingEngine,
+} from '../opd-clinical/ink/engine/handwriting-engine';
 import { TenantDb } from '../../database/tenant-db';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import {
@@ -16,6 +20,10 @@ export type OpdRules = {
   defaultPrintPaper: 'A4' | 'A5';
   /** Print the patient card automatically after payment (off by default). */
   patientCardAutoPrint: boolean;
+  /** Convert pen writing to text on the hospital's own server (on by default; needs the engine installed). */
+  handwritingConversion: boolean;
+  /** Let a mouse write on the pen page of a computer (off by default; only the pen writes on a tablet). */
+  penAllowMouse: boolean;
 };
 
 export type OpdRulesView = OpdRules & {
@@ -26,6 +34,8 @@ export type OpdRulesView = OpdRules & {
     repeatVisitFreeHours: { min: number; max: number };
   };
   paperChoices: readonly ('A4' | 'A5')[];
+  /** false when no handwriting model is installed on the server: the conversion switch cannot work then. */
+  handwritingEngineAvailable: boolean;
 };
 
 const LIMITS = {
@@ -60,9 +70,13 @@ function readWholeNumber(value: unknown, field: keyof typeof LIMITS): number | u
  */
 @Injectable()
 export class OpdRulesService {
-  constructor(private readonly tenantDb: TenantDb) {}
+  constructor(
+    private readonly tenantDb: TenantDb,
+    @Optional() @Inject(HANDWRITING_ENGINE) private readonly engine?: HandwritingEngine,
+  ) {}
 
   async get(tenantId: string): Promise<OpdRulesView> {
+    const engineAvailable = (await this.engine?.isAvailable()) ?? false;
     return this.tenantDb.withTenant(async (tx) => {
       const row = await tx.opdSettings.findUnique({ where: { tenantId } });
       return {
@@ -71,6 +85,9 @@ export class OpdRulesService {
           row?.repeatVisitFreeHours ?? OPD_SETTINGS_DEFAULTS.repeatVisitFreeHours,
         defaultPrintPaper: row?.defaultPrintPaper === 'A4' ? 'A4' : 'A5',
         patientCardAutoPrint: row?.patientCardAutoPrint ?? false,
+        handwritingConversion: row?.handwritingConversion ?? true,
+        penAllowMouse: row?.penAllowMouse ?? false,
+        handwritingEngineAvailable: engineAvailable,
         persisted: row !== null,
         limits: LIMITS,
         paperChoices: PAPER_CHOICES,
@@ -102,8 +119,19 @@ export class OpdRulesService {
       }
       patientCardAutoPrint = input.patientCardAutoPrint;
     }
+    const flags: { handwritingConversion?: boolean; penAllowMouse?: boolean } = {};
+    for (const key of ['handwritingConversion', 'penAllowMouse'] as const) {
+      if (input[key] !== undefined) {
+        if (typeof input[key] !== 'boolean') {
+          refuse(key, 'INVALID');
+        }
+        flags[key] = input[key] as boolean;
+      }
+    }
     if (
       followUpFreeDays === undefined &&
+      flags.handwritingConversion === undefined &&
+      flags.penAllowMouse === undefined &&
       repeatVisitFreeHours === undefined &&
       defaultPrintPaper === undefined &&
       patientCardAutoPrint === undefined
@@ -121,6 +149,7 @@ export class OpdRulesService {
             ...(repeatVisitFreeHours !== undefined ? { repeatVisitFreeHours } : {}),
             ...(defaultPrintPaper !== undefined ? { defaultPrintPaper } : {}),
             ...(patientCardAutoPrint !== undefined ? { patientCardAutoPrint } : {}),
+            ...flags,
           },
         });
       } else {
@@ -134,6 +163,7 @@ export class OpdRulesService {
             timezone: OPD_SETTINGS_DEFAULTS.timezone,
             ...(defaultPrintPaper !== undefined ? { defaultPrintPaper } : {}),
             ...(patientCardAutoPrint !== undefined ? { patientCardAutoPrint } : {}),
+            ...flags,
           },
         });
       }
@@ -151,6 +181,7 @@ export class OpdRulesService {
               ...(repeatVisitFreeHours !== undefined ? ['repeatVisitFreeHours'] : []),
               ...(defaultPrintPaper !== undefined ? ['defaultPrintPaper'] : []),
               ...(patientCardAutoPrint !== undefined ? ['patientCardAutoPrint'] : []),
+              ...Object.keys(flags),
             ],
           },
         },

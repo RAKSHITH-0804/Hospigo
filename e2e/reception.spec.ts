@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeSessions, copy, sharedSession } from './helpers';
+import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
 /**
  * Reception (UI refactor run 2, stage e): the queue cards, filter tabs and search, and that reception
@@ -18,8 +18,7 @@ test('register and take cash, then the queue shows the patient; search and filte
   const page = await sharedSession(browser, 'reception');
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(name);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('37');
+  await page.getByTestId('patient-age').fill('37');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
@@ -29,7 +28,7 @@ test('register and take cash, then the queue shows the patient; search and filte
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
+  await waitForPaidVisit(page);
 
   await page.goto('/app/opd', { waitUntil: 'networkidle' });
   // the count cards and the tabs are there; the row of the new patient is listed

@@ -1,11 +1,19 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import { InkSvg } from '@/components/opd/ink-svg';
 import { PrescriptionEditor } from '@/components/opd/prescription-editor';
 import { Button } from '@/components/ui/button';
 import { InputField, TextareaField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { amendConsultation } from '@/lib/opd/clinical-client';
+import {
+  INK_URL_FIELD,
+  hasWriting,
+  type InkColumn,
+  type InkDoc,
+  type InkViewMap,
+} from '@/lib/opd/ink';
 import { fill, formatDateTime } from '@/lib/opd/clinical-format';
 import type {
   ConsultationResponse,
@@ -31,6 +39,8 @@ export function ConsultAmendPanel({
   canAmend,
   prescription,
   search,
+  ink = {},
+  onWriteInk,
   onAmended,
 }: {
   visitId: string;
@@ -40,6 +50,10 @@ export function ConsultAmendPanel({
   /** The prescription as it is now (the form edits the whole list). */
   prescription: PrescriptionRowView[];
   search: MedicineSearchSettings;
+  /** The pen writing of the note as it is now. */
+  ink?: InkViewMap;
+  /** Opens the writing page for one block; `apply` receives the new strokes when the Admin saves there. */
+  onWriteInk?: (column: InkColumn, current: InkDoc | null, apply: (doc: InkDoc) => void) => void;
   /** The note as it is after the change (the screen shows the latest version at once). */
   onAmended: (result: ConsultationResponse) => void;
 }) {
@@ -51,6 +65,8 @@ export function ConsultAmendPanel({
   const [rows, setRows] = useState<RxDraft[]>(() => rxFromView(prescription));
   const nextRowId = useRef(prescription.length + 2);
   const original = useRef(JSON.stringify(toRxPayload(rxFromView(prescription)).items));
+  // new pen writing chosen in this form (sent with the change; the older writing is kept as a version)
+  const [penDocs, setPenDocs] = useState<Partial<Record<InkColumn, InkDoc>>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const inFlight = useRef(false);
@@ -80,6 +96,16 @@ export function ConsultAmendPanel({
       advice,
       followUpDate: followUp.trim(),
       ...(prescriptionChanged ? { prescription: payload.items } : {}),
+      ...(Object.keys(penDocs).length > 0
+        ? {
+            ink: Object.fromEntries(
+              (Object.entries(penDocs) as Array<[InkColumn, InkDoc]>).map(([column, doc]) => [
+                INK_URL_FIELD[column],
+                { strokes: doc },
+              ]),
+            ),
+          }
+        : {}),
     });
     inFlight.current = false;
     setBusy(false);
@@ -96,8 +122,49 @@ export function ConsultAmendPanel({
       return;
     }
     setReason('');
+    setPenDocs({});
     setMessage({ kind: 'ok', text: copy.saved });
     onAmended(result.data);
+  }
+
+  /** The handwriting of a block (the new one chosen here, else the one saved) and the button to write it again. */
+  function penControls(column: InkColumn, label: string) {
+    if (!onWriteInk) {
+      return null;
+    }
+    const doc =
+      penDocs[column] ?? (ink[column]?.source === 'PEN' ? ink[column]?.strokes : null) ?? null;
+    return (
+      <div className="flex flex-col gap-[var(--space-1)]">
+        {doc && hasWriting(doc) ? (
+          <div className="note-box">
+            <InkSvg
+              doc={doc}
+              className="note-ink"
+              ruled
+              label={fill(staffCopy.opd.clinical.consult.handwritingAlt, {
+                field: label.toLowerCase(),
+              })}
+            />
+          </div>
+        ) : null}
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            disabled={busy}
+            onClick={() =>
+              onWriteInk(column, doc, (next) => setPenDocs((p) => ({ ...p, [column]: next })))
+            }
+          >
+            {doc && hasWriting(doc)
+              ? staffCopy.opd.clinical.consult.writeAgain
+              : staffCopy.opd.clinical.consult.writeWithPen}
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -137,18 +204,21 @@ export function ConsultAmendPanel({
             disabled={busy}
             onChange={(e) => setComplaints(e.target.value)}
           />
+          {penControls('complaints', staffCopy.opd.clinical.consult.complaints)}
           <TextareaField
             label={staffCopy.opd.clinical.consult.diagnosis}
             value={diagnosis}
             disabled={busy}
             onChange={(e) => setDiagnosis(e.target.value)}
           />
+          {penControls('diagnosis', staffCopy.opd.clinical.consult.diagnosis)}
           <TextareaField
             label={staffCopy.opd.clinical.consult.advice}
             value={advice}
             disabled={busy}
             onChange={(e) => setAdvice(e.target.value)}
           />
+          {penControls('advice', staffCopy.opd.clinical.consult.advice)}
           <div className="flex flex-col gap-[var(--space-1)]">
             <h4 className="type-small font-medium">{copy.prescriptionHeading}</h4>
             <PrescriptionEditor

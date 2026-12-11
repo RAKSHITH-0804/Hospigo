@@ -223,6 +223,7 @@ export function PrintStage({
   printLabel,
   autoPrint,
   extraActions,
+  bare,
 }: {
   template: PrintTemplate;
   items: PrintItem[];
@@ -235,7 +236,17 @@ export function PrintStage({
   autoPrint?: boolean;
   /** More buttons next to the print button (for example the patient card after payment). */
   extraActions?: ReactNode;
+  /** Direct printing: only the page, no header, buttons or links. The hidden print frame looks for data-print-ready. */
+  bare?: boolean;
 }) {
+  if (bare) {
+    return (
+      <div className="print-bare" data-print-ready="true">
+        <style>{pageRule(template)}</style>
+        <PrintSheet template={template} items={items} images={images} />
+      </div>
+    );
+  }
   return (
     <div className="print-stage flex flex-col gap-[var(--space-4)]">
       {/* @page cannot use CSS variables, so the size comes from the template itself. */}

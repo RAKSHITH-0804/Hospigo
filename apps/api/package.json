@@ -17,10 +17,13 @@
     "prisma:seed-fixtures": "tsx prisma/seed-fixtures.ts",
     "prisma:seed-browser-people": "tsx scripts/seed-browser-people.ts",
     "prisma:seed-showcase": "tsx scripts/seed-showcase.ts",
+    "seed:pharmacy-profile": "tsx scripts/seed-pharmacy-profile.ts",
     "hospital:starter": "tsx scripts/hospital-starter.ts",
     "roles:upgrade": "tsx scripts/upgrade-system-roles.ts",
     "create-hq-admin": "tsx scripts/create-hq-admin.ts",
-    "send-activation": "tsx scripts/send-activation.ts"
+    "send-activation": "tsx scripts/send-activation.ts",
+    "ocr:install": "tsx scripts/ocr-install.ts",
+    "ocr:check": "tsx scripts/ocr-check.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.0",
@@ -62,5 +65,8 @@
     "ts-jest": "^29.4.15",
     "tsx": "^4.23.15",
     "typescript": "5.9.3"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "^1.31.1"
   }
 }

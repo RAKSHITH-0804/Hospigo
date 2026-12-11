@@ -27,6 +27,7 @@ import { GET as getFormConfig } from './form-config/route';
 import { GET as getDetail, PATCH as patchDetail } from './[id]/route';
 import { GET as getPatients, POST as postPatient } from './route';
 import { GET as getUhid, PUT as putUhid } from './uhid/start-number/route';
+import { GET as getNextUhid } from './uhid/next/route';
 
 const ORIGIN = 'http://127.0.0.1:3001';
 
@@ -219,6 +220,18 @@ describe('staff patients routes', () => {
         idContext,
       );
       expect(denied.status).toBe(403);
+    });
+  });
+
+  describe('GET /uhid/next (the formatted next UHID for the register screen)', () => {
+    it('proxies to the API route that needs only the register permission', async () => {
+      const res = await getNextUhid();
+      expect(res.status).toBe(200);
+      expect(callStaffApiMock).toHaveBeenCalledWith('/patients/uhid/next', {
+        method: 'GET',
+        query: undefined,
+        body: undefined,
+      });
     });
   });
 

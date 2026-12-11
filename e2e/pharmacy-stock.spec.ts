@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy, signedIn } from './helpers';
 import { medicineNameFor, runTail, supplierNameFor } from './realistic';
+import { openFromMenu } from './pharmacy-menu';
 
 /**
  * Pharmacy P1-4b: the Stock tab. A PharmacyAdmin makes a supplier and a medicine, receives goods in boxes,
@@ -33,15 +34,15 @@ const supName = supplierNameFor(supCode);
 const invoice = `INV-${suffix}`;
 
 async function openStock(page: Page) {
-  await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.stock!, exact: true }).click();
+  // by address, so it also works at phone width (the sidebar is a drawer there)
+  await page.goto('/app/pharmacy?tab=stock');
   await expect(page.getByRole('searchbox', { name: s.searchLabel })).toBeVisible();
 }
 
 test('the admin makes a supplier and a medicine (box of 10 strips of 10 tablets) to receive', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
+  await openFromMenu(page, copy.pharmacy.nav.items.suppliers!);
   await page.getByRole('button', { name: sup.add }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel(sup.labels.code, { exact: true }).fill(supCode);
@@ -49,7 +50,7 @@ test('the admin makes a supplier and a medicine (box of 10 strips of 10 tablets)
   await dialog.getByRole('button', { name: sup.save }).click();
   await expect(page.getByText(sup.added)).toBeVisible();
 
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.medicines!, exact: true }).click();
+  await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
   await page.getByRole('button', { name: m.add }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.labels.code, { exact: true }).fill(medCode);

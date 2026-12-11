@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChangeInSettings } from '@/components/pharmacy/settings/change-in-settings';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -8,8 +9,6 @@ import Link from 'next/link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { counterRxHref } from '@/lib/pharmacy/billing-links';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { EntityCard } from '@/components/ui/entity-card';
-import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
@@ -21,8 +20,9 @@ import {
   listPrescriptions,
   listViewLog,
   markLine,
-  saveValidDays,
 } from '@/lib/pharmacy/rx-client';
+import { readableDose, readableDuration, readableFrequency } from '@/lib/pharmacy/rx-readable';
+import { doctorLabel } from '@/lib/pharmacy/doctor-name';
 import { expiresText, marksFor, rxErrorMessage } from '@/lib/pharmacy/rx-format';
 import type {
   RxDetail,
@@ -83,8 +83,6 @@ export function RxInbox({
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [days, setDays] = useState('');
-  const [flash, setFlash] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [log, setLog] = useState<RxLog | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [logPage, setLogPage] = useState(1);
@@ -107,7 +105,6 @@ export function RxInbox({
           if (result.ok) {
             setData(result.data);
             setError(null);
-            setDays((current) => (current === '' ? String(result.data.validDays) : current));
           } else {
             setError(rxErrorMessage(result));
           }
@@ -140,30 +137,74 @@ export function RxInbox({
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
-  async function onSaveDays(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = days.trim();
-    const n = /^\d{1,2}$/.test(text) ? Number(text) : NaN;
-    if (!Number.isInteger(n) || n < 1 || n > 30) {
-      setFlash({ kind: 'error', text: copy.settings.invalid });
-      return;
-    }
-    const result = await saveValidDays(n);
-    if (!alive.current) return;
-    if (!result.ok) {
-      setFlash({ kind: 'error', text: rxErrorMessage(result) });
-      return;
-    }
-    setDays(String(result.data.prescriptionValidDays));
-    setFlash({ kind: 'ok', text: copy.settings.saved });
-    reload();
-  }
-
   const viewItems = (['inbox', 'log'] as View[])
     .filter((v) => v === 'inbox' || canLog)
     .map((v) => ({ value: v, label: copy.views[v] ?? v }));
   const totalPages = data ? Math.max(Math.ceil(data.total / data.pageSize), 1) : 1;
   const logPages = log ? Math.max(Math.ceil(log.total / log.pageSize), 1) : 1;
+
+  const inboxColumns: DataTableColumn<RxRow & { id: string }>[] = [
+    {
+      id: 'patient',
+      header: copy.table.patient,
+      cell: (r) => (
+        <span>
+          {r.patient.name}
+          <span className="block type-small font-normal text-muted-foreground">
+            {r.patient.uhid}
+            {r.patient.phoneMasked ? ` · ${r.patient.phoneMasked}` : ''}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'token',
+      header: copy.table.token,
+      cell: (r) => (r.token ? r.token : copy.none),
+      nowrap: true,
+    },
+    {
+      id: 'doctor',
+      header: copy.table.doctor,
+      cell: (r) => doctorLabel(r.doctorName),
+      hideOnPhone: true,
+    },
+    {
+      id: 'items',
+      header: copy.table.items,
+      cell: (r) => `${r.pendingCount} of ${r.lineCount}`,
+      nowrap: true,
+    },
+    {
+      id: 'window',
+      header: copy.table.window,
+      cell: (r) => (
+        <span className={r.expiresInDays <= 0 ? 'text-destructive' : undefined}>
+          {expiresText(r.expiresInDays)}
+        </span>
+      ),
+      hideOnPhone: true,
+    },
+    {
+      id: 'status',
+      header: copy.table.status,
+      cell: (r) => <Badge variant={STATUS_VARIANT[r.status]}>{copy.status[r.status]}</Badge>,
+    },
+    {
+      id: 'action',
+      header: copy.table.action,
+      cell: (r) => (
+        <Button
+          type="button"
+          variant="outline"
+          aria-haspopup="dialog"
+          onClick={() => setOpenId(r.consultationId)}
+        >
+          {copy.card.open}
+        </Button>
+      ),
+    },
+  ];
 
   const logColumns: DataTableColumn<RxLogRow>[] = [
     {
@@ -188,7 +229,6 @@ export function RxInbox({
 
   return (
     <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
       {viewItems.length > 1 ? (
         <FilterTabs
           label={copy.viewLabel}
@@ -230,15 +270,11 @@ export function RxInbox({
               {q || filter !== 'open' ? copy.empty : copy.emptyInbox}
             </p>
           ) : (
-            <div className="kit-card-grid">
-              {data.items.map((row) => (
-                <RxCard
-                  key={row.consultationId}
-                  row={row}
-                  onOpen={() => setOpenId(row.consultationId)}
-                />
-              ))}
-            </div>
+            <DataTable
+              ariaLabel={copy.table.ariaLabel}
+              columns={inboxColumns}
+              rows={data.items.map((row) => ({ ...row, id: row.consultationId }))}
+            />
           )}
           <Pagination
             page={data ? data.page : 1}
@@ -251,29 +287,7 @@ export function RxInbox({
             onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
             onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
           />
-          {canSettings ? (
-            <form
-              className="cluster-end"
-              noValidate
-              aria-label={copy.settings.title}
-              onSubmit={(event) => void onSaveDays(event)}
-            >
-              <InputField
-                label={copy.settings.label}
-                hint={copy.settings.hint}
-                inputMode="numeric"
-                value={days}
-                maxLength={2}
-                onChange={(event) => setDays(event.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                {copy.settings.save}
-              </Button>
-            </form>
-          ) : null}
-          {flash ? (
-            <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert>
-          ) : null}
+          {canSettings ? <ChangeInSettings section="pharmacy-prescriptions" /> : null}
         </>
       ) : (
         <div className="section-stack">
@@ -318,45 +332,6 @@ export function RxInbox({
         />
       ) : null}
     </div>
-  );
-}
-
-function RxCard({ row, onOpen }: { row: RxRow; onOpen: () => void }) {
-  const done = row.pendingCount === 0;
-  return (
-    <EntityCard
-      title={row.patient.name}
-      status={<Badge variant={STATUS_VARIANT[row.status]}>{copy.status[row.status]}</Badge>}
-      actions={
-        <Button type="button" variant="outline" aria-haspopup="dialog" onClick={onOpen}>
-          {copy.card.open}
-        </Button>
-      }
-    >
-      <p className="type-small text-muted-foreground">
-        {row.patient.uhid}
-        {row.patient.phoneMasked ? ` · ${row.patient.phoneMasked}` : ''}
-      </p>
-      <p className="type-small text-muted-foreground">
-        {row.token
-          ? (row.tokenIsToday ? copy.card.token : copy.card.tokenOld).replace('{token}', row.token)
-          : copy.none}
-        {' · '}
-        {copy.card.doctor.replace('{name}', row.doctorName)}
-      </p>
-      <p className="type-label">
-        {done
-          ? copy.card.linesDone.replace('{total}', String(row.lineCount))
-          : copy.card.lines
-              .replace('{pending}', String(row.pendingCount))
-              .replace('{total}', String(row.lineCount))}
-      </p>
-      <p
-        className={`type-label ${row.expiresInDays <= 0 ? 'text-destructive' : 'text-foreground'}`}
-      >
-        {expiresText(row.expiresInDays)}
-      </p>
-    </EntityCard>
   );
 }
 
@@ -430,17 +405,28 @@ function RxModal({
             </div>
           ),
         },
-        { id: 'dose', header: copy.detail.columns.dose, cell: (l) => l.dose, hideOnPhone: true },
+        {
+          id: 'dose',
+          header: copy.detail.columns.dose,
+          cell: (l) => readableDose(l),
+          hideOnPhone: true,
+        },
         {
           id: 'freq',
           header: copy.detail.columns.frequency,
-          cell: (l) => l.frequency,
+          cell: (l) => readableFrequency(l),
           hideOnPhone: true,
         },
         {
           id: 'duration',
           header: copy.detail.columns.duration,
-          cell: (l) => l.duration,
+          cell: (l) => readableDuration(l),
+          hideOnPhone: true,
+        },
+        {
+          id: 'total',
+          header: copy.detail.wholeCourse,
+          cell: (l) => l.totalDose ?? copy.none,
           hideOnPhone: true,
         },
         {
@@ -482,6 +468,7 @@ function RxModal({
     <Modal
       title={detail ? copy.detail.title.replace('{name}', detail.patient.name) : copy.title}
       onClose={onClose}
+      form
     >
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
@@ -493,7 +480,7 @@ function RxModal({
             <Badge variant={STATUS_VARIANT[detail.status]}>{copy.status[detail.status]}</Badge>
             <span className="type-label">{expiresText(detail.expiresInDays)}</span>
           </div>
-          <dl className="settings-columns">
+          <dl className="form-grid">
             <Fact label={copy.detail.uhid} value={detail.patient.uhid} />
             <Fact label={copy.detail.phone} value={detail.patient.phone ?? copy.none} />
             <Fact label={copy.detail.doctor} value={detail.doctorName} />

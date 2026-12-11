@@ -11,6 +11,7 @@ export async function proxyOpdWrite(
   request: Request,
   method: 'POST' | 'PUT' | 'PATCH',
   path: string,
+  limitBytes?: number,
 ): Promise<NextResponse> {
   const originError = assertOrigin(request);
   if (originError) {
@@ -20,7 +21,7 @@ export async function proxyOpdWrite(
   if (ctError) {
     return ctError;
   }
-  const bodyResult = await readJsonBody(request);
+  const bodyResult = await readJsonBody(request, limitBytes);
   if (!bodyResult.ok) {
     return bodyResult.response;
   }

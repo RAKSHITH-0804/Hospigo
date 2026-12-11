@@ -19,6 +19,15 @@ export function hasPharmacyPermission(permissions: readonly string[] | undefined
   );
 }
 
+/**
+ * True when the person holds permissions and every one of them is a Pharmacy permission (a pharmacist or a
+ * pharmacy admin). Such a person has no use for the shared placeholder entries (IPD, Lab).
+ */
+export function isPharmacyOnly(permissions: readonly string[] | undefined): boolean {
+  const held = permissions ?? [];
+  return held.length > 0 && held.every((p) => p.startsWith(PHARMACY_PERMISSION_PREFIX));
+}
+
 /** Navigation of the Pharmacy module. Add its entries here (and nowhere else). */
 export const PHARMACY_MODULE_NAV: Record<string, ModuleNavConfig> = {
   PHARMACY: {

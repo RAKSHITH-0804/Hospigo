@@ -8,8 +8,6 @@ import { makerFor, runTail, supplierNameFor } from './realistic';
  */
 export type SetupMedicine = { id: string; code: string; name: string };
 
-const suffix = runTail();
-
 export async function post<T>(
   page: Page,
   url: string,
@@ -73,6 +71,7 @@ export async function stockMedicines(
     mrpPerPackPaise?: number;
   }>,
 ): Promise<Record<string, StockedMedicine>> {
+  const suffix = runTail();
   const supplier = await post<{ id: string }>(admin, '/api/staff/pharmacy/suppliers', {
     code: `SUP${suffix}`,
     name: supplierNameFor(suffix),
@@ -119,4 +118,89 @@ export async function stockMedicines(
     lines,
   });
   return out;
+}
+
+export type MadeSale = { id: string; saleNumber: string; totalPaise: number };
+
+/**
+ * Makes a bill through the web's route handler (the signed-in page's cookies), paid in full in cash unless `paid` says
+ * otherwise. Used by the tests that need a bill to look at, print, return or settle.
+ */
+export async function sellViaApi(
+  page: Page,
+  sale: {
+    medicineId: string;
+    unit?: 'LOOSE' | 'STRIP' | 'BOX';
+    quantity?: number;
+    /** paise paid in cash; default: the whole bill (found by asking for a quote first) */
+    paidPaise?: number;
+    customer?: { id?: string; name?: string };
+    extra?: Record<string, unknown>;
+  },
+): Promise<MadeSale> {
+  const lines = [
+    { medicineId: sale.medicineId, unit: sale.unit ?? 'STRIP', quantity: sale.quantity ?? 1 },
+  ];
+  const base = {
+    lines,
+    ...(sale.customer ? { customer: sale.customer } : {}),
+    ...(sale.extra ?? {}),
+  };
+  const quote = await post<{ totals: { totalPaise: number } }>(
+    page,
+    '/api/staff/pharmacy/billing/sales/quote',
+    base,
+  );
+  const modes = await (
+    await page.request.get('/api/staff/pharmacy/billing/counter/payment-modes')
+  ).json();
+  const cash = (modes.items as Array<{ id: string; code: string }>).find((m) => m.code === 'CASH')!;
+  const paid = sale.paidPaise ?? quote.totals.totalPaise;
+  const made = await post<MadeSale>(page, '/api/staff/pharmacy/billing/sales', {
+    ...base,
+    payments: paid > 0 ? [{ paymentModeId: cash.id, amountPaise: paid, referenceNo: null }] : [],
+    idempotencyKey: `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  });
+  return made;
+}
+
+/** Makes the counters (a name that exists already is left as it is). */
+export async function ensureCounters(admin: Page, names: string[]): Promise<void> {
+  const active = (await (await admin.request.get('/api/auth/active-branch')).json()) as {
+    activeBranchId: string;
+  };
+  for (const name of names) {
+    await admin.request.fetch('/api/staff/pharmacy/billing/counters', {
+      method: 'POST',
+      data: { name },
+      headers: {
+        'content-type': 'application/json',
+        origin: new URL(admin.url()).origin,
+        'x-hospigo-branch': active.activeBranchId,
+      },
+    });
+  }
+}
+
+/** Closes the open shift of the signed-in person, if there is one, counting exactly what the system expects. */
+export async function closeOpenShift(page: Page): Promise<void> {
+  const current = await (
+    await page.request.get('/api/staff/pharmacy/billing/shifts/current')
+  ).json();
+  if (!current.id) return;
+  const active = (await (await page.request.get('/api/auth/active-branch')).json()) as {
+    activeBranchId: string;
+  };
+  const counts = (
+    (current.expectedNow ?? []) as Array<{ paymentModeId: string; expectedPaise: number }>
+  ).map((e) => ({ paymentModeId: e.paymentModeId, countedPaise: e.expectedPaise }));
+  await page.request.fetch(`/api/staff/pharmacy/billing/shifts/${current.id}/close`, {
+    method: 'POST',
+    data: { counts },
+    headers: {
+      'content-type': 'application/json',
+      origin: new URL(page.url()).origin,
+      'x-hospigo-branch': active.activeBranchId,
+    },
+  });
 }

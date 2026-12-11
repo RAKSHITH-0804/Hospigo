@@ -100,7 +100,7 @@ export function CounterPayment({
                     data-testid={`pb-pay-${m.code}`}
                     onChange={(ev) => set(m.id, { amountText: ev.target.value })}
                   />
-                  <Button type="button" variant="outline" size="sm" onClick={() => fill(m.id)}>
+                  <Button type="button" variant="outline" onClick={() => fill(m.id)}>
                     {copy.fill}
                   </Button>
                 </div>

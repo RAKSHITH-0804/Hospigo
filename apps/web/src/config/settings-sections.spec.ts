@@ -16,7 +16,7 @@ describe('the settings menu', () => {
     }
   });
 
-  it('lists the sections under Hospital, People, Patients, OPD and Billing, in that order', () => {
+  it('lists the sections under Hospital, People, Patients, OPD, Billing and Pharmacy, in that order', () => {
     const grouped = groupSettingsSections(SETTINGS_SECTIONS).map((g) => [
       g.group,
       g.sections.map((s) => s.id),
@@ -27,6 +27,18 @@ describe('the settings menu', () => {
       ['patients', ['patient-registration', 'patient-numbers']],
       ['opd', ['opd-rules', 'vitals-fields', 'tests', 'upload-lists']],
       ['billing', ['prices', 'payment-modes', 'bill-numbers']],
+      [
+        'pharmacy',
+        [
+          'pharmacy-profile',
+          'pharmacy-licences',
+          'pharmacy-numbering',
+          'pharmacy-rules',
+          'pharmacy-prescriptions',
+          'pharmacy-stock',
+          'pharmacy-orders',
+        ],
+      ],
     ]);
   });
 
@@ -92,5 +104,35 @@ describe('the settings menu', () => {
       visibleSettingsSections(['hospital.settings.read', 'user.read'], { area: 'administration' }),
     );
     expect(grouped.find((g) => g.group === 'people')!.sections.map((s) => s.id)).toEqual(['staff']);
+  });
+});
+
+describe('the Pharmacy settings', () => {
+  const pharmacyIds = visibleSettingsSections(['pharmacy.settings.write'], {
+    enabledModules: ['PHARMACY'],
+  }).map((s) => s.id);
+
+  it('a Pharmacy Admin (settings.write, no hospital settings right) sees the seven Pharmacy pages', () => {
+    expect(pharmacyIds).toEqual([
+      'pharmacy-profile',
+      'pharmacy-licences',
+      'pharmacy-numbering',
+      'pharmacy-rules',
+      'pharmacy-prescriptions',
+      'pharmacy-stock',
+      'pharmacy-orders',
+    ]);
+  });
+
+  it('they are hidden when the Pharmacy is off for the branch, and from anyone without the permission', () => {
+    expect(
+      visibleSettingsSections(['pharmacy.settings.write'], { enabledModules: ['OPD'] }),
+    ).toEqual([]);
+    expect(visibleSettingsSections(['pharmacy.settings.write'])).toEqual([]);
+    expect(
+      visibleSettingsSections(['hospital.settings.read', 'pharmacy.stock.read'], {
+        enabledModules: ['PHARMACY'],
+      }).filter((s) => s.group === 'pharmacy'),
+    ).toEqual([]);
   });
 });

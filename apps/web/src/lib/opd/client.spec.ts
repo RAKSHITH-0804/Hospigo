@@ -11,7 +11,6 @@ import {
   newVisitPath,
   opdErrorMessageFor,
   previewVisit,
-  visitReceiptPath,
 } from './client';
 
 const fetchMock = jest.fn();
@@ -29,7 +28,6 @@ describe('OPD client helpers', () => {
 
   it('builds the screen paths (ids are encoded)', () => {
     expect(newVisitPath('p 1')).toBe('/app/patients/p%201/visits/new');
-    expect(visitReceiptPath('v/1')).toBe('/app/opd/visits/v%2F1/receipt');
   });
 
   describe('opdErrorMessageFor', () => {

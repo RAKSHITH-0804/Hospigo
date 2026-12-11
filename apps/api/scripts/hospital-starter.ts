@@ -38,6 +38,9 @@ Number series BILL, RECEIPT, REFUND (default: FY short, "/", 5 digits, e.g. 2627
 Registration form:
   --reference-fields     also add the ready-made fields Referred by, Category, Organisation and
                          Staff number (a field whose name already exists is left as it is)
+  --registration-fields  also add the registration form's optional fields Title, Relation, Relative
+                         name, Consultant, Referred by, Category, Organisation and Staff number (a
+                         field whose name or code already exists is left as it is)
 
 Patient number (UHID) format:
   --uhid-prefix TEXT     fixed text before the number (default none)
@@ -49,6 +52,7 @@ function parseArgs(argv: string[]): StarterOptions | null {
   const values = new Map<string, string>();
   let dryRun = false;
   let referenceFields = false;
+  let registrationFields = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
     if (arg === '--help' || arg === '-h') {
@@ -60,6 +64,10 @@ function parseArgs(argv: string[]): StarterOptions | null {
     }
     if (arg === '--reference-fields') {
       referenceFields = true;
+      continue;
+    }
+    if (arg === '--registration-fields') {
+      registrationFields = true;
       continue;
     }
     if (!arg.startsWith('--')) {
@@ -104,6 +112,7 @@ function parseArgs(argv: string[]): StarterOptions | null {
   if (values.has('--fy-style')) o.fyStyle = values.get('--fy-style') as StarterOptions['fyStyle'];
   if (values.has('--separator')) o.separator = values.get('--separator')!;
   o.referenceFields = referenceFields;
+  o.registrationFields = registrationFields;
   o.width = num('--width', o.width);
   if (values.has('--reset')) o.resetRule = values.get('--reset') as StarterOptions['resetRule'];
   o.fyStartMonth = num('--fy-start-month', o.fyStartMonth);

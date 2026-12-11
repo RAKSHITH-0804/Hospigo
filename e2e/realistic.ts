@@ -104,6 +104,24 @@ const SUPPLIER_B = [
   'Medicals',
   'Healthcare Agencies',
 ] as const;
+const AREA = [
+  'Gandhi Bazaar',
+  'MG Road',
+  'Station Road',
+  'Market Street',
+  'Jayanagar',
+  'Rajajinagar',
+  'Malleshwaram',
+  'Indiranagar',
+  'Koramangala',
+  'Basavanagudi',
+  'Sadashivanagar',
+  'Vijayanagar',
+  'Banashankari',
+  'Yeshwanthpur',
+  'Hebbal',
+  'Whitefield',
+] as const;
 const CITY = [
   'Bengaluru',
   'Mysuru',
@@ -124,6 +142,16 @@ const HOSPITAL_A = [
   'Godavari',
   'Narmada',
 ] as const;
+const HOSPITAL_B = [
+  'Multispeciality',
+  'Heart and Eye',
+  'Women and Children',
+  'Medical Centre',
+  'Trauma and Ortho',
+  'Maternity',
+  'Kidney Care',
+  'Cancer',
+] as const;
 const XRAY = [
   'X-Ray Chest PA View',
   'X-Ray Knee AP and Lateral',
@@ -142,16 +170,17 @@ export function hash(text: string): number {
 const pick = <T>(list: readonly T[], seed: string, salt: string): T =>
   list[hash(`${salt}:${seed}`) % list.length]!;
 
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-
-/** Two letters and a digit that are new on every run: "4K7" style tail of a lot or code. */
+let tailSeq = 0;
+/**
+ * A tail for a code or a lot that is new on every call: the month, then characters of the clock and a counter, so two
+ * files of one run, or two runs, never meet the same one.
+ */
 export function runTail(): string {
   const now = new Date();
   const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const r = Math.floor(Math.random() * LETTERS.length * LETTERS.length * 10);
-  const a = LETTERS[Math.floor(r / (LETTERS.length * 10))]!;
-  const b = LETTERS[Math.floor(r / 10) % LETTERS.length]!;
-  return `${yymm}${a}${b}${r % 10}`;
+  tailSeq += 1;
+  const clock = Date.now().toString(36).toUpperCase().slice(-4);
+  return `${yymm}${clock}${tailSeq.toString(36).toUpperCase()}`;
 }
 
 export function personNameFor(seed: string): string {
@@ -162,10 +191,10 @@ export function medicineNameFor(seed: string): string {
   return `${drug} ${strength} ${form}, ${pick(MAKER, seed, 'm')}`;
 }
 export function supplierNameFor(seed: string): string {
-  return `${pick(SUPPLIER_A, seed, 'a')} ${pick(SUPPLIER_B, seed, 'b')}, ${pick(CITY, seed, 'c')}`;
+  return `${pick(SUPPLIER_A, seed, 'a')} ${pick(SUPPLIER_B, seed, 'b')}, ${pick(AREA, seed, 'r')}, ${pick(CITY, seed, 'c')}`;
 }
 export function hospitalNameFor(seed: string): string {
-  return `${pick(HOSPITAL_A, seed, 'h')} Multispeciality Hospital`;
+  return `${pick(HOSPITAL_A, seed, 'h')} ${pick(HOSPITAL_B, seed, 'k')} Hospital, ${pick(CITY, seed, 'y')}`;
 }
 export const investigationNameFor = (seed: string, kind: 'xray' | 'usg'): string =>
   kind === 'xray' ? pick(XRAY, seed, 'x') : pick(USG, seed, 'u');

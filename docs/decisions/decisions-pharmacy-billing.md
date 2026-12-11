@@ -79,3 +79,51 @@ The standing rule "no Demo, Mock, Test, Seed, Sample, North, South or random cod
 - Postman collections keep their own descriptive request names; only the logins and the hospital and doctor names inside them were renamed. Older decisions files and the changelog still use the old names (they describe what was true then).
 - Found on the way: a click on a Pharmacy home tile only changed `?tab=` and did not switch the tab; fixed in `pharmacy-home.tsx`.
 - The sidebar shows "IPD wards" to a Pharmacy Admin because the IPD module entry has no permission prefix yet (like Lab and Billing, it shows whenever the module is on for the branch); Lakeshore has IPD on.
+
+## The web screens, W1 to W11 (9 Dec 2026)
+
+Branches (stacked, local, not pushed): `feature/pharmacy-web-w1-home-foundation`, `w2-settings`, `w3-medicine-gst`, `w4-counter`, `w5-bills-print`, `w6-customers-dues`, `w7-offers`, `w8-returns`, `w9-shifts-department`, `w10-reports`, `w11-hardening`. Manual test: `docs/guides/manual-test-pharmacy-billing-screens.md`.
+
+- **IPD wards, Lab and Billing menu items need permission prefixes when those modules are built.** Today the sidebar shows an entry only when the module is on for the branch AND the person holds a permission of the module's prefix; IPD, Lab and Billing have no prefix configured, so they show to everyone while the module is on (a Pharmacy Admin sees "IPD wards"). When Stores, IPD, Lab and Billing get real screens, each module gets its permission prefix in `apps/web/src/config/modules/` so its menu item hides from people who have none of its permissions. Not changed now (decided by Rakshith).
+- **Rate = price of ONE unit without GST** on the counter, the bill view and the print. The quote and the bill view now carry `unitRatePaise` (the same divide the print uses); the screen does no tax arithmetic.
+- **Dates** are DD/MM/YYYY from one helper (`formatDate`, `formatDateAndTime` in `lib/format-datetime.ts`). An offer's two days are turned into the start and end of the hospital day by `hospitalDayBoundary`.
+- **Department supply**: the PATIENT pays, the medicines go to the department. Counter text, bill print ("Paid by patient, given to hospital department <name>") and the bills list say so.
+- **New API pieces for the screens** (small): `GET /pharmacy/sales/mine` (D4) and `medicineId` on the lines of the prescription detail (so "Bill this" knows the catalogue medicine). No migration was added by the screens.
+- **Register of Schedule H1 and X**: the counter asks for patient name, address, doctor, registration number and prescription date (the API requires all five); with a prescription of the inbox only the address is asked.
+- **Return refund**: the screen sends the return without refunds first; the API answers with the exact refund (REFUND_MISMATCH carries `refundPaise`), then the modes are asked for exactly that amount. A bill that is not fully paid says a return lowers the due first.
+- **Print pages** (bill A4/A5/text, credit note, dues receipt) show the business profile header, never the hospital name. A second print of a bill says DUPLICATE (the API decides). `?auto=1` opens the print window by itself (the counter's Print link uses it).
+- **Fixed on the way**: a Pharmacy home tile only changed `?tab=` and did not switch the tab (`pharmacy-home.tsx` now follows the address).
+
+### Deviations from the approved screens plan
+
+- One tab bar with group labels (Sell, Stock, Lists, Money, Admin) instead of two rows.
+- Browser tests make their data through the web's own route handlers (`e2e/pharmacy-billing-setup.ts`) instead of the seed script of D8.
+- (Both items of the earlier list, the change-batch menu and the staff search, were built afterwards: see "Fixes after the first manual-test round" below.)
+
+### Follow-ups noticed and not done
+
+- Reports: the register and the discounts report have no Excel export (only the GST summary has).
+- Raw printer helper and camera barcode scanning (out of scope, as planned).
+
+### Independent adversarial review of the web screens (fresh agent, 9 Dec 2026)
+
+A separate agent read the web code (route allow-list, permissions shown vs enforced, double submit, stale state, token and storage, money, hardcoding). Nothing serious in the allow-list (deny by default, anchored, ID pattern, fixed query keys, fixed download names), the token and storage (no browser storage, token only in the cookie), the money display and the quote races. Findings and what was done:
+
+1. "New sale" after a prescription bill kept the old prescription: **fixed** (the screen's prescription ends with the sale; test added).
+2. Dues settle and returns read the payment modes from a route that only sellers could use: **fixed** (the API route now also allows `credit.settle`, `returns.create` and `shift.use`; test added with two new test people).
+3. The Pharmacy page asked its tabs one after another: **fixed** (every permitted first page is started at once).
+4. After a quote error the old quote could be shown against new lines: **fixed**.
+5. A retry after a lost answer with an edited basket gets a new key (a possible second bill): **fixed afterwards** (see "Fixes after the first manual-test round").
+6. The settle dialog could be closed while its request ran: **fixed** (closing is ignored while the payment is on its way).
+7. Create and close actions (customer, offer, shift) guard double clicks with state only: **not changed** (the API refuses duplicates: unique coupon, one open shift, unique counter name). Follow-up: a ref guard like the counter's.
+8. "Bill this" starts every line at quantity 1 and looks a medicine up by name: **fixed afterwards** (see "Fixes after the first manual-test round").
+
+## Fixes after the first manual-test round (9 Dec 2026, Rakshith)
+
+Done on the matching branches of the stack (W4 and W6) and replayed up to W11; nothing pushed.
+
+1. **No double bill after a lost answer.** When "Make the bill" gets no answer at all (network loss) or a server error (5xx), the bill may exist. The counter then keeps the SAME idempotency key, locks the whole basket (search, lines, customer box, payments, Clear) and the button becomes "Check again". Check again sends the identical request with the same key: the API answers the bill that was made (`replay: true`, "This bill was already made") or makes it once. Only a clear refusal (400, 403, 404, 409, 429) unlocks the basket; an edited basket then gets a new key. Closing the page while locked shows the browser's leave warning. **Deviation from the wording of the request:** the retry does not first look in `sales/mine`. The same-key request IS the check and is atomic in the database (unique key, same-body hash); a separate look-up first would add a race and needs the key to be shown by the list. Browser test: the API makes the bill, the answer is dropped, Check again, one bill in My bills.
+2. **"Bill this" by medicine id and prescribed quantity.** The counter loads the prescription's medicines in one call by id (`GET /pharmacy/counter/medicines?ids=...`, no name search). The prescription stores dose, frequency and duration as free text (no pack count), so the API now works the units out (`prescribedUnits` on each prescription detail line = dose x times a day x days) only when all three can be read with certainty (`1 tablet`, `1-0-1`, `Twice a day`, `TDS`, `5 days`, `2 weeks`, `1 month`). The counter sells that as loose units when the medicine can be sold loose, else as whole strips rounded up. When the prescription cannot be read (`5 ml`, `Before food`, `SOS`, `till review`) the line starts at one and the banner names it ("set the quantity"). The pharmacist can change every unit and quantity.
+3. **Change batch on each basket line.** `GET /pharmacy/counter/medicines/:id/batches` (counter rights) lists the batches with stock that are not expired and outside the medicine's expiry stop window, earliest expiry first, with batch number, expiry and units. The menu sends the chosen `batchId` (the existing API override, which checks again). "Automatic" means earliest expiry. Lines with a chosen batch are not merged with other lines of the same medicine.
+4. **Staff customers without the staff-list right.** `GET /pharmacy/customers/staff-search?q=` (needs `pharmacy.customers.write`) returns id, name and staff code only (never email or phone), active people with access to the caller's branch, hidden Indigo users left out, at most 10, from two letters. The customers screen uses it instead of `/api/staff/people`. The OPD patient search in the same form still uses the patient list (needs the patient-read right); not changed.
+5. Not changed: the lock is in memory; reloading the page while a bill is unknown loses the key (the leave warning is the guard, and My bills shows whether the bill exists).

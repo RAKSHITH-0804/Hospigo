@@ -34,7 +34,7 @@ export function CounterRegisterDialog({
   const complete = lines.every((l) => registerComplete(entries[l.key], fromPrescription));
 
   return (
-    <Modal title={copy.title} onClose={onCancel}>
+    <Modal title={copy.title} onClose={onCancel} form>
       <form
         className="section-stack"
         data-testid="pb-register"

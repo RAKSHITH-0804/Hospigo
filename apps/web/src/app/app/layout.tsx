@@ -3,6 +3,9 @@ import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
 import { PendingLeaveProvider } from '@/components/opd/pending-leave';
 import { AppShell } from '@/components/shell/app-shell';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
+import { isPharmacyOnly } from '@/config/modules/pharmacy';
+import { pharmacyNavFor } from '@/config/pharmacy-nav';
+import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { hospitalTerms, termOr } from '@/lib/terminology/server';
@@ -34,7 +37,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  navItems.push(...modules);
+  // OPD queue sits right after Patients for every role; the other modules keep their order
+  navItems.push(
+    ...modules.filter((item) => item.href === '/app/opd'),
+    ...modules.filter((item) => item.href !== '/app/opd'),
+  );
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
@@ -44,13 +51,46 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'administration',
     });
   }
-  if (session.permissions?.includes('hospital.settings.read')) {
+  // Settings: the hospital settings, or only the Pharmacy set-up for a Pharmacy Admin (no hospital settings right)
+  if (
+    session.permissions?.includes('hospital.settings.read') ||
+    ((session.enabledModules ?? []).some((m) => m.code === 'PHARMACY') &&
+      session.permissions?.includes('pharmacy.settings.write'))
+  ) {
     navItems.push({
       href: '/app/settings',
       label: staffCopy.nav.settings,
       icon: 'settings',
     });
   }
+
+  // the Pharmacy menu of the sidebar's Pharmacy mode (the items this person may open, under their small labels)
+  const pharmacyGroups = pharmacyNavFor(session.permissions).map((g) => ({
+    label: g.group === 'main' ? '' : (staffCopy.pharmacy.nav.groups[g.group] ?? ''),
+    items: g.items.map((i) => ({
+      key: i.key,
+      href: i.href,
+      label: staffCopy.pharmacy.nav.items[i.key] ?? i.key,
+      tab: i.tab,
+      alsoPaths: i.alsoPaths,
+      badge: i.badge,
+    })),
+  }));
+  const settingsGroups = groupSettingsSections(
+    visibleSettingsSections(session.permissions, {
+      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      enabledModules: (session.enabledModules ?? []).map((m) => m.code),
+    }),
+  ).map((g) => ({
+    label: staffCopy.settings.groups[g.group],
+    items: g.sections.map((section) => ({
+      href: section.route,
+      label: staffCopy.settings.sections[section.copyKey],
+    })),
+  }));
+  const pharmacyOnly = isPharmacyOnly(session.permissions);
+  // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
+  const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
 
   const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
   const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
@@ -63,6 +103,9 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         <PendingLeaveProvider enabled={canDecideLeave}>
           <div className="viewport-fill">
             <AppShell
+              pharmacyGroups={pharmacyGroups}
+              settingsGroups={settingsGroups}
+              pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
               brandLabel={staffCopy.brand}
               title={hospitalTitle}
               workspaceHint={branchName}

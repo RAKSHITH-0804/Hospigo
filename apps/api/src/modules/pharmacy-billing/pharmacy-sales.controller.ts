@@ -33,6 +33,14 @@ const COUNTER = [
   { code: P.dispenseWrite, module: MODULE.module },
 ];
 
+/** The payment modes are also needed to take a dues payment, give a refund and count a shift. */
+const MODES = [
+  ...COUNTER,
+  { code: P.creditSettle, module: MODULE.module },
+  { code: P.returnsCreate, module: MODULE.module },
+  { code: P.shiftUse, module: MODULE.module },
+];
+
 /**
  * Pharmacy Part 10: the counter sale. Selling needs pharmacy.sales.write (a walk-in) or pharmacy.dispense.write (a
  * prescription). The bill list needs pharmacy.sales.read; a pharmacist opens only the bills they made. The customer's
@@ -76,7 +84,7 @@ export class PharmacySalesController {
   }
 
   @Get('counter/payment-modes')
-  @RequireAnyPermission(COUNTER)
+  @RequireAnyPermission(MODES)
   @ApiOperation({ summary: 'The payment modes the counter may take' })
   modes(@Req() req: HttpReq) {
     return this.sales.paymentModes(actorOf(req));
@@ -127,13 +135,26 @@ export class PharmacySalesController {
     });
   }
 
-  @Get('sales/department-summary')
-  @RequirePermission(P.salesRead, MODULE)
-  @ApiOperation({
-    summary: 'What was given to hospital departments and paid for by patients, per department',
-  })
-  departmentSummary(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
-    return this.sales.departmentSummary(actorOf(req), { from: textOf(from), to: textOf(to) });
+  @Get('sales/mine')
+  @RequireAnyPermission(COUNTER)
+  @ApiOperation({ summary: 'The bills you made yourself at this branch (dates, number, status)' })
+  mine(
+    @Req() req: HttpReq,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+  ) {
+    const actor = actorOf(req);
+    return this.sales.list(actor, {
+      from: textOf(from),
+      to: textOf(to),
+      q: textOf(q),
+      status: textOf(status),
+      page: numberOf(page) ?? 1,
+      billedBy: actor.userId,
+    });
   }
 
   @Get('sales/:id')

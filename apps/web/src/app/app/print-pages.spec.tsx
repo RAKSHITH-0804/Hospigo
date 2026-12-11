@@ -1,10 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import PatientSlipPage from '@/app/app/patients/[id]/slip/page';
-import VisitReceiptPage from '@/app/app/opd/visits/[id]/receipt/page';
-import PrescriptionPrintPage from '@/app/app/opd/visits/[id]/prescription/page';
-import PatientReportPrintPage from '@/app/app/opd/visits/[id]/report/page';
-import PatientCardPage from '@/app/app/patients/[id]/card/page';
+import VisitReceiptPage from '@/app/print/opd/visits/[id]/receipt/page';
+import PrescriptionPrintPage from '@/app/print/opd/visits/[id]/prescription/page';
+import PatientReportPrintPage from '@/app/print/opd/visits/[id]/report/page';
+import PatientCardPage from '@/app/print/patients/[id]/card/page';
 import SettingsSectionPage from '@/app/app/settings/[section]/page';
 import { staffCopy } from '@/config/staff-copy';
 import { makeTemplate, withBoxes, withFields } from '@/lib/print/print-test-fixtures';
@@ -85,15 +84,6 @@ const visit = {
   },
 };
 
-const patient = {
-  id: 'p1',
-  uhid: 'HSP-0001',
-  name: 'Asha Rao',
-  gender: null,
-  ageYears: 34,
-  phone: '9876543210',
-};
-
 function completedConsult(status: 'COMPLETED' | 'IN_CONSULTATION' = 'COMPLETED') {
   return {
     visit: {
@@ -161,7 +151,9 @@ describe('receipt page with a template', () => {
     expect(screen.getByText('Asha Rao')).toBeTruthy();
     expect(screen.getByText('2627/00012')).toBeTruthy();
     expect(screen.queryByText('HSP-0001')).toBeNull(); // uhid is switched off in this template
-    expect(screen.getByRole('button', { name: staffCopy.opd.receipt.print })).toBeTruthy();
+    // direct printing: a bare printable document, no header, buttons or links
+    expect(container.querySelector('[data-print-ready]')).toBeTruthy();
+    expect(container.querySelector('h1, button, a, .no-print')).toBeNull();
   });
 
   it('prints the hospital logo in a logo box, and still prints when the logo cannot be read', async () => {
@@ -195,7 +187,9 @@ describe('receipt page with a template', () => {
     const { container } = render(await VisitReceiptPage(idParams));
     expect(container.querySelector('.print-sheet')).toBeNull();
     expect(container.querySelector('.visit-receipt')).toBeTruthy();
-    expect(container.querySelector('style')?.textContent).toBe('@page { size: A5; margin: 0; }');
+    expect(container.querySelector('style')?.textContent).toBe(
+      '@page { size: 211mm 147mm; margin: 0; }',
+    );
   });
 
   it('falls back to the older receipt when the template cannot be loaded', async () => {
@@ -217,54 +211,7 @@ describe('receipt page with a template', () => {
   });
 });
 
-describe('registration slip page with a template', () => {
-  const template = withFields(makeTemplate('REGISTRATION_SLIP'), [
-    'uhid',
-    'patientName',
-    'branchName',
-  ]);
-
-  it('prints through the slip template with the active branch name', async () => {
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    routes.set('/print-templates/REGISTRATION_SLIP', ok(template));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('.print-sheet')).toBeTruthy();
-    expect(screen.getByText('HSP-0001')).toBeTruthy();
-    expect(screen.getByText('Main Branch')).toBeTruthy();
-    expect(screen.queryByText('9876543210')).toBeNull(); // phone is off
-  });
-
-  it('prints the logo on the registration slip', async () => {
-    const base2 = withFields(makeTemplate('REGISTRATION_SLIP'), ['patientName']);
-    const t = withBoxes(base2, [
-      ...base2.layout.elements,
-      { id: 'logo', type: 'IMAGE', slot: 'LOGO', xMm: 5, yMm: 5, widthMm: 30, heightMm: 20 },
-    ]);
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    routes.set('/print-templates/REGISTRATION_SLIP', ok(t));
-    routes.set('/settings/branding', ok({ logo: { id: 'logo-5' }, canWrite: false, limits: {} }));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('img.print-image')!.getAttribute('src')).toBe(
-      '/api/staff/images/logo-5',
-    );
-  });
-
-  it('falls back to the older slip without a usable template', async () => {
-    sessionMock.mockResolvedValue(session(['patients.registry.read']));
-    routes.set('/patients/p1', ok(patient));
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(container.querySelector('.print-sheet')).toBeNull();
-    expect(container.querySelector('.patient-slip')).toBeTruthy();
-  });
-});
-
-describe('prescription print page', () => {
-  const template = withFields(
-    makeTemplate('PRESCRIPTION', { paper: 'A4', pageWidthMm: 210, pageHeightMm: 297 }),
-    ['patientName', 'complaints', 'diagnosis', 'medicines'],
-  );
+describe('prescription print page (direct printing)', () => {
   const copy = staffCopy.print.prescription;
 
   it('needs opd.notes.read or the print permission', async () => {
@@ -274,7 +221,7 @@ describe('prescription print page', () => {
     );
   });
 
-  it('a print-only person (reception) prints it through the print-data route', async () => {
+  it('a print-only person (reception) prints it through the print-data route, on the paper of the template', async () => {
     sessionMock.mockResolvedValue(session(['opd.prints.clinical']));
     routes.set(
       '/opd/visits/p1/print-data',
@@ -291,100 +238,68 @@ describe('prescription print page', () => {
     );
     const { container } = render(await PrescriptionPrintPage(idParams));
     expect(container.querySelector('style')?.textContent).toBe(
-      '@page { size: 148mm 210mm; margin: 0; }',
+      '@page { size: 148mm 210mm; margin: 10mm; }',
     );
+    expect(container.querySelector('[data-print-ready]')).toBeTruthy();
   });
 
-  it('prints the slim prescription: the medicines and the patient, nothing of the patient report', async () => {
+  it('is A5 when the hospital has no usable template, and a bare document: no header, buttons or links', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
-    routes.set(
-      '/print-templates/PRESCRIPTION',
-      ok(
-        withFields(
-          makeTemplate('PRESCRIPTION', { paper: 'A5', pageWidthMm: 148, pageHeightMm: 210 }),
-          ['patientName', 'medicines'],
-        ),
-      ),
-    );
+    routes.set('/print-templates/PRESCRIPTION', { status: 'error', code: 'UNAVAILABLE' });
     const { container } = render(await PrescriptionPrintPage(idParams));
     expect(container.querySelector('style')?.textContent).toBe(
-      '@page { size: 148mm 210mm; margin: 0; }',
+      '@page { size: 148mm 210mm; margin: 10mm; }',
     );
-    expect(screen.getByText(/1\. Paracetamol 500/)).toBeTruthy();
-    expect(screen.queryByText('Fever 3 days')).toBeNull();
-    expect(screen.queryByText('Viral fever')).toBeNull();
-    expect(screen.getByRole('button', { name: copy.print })).toBeTruthy();
+    expect(container.querySelector('button, a, nav, .no-print')).toBeNull();
   });
 
-  it('prints the doctor details of the consultation: printed name, qualifications and registration number', async () => {
+  it('the Rx mark has its own row and the medicines are a table BELOW it; nothing of the patient report', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
-    routes.set(
-      '/print-templates/PRESCRIPTION',
-      ok(
-        withFields(
-          makeTemplate('PRESCRIPTION', { paper: 'A4', pageWidthMm: 210, pageHeightMm: 297 }),
-          ['doctorName', 'doctorQualifications', 'doctorSpeciality', 'doctorRegistrationNo'],
-        ),
-      ),
+    const { container } = render(await PrescriptionPrintPage(idParams));
+    const rx = container.querySelector('.csheet-rx')!;
+    const table = container.querySelector('table.csheet-table')!;
+    expect(rx.textContent).toBe(copy.rx);
+    expect(rx.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.contains(rx)).toBe(false);
+    const heads = [...table.querySelectorAll('th')].map((h) => h.textContent);
+    expect(heads).toEqual(['No', 'Medicine', 'Dose', 'Frequency', 'Days']);
+    expect(screen.getByText('Paracetamol 500')).toBeTruthy();
+    expect(screen.queryByText('Fever 3 days')).toBeNull();
+    expect(screen.queryByText('Viral fever')).toBeNull();
+    expect(screen.queryByText('Rest')).toBeNull();
+  });
+
+  it('prints the doctor details ONCE: printed name, qualifications, registration number and department', async () => {
+    sessionMock.mockResolvedValue(session(['opd.notes.read']));
+    routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
+    const { container } = render(await PrescriptionPrintPage(idParams));
+    const text = container.textContent ?? '';
+    // the name is in the doctor block and under the signature line: never the login name
+    expect(text).not.toContain('Dr Meena');
+    expect(text.match(/MBBS, MD/g)).toHaveLength(1);
+    expect(container.querySelector('.csheet-right')?.textContent).toContain('Medicine');
+    expect(text.match(/KMC\/12345/g)).toHaveLength(1);
+    expect(container.querySelector('.csheet-doctor .csheet-strong')?.textContent).toBe(
+      'Dr. M. Rao',
     );
-    render(await PrescriptionPrintPage(idParams));
-    expect(screen.getByText(/Dr\. M\. Rao/)).toBeTruthy();
-    expect(screen.queryByText(/Dr Meena/)).toBeNull(); // the login name is not printed
-    expect(screen.getByText(/MBBS, MD/)).toBeTruthy();
-    expect(screen.getByText(/General Medicine/)).toBeTruthy();
-    expect(screen.getByText(/KMC\/12345/)).toBeTruthy();
   });
 
   it('prints the logo, and the signature the note was completed with (never a newer one)', async () => {
-    const base2 = withFields(
-      makeTemplate('PRESCRIPTION', { paper: 'A4', pageWidthMm: 210, pageHeightMm: 297 }),
-      ['patientName'],
-    );
-    const withPictures = withBoxes(base2, [
-      ...base2.layout.elements,
-      { id: 'logo', type: 'IMAGE', slot: 'LOGO', xMm: 5, yMm: 5, widthMm: 30, heightMm: 20 },
-      {
-        id: 'sig',
-        type: 'IMAGE',
-        slot: 'SIGNATURE',
-        xMm: 130,
-        yMm: 250,
-        widthMm: 50,
-        heightMm: 20,
-      },
-    ]);
     const consult = completedConsult() as { doctorDetails: Record<string, unknown> };
     consult.doctorDetails = { ...consult.doctorDetails, signatureImageId: 'sig-old' };
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(consult));
-    routes.set('/print-templates/PRESCRIPTION', ok(withPictures));
     routes.set('/settings/branding', ok({ logo: { id: 'logo-3' }, canWrite: false, limits: {} }));
     const { container } = render(await PrescriptionPrintPage(idParams));
-    const srcs = [...container.querySelectorAll('img.print-image')].map((i) =>
-      i.getAttribute('src'),
-    );
+    const srcs = [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(srcs).toEqual(['/api/staff/images/logo-3', '/api/staff/images/sig-old']);
   });
 
   it('a note completed before signatures existed prints no signature picture', async () => {
-    const base2 = withFields(makeTemplate('PRESCRIPTION'), ['patientName']);
-    const withSig = withBoxes(base2, [
-      ...base2.layout.elements,
-      {
-        id: 'sig',
-        type: 'IMAGE',
-        slot: 'SIGNATURE',
-        xMm: 130,
-        yMm: 250,
-        widthMm: 50,
-        heightMm: 20,
-      },
-    ]);
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
-    routes.set('/print-templates/PRESCRIPTION', ok(withSig));
     routes.delete('/settings/branding');
     const { container } = render(await PrescriptionPrintPage(idParams));
     expect(container.querySelector('img')).toBeNull();
@@ -393,22 +308,21 @@ describe('prescription print page', () => {
   it('does not print a consultation that is not completed', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult('IN_CONSULTATION')));
-    routes.set('/print-templates/PRESCRIPTION', ok(template));
     const { container } = render(await PrescriptionPrintPage(idParams));
     expect(screen.getByText(copy.notReadyTitle)).toBeTruthy();
-    expect(container.querySelector('.print-sheet')).toBeNull();
+    expect(container.querySelector('[data-print-ready]')).toBeNull();
+    expect(container.querySelector('[data-print-error]')).toBeTruthy();
   });
 
-  it('says so when printing prescriptions is switched off, and shows an error without a template', async () => {
+  it('says so when printing prescriptions is switched off', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
-    routes.set('/print-templates/PRESCRIPTION', ok({ ...template, enabled: false }));
-    const off = render(await PrescriptionPrintPage(idParams));
-    expect(screen.getByText(copy.switchedOffTitle)).toBeTruthy();
-    off.unmount();
-    routes.set('/print-templates/PRESCRIPTION', { status: 'error', code: 'UNAVAILABLE' });
+    routes.set(
+      '/print-templates/PRESCRIPTION',
+      ok({ ...withFields(makeTemplate('PRESCRIPTION'), ['patientName']), enabled: false }),
+    );
     render(await PrescriptionPrintPage(idParams));
-    expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
+    expect(screen.getByText(copy.switchedOffTitle)).toBeTruthy();
   });
 
   it('shows calm messages for a missing visit', async () => {
@@ -479,11 +393,7 @@ describe('printing settings section', () => {
   });
 });
 
-describe('patient report print page', () => {
-  const template = withFields(
-    makeTemplate('PATIENT_REPORT', { paper: 'A4', pageWidthMm: 210, pageHeightMm: 297 }),
-    ['patientName', 'complaints', 'diagnosis', 'medicines'],
-  );
+describe('patient report print page (direct printing)', () => {
   const copy = staffCopy.print.patientReport;
 
   it('needs opd.notes.read or the print permission', async () => {
@@ -493,19 +403,41 @@ describe('patient report print page', () => {
     );
   });
 
-  it('prints the completed consultation with everything through the patient report template', async () => {
+  it('prints the completed consultation as one flowing A5 page: each section once, in order', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
-    routes.set('/print-templates/PATIENT_REPORT', ok(template));
     const { container } = render(await PatientReportPrintPage(idParams));
     expect(container.querySelector('style')?.textContent).toBe(
-      '@page { size: 210mm 297mm; margin: 0; }',
+      '@page { size: 148mm 210mm; margin: 10mm; }',
     );
+    const keys = [...container.querySelectorAll('[data-section]')].map((n) =>
+      n.getAttribute('data-section'),
+    );
+    expect(keys).toEqual(['symptoms', 'diagnosis', 'medicines', 'advice']);
     expect(screen.getByText('Fever 3 days')).toBeTruthy();
     expect(screen.getByText('Viral fever')).toBeTruthy();
-    expect(screen.getByText(/1\. Paracetamol 500/)).toBeTruthy();
-    expect(screen.queryByText('Rest')).toBeNull(); // advice is off in this template
-    expect(screen.getByRole('button', { name: copy.print })).toBeTruthy();
+    expect(screen.getByText('Rest')).toBeTruthy();
+    // no section for what is empty (vitals, lab tests, follow-up) and no second "Complaints" section
+    expect(container.querySelector('[data-section="vitals"]')).toBeNull();
+    expect(container.querySelector('[data-section="tests"]')).toBeNull();
+    expect(container.querySelector('[data-section="followUp"]')).toBeNull();
+    expect(screen.queryByText(/Complaints/i)).toBeNull();
+    expect(container.querySelector('button, a, nav, .no-print')).toBeNull();
+    expect(container.querySelector('h1')?.textContent).toBe('Demo Hospital One');
+    // the doctor details appear once
+    expect((container.textContent ?? '').match(/KMC\/12345/g)).toHaveLength(1);
+    expect(copy.pageTitle).toBeTruthy();
+  });
+
+  it('says so when it is switched off in the template', async () => {
+    sessionMock.mockResolvedValue(session(['opd.notes.read']));
+    routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
+    routes.set(
+      '/print-templates/PATIENT_REPORT',
+      ok({ ...withFields(makeTemplate('PATIENT_REPORT'), ['patientName']), enabled: false }),
+    );
+    render(await PatientReportPrintPage(idParams));
+    expect(screen.getByText(copy.switchedOffTitle)).toBeTruthy();
   });
 });
 
@@ -548,23 +480,22 @@ describe('patient card page', () => {
     sessionMock.mockResolvedValue(session(['patients.registry.read']));
     routes.set('/patients/p1', ok(patientDetail));
     routes.set('/print-templates/PATIENT_CARD', ok(cardTemplate));
-    const { container } = render(
-      await PatientCardPage({ ...idParams, searchParams: Promise.resolve({}) }),
-    );
+    const { container } = render(await PatientCardPage(idParams));
     expect(container.querySelector('style')?.textContent).toBe(
       '@page { size: 100mm 50mm; margin: 0; }',
     );
-    expect(screen.getAllByText(/Praveen S/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Praveen S/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Receptionist One/)).toBeTruthy();
     expect(screen.getByText(/36 y/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: copy.print })).toBeTruthy();
+    expect(container.querySelector('[data-print-ready]')).toBeTruthy();
+    expect(container.querySelector('button, a, .no-print')).toBeNull();
   });
 
   it('says so when the hospital has switched the card off', async () => {
     sessionMock.mockResolvedValue(session(['patients.registry.read']));
     routes.set('/patients/p1', ok(patientDetail));
     routes.set('/print-templates/PATIENT_CARD', ok({ ...cardTemplate, enabled: false }));
-    render(await PatientCardPage({ ...idParams, searchParams: Promise.resolve({}) }));
+    render(await PatientCardPage(idParams));
     expect(screen.getByText(copy.switchedOffTitle)).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@ import {
   formatDateAndTime,
   formatDateTime,
   formatDateTimeLong,
+  hospitalDayBoundary,
 } from '@/lib/format-datetime';
 
 describe('format-datetime (fixed locale and hospital time zone)', () => {
@@ -63,5 +64,19 @@ describe('formatDate (Indian order DD/MM/YYYY)', () => {
   });
   it('adds the clock time for a timestamp', () => {
     expect(formatDateAndTime('2026-12-08T04:00:00.000Z')).toMatch(/^08\/12\/2026 \d{2}:\d{2}/);
+  });
+});
+
+describe('hospitalDayBoundary', () => {
+  it('is the start and the end of the hospital day as instants (India is UTC+5:30)', () => {
+    expect(hospitalDayBoundary('2026-12-08', 'start', 'Asia/Kolkata')).toBe(
+      '2026-12-07T18:30:00.000Z',
+    );
+    expect(hospitalDayBoundary('2026-12-08', 'end', 'Asia/Kolkata')).toBe(
+      '2026-12-08T18:29:59.999Z',
+    );
+  });
+  it('gives nothing for a value that is not a day', () => {
+    expect(hospitalDayBoundary('08/12/2026', 'start', 'Asia/Kolkata')).toBe('');
   });
 });

@@ -61,40 +61,46 @@ export function IndigoTerminology({
 
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={copy.consoleTitle} />
-      <p className="type-label text-muted-foreground">{copy.consoleHint}</p>
-      <SelectField
-        label={copy.chooseHospital}
-        value={hospitalId}
-        onChange={(event) => setHospitalId(event.target.value)}
-      >
-        {hospitals.map((h) => (
-          <option key={h.id} value={h.id}>
-            {h.name}
-          </option>
-        ))}
-      </SelectField>
-      <div className="terms-grid">
-        {KEYS.map((key) => (
-          <InputField
-            key={key}
-            label={copy.keys[key]!}
-            hint={fill(copy.standard, { text: copy.keys[key]! })}
-            maxLength={60}
-            value={values[key] ?? ''}
-            disabled={busy}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, [key]: event.target.value }))
-            }
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button type="button" disabled={busy || !hospitalId} onClick={() => void save()}>
-          {busy ? copy.saving : copy.save}
-        </Button>
-        {notice ? <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert> : null}
-      </div>
+      <PageHeader title={copy.consoleTitle} description={copy.consoleHint} />
+      <section className="hq-form-card">
+        <header className="hq-form-head">
+          <h2 className="type-section-title">{copy.chooseHospital}</h2>
+        </header>
+        <div className="hq-form-body">
+          <SelectField
+            label={copy.chooseHospital}
+            value={hospitalId}
+            onChange={(event) => setHospitalId(event.target.value)}
+          >
+            {hospitals.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </SelectField>
+          <div className="terms-grid">
+            {KEYS.map((key) => (
+              <InputField
+                key={key}
+                label={copy.keys[key]!}
+                hint={fill(copy.standard, { text: copy.keys[key]! })}
+                maxLength={60}
+                value={values[key] ?? ''}
+                disabled={busy}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, [key]: event.target.value }))
+                }
+              />
+            ))}
+          </div>
+        </div>
+        <footer className="hq-form-foot">
+          {notice ? <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert> : null}
+          <Button type="button" disabled={busy || !hospitalId} onClick={() => void save()}>
+            {busy ? copy.saving : copy.save}
+          </Button>
+        </footer>
+      </section>
     </div>
   );
 }

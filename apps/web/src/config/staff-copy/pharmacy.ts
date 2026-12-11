@@ -1,5 +1,8 @@
 import { pharmacyActionsCopy } from './pharmacy-actions';
 import { pharmacyBillingCopy } from './pharmacy-billing';
+import { pharmacyDashboardCopy } from './pharmacy-dashboard';
+import { pharmacyFormCopy } from './pharmacy-form';
+import { pharmacyNavCopy } from './pharmacy-nav';
 import { pharmacyOpeningCopy } from './pharmacy-opening';
 import { pharmacyOrdersCopy } from './pharmacy-orders';
 import { pharmacyRxCopy } from './pharmacy-rx';
@@ -37,11 +40,13 @@ export const pharmacyCopy = {
     dues: 'Dues',
     returns: 'Returns',
     shifts: 'Shifts',
-    department: 'To departments',
     reports: 'Reports',
     settings: 'Billing settings',
   } as Record<string, string>,
   stock: pharmacyStockCopy,
+  nav: pharmacyNavCopy,
+  form: pharmacyFormCopy,
+  dashboard: pharmacyDashboardCopy,
   billing: pharmacyBillingCopy,
   opening: pharmacyOpeningCopy,
   rx: pharmacyRxCopy,
@@ -53,6 +58,7 @@ export const pharmacyCopy = {
     checking: 'Checking stock…',
     inStock: 'In stock here: {text}',
     none: 'Not in stock here',
+    sameInStock: 'Same medicine in stock: {names}',
     off: 'Switched off in this branch',
     failed: 'The stock could not be checked.',
   },

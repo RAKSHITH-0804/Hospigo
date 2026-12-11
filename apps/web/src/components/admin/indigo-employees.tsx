@@ -56,7 +56,7 @@ function EmployeeCard({
   }
 
   return (
-    <li className="consult-card flex flex-col gap-[var(--space-2)]">
+    <li className="hq-form-card hq-employee">
       <p className="type-label font-medium">
         {employee.displayName} · {employee.email}
         {active ? '' : ` · ${copy.employeeInactive}`}
@@ -179,31 +179,31 @@ export function IndigoEmployees({
 
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={copy.employeesTitle} />
-      <p className="type-label text-muted-foreground">{copy.employeesHint}</p>
-      <form
-        className="grid gap-[var(--space-3)] md:grid-cols-3"
-        onSubmit={(event) => void add(event)}
-        noValidate
-      >
-        <InputField
-          label={copy.employeeName}
-          value={name}
-          disabled={busy}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <InputField
-          label={copy.employeeEmail}
-          type="email"
-          value={email}
-          disabled={busy}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <div className="flex items-end">
+      <PageHeader title={copy.employeesTitle} description={copy.employeesHint} />
+      <form className="hq-form-card" onSubmit={(event) => void add(event)} noValidate>
+        <header className="hq-form-head">
+          <h2 className="type-section-title">{copy.employeeCreate}</h2>
+        </header>
+        <div className="hq-form-body hq-form-two">
+          <InputField
+            label={copy.employeeName}
+            value={name}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <InputField
+            label={copy.employeeEmail}
+            type="email"
+            value={email}
+            disabled={busy}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <footer className="hq-form-foot">
           <Button type="submit" className="touch-target" disabled={busy}>
             {busy ? copy.employeeCreating : copy.employeeCreate}
           </Button>
-        </div>
+        </footer>
       </form>
       {temp ? <OneTimePassword email={temp.email} password={temp.password} /> : null}
       {error ? (

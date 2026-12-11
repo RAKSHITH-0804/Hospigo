@@ -1,6 +1,8 @@
 /** Pharmacy billing, the counter: the shapes of the API answers and of the basket kept in memory only. */
 import type { UnitLevel } from '@/lib/pharmacy/billing-format';
 
+export type BlockedReason = 'GST_NOT_SET' | 'OUT_OF_STOCK' | 'EXPIRED';
+
 export type CounterMedicine = {
   id: string;
   code: string;
@@ -14,7 +16,11 @@ export type CounterMedicine = {
   sellableUnits: number;
   mrpPerPackPaise: number | null;
   gstSet: boolean;
+  /** May go beyond the entered stock (not Schedule H1 or X, and there is an unexpired batch). */
+  shortfallOk?: boolean;
   canSell: boolean;
+  /** why it cannot be sold now (null when it can) */
+  blockedReason?: BlockedReason | null;
 };
 
 /** One batch the counter may pick for a line (the API leaves out those inside the expiry stop window). */
@@ -33,6 +39,9 @@ export type QuoteLine = {
   unit: UnitLevel;
   quantity: number;
   quantityUnits: number;
+  /** Units of this line that go out as stock not yet entered (the batch will show below 0); 0 or absent for a normal line. */
+  stockShortUnits?: number;
+  stockEnteredUnits?: number;
   batchId: string;
   batchNumber: string;
   expiryDate: string;
@@ -89,6 +98,8 @@ export type ShiftNow = {
 export type CounterPrefill = {
   prescriptionId: string;
   patientName: string;
+  /** the patient's phone, put in the Phone box of the bill (the pharmacist may change it) */
+  patientPhone?: string;
   doctorName: string;
   items: Array<{
     prescriptionItemId: string;
@@ -97,8 +108,10 @@ export type CounterPrefill = {
     unit: UnitLevel;
     quantity: number;
     quantityKnown: boolean;
+    /** the prescription's own words: dose, frequency, duration and the whole amount */
+    prescribed?: string;
   }>;
-  /** medicine names that cannot be billed here (unlisted, not in stock, GST not set, already dealt with) */
+  /** one sentence for each medicine that could not come across, with the exact reason */
   skipped: string[];
 };
 
@@ -115,6 +128,8 @@ export type BasketLine = {
   discountText: string;
   discountReason: string;
   prescriptionItemId?: string;
+  /** what the doctor wrote for this line (shown under the name) */
+  prescribedText?: string;
   /** a batch chosen by the pharmacist; empty = the API picks (earliest expiry first) */
   batchId?: string;
 };

@@ -45,4 +45,8 @@ export const OPD_CLINICAL_AUDIT = {
   addendumAdded: 'OPD_NOTE_ADDENDUM',
   noteAmended: 'OPD_NOTE_AMEND',
   vitalsRecorded: 'OPD_VITALS_RECORD',
+  /** Pen writing saved / converted to text / put back to typing (ids and field names, never the writing). */
+  inkSaved: 'OPD_NOTE_INK_SAVE',
+  inkConverted: 'OPD_NOTE_INK_CONVERT',
+  inkAmended: 'OPD_NOTE_INK_AMEND',
 } as const;

@@ -10,7 +10,8 @@ export const pharmacyTransfersCopy = {
   >,
   loading: 'Loading transfers…',
   loadError: 'The transfers could not be loaded. Try again.',
-  empty: 'There are no transfers here yet.',
+  empty:
+    'There are no transfers yet. Send medicines to another branch, or wait for one to arrive here.',
   none: '—',
   newButton: 'New transfer',
   columns: {
@@ -44,6 +45,9 @@ export const pharmacyTransfersCopy = {
     medicineSearch: 'Search medicines',
     medicinePlaceholder: 'Name or code',
     medicineNone: 'No medicine matches.',
+    medicine: 'Medicine',
+    itemsLabel: 'Medicines to send',
+    noItems: 'No medicine added yet. Search a medicine above.',
     itemN: 'Item {n}',
     unit: 'Send as',
     quantity: 'Quantity',
@@ -112,6 +116,8 @@ export const pharmacyTransfersCopy = {
       MEDICINE_OFF_AT_DESTINATION: 'A medicine on the list is switched off at the other branch.',
       MEDICINE_INACTIVE: 'A medicine on the list is switched off.',
       INSUFFICIENT_STOCK: 'There is not enough unexpired stock of a medicine on the list.',
+      NEGATIVE_STOCK:
+        'This medicine is at negative stock here (sold before its goods were entered). Receive the goods first, then send it.',
       IDEMPOTENCY_KEY_REUSED: 'This request changed after it was sent. Reload and try again.',
       ALREADY_RECEIVED: 'This transfer was already confirmed with other numbers.',
       MEDICINE_OFF_FOR_BRANCH:

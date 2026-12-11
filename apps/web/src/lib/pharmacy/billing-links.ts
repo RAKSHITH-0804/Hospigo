@@ -5,3 +5,5 @@ export const counterRxHref = (consultationId: string): string =>
   `${COUNTER_HREF}?rx=${encodeURIComponent(consultationId)}`;
 export const billPrintHref = (saleId: string): string =>
   `/app/pharmacy/bills/${encodeURIComponent(saleId)}/print`;
+/** The print page that opens the print window by itself (the counter, right after a bill is made). */
+export const billAutoPrintHref = (saleId: string): string => `${billPrintHref(saleId)}?auto=1`;

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { copy, signedIn } from './helpers';
 import { runTail, supplierNameFor } from './realistic';
+import { menuLink, openFromMenu, menuLabels } from './pharmacy-menu';
 
 /**
  * Pharmacy P1-2: the Suppliers tab. A PharmacyAdmin adds, edits, switches off and filters suppliers and
@@ -31,8 +32,8 @@ const rowOf = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
 
 async function openTab(page: Page) {
-  await page.goto('/app/pharmacy');
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
+  // by address, so it also works at phone width (the sidebar is a drawer there)
+  await page.goto('/app/pharmacy?tab=suppliers');
   await expect(page.getByRole('searchbox', { name: s.searchLabel })).toBeVisible();
 }
 
@@ -43,14 +44,12 @@ test('the Pharmacy page has a Suppliers tab next to Medicines', async () => {
   const page = admin.page;
   await page.goto('/app/pharmacy');
   // the tabs of the PharmacyAdmin, in the order of the page: Suppliers sits right after Medicines
-  await expect(
-    page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }),
-  ).toBeVisible();
-  const names = (await page.getByRole('tab').allTextContents()).map((t) => t.trim());
-  const at = names.indexOf(copy.pharmacy.tabs.medicines!);
+  await expect(menuLink(page, copy.pharmacy.nav.items.suppliers!)).toBeVisible();
+  const names = await menuLabels(page);
+  const at = names.indexOf(copy.pharmacy.nav.items.medicines!);
   expect(at).toBeGreaterThanOrEqual(0);
-  expect(names[at + 1]).toBe(copy.pharmacy.tabs.suppliers!);
-  expect(names).toContain(copy.pharmacy.tabs.stock!);
+  expect(names[at + 1]).toBe(copy.pharmacy.nav.items.suppliers!);
+  expect(names).toContain(copy.pharmacy.nav.items.stock!);
 });
 
 test('a PharmacyAdmin adds a supplier, edits it, switches it off and finds it by filter', async () => {
@@ -185,7 +184,7 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
   ).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
-  await page.getByRole('tab', { name: copy.pharmacy.tabs.suppliers!, exact: true }).click();
+  await openFromMenu(page, copy.pharmacy.nav.items.suppliers!);
   await search(page, good);
   const row = rowOf(page, supplierNameFor(good));
   await expect(row).toBeVisible();

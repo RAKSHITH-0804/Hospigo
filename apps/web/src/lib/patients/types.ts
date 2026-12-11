@@ -71,6 +71,8 @@ export type PatientDetail = {
   dobIsEstimated: boolean;
   /** The person who registered the patient (printed on the slip and the card). */
   createdByName?: string;
+  /** When the patient was registered (the patient file label prints the date). */
+  createdAt?: string;
   phone: string | null;
   email: string | null;
   addressStreet: string | null;
@@ -93,6 +95,9 @@ export type UhidStartNumberResponse = {
   periodYear: number;
   periodLabel: string | null;
 };
+
+/** The preview the register screen shows (never the number that is finally given). */
+export type NextUhidResponse = { nextUhidPreview: string };
 
 export type RegisterPatientBody = {
   name: string;

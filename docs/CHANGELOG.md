@@ -11,6 +11,81 @@
 ### Entry template
 
 ```markdown
+## 11 Dec 2026 (pen writing, direct printing, flowing prints; branch demo/manager-changes)
+
+- **Pen writing** for Symptoms, Diagnosis and Advice: full writing page, Pointer Events (only the pen draws), strokes saved as JSON, converted to text in the background on our own server (TrOCR in a worker thread, provider interface, per-hospital switch, `ocr:install` and `ocr:check` scripts). New table `consultation_note_inks` (RLS, freeze trigger, versions on Admin amend), migration `20261211090000_handwriting_notes` (also two OPD settings and the finished-note rule moved into the guard trigger).
+- **Direct printing everywhere**: bare `/print/...` pages for the label, fee receipt, test receipt, prescription and patient report; the preview pages were deleted. A failed print shows a small message on the same page.
+- **Prescription and patient report** are flowing A5 pages (empty sections hidden, long text wraps, continue on page 2, signature with the last section).
+- Notes block rebuilt (one row, reception strip, follow-up chips, locked layout with a "Completed · locked" chip). "Review and complete" is now "Complete consultation".
+
+## 10 Dec 2026 (the manager's changes, branch demo/manager-changes)
+
+- Menu order for every role: Dashboard, Patients, OPD queue, then the rest. **Online booking removed** (tag `before-online-booking-removal`; the tables and enum values stay). **To departments removed** from Pharmacy (page, API, New sale option).
+- Doctor consultation: patient card, a full-width vitals band of tiles, full-width ruled notes with a "Pen · next" placeholder, then the prescription below.
+- Register patient: phone first, "Already registered?" panel (Open record, New visit), dense two-column form, State to City list (all of India, Karnataka by district, one data file), address order State, City, Address line 1, Address line 2, Pincode.
+- Patients list: no "Registered on"; an Actions column (new visit, a print menu that prints directly, edit).
+- Print sizes: patient file label 102 x 53 mm; bills and fee receipts 211 x 147 mm landscape; direct printing from a hidden frame; a visit token slip; one screen after Take cash with every print and Print all.
+- **Negative stock**: a short sale goes on (the nearest-expiry unexpired batch goes below 0), refused for Schedule H1 and X, a receipt offsets it, reports leave it out of the stock value and count it, screens show it. New migration `20261210100000_pharmacy_negative_stock`.
+- Details, the self-review and what could not be run: `docs/decisions/decisions-manager-changes.md`.
+- **Review round 2 (v2 designs):** Patients list buttons 35 px; one floating **Print** drop-down (Patient file label, Fee receipt) on the list and the patient page, **Visit token and the registration slip removed**; after Take cash the **same New visit page** shows the paid view (`?visit=`, reload-safe; `/opd/visits/<id>/done` removed); **Register patient** as a 12-column card with Date of birth and Age side by side (live age, `20 y 7 m 0 d`), **Next UHID** box (new `GET /patients/uhid/next`), phone match strip, and the optional fields Title, Relation, Relative name, Consultant, Referred by, Category, Organisation, Staff number (new migration `20261210120000_patient_registration_fields`); **Patient overview** filled with cards from one limited call (new `GET /patients/:id/overview`), privacy by permission. Details: `docs/decisions/decisions-manager-changes.md`.
+
+## 9 Dec 2026 (Bill this, blocked medicines, realistic dev data)
+
+- **Bill this** puts every sellable medicine of the prescription into the basket with the quantity worked out from dose x times a day x days, rounded up (a syrup in ml and an inhaler in puffs are rounded up to whole bottles and inhalers when the strength text says how much one holds). The prescription has no exact-quantity field, so the quantity is always worked out; the doctor's words show under the medicine name ("Prescribed: 1 tablet, Once a day, 15 days = 15 tablets"). The prescription window has a **Whole course** column.
+- A medicine left out gets one exact sentence each (GST not set, out of stock with the same medicine in stock, expired, not in the medicine list, not at this branch, already given or marked). The generic "or" sentence is gone.
+- In the counter search a medicine that cannot be sold stays visible; pressing it or Enter says why. GST not set: a **Set GST** link (people who may write masters) to the box "Medicines without a GST rate", else "Ask your pharmacy admin". API: `GET /pharmacy/counter/medicines` has a new additive field `blockedReason` (GST_NOT_SET, OUT_OF_STOCK, EXPIRED); the prescription lines have `totalDose`. No behaviour or migration changed.
+- Bulk GST already existed (`PATCH /pharmacy/medicines-gst/bulk`, `pharmacy.masters.write`, audited with counts only, box under the Medicines list); nothing new was needed except the links.
+- Singular and plural fixed across Pharmacy ("1 of 1 medicine still to give", "1 day left", "1 prescription waiting", ...).
+- **Dev data (`npm run dev:reset`):** every medicine has GST 5% or 12% except exactly three left blank on purpose (Clobetasol cream, Folic acid 5 mg, Iron and Folic acid); tablets and capsules are sold loose; prescriptions fit the form (1 tablet, 1 capsule, ml for syrups, puffs for inhalers, drops) with countable frequencies; the prescription of Vasanthi Bhat (Glimepiride, Atorvastatin, Domperidone) is written by hand, always has stock and fills the basket with 15 / 15 / 30 tablets. The worked totals of the manual test do not change (they use only the `MT-` medicines); the counts that did change (Missing GST list 5 rows, dashboard "4 medicines have no GST rate") are updated in the manual test file.
+- Tests: API (units, `totalDose`, `blockedReason`), web (basket mapping and reasons, search reasons, Set GST link, plural), seed spec, Playwright (Bill this basket and reason lines, blocked search results).
+
+## 9 Dec 2026 (Pharmacy UI polish round 2)
+
+- Sidebar: **Pharmacy mode**. Inside Pharmacy (and the counter) the sidebar shows the Pharmacy menu with a link **← Hospital menu** (not shown to a person who has only Pharmacy rights); outside, Pharmacy is one plain item of the main menu. Exactly one item is highlighted (pure matching functions, unit-tested); thin dark scrollbar; the admin menu fits a 1920 x 1080 screen without scrolling.
+- One set of form blocks (FormCard, FormGrid, CheckField, ItemGrid, FileField, FormActions; windows get a footer) used by the Counter, Opening stock, Purchase orders (New and Receive windows), Transfers, Stock changes and every other Pharmacy list, form and Settings page: same control height, labels, gaps and columns; lists sit inside a card.
+- Counter: the Customer box is a switch (Walk-in, Saved customer, Staff or IPD); the page title is **New sale**.
+- Dashboard: "Set up your pharmacy" is one compact line (progress, Show/Hide steps, Dismiss for now), open by itself while fewer than 3 steps are done, two-column one-line steps, dismissal kept in the browser (step names only) until a step changes, gone when all 6 are done.
+- Settings pages: one white card per page with the title and **Show help** in the card header; the active item of the left list is clearly marked and the items are darker.
+- No API behaviour and no migration changed. Tests: web unit specs (active item, Pharmacy mode, form blocks, counter switch, set-up card, settings card) and Playwright (Pharmacy mode switching, sidebar height at 1920 x 1080, counter customer switch). Manual test file updated.
+
+## 9 Dec 2026 (Pharmacy UI restructure)
+
+- Sidebar: placeholder entries (IPD wards, Lab and radiology, Online booking) are hidden from Pharmacy-only people (Pharmacist, Pharmacy Admin). **The Receptionist, Nurse and Doctor still see IPD and Lab (and Online booking) until those modules get permission codes.** "Dr Dr." fixed: the title is added once.
+- Pharmacy is an expandable sidebar group (Dashboard; Sell, Stock, Lists, Money, Reports) with items by permission and a lazy red badge of open prescriptions (`GET /pharmacy/prescriptions/open-count`). The in-page tab bar and KPI tiles are gone; every page has a title and one line of purpose; only the open list is fetched.
+- Settings > Pharmacy (seven pages) holds all set-up; working pages show only "Change in Settings". A Pharmacy Admin can open Settings with only `pharmacy.settings.write`.
+- Pharmacy dashboard (`GET /pharmacy/dashboard`, one call, per permission): Pharmacist view and admin view, set-up checklist, money cards, needs attention, 7-day chart, top sellers.
+- Reports > Day collection (`GET /pharmacy/reports/day-collection` and `/export`): cash, UPI, credit, sold, returns, net by person.
+- Shifts are hidden from the screens (Shifts page, My shift, Open shifts, Counters, the require-shift switch, the counter strip); the backend and Postman stay dormant on purpose.
+- First-time Opening stock page and guidance on every empty list.
+- Tests: new API specs (dashboard, day collection, open count), web specs (nav by role, dashboard, settings, day collection), Playwright specs rewritten for the menu; Postman: 10 new requests. Manual test file renumbered (W14 Shifts removed).
+- Details: `docs/decisions/decisions-pharmacy-ui.md`.
+
+## 9 Dec 2026 (every doctor sees the Pharmacy stock quantity)
+
+- The ready-made Doctor role template holds `pharmacy.stock.check` (also a floor permission, so a hospital or branch without the Pharmacy can still give the Doctor role). New hospitals and `dev:reset` get it with no extra role.
+- `roles:upgrade` now also adds the Pharmacy codes of the Doctor template to the existing Doctor role (non-system, named Doctor or code DOCTOR, holds `opd.doctors.own`; adding only, never switching a row; audit with codes). Dry run first, then `--apply`. Applied on the dev database for Nandavana (1 code); Sagarika (no Pharmacy) not applied.
+- The stock hint still returns a quantity only. New: when a medicine is not in stock, `sameInStock` lists up to three brand names of active medicines with the same composition and strength that are in stock in this branch (names only); the prescription box shows "Same medicine in stock: ...".
+- Two existing tests were updated for the deliberate change (`pharmacy-roles.spec`, `pharmacy-availability.endpoints.spec`). Manual test file: step 1.3 (custom role) removed, W7.6 to W7.8 and W20.4 rewritten.
+
+## 9 Dec 2026 (Pharmacy Postman collections run on the dev data)
+
+- The 11 Pharmacy Postman collections no longer hold Lakeshore: `branchCode` and the emails are collection variables with the Nandavana defaults (the OPD method), the passwords come from the environment (Hospigo Local needs only `baseUrl`, `staffPassword`, `superadminPassword`). A ready-made environment `postman/environments/hospigo-isolated.postman_environment.json` (no secrets) overrides them with the Lakeshore values. Only a missing password stops the first request.
+- Data of every run starts with `MT-` and is new each run (codes, names, lots, invoices, coupons, keys). The billing collection uses the business profile that already bills, closes only the shift it opened and switches its licence off again.
+- Docs: `docs/guides/manual-test-pharmacy-full.md` section 2, `docs/guides/postman-run.md` (section 1b), `docs/guides/dev-accounts.md`. No seed change: Nandavana already has the Pharmacist and the Pharmacy Admin.
+
+## 9 Dec 2026 (fixes after the first manual test of the Pharmacy billing screens)
+
+- Counter: no double bill after a lost answer (basket locked, same key, Check again), Bill this uses medicine ids and the prescribed quantity, change-batch menu on each line.
+- API: `prescribedUnits` on prescription lines, `counter/medicines?ids=`, `counter/medicines/:id/batches`, `customers/staff-search`.
+- Customers: staff are found through the pharmacy staff search (no staff-list right needed).
+
+## Unreleased: Pharmacy billing web screens (W1 to W11), 9 Dec 2026
+
+- New screens on the Pharmacy page: home tiles, Billing settings, GST on medicines and the missing-GST list, the counter, Bills and My bills with A4, A5 and plain text print, Customers and Dues (with receipts and Excel), Offers, Returns with credit notes, Shifts and Department supply, Reports.
+- API: `GET /pharmacy/sales/mine`; `unitRatePaise` on the quote and the bill; `medicineId` on prescription lines; payment modes open to people who take dues or returns; department bills print "Paid by patient, given to hospital department <name>".
+- Test fixtures and browser-test data now use realistic names (Lakeshore Hospital, Greenfield Hospital); a scan test keeps Demo, Mock, Test, Seed, Sample, North and South out.
+- Fixed: a click on a Pharmacy home tile did not switch the tab.
+
 ## YYYY-MM-DD — Phase X Step Y — <short title>
 
 - **Commit hash(es):** <hashes or unverified>

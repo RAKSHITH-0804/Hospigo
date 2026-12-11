@@ -210,14 +210,15 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       });
       expect([r3.status, r3.body.reason]).toEqual([400, 'UNIT_NOT_AVAILABLE']);
       const small = await stocked(1);
+      // short of entered stock the sale goes on (negative stock): 11 tablets asked, 10 entered, 1 goes out as not yet entered
       const r4 = await quote(k.t.pharmacist, {
         lines: [{ medicineId: small.m.id, unit: 'LOOSE', quantity: 11 }],
       });
-      expect([r4.status, r4.body.reason, r4.body.available]).toEqual([
-        409,
-        'INSUFFICIENT_STOCK',
-        10,
-      ]);
+      expect([
+        r4.status,
+        r4.body.lines[0].stockShortUnits,
+        r4.body.lines[0].stockEnteredUnits,
+      ]).toEqual([200, 1, 10]);
       const r5 = await quote(k.t.pharmacist, {
         lines: [{ medicineId: 'nope', unit: 'LOOSE', quantity: 1 }],
       });
@@ -425,12 +426,35 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect([r.status, r.body.reason]).toEqual([409, 'PROFILE_MISSING']);
     });
 
-    it('two sellers of the last strip: one succeeds, the other is refused, stock never goes below zero', async () => {
+    it('two sellers of the last strip: both sell (one of them as stock not yet entered); the shelf shows exactly what was sold', async () => {
       const { m, batch } = await stocked(1);
       const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
       const [a, b] = await Promise.all([
         sell(k.t.pharmacist, { lines: line, payments: cash(10_000) }),
         sell(k.t.admin, { lines: line, payments: cash(10_000) }),
+      ]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      // 10 entered, 20 sold: the ledger and the batch agree on -10
+      expect(await onHand(batch.id)).toBe(-10);
+    });
+
+    it('two sellers of the last strip of a Schedule H1 medicine: one succeeds, the other is refused, stock never goes below zero', async () => {
+      const { m, batch } = await stocked(1, { schedule: 'H1' });
+      const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
+      const register = [
+        {
+          lineIndex: 0,
+          patientName: 'Ravi K',
+          patientAge: 41,
+          patientAddress: '4 Lake View, Mysuru',
+          prescriberName: 'Dr. S. Hegde',
+          prescriberRegNo: 'KMC-998',
+          rxDate: '2026-12-04',
+        },
+      ];
+      const [a, b] = await Promise.all([
+        sell(k.t.pharmacist, { lines: line, register, payments: cash(10_000) }),
+        sell(k.t.admin, { lines: line, register, payments: cash(10_000) }),
       ]);
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       expect(await onHand(batch.id)).toBe(0);
@@ -540,6 +564,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         .set(k.as(k.t.pharmacist));
       // 1 tablet, 3 times a day, 5 days
       expect(detail.body.lines[0].prescribedUnits).toBe(15);
+      expect(detail.body.lines[0].totalDose).toBe('15 tablets');
       const byId = await k
         .http()
         .get('/pharmacy/counter/medicines')
@@ -548,6 +573,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(byId.status).toBe(200);
       expect(byId.body.items.map((x: { id: string }) => x.id)).toEqual([m.id]);
       expect(byId.body.items[0].canSell).toBe(true);
+      expect(byId.body.items[0].blockedReason).toBeNull();
       const other = await k
         .http()
         .get('/pharmacy/counter/medicines')
@@ -669,29 +695,23 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
       expect(await onHand(batch.id)).toBe(100 - 10 - 3);
     });
 
-    it('a department supply bill needs its own right and names the department', async () => {
+    it('a department supply is no longer possible: the kind and the department name are refused', async () => {
       const { m } = await stocked(2);
       const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
-      const body = {
-        kind: 'DEPARTMENT_SUPPLY',
-        departmentName: 'Operation Theatre',
-        lines: line,
-        payments: cash(10_000),
-      };
-      const denied = await sell(k.t.pharmacist, body);
-      expect([denied.status, denied.body.reason]).toEqual([403, 'DEPARTMENT_RIGHT_MISSING']);
-      const ok = await sell(k.t.admin, body);
-      expect(ok.status).toBe(201);
-      expect(ok.body).toMatchObject({
-        saleKind: 'DEPARTMENT_SUPPLY',
-        departmentName: 'Operation Theatre',
-      });
-      const move = await k.owner.pharmacyStockMovement.findFirstOrThrow({
-        where: { referenceId: ok.body.id },
-      });
-      expect(move.referenceType).toBe('DEPARTMENT_SUPPLY');
-      expect((await sell(k.t.admin, { ...body, departmentName: '' })).status).toBe(400);
-      expect((await sell(k.t.admin, { ...body, kind: 'SALE' })).status).toBe(400);
+      const body = { lines: line, payments: cash(10_000) };
+      expect(
+        (
+          await sell(k.t.admin, {
+            ...body,
+            kind: 'DEPARTMENT_SUPPLY',
+            departmentName: 'Operation Theatre',
+          })
+        ).status,
+      ).toBe(400);
+      expect((await sell(k.t.admin, { ...body, departmentName: 'Operation Theatre' })).status).toBe(
+        400,
+      );
+      expect((await sell(k.t.admin, { ...body, kind: 'SALE' })).status).toBe(201);
     });
   });
 
@@ -704,6 +724,7 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         ['post', '/pharmacy/sales/quote'],
         ['post', '/pharmacy/sales'],
         ['get', '/pharmacy/sales'],
+        ['get', '/pharmacy/sales/mine'],
         ['get', '/pharmacy/sales/abc123'],
         ['get', '/pharmacy/customers/abc123/purchases'],
       ];
@@ -751,6 +772,64 @@ describe('Pharmacy counter sale (HTTP, hospigo_test)', () => {
         .set(k.as(k.t.admin))
         .query({ status: 'PAID', from: '2020-01-01', to: '2099-12-31' });
       expect(paid.body.total).toBeGreaterThan(0);
+    });
+
+    it('the payment modes are also open to a person who only takes dues payments or only makes returns, not to others', async () => {
+      const modes = (token: string) =>
+        k.http().get('/pharmacy/counter/payment-modes').set(k.as(token));
+      expect((await modes(k.t.settler)).status).toBe(200);
+      expect((await modes(k.t.returner)).status).toBe(200);
+      expect((await modes(k.t.receptionist)).status).toBe(403);
+    });
+
+    it('sales/mine lists only the bills of the caller (a pharmacist and an admin each see their own), with filters and paging', async () => {
+      const { m } = await stocked(3);
+      const line = [{ medicineId: m.id, unit: 'STRIP', quantity: 1 }];
+      const pharmacistBill = await sell(k.t.pharmacist, { lines: line, payments: cash(10_000) });
+      const adminBill = await sell(k.t.admin, { lines: line, payments: cash(10_000) });
+      const mineOf = (token: string, query: Record<string, string> = {}) =>
+        k.http().get('/pharmacy/sales/mine').set(k.as(token)).query(query);
+      const p = await mineOf(k.t.pharmacist, { from: '2020-01-01', to: '2099-12-31' });
+      expect(p.status).toBe(200);
+      const ids = p.body.items.map((i: { id: string }) => i.id);
+      expect(ids).toContain(pharmacistBill.body.id);
+      expect(ids).not.toContain(adminBill.body.id);
+      const a = await mineOf(k.t.admin, { q: adminBill.body.saleNumber });
+      expect(a.body.items.map((i: { id: string }) => i.id)).toEqual([adminBill.body.id]);
+      // the pharmacist cannot find the admin's bill by its number
+      const none = await mineOf(k.t.pharmacist, { q: adminBill.body.saleNumber });
+      expect(none.body.items).toEqual([]);
+      // another branch and another hospital have made none
+      expect((await mineOf(k.t.adminEast)).body.total).toBe(0);
+      expect((await mineOf(k.t.adminB)).body.total).toBe(0);
+      // a status that does not fit gives none
+      expect(
+        (await mineOf(k.t.pharmacist, { status: 'UNPAID', q: pharmacistBill.body.saleNumber })).body
+          .items,
+      ).toEqual([]);
+    });
+
+    it('a medicine that cannot be sold says why: GST not set or out of stock', async () => {
+      const noGst = await stocked(2, { name: 'Qwexa Nogst Tablet', gstRateBp: undefined });
+      const none = await k.medicine({ name: 'Qwexa Nostock Tablet' });
+      const r = await k
+        .http()
+        .get('/pharmacy/counter/medicines')
+        .set(k.as(k.t.pharmacist))
+        .query({ q: 'qwexa' });
+      const why = Object.fromEntries(
+        r.body.items.map((x: { name: string; blockedReason: string | null; canSell: boolean }) => [
+          x.name,
+          [x.canSell, x.blockedReason],
+        ]),
+      );
+      expect(why).toEqual({
+        'Qwexa Nogst Tablet': [false, 'GST_NOT_SET'],
+        'Qwexa Nostock Tablet': [false, 'OUT_OF_STOCK'],
+      });
+      expect(noGst.m.id).toBeTruthy();
+      expect(none.id).toBeTruthy();
+      // (a batch already past its date cannot be received, so the EXPIRED reason is covered by the web mapping spec)
     });
 
     it('the counter search finds medicines by name or code with what can be sold now', async () => {

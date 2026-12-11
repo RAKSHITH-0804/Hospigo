@@ -137,6 +137,16 @@ export class OpdVisitsController {
     );
   }
 
+  @Get('patients/:patientId/overview')
+  @RequirePermission('patients.registry.read', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'The patient page summary: last 3 visits, last 3 bills, the free follow-up window and up to 3 other patients with the same phone. Parts the caller may not see are null.',
+  })
+  async overview(@Req() req: HttpReq, @Param('patientId') patientId: string) {
+    return this.visits.getPatientOverview(patientId, actorOf(req));
+  }
+
   @Get('patients/:patientId/bills')
   @RequirePermission('opd.billing.read', { module: 'OPD' })
   @ApiOperation({

@@ -17,6 +17,8 @@ describe('billing error sentences', () => {
       'PROFILE_MISSING',
       'GST_NOT_SET',
       'INSUFFICIENT_STOCK',
+      'NO_SELLABLE_BATCH',
+      'STOCK_SHORT_RESTRICTED',
       'BATCH_TOO_NEAR_EXPIRY',
       'PRICE_ABOVE_MRP',
       'REASON_REQUIRED',
@@ -91,7 +93,7 @@ describe('billing error sentences', () => {
 
 describe('billing helpers', () => {
   it('writes units and GST in words', () => {
-    expect(unitText('STRIP', 1)).toBe('1 strip');
+    expect(unitText('STRIP', 1)).toBe('1 pack');
     expect(unitText('LOOSE', 3)).toBe('3 tablets');
     expect(unitText('BOX', 2)).toBe('2 boxes');
     expect(gstText(1200)).toBe('12%');

@@ -1,3 +1,4 @@
+import { INK_CONFIG } from '../modules/opd-clinical/ink/ink.config';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -22,6 +23,10 @@ export interface ApiEnv {
   /** Patient role connection (hospigo_patient). Used only by PatientPrismaService. */
   DATABASE_URL_PATIENT: string;
   REDIS_URL: string;
+  /** Folder of the handwriting model (own server, no download at runtime). Empty: conversion is off. */
+  HANDWRITING_MODEL_DIR?: string;
+  /** Longest time one written line may take to convert, in milliseconds. */
+  HANDWRITING_LINE_TIMEOUT_MS?: number;
   STORAGE_ROOT_PATH: string;
   SMTP_HOST: string;
   SMTP_PORT: number;
@@ -128,6 +133,17 @@ export function validateEnv(config: Record<string, unknown>): ApiEnv {
     errors,
   );
   const corsOrigin = optionalText(config, 'CORS_ORIGIN', errors);
+  const handwritingModelDir = optionalText(config, 'HANDWRITING_MODEL_DIR', errors);
+  const timeoutRaw = String(config['HANDWRITING_LINE_TIMEOUT_MS'] ?? '').trim();
+  let handwritingLineTimeoutMs: number = INK_CONFIG.defaultLineTimeoutMs;
+  if (timeoutRaw !== '') {
+    const n = Number(timeoutRaw);
+    if (Number.isInteger(n) && n >= 1000 && n <= 600_000) {
+      handwritingLineTimeoutMs = n;
+    } else {
+      errors.push('HANDWRITING_LINE_TIMEOUT_MS must be an integer from 1000 to 600000');
+    }
+  }
 
   if (redisUrl !== '' && !/^rediss?:\/\//.test(redisUrl)) {
     errors.push('REDIS_URL must start with redis:// or rediss://');
@@ -152,6 +168,8 @@ export function validateEnv(config: Record<string, unknown>): ApiEnv {
     DATABASE_URL_HQ: databaseUrlHq,
     DATABASE_URL_PATIENT: databaseUrlPatient,
     REDIS_URL: redisUrl,
+    HANDWRITING_MODEL_DIR: handwritingModelDir,
+    HANDWRITING_LINE_TIMEOUT_MS: handwritingLineTimeoutMs,
     STORAGE_ROOT_PATH: storageRootPath,
     SMTP_HOST: smtpHost,
     SMTP_PORT: smtpPort,

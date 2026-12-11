@@ -305,11 +305,11 @@ describe('Print templates per branch (HTTP, hospigo_test)', () => {
         ),
       ).toEqual({
         REGISTRATION_SLIP: 'A5',
-        RECEIPT: 'A5',
+        RECEIPT: 'CUSTOM',
         PRESCRIPTION: 'A5',
         PATIENT_REPORT: 'A5',
         PATIENT_CARD: 'LABEL',
-        TESTS_RECEIPT: 'A5',
+        TESTS_RECEIPT: 'CUSTOM',
       });
       await http()
         .put('/settings/opd-rules')
@@ -324,11 +324,11 @@ describe('Print templates per branch (HTTP, hospigo_test)', () => {
           ),
         ).toEqual({
           REGISTRATION_SLIP: 'A4',
-          RECEIPT: 'A4',
+          RECEIPT: 'CUSTOM',
           PRESCRIPTION: 'A4',
           PATIENT_REPORT: 'A4',
           PATIENT_CARD: 'LABEL',
-          TESTS_RECEIPT: 'A4',
+          TESTS_RECEIPT: 'CUSTOM',
         });
         // saved templates are untouched by the setting
         await http()

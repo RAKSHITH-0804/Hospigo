@@ -104,7 +104,7 @@ const MEDICINE_DETAILS: Record<string, MedicineDetail> = {
     reorderLevel: 30,
   },
   SALBUT: {
-    strength: '100 mcg per puff',
+    strength: '100 mcg per puff, 200 puffs',
     unit: 'PIECE',
     unitsPerPack: 1,
     manufacturer: MAKERS.deccan,
@@ -244,7 +244,7 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { code: 'HUBBALLI', name: 'Hubballi Main', accessCode: 'nandavana-hubballi', isMain: true },
       { code: 'DHARWAD', name: 'Dharwad Clinic', accessCode: 'nandavana-dharwad', isMain: false },
     ],
-    moduleCodes: ['OPD', 'IPD', 'LAB', 'RADIOLOGY', 'ONLINE_BOOKING', 'PHARMACY'],
+    moduleCodes: ['OPD', 'IPD', 'LAB', 'RADIOLOGY', 'PHARMACY'],
     pharmacyPeople: [
       { name: 'Lakshmi Prabhu', role: 'PHARMACIST' },
       { name: 'Mahesh Shetty', role: 'PHARMACY_ADMIN' },
@@ -646,15 +646,97 @@ const BASE_MEDICINES: Array<{ code: string; name: string; composition: string; f
   },
 ];
 
-export const DOSES = ['1 tablet', '1 capsule', '5 ml', '2 drops', '1 sachet', '1 puff'];
-export const FREQUENCIES = [
-  'Once a day',
-  'Twice a day',
-  'Three times a day',
-  'At night',
-  'Before food',
+/**
+ * What a doctor writes for each form of medicine: the dose names its own unit (a tablet, a capsule, a sachet, ml,
+ * puffs, drops), the frequency is one the pharmacy can count (once, twice, three times a day) and the days are the
+ * usual course. No "5 ml" for a tablet.
+ */
+export type Regimen = { doses: string[]; frequencies: string[]; durations: string[] };
+const ORAL_FREQUENCIES = ['Once a day', 'Twice a day', 'Three times a day', 'At night'];
+export const REGIMENS: Record<string, Regimen> = {
+  Tablet: {
+    doses: ['1 tablet'],
+    frequencies: ORAL_FREQUENCIES,
+    durations: ['5 days', '7 days', '10 days', '15 days', '1 month'],
+  },
+  Capsule: {
+    doses: ['1 capsule'],
+    frequencies: ORAL_FREQUENCIES,
+    durations: ['5 days', '7 days', '10 days', '15 days'],
+  },
+  Sachet: {
+    doses: ['1 sachet'],
+    frequencies: ['Twice a day', 'Three times a day'],
+    durations: ['3 days', '5 days'],
+  },
+  Syrup: {
+    doses: ['5 ml', '10 ml'],
+    frequencies: ['Twice a day', 'Three times a day'],
+    durations: ['3 days', '5 days', '7 days'],
+  },
+  Inhaler: {
+    doses: ['2 puffs'],
+    frequencies: ['Twice a day', 'Three times a day'],
+    durations: ['7 days', '15 days', '1 month'],
+  },
+  'Eye drops': {
+    doses: ['2 drops'],
+    frequencies: ['Three times a day', 'Four times a day'],
+    durations: ['5 days', '7 days', '10 days'],
+  },
+  'Nasal drops': {
+    doses: ['2 drops'],
+    frequencies: ['Twice a day', 'Three times a day'],
+    durations: ['5 days', '7 days'],
+  },
+  Cream: {
+    doses: ['Apply a thin layer'],
+    frequencies: ['Twice a day'],
+    durations: ['7 days', '10 days'],
+  },
+};
+
+/** The prescription of Vasanthi Bhat, written by hand so "Bill this" can be tried after every dev reset (15, 15 and 30 tablets). */
+export const PINNED_PRESCRIPTION = {
+  patient: {
+    name: 'Vasanthi Bhat',
+    gender: 'F',
+    dateOfBirth: '1968-03-14',
+    phone: '9845778899',
+    addressStreet: '14, Vidyanagar Main Road',
+    addressArea: 'Vidyanagar',
+    addressCity: 'Hubballi',
+    addressState: 'Karnataka',
+    addressPincode: '580021',
+  },
+  lines: [
+    { code: 'GLIMEP1', dose: '1 tablet', frequency: 'Once a day', duration: '15 days' },
+    { code: 'ATORVA10', dose: '1 tablet', frequency: 'Once a day', duration: '15 days' },
+    { code: 'DOMPER', dose: '1 tablet', frequency: 'Three times a day', duration: '10 days' },
+  ],
+};
+
+/** The medicines of that prescription are always well stocked and far from expiry. */
+export const PINNED_CODES: ReadonlySet<string> = new Set(
+  PINNED_PRESCRIPTION.lines.map((l) => l.code),
+);
+
+/**
+ * GST of the showcase medicines, in basis points: 5% for most, 12% for the others (the two rates the manual test uses).
+ * Three are left WITHOUT a rate on purpose, so the "GST not set" refusal and the dashboard box can still be tried.
+ */
+export const GST_12 = [
+  'AZI500',
+  'AMOXCLAV',
+  'PANTO40',
+  'TELMI40',
+  'ATORVA10',
+  'DICLO50',
+  'CLOPID75',
+  'MONTEL10',
+  'OFLOX',
 ];
-export const DURATIONS = ['3 days', '5 days', '7 days', '10 days', '15 days', '1 month'];
+export const WITHOUT_GST = ['FOLIC5', 'IRON', 'CLOBET'];
 
 /** Laboratory and imaging tests with their price in whole rupees. */
 export const TESTS: Array<{ code: string; name: string; price: number }> = [
@@ -686,7 +768,17 @@ export const TESTS: Array<{ code: string; name: string; price: number }> = [
   { code: 'PTA', name: 'Pure tone audiometry', price: 500 },
 ];
 
-export const MEDICINES = BASE_MEDICINES.map((medicine) => ({
-  ...medicine,
-  ...(MEDICINE_DETAILS[medicine.code] ?? {}),
-}));
+export const MEDICINES = BASE_MEDICINES.map((medicine) => {
+  const detail = MEDICINE_DETAILS[medicine.code];
+  return {
+    ...medicine,
+    ...(detail ?? {}),
+    // tablets and capsules may be sold one by one; bottles, tubes and inhalers are sold whole
+    canBeSoldLoose: detail ? detail.unit === 'TABLET' || detail.unit === 'CAPSULE' : false,
+    gstRateBp: WITHOUT_GST.includes(medicine.code)
+      ? null
+      : GST_12.includes(medicine.code)
+        ? 1200
+        : 500,
+  };
+});

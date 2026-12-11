@@ -1,25 +1,34 @@
 {
   "info": {
     "name": "Hospigo Pharmacy billing (Parts 8 to 19)",
-    "description": "Pharmacy billing: business profile, GST, counter sale (quote, sale, replay, price change), bill print, returns and credit notes, offers and discounts, cash shifts, reports and the home summary. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack, and use the stack on port 3100. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. The collection makes its own medicine, supplier and stock each run (unique code from the clock). Credit sales, dues, discounts by an admin, department supply, expired-batch returns and the race tests need seeded people and time and are proved by apps/api/src/modules/pharmacy-billing/*.endpoints.spec.ts.",
+    "description": "Pharmacy billing: business profile, GST, counter sale (quote, sale, replay, price change), bill print, returns and credit notes, offers and discounts, cash shifts, reports and the home summary. Run npm run e2e:fresh first (hospigo_test, test fixtures and the Pharmacy logins), then npm run e2e:stack, and use the stack on port 3100. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. The collection makes its own medicine, supplier and stock each run (unique code from the clock). Credit sales, dues, discounts by an admin, expired-batch returns and the race tests need seeded people and time and are proved by apps/api/src/modules/pharmacy-billing/*.endpoints.spec.ts.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://127.0.0.1:3000"
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
     },
     {
-      "key": "receptionEmail",
-      "value": "kavita.rao@lakeshore.example.org"
-    },
-    {
-      "key": "pharmacistEmail",
-      "value": "arjun.reddy@lakeshore.example.org"
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
     },
     {
       "key": "pharmacyAdminEmail",
-      "value": "priya.sharma@lakeshore.example.org"
+      "value": "mahesh.shetty@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "pharmacistEmail",
+      "value": "lakshmi.prabhu@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
     }
   ],
   "item": [
@@ -49,7 +58,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacyAdminEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -93,7 +102,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{pharmacistEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -137,7 +146,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"accessCode\": \"lakeshore-main\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -159,7 +168,46 @@
           ]
         },
         {
-          "name": "Business profile of the hospital (default) is saved",
+          "name": "Business profile: read what the branch already has",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const eff = [b.branch, b.hospitalDefault].find(p => p && p.id === b.effectiveProfileId) || null;",
+                  "pm.collectionVariables.set('profileId', eff ? eff.id : '');",
+                  "pm.collectionVariables.set('profileGstin', eff && eff.gstin ? eff.gstin : '');",
+                  "// A profile already there is used as it is and never overwritten (dev data). Only when none bills here, the next request makes one.",
+                  "if (eff && typeof postman !== 'undefined' && postman.setNextRequest) { postman.setNextRequest('A drug licence is added to it'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Business profile: made only when the branch has none",
           "request": {
             "method": "PUT",
             "header": [
@@ -184,7 +232,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"legalName\": \"North Pharmacy\", \"addressLine1\": \"1 Main Road\", \"city\": \"Bengaluru\", \"gstin\": \"29ABCDE1234F1Z5\", \"footerText\": \"Thank you\"}",
+              "raw": "{\"legalName\": \"MT-Pharmacy {{runId}}\", \"addressLine1\": \"1 Station Road\", \"city\": \"Hubballi\", \"gstin\": \"29ABCDE1234F1Z5\", \"footerText\": \"Thank you\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -199,8 +247,18 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('has a default profile', () => pm.expect(pm.response.json().branchId).to.eql(null));",
-                  "pm.collectionVariables.set('profileId', pm.response.json().id);"
+                  "pm.test('a default profile', () => pm.expect(pm.response.json().branchId).to.eql(null));",
+                  "pm.collectionVariables.set('profileId', pm.response.json().id);",
+                  "pm.collectionVariables.set('profileGstin', pm.response.json().gstin || '');"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', String(Date.now()));"
                 ]
               }
             }
@@ -234,7 +292,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"label\": \"Retail\", \"number\": \"KA-RET-{{runId}}\"}",
+              "raw": "{\"label\": \"MT-licence\", \"number\": \"MT-LIC-{{runId}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -257,7 +315,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('added or already there', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                  "pm.test('added or already there', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('licenceId', pm.response.json().id); }"
                 ]
               }
             }
@@ -326,7 +385,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\": \"PMB{{runId}}\", \"name\": \"Billing Check Tablet {{runId}}\", \"unitsPerPack\": 10, \"gstRateBp\": 1200, \"hsnCode\": \"3004\"}",
+              "raw": "{\"code\": \"MT-MED-{{runId}}\", \"name\": \"MT-Billing Tablet {{runId}}\", \"unitsPerPack\": 10, \"gstRateBp\": 1200, \"hsnCode\": \"3004\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -373,7 +432,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"code\": \"PMS{{runId}}\", \"name\": \"Billing Check Supplier {{runId}}\"}",
+              "raw": "{\"code\": \"MT-SUP-{{runId}}\", \"name\": \"MT-Billing Supplier {{runId}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -425,7 +484,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"supplierId\": \"{{supplierId}}\", \"supplierInvoiceNo\": \"INV-{{runId}}\", \"receivedDate\": \"{{today}}\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"batchNumber\": \"PMLOT{{runId}}\", \"expiry\": \"12/2031\", \"enteredUnit\": \"PACK\", \"enteredQuantity\": 10, \"freeQuantity\": 0, \"enteredPricePaise\": 5000, \"mrpPerPackPaise\": 10000}]}",
+              "raw": "{\"supplierId\": \"{{supplierId}}\", \"supplierInvoiceNo\": \"MT-INV-{{runId}}\", \"receivedDate\": \"{{today}}\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"batchNumber\": \"MT-LOT-{{runId}}\", \"expiry\": \"12/2031\", \"enteredUnit\": \"PACK\", \"enteredQuantity\": 10, \"freeQuantity\": 0, \"enteredPricePaise\": 5000, \"mrpPerPackPaise\": 10000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -439,7 +498,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('rcvKey', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));",
+                  "pm.collectionVariables.set('rcvKey', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));",
                   "pm.collectionVariables.set('today', new Date().toISOString().slice(0, 10));"
                 ]
               }
@@ -714,56 +773,6 @@
               }
             }
           ]
-        },
-        {
-          "name": "Pharmacist is refused department supply",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{pPharm}}"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "pm-dept-{{runId}}-key"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/pharmacy/sales",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "pharmacy",
-                "sales"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\"kind\": \"DEPARTMENT_SUPPLY\", \"departmentName\": \"OT\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1}], \"payments\": []}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
@@ -850,7 +859,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"customer\": {\"name\": \"Postman Customer\", \"phone\": \"9000012345\"}, \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 2}, {\"medicineId\": \"{{medicineId}}\", \"unit\": \"LOOSE\", \"quantity\": 5}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 25000}]}",
+              "raw": "{\"customer\": {\"name\": \"MT-Customer {{runId}}\", \"phone\": \"9000012345\"}, \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 2}, {\"medicineId\": \"{{medicineId}}\", \"unit\": \"LOOSE\", \"quantity\": 5}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 25000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -864,7 +873,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('saleKey', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('saleKey', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -914,7 +923,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"customer\": {\"name\": \"Postman Customer\", \"phone\": \"9000012345\"}, \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 2}, {\"medicineId\": \"{{medicineId}}\", \"unit\": \"LOOSE\", \"quantity\": 5}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 25000}]}",
+              "raw": "{\"customer\": {\"name\": \"MT-Customer {{runId}}\", \"phone\": \"9000012345\"}, \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 2}, {\"medicineId\": \"{{medicineId}}\", \"unit\": \"LOOSE\", \"quantity\": 5}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 25000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -980,7 +989,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('shortKey', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('shortKey', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1040,7 +1049,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('pcKey', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('pcKey', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1086,7 +1095,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1, \"unitPricePaise\": 9000, \"priceChangeReason\": \"Postman check\"}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 9000}]}",
+              "raw": "{\"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1, \"unitPricePaise\": 9000, \"priceChangeReason\": \"MT-price-change {{runId}}\"}], \"payments\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 9000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1100,7 +1109,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('pc2Key', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('pc2Key', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1155,7 +1164,7 @@
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
                   "pm.test('has the text bill', () => pm.expect(b.text).to.include('Bill: ' + pm.collectionVariables.get('saleNumber')));",
-                  "pm.test('has the GSTIN', () => pm.expect(b.text).to.include('GSTIN: 29ABCDE1234F1Z5'));"
+                  "pm.test('has the GSTIN of the profile that bills here', () => { const g = pm.collectionVariables.get('profileGstin'); if (g) pm.expect(b.text).to.include('GSTIN: ' + g); });"
                 ]
               }
             }
@@ -1202,6 +1211,210 @@
               }
             }
           ]
+        },
+        {
+          "name": "My bills lists the bills the pharmacist made (sales/mine)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/sales/mine?from=2020-01-01&to=2099-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "sales",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2020-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2099-12-31"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('the bill of this run is in my list', () => pm.expect(pm.response.json().items.map(i => i.id)).to.include(pm.collectionVariables.get('saleId') || pm.environment.get('saleId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Counter batch list of the medicine (outside the stop window, earliest expiry first)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/counter/medicines/{{medicineId}}/batches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "counter",
+                "medicines",
+                "{{medicineId}}",
+                "batches"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('batches carry id, number, expiry and units', () => { const i = pm.response.json().items; pm.expect(i.length).to.be.above(0); pm.expect(Object.keys(i[0]).sort()).to.eql(['batchNumber','expiryDate','id','units']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Counter finds the medicine by id (no name search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/counter/medicines?ids={{medicineId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "counter",
+                "medicines"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "{{medicineId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only that medicine', () => pm.expect(pm.response.json().items.map(i => i.id)).to.eql([pm.collectionVariables.get('medicineId')]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff search for a customer: name and code only, admin yes, pharmacist no",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/customers/staff-search?q=Per",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "customers",
+                "staff-search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Per"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no email or phone in the answer', () => pm.expect(JSON.stringify(pm.response.json())).to.not.match(/@|phone/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff search is refused for a read-only pharmacist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/customers/staff-search?q=Per",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "customers",
+                "staff-search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Per"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1240,7 +1453,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"reason\": \"Postman return\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 1}], \"refunds\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 10000}]}",
+              "raw": "{\"reason\": \"MT-return {{runId}}\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 1}], \"refunds\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 10000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1254,7 +1467,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('retKey', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('retKey', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1305,7 +1518,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"reason\": \"Postman return\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 1}], \"refunds\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 1}]}",
+              "raw": "{\"reason\": \"MT-return {{runId}}\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 1}], \"refunds\": [{\"paymentModeId\": \"{{cashId}}\", \"amountPaise\": 1}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1319,7 +1532,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('ret2Key', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('ret2Key', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1367,7 +1580,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"reason\": \"Postman return\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 5}], \"refunds\": []}",
+              "raw": "{\"reason\": \"MT-return {{runId}}\", \"lines\": [{\"lineNo\": 1, \"unit\": \"STRIP\", \"quantity\": 5}], \"refunds\": []}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1381,7 +1594,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('ret3Key', 'pm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
+                  "pm.collectionVariables.set('ret3Key', 'mt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));"
                 ]
               }
             },
@@ -1464,7 +1677,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\": \"Postman 10 percent\", \"kind\": \"PERCENT\", \"value\": 1000, \"validFrom\": \"2020-01-01T00:00:00Z\", \"validTo\": \"2099-01-01T00:00:00Z\", \"mode\": \"COUPON\", \"couponCode\": \"PM{{runId}}\", \"maxUses\": 1}",
+              "raw": "{\"name\": \"MT-10 percent {{runId}}\", \"kind\": \"PERCENT\", \"value\": 1000, \"validFrom\": \"2020-01-01T00:00:00Z\", \"validTo\": \"2099-01-01T00:00:00Z\", \"mode\": \"COUPON\", \"couponCode\": \"MT-{{runId}}\", \"maxUses\": 1}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1512,7 +1725,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"couponCode\": \"PM{{runId}}\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1}]}",
+              "raw": "{\"couponCode\": \"MT-{{runId}}\", \"lines\": [{\"medicineId\": \"{{medicineId}}\", \"unit\": \"STRIP\", \"quantity\": 1}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1657,7 +1870,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\": \"Postman 10 percent\", \"kind\": \"PERCENT\", \"value\": 1000, \"validFrom\": \"2020-01-01T00:00:00Z\", \"validTo\": \"2099-01-01T00:00:00Z\", \"mode\": \"COUPON\", \"couponCode\": \"PM{{runId}}\", \"maxUses\": 1, \"active\": false}",
+              "raw": "{\"name\": \"MT-10 percent {{runId}}\", \"kind\": \"PERCENT\", \"value\": 1000, \"validFrom\": \"2020-01-01T00:00:00Z\", \"validTo\": \"2099-01-01T00:00:00Z\", \"mode\": \"COUPON\", \"couponCode\": \"MT-{{runId}}\", \"maxUses\": 1, \"active\": false}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1817,7 +2030,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('our change is listed', () => pm.expect(pm.response.json().items.some(i => i.reason === 'Postman check')).to.eql(true));"
+                  "pm.test('our change is listed', () => pm.expect(pm.response.json().items.some(i => i.reason === 'MT-price-change ' + pm.collectionVariables.get('runId'))).to.eql(true));"
                 ]
               }
             }
@@ -2026,6 +2239,340 @@
               }
             }
           ]
+        },
+        {
+          "name": "The licence this run added is switched off again",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/profile/licences/{{licenceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "profile",
+                "licences",
+                "{{licenceId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"active\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('switched off (or none was added by this run)', () => pm.expect([200, 400, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard (admin): money, set-up and attention blocks, no shift",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('the admin gets the money, chart, set-up and attention blocks', () => { ['sales', 'lastDays', 'topSelling', 'setup', 'attention', 'stockValuePaise', 'prescriptions', 'lowStock', 'expiring'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                  "pm.test('seven days, today last', () => { pm.expect(b.lastDays.length).to.eql(7); pm.expect(b.lastDays[6].day).to.eql(b.today); });",
+                  "pm.test('six set-up steps in order', () => pm.expect(b.setup.steps.map(s => s.key)).to.eql(['profile','licences','suppliers','medicines','openingStock','access']));",
+                  "pm.test('cash + UPI + other + credit = sold today', () => pm.expect(b.sales.cashPaise + b.sales.upiPaise + b.sales.otherPaise + b.sales.creditPaise).to.eql(b.sales.totalPaise));",
+                  "pm.test('no shift anywhere', () => pm.expect(JSON.stringify(b)).to.not.match(/shift/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard (pharmacist): daily-work blocks only, no money",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('the pharmacist gets the daily-work blocks', () => ['prescriptions', 'lowStock', 'expiring', 'dues', 'missingGst'].forEach(k => pm.expect(b).to.have.property(k)));",
+                  "pm.test('no money, stock value, set-up, chart or attention block', () => ['sales', 'stockValuePaise', 'setup', 'lastDays', 'topSelling', 'attention'].forEach(k => pm.expect(b).to.not.have.property(k)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard: a person without Pharmacy rights is refused",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard: no token is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Day collection (admin): rows by person, totals add up",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/reports/day-collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "reports",
+                "day-collection"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('a date, rows and totals', () => { pm.expect(b.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(b.rows).to.be.an('array'); pm.expect(b.totals).to.be.an('object'); });",
+                  "pm.test('cash + UPI + other + credit = sold, net = sold - returns', () => { const t = b.totals; pm.expect(t.cashPaise + t.upiPaise + t.otherPaise + t.creditPaise).to.eql(t.soldPaise); pm.expect(t.netPaise).to.eql(t.soldPaise - t.returnedPaise); });",
+                  "pm.test('the rows add up to the totals', () => { const s = k => b.rows.reduce((n, r) => n + r[k], 0); pm.expect(s('soldPaise')).to.eql(b.totals.soldPaise); pm.expect(s('cashPaise')).to.eql(b.totals.cashPaise); pm.expect(s('bills')).to.eql(b.totals.bills); });",
+                  "pm.test('dues and refunds are shown apart', () => pm.expect(b.later).to.have.all.keys('duesCashPaise','duesUpiPaise','duesOtherPaise','refundCashPaise','refundUpiPaise','refundOtherPaise'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Day collection: a bad date is a 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/reports/day-collection?date=not-a-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "reports",
+                "day-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "not-a-date"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Day collection: a pharmacist is refused",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pPharm}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/reports/day-collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "reports",
+                "day-collection"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Day collection: the Excel file",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/reports/day-collection/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "reports",
+                "day-collection",
+                "export"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('it is an xlsx file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));",
+                  "pm.test('it is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2058,7 +2605,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"name\": \"Postman counter {{runId}}\"}",
+              "raw": "{\"name\": \"MT-counter {{runId}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2120,7 +2667,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('opened or already open', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                  "pm.test('opened or already open', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('shiftOpenedByRun', pm.response.code === 201 ? 'yes' : 'no');"
                 ]
               }
             }
@@ -2156,7 +2704,8 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('there is one', () => pm.expect(pm.response.json().id).to.be.a('string'));",
-                  "pm.collectionVariables.set('shiftId', pm.response.json().id);"
+                  "pm.collectionVariables.set('shiftId', pm.response.json().id);",
+                  "if (pm.collectionVariables.get('shiftOpenedByRun') !== 'yes' && typeof postman !== 'undefined' && postman.setNextRequest) { postman.setNextRequest(null); }"
                 ]
               }
             }
@@ -2207,10 +2756,82 @@
                   "pm.test('refused (count missing or a difference without a reason) or closed', () => pm.expect([200, 400]).to.include(pm.response.code));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A shift that was open before this run belongs to a person: it is never touched.",
+                  "if (pm.collectionVariables.get('shiftOpenedByRun') !== 'yes' && typeof postman !== 'undefined' && postman.setNextRequest) { postman.setNextRequest(null); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The shift this run opened is closed (cash counted, a reason given)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pharmacy/shifts/{{shiftId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pharmacy",
+                "shifts",
+                "{{shiftId}}",
+                "close"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"counts\": [{\"paymentModeId\": \"{{cashId}}\", \"countedPaise\": 0}], \"differenceReason\": \"MT-run {{runId}} cleanup\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('closed (200) or refused because another mode still holds money (400)', () => pm.expect([200, 400]).to.include(pm.response.code));"
+                ]
+              }
             }
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Passwords come from the Postman environment only (they are never stored in this file).",
+          "const need = [\"staffPassword\"];",
+          "const missing = need.filter(k => !pm.variables.get(k));",
+          "if (missing.length) { throw new Error('Missing in the Postman environment: ' + missing.join(', ') + ' (the password from .env). See docs/guides/postman-run.md section 1.'); }"
+        ]
+      }
     }
   ]
 }

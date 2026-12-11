@@ -7,7 +7,7 @@ import { staffCopy } from '@/config/staff-copy';
 
 import { CORE_MODULE_NAV } from './core';
 import { OPD_MODULE_NAV } from './opd';
-import { PHARMACY_MODULE_NAV } from './pharmacy';
+import { isPharmacyOnly, PHARMACY_MODULE_NAV } from './pharmacy';
 import { RADIOLOGY_MODULE_NAV } from './radiology';
 import type { ModuleNavConfig } from './types';
 
@@ -23,12 +23,35 @@ export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
 
 export type EnabledModuleRef = { code: string; name: string };
 
-export type ShellNavItem = { href: string; label: string; icon?: string };
+/** A group of items of the Pharmacy menu (Pharmacy mode of the sidebar): a small label and its links. */
+export type ShellSubGroup = { label: string; items: ShellSubItem[] };
+export type ShellSubItem = {
+  /** The key of the Pharmacy nav config (dashboard, inbox, newSale ...). */
+  key: string;
+  href: string;
+  label: string;
+  /** The ?tab= value this item opens, when it is a tab of the same page. */
+  tab?: string;
+  /** Other path prefixes that make this item the current one. */
+  alsoPaths?: readonly string[];
+  /** Shows the number of prescriptions waiting. */
+  badge?: 'rx';
+};
+
+export type ShellNavItem = {
+  href: string;
+  label: string;
+  icon?: string;
+};
 
 /**
  * Build sidebar items: Dashboard first, then enabled modules present in the mapping.
  * Unknown codes are skipped (no hardcoding of a full hospital menu). Pass the person's permissions
  * and an entry that needs one (Pharmacy) is hidden from anyone without it.
+ *
+ * Entries WITHOUT a permission prefix are placeholders of modules that have no permission codes yet (IPD, Lab,
+ * ...). They stay visible to every working role, but a person who holds Pharmacy permissions only (a
+ * pharmacist) never sees them. When those modules get codes, they get a prefix and follow the main rule.
  */
 export function shellNavFromEnabledModules(
   modules: EnabledModuleRef[],
@@ -38,12 +61,16 @@ export function shellNavFromEnabledModules(
     { href: '/app', label: staffCopy.nav.dashboard, icon: 'dashboard' },
   ];
   const seenHrefs = new Set<string>(['/app']);
+  const pharmacyOnly = isPharmacyOnly(permissions);
   for (const mod of modules) {
     const cfg = MODULE_NAV_BY_CODE[mod.code];
     if (!cfg) {
       continue;
     }
     if (seenHrefs.has(cfg.href)) {
+      continue;
+    }
+    if (!cfg.permissionPrefix && pharmacyOnly) {
       continue;
     }
     // A module with a permission prefix shows only to people holding one (when the caller knows them).

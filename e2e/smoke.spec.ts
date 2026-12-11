@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, sharedSession } from './helpers';
+import { closeSessions, sharedSession, waitForPaidVisit } from './helpers';
 import { personNameFor } from './realistic';
 
 /**
@@ -22,8 +22,7 @@ async function registerPatient(page: Page, label: string): Promise<{ name: strin
   const name = personNameFor(`${label}${stamp}${seq}`);
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(name);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('33');
+  await page.getByTestId('patient-age').fill('33');
   await page.getByLabel('Phone *').fill(`9${String(stamp + seq).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
@@ -38,8 +37,7 @@ async function takeVisitWithCash(page: Page, doctor: RegExp): Promise<string> {
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
-  return page.url().split('/visits/')[1]!.split('/')[0]!;
+  return waitForPaidVisit(page);
 }
 
 let patientName = '';
@@ -52,9 +50,12 @@ test('reception registers a patient and takes a visit with cash payment', async 
   visitId = await takeVisitWithCash(page, /Sunita Deshpande/);
   const receipt = page.locator('main');
   await expect(receipt).toContainText(patientName);
-  await expect(receipt).toContainText('Token: T');
+  // since 10 Dec 2026 Take cash opens ONE screen with every print (token, fee receipt, file label)
+  await expect(receipt).toContainText('Payment done');
+  await expect(receipt).toContainText(/Token\s*T\d+/);
   await expect(receipt).toContainText('Paid');
-  await expect(receipt).toContainText('Payment: Cash');
+  await expect(receipt).toContainText('Cash');
+  await expect(receipt.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
 });
 
 test('the nurse records vitals', async ({ browser }) => {
@@ -81,7 +82,7 @@ test('the doctor writes a consultation, completes it, and both prints open (repo
   await doctor.getByRole('button', { name: 'Save draft' }).waitFor();
   await doctor.getByLabel('Symptoms').fill('Fever and cough for two days');
   await doctor.getByLabel('Diagnosis').fill('Viral fever');
-  await doctor.getByRole('button', { name: 'Review and complete' }).click();
+  await doctor.getByRole('button', { name: 'Complete consultation' }).click();
   await doctor.getByRole('dialog').getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(doctor.locator('main')).toContainText('This consultation is completed');
   // the patient report (the patient's copy, with the diagnosis) and the slim prescription (pharmacy)

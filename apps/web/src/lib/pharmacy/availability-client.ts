@@ -11,6 +11,8 @@ export type Availability = {
   available: StockBreakdown;
   inStock: boolean;
   offForBranch: boolean;
+  /** Brand names of the same medicine (same composition and strength) that are in stock here. */
+  sameInStock?: string[];
   unit: string | null;
   packUnit: string | null;
   unitsPerPack: number;

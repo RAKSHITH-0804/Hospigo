@@ -25,11 +25,6 @@ export function visitTestsPath(visitId: string): string {
   return `/app/opd/visits/${encodeURIComponent(visitId)}/tests`;
 }
 
-/** The printable receipt of one investigations bill. */
-export function testsReceiptPath(visitId: string, billId: string): string {
-  return `/app/opd/visits/${encodeURIComponent(visitId)}/tests/${encodeURIComponent(billId)}/receipt`;
-}
-
 const visitApi = (visitId: string, tail: string): string =>
   `/api/staff/opd/visits/${encodeURIComponent(visitId)}${tail}`;
 const requestApi = (id: string, tail = ''): string =>

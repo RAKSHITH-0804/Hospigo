@@ -23,6 +23,7 @@ export const pharmacyStockCopy = {
     expiring: 'Expiring soon',
     expired: 'Expired',
     out: 'Out of stock',
+    negative: 'Negative stock',
   } as Record<string, string>,
   batchFilters: {
     available: 'In stock',
@@ -32,8 +33,10 @@ export const pharmacyStockCopy = {
     all: 'All',
   } as Record<string, string>,
   empty: 'Nothing matches. Change the search or the filter.',
-  emptyShelf: 'There are no medicines on the shelf yet. Receive goods to start.',
-  emptyBatches: 'There are no batches yet. Receive goods to start.',
+  emptyShelf:
+    'There are no medicines on the shelf yet. Load the opening stock once (menu: Opening stock), or receive goods to start.',
+  emptyBatches:
+    'There are no batches yet. Load the opening stock once (menu: Opening stock), or receive goods to start.',
   emptyReceipts: 'No goods have been received yet.',
   none: '—',
   /** What a screen reader says for an empty cell that shows only a dash. */
@@ -57,6 +60,8 @@ export const pharmacyStockCopy = {
     },
     low: 'Low',
     out: 'Out of stock',
+    negative: 'Negative stock',
+    negativeHint: 'Sold before the goods were entered. Receive the goods to fix it.',
     ok: 'In stock',
     inactive: 'Switched off',
     unitsOf: '{n} {unit}',
@@ -76,6 +81,7 @@ export const pharmacyStockCopy = {
       EXPIRING_SOON: 'Expiring soon',
       EXPIRED: 'Expired',
       EMPTY: 'Empty',
+      NEGATIVE: 'Negative stock',
     } as Record<string, string>,
     daysLeft: '{n} days left',
     expiresToday: 'expires today',
@@ -145,6 +151,10 @@ export const pharmacyStockCopy = {
     free: 'Free quantity',
     price: 'Price per {unit} (₹)',
     mrp: 'MRP per pack (₹)',
+    negativeInfo:
+      '{name} is at −{owed}: {owed} were billed before this receipt. After you save, this batch shows {after}.',
+    negativeInfoPartly:
+      '{name} is at −{owed}: {owed} were billed before this receipt. This receipt covers {cleared}, so the medicine stays at −{left} until the rest arrives. This batch will show {after}.',
     lineSummary: '{units} · cost {cost} per pack · line total {total}',
     total: 'Receipt total',
     previewing: 'Working out the totals…',

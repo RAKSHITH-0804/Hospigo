@@ -253,6 +253,38 @@ test('Bill this brings the medicines by id with the prescribed quantity, and the
   await expect(page.getByTestId('pb-total')).toBeVisible();
 });
 
+test('Bill this fills the basket with every sellable medicine and says exactly why the others are left out', async ({
+  browser,
+}) => {
+  const page = admin.page;
+  const made = await makePrescription(browser, page, [
+    { medicineId: meds[PCM]!.id, dose: '1 tablet', frequency: 'Once a day', duration: '15 days' },
+    {
+      medicineId: meds[CTZ]!.id,
+      dose: '1 tablet',
+      frequency: 'Three times a day',
+      duration: '10 days',
+    },
+    { medicineId: meds[NOGST]!.id, dose: '1 tablet', frequency: 'Twice a day', duration: '5 days' },
+    { medicineId: meds[EMPTY]!.id, dose: '1 tablet', frequency: 'Twice a day', duration: '5 days' },
+  ]);
+  await page.goto(`/app/pharmacy/counter?rx=${made.consultationId}`, { waitUntil: 'networkidle' });
+  const pcm = page.getByTestId('pb-line').filter({ hasText: meds[PCM]!.name });
+  await expect(pcm.getByTestId('pb-qty')).toHaveValue('15');
+  await expect(pcm.getByTestId('pb-line-prescribed')).toContainText('15 tablets');
+  const ctz = page.getByTestId('pb-line').filter({ hasText: meds[CTZ]!.name });
+  await expect(ctz.getByTestId('pb-qty')).toHaveValue('30');
+  await expect(page.getByTestId('pb-line')).toHaveCount(2);
+  const skipped = page.getByTestId('pb-rx-skipped');
+  await expect(skipped).toContainText(
+    `${meds[NOGST]!.name}: GST rate not set. Ask your pharmacy admin to set it.`,
+  );
+  await expect(skipped).toContainText(`${meds[EMPTY]!.name}: out of stock at this branch`);
+  await expect(skipped.locator('li')).toHaveCount(2);
+  // the old generic sentence is gone
+  await expect(page.getByText('or were already dealt with')).toHaveCount(0);
+});
+
 test('Change batch lists the batches with expiry and stock, and the bill is made from the chosen one', async () => {
   const page = admin.page;
   // a second, later batch of the same medicine (the first one expires 12/2031)
@@ -299,18 +331,37 @@ test('Change batch lists the batches with expiry and stock, and the bill is made
   await expect(page.getByTestId('pb-done')).toBeVisible();
 });
 
-test('a medicine without GST or without stock cannot be added', async () => {
+test('a medicine without GST or without stock is not added; clicking it says why', async () => {
   const page = admin.page;
   await openCounter(page);
-  for (const [label, note] of [
-    [NOGST, c.search.gstNotSet],
-    [EMPTY, c.search.outOfStock],
+  for (const [label, note, said] of [
+    [NOGST, c.search.gstNotSet, 'its GST rate is not set'],
+    [EMPTY, c.search.outOfStock, 'out of stock at this branch'],
   ] as const) {
     await page.getByTestId('pb-search').fill(label.slice(0, 12));
     const result = page.getByTestId('pb-result').filter({ hasText: meds[label]!.code });
-    await expect(result).toBeDisabled();
+    await expect(result).toHaveAttribute('aria-disabled', 'true');
     await expect(result).toContainText(note);
+    // Playwright treats aria-disabled as disabled; a person can press it, so the press is forced
+    await result.click({ force: true });
+    await expect(page.getByTestId('pb-blocked')).toContainText(said);
+    await expect(page.getByTestId('pb-line')).toHaveCount(0);
   }
+  // the pharmacy admin may set GST: the message has a link to the bulk GST box
+  await page.getByTestId('pb-search').fill(NOGST.slice(0, 12));
+  await page.getByTestId('pb-result').filter({ hasText: meds[NOGST]!.code }).click({ force: true });
+  await expect(
+    page.getByTestId('pb-blocked').getByRole('link', { name: c.search.setGst }),
+  ).toHaveAttribute('href', /tab=medicines#missing-gst/);
+});
+
+test('a pharmacist is told to ask the pharmacy admin when GST is not set', async () => {
+  const page = pharmacist.page;
+  await openCounter(page);
+  await page.getByTestId('pb-search').fill(NOGST.slice(0, 12));
+  await page.getByTestId('pb-result').filter({ hasText: meds[NOGST]!.code }).click({ force: true });
+  await expect(page.getByTestId('pb-blocked')).toContainText(c.search.askAdmin);
+  await expect(page.getByTestId('pb-blocked').getByRole('link')).toHaveCount(0);
 });
 
 test('on a phone To pay with Make the bill stay at the bottom, with no sideways scrolling', async () => {

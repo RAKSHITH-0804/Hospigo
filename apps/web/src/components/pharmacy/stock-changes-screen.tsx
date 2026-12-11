@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, TextareaField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions, FormGrid } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -203,7 +204,7 @@ function ShelfPanel({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div className="section-stack">
-      <div className="cluster-end">
+      <FormActions className="page-toolbar">
         <SearchBox
           label={c.searchLabel}
           placeholder={c.searchPlaceholder}
@@ -226,7 +227,7 @@ function ShelfPanel({ onChanged }: { onChanged: () => void }) {
             setPage(1);
           }}
         />
-      </div>
+      </FormActions>
       {flash ? <Alert tone="success">{flash}</Alert> : null}
       {error && !data ? (
         <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
@@ -323,42 +324,49 @@ function ShelfActionModal({
     <Modal
       title={(dispose ? c.disposeTitle : c.writeOffTitle).replace('{batch}', batch.batchNumber)}
       onClose={onClose}
+      form
+      footer={
+        <FormActions end>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {c.cancel}
+          </Button>
+          <Button type="button" onClick={() => void onSave()} disabled={busy}>
+            {busy ? c.working : dispose ? c.confirmDispose : c.confirmWriteOff}
+          </Button>
+        </FormActions>
+      }
     >
       <div className="section-stack">
         <p className="type-label">
           <span className="type-label-strong">{batch.medicineName}</span>{' '}
           {c.onHand.replace('{text}', breakdownText(batch.breakdown, batch))}
         </p>
-        <InputField
-          label={c.units}
-          hint={dispose ? c.disposeAll : c.unitsHint}
-          inputMode="numeric"
-          value={units}
-          maxLength={7}
-          onChange={(event) => {
-            setUnits(event.target.value);
-            touch();
-          }}
-        />
-        <TextareaField
-          label={dispose ? c.reasonOptional : c.reason}
-          value={reason}
-          maxLength={300}
-          rows={2}
-          onChange={(event) => {
-            setReason(event.target.value);
-            touch();
-          }}
-        />
+        <FormGrid>
+          <InputField
+            label={c.units}
+            hint={dispose ? c.disposeAll : c.unitsHint}
+            inputMode="numeric"
+            value={units}
+            maxLength={7}
+            onChange={(event) => {
+              setUnits(event.target.value);
+              touch();
+            }}
+          />
+          <div className="form-span">
+            <TextareaField
+              label={dispose ? c.reasonOptional : c.reason}
+              value={reason}
+              maxLength={300}
+              rows={2}
+              onChange={(event) => {
+                setReason(event.target.value);
+                touch();
+              }}
+            />
+          </div>
+        </FormGrid>
         {message ? <Alert tone="danger">{message}</Alert> : null}
-        <div className="cluster">
-          <Button type="button" onClick={() => void onSave()} disabled={busy}>
-            {busy ? c.working : dispose ? c.confirmDispose : c.confirmWriteOff}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {c.cancel}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

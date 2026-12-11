@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { PrismaClient } from '../../generated/prisma';
+import { PINNED_CODES } from './showcase-data';
 
 type Tokens = {
   signHospitalAccess: (c: { tenantId: string; userId: string; branchId: string }) => string;
@@ -88,8 +89,9 @@ export async function seedShowcaseStock(
       const lines = mine.map((medicine, k) => {
         const global = n + k * invoices;
         const costPaise = 1_200 + ((global * 757) % 8_800); // per pack
-        const lowStock = global % 9 === 4; // a few medicines are nearly out
-        const soon = global % 11 === 6; // a few expire within the next two months
+        // a few medicines are nearly out and a few expire within two months (never the medicines of the pinned prescription)
+        const lowStock = global % 9 === 4 && !PINNED_CODES.has(medicine.code);
+        const soon = global % 11 === 6 && !PINNED_CODES.has(medicine.code);
         return {
           medicineId: medicine.id,
           batchNumber: `${String.fromCharCode(65 + (global % 6))}${25 + (global % 3)}${String(100 + global)}`,

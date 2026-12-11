@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PanelLeft } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { BackButton } from '@/components/shell/back-button';
 import { NavHistoryProvider } from '@/lib/nav/nav-history';
 import { BranchChip } from '@/components/shell/branch-chip';
@@ -11,10 +11,13 @@ import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { NavIcon } from '@/components/shell/nav-icon';
+import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
+import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
+import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
-import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
+import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -22,7 +25,8 @@ import { WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
-import type { ShellNavItem } from '@/config/modules';
+import { activeMainHref, isPharmacyPath } from '@/lib/nav/active-item';
+import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 
 export type ShellNavGroup = {
   label: string;
@@ -33,6 +37,22 @@ function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | u
   return items
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
+function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
+  const labels = staffCopy.nav.groups;
+  const modules = new Set(['ipd', 'pharmacy', 'lab']);
+  const manage = new Set(['administration', 'settings']);
+  const out: ShellNavGroup[] = [
+    {
+      label: labels.workspace,
+      items: items.filter((i) => !modules.has(i.icon ?? '') && !manage.has(i.icon ?? '')),
+    },
+    { label: labels.modules, items: items.filter((i) => modules.has(i.icon ?? '')) },
+    { label: labels.manage, items: items.filter((i) => manage.has(i.icon ?? '')) },
+  ];
+  return out.filter((g) => g.items.length > 0);
 }
 
 function flattenGroups(groups: ShellNavGroup[]): ShellNavItem[] {
@@ -72,17 +92,64 @@ function NavLinks({
   pathname,
   collapsed,
   onNavigate,
+  pharmacyGroups,
+  settingsGroups,
+  showHospitalMenuLink,
 }: {
   groups: ShellNavGroup[];
   pathname: string;
   collapsed: boolean;
   onNavigate?: () => void;
+  /** The Pharmacy menu; inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
+  pharmacyGroups?: ShellSubGroup[];
+  settingsGroups?: SettingsNavGroup[];
+  showHospitalMenuLink?: boolean;
 }) {
   const flat = flattenGroups(groups);
-  const current = matchNavItem(flat, pathname);
+  const activeHref = activeMainHref(pathname, flat);
+  const ref = useRef<HTMLElement>(null);
+  const pharmacyMode = isPharmacyPath(pathname) && !!pharmacyGroups && pharmacyGroups.length > 0;
+
+  useEffect(() => {
+    if (pharmacyMode) return;
+    // jsdom has no scrollIntoView; a browser scrolls only when the item is out of sight
+    ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
+      block: 'nearest',
+    });
+  }, [pathname, pharmacyMode]);
+
+  if (
+    !pharmacyMode &&
+    settingsGroups &&
+    settingsGroups.length > 0 &&
+    (pathname === '/app/settings' || pathname.startsWith('/app/settings/'))
+  ) {
+    return (
+      <SettingsModeNav
+        groups={settingsGroups}
+        pathname={pathname}
+        collapsed={collapsed}
+        homeHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  if (pharmacyMode) {
+    return (
+      <PharmacyModeNav
+        groups={pharmacyGroups!}
+        pathname={pathname}
+        collapsed={collapsed}
+        showHospitalLink={showHospitalMenuLink !== false}
+        hospitalHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   return (
-    <nav className="shell-nav" aria-label={staffCopy.brand}>
+    <nav ref={ref} className="shell-nav" aria-label={staffCopy.brand}>
       {groups.map((group, groupIndex) => {
         if (group.items.length === 0) {
           return null;
@@ -96,7 +163,7 @@ function NavLinks({
               </p>
             ) : null}
             {group.items.map((item) => {
-              const isCurrent = current?.href === item.href;
+              const isCurrent = activeHref === item.href;
               const link = (
                 <Link
                   href={item.href}
@@ -145,6 +212,9 @@ export function AppShell({
   profileHref,
   canApprove = false,
   extra,
+  pharmacyGroups,
+  settingsGroups,
+  pharmacyOnly = false,
   children,
 }: {
   title: ReactNode;
@@ -168,6 +238,12 @@ export function AppShell({
   canApprove?: boolean;
   /** Something for the top bar (for example the Indigo hospital switch). */
   extra?: ReactNode;
+  /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
+  pharmacyGroups?: ShellSubGroup[];
+  /** The Settings menu: inside Settings the sidebar shows only this (Settings mode). */
+  settingsGroups?: SettingsNavGroup[];
+  /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
+  pharmacyOnly?: boolean;
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -177,9 +253,7 @@ export function AppShell({
   const panelId = useId();
   const navId = useId();
   const pathname = usePathname() ?? '';
-  const resolvedGroups: ShellNavGroup[] = groups?.length
-    ? groups
-    : [{ label: '', items: items ?? [] }];
+  const resolvedGroups: ShellNavGroup[] = groups?.length ? groups : groupItems(items ?? []);
   const brand = brandLabel ?? staffCopy.brand;
   const hospitalText = typeof title === 'string' ? title : '';
 
@@ -339,6 +413,9 @@ export function AppShell({
             pathname={pathname}
             collapsed={collapsedHere}
             onNavigate={onNavigate}
+            pharmacyGroups={pharmacyGroups}
+            settingsGroups={settingsGroups}
+            showHospitalMenuLink={!pharmacyOnly}
           />
         </div>
         <div className="shell-sidebar-footer">
@@ -396,7 +473,7 @@ export function AppShell({
                 <BackButton />
                 {crumbs.length > 0 ? (
                   <div className="shell-topbar-crumbs">
-                    <Breadcrumb items={crumbs} />
+                    <TopbarCrumbs crumbs={crumbs} />
                   </div>
                 ) : null}
               </div>

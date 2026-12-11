@@ -560,6 +560,7 @@ export function MedicinesScreen({
         <Modal
           title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
           onClose={() => setEditing(null)}
+          form
         >
           <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
             {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
@@ -569,7 +570,7 @@ export function MedicinesScreen({
               </p>
             ) : null}
             <fieldset disabled={saving} className="section-stack">
-              <div className="settings-columns">
+              <div className="form-grid">
                 <InputField
                   label={copy.labels.code}
                   hint={copy.hints.code}

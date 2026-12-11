@@ -15,7 +15,14 @@ export const ADMINISTRATION_BASE_ROUTE = '/app/administration';
 export type SettingsArea = 'settings' | 'administration';
 
 /** The headings of the settings menu, in the order they are shown. */
-export const SETTINGS_GROUPS = ['hospital', 'people', 'patients', 'opd', 'billing'] as const;
+export const SETTINGS_GROUPS = [
+  'hospital',
+  'people',
+  'patients',
+  'opd',
+  'billing',
+  'pharmacy',
+] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
 export type SettingsSection = {
@@ -40,7 +47,14 @@ export type SettingsSection = {
     | 'tests'
     | 'paymentModes'
     | 'vitalsFields'
-    | 'billNumbers';
+    | 'billNumbers'
+    | 'pharmacyProfile'
+    | 'pharmacyLicences'
+    | 'pharmacyNumbering'
+    | 'pharmacyRules'
+    | 'pharmacyPrescriptions'
+    | 'pharmacyStock'
+    | 'pharmacyOrders';
   route: string;
   /** Where it lives: Settings (configuration, the default) or Administration (people). */
   area?: 'administration';
@@ -51,6 +65,8 @@ export type SettingsSection = {
    * share the permission code but the API refuses them; hiding avoids a dead 403 link.
    */
   hospitalWideOnly?: boolean;
+  /** The module that must be on for the branch (a Pharmacy section is hidden when the Pharmacy is off). */
+  module?: string;
 };
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
@@ -177,12 +193,74 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     // The price lists inside also need opd.prices.write (the API checks it for each list).
     permission: 'opd.masters.write',
   },
+  // Pharmacy: all set-up of the Pharmacy lives here, away from the daily work screens.
+  {
+    id: 'pharmacy-profile',
+    group: 'pharmacy',
+    copyKey: 'pharmacyProfile',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-profile`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-licences',
+    group: 'pharmacy',
+    copyKey: 'pharmacyLicences',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-licences`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-numbering',
+    group: 'pharmacy',
+    copyKey: 'pharmacyNumbering',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-numbering`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-rules',
+    group: 'pharmacy',
+    copyKey: 'pharmacyRules',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-rules`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-prescriptions',
+    group: 'pharmacy',
+    copyKey: 'pharmacyPrescriptions',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-prescriptions`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-stock',
+    group: 'pharmacy',
+    copyKey: 'pharmacyStock',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-stock`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
+  {
+    id: 'pharmacy-orders',
+    group: 'pharmacy',
+    copyKey: 'pharmacyOrders',
+    route: `${SETTINGS_BASE_ROUTE}/pharmacy-orders`,
+    permission: 'pharmacy.settings.write',
+    module: 'PHARMACY',
+  },
 ];
 
 /** Sections the user may see, in list order. */
 export function visibleSettingsSections(
   permissions: readonly string[] | undefined,
-  opts?: { canSwitchBranch?: boolean; area?: SettingsArea },
+  opts?: {
+    canSwitchBranch?: boolean;
+    area?: SettingsArea;
+    /** Codes of the modules that are on for the branch; a section of a module not listed is hidden. */
+    enabledModules?: readonly string[];
+  },
 ): SettingsSection[] {
   const hospitalWide = opts?.canSwitchBranch === true;
   const area = opts?.area ?? 'settings';
@@ -194,6 +272,9 @@ export function visibleSettingsSections(
       return false;
     }
     if (section.hospitalWideOnly && !hospitalWide) {
+      return false;
+    }
+    if (section.module && !(opts?.enabledModules ?? []).includes(section.module)) {
       return false;
     }
     return true;

@@ -29,12 +29,14 @@ export function packWord(packUnit: string | null): string {
 /** 5 boxes, 0 packs, 7 units -> "5 boxes · 7 tablets". Zero stock reads "0 tablets". */
 export function breakdownText(b: StockBreakdown, s: StockStructure): string {
   const parts: string[] = [];
+  // below 0 the parts read as the amount short, with a minus sign in front
+  const sign = b.negative ? '\u2212' : '';
   if (b.boxes > 0) parts.push(`${b.boxes} ${b.boxes === 1 ? copy.box : copy.boxes}`);
   if (b.packs > 0) parts.push(`${b.packs} ${plural(packWord(s.packUnit), b.packs)}`);
   if (b.units > 0 || parts.length === 0) {
     parts.push(`${b.units} ${plural(unitWord(s.unit), b.units)}`);
   }
-  return parts.join(' · ');
+  return `${sign}${parts.join(' · ')}`;
 }
 
 /** "1,234 tablets in all" for the hover/second line. */

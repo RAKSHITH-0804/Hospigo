@@ -7,6 +7,7 @@ import { PharmacyNoticesService } from '../pharmacy-notices/pharmacy-notices.ser
 import { breakdownUnits } from '../pharmacy-stock/engine/stock-display';
 import { StockEngine, type StockCtx } from '../pharmacy-stock/engine/stock-engine.service';
 import { StockEngineError } from '../pharmacy-stock/engine/stock-errors';
+import { lockMedicineBranch } from '../pharmacy-stock/engine/stock-locks';
 import { entryFactor } from '../pharmacy-stock/engine/stock-money';
 import { hospitalToday, hospitalZone, isoDate as iso } from '../pharmacy-stock/engine/stock-time';
 import {
@@ -284,7 +285,28 @@ export class PharmacyTransfersService {
           })
         ).map((r) => r.medicineId),
       );
+      // A medicine with a batch below 0 here (a sale went out before its goods were entered) is not sent: its shelf count
+      // cannot be trusted until a receipt clears the negative. One medicine at a time in id order, under the same lock a
+      // sale and a receipt take, so the check and the issue below see the same stock.
+      for (const id of [...ids].sort()) {
+        await lockMedicineBranch(tx, actor.tenantId, actor.branchId, id);
+      }
+      const negative = new Set(
+        (
+          await tx.pharmacyStockBatch.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              medicineId: { in: ids },
+              quantityOnHand: { lt: 0 },
+            },
+            select: { medicineId: true },
+          })
+        ).map((b) => b.medicineId),
+      );
       const planned = input.lines.map((line, i) => {
+        if (negative.has(line.medicineId))
+          return conflictAt('NEGATIVE_STOCK', `lines.${i}.medicineId`);
         const m = medicineOf.get(line.medicineId);
         if (!m) return invalid(`lines.${i}.medicineId`, 'MEDICINE_NOT_FOUND');
         if (!m.active) return conflictAt('MEDICINE_INACTIVE', `lines.${i}.medicineId`);

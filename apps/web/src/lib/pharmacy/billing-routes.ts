@@ -30,13 +30,14 @@ export const BILLING_RULES: readonly Rule[] = [
   { method: 'POST', pattern: re('sales/quote') },
   { method: 'POST', pattern: re('sales') },
   { method: 'GET', pattern: re('sales') },
-  { method: 'GET', pattern: re('sales/(mine|department-summary)') },
+  { method: 'GET', pattern: re('sales/mine') },
   { method: 'GET', pattern: re(`sales/${ID}`) },
   { method: 'GET', pattern: re(`sales/${ID}/print-data`) },
   { method: 'GET', pattern: re(`sales/${ID}/returns`) },
   { method: 'POST', pattern: re(`sales/${ID}/returns`) },
   { method: 'GET', pattern: re('customers') },
   { method: 'POST', pattern: re('customers') },
+  { method: 'GET', pattern: re('customers/staff-search') },
   { method: 'GET', pattern: re(`customers/${ID}`) },
   { method: 'PATCH', pattern: re(`customers/${ID}`) },
   { method: 'GET', pattern: re(`customers/${ID}/purchases`) },
@@ -67,13 +68,18 @@ export const BILLING_RULES: readonly Rule[] = [
   {
     method: 'GET',
     pattern: re(
-      'reports/(daily-sales|payment-modes|gst-summary|returns|discounts|price-changes|register|stock-value)',
+      'reports/(day-collection|daily-sales|payment-modes|gst-summary|returns|discounts|price-changes|register|stock-value)',
     ),
   },
   {
     method: 'GET',
     pattern: re('reports/gst-summary/export'),
     download: { contentType: XLSX, fileName: 'pharmacy-gst-summary.xlsx' },
+  },
+  {
+    method: 'GET',
+    pattern: re('reports/day-collection/export'),
+    download: { contentType: XLSX, fileName: 'pharmacy-day-collection.xlsx' },
   },
 ];
 
@@ -88,6 +94,7 @@ export const BILLING_QUERY_KEYS = [
   'active',
   'from',
   'to',
+  'date',
   'kind',
   'customerId',
   'userId',

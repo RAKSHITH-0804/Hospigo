@@ -20,7 +20,7 @@ export const PHARMACY_STOCK_API_CONFIG = {
   prescriptionValidDefaultDays: 3,
   prescriptionValidMinDays: 1,
   prescriptionValidMaxDays: 30,
-  overviewFilters: ['all', 'low', 'expiring', 'expired', 'out'] as const,
+  overviewFilters: ['all', 'low', 'expiring', 'expired', 'out', 'negative'] as const,
   batchFilters: ['available', 'all', 'expiring', 'expired', 'empty'] as const,
   entryUnits: ['BOX', 'PACK', 'UNIT'] as const,
 } as const;

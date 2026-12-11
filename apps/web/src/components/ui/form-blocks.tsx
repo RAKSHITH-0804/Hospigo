@@ -1,0 +1,248 @@
+'use client';
+
+import { useId, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
+import { staffCopy } from '@/config/staff-copy';
+import { cn } from '@/lib/utils';
+
+/**
+ * Shared form building blocks, so every screen lays out the same way:
+ *   FormCard   a white card with the standard padding and border (forms never float on the page background);
+ *   FormGrid   fields on a column grid (equal columns, one gap, wraps on a narrow screen);
+ *   CheckField a checkbox or switch on the SAME line as its label, the help text under the label;
+ *   ItemGrid   row-like data entry as a table-like grid: headings ONCE at the top, one row per item, aligned columns;
+ *   FileField  a proper button plus the file name instead of the raw browser file chooser;
+ *   FormActions buttons in one row at one height.
+ * Field heights, label style and spacing come from InputField/SelectField; the card sets the control height.
+ */
+
+export function FormCard({
+  title,
+  description,
+  actions,
+  children,
+  className,
+  testId,
+}: {
+  title?: string;
+  description?: string;
+  /** At the right of the header (a Show help button, a switch). */
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  testId?: string;
+}) {
+  const titleId = useId();
+  return (
+    <section
+      className={cn('form-card', className)}
+      aria-labelledby={title ? titleId : undefined}
+      data-testid={testId}
+    >
+      {title || actions ? (
+        <div className="form-card-head">
+          <div>
+            {title ? (
+              <h2 id={titleId} className="type-section-title">
+                {title}
+              </h2>
+            ) : null}
+            {description ? <p className="type-small text-muted-foreground">{description}</p> : null}
+          </div>
+          {actions}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** Fields on a column grid. A child with className "form-span" takes the whole row. */
+export function FormGrid({
+  children,
+  minColumn,
+  className,
+}: {
+  children: ReactNode;
+  /** The narrowest a column may get before the grid wraps (a CSS length, for example "12rem"). */
+  minColumn?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn('form-grid', className)}
+      style={minColumn ? ({ '--form-col-min': minColumn } as CSSProperties) : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A checkbox or switch on the same line as its label, with the help text under the label. */
+export function CheckField({
+  label,
+  help,
+  children,
+  className,
+}: {
+  label: string;
+  help?: string;
+  /** The control (a Checkbox, a Switch or a bare input); it is placed before the label on the same line. */
+  children: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn('check-field', className)}>
+      <div className="check-field-line">
+        {children}
+        <span id={id} className="type-label-strong">
+          {label}
+        </span>
+      </div>
+      {help ? <p className="type-small text-muted-foreground check-field-help">{help}</p> : null}
+    </div>
+  );
+}
+
+export type ItemColumn = {
+  id: string;
+  label: string;
+  /** A CSS grid track, for example "minmax(12rem, 2fr)" or "7rem". Default: equal columns. */
+  width?: string;
+  align?: 'start' | 'end' | 'center';
+  /** The heading is read by screen readers only (a column of Remove buttons). */
+  hiddenLabel?: boolean;
+};
+
+/**
+ * Row-like data entry as a grid: the column headings ONCE at the top, then one ItemRow per item, the columns aligned across
+ * rows. On a phone every row becomes a small block and each cell shows its own heading.
+ */
+export function ItemGrid({
+  columns,
+  children,
+  label,
+  className,
+}: {
+  columns: readonly ItemColumn[];
+  children: ReactNode;
+  label: string;
+  className?: string;
+}) {
+  const template = columns.map((c) => c.width ?? 'minmax(0, 1fr)').join(' ');
+  return (
+    <div
+      role="table"
+      aria-label={label}
+      className={cn('item-grid', className)}
+      style={{ '--item-cols': template } as CSSProperties}
+    >
+      <div role="row" className="item-grid-head">
+        {columns.map((c) => (
+          <div
+            key={c.id}
+            role="columnheader"
+            className={cn('item-head-cell', c.hiddenLabel && 'visually-hidden')}
+            data-align={c.align}
+          >
+            {c.label}
+          </div>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function ItemRow({
+  children,
+  className,
+  testId,
+}: {
+  children: ReactNode;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <div role="row" className={cn('item-row', className)} data-testid={testId}>
+      {children}
+    </div>
+  );
+}
+
+/** One cell of an ItemRow; `label` is the heading shown on a phone. */
+export function ItemCell({
+  label,
+  align,
+  children,
+  className,
+}: {
+  label: string;
+  align?: 'start' | 'end' | 'center';
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="cell" className={cn('item-cell', className)} data-label={label} data-align={align}>
+      {children}
+    </div>
+  );
+}
+
+/** A file chooser that looks like the other fields: a label, a button, and the name of the file (or "no file chosen"). */
+export function FileField({
+  label,
+  accept,
+  file,
+  onChange,
+  inputKey,
+  disabled,
+}: {
+  label: string;
+  accept?: string;
+  file: File | null;
+  onChange: (file: File | null) => void;
+  /** Change it to reset the chooser after an upload. */
+  inputKey?: number | string;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const copy = staffCopy.pharmacy.form;
+  return (
+    <div className="file-field">
+      <label htmlFor={id} className="type-label-strong">
+        {label}
+      </label>
+      <div className="file-field-row">
+        <input
+          key={inputKey}
+          id={id}
+          type="file"
+          className="file-field-input"
+          accept={accept}
+          disabled={disabled}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.files?.[0] ?? null)}
+        />
+        <label htmlFor={id} className="file-field-button" aria-hidden="true">
+          {copy.chooseFile}
+        </label>
+        <span className="type-small text-muted-foreground file-field-name">
+          {file ? file.name : copy.noFile}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Buttons in one row, one height, aligned to the same baseline; `end` puts them at the right (the footer of a window). */
+export function FormActions({
+  children,
+  end,
+  className,
+}: {
+  children: ReactNode;
+  end?: boolean;
+  className?: string;
+}) {
+  return <div className={cn('form-actions', end && 'form-actions-end', className)}>{children}</div>;
+}

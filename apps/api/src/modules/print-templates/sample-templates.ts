@@ -86,6 +86,9 @@ const logo = (x: number, y: number, size: number): RichElement => ({
 });
 
 type Page = { w: number; h: number; m: number; paper: 'A4' | 'A5' };
+/** The bill and fee receipt: 211 x 147 mm, landscape. */
+const BILL_W = 211;
+const BILL_H = 147;
 const A5: Page = { w: 148, h: 210, m: 10, paper: 'A5' };
 const A4: Page = { w: 210, h: 297, m: 15, paper: 'A4' };
 
@@ -420,33 +423,37 @@ function report(page: Page, kind: HeaderKind, serif: boolean): PrintTemplateInpu
 // ------------------------------------------------------------------------------- patient card
 
 function card(variant: 'CLASSIC' | 'BAND'): PrintTemplateInput {
-  const W = 100;
-  const H = 50;
+  // the patient file label: 102 x 53 mm, black on white
+  const W = 102;
+  const H = 53;
   const els: RichElement[] =
     variant === 'CLASSIC'
       ? [
           logo(3, 3, 11),
-          box('h', 16, 3, 81, 7, [para([f('hospitalName', { size: 10, bold: true })])]),
-          box('hv', 16, 9, 81, 5, [para([f(V(SAMPLE_VALUE_KEYS.phone), GREY)])]),
-          rule('r', 3, 16, 94),
-          box('n', 3, 18, 94, 8, [para([f('patientName', { size: 12, bold: true })])]),
-          box('u', 3, 27, 60, 6, [
-            para([t('UHID: ', { bold: true }), f('uhid', { bold: true, size: 10 })]),
+          box('h', 16, 3, 83, 6, [para([f('hospitalName', { size: 10, bold: true })])]),
+          box('hb', 16, 9, 83, 5, [para([f('branchName', { size: 8 })])]),
+          rule('r', 3, 16, 96),
+          box('n', 3, 18, 96, 8, [para([f('patientName', { size: 13, bold: true })])]),
+          box('u', 3, 27, 96, 6, [
+            para([t('UHID ', { bold: true }), f('uhid', { bold: true, size: 11 })]),
           ]),
-          box('ag', 3, 33, 60, 6, [para([f('age'), t(' / '), f('gender')])]),
-          box('ph', 3, 39, 94, 6, [para([t('Phone: ', GREY), f('phone', GREY)])]),
+          box('ag', 3, 33, 96, 5, [para([f('gender'), t(' · '), f('age')])]),
+          box('ph', 3, 39, 96, 5, [para([t('Phone ', { bold: true }), f('phone')])]),
+          box('rg', 3, 45, 96, 5, [para([t('Registered ', { bold: true }), f('registeredOn')])]),
         ]
       : [
-          box('h', 3, 3, 94, 6, [para([f('hospitalName', { size: 9, bold: true })], 'CENTER')]),
-          rule('r', 3, 10, 94),
-          box('n', 3, 12, 94, 9, [para([f('patientName', { size: 13, bold: true })], 'CENTER')]),
-          box('u', 3, 23, 94, 8, [
-            para([t('UHID ', { bold: true }), f('uhid', { bold: true, size: 12 })], 'CENTER'),
+          box('h', 3, 3, 96, 6, [para([f('hospitalName', { size: 9, bold: true })], 'CENTER')]),
+          box('hb', 3, 9, 96, 5, [para([f('branchName', { size: 8 })], 'CENTER')]),
+          rule('r', 3, 15, 96),
+          box('n', 3, 17, 96, 8, [para([f('patientName', { size: 13, bold: true })], 'CENTER')]),
+          box('u', 3, 26, 96, 6, [
+            para([t('UHID ', { bold: true }), f('uhid', { bold: true, size: 11 })], 'CENTER'),
           ]),
-          box('ag', 3, 33, 94, 6, [
-            para([f('age'), t(' / '), f('gender'), t('   '), f('phone')], 'CENTER'),
+          box('ag', 3, 33, 96, 5, [para([f('gender'), t(' · '), f('age')], 'CENTER')]),
+          box('ph', 3, 39, 96, 5, [para([t('Phone ', { bold: true }), f('phone')], 'CENTER')]),
+          box('rg', 3, 45, 96, 5, [
+            para([t('Registered ', { bold: true }), f('registeredOn')], 'CENTER'),
           ]),
-          box('rg', 3, 40, 94, 6, [para([t('Relative: ', GREY), f('relative', GREY)], 'CENTER')]),
         ];
   return {
     enabled: true,
@@ -458,6 +465,78 @@ function card(variant: 'CLASSIC' | 'BAND'): PrintTemplateInput {
     margins: { topMm: 0, rightMm: 0, bottomMm: 0, leftMm: 0 },
     mode: 'FULL',
     layout: { version: 3, fontSizePt: 8, offset: { xMm: 0, yMm: 0 }, elements: els },
+  };
+}
+
+/**
+ * The bill and the fee receipt: 211 x 147 mm, landscape. Header with the logo, the patient and visit on two lines,
+ * the item table, the total, how it was paid, who billed it and the signature, then the thank-you line.
+ */
+function billLandscape(title: string, includeToken: boolean): PrintTemplateInput {
+  const m = 8;
+  const inner = BILL_W - 2 * m;
+  const half = inner / 2 - 2;
+  const els: RichElement[] = [
+    logo(m, m, 16),
+    box('hname', m + 19, m, inner - 19, 8, [para([f('hospitalName', { size: 14, bold: true })])]),
+    box('hcontact', m + 19, m + 8, inner - 19, 9, [
+      para([f(V(SAMPLE_VALUE_KEYS.address), GREY)]),
+      para([t('Phone: ', GREY), f(V(SAMPLE_VALUE_KEYS.phone), GREY)]),
+    ]),
+    rule('hrule', m, m + 19, inner),
+    box('title', m, m + 21, inner, 6, [para([t(title, { size: 11, bold: true })], 'CENTER')]),
+    box('m1', m, m + 29, half, 13, [
+      para([t('Bill No: ', { bold: true }), f('billNumber', { bold: true })]),
+      para([t('Reg No: ', { bold: true }), f('uhid')]),
+      includeToken
+        ? para([t('Token: ', { bold: true }), f('token')])
+        : para([t('Branch: ', { bold: true }), f('branchName')]),
+    ]),
+    box('m2', m + half + 4, m + 29, half, 13, [
+      para([t('Date: ', { bold: true }), f('visitDate')]),
+      para([t('Age: ', { bold: true }), f('age'), t('   Gender: ', { bold: true }), f('gender')]),
+      para([t('Doctor: ', { bold: true }), f('doctorName')]),
+    ]),
+    box('pn', m, m + 43, inner, 6, [
+      para([t('Patient: ', { bold: true }), f('patientName', { size: 11, bold: true })]),
+    ]),
+    rule('t1', m, m + 50, inner),
+    box('thead', m, m + 50.8, inner - 40, 5, [para([t('Sl No   Particulars', { bold: true })])]),
+    box('theadamt', m + inner - 40, m + 50.8, 40, 5, [
+      para([t('Amount', { bold: true })], 'RIGHT'),
+    ]),
+    rule('t2', m, m + 56.5, inner),
+    box('lines', m, m + 57.5, inner, 28, [para([f('linesNumbered')])]),
+    rule('t3', m, m + 86, inner),
+    box('total', m, m + 87, inner, 6, [
+      para([t('Total: ', { bold: true, size: 11 }), f('total', { bold: true, size: 11 })], 'RIGHT'),
+    ]),
+    box('pay', m, m + 94, 90, 10, [
+      para([t('Paid: ', { bold: true }), f('paid')]),
+      para([f('referenceNo', GREY)]),
+    ]),
+    box('billedby', m + 92, m + 94, inner - 92, 5, [
+      para([t('Billed by: ', GREY), f('billedBy', GREY)], 'RIGHT'),
+    ]),
+    rule('sigrule', BILL_W - m - 55, m + 111, 55),
+    box('sig', BILL_W - m - 55, m + 112, 55, 5, [
+      para([t('Authorised signatory', { size: 8, bold: true })], 'CENTER'),
+    ]),
+    rule('frule', m, BILL_H - m - 8, inner),
+    box('footer', m, BILL_H - m - 6.5, inner, 6, [
+      para([f(V(SAMPLE_VALUE_KEYS.footer), GREY)], 'CENTER'),
+    ]),
+  ];
+  return {
+    enabled: true,
+    preset: 'BILL_LANDSCAPE',
+    paper: 'CUSTOM',
+    widthMm: BILL_W,
+    heightMm: BILL_H,
+    orientation: 'LANDSCAPE',
+    margins: { topMm: 0, rightMm: 0, bottomMm: 0, leftMm: 0 },
+    mode: 'FULL',
+    layout: { version: 3, fontSizePt: 10, offset: { xMm: 0, yMm: 0 }, elements: els },
   };
 }
 
@@ -496,15 +575,15 @@ const MAKERS: Maker[] = [
   {
     key: 'bill-classic',
     docType: 'RECEIPT',
-    name: 'Classic cash bill (A5)',
-    description: 'OUT PATIENT CASH BILL with the item table.',
-    make: () => bill(A5, 'CENTRE', false, 'OUT PATIENT CASH BILL'),
+    name: 'Classic cash bill (211 x 147 mm)',
+    description: 'OUT PATIENT CASH BILL with the item table, landscape.',
+    make: () => billLandscape('OUT PATIENT CASH BILL', true),
   },
   {
     key: 'bill-modern',
     docType: 'RECEIPT',
     name: 'Modern bill (A5)',
-    description: 'Logo left, grey rules.',
+    description: 'Logo left, grey rules, portrait.',
     make: () => bill(A5, 'LEFT', false, 'OUT PATIENT CASH BILL'),
   },
   {
@@ -517,9 +596,9 @@ const MAKERS: Maker[] = [
   {
     key: 'tests-classic',
     docType: 'TESTS_RECEIPT',
-    name: 'Classic tests receipt (A5)',
-    description: 'Hospital header with logo, Sl No, test lines, paid and billed by.',
-    make: () => bill(A5, 'CENTRE', false, 'INVESTIGATION RECEIPT', { includeToken: false }),
+    name: 'Classic tests receipt (211 x 147 mm)',
+    description: 'Hospital header with logo, Sl No, test lines, paid and billed by, landscape.',
+    make: () => billLandscape('INVESTIGATION RECEIPT', false),
   },
   {
     key: 'tests-modern',

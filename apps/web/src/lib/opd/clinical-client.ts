@@ -1,4 +1,6 @@
 import { patientsApi, type PatientsApiResult } from '@/lib/patients/client';
+import type { InkColumn, InkDoc, InkFieldView } from './ink';
+import { INK_URL_FIELD } from './ink';
 import type {
   CompleteResponse,
   ConsultationResponse,
@@ -53,6 +55,43 @@ export function saveNote(
   });
 }
 
+/** Saves the pen writing of one block (strokes first; the conversion to text runs in the background). */
+export function saveInk(
+  visitId: string,
+  column: InkColumn,
+  body: { strokes: InkDoc } | { source: 'TYPED' },
+): Promise<PatientsApiResult<{ field: InkColumn; ink: InkFieldView | null }>> {
+  return patientsApi<{ field: InkColumn; ink: InkFieldView | null }>(
+    visitApi(visitId, `/consultation/ink/${INK_URL_FIELD[column]}`),
+    { method: 'PUT', body },
+  );
+}
+
+/** Where the conversion of the doctor's pen writing stands (no strokes). Asked while a block says Converting. */
+export function loadInkStatus(
+  visitId: string,
+  signal?: AbortSignal,
+): Promise<
+  PatientsApiResult<{
+    ink: Partial<
+      Record<InkColumn, Pick<InkFieldView, 'status' | 'convertedText' | 'updatedAt' | 'source'>>
+    >;
+  }>
+> {
+  return patientsApi(visitApi(visitId, '/consultation/ink-status'), { signal });
+}
+
+/** "Convert again": the saved writing of one block is read once more. */
+export function convertInkAgain(
+  visitId: string,
+  column: InkColumn,
+): Promise<PatientsApiResult<{ field: InkColumn; ink: InkFieldView | null }>> {
+  return patientsApi<{ field: InkColumn; ink: InkFieldView | null }>(
+    visitApi(visitId, `/consultation/ink/${INK_URL_FIELD[column]}/convert`),
+    { method: 'POST', body: {} },
+  );
+}
+
 export function savePrescription(
   visitId: string,
   items: PrescriptionItemPayload[],
@@ -93,6 +132,10 @@ export function amendConsultation(
     followUpDate?: string;
     /** The whole prescription as it should be; left out when it is not changed. */
     prescription?: PrescriptionItemPayload[];
+    /** Pen writing to change (the older writing is kept as a version). */
+    ink?: Partial<
+      Record<'symptoms' | 'diagnosis' | 'advice', { strokes: InkDoc } | { source: 'TYPED' }>
+    >;
   },
 ): Promise<PatientsApiResult<ConsultationResponse>> {
   return patientsApi<ConsultationResponse>(visitApi(visitId, '/consultation/amend'), {

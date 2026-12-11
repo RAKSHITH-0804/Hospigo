@@ -245,6 +245,33 @@ export class PharmacyCreditService {
     });
   }
 
+  /**
+   * Staff to pick as a STAFF customer: name and staff code only (never an email or phone), active people with access to
+   * this branch, hidden Indigo users left out. Needs pharmacy.customers.write, not the staff-list right.
+   */
+  async searchStaff(actor: PharmacyActor, q: string | undefined) {
+    const term = (q ?? '').trim().slice(0, 60);
+    if (term.length < 2) return { items: [] };
+    return this.tenantDb.withTenant(async (tx) => {
+      const rows = await tx.user.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          isActive: true,
+          indigoHqUserId: null,
+          userBranches: { some: { isActive: true, branchId: actor.branchId } },
+          OR: [
+            { displayName: { contains: term, mode: 'insensitive' } },
+            { code: { contains: term, mode: 'insensitive' } },
+          ],
+        },
+        orderBy: [{ displayName: 'asc' }, { id: 'asc' }],
+        take: 10,
+        select: { id: true, displayName: true, code: true },
+      });
+      return { items: rows.map((u) => ({ id: u.id, name: u.displayName, code: u.code })) };
+    });
+  }
+
   // ------------------------------------------------------------------------------------ dues
 
   /** Customers who owe this branch money, biggest first, with how old the money is. */
@@ -480,7 +507,16 @@ export class PharmacyCreditService {
     });
     const profile = await tx.pharmacyBusinessProfile.findFirstOrThrow({
       where: { tenantId, id: r.profileId },
-      select: { legalName: true, addressLine1: true, gstin: true },
+      select: {
+        legalName: true,
+        addressLine1: true,
+        addressLine2: true,
+        city: true,
+        state: true,
+        pincode: true,
+        phone: true,
+        gstin: true,
+      },
     });
     const user = await tx.user.findFirst({
       where: { tenantId, id: r.receivedBy },
@@ -492,7 +528,17 @@ export class PharmacyCreditService {
       createdAt: r.createdAt.toISOString(),
       totalPaise: r.totalPaise,
       customer,
-      header: profile,
+      header: {
+        legalName: profile.legalName,
+        addressLine1: profile.addressLine1,
+        addressLines: [
+          profile.addressLine1,
+          profile.addressLine2,
+          [profile.city, profile.state, profile.pincode].filter(Boolean).join(', ') || null,
+        ].filter((x, i, all): x is string => !!x && all.indexOf(x) === i),
+        phone: profile.phone,
+        gstin: profile.gstin,
+      },
       receivedByName: user?.displayName ?? null,
       payments: payments.map((p) => ({
         saleId: p.saleId,

@@ -32,6 +32,10 @@ postman/collections/*
 !postman/collections/*.postman_collection.json
 !postman/collections/README.md
 *.postman_environment.json
+# The ready-made environment of the isolated test stack: no secrets (the passwords are empty).
+!postman/environments/
+postman/environments/*
+!postman/environments/hospigo-isolated.postman_environment.json
 
 
 # Browser-test stack build folder and Playwright output
@@ -39,3 +43,4 @@ apps/web/.next-e2e
 e2e/.output
 test-results
 playwright-report
+.overnight-state.md

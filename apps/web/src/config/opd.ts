@@ -46,7 +46,7 @@ export type OpdWebConfig = {
 };
 
 const DEFAULTS = {
-  receiptPaperSize: 'A5',
+  receiptPaperSize: '211mm 147mm',
   receiptPageMargin: '0',
   visitsPageSize: 10,
   approvalsPollSeconds: 20,

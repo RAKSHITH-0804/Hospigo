@@ -30,10 +30,14 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
   const [formError, setFormError] = useState<string | null>(null);
   const [paper, setPaper] = useState<'A4' | 'A5'>(initial.defaultPrintPaper ?? 'A5');
   const [cardOn, setCardOn] = useState(initial.patientCardAutoPrint ?? false);
+  const [handwriting, setHandwriting] = useState(initial.handwritingConversion ?? true);
+  const [mouse, setMouse] = useState(initial.penAllowMouse ?? false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const { followUpFreeDays: fu, repeatVisitFreeHours: rv } = rules.limits;
+  // no model installed on the server: the switch stays off and the message says why
+  const engineOn = rules.handwritingEngineAvailable ?? false;
   const range = (min: number, max: number) =>
     copy.rangeError.replace('{min}', String(min)).replace('{max}', String(max));
 
@@ -59,6 +63,10 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
       // only what changed, so an older value is never written again by accident
       ...(paper !== (rules.defaultPrintPaper ?? 'A5') ? { defaultPrintPaper: paper } : {}),
       ...(cardOn !== (rules.patientCardAutoPrint ?? false) ? { patientCardAutoPrint: cardOn } : {}),
+      ...(handwriting !== (rules.handwritingConversion ?? true)
+        ? { handwritingConversion: handwriting }
+        : {}),
+      ...(mouse !== (rules.penAllowMouse ?? false) ? { penAllowMouse: mouse } : {}),
     });
     busy.current = false;
     setSaving(false);
@@ -71,6 +79,8 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
     setRepeat(String(result.data.repeatVisitFreeHours));
     setPaper(result.data.defaultPrintPaper ?? 'A5');
     setCardOn(result.data.patientCardAutoPrint ?? false);
+    setHandwriting(result.data.handwritingConversion ?? true);
+    setMouse(result.data.penAllowMouse ?? false);
     setSaved(true);
   }
 
@@ -148,6 +158,37 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
               {copy.cardLabel}
             </label>
             <span className="type-small text-muted-foreground">{copy.cardHint}</span>
+          </div>
+          <div className="field-label">
+            <label className="flex items-center gap-[var(--space-2)]">
+              <input
+                type="checkbox"
+                checked={engineOn && handwriting}
+                disabled={!engineOn}
+                onChange={(event) => {
+                  setHandwriting(event.target.checked);
+                  setSaved(false);
+                }}
+              />
+              {copy.handwritingLabel}
+            </label>
+            <span className="type-small text-muted-foreground">
+              {engineOn ? copy.handwritingHint : copy.handwritingMissing}
+            </span>
+          </div>
+          <div className="field-label">
+            <label className="flex items-center gap-[var(--space-2)]">
+              <input
+                type="checkbox"
+                checked={mouse}
+                onChange={(event) => {
+                  setMouse(event.target.checked);
+                  setSaved(false);
+                }}
+              />
+              {copy.mouseLabel}
+            </label>
+            <span className="type-small text-muted-foreground">{copy.mouseHint}</span>
           </div>
           {canWrite ? (
             <Button type="submit" disabled={saving} className="touch-target">

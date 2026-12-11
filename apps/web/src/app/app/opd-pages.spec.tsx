@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import NewVisitPage from '@/app/app/patients/[id]/visits/new/page';
-import VisitReceiptPage from '@/app/app/opd/visits/[id]/receipt/page';
+import VisitReceiptPage from '@/app/print/opd/visits/[id]/receipt/page';
 import { staffCopy } from '@/config/staff-copy';
 
 const requireKindMock = jest.fn();
@@ -45,6 +45,11 @@ jest.mock('@/lib/auth/guards', () => ({
 jest.mock('@/components/opd/new-visit-form', () => ({
   NewVisitForm: (props: Record<string, unknown>) => (
     <div data-testid="new-visit-form" data-props={JSON.stringify(props)} />
+  ),
+}));
+jest.mock('@/components/opd/visit-paid', () => ({
+  VisitPaid: (props: Record<string, unknown>) => (
+    <div data-testid="visit-paid" data-props={JSON.stringify(props)} />
   ),
 }));
 jest.mock('@/components/opd/visit-receipt', () => ({
@@ -118,6 +123,31 @@ describe('OPD pages (server)', () => {
       });
       // Phone and other personal fields never reach the client form.
       expect(JSON.stringify(props)).not.toContain('9876543210');
+    });
+
+    it('with ?visit= it draws the saved, locked visit and never the form (a reload cannot bill twice)', async () => {
+      requireKindMock.mockResolvedValue(session(['opd.visits.create', 'opd.billing.collect']));
+      fetchMock.mockResolvedValue(ok({ id: 'v1', patient: { id: 'p1', name: 'Mock Alpha' } }));
+      render(await NewVisitPage({ ...idParams, searchParams: Promise.resolve({ visit: 'v1' }) }));
+      expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/opd/visits/v1']);
+      expect(propsOf('visit-paid').visit).toMatchObject({ id: 'v1' });
+      expect(screen.queryByTestId('new-visit-form')).toBeNull();
+    });
+
+    it('?visit= of another patient, or of a visit that does not exist, shows "Visit not found" and no form', async () => {
+      requireKindMock.mockResolvedValue(session(['opd.visits.create', 'opd.billing.collect']));
+      fetchMock.mockResolvedValue(ok({ id: 'v1', patient: { id: 'someone-else' } }));
+      const first = render(
+        await NewVisitPage({ ...idParams, searchParams: Promise.resolve({ visit: 'v1' }) }),
+      );
+      expect(screen.getByText(staffCopy.opd.afterCash.notFoundTitle)).toBeTruthy();
+      expect(screen.queryByTestId('visit-paid')).toBeNull();
+      expect(screen.queryByTestId('new-visit-form')).toBeNull();
+      first.unmount();
+      fetchMock.mockResolvedValue({ status: 'notFound' });
+      render(await NewVisitPage({ ...idParams, searchParams: Promise.resolve({ visit: 'zz' }) }));
+      expect(screen.getByText(staffCopy.opd.afterCash.notFoundTitle)).toBeTruthy();
+      expect(screen.queryByTestId('new-visit-form')).toBeNull();
     });
 
     it('patient not found, patient error and doctors error show calm messages', async () => {
@@ -210,7 +240,9 @@ describe('OPD pages (server)', () => {
       const { container } = render(await VisitReceiptPage(idParams));
       expect(fetchMock).toHaveBeenCalledWith('/opd/visits/p1');
       expect(propsOf('visit-receipt')).toMatchObject({ hospitalName: 'Demo Hospital One' });
-      expect(container.querySelector('style')?.textContent).toBe('@page { size: A5; margin: 0; }');
+      expect(container.querySelector('style')?.textContent).toBe(
+        '@page { size: 211mm 147mm; margin: 0; }',
+      );
     });
 
     it('not found and errors show calm messages', async () => {

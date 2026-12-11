@@ -9,6 +9,8 @@ import { redirectToRefresh } from '@/lib/auth/guards';
 /** API paths (the API origin is added by callStaffApi). */
 export const API_PATIENTS = '/patients';
 export const API_PATIENT_FORM_CONFIG = '/patients/form-config';
+/** The formatted UHID the next new patient will get (register screen). */
+export const API_PATIENT_UHID_NEXT = '/patients/uhid/next';
 export const API_UHID_START_NUMBER = '/patients/uhid/start-number';
 
 export type ServerFetch<T> =

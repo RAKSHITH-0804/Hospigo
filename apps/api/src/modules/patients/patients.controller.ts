@@ -86,6 +86,20 @@ export class PatientsController {
     return this.patients.getUhidStartNumber({ tenantId, branchId });
   }
 
+  @Get('uhid/next')
+  @RequirePermission('patients.registry.write', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'The UHID the next new patient of this branch will get (formatted, read-only preview for the register screen)',
+  })
+  @ApiOkResponse({ schema: { example: { nextUhidPreview: '2627/00418' } } })
+  async getNextUhid(@Req() req: HttpReq) {
+    const { tenantId, branchId } = hospitalAuth(req);
+    const { nextUhidPreview } = await this.patients.getUhidStartNumber({ tenantId, branchId });
+    // only the formatted preview: the running number, the reset rule and the period stay with the settings screen
+    return { nextUhidPreview };
+  }
+
   @Put('uhid/start-number')
   @RequirePermission('hospital.settings.write')
   @ApiOperation({

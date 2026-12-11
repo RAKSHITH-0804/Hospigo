@@ -44,6 +44,16 @@ const filled = (over: Partial<LineDraft> = {}): LineDraft => ({
 });
 
 describe('breakdownText and friends (the shared stock words)', () => {
+  it('a negative stock reads as the amount short with a minus sign (packs plus loose tablets kept)', () => {
+    const strip = { unit: 'TABLET', packUnit: 'STRIP', unitsPerPack: 10, packsPerBox: null };
+    expect(breakdownText({ boxes: 0, packs: 2, units: 5, negative: true }, strip)).toBe(
+      '−2 strips · 5 tablets',
+    );
+    expect(breakdownText({ boxes: 0, packs: 0, units: 10, negative: true }, strip)).toBe(
+      '−10 tablets',
+    );
+  });
+
   it('757 tablets with 15 per strip and 10 strips per box reads 5 boxes · 7 tablets', () => {
     expect(breakdownText({ boxes: 5, packs: 0, units: 7 }, strip)).toBe('5 boxes · 7 tablets');
   });

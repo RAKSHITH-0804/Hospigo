@@ -58,6 +58,24 @@ describe('MissingGstPanel', () => {
     expect(await screen.findByText(lists.missingGst.done.replace('{n}', '2'))).toBeTruthy();
   });
 
+  it('is the target of the Set GST links (the anchor of the box), and says one medicine in the singular', async () => {
+    getMock.mockResolvedValue(page([rows[0]!]));
+    sendMock.mockResolvedValue({ ok: true, data: { updated: 1 } });
+    const { container } = render(<MissingGstPanel canWrite />);
+    await screen.findByText('Amoxicillin');
+    expect(container.querySelector('#missing-gst')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(lists.missingGst.selectPage));
+    fireEvent.click(
+      screen.getByRole('button', { name: lists.missingGst.setFor.replace('{n}', '1') }),
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(lists.missingGst.percentLabel), {
+      target: { value: '5' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: lists.missingGst.apply }));
+    expect(await screen.findByText('GST set for 1 medicine.')).toBeTruthy();
+  });
+
   it('refuses a rate above 100 without calling the API', async () => {
     getMock.mockResolvedValue(page(rows));
     render(<MissingGstPanel canWrite />);

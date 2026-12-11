@@ -1,3 +1,4 @@
+import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalHour } from '@/lib/format-datetime';
 
@@ -43,7 +44,8 @@ export function QuickLinks({
     <section className="section-stack" aria-label={copy.title}>
       <div className="page-hero">
         <div className="flex flex-col gap-[var(--space-2)]">
-          <h1>{greetingFor(displayName)}</h1>
+          <WorkspaceEyebrow />
+          <h1 className="type-title">{greetingFor(displayName)}</h1>
           <div className="flex flex-wrap gap-[var(--space-2)]">
             <span className="hero-chip">{branchName}</span>
             <span className="hero-chip">{hospitalName}</span>

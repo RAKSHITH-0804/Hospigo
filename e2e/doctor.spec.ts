@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSessions, copy, sharedSession } from './helpers';
+import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
 /**
  * Doctor (UI refactor run 2, stage f): the consult page with the save bar that never covers a field
- * (1280x720 and 390), "Review and complete" asks first, a completed visit is locked, the doctor's own
+ * (1280x720 and 390), "Complete consultation" asks first, a completed visit is locked, the doctor's own
  * queue, and the read-only patient view.
  */
 test.describe.configure({ mode: 'serial' });
@@ -19,8 +19,7 @@ test('prepare: a paid visit that the doctor has started', async ({ browser }) =>
   const doctor = await sharedSession(browser, 'doctor');
   await page.goto('/app/patients/new');
   await page.getByLabel('Full name *').fill(`Doctor Probe ${stamp}`);
-  await page.getByRole('button', { name: 'Age', exact: true }).click();
-  await page.getByLabel('Age in years').fill('52');
+  await page.getByTestId('patient-age').fill('52');
   await page.getByLabel('Phone *').fill(`9${String(stamp).slice(-9)}`);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
@@ -31,8 +30,7 @@ test('prepare: a paid visit that the doctor has started', async ({ browser }) =>
     .getByRole('button', { name: /Take cash/ })
     .first()
     .click();
-  await page.waitForURL(/\/receipt$/);
-  visitId = page.url().split('/visits/')[1]!.split('/')[0]!;
+  visitId = await waitForPaidVisit(page);
   await doctor.goto(`/app/opd/visits/${visitId}/consult`);
   await doctor.getByRole('button', { name: 'Start consultation' }).click();
   await doctor.getByRole('button', { name: c.saveDraft }).waitFor();
@@ -108,7 +106,7 @@ test('keyboard: Tab reaches Save draft and Enter saves', async ({ browser }) => 
   });
 });
 
-test('Review and complete asks first; Cancel keeps the draft; Complete locks the visit', async ({
+test('Complete consultation asks first; Cancel keeps the draft; Complete locks the visit', async ({
   browser,
 }) => {
   const page = await sharedSession(browser, 'doctor');

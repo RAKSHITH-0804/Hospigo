@@ -1,12 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import PatientsPage from '@/app/app/patients/page';
 import NewPatientPage from '@/app/app/patients/new/page';
 import PatientRecordPage from '@/app/app/patients/[id]/page';
 import EditPatientPage from '@/app/app/patients/[id]/edit/page';
-import PatientSlipPage from '@/app/app/patients/[id]/slip/page';
 import MyProfilePage from '@/app/app/profile/page';
 import SettingsIndexPage from '@/app/app/settings/page';
 import SettingsSectionPage from '@/app/app/settings/[section]/page';
@@ -73,11 +72,6 @@ jest.mock('@/components/patients/patient-form', () => ({
 jest.mock('@/components/patients/patient-record', () => ({
   PatientRecord: (props: Record<string, unknown>) => (
     <div data-testid="patient-record" data-props={JSON.stringify(props)} />
-  ),
-}));
-jest.mock('@/components/patients/patient-slip', () => ({
-  PatientSlip: (props: Record<string, unknown>) => (
-    <div data-testid="patient-slip" data-props={JSON.stringify(props)} />
   ),
 }));
 jest.mock('@/components/patients/uhid-start-card', () => ({
@@ -170,8 +164,22 @@ function ok(data: unknown) {
   return { status: 'ok', data };
 }
 
+const OVERVIEW_PATH = '/patients/p1/overview';
+const overviewData = {
+  registeredBranchName: 'Main',
+  visits: { total: 0, items: [] },
+  bills: null,
+  followUp: null,
+  samePhone: [],
+};
+
 function byPath(configResult: unknown, otherResult: unknown) {
-  return async (requested: string) => (requested === CONFIG_PATH ? configResult : otherResult);
+  return async (requested: string) =>
+    requested === CONFIG_PATH
+      ? configResult
+      : requested === OVERVIEW_PATH
+        ? ok(overviewData)
+        : otherResult;
 }
 
 describe('patients pages', () => {
@@ -267,15 +275,27 @@ describe('patients pages', () => {
     await expect(NewPatientPage()).rejects.toThrow(NO_PERMISSION);
 
     requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.write']));
-    fetchMock.mockResolvedValue(ok(formConfig));
-    render(await NewPatientPage());
-    expect(fetchMock).toHaveBeenCalledWith(CONFIG_PATH);
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/patients/uhid/next' ? ok({ nextUhidPreview: '2627/00418' }) : ok(formConfig),
+    );
+    const first = render(await NewPatientPage());
+    expect(fetchMock.mock.calls.map((call) => call[0]).sort()).toEqual([
+      CONFIG_PATH,
+      '/patients/uhid/next',
+    ]);
     expect(propsOf('patient-form')).toMatchObject({
       mode: 'register',
       title: staffCopy.pageTitles.patientRegister,
       backHref: '/app/patients',
-      boot: { fields: formConfig.fields },
+      boot: { fields: formConfig.fields, nextUhid: '2627/00418' },
     });
+    first.unmount();
+    // the number is only a preview: when it cannot be read the form still opens, without the box
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/patients/uhid/next' ? { status: 'forbidden' } : ok(formConfig),
+    );
+    render(await NewPatientPage());
+    expect(propsOf('patient-form').boot).toEqual({ fields: formConfig.fields, nextUhid: null });
   });
 
   it('record page requires registry read and fetches patient and form-config together', async () => {
@@ -285,23 +305,51 @@ describe('patients pages', () => {
     requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
     fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
     render(await PatientRecordPage(idParams));
+    // one summary call for the Overview tab, in parallel with the patient and the form fields
     expect(fetchMock.mock.calls.map((call) => call[0]).sort()).toEqual([
       CONFIG_PATH,
       '/patients/p1',
+      OVERVIEW_PATH,
     ]);
     expect(propsOf('patient-record')).toEqual({
       patient,
-      labels: { title: 'Title' },
+      formFields: formConfig.fields,
+      overview: { status: 'ok', data: overviewData },
       canWrite: false,
       canCreateVisit: false,
       canReadBills: false,
       // Step 6b: reception actions for tests and refunds follow their own permissions
       canRequestRefund: false,
+      canEditSymptoms: false,
       canSeeTests: false,
       canViewHistory: false,
       visitsTab: { status: 'noAccess' },
       billsTab: { status: 'noAccess' },
     });
+  });
+
+  it('the Overview summary: a refusal means no cards (not an error), another failure is shown calmly, and the page still opens', async () => {
+    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
+    fetchMock.mockImplementation(async (requested: string) =>
+      requested === CONFIG_PATH
+        ? ok(formConfig)
+        : requested === OVERVIEW_PATH
+          ? { status: 'forbidden' }
+          : ok(patient),
+    );
+    const first = render(await PatientRecordPage(idParams));
+    expect(propsOf('patient-record').overview).toEqual({ status: 'none' });
+    first.unmount();
+    fetchMock.mockImplementation(async (requested: string) =>
+      requested === CONFIG_PATH
+        ? ok(formConfig)
+        : requested === OVERVIEW_PATH
+          ? { status: 'error', code: 'UNKNOWN' }
+          : ok(patient),
+    );
+    render(await PatientRecordPage(idParams));
+    expect(propsOf('patient-record').overview).toMatchObject({ status: 'error' });
+    expect(propsOf('patient-record').patient).toEqual(patient);
   });
 
   it('record page passes the refund and tests permissions on (Step 6b)', async () => {
@@ -452,76 +500,6 @@ describe('patients pages', () => {
     expect(propsOf('patient-form').boot).toEqual({ failure: 'notFound' });
   });
 
-  it('slip page requires read, passes the session hospital name and injects @page size', async () => {
-    requireKindMock.mockResolvedValue(hospitalSession([]));
-    await expect(PatientSlipPage(idParams)).rejects.toThrow(NO_PERMISSION);
-
-    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? ok(formConfig) : ok(patient)),
-    );
-    const { container } = render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip')).toEqual({
-      patient,
-      hospitalName: 'Demo Hospital One',
-      relative: '',
-    });
-    expect(container.querySelector('style')?.textContent).toBe('@page { size: A4; margin: 0; }');
-  });
-
-  it('slip page falls back to the brand when the hospital has no name', async () => {
-    requireKindMock.mockResolvedValue(
-      hospitalSession(['patients.registry.read'], { hospitalName: null }),
-    );
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? ok(formConfig) : ok(patient)),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').hospitalName).toBe(staffCopy.brand);
-  });
-
-  it('slip page prints the relation and the relative name together, and still works without the form config', async () => {
-    requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read']));
-    const withRelative = {
-      ...patient,
-      customFieldValues: [
-        { code: 'relation_type', optionLabel: 'S/O' },
-        { code: 'relative_name', valueText: 'Ravi Kumar' },
-      ],
-    };
-    const relativeFields = [
-      {
-        code: 'relation_type',
-        label: 'r',
-        dataType: 'DROPDOWN',
-        required: false,
-        sortOrder: 1,
-        section: 'RELATIVE',
-      },
-      {
-        code: 'relative_name',
-        label: 'n',
-        dataType: 'TEXT',
-        required: false,
-        sortOrder: 2,
-        section: 'RELATIVE',
-      },
-    ];
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(
-        path.includes('form-config') ? ok({ fields: relativeFields }) : ok(withRelative),
-      ),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').relative).toBe('S/O Ravi Kumar');
-    cleanup();
-    fetchMock.mockImplementation((path: string) =>
-      Promise.resolve(path.includes('form-config') ? { status: 'error' } : ok(withRelative)),
-    );
-    render(await PatientSlipPage(idParams));
-    expect(propsOf('patient-slip').relative).toBe('');
-  });
-
   describe('settings routes', () => {
     const info = {
       nextNumber: 12,
@@ -545,9 +523,21 @@ describe('patients pages', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('/app/settings redirects to the first section the user may see', async () => {
+    it('/app/settings lists every section the user may see (the section chooser)', async () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
-      await expect(SettingsIndexPage()).rejects.toThrow(`REDIRECT:${SETTINGS_SECTIONS[0]!.route}`);
+      render(await SettingsIndexPage());
+      const grid = screen.getByTestId('settings-choose');
+      const first = SETTINGS_SECTIONS[0]!;
+      expect(
+        within(grid)
+          .getByRole('link', { name: staffCopy.settings.sections[first.copyKey] })
+          .getAttribute('href'),
+      ).toBe(first.route);
+    });
+
+    it('/app/settings sends a person with no settings right to the staff home', async () => {
+      requireKindMock.mockResolvedValue(hospitalSession([]));
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:');
     });
 
     it('the registration fields section renders the frame, the nav with aria-current and the server-fetched fields', async () => {
@@ -556,10 +546,6 @@ describe('patients pages', () => {
       const { unmount } = render(await SettingsSectionPage(section('patient-registration')));
       expect(screen.getByRole('heading', { name: staffCopy.settings.title })).toBeTruthy();
       expect(screen.getByText(staffCopy.settings.description)).toBeTruthy();
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      const current = nav.querySelector('[aria-current="page"]');
-      expect(current?.textContent).toBe(staffCopy.settings.sections.patientRegistration);
-      expect(current?.getAttribute('href')).toBe('/app/settings/patient-registration');
       expect(fetchMock).toHaveBeenCalledWith('/settings/patient-fields');
       // only this section's data is fetched: the number screens have their own page
       expect(fetchMock).not.toHaveBeenCalledWith('/patients/uhid/start-number');
@@ -583,10 +569,6 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok(info));
       const { unmount } = render(await SettingsSectionPage(section('patient-numbers')));
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
-        staffCopy.settings.sections.patientNumbers,
-      );
       expect(fetchMock).toHaveBeenCalledWith('/patients/uhid/start-number');
       expect(fetchMock).toHaveBeenCalledWith('/settings/uhid-format');
       expect(fetchMock).not.toHaveBeenCalledWith('/settings/patient-fields');
@@ -653,8 +635,6 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok({ followUpFreeDays: 7, repeatVisitFreeHours: 0, limits: {} }));
       render(await SettingsSectionPage(section('opd-rules')));
-      const plain = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(plain.textContent).not.toContain(staffCopy.settings.sections.doctors);
     });
 
     it('a failed read of the doctors passes the error code to the list', async () => {
@@ -682,8 +662,6 @@ describe('patients pages', () => {
       render(await SettingsSectionPage(section('branding')));
       expect(fetchMock).toHaveBeenCalledWith('/settings/branding');
       expect(propsOf('logo-card')).toEqual({ initial: branding, initialErrorCode: null });
-      const nav = screen.getByRole('navigation', { name: staffCopy.settings.navAria });
-      expect(nav.textContent).toContain(staffCopy.settings.sections.branding);
     });
 
     it('a failed read of the logo passes the error code to the card', async () => {
@@ -806,6 +784,14 @@ describe('patients pages', () => {
           'bill-numbers': 'opd.settings.write',
           'print-values': 'opd.settings.write',
           'print-library': 'print.templates.choose',
+          // the Pharmacy set-up needs its own permission only (a Pharmacy Admin has no hospital settings right)
+          'pharmacy-profile': 'pharmacy.settings.write',
+          'pharmacy-licences': 'pharmacy.settings.write',
+          'pharmacy-numbering': 'pharmacy.settings.write',
+          'pharmacy-rules': 'pharmacy.settings.write',
+          'pharmacy-prescriptions': 'pharmacy.settings.write',
+          'pharmacy-stock': 'pharmacy.settings.write',
+          'pharmacy-orders': 'pharmacy.settings.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }

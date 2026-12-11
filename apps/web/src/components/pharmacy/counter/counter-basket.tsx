@@ -9,7 +9,7 @@ import { InputField, SelectField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
 import { formatDate } from '@/lib/format-datetime';
 import { staffCopy } from '@/config/staff-copy';
-import { gstText, type UnitLevel } from '@/lib/pharmacy/billing-format';
+import { gstText, unitText, type UnitLevel } from '@/lib/pharmacy/billing-format';
 import { quantityOf, unitChoices } from '@/lib/pharmacy/counter-basket';
 import type { BasketLine, QuoteLine } from '@/lib/pharmacy/counter-types';
 
@@ -22,6 +22,7 @@ const unitWord = (u: UnitLevel) => units[u];
 export function CounterBasket({
   lines,
   quoteByKey,
+  shortByKey = {},
   problems,
   canPrice,
   canDiscount,
@@ -29,6 +30,8 @@ export function CounterBasket({
 }: {
   lines: BasketLine[];
   quoteByKey: Record<string, QuoteLine | undefined>;
+  /** Units of a line that go out as stock not yet entered (the amber notice). */
+  shortByKey?: Record<string, { entered: number; short: number } | undefined>;
   problems: Record<string, string | undefined>;
   canPrice: boolean;
   canDiscount: boolean;
@@ -55,6 +58,15 @@ export function CounterBasket({
 
   return (
     <div className="pb-basket" data-testid="pb-basket">
+      <div className="pb-lines-head" aria-hidden="true">
+        <span>{copy.medicine}</span>
+        <span>{copy.unit}</span>
+        <span>{copy.quantity}</span>
+        <span className="pb-num">{copy.rate}</span>
+        <span className="pb-num">{copy.gst}</span>
+        <span className="pb-num">{copy.amount}</span>
+        <span />
+      </div>
       <ul className="pb-lines">
         {lines.map((l) => {
           const q = quoteByKey[l.key];
@@ -78,6 +90,14 @@ export function CounterBasket({
                       ? `${copy.batch} ${q.batchNumber} · ${copy.expires.replace('{date}', formatDate(q.expiryDate))}`
                       : l.medicine.code}
                   </span>
+                  {l.prescribedText ? (
+                    <span
+                      className="type-small text-muted-foreground"
+                      data-testid="pb-line-prescribed"
+                    >
+                      {copy.prescribedLine.replace('{text}', l.prescribedText)}
+                    </span>
+                  ) : null}
                   <span className="pb-line-badges">
                     {q?.nearExpiry ? <Badge variant="navy">{copy.nearExpiry}</Badge> : null}
                     {q?.priceChanged ? <Badge variant="info">{copy.priceChanged}</Badge> : null}
@@ -131,6 +151,18 @@ export function CounterBasket({
                   <Trash2 aria-hidden="true" />
                 </Button>
               </div>
+              {shortByKey[l.key] ? (
+                <div className="pb-line-notice" role="status" data-testid="pb-not-entered">
+                  <p className="type-small">
+                    {copy.notEntered
+                      .replace('{entered}', unitText('LOOSE', shortByKey[l.key]!.entered))
+                      .replace('{short}', unitText('LOOSE', shortByKey[l.key]!.short))}
+                  </p>
+                  <p className="type-small">
+                    {copy.notEnteredBill.replace('{short}', String(shortByKey[l.key]!.short))}
+                  </p>
+                </div>
+              ) : null}
               {problem ? (
                 <p
                   role="alert"

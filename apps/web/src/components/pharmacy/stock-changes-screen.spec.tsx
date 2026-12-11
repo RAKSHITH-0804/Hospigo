@@ -352,6 +352,17 @@ describe('Stock changes screen', () => {
       expect(await screen.findByLabelText(/Counted: Paracetamol LOT1/)).toBeTruthy();
     });
 
+    it('a negative batch is listed with its minus figure and the Negative stock badge, and can be counted', async () => {
+      startMock.mockResolvedValue(ok(audit({ lines: [line({ systemUnits: -10 })] })));
+      getAuditMock.mockResolvedValue(ok(audit({ lines: [line({ systemUnits: -10 })] })));
+      await toAudit();
+      fireEvent.click(await screen.findByRole('button', { name: copy.audit.start }));
+      const dialog = await screen.findByRole('dialog');
+      expect((await within(dialog).findByTestId('audit-negative')).textContent).toBe('−10');
+      expect(within(dialog).getByText(staffCopy.pharmacy.stock.shelf.negative)).toBeTruthy();
+      expect(await within(dialog).findByLabelText(/Counted: Paracetamol LOT1/)).toBeTruthy();
+    });
+
     it('starts an audit for a selection: a name, a form and a range of letters', async () => {
       startMock.mockResolvedValue(ok(audit()));
       getAuditMock.mockResolvedValue(ok(audit()));

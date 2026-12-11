@@ -387,12 +387,12 @@ describe('pharmacy supplier return and stock audit tables (hospigo_test)', () =>
           [line],
         ),
       ).rejects.toThrow(/snapshot_chk/);
-      await expect(
-        ownerClient.query(
-          `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, count_system_quantity = -1, counted_by = $2, counted_at = now() WHERE id = $1`,
-          [line, A.userId],
-        ),
-      ).rejects.toThrow(/snapshot_chk/);
+      // a negative batch is counted against its negative figure: a negative snapshot is accepted
+      // (the count and its snapshot are still set together)
+      await ownerClient.query(
+        `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, count_system_quantity = -1, counted_by = $2, counted_at = now() WHERE id = $1`,
+        [line, A.userId],
+      );
       await ownerClient.query(
         `UPDATE pharmacy_stock_audit_lines SET counted_units = 5, count_system_quantity = 10, counted_by = $2, counted_at = now() WHERE id = $1`,
         [line, A.userId],

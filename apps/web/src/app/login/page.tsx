@@ -104,6 +104,7 @@ export default function LoginPage() {
       <div className="cluster-between mb-[var(--space-3)]">
         <h2 className="type-heading font-medium">{copy.signIn}</h2>
       </div>
+      <p className="login-hint type-label text-muted-foreground">{copy.signInHint}</p>
 
       {notice ? (
         <div ref={messageRef} tabIndex={-1} className="mb-[var(--space-3)]">

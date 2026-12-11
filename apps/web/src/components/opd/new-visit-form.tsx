@@ -18,7 +18,7 @@ import {
   newIdempotencyKey,
   opdErrorMessageFor,
   previewVisit,
-  visitReceiptPath,
+  visitPaidPath,
 } from '@/lib/opd/client';
 import { planPayments, type PaymentDraft } from '@/lib/opd/payment-plan';
 import type {
@@ -187,8 +187,10 @@ export function NewVisitForm({
       ...(preview.data.totalPaise > 0 ? { payments: plan.payments } : {}),
     });
     if (result.ok) {
-      router.push(visitReceiptPath(result.data.id));
-      return; // stay locked: the receipt page replaces this screen
+      // The same page, locked: the address gets ?visit=<id> (replacing this history entry, so Back never returns
+      // to a form that could bill again) and the server draws the paid view. Stay locked until it replaces us.
+      router.replace(visitPaidPath(patient.id, result.data.id));
+      return;
     }
     if (result.code === 'PRICE_CHANGED') {
       // Nothing was charged. Show the new total before anything is collected.

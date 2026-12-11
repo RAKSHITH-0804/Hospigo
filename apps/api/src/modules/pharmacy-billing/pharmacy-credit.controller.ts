@@ -83,6 +83,16 @@ export class PharmacyCreditController {
     return this.credit.createCustomer(actorOf(req), body);
   }
 
+  @Get('customers/staff-search')
+  @RequirePermission(P.customersWrite, MODULE)
+  @ApiOperation({
+    summary:
+      'Find a staff member to add as a customer (name and staff code only, active people of this branch)',
+  })
+  staffSearch(@Req() req: HttpReq, @Query('q') q?: string) {
+    return this.credit.searchStaff(actorOf(req), textOf(q));
+  }
+
   @Get('customers/:id')
   @RequirePermission(P.customersRead, MODULE)
   @ApiOperation({ summary: 'One customer with what they owe' })

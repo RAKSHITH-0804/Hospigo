@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ReceiveGoodsModal } from '@/components/pharmacy/receive-goods-modal';
 import { StockBatchModal, STATUS_VARIANT } from '@/components/pharmacy/stock-batch-modal';
 import { StockReceiptModal } from '@/components/pharmacy/stock-receipt-modal';
 import { SettingsHelp } from '@/components/settings/settings-help';
+import { ChangeInSettings } from '@/components/pharmacy/settings/change-in-settings';
 import { ErrorState } from '@/components/states/error-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -17,13 +17,7 @@ import { formatPaise } from '@/config/money';
 import { settingsScreenConfig, staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
-import {
-  listBatches,
-  listOverview,
-  listReceipts,
-  saveStockSettings,
-} from '@/lib/pharmacy/stock-client';
-import { stockErrorMessage } from '@/lib/pharmacy/stock-errors';
+import { listBatches, listOverview, listReceipts } from '@/lib/pharmacy/stock-client';
 import { breakdownText, dateText, totalUnitsText } from '@/lib/pharmacy/stock-format';
 import type {
   BatchFilter,
@@ -37,12 +31,13 @@ import type {
   ReceiptsResponse,
   StockView,
 } from '@/lib/pharmacy/stock-types';
+import { oneIfOne } from '@/lib/pharmacy/plural';
 
 const copy = staffCopy.pharmacy.stock;
 const paging = staffCopy.pagination;
 
 const VIEWS: StockView[] = ['shelf', 'batches', 'receipts'];
-const OVERVIEW_FILTERS: OverviewFilter[] = ['all', 'low', 'expiring', 'expired', 'out'];
+const OVERVIEW_FILTERS: OverviewFilter[] = ['all', 'low', 'expiring', 'expired', 'out', 'negative'];
 const BATCH_FILTERS: BatchFilter[] = ['available', 'expiring', 'expired', 'empty', 'all'];
 
 type Flash = { kind: 'ok' | 'error'; text: string } | null;
@@ -56,19 +51,22 @@ type Slot<T> = { data: T | null; error: string | null };
 export function StockScreen({
   initial,
   initialErrorCode,
+  initialFilter = 'all',
   canReceive,
   canAdjust,
   canSettings,
 }: {
   initial: OverviewResponse | null;
   initialErrorCode: string | null;
+  /** The filter the first answer was asked with (the dashboard links to negative). */
+  initialFilter?: OverviewFilter;
   canReceive: boolean;
   canAdjust: boolean;
   canSettings: boolean;
 }) {
   const [view, setView] = useState<StockView>('shelf');
   const [q, setQ] = useState('');
-  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>('all');
+  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>(initialFilter);
   const [batchFilter, setBatchFilter] = useState<BatchFilter>('available');
   const [page, setPage] = useState(1);
   const [shelf, setShelf] = useState<Slot<OverviewResponse>>({
@@ -83,8 +81,6 @@ export function StockScreen({
   const [receiving, setReceiving] = useState(false);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [openReceipt, setOpenReceipt] = useState<string | null>(null);
-  const [days, setDays] = useState(String(initial?.expiringSoonDays ?? ''));
-  const [savingDays, setSavingDays] = useState(false);
   const first = useRef(true);
 
   useEffect(() => {
@@ -144,32 +140,6 @@ export function StockScreen({
       .replace('{invoice}', result.supplierInvoiceNo)
       .replace('{total}', formatPaise(result.totalPaise));
     setFlash({ kind: 'ok', text });
-    reload();
-  }
-
-  async function onSaveDays(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = days.trim();
-    const n = /^\d{1,4}$/.test(text) ? Number(text) : NaN;
-    const min = 1;
-    const max = 730;
-    if (!Number.isInteger(n) || n < min || n > max) {
-      setFlash({
-        kind: 'error',
-        text: copy.settings.invalid.replace('{min}', String(min)).replace('{max}', String(max)),
-      });
-      return;
-    }
-    if (savingDays) return;
-    setSavingDays(true);
-    const result = await saveStockSettings(n);
-    setSavingDays(false);
-    if (!result.ok) {
-      setFlash({ kind: 'error', text: stockErrorMessage(result) });
-      return;
-    }
-    setDays(String(result.data.expiringSoonDays));
-    setFlash({ kind: 'ok', text: copy.settings.saved });
     reload();
   }
 
@@ -300,26 +270,7 @@ export function StockScreen({
         onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
       />
 
-      {canSettings ? (
-        <form
-          className="cluster-end"
-          noValidate
-          aria-label={copy.settings.title}
-          onSubmit={(event) => void onSaveDays(event)}
-        >
-          <InputField
-            label={copy.settings.label}
-            hint={copy.settings.hint}
-            inputMode="numeric"
-            value={days}
-            maxLength={4}
-            onChange={(event) => setDays(event.target.value)}
-          />
-          <Button type="submit" variant="outline" disabled={savingDays}>
-            {savingDays ? copy.settings.saving : copy.settings.save}
-          </Button>
-        </form>
-      ) : null}
+      {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
 
       <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
 
@@ -375,8 +326,10 @@ function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
       id: 'onShelf',
       header: c.onShelf,
       cell: (r) => (
-        <div className="flex flex-col">
-          <span>{breakdownText(r.sellable, r)}</span>
+        <div className="flex flex-col" data-negative={r.hasNegative ? 'true' : undefined}>
+          <span className={r.sellableUnits < 0 ? 'text-destructive font-semibold' : undefined}>
+            {breakdownText(r.sellable, r)}
+          </span>
           <span className="type-small text-muted-foreground">
             {totalUnitsText(r.sellableUnits, r)}
           </span>
@@ -409,6 +362,10 @@ function shelfColumns(): DataTableColumn<OverviewRow & { id: string }>[] {
       cell: (r) =>
         !r.active ? (
           <Badge variant="neutral">{copy.shelf.inactive}</Badge>
+        ) : r.hasNegative ? (
+          <Badge variant="danger" title={copy.shelf.negativeHint}>
+            {copy.shelf.negative}
+          </Badge>
         ) : r.outOfStock ? (
           <Badge variant="danger">{copy.shelf.out}</Badge>
         ) : r.belowReorder ? (
@@ -460,7 +417,13 @@ function batchColumns(
         </div>
       ),
     },
-    { id: 'mrp', header: c.mrp, hideOnPhone: true, cell: (r) => formatPaise(r.mrpPerPackPaise) },
+    {
+      id: 'mrp',
+      align: 'end',
+      header: c.mrp,
+      hideOnPhone: true,
+      cell: (r) => formatPaise(r.mrpPerPackPaise),
+    },
     ...(canSeeCost
       ? [
           {
@@ -509,8 +472,8 @@ function batchColumns(
 function daysText(days: number): string {
   if (days === 0) return copy.batches.expiresToday;
   return days > 0
-    ? copy.batches.daysLeft.replace('{n}', String(days))
-    : copy.batches.expiredAgo.replace('{n}', String(-days));
+    ? oneIfOne(copy.batches.daysLeft.replace('{n}', String(days)), days)
+    : oneIfOne(copy.batches.expiredAgo.replace('{n}', String(-days)), -days);
 }
 
 function receiptColumns(open: (id: string) => void): DataTableColumn<ReceiptSummary>[] {
@@ -527,9 +490,9 @@ function receiptColumns(open: (id: string) => void): DataTableColumn<ReceiptSumm
       id: 'lines',
       header: c.lines,
       hideOnPhone: true,
-      cell: (r) => copy.receipts.lines.replace('{n}', String(r.lineCount)),
+      cell: (r) => oneIfOne(copy.receipts.lines.replace('{n}', String(r.lineCount)), r.lineCount),
     },
-    { id: 'total', header: c.total, cell: (r) => formatPaise(r.totalPaise) },
+    { id: 'total', align: 'end', header: c.total, cell: (r) => formatPaise(r.totalPaise) },
     {
       id: 'actions',
       header: '',

@@ -12,16 +12,36 @@ export const pharmacyRxCopy = {
   loading: 'Loading prescriptions…',
   loadError: 'The prescriptions could not be loaded. Try again.',
   empty: 'No prescription matches. Change the search or the filter.',
-  emptyInbox: 'There are no open prescriptions in this branch.',
+  emptyInbox:
+    'There are no open prescriptions. They show here when a doctor completes one. You can still make a bill without a prescription: press New sale.',
   none: '—',
   card: {
     open: 'Open prescription',
     token: 'Token {token}',
     tokenOld: 'Token {token} (an earlier day)',
-    doctor: 'Dr {name}',
+    doctor: '{name}',
     lines: '{pending} of {total} medicines still to give',
     linesDone: 'All {total} medicines dealt with',
     completed: 'Completed {when}',
+  },
+  /** A bare number the doctor typed, said in words (dose, times a day, days). */
+  readable: {
+    unitOne: '{n} unit',
+    unitMany: '{n} units',
+    timeOne: '{n} time a day',
+    timeMany: '{n} times a day',
+    dayOne: '{n} day',
+    dayMany: '{n} days',
+  },
+  table: {
+    patient: 'Patient / UHID',
+    token: 'Token',
+    doctor: 'Doctor',
+    items: 'Pending items',
+    window: 'Window',
+    status: 'Status',
+    action: 'Action',
+    ariaLabel: 'Prescriptions of this branch',
   },
   expires: {
     today: 'Expires today',
@@ -56,6 +76,7 @@ export const pharmacyRxCopy = {
     opened: 'Opening or printing this prescription is recorded.',
     print: 'Print prescription',
     billThis: 'Bill this',
+    wholeCourse: 'Whole course',
     columns: {
       medicine: 'Medicine',
       dose: 'Dose',

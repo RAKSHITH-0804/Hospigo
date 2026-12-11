@@ -5,6 +5,9 @@ import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
+import { SymptomsLine } from '@/components/opd/symptoms-line';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { printPaths } from '@/lib/print/direct-print';
 import { ageText } from '@/components/opd/visit-header';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +54,7 @@ export function OpdQueue({
   canRequestCancel = false,
   allBranches = false,
   canPrintClinical = false,
+  canEditSymptoms = false,
 }: {
   initial: QueueResponse;
   refreshSeconds: number;
@@ -63,6 +67,8 @@ export function OpdQueue({
   allBranches?: boolean;
   /** May print the prescription and the patient report of a completed visit (reception, nurse). */
   canPrintClinical?: boolean;
+  /** Reception may change the symptoms of a waiting visit (opd.visits.create). */
+  canEditSymptoms?: boolean;
 }) {
   const [data, setData] = useState<QueueResponse>(initial);
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
@@ -151,6 +157,12 @@ export function OpdQueue({
             {v.patient.uhid} · {genderLabel(v.patient.gender)} · {ageText(v.patient.ageYears)}
             {v.branchName ? ` · ${v.branchName}` : ''}
           </span>
+          <SymptomsLine
+            key={`${v.id}-${v.receptionSymptoms ?? ''}`}
+            visitId={v.id}
+            initial={v.receptionSymptoms ?? null}
+            editable={canEditSymptoms && v.status === 'WAITING'}
+          />
         </div>
       ),
     },
@@ -240,18 +252,16 @@ export function OpdQueue({
             ) : null}
             {canPrintClinical && done ? (
               <>
-                <Link
-                  href={`/app/opd/visits/${encodeURIComponent(v.id)}/prescription?from=queue`}
-                  className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-                >
-                  {staffCopy.opd.clinical.queue.printPrescription}
-                </Link>
-                <Link
-                  href={`/app/opd/visits/${encodeURIComponent(v.id)}/report?from=queue`}
-                  className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-                >
-                  {staffCopy.opd.clinical.queue.printReport}
-                </Link>
+                <DirectPrintButton
+                  path={printPaths.prescription(v.id)}
+                  label={staffCopy.opd.clinical.queue.printPrescription}
+                  size="default"
+                />
+                <DirectPrintButton
+                  path={printPaths.patientReport(v.id)}
+                  label={staffCopy.opd.clinical.queue.printReport}
+                  size="default"
+                />
               </>
             ) : null}
             {canRequestCancel && v.status === 'WAITING' ? (

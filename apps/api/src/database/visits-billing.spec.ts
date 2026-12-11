@@ -1910,7 +1910,7 @@ describe('OPD visits and money (database rules, hospigo_test)', () => {
             [note],
           ),
         ),
-      ).rejects.toThrow(/check|violates/i);
+      ).rejects.toThrow(/check|violates|must say something/i);
       await expect(
         inTenant(A.tenant, (c) =>
           c.query(

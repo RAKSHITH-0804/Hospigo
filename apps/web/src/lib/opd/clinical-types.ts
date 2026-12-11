@@ -1,3 +1,4 @@
+import type { InkViewMap } from './ink';
 import type { DoctorDetails } from '@/lib/doctors/types';
 
 /** Shapes aligned with docs/reference/api-opd.md (Steps 5a-2 and 5a-3). No money anywhere in here. */
@@ -61,6 +62,8 @@ export type NoteView = {
 
 export type NoteVersionView = {
   versionNo: number;
+  /** Blocks whose pen writing this version replaced (the older writing is kept). */
+  inkFields?: string[];
   reason: string;
   editedBy: { id: string; name: string };
   at: string;
@@ -94,6 +97,10 @@ export type ConsultationResponse = {
   addenda: AddendumView[];
   /** Changes of a completed note, oldest first (Step 2.1b). */
   versions?: NoteVersionView[];
+  /** Pen writing by note column (symptoms are `complaints`); empty for a typed note. */
+  ink?: InkViewMap;
+  /** Pen writing settings of the hospital (the notes read only). */
+  handwriting?: { conversionOn: boolean; allowMouse: boolean };
 };
 
 export type StartResponse = { replayed: boolean; visit: ClinicalVisit };

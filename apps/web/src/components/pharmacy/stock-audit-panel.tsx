@@ -7,6 +7,7 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -405,7 +406,24 @@ function AuditModal({
       ),
       hideOnPhone: true,
     },
-    { id: 'system', header: c.system, cell: (l) => l.systemUnits, nowrap: true },
+    {
+      id: 'system',
+      header: c.system,
+      // a batch below 0 (sold before its goods were entered) is counted against its negative figure
+      cell: (l) =>
+        l.systemUnits < 0 ? (
+          <span className="inline-flex flex-wrap items-center justify-end gap-[var(--sp-1)]">
+            <span className="text-destructive font-semibold" data-testid="audit-negative">
+              {`−${-l.systemUnits}`}
+            </span>
+            <Badge variant="danger">{staffCopy.pharmacy.stock.shelf.negative}</Badge>
+          </span>
+        ) : (
+          l.systemUnits
+        ),
+      nowrap: true,
+      align: 'end',
+    },
     {
       id: 'counted',
       header: c.counted,
@@ -429,6 +447,7 @@ function AuditModal({
           l.countedUnits
         ),
       nowrap: true,
+      align: 'end',
     },
     {
       id: 'difference',
@@ -436,6 +455,7 @@ function AuditModal({
       cell: (l) =>
         l.difference === null ? none : l.difference > 0 ? `+${l.difference}` : l.difference,
       nowrap: true,
+      align: 'end',
     },
   ];
 
@@ -443,6 +463,7 @@ function AuditModal({
     <Modal
       title={copy.detailTitle.replace('{when}', audit ? formatDateTime(audit.createdAt) : '…')}
       onClose={onClose}
+      form
     >
       {failed ? (
         <Alert tone="danger">{staffCopy.pharmacy.actions.loadError}</Alert>
@@ -473,7 +494,7 @@ function AuditModal({
             <p className="type-small text-muted-foreground">{copy.approveNote}</p>
           ) : null}
           {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
-          <div className="cluster">
+          <FormActions end>
             {isOpen ? (
               <Button type="button" onClick={() => void onSave()} disabled={busy !== null}>
                 {busy === 'save' ? copy.saving : copy.saveCounts}
@@ -502,7 +523,7 @@ function AuditModal({
             <Button type="button" variant="ghost" onClick={onClose}>
               {copy.close}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Modal>
