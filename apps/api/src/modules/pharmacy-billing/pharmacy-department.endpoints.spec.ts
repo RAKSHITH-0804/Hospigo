@@ -62,7 +62,9 @@ describe('Pharmacy department supply (HTTP, hospigo_test)', () => {
       .query({ layout: 'TEXT' })
       .set(k.as(k.t.admin));
     expect(print.body.departmentName).toBe('Operation Theatre');
-    expect(print.body.text).toContain('Paid by patient, given to hospital department Operation Theatre');
+    expect(print.body.text).toContain(
+      'Paid by patient, given to hospital department Operation Theatre',
+    );
     expect(print.body.text).toContain('Patient: Anil Kumar');
     // an ordinary bill says nothing of the sort
     const plain = await k
