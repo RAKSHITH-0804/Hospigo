@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/states/empty-state';
+import { formatPaise } from '@/config/money';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { RADIOLOGY_PERMISSION as P } from '@/config/radiology-permissions';
 import { staffCopy } from '@/config/staff-copy';
@@ -25,8 +26,8 @@ export function RadiologyDashboard({
   permissions: readonly string[];
 }) {
   const may = (code: string) => permissions.includes(code);
-  const { pendingOrders, lowStock, catalogue } = data;
-  const empty = !pendingOrders && !lowStock && !catalogue;
+  const { pendingOrders, lowStock, catalogue, work, totals } = data;
+  const empty = !pendingOrders && !lowStock && !catalogue && !work && !totals;
 
   return (
     <div className="section-stack content-container-inner">
@@ -50,6 +51,63 @@ export function RadiologyDashboard({
                   className="type-label text-primary underline-offset-4 hover:underline"
                 >
                   {copy.pending.open}
+                </Link>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+        {work ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{copy.work.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="section-stack">
+              <div className="stat-grid">
+                <StatCard label={copy.work.toScan} value={work.toScan} />
+                <StatCard label={copy.work.inProgress} value={work.inProgress} />
+                <StatCard label={copy.work.toReport} value={work.toReport} />
+              </div>
+              <p className="type-small text-muted-foreground">{copy.work.hint}</p>
+              {may(P.worklistRead) ? (
+                <Link
+                  href={`${RADIOLOGY_HOME_HREF}/worklist`}
+                  className="type-label text-primary underline-offset-4 hover:underline"
+                >
+                  {copy.work.openWorklist}
+                </Link>
+              ) : null}
+              {may(P.reportUpload) ? (
+                <Link
+                  href={`${RADIOLOGY_HOME_HREF}/reports`}
+                  className="type-label text-primary underline-offset-4 hover:underline"
+                >
+                  {copy.work.openReports}
+                </Link>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+        {totals ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{copy.totals.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="section-stack">
+              <div className="stat-grid">
+                <StatCard label={copy.totals.scans} value={totals.totals.scans} />
+                <StatCard
+                  label={copy.totals.billed}
+                  value={formatPaise(totals.totals.billedPaise)}
+                />
+                <StatCard label={copy.totals.net} value={formatPaise(totals.totals.netPaise)} />
+                <StatCard label={copy.totals.reported} value={totals.totals.reported} />
+              </div>
+              {may(P.reportsRead) ? (
+                <Link
+                  href={`${RADIOLOGY_HOME_HREF}/totals`}
+                  className="type-label text-primary underline-offset-4 hover:underline"
+                >
+                  {copy.totals.open}
                 </Link>
               ) : null}
             </CardContent>

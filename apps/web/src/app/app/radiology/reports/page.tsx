@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: staffCopy.radiology.pageTitles.report
 export default async function RadiologyReportsPage() {
   const session = await requireKind('HOSPITAL');
   const held = new Set(session.permissions ?? []);
-  if (!held.has(P.reportUpload) && !held.has(P.reportRead)) {
+  // the list of every scan of the branch is for the people who work on scans (the API checks it again)
+  if (!held.has(P.reportUpload) && !(held.has(P.worklistRead) && held.has(P.reportRead))) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const result = await fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE`);
@@ -25,6 +26,7 @@ export default async function RadiologyReportsPage() {
       canUpload={held.has(P.reportUpload)}
       canReplace={held.has(P.reportReplace)}
       canRead={held.has(P.reportRead)}
+      canShare={held.has(P.reportShare)}
     />
   );
 }

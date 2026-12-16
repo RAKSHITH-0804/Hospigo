@@ -25,7 +25,24 @@ export const RADIOLOGY_PERMISSION = {
 /** Every Radiology permission code starts with this (the API catalog has the full list). */
 export const RADIOLOGY_PERMISSION_PREFIX = 'radiology.';
 
-/** True when the person holds at least one Radiology permission. */
+/**
+ * Codes that do NOT open the Radiology section: a doctor holds radiology.report.read only to read the report of their own
+ * patient's scan on the visit page (they use no Radiology menu, work list or dashboard).
+ */
+export const RADIOLOGY_NOT_A_SECTION: readonly string[] = [RADIOLOGY_PERMISSION.reportRead];
+
+/**
+ * True when the person holds permissions and every one of them is a Radiology permission (a radiologist, a technician, a
+ * counter person or a Radiology admin). Such a person has no use for the hospital dashboard.
+ */
+export function isRadiologyOnly(permissions: readonly string[] | undefined): boolean {
+  const held = permissions ?? [];
+  return held.length > 0 && held.every((p) => p.startsWith(RADIOLOGY_PERMISSION_PREFIX));
+}
+
+/** True when the person holds at least one Radiology permission that opens the Radiology section. */
 export function hasRadiologyPermission(permissions: readonly string[] | undefined): boolean {
-  return (permissions ?? []).some((p) => p.startsWith(RADIOLOGY_PERMISSION_PREFIX));
+  return (permissions ?? []).some(
+    (p) => p.startsWith(RADIOLOGY_PERMISSION_PREFIX) && !RADIOLOGY_NOT_A_SECTION.includes(p),
+  );
 }

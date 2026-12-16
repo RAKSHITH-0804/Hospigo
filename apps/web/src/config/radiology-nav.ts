@@ -1,5 +1,5 @@
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
-import { RADIOLOGY_PERMISSION as P } from '@/config/radiology-permissions';
+import { RADIOLOGY_NOT_A_SECTION, RADIOLOGY_PERMISSION as P } from '@/config/radiology-permissions';
 
 /**
  * The Radiology sub-menu of the sidebar: ONE list drives the menu and which items a role sees. An item shows only
@@ -14,7 +14,9 @@ export type RadiologyNavItem = {
   allowed: (may: (code: string) => boolean) => boolean;
 };
 
-const SECTION_PERMISSIONS: readonly string[] = Object.values(P);
+const SECTION_PERMISSIONS: readonly string[] = Object.values(P).filter(
+  (code) => !RADIOLOGY_NOT_A_SECTION.includes(code),
+);
 
 export const RADIOLOGY_NAV_ITEMS: readonly RadiologyNavItem[] = [
   {
@@ -40,7 +42,13 @@ export const RADIOLOGY_NAV_ITEMS: readonly RadiologyNavItem[] = [
   {
     key: 'reports',
     href: `${RADIOLOGY_HOME_HREF}/reports`,
-    allowed: (may) => may(P.reportRead) || may(P.reportUpload),
+    // the radiologist, or an admin who works the list and may read reports (a technician has no use for the reports)
+    allowed: (may) => may(P.reportUpload) || (may(P.worklistRead) && may(P.reportRead)),
+  },
+  {
+    key: 'totals',
+    href: `${RADIOLOGY_HOME_HREF}/totals`,
+    allowed: (may) => may(P.reportsRead),
   },
 ];
 

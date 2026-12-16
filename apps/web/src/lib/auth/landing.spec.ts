@@ -27,4 +27,19 @@ describe('landingPathFor (first page after sign-in)', () => {
   it('is not fooled by a code that only contains the word pharmacy', () => {
     expect(landingPathFor(['xpharmacy.stock.read'], ON)).toBe('/app');
   });
+
+  it('sends staff with ONLY Radiology permissions to the Radiology home, only when Radiology is on', () => {
+    const on = ['OPD', 'RADIOLOGY'];
+    expect(landingPathFor(['radiology.worklist.read', 'radiology.scan.perform'], on)).toBe(
+      '/app/radiology',
+    );
+    expect(landingPathFor(['radiology.worklist.read'], ['OPD'])).toBe('/app');
+    expect(landingPathFor(['radiology.worklist.read', 'opd.visits.read'], on)).toBe('/app');
+  });
+
+  it('a doctor who only reads reports of their own patients, with OPD permissions, keeps the dashboard', () => {
+    expect(landingPathFor(['opd.notes.read', 'radiology.report.read'], ['OPD', 'RADIOLOGY'])).toBe(
+      '/app',
+    );
+  });
 });

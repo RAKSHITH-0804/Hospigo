@@ -10,6 +10,9 @@ export const API_RADIOLOGY_CONSUMABLES = '/radiology/consumables';
 export const API_RADIOLOGY_BILLS = '/radiology/bills';
 export const API_RADIOLOGY_PAYMENT_MODES = '/radiology/payment-modes';
 export const API_RADIOLOGY_STUDIES = '/radiology/studies';
+export const apiRadiologyVisitStudies = (visitId: string) =>
+  `/radiology/visits/${encodeURIComponent(visitId)}/studies`;
+export const API_RADIOLOGY_SUMMARY = '/radiology/reports/summary';
 export const apiRadiologyBillPrintData = (id: string) =>
   `${API_RADIOLOGY_BILLS}/${encodeURIComponent(id)}/print-data`;
 
@@ -21,6 +24,9 @@ export const RADIOLOGY_ROUTES = {
   bills: '/api/staff/radiology/bills',
   studies: '/api/staff/radiology/studies',
   reports: '/api/staff/radiology/reports',
+  summary: '/api/staff/radiology/reports/summary',
+  summaryExport: '/api/staff/radiology/reports/summary/export',
+  share: (reportId: string) => `/api/staff/radiology/reports/${encodeURIComponent(reportId)}/share`,
   billScans: (visitId: string) =>
     `/api/staff/radiology/orders/${encodeURIComponent(visitId)}/bills`,
 } as const;
@@ -42,6 +48,20 @@ export type RadiologyHome = {
   pendingOrders?: { scans: number; visits: number };
   lowStock?: { items: ConsumableRow[] };
   catalogue?: { activeScans: number; modalitiesOn: number };
+  /** Paid scans waiting for the technician and for the radiologist (people who work on scans only). */
+  work?: { toScan: number; inProgress: number; toReport: number };
+  /** Today's scans and money: only for the admin (radiology.reports.read). */
+  totals?: { range: SummaryRange; totals: SummaryTotals };
+};
+
+export type SummaryRange = { from: string; to: string; timezone: string };
+export type SummaryTotals = {
+  scans: number;
+  billedPaise: number;
+  refundedPaise: number;
+  netPaise: number;
+  done: number;
+  reported: number;
 };
 
 export type PendingScan = {
@@ -231,3 +251,57 @@ export type ReportSavedResponse = { report: ReportVersion; studyStatus: string }
 /** The address a report opens at: the browser sends only its cookie, the token is added by the route. */
 export const radiologyReportFileHref = (id: string): string =>
   `/api/staff/radiology/reports/${encodeURIComponent(id)}/file`;
+
+// ------------------------------------------------------------------------- R6: the doctor and the patient
+
+export type VisitStudy = {
+  id: string;
+  code: string;
+  name: string;
+  modality: string | null;
+  status: StudyStatus;
+  doneAt: string | null;
+  reportedAt: string | null;
+  report: {
+    id: string;
+    version: number;
+    format: string;
+    contentType: string | null;
+    sizeBytes: number | null;
+    createdAt: string;
+    lastSharedAt: string | null;
+  } | null;
+};
+
+/** `patientHasPhone` is sent only to a person who may send the report (never the number itself). */
+export type VisitStudiesResponse = { patientHasPhone?: boolean; items: VisitStudy[] };
+
+export type ShareReportResponse = {
+  id: string;
+  reportId: string;
+  channel: string;
+  status: 'SENT';
+  sentAt: string;
+};
+
+// ------------------------------------------------------------------------------------ R7: admin totals
+
+export type SummaryResponse = {
+  range: SummaryRange;
+  totals: SummaryTotals;
+  byModality: Array<{ modality: string; scans: number; billedPaise: number }>;
+  topScans: Array<{
+    code: string;
+    name: string;
+    modality: string | null;
+    scans: number;
+    billedPaise: number;
+  }>;
+  turnaround: {
+    sampleSize: number;
+    billedToDoneMinutes: number | null;
+    doneToReportedMinutes: number | null;
+  };
+  waiting: { toScan: number; inProgress: number; toReport: number };
+  lowStock: ConsumableRow[];
+};

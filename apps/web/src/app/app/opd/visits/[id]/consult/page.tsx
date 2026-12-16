@@ -14,6 +14,8 @@ import { apiConsultationPath, apiVisitTestsPath, apiVisitVitalsPath } from '@/li
 import { errorMessageFor } from '@/lib/patients/client';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import { VisitScansSection } from '@/components/radiology/visit-scans-section';
 
 const copy = staffCopy.opd.clinical;
 const QUEUE_PATH = '/app/opd';
@@ -31,6 +33,10 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
   const canCheckStock =
     permissions.includes(PHARMACY_PERMISSION.stockCheck) &&
     (session.enabledModules ?? []).some((m) => m.code === 'PHARMACY');
+  // the report of this patient's scan (only their own visits; the API checks it again): Radiology on + the reading code
+  const canReadScanReports =
+    permissions.includes(RADIOLOGY_PERMISSION.reportRead) &&
+    (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY');
   const [consult, vitals, tests] = await Promise.all([
     fetchStaffOnServer<ConsultationResponse>(apiConsultationPath(id)),
     permissions.includes('opd.vitals.read')
@@ -75,6 +81,11 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
       }}
       backHref={QUEUE_PATH}
     >
+      {canReadScanReports ? (
+        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+          <VisitScansSection visitId={id} />
+        </Suspense>
+      ) : null}
       {/* Streams in after the screen: it never slows the first paint. */}
       <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
         <PreviousVisits

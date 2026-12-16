@@ -18,8 +18,9 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
-import { listReportVersions, listStudies } from '@/lib/radiology/client';
+import { listReportVersions, listStudies, shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
+import { printReportFile } from '@/lib/radiology/print-report';
 import { replaceReport, uploadReport } from '@/lib/radiology/upload-client';
 import {
   radiologyReportFileHref,
@@ -67,14 +68,18 @@ export function RadiologyReports({
   canUpload,
   canReplace,
   canRead,
+  canShare = false,
 }: {
   initial: StudiesResponse | null;
   initialErrorCode: string | null;
   canUpload: boolean;
   canReplace: boolean;
   canRead: boolean;
+  /** radiology.report.share: tell the patient on WhatsApp that the report is ready. */
+  canShare?: boolean;
 }) {
   const [data, setData] = useState(initial);
+  const [sending, setSending] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('todo');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -116,6 +121,33 @@ export function RadiologyReports({
       clearTimeout(timer);
     };
   }, [tab, q, page, tick]);
+
+  async function send(row: StudyRow) {
+    if (!row.report) return;
+    setSending(row.id);
+    setFlash(null);
+    setError(null);
+    const result = await shareReport(row.report.id);
+    setSending(null);
+    if (result.ok) {
+      setFlash(copy.sent);
+    } else {
+      setError(radiologyErrorMessage(result));
+    }
+  }
+
+  async function print(row: StudyRow) {
+    if (!row.report) return;
+    setFlash(null);
+    setError(null);
+    if (row.report.format !== 'PDF') {
+      setFlash(copy.printWord);
+      window.open(radiologyReportFileHref(row.report.id), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const result = await printReportFile(row.report.id);
+    if (!result.ok) setError(copy.printFailed);
+  }
 
   if (!data) {
     return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
@@ -183,6 +215,29 @@ export function RadiologyReports({
             </Button>
           ) : null}
           {s.report && canRead ? <ReportLink id={s.report.id} format={s.report.format} /> : null}
+          {s.report && canRead ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={fill(copy.printLabel, { name: s.patient.name })}
+              onClick={() => void print(s)}
+            >
+              {copy.print}
+            </Button>
+          ) : null}
+          {s.report && canShare ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={sending === s.id}
+              aria-label={fill(copy.sendLabel, { name: s.patient.name })}
+              onClick={() => void send(s)}
+            >
+              {sending === s.id ? copy.sending : copy.send}
+            </Button>
+          ) : null}
           {s.report && (canRead || canUpload) ? (
             <Button
               type="button"

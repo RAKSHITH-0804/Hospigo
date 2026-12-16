@@ -13,6 +13,8 @@ import {
   type ScanActiveFilter,
   type ScanInput,
   type ScanRow,
+  type ShareReportResponse,
+  type SummaryResponse,
   type ScansResponse,
   type StudiesResponse,
   type StudyDetail,
@@ -165,4 +167,21 @@ export function completeStudy(
 
 export function listReportVersions(id: string): Promise<PatientsApiResult<ReportVersionsResponse>> {
   return patientsApi<ReportVersionsResponse>(`${studyPath(id)}/reports`);
+}
+
+/** Tell the patient (WhatsApp) that the report is ready. The API keeps no number and refuses a second send within a minute. */
+export function shareReport(reportId: string): Promise<PatientsApiResult<ShareReportResponse>> {
+  return patientsApi<ShareReportResponse>(RADIOLOGY_ROUTES.share(reportId), { method: 'POST' });
+}
+
+/** The admin totals for a range of days (both dates are optional: the last 30 days by default). */
+export function loadSummary(range: {
+  from: string;
+  to: string;
+}): Promise<PatientsApiResult<SummaryResponse>> {
+  const params = new URLSearchParams();
+  if (range.from) params.set('from', range.from);
+  if (range.to) params.set('to', range.to);
+  const text = params.toString();
+  return patientsApi<SummaryResponse>(`${RADIOLOGY_ROUTES.summary}${text ? `?${text}` : ''}`);
 }
