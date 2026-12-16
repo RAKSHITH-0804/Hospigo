@@ -226,17 +226,21 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 
 ## Radiology (R0 to R7, 16 Dec 2026; plan `docs/modules/radiology/plan.md`)
 
-| Item                                                                  | Status      | Notes                                                                                                     |
-| --------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------- |
-| R0 scaffold: permission codes, role sets, module switch, sidebar mode | Built       | Branch `feature/radiology-r0-r2`; own page `/app/radiology`; four starting sets                           |
-| R1 catalogue: Indigo's kinds, scans and prices, Excel upload          | Built       | Migration `20261216090000_radiology_catalogue`; scans are charge items of category RADIOLOGY              |
-| R1 contrast and film: one count per item, low-stock alert, adjustment | Built       | Append-only moves; an adjustment needs a reason; Settings, Radiology                                      |
-| R2 doctor orders a scan, reception list                               | Built       | Tests box marks scans; OPD lists use a scope; regression spec proves the lab flow is unchanged            |
-| Dev data for Nandavana (people, scans, stock)                         | Built       | `showcase-radiology.ts`; the real-hospital starter creates nothing                                        |
-| R3 billing and payment with direct print                              | Built       | Branch `feature/radiology-r3-r5`; `radiology.bills.collect` alone; no refund once a scan is done          |
-| R4 scan work: consent, start, done, contrast and film use             | Built       | Consent first (also a database rule); counts never below zero; low-stock alert on finish                  |
-| R5 reports: Word or PDF, versions, radiologist-only replace           | Built       | Real-bytes file check; StorageService; every opening logged; migration `20261216120000_radiology_reports` |
-| R6 doctor view, patient copy, WhatsApp; R7 admin reports, Postman     | Not started | Branch `feature/radiology-r6-r7`                                                                          |
+| Item                                                                  | Status | Notes                                                                                                            |
+| --------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| R0 scaffold: permission codes, role sets, module switch, sidebar mode | Built  | Branch `feature/radiology-r0-r2`; own page `/app/radiology`; four starting sets                                  |
+| R1 catalogue: Indigo's kinds, scans and prices, Excel upload          | Built  | Migration `20261216090000_radiology_catalogue`; scans are charge items of category RADIOLOGY                     |
+| R1 contrast and film: one count per item, low-stock alert, adjustment | Built  | Append-only moves; an adjustment needs a reason; Settings, Radiology                                             |
+| R2 doctor orders a scan, reception list                               | Built  | Tests box marks scans; OPD lists use a scope; regression spec proves the lab flow is unchanged                   |
+| Dev data for Nandavana (people, scans, stock)                         | Built  | `showcase-radiology.ts`; the real-hospital starter creates nothing                                               |
+| R3 billing and payment with direct print                              | Built  | Branch `feature/radiology-r3-r5`; `radiology.bills.collect` alone; no refund once a scan is done                 |
+| R4 scan work: consent, start, done, contrast and film use             | Built  | Consent first (also a database rule); counts never below zero; low-stock alert on finish                         |
+| R5 reports: Word or PDF, versions, radiologist-only replace           | Built  | Real-bytes file check; StorageService; every opening logged; migration `20261216120000_radiology_reports`        |
+| R6 doctor view of the report, patient copy (print/download)           | Built  | Branch `feature/radiology-r6-r7`; a doctor sees only their own visits; no token in any address                   |
+| R6 send to patient on WhatsApp (dev driver)                           | Built  | Migration `20261216130000_radiology_report_shares`; no phone number kept; 60 s cooldown; no link                 |
+| R7 admin totals and Excel, dashboard blocks                           | Built  | `radiology.reports.read` only (Super Admin and Admin hold it); no money anywhere else                            |
+| R7 Postman, manual test file, Playwright smoke                        | Built  | `hospigo-radiology` (47 requests, run with a stand-in runner, not in Postman), `manual-test.md`, 5 browser tests |
+| dev:reset history of scans (billed to reported)                       | Built  | `showcase-radiology-history.ts`; proven on `hospigo_test`; dev:reset itself not run                              |
 
 ## Phase 3 groundwork, run 2, part 2: charge item category (3 Dec)
 

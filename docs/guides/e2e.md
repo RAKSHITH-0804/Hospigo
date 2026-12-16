@@ -61,3 +61,5 @@ $env:E2E_API_PORT="3200"; $env:E2E_WEB_PORT="3201"
 Run `node scripts/db/create-roles.mjs` once so your database exists, then use `$env:E2E_BASE_URL="http://127.0.0.1:3201"; npm run e2e`. Only `hospigo_test` and `hospigo_test_<suffix>` are accepted; the rebuild refuses any other name. With no variables set, nothing changes (3100, 3101, `hospigo_test`).
 
 Name new browser specs `e2e/<module>-*.spec.ts`.
+
+`e2e/radiology-smoke.spec.ts` (Radiology, 5 tests): each Radiology role lands on the Radiology home and sees only the menu items it can use; the admin-only Totals page opens for the Radiology Admin and sends the others away; a Doctor has no Radiology menu. The four Radiology people (Rohan Mehta, Suresh Pillai, Divya Kamath, Anjali Nair at the fixture hospital) are made by `prisma:seed-browser-people` (part of `npm run e2e:fresh`), which also switches Radiology on there.

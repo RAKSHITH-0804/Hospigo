@@ -11,6 +11,14 @@
 ### Entry template
 
 ```markdown
+## 16 Dec 2026 (Radiology R6 and R7, branch feature/radiology-r6-r7)
+
+- **Doctor views the report:** a **Scan reports** block under the consultation (PDF opens in the browser, Word downloads, **Print copy** from a hidden frame). A doctor sees only the scans of their own visits (`GET /radiology/visits/:id/studies`); the work list of the whole branch is no longer open to `radiology.report.read` alone. The Doctor starting set carries `radiology.report.read` (no Radiology menu for it).
+- **Send to the patient on WhatsApp (dev driver):** `POST /radiology/reports/:id/share` ("the report is ready", no link); no phone number or text is stored; not again within a minute; 20 sends a minute per person. Migration `20261216130000_radiology_report_shares`.
+- **Admin totals:** `GET /radiology/reports/summary` and its Excel file (scans, money, kinds, top scans, turnaround, waiting, low stock for a range of days), only for `radiology.reports.read`; the dashboard gets a Today block for the admin and a Scan work block for the people who work on scans. New page Totals.
+- **Upload rate limit** for reports (20 a minute per person). Radiology-only staff now land on the Radiology home after sign-in.
+- **dev:reset** adds four weeks of scans in every step (real PDFs). **Postman** `hospigo-radiology` (47 requests), **manual test** `docs/modules/radiology/manual-test.md`, **Playwright smoke** `e2e/radiology-smoke.spec.ts`. Browser tests now have four Radiology people at the fixture hospital. Follow-ups: `docs/decisions/decisions-radiology.md`. **Counts:** API 2156 to 2186 tests (163 to 166 suites), web 2640 to 2656 (252 to 253 suites), browser: Radiology smoke 5 of 5 and the neighbouring Pharmacy landing and login specs 11 of 11 on the isolated stack; lint and prettier clean.
+
 ## 16 Dec 2026 (Radiology R3 to R5, branch feature/radiology-r3-r5)
 
 - **Billing and payment at the counter:** `POST /radiology/orders/:visitId/bills` bills the scans through the OPD bill, receipt, payments and numbers, with `radiology.bills.collect` alone (no OPD collect code). Each paid scan gets a work item in the same transaction. Scan bill list, receipt print data and a direct-print receipt page (`/print/radiology/bills/:id/receipt`, a second print says DUPLICATE). The OPD lab bill behaves as before (regression spec extended).

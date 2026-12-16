@@ -91,3 +91,7 @@ Only `hospigo_test` and `hospigo_test_<suffix>` (lower case letters and digits) 
 - Playwright: `e2e/<module>-*.spec.ts` (for example `e2e/pharmacy-sale.spec.ts`).
 - Postman: `postman/collections/hospigo-<module>-*.postman_collection.json` (for example `hospigo-radiology-orders.postman_collection.json`).
 - `hospigo-phase2-all.postman_collection.json` is committed but **frozen as Phase 2**. `scripts/build-postman-phase2.mjs` only picks up files whose name starts with a step number. New modules are NOT added to it; run their collection on its own, in this order after the Phase 2 ones.
+
+## 5. Radiology collection
+
+`postman/collections/hospigo-radiology.postman_collection.json` runs on the development database (Nandavana) with only `baseUrl` and `staffPassword` in the environment: Run collection, one pass, about 47 requests. The report upload step builds a small real PDF as a multipart body in its pre-request script (Postman cannot ship a binary file). On the isolated stack the same collection works with these collection variables changed to the fixture people: `branchCode` `lakeshore-main`, `doctorEmail` `prakash.hegde@lakeshore.example.org`, `receptionEmail` `kavita.rao@...`, `counterEmail` `divya.kamath@...`, `technicianEmail` `suresh.pillai@...`, `radiologistEmail` `rohan.mehta@...`, `adminEmail` `anjali.nair@...` (all `@lakeshore.example.org`). Run it once per minute at most (logins are rate limited). Manual steps: `docs/modules/radiology/manual-test.md`.
