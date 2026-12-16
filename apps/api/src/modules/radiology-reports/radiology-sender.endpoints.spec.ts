@@ -91,6 +91,38 @@ describe('Radiology: the hospital WhatsApp sender (HTTP)', () => {
       expect((await k.http().get(url('no-such-hospital')).set(hq)).status).toBe(403);
     });
 
+    it('an Indigo employee without the modules right, or with it but not for this hospital, is refused (403)', async () => {
+      const employee = await k.owner.hqUser.create({
+        data: {
+          email: `sender-emp-${k.stamp}@example.org`,
+          displayName: 'Indigo employee',
+          passwordHash: 'x',
+          mustChangePassword: false,
+          indigoRole: 'EMPLOYEE',
+        },
+      });
+      const token = {
+        Authorization: `Bearer ${k.tokenService.signHqAccess({ userId: employee.id })}`,
+      };
+      const body = {
+        senderNumber: '+918041230003',
+        credentials: 'provider-secret-value-3',
+        enabled: true,
+      };
+      // no right at all
+      expect((await k.http().get(url(k.A.tenant)).set(token)).status).toBe(403);
+      expect((await k.http().put(url(k.A.tenant)).set(token).send(body)).status).toBe(403);
+      expect((await k.http().delete(url(k.A.tenant)).set(token)).status).toBe(403);
+      // the right, but the hospital is not one this employee may see
+      await k.owner.hqUserPermission.create({
+        data: { hqUserId: employee.id, permission: 'hq.modules' },
+      });
+      expect((await k.http().put(url(k.A.tenant)).set(token).send(body)).status).toBe(403);
+      expect((await k.http().get(url(k.A.tenant)).set(token)).status).toBe(403);
+      // nothing changed
+      expect((await k.http().get(url(k.A.tenant)).set(hq)).body.endsWith).toBe('4567');
+    });
+
     it('sets, changes, keeps the credentials when none are sent, switches off and clears; never returns a secret', async () => {
       const tenant = k.B.tenant;
       // B already has a kit sender: clear it first so the sequence starts from nothing

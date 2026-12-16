@@ -182,6 +182,15 @@ Migration `20261217090000_radiology_typed_reports_auto_send` (new; RLS and `tena
 
 - Nandavana's reports are half typed (Findings and Impression like a real report) and half a PDF with the hospital header; the doctor opens each; the patient is told by the automatic send. When `MESSAGING_SECRET_KEY` is in `.env`, each hospital with Radiology gets a hospital WhatsApp number (realistic number format) before the history runs, so most reports show "sent"; without the key the console says so and the reports show "not sent: no WhatsApp number set up".
 
+### Self-review (adversarial pass, group c: sender and secrets, status list)
+
+- **Secrets:** the credentials leave the database only sealed; they are opened for one send inside `HospitalSenderService.resolve()` and handed to the provider, never logged (the dev driver logs the file name, type and size only), never returned (the Indigo routes and the hospital settings return `state` and the last four digits only), never audited (audit rows hold booleans: number changed, credentials changed, on or off). A wrong key, a changed text and a text that is not ours all open to nothing (tested). A leaked database row is useless without the key. A provider error text is logged by the delivery service (`String(error)`): a real driver must not put credentials in its error messages.
+- **Who may set a sender:** Indigo only (HQ token), with `hq.modules`, for a hospital the Indigo person may see. Tested: no token, a hospital token, an unknown hospital, an employee with no right, and an employee with the right but not for that hospital are all refused, and nothing changes.
+- **Wrong hospital:** the sender is read through the hospital's own database door (forced RLS on `tenant_id`), so one hospital's number can never send another's report (tested with two hospitals).
+- **Replay and two at once:** setting the same sender twice changes nothing more; the double-send guard (cooldown plus the scan row lock) is unchanged and still tested.
+- **Status list:** needs `radiology.status.read` only (a technician, a counter, a radiologist without it and a person with no right get 403, tested); the branch and hospital come from the token; it answers no phone number and no money; it has no route that changes anything (POST, PUT, PATCH and DELETE are refused); the report buttons on the screen need the report-read code and the API checks it again.
+- **Not covered / accepted:** a sender cleared in the same instant a send starts may still send once (the sender is read just before the send); the status list shows every scan of the branch to anyone holding the status code, by design.
+
 ### What ran and what did not (group c)
 
 - See the final report of the branch (and the handoff). Full API and web suites ran once at the end of this group.
