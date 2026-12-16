@@ -2237,6 +2237,8 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       'patients.history.view_all',
       // Radiology: only the radiologist replaces a report (admins receive every other Radiology code)
       'radiology.report.replace',
+      // Radiology: raising a scan order at the reception is a reception task, like making a visit
+      'radiology.orders.create',
     ];
     const FLOOR_READS = ['opd.queue.read', 'opd.vitals.read', 'opd.notes.read'];
 

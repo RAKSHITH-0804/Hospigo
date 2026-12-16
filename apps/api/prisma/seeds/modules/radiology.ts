@@ -11,6 +11,11 @@ export const permissions: readonly { code: string; description: string }[] = [
     code: 'radiology.orders.read',
     description: 'See the scans the doctors have ordered and that wait to be billed',
   },
+  {
+    code: 'radiology.orders.create',
+    description:
+      'Raise a scan order at the reception without a doctor visit (another day, or an emergency)',
+  },
   { code: 'radiology.bills.collect', description: 'Bill ordered scans and take the payment' },
   { code: 'radiology.bills.read', description: 'See scan bills and print them again' },
   { code: 'radiology.worklist.read', description: 'See the work list of paid scans' },

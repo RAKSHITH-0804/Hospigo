@@ -322,6 +322,10 @@ export class InvestigationsService {
               tokenNo: true,
               doctor: { select: { code: true, user: { select: { displayName: true } } } },
               patient: { select: { id: true, uhid: true, name: true } },
+              // only the Investigations page asks: a scan raised at the reception (walk-in / emergency)
+              ...(withCategory
+                ? { receptionOrder: { select: { walkIn: true, emergency: true } } }
+                : {}),
             },
           },
         },
@@ -342,7 +346,9 @@ export class InvestigationsService {
           visitStatus: string;
           token: string | null;
           patient: { id: string; uhid: string; name: string };
-          doctor: { code: string; name: string };
+          doctor: { code: string; name: string } | null;
+          /** Only with withCategory: set for a scan raised at the reception without a consultation. */
+          scanOrder?: { walkIn: boolean; emergency: boolean } | null;
           orders: Array<{
             id: string;
             chargeItemId: string;
@@ -367,7 +373,19 @@ export class InvestigationsService {
             visitStatus: r.visit.status,
             token: r.visit.tokenNo === null ? null : `${prefix}${r.visit.tokenNo}`,
             patient: r.visit.patient,
-            doctor: { code: r.visit.doctor.code, name: r.visit.doctor.user.displayName },
+            doctor: r.visit.doctor
+              ? { code: r.visit.doctor.code, name: r.visit.doctor.user.displayName }
+              : null,
+            ...(withCategory
+              ? {
+                  scanOrder:
+                    (
+                      r.visit as {
+                        receptionOrder?: { walkIn: boolean; emergency: boolean } | null;
+                      }
+                    ).receptionOrder ?? null,
+                }
+              : {}),
             orders: [],
             totalPaise: 0,
           };

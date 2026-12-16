@@ -676,6 +676,10 @@ export const opdCopy = {
     printError: 'The print window could not be opened. Try again.',
     typeNew: 'New',
     typeFollowUp: 'Follow-up',
+    /** A scan raised at the reception without a consultation (tagged in the Visits tab only). */
+    typeScanOrder: 'Scan order',
+    typeReportReview: 'Report review',
+    walkIn: 'Walk-in',
     typeConsultation: 'Consultation',
     typeInvestigation: 'Tests',
     statusAwaitingPayment: 'Awaiting payment',

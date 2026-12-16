@@ -161,9 +161,20 @@ export function ScanStatusList({
       header: copy.columns.doctor,
       hideOnPhone: true,
       nowrap: true,
-      cell: (r) => r.doctorName,
+      cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
     },
-    { id: 'scan', header: copy.columns.scan, cell: (r) => r.scan },
+    {
+      id: 'scan',
+      header: copy.columns.scan,
+      cell: (r) => (
+        <span className="inline-flex flex-wrap items-center gap-[var(--space-1)]">
+          {r.scan}
+          {r.emergency ? (
+            <Badge variant="danger">{staffCopy.investigations.scanOrder.emergency}</Badge>
+          ) : null}
+        </span>
+      ),
+    },
     {
       id: 'status',
       header: copy.columns.status,

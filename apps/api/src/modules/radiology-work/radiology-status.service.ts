@@ -15,9 +15,12 @@ export type ScanStatusRow = {
   /** The OPD token of the visit, as the queue shows it, or null. */
   token: string | null;
   patient: { id: string; uhid: string; name: string };
-  doctorName: string;
+  /** Null for a walk-in (a reception scan order without a doctor). */
+  doctorName: string | null;
   scan: string;
   modality: string | null;
+  /** Raised at the reception as an emergency. */
+  emergency: boolean;
   status: StudyStatus;
   billedAt: string;
   startedAt: string | null;
@@ -107,6 +110,7 @@ export class RadiologyStatusService {
             visitId: true,
             nameSnapshot: true,
             modality: true,
+            emergency: true,
             status: true,
             createdAt: true,
             startedAt: true,
@@ -160,9 +164,10 @@ export class RadiologyStatusService {
           visitId: r.visitId,
           token: r.visit.tokenNo === null ? null : `${prefix}${r.visit.tokenNo}`,
           patient: r.patient,
-          doctorName: r.visit.doctor.user.displayName,
+          doctorName: r.visit.doctor?.user.displayName ?? null,
           scan: r.nameSnapshot,
           modality: r.modality,
+          emergency: r.emergency,
           status: r.status as StudyStatus,
           billedAt: r.createdAt.toISOString(),
           startedAt: r.startedAt?.toISOString() ?? null,
@@ -180,7 +185,11 @@ export class RadiologyStatusService {
         page: query.page,
         pageSize: query.pageSize,
         doctors: doctors
-          .map((d) => ({ id: d.doctorProfileId, name: d.doctor.user.displayName }))
+          .flatMap((d) =>
+            d.doctorProfileId && d.doctor
+              ? [{ id: d.doctorProfileId, name: d.doctor.user.displayName }]
+              : [],
+          )
           .sort((a, b) => a.name.localeCompare(b.name)),
       };
     });

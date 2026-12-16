@@ -32,6 +32,7 @@ const study = (over: Partial<StudyRow> = {}): StudyRow => ({
   status: 'BILLED',
   contrastPossible: false,
   contrastUsed: null,
+  emergency: false,
   createdAt: '2026-12-16T05:00:00.000Z',
   startedAt: null,
   doneAt: null,
@@ -100,6 +101,22 @@ describe('Scan work list', () => {
     await waitFor(() =>
       expect(api.completeStudy).toHaveBeenCalledWith('s1', { contrastUsed: false, usage: [] }),
     );
+  });
+
+  it('an emergency scan carries the Emergency tag, and a walk-in scan names no doctor in its window', async () => {
+    api.listStudies.mockResolvedValue({ ok: true, data: list() });
+    render(
+      <RadiologyWorklist
+        initial={list(study({ emergency: true, doctorName: null }))}
+        initialErrorCode={null}
+        canPerform
+      />,
+    );
+    expect(screen.getByText(staffCopy.investigations.scanOrder.emergency)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
+    expect(
+      await screen.findByText(new RegExp(staffCopy.investigations.scanOrder.walkIn)),
+    ).toBeTruthy();
   });
 
   it('a contrast scan cannot start or finish with contrast until the consent is recorded', async () => {

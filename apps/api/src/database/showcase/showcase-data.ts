@@ -35,6 +35,8 @@ export type ShowcaseHospital = {
   /** The Radiology people made from the role templates (only where RADIOLOGY is on). */
   radiologyPeople: ShowcaseRadiologyPerson[];
   suppliers: ShowcaseSupplier[];
+  /** The hospital's free follow-up window in days (the starter's default when empty). */
+  followUpFreeDays?: number;
 };
 
 /** What a medicine master row carries besides its name (Pharmacy P1-1): all invented makers, no real brand owners. */
@@ -261,6 +263,7 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { name: 'Swati Kulkarni', role: 'RADIOLOGY_ADMIN' },
     ],
     suppliers: NANDAVANA_SUPPLIERS,
+    followUpFreeDays: 14,
     superAdmin: 'Ramesh Kulkarni',
     admin: 'Shobha Patil',
     receptionists: ['Anitha Gowda', 'Mohammed Irfan'],

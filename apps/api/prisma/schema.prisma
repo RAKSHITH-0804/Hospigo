@@ -395,6 +395,7 @@ model Hospital {
   terminologyOverrides        TerminologyOverride[]
 
   radiologyStudies RadiologyStudy[]
+  radiologyReceptionOrders RadiologyReceptionOrder[]
 
   radiologyContrastConsents RadiologyContrastConsent[]
   radiologyStudyUsages      RadiologyStudyUsage[]
@@ -458,7 +459,8 @@ model Branch {
   pharmacyOpeningImports  PharmacyOpeningImport[]
   pharmacyStockBatches    PharmacyStockBatch[]
 
-  radiologyStudies RadiologyStudy[]
+  radiologyStudies         RadiologyStudy[]
+  radiologyReceptionOrders RadiologyReceptionOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -563,6 +565,8 @@ model User {
   printValuesUpdated           PrintValue[]              @relation("PrintValueUpdatedBy")
 
   radiologyStudiesDone RadiologyStudy[] @relation("RadiologyStudyTechnician")
+
+  radiologyReceptionOrdersMade RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderCreator")
 
   radiologyConsentsRecorded RadiologyContrastConsent[] @relation("RadiologyConsentRecorder")
   radiologyUsageRecorded    RadiologyStudyUsage[]      @relation("RadiologyUsageRecorder")
@@ -1148,6 +1152,10 @@ enum ChargeItemKind {
 enum VisitType {
   NEW
   FOLLOW_UP
+  /// Radiology: a scan the reception raised without a consultation (no token, no consultation bill, never queued).
+  SCAN_ORDER
+  /// OPD: the patient returns with a scan report; no token, no fee, linked to the earlier visit.
+  REPORT_REVIEW
 
   @@map("visit_type")
 }
@@ -1196,6 +1204,8 @@ model DoctorProfile {
   storedImages        StoredImage[]
 
   radiologyReportNotices RadiologyReportNotice[] @relation("RadiologyReportNoticeDoctor")
+
+  radiologyReceptionOrders RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderDoctor")
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -1775,7 +1785,8 @@ model OpdVisit {
   tenantId              String      @map("tenant_id")
   branchId              String      @map("branch_id")
   patientId             String      @map("patient_id")
-  doctorProfileId       String      @map("doctor_profile_id")
+  /// Null only for a SCAN_ORDER visit of a walk-in (a database check).
+  doctorProfileId       String?     @map("doctor_profile_id")
   visitType             VisitType   @map("visit_type")
   visitDate             DateTime    @map("visit_date") @db.Date
   status                VisitStatus @default(AWAITING_PAYMENT)
@@ -1796,7 +1807,7 @@ model OpdVisit {
   hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   branch              Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   patient             Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  doctor              DoctorProfile        @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  doctor              DoctorProfile?       @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   previousVisit       OpdVisit?            @relation("OpdVisitPrevious", fields: [tenantId, previousVisitId], references: [tenantId, id], onDelete: Restrict)
   followUps           OpdVisit[]           @relation("OpdVisitPrevious")
   creator             User                 @relation("OpdVisitCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
@@ -1807,6 +1818,7 @@ model OpdVisit {
   refundRequests      RefundRequest[]
 
   radiologyStudies RadiologyStudy[]
+  receptionOrder   RadiologyReceptionOrder?
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -2140,7 +2152,8 @@ model InvestigationOrder {
   tenantId        String                   @map("tenant_id")
   branchId        String                   @map("branch_id")
   visitId         String                   @map("visit_id")
-  doctorProfileId String                   @map("doctor_profile_id")
+  /// Null only for an order of a SCAN_ORDER visit of a walk-in (a database trigger).
+  doctorProfileId String?                  @map("doctor_profile_id")
   chargeItemId    String                   @map("charge_item_id")
   codeSnapshot    String                   @map("code_snapshot")
   nameSnapshot    String                   @map("name_snapshot")
@@ -2154,7 +2167,7 @@ model InvestigationOrder {
 
   hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   visit      OpdVisit      @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  doctor     DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  doctor     DoctorProfile? @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   chargeItem ChargeItem    @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
   billLine   BillLine?     @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
   orderer    User          @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
@@ -3463,6 +3476,8 @@ model RadiologyStudy {
   contrastUsed     Boolean?  @map("contrast_used")
   /// Room for a later PACS link; nothing writes it yet.
   pacsRef          String?   @map("pacs_ref")
+  /// An emergency scan sits at the top of the work list (copied from the reception order at billing).
+  emergency        Boolean   @default(false)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -3681,4 +3696,33 @@ model HospitalMessageSender {
   @@unique([tenantId, id])
   @@unique([tenantId, channel], map: "hospital_message_senders_tenant_channel_key")
   @@map("hospital_message_senders")
+}
+
+/// Radiology (batch 2): a scan the reception raised WITHOUT a consultation (the patient comes on another day, or an
+/// emergency). It sits on a visit of type SCAN_ORDER (no token, no consultation bill, never queued) so the bill, the
+/// receipt, the ledger and the refund rules stay the OPD ones. One row per such visit.
+model RadiologyReceptionOrder {
+  id                         String   @id @default(cuid())
+  tenantId                   String   @map("tenant_id")
+  branchId                   String   @map("branch_id")
+  visitId                    String   @map("visit_id")
+  /// The doctor who referred the patient; null for a walk-in (the report then goes to the patient only).
+  referredByDoctorProfileId  String?  @map("referred_by_doctor_profile_id")
+  walkIn                     Boolean  @map("walk_in")
+  emergency                  Boolean  @default(false)
+  idempotencyKey             String   @map("idempotency_key")
+  createdBy                  String   @map("created_by")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  visit    OpdVisit       @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  doctor   DoctorProfile? @relation("RadiologyReceptionOrderDoctor", fields: [tenantId, referredByDoctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  creator  User           @relation("RadiologyReceptionOrderCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, visitId, branchId], map: "radiology_reception_orders_visit_key")
+  @@unique([tenantId, idempotencyKey], map: "radiology_reception_orders_key")
+  @@index([tenantId, branchId, createdAt], map: "radiology_reception_orders_branch_idx")
+  @@map("radiology_reception_orders")
 }

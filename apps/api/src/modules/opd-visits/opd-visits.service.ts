@@ -129,7 +129,8 @@ export type VisitView = {
     ageYears: number | null;
     age: AgeParts | null;
   };
-  doctor: { id: string; code: string; name: string };
+  /** Null only for a reception scan order of a walk-in (visitType SCAN_ORDER). */
+  doctor: { id: string; code: string; name: string } | null;
   previousVisitId: string | null;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
@@ -254,7 +255,9 @@ function toVisitView(
       dobIsEstimated: row.patient.dobIsEstimated,
       ...ageAtVisit(row.patient.dateOfBirth, row.visitDate),
     },
-    doctor: { id: row.doctor.id, code: row.doctor.code, name: row.doctor.user.displayName },
+    doctor: row.doctor
+      ? { id: row.doctor.id, code: row.doctor.code, name: row.doctor.user.displayName }
+      : null,
     previousVisitId: row.previousVisitId,
     token:
       row.tokenNo !== null && row.tokenDate !== null
@@ -725,6 +728,8 @@ export class OpdVisitsService {
           patientId: patient.id,
           doctorProfileId: doctor.id,
           status: 'COMPLETED',
+          // a reception scan order is not a consultation to follow up
+          visitType: { not: 'SCAN_ORDER' },
         },
         orderBy: { visitDate: 'desc' },
         select: { id: true, visitDate: true },
@@ -828,6 +833,8 @@ export class OpdVisitsService {
           doctorProfileId: priced.doctor.id,
           visitDate: priced.today,
           status: { not: 'CANCELLED' },
+          // a reception scan order is not a visit with the doctor
+          visitType: { not: 'SCAN_ORDER' },
         },
       });
       const lines = [
@@ -1076,6 +1083,8 @@ export class OpdVisitsService {
         tenantId: actor.tenantId,
         branchId: actor.branchId,
         patientId,
+        // the Latest and Recent visits cards and the counts leave out a reception scan order (the Visits tab shows it)
+        visitType: { not: 'SCAN_ORDER' },
         ...(scope.ownDoctorId ? { doctorProfileId: scope.ownDoctorId } : {}),
       };
       const billWhere: Prisma.BillWhereInput = {
@@ -1166,7 +1175,7 @@ export class OpdVisitsService {
               ? {
                   until,
                   days: followUpDays,
-                  doctorName: lastCompleted.doctor.user.displayName,
+                  doctorName: lastCompleted.doctor?.user.displayName ?? '',
                 }
               : null,
         };

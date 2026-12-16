@@ -16,7 +16,7 @@ export type ReportContent = {
     impression: string | null;
     reason: string | null;
     createdAt: Date;
-    visitDoctorProfileId: string;
+    visitDoctorProfileId: string | null;
   };
   radiologistName: string;
   scan: { name: string; modality: string | null; doneAt: Date | null };
@@ -27,7 +27,7 @@ export type ReportContent = {
     ageYears: number | null;
     age: AgeParts | null;
   };
-  doctorName: string;
+  doctorName: string | null;
   branchName: string;
   visitDate: string;
 };
@@ -123,7 +123,7 @@ export async function loadReportContent(
       ageYears: age ? age.years : null,
       age,
     },
-    doctorName: visit.doctor.user.displayName,
+    doctorName: visit.doctor?.user.displayName ?? null,
     branchName: visit.branch.name,
     visitDate: new Date(visit.visitDate).toISOString().slice(0, 10),
   };

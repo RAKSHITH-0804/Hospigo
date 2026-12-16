@@ -5,6 +5,7 @@
 export const RADIOLOGY_PERMISSION = {
   dashboardRead: 'radiology.dashboard.read',
   ordersRead: 'radiology.orders.read',
+  ordersCreate: 'radiology.orders.create',
   billsCollect: 'radiology.bills.collect',
   billsRead: 'radiology.bills.read',
   worklistRead: 'radiology.worklist.read',
@@ -35,6 +36,7 @@ export const RADIOLOGY_PERMISSION_PREFIX = 'radiology.';
 export const RADIOLOGY_NOT_A_SECTION: readonly string[] = [
   RADIOLOGY_PERMISSION.reportRead,
   RADIOLOGY_PERMISSION.ordersRead,
+  RADIOLOGY_PERMISSION.ordersCreate,
   RADIOLOGY_PERMISSION.billsCollect,
   RADIOLOGY_PERMISSION.billsRead,
   RADIOLOGY_PERMISSION.statusRead,

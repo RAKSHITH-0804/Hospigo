@@ -72,12 +72,10 @@ describe('Radiology permission catalog and starting sets', () => {
   it('the Admin and the Super Admin receive every Radiology code automatically, EXCEPT report.replace', () => {
     const radiologyExcluded = (list: readonly string[]) =>
       list.filter((c) => c.startsWith(RADIOLOGY_PERMISSION_PREFIX));
-    expect(radiologyExcluded(ADMIN_EXCLUDED_PERMISSION_CODES)).toEqual([
-      RADIOLOGY_PERMISSION.reportReplace,
-    ]);
-    expect(radiologyExcluded(SUPER_ADMIN_EXCLUDED_PERMISSION_CODES)).toEqual([
-      RADIOLOGY_PERMISSION.reportReplace,
-    ]);
+    // (and radiology.orders.create: raising a scan order at the reception is a reception task, like making a visit)
+    const never = [RADIOLOGY_PERMISSION.reportReplace, RADIOLOGY_PERMISSION.ordersCreate].sort();
+    expect(radiologyExcluded(ADMIN_EXCLUDED_PERMISSION_CODES).sort()).toEqual(never);
+    expect(radiologyExcluded(SUPER_ADMIN_EXCLUDED_PERMISSION_CODES).sort()).toEqual(never);
     // so the totals permission reaches both automatically
     expect(ADMIN_EXCLUDED_PERMISSION_CODES).not.toContain(RADIOLOGY_PERMISSION.reportsRead);
     expect(SUPER_ADMIN_EXCLUDED_PERMISSION_CODES).not.toContain(RADIOLOGY_PERMISSION.reportsRead);
@@ -122,6 +120,7 @@ describe('Radiology permission catalog and starting sets', () => {
     expect([...held].sort()).toEqual(
       [
         RADIOLOGY_PERMISSION.ordersRead,
+        RADIOLOGY_PERMISSION.ordersCreate,
         RADIOLOGY_PERMISSION.billsCollect,
         RADIOLOGY_PERMISSION.billsRead,
         RADIOLOGY_PERMISSION.reportRead,

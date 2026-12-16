@@ -180,7 +180,7 @@ export function TestsBillPanel({
       <CardHeader>
         <CardTitle>{fill(copy.panelTitle, { name: visit.patient.name })}</CardTitle>
         <p className="type-small text-muted-foreground">
-          {visit.patient.uhid} · {visit.doctor.name}
+          {visit.patient.uhid} · {visit.doctor?.name ?? staffCopy.investigations.scanOrder.walkIn}
           {visit.token ? ` · ${visit.token}` : ''}
         </p>
       </CardHeader>

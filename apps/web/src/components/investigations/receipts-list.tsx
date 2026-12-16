@@ -104,7 +104,7 @@ export function ReceiptsList({
     {
       id: 'doctor',
       header: copy.columns.doctor,
-      cell: (r) => r.doctorName,
+      cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
       hideOnPhone: true,
       nowrap: true,
     },

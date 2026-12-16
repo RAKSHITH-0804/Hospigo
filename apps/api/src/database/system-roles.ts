@@ -31,6 +31,8 @@ export const ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
   'patients.history.view_all',
   // Radiology: only the radiologist replaces a report (Admins receive every other Radiology code)
   'radiology.report.replace',
+  // raising a scan order is a reception task, like making a visit or ordering tests (admins never do it)
+  'radiology.orders.create',
 ];
 
 /**
@@ -54,6 +56,8 @@ export const SUPER_ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
   'print.templates.manage',
   'patients.history.view_all',
   'radiology.report.replace',
+  // raising a scan order is a reception task, like making a visit or ordering tests (admins never do it)
+  'radiology.orders.create',
 ];
 
 export const SYSTEM_ROLE_CODES = {

@@ -58,7 +58,10 @@ export type PendingVisit = {
   visitStatus: string;
   token: string | null;
   patient: { id: string; uhid: string; name: string };
-  doctor: { code: string; name: string };
+  /** Null for a scan raised at the reception for a walk-in. */
+  doctor: { code: string; name: string } | null;
+  /** Only on the Investigations page: set for a scan raised at the reception without a consultation. */
+  scanOrder?: { walkIn: boolean; emergency: boolean } | null;
   orders: PendingOrder[];
   totalPaise: number;
 };

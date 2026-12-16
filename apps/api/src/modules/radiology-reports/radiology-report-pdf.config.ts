@@ -31,6 +31,7 @@ export const REPORT_PDF = {
     uhid: 'UHID',
     visitDate: 'Visit date',
     referredBy: 'Referred by',
+    walkIn: 'Walk-in',
     scan: 'Scan',
     scanDone: 'Scan done',
     findings: 'Findings',

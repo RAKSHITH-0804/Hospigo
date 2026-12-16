@@ -33,6 +33,7 @@ export const RADIOLOGIST_PERMISSIONS: readonly string[] = [
 export const RADIOLOGY_COUNTER_PERMISSIONS: readonly string[] = [
   P.dashboardRead,
   P.ordersRead,
+  P.ordersCreate,
   P.billsCollect,
   P.billsRead,
 ];

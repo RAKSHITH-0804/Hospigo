@@ -23,6 +23,7 @@ import {
   loadPendingScans,
 } from '@/lib/radiology/client';
 import { EMPTY_VALUE } from '@/lib/patients/format';
+import { NewScanOrder } from '@/components/investigations/new-scan-order';
 
 const copy = staffCopy.opd.tests.reception;
 const hubCopy = staffCopy.investigations;
@@ -61,6 +62,7 @@ export function TestsToBill({
   refreshSeconds,
   mode = 'opd',
   wording,
+  canCreateScanOrder = false,
 }: {
   initial: PendingTestsResponse;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
@@ -68,6 +70,8 @@ export function TestsToBill({
   /** Which calls bill: the OPD lab tests, the Investigations page (lab tests and scans together) or the scan-only desk. */
   mode?: keyof typeof MODES;
   wording?: ComponentProps<typeof TestsBillPanel>['wording'];
+  /** Shows "New scan order" (the reception raises a scan without a consultation). */
+  canCreateScanOrder?: boolean;
 }) {
   const { load: loadPending, submit: submitBill, print: printPath } = MODES[mode];
   const [items, setItems] = useState<PendingVisit[]>(initial.items);
@@ -77,6 +81,7 @@ export function TestsToBill({
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [scanOrderOpen, setScanOrderOpen] = useState(false);
   const inFlight = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -129,7 +134,19 @@ export function TestsToBill({
         </div>
       ),
     },
-    { id: 'doctor', header: copy.colDoctor, nowrap: true, cell: (v) => v.doctor.name },
+    {
+      id: 'doctor',
+      header: copy.colDoctor,
+      nowrap: true,
+      cell: (v) => (
+        <span className="inline-flex flex-wrap items-center gap-[var(--space-1)]">
+          {v.doctor ? v.doctor.name : hubCopy.scanOrder.walkIn}
+          {v.scanOrder?.emergency ? (
+            <Badge variant="danger">{hubCopy.scanOrder.emergency}</Badge>
+          ) : null}
+        </span>
+      ),
+    },
     {
       id: 'tests',
       header: copy.colTests,
@@ -170,16 +187,23 @@ export function TestsToBill({
         title={copy.title}
         description={copy.description}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            className="touch-target"
-            disabled={refreshing}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-            {refreshing ? copy.refreshing : copy.refresh}
-          </Button>
+          <>
+            {canCreateScanOrder ? (
+              <Button type="button" className="touch-target" onClick={() => setScanOrderOpen(true)}>
+                {hubCopy.scanOrder.newButton}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+              {refreshing ? copy.refreshing : copy.refresh}
+            </Button>
+          </>
         }
       />
       <p className="type-small text-muted-foreground" role="status">
@@ -187,6 +211,15 @@ export function TestsToBill({
         {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
       </p>
       {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
+      {scanOrderOpen ? (
+        <NewScanOrder
+          onClose={() => setScanOrderOpen(false)}
+          onCreated={() => {
+            setScanOrderOpen(false);
+            void refresh();
+          }}
+        />
+      ) : null}
 
       {items.length === 0 && !selected ? (
         <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />

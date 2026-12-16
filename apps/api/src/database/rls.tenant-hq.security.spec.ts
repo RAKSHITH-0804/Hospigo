@@ -1610,6 +1610,33 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Radiology batch 2: a scan raised at the reception without a consultation (a SCAN_ORDER visit, no doctor: a walk-in).
+    const scanOrderVisit = await prisma.opdVisit.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        patientId: sampleB.patients!,
+        doctorProfileId: null,
+        visitType: 'SCAN_ORDER',
+        visitDate: new Date(),
+        status: 'COMPLETED',
+        completedAt: new Date(),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_reception_orders = (
+      await prisma.radiologyReceptionOrder.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          visitId: scanOrderVisit.id,
+          walkIn: true,
+          emergency: true,
+          idempotencyKey: 'rls-sample-reception-order',
+          createdBy: sampleB.users!,
+        },
+      })
+    ).id;
     sampleB.radiology_report_notices = (
       await prisma.radiologyReportNotice.create({
         data: {

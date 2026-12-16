@@ -41,12 +41,15 @@ export type StudyView = {
   status: StudyStatus;
   contrastPossible: boolean;
   contrastUsed: boolean | null;
+  /** Raised at the reception as an emergency. */
+  emergency: boolean;
   createdAt: string;
   startedAt: string | null;
   doneAt: string | null;
   reportedAt: string | null;
   patient: { id: string; uhid: string; name: string; gender: string | null };
-  doctorName: string;
+  /** Null for a walk-in (a reception scan order without a doctor). */
+  doctorName: string | null;
   technicianName: string | null;
   consentRecorded: boolean;
   /** The current report (the file is opened through the report routes), or null. */
@@ -74,12 +77,13 @@ export function studyView(r: StudyRow): StudyView {
     status: r.status as StudyStatus,
     contrastPossible: r.contrastPossible,
     contrastUsed: r.contrastUsed,
+    emergency: r.emergency,
     createdAt: r.createdAt.toISOString(),
     startedAt: r.startedAt ? r.startedAt.toISOString() : null,
     doneAt: r.doneAt ? r.doneAt.toISOString() : null,
     reportedAt: r.reportedAt ? r.reportedAt.toISOString() : null,
     patient: r.visit.patient,
-    doctorName: r.visit.doctor.user.displayName,
+    doctorName: r.visit.doctor?.user.displayName ?? null,
     technicianName: r.technician?.displayName ?? null,
     consentRecorded: r.consents.length > 0,
     report: r.reports[0] ?? null,
@@ -133,7 +137,12 @@ export class RadiologyWorkService {
       const rows = await tx.radiologyStudy.findMany({
         where,
         // the Date column shows when it was billed, or (for finished scans) when it was done: sort by that
-        orderBy: [{ [byDone ? 'doneAt' : 'createdAt']: order }, { id: order }],
+        // an emergency scan sits at the top of the open work (the Date sort orders the rest)
+        orderBy: [
+          ...(byDone ? [] : [{ emergency: 'desc' as const }]),
+          { [byDone ? 'doneAt' : 'createdAt']: order },
+          { id: order },
+        ],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
         include: STUDY_INCLUDE,

@@ -36,6 +36,7 @@ const study = (over: Partial<StudyRow> = {}): StudyRow => ({
   status: 'DONE',
   contrastPossible: false,
   contrastUsed: false,
+  emergency: false,
   createdAt: '2026-12-16T05:00:00.000Z',
   startedAt: '2026-12-16T05:10:00.000Z',
   doneAt: '2026-12-16T05:20:00.000Z',

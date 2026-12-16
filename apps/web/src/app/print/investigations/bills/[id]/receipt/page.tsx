@@ -70,7 +70,7 @@ export default async function InvestigationReceiptPrintPage({
     bill: data.bill,
     token: null,
     patient: data.patient,
-    doctor: { name: data.doctorName },
+    doctor: data.doctorName ? { name: data.doctorName } : null,
     visitDate: data.visitDate,
     branch: { name: data.branchName },
   } as unknown as VisitView;

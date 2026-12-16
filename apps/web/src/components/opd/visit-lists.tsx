@@ -53,6 +53,12 @@ const PAYMENT_VARIANT: Record<BillView['paymentStatus'], BadgeVariant> = {
 };
 
 function typeLabel(type: VisitView['visitType']): string {
+  if (type === 'SCAN_ORDER') {
+    return copy.typeScanOrder;
+  }
+  if (type === 'REPORT_REVIEW') {
+    return copy.typeReportReview;
+  }
   return type === 'NEW' ? copy.typeNew : copy.typeFollowUp;
 }
 
@@ -133,7 +139,7 @@ export function VisitsPanel({
   }
   const columns: DataTableColumn<VisitView>[] = [
     { id: 'date', header: copy.dateCaption, cell: (v) => formatDateOnly(v.visitDate) },
-    { id: 'doctor', header: copy.doctorCaption, cell: (v) => v.doctor.name },
+    { id: 'doctor', header: copy.doctorCaption, cell: (v) => v.doctor?.name ?? copy.walkIn },
     { id: 'type', header: copy.typeCaption, cell: (v) => typeLabel(v.visitType) },
     {
       id: 'token',

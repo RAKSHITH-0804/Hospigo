@@ -23,6 +23,7 @@ export const API_RADIOLOGY_SUMMARY = '/radiology/reports/summary';
 /** Paths of our own route handlers (called from the browser). */
 export const RADIOLOGY_ROUTES = {
   pending: '/api/staff/radiology/orders/pending',
+  receptionOrder: '/api/staff/radiology/orders/reception',
   scans: '/api/staff/radiology/scans',
   consumables: '/api/staff/radiology/consumables',
   hubPending: '/api/staff/radiology/investigations/pending',
@@ -175,7 +176,8 @@ export type ReceiptRow = {
   paidPaise: number;
   refundedPaise: number;
   patient: { id: string; uhid: string; name: string };
-  doctorName: string;
+  /** Null for a walk-in (a scan raised at the reception without a doctor). */
+  doctorName: string | null;
   /** The names of the lines of the bill. */
   items: string[];
   scans: RadiologyScanBrief[];
@@ -211,7 +213,8 @@ export type InvestigationPrintData = {
     age: { years: number; months: number; days: number } | null;
     dobIsEstimated: boolean;
   };
-  doctorName: string;
+  /** Null for a walk-in (a scan raised at the reception without a doctor). */
+  doctorName: string | null;
   branchName: string;
   visitDate: string;
   scans: RadiologyScanBrief[];
@@ -231,12 +234,15 @@ export type StudyRow = {
   status: StudyStatus;
   contrastPossible: boolean;
   contrastUsed: boolean | null;
+  /** Raised at the reception as an emergency. */
+  emergency: boolean;
   createdAt: string;
   startedAt: string | null;
   doneAt: string | null;
   reportedAt: string | null;
   patient: { id: string; uhid: string; name: string; gender: string | null };
-  doctorName: string;
+  /** Null for a walk-in (a scan raised at the reception without a doctor). */
+  doctorName: string | null;
   technicianName: string | null;
   consentRecorded: boolean;
   report: { id: string; version: number; format: string } | null;
@@ -322,7 +328,8 @@ export type TypedReportData = {
     ageYears: number | null;
     age: { years: number; months: number; days: number } | null;
   };
-  doctorName: string;
+  /** Null for a walk-in (a scan raised at the reception without a doctor). */
+  doctorName: string | null;
   branchName: string;
   visitDate: string;
 };
@@ -352,9 +359,12 @@ export type ScanStatusRow = {
   visitId: string;
   token: string | null;
   patient: { id: string; uhid: string; name: string };
-  doctorName: string;
+  /** Null for a walk-in (a scan raised at the reception without a doctor). */
+  doctorName: string | null;
   scan: string;
   modality: string | null;
+  /** Raised at the reception as an emergency. */
+  emergency: boolean;
   status: string;
   billedAt: string;
   startedAt: string | null;
@@ -430,3 +440,14 @@ export type SummaryResponse = {
   waiting: { toScan: number; inProgress: number; toReport: number };
   lowStock: ConsumableRow[];
 };
+
+/** A scan raised at the reception without a consultation (another day, or an emergency). */
+export type ReceptionOrderBody = {
+  patientId: string;
+  chargeItemIds: string[];
+  /** Empty for a walk-in (no doctor; the report goes to the patient only). */
+  referredByDoctorProfileId?: string;
+  emergency: boolean;
+  idempotencyKey: string;
+};
+export type ReceptionOrderResponse = { replayed: boolean; visitId: string };

@@ -145,7 +145,12 @@ export function RadiologyWorklist({
       header: copy.columns.scan,
       cell: (s) => (
         <div className="flex flex-col">
-          <span className="type-label">{s.name}</span>
+          <span className="type-label inline-flex flex-wrap items-center gap-[var(--space-1)]">
+            {s.name}
+            {s.emergency ? (
+              <Badge variant="danger">{staffCopy.investigations.scanOrder.emergency}</Badge>
+            ) : null}
+          </span>
           <span className="type-small text-muted-foreground">
             {s.modality ? (kinds[s.modality] ?? s.modality) : ''}
             {s.contrastPossible ? ` · ${copy.contrastBadge}` : ''}
@@ -416,7 +421,10 @@ function ScanDialog({
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">
-          {fill(copy.patientLine, { uhid: study.patient.uhid, doctor: study.doctorName })}
+          {fill(copy.patientLine, {
+            uhid: study.patient.uhid,
+            doctor: study.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
+          })}
           {' · '}
           <Badge variant={STATUS_VARIANT[study.status]}>
             {status[study.status] ?? study.status}

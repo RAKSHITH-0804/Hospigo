@@ -349,6 +349,13 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     // the registration form's optional fields (Title, Relation, Consultant, Referred by, ...)
     registrationFields: true,
   });
+  // the hospital's free follow-up window (the starter sets its default)
+  if (hospital.followUpFreeDays !== undefined) {
+    await prisma.opdSettings.update({
+      where: { tenantId },
+      data: { followUpFreeDays: hospital.followUpFreeDays },
+    });
+  }
   // the registration fee and the test prices
   const registration = await prisma.chargeItem.findUniqueOrThrow({
     where: { tenantId_code: { tenantId, code: 'REG' } },

@@ -491,7 +491,8 @@ export class RadiologyReportsService {
           where: { id: studyId, tenantId: actor.tenantId },
           select: { visit: { select: { doctorProfileId: true } } },
         });
-        if (visit) {
+        // a walk-in scan has no doctor to tell: the report goes to the patient only
+        if (visit && visit.visit.doctorProfileId) {
           await tx.radiologyReportNotice.create({
             data: {
               tenantId: actor.tenantId,

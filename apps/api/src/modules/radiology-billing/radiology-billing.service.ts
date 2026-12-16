@@ -148,6 +148,11 @@ export class RadiologyBillingService {
       },
     });
     const byId = new Map(items.map((i) => [i.id, i]));
+    // a scan raised at the reception as an emergency sits at the top of the work list
+    const reception = await tx.radiologyReceptionOrder.findFirst({
+      where: { tenantId: actor.tenantId, visitId: info.visitId },
+      select: { emergency: true },
+    });
     for (const o of info.orders) {
       const item = byId.get(o.chargeItemId);
       if (onlyScans && item?.category !== 'RADIOLOGY') {
@@ -167,6 +172,7 @@ export class RadiologyBillingService {
           nameSnapshot: o.name,
           modality: item?.modality ?? null,
           contrastPossible: item?.radiologyProfile?.contrastPossible ?? false,
+          emergency: reception?.emergency ?? false,
         },
       });
       await tx.auditLog.create({
@@ -299,7 +305,7 @@ export class RadiologyBillingService {
           paidPaise: b.paidPaise,
           refundedPaise: b.refundedPaise,
           patient: b.visit.patient,
-          doctorName: b.visit.doctor.user.displayName,
+          doctorName: b.visit.doctor?.user.displayName ?? null,
           items: b.lines.map((l) => l.descriptionSnapshot),
           scans: b.radiologyStudies.map(briefOf),
           refundBlocked: b.radiologyStudies.some((s) => isDone(s.status)),
@@ -382,7 +388,7 @@ export class RadiologyBillingService {
           age,
           dobIsEstimated: p.dobIsEstimated,
         },
-        doctorName: bill.visit.doctor.user.displayName,
+        doctorName: bill.visit.doctor?.user.displayName ?? null,
         branchName: bill.visit.branch.name,
         visitDate: new Date(bill.visit.visitDate).toISOString().slice(0, 10),
         scans: bill.radiologyStudies.map(briefOf),
@@ -479,7 +485,7 @@ export class RadiologyBillingService {
         duplicate: earlier > 0,
         bill: view,
         patient: bill.visit.patient,
-        doctorName: bill.visit.doctor.user.displayName,
+        doctorName: bill.visit.doctor?.user.displayName ?? null,
         scans: bill.radiologyStudies.map(briefOf),
         refundBlocked: bill.radiologyStudies.some((s) => isDone(s.status)),
       };

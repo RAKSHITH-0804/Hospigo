@@ -134,7 +134,7 @@ export function renderReportPdf(c: ReportContent, head: Letterhead): Promise<Buf
     const a = pair(P.labels.ageSex, ageSex, left, y);
     const b = pair(P.labels.visitDate, dateText(c.visitDate), left + width / 2 + 6, y);
     y = Math.max(a, b) + 3;
-    const c1 = pair(P.labels.referredBy, c.doctorName, left, y);
+    const c1 = pair(P.labels.referredBy, c.doctorName ?? P.labels.walkIn, left, y);
     const scanName = c.scan.name;
     const c2 = pair(P.labels.scan, scanName, left + width / 2 + 6, y);
     y = Math.max(c1, c2) + 3;

@@ -422,6 +422,103 @@ async function buildRadiologyHistory(
       await call('get', `/radiology/reports/${reportId}/file`, doctor.token);
     }
   }
+  // Scans raised at the reception WITHOUT a consultation: an emergency walk-in (no doctor; waits at the top of the work list)
+  // and a patient who comes on another day with a doctor's referral (scanned and reported).
+  const receptionOrders: Array<{ walkIn: boolean; emergency: boolean; reported: boolean }> = [
+    { walkIn: true, emergency: true, reported: false },
+    { walkIn: false, emergency: false, reported: true },
+  ];
+  for (const [n, spec] of receptionOrders.entries()) {
+    const base = Date.now() - (receptionOrders.length - n) * 50 * 60_000;
+    clock.set(new Date(base));
+    const female = rand() < 0.5;
+    const city = pick(rand, CITIES);
+    const age = 25 + Math.floor(rand() * 45);
+    const created = await call('post', '/patients', tokens.reception, {
+      name: `${pick(rand, female ? FIRST_NAMES_F : FIRST_NAMES_M)} ${pick(rand, LAST_NAMES)}`,
+      gender: female ? 'F' : 'M',
+      dateOfBirth: new Date(Date.now() - age * 365.25 * 86400_000).toISOString().slice(0, 10),
+      phone: `${pick(rand, ['9', '8', '7'])}${String(Math.floor(rand() * 1e9)).padStart(9, '0')}`,
+      addressArea: pick(rand, city.areas),
+      addressCity: city.city,
+      addressState: city.state,
+      addressPincode: city.pin,
+    });
+    must(created, 'reception patient');
+    const scan = spec.emergency
+      ? (priced.find((p) => p.modality === 'CT') ?? priced[0]!)
+      : priced[(n + 1) % priced.length]!;
+    const referrer = spec.walkIn ? undefined : pick(rand, tokens.doctors);
+    const order = await call('post', '/radiology/orders/reception', tokens.reception, {
+      patientId: created.body.id as string,
+      chargeItemIds: [scan.id],
+      ...(referrer ? { referredByDoctorProfileId: referrer.profileId } : {}),
+      emergency: spec.emergency,
+      idempotencyKey: `SHOWRO-${tenantId.slice(-6)}-${n}-${Math.floor(rand() * 1e6)}`,
+    });
+    must(order, 'reception scan order');
+    const visitId = order.body.visitId as string;
+    clock.set(new Date(base + 5 * 60_000));
+    const orders = await call('get', `/opd/visits/${visitId}/investigations`, tokens.reception);
+    const due = scan.prices[0]?.amountPaise ?? 0;
+    const bill = await call(
+      'post',
+      `/radiology/investigations/${visitId}/bills`,
+      tokens.reception,
+      {
+        orderIds: (orders.body.orders as Array<{ id: string }>).map((o) => o.id),
+        idempotencyKey: `SHOWRR-${tenantId.slice(-6)}-${n}-${Math.floor(rand() * 1e6)}`,
+        expectedTotalPaise: due,
+        payments: [{ paymentModeCode: 'CASH', amountPaise: due }],
+      },
+    );
+    must(bill, 'reception scan bill');
+    made += 1;
+    if (!spec.reported) {
+      continue;
+    }
+    const study = (bill.body.scans as Array<{ id: string }>)[0]!;
+    const withContrast = scan.radiologyProfile?.contrastPossible === true && contrast.length > 0;
+    clock.set(new Date(base + 15 * 60_000));
+    if (withContrast) {
+      must(
+        await call('post', `/radiology/studies/${study.id}/consent`, tokens.technician, {
+          note: 'No allergy to contrast. Kidney function checked.',
+        }),
+        'consent',
+      );
+    }
+    must(
+      await call('post', `/radiology/studies/${study.id}/start`, tokens.technician, {
+        contrastUsed: withContrast,
+      }),
+      'start scan',
+    );
+    clock.set(new Date(base + 30 * 60_000));
+    must(
+      await call('post', `/radiology/studies/${study.id}/complete`, tokens.technician, {
+        contrastUsed: withContrast,
+        usage: [
+          ...(withContrast ? [{ consumableId: pick(rand, contrast).id, quantity: 1 }] : []),
+          ...(scan.modality === 'XRAY' && film.length > 0
+            ? [{ consumableId: pick(rand, film).id, quantity: 1 }]
+            : []),
+        ],
+      }),
+      'finish scan',
+    );
+    clock.set(new Date(base + 45 * 60_000));
+    must(
+      await call(
+        'post',
+        `/radiology/studies/${study.id}/report/typed`,
+        tokens.radiologist,
+        pick(rand, REPORT_TEXTS[scan.modality ?? 'XRAY'] ?? REPORT_TEXTS.XRAY!),
+      ),
+      'typed report',
+    );
+    reported += 1;
+  }
   clock.set(new Date());
   return { visits: made, reported };
 }

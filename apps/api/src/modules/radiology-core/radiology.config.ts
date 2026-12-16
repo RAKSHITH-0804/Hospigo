@@ -10,6 +10,7 @@ export const RADIOLOGY_PERMISSION_PREFIX = 'radiology.';
 export const RADIOLOGY_PERMISSION = {
   dashboardRead: 'radiology.dashboard.read',
   ordersRead: 'radiology.orders.read',
+  ordersCreate: 'radiology.orders.create',
   billsCollect: 'radiology.bills.collect',
   billsRead: 'radiology.bills.read',
   worklistRead: 'radiology.worklist.read',
@@ -95,6 +96,9 @@ export const RADIOLOGY_CONFIG = {
 } as const;
 
 /** Audit actions of the Radiology module. The trail keeps ids and field names, never what was typed. */
+/** The most scans one reception order may carry. */
+export const RADIOLOGY_RECEPTION_MAX_SCANS = 30;
+
 export const RADIOLOGY_AUDIT = {
   modalitiesChange: 'RADIOLOGY_MODALITIES_CHANGE',
   scanCreate: 'RADIOLOGY_SCAN_CREATE',
@@ -103,6 +107,7 @@ export const RADIOLOGY_AUDIT = {
   consumableUpdate: 'RADIOLOGY_CONSUMABLE_UPDATE',
   consumableAdjust: 'RADIOLOGY_CONSUMABLE_ADJUST',
   studyCreate: 'RADIOLOGY_STUDY_CREATE',
+  receptionOrder: 'RADIOLOGY_RECEPTION_ORDER',
   billPrint: 'RADIOLOGY_BILL_PRINT',
   consentRecord: 'RADIOLOGY_CONSENT_RECORD',
   studyStart: 'RADIOLOGY_STUDY_START',

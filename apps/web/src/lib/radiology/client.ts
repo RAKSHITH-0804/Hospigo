@@ -11,6 +11,8 @@ import {
   type ConsumableRow,
   type ConsumablesResponse,
   type PendingScansResponse,
+  type ReceptionOrderBody,
+  type ReceptionOrderResponse,
   type RadiologySettings,
   type ReportNotices,
   type ReportSavedResponse,
@@ -293,4 +295,14 @@ export function saveRadiologySettings(
   body: Pick<RadiologySettings, 'autoSend'>,
 ): Promise<PatientsApiResult<RadiologySettings>> {
   return patientsApi<RadiologySettings>(RADIOLOGY_ROUTES.settings, { method: 'PUT', body });
+}
+
+/** The reception raises a scan order without a consultation. The bill and the payment follow in Tests to bill. */
+export function createReceptionOrder(
+  body: ReceptionOrderBody,
+): Promise<PatientsApiResult<ReceptionOrderResponse>> {
+  return patientsApi<ReceptionOrderResponse>(RADIOLOGY_ROUTES.receptionOrder, {
+    method: 'POST',
+    body,
+  });
 }

@@ -95,7 +95,8 @@ export class PatientHistoryService {
       }
 
       const visits = await tx.opdVisit.findMany({
-        where: { tenantId: actor.tenantId, patientId },
+        // a reception scan order has no consultation to show
+        where: { tenantId: actor.tenantId, patientId, visitType: { not: 'SCAN_ORDER' } },
         orderBy: [{ visitDate: 'desc' }, { createdAt: 'desc' }],
         take: HISTORY_MAX_VISITS,
         select: {
@@ -119,29 +120,34 @@ export class PatientHistoryService {
       return {
         patientId,
         logged,
-        visits: visits.map((v): PatientHistoryVisit => {
+        visits: visits.flatMap((v): PatientHistoryVisit[] => {
+          if (!v.doctor) {
+            return [];
+          }
           const note = v.consultation;
           const now = note ? effectiveSnapshotOf(note) : null;
-          return {
-            visitId: v.id,
-            visitDate: isoDate(v.visitDate),
-            status: v.status,
-            branch: v.branch,
-            doctor: { id: v.doctor.id, name: v.doctor.user.displayName },
-            receptionSymptoms: v.receptionSymptoms,
-            consultation:
-              note && now
-                ? {
-                    complaints: now.complaints,
-                    diagnosis: now.diagnosis,
-                    advice: now.advice,
-                    followUpDate: now.followUpDate,
-                    completed: note.status === 'COMPLETED',
-                    amended: note.versions.length > 0,
-                  }
-                : null,
-            prescription: now ? now.prescription : [],
-          };
+          return [
+            {
+              visitId: v.id,
+              visitDate: isoDate(v.visitDate),
+              status: v.status,
+              branch: v.branch,
+              doctor: { id: v.doctor.id, name: v.doctor.user.displayName },
+              receptionSymptoms: v.receptionSymptoms,
+              consultation:
+                note && now
+                  ? {
+                      complaints: now.complaints,
+                      diagnosis: now.diagnosis,
+                      advice: now.advice,
+                      followUpDate: now.followUpDate,
+                      completed: note.status === 'COMPLETED',
+                      amended: note.versions.length > 0,
+                    }
+                  : null,
+              prescription: now ? now.prescription : [],
+            },
+          ];
         }),
       };
     });

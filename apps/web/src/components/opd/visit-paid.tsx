@@ -44,7 +44,7 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
     ...(visit.receptionSymptoms?.trim()
       ? ([[copy.symptoms, visit.receptionSymptoms.trim()]] as Array<[string, string]>)
       : []),
-    [copy.doctor, visit.doctor.name],
+    [copy.doctor, visit.doctor?.name ?? ''],
   ];
   const patientPath = `/app/patients/${encodeURIComponent(visit.patient.id)}`;
   return (
@@ -63,7 +63,7 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
           <p className="type-small">
             {copy.inQueue
               .replace('{patient}', visit.patient.name)
-              .replace('{doctor}', visit.doctor.name)
+              .replace('{doctor}', visit.doctor?.name ?? '')
               .replace('{token}', token)}
           </p>
         </div>

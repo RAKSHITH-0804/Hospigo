@@ -57,7 +57,9 @@ export function buildRadiologyReportSheet(input: {
               scan: data.scan.name,
               date: data.scan.doneAt ? formatDateOnly(data.scan.doneAt) : '',
             }),
-            fill(copy.referredBy, { doctor: data.doctorName }),
+            fill(copy.referredBy, {
+              doctor: data.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
+            }),
           ],
         },
       },

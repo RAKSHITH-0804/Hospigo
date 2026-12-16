@@ -102,6 +102,8 @@ export class DashboardService {
               branchId: inScope,
               visitDate: { gte: sinceDay },
               status: { not: 'CANCELLED' },
+              // a reception scan order is not a consultation: not in the queue counts or the doctor numbers
+              visitType: { not: 'SCAN_ORDER' },
             },
             select: {
               id: true,
@@ -151,6 +153,9 @@ export class DashboardService {
 
       const perDoctor = new Map<string, { name: string; visits: number }>();
       for (const v of visits) {
+        if (!v.doctorProfileId || !v.doctor) {
+          continue;
+        }
         perDoctor.set(v.doctorProfileId, {
           name: v.doctor.user.displayName,
           visits: (perDoctor.get(v.doctorProfileId)?.visits ?? 0) + 1,

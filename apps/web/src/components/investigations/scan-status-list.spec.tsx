@@ -32,6 +32,7 @@ const row = (over: Partial<ScanStatusRow> = {}): ScanStatusRow => ({
   doctorName: 'Dr. Vinayak Hegde',
   scan: 'X-ray chest PA view',
   modality: 'XRAY',
+  emergency: false,
   status: 'BILLED',
   billedAt: '2026-12-16T05:30:00.000Z',
   startedAt: null,
@@ -76,6 +77,19 @@ describe('Investigations, Scan status (read-only)', () => {
     expect(
       screen.queryByRole('button', { name: /^(start|complete|upload|send|type)/i }),
     ).toBeNull();
+  });
+
+  it('a walk-in scan shows no doctor name but the Walk-in word, and an emergency scan is tagged', () => {
+    render(
+      <ScanStatusList
+        initial={page([row({ doctorName: null, emergency: true, token: null })])}
+        initialErrorCode={null}
+        canOpenReport
+      />,
+    );
+    expect(screen.getByText(staffCopy.investigations.scanOrder.walkIn)).toBeTruthy();
+    expect(screen.getByText(staffCopy.investigations.scanOrder.emergency)).toBeTruthy();
+    expect(screen.queryByText('Dr. Vinayak Hegde', { selector: 'td' })).toBeNull();
   });
 
   it('opens the report and prints a copy only for a person who may read reports', () => {
