@@ -111,6 +111,7 @@ export const RADIOLOGY_AUDIT = {
   reportReplace: 'RADIOLOGY_REPORT_REPLACE',
   reportView: 'RADIOLOGY_REPORT_VIEW',
   reportShare: 'RADIOLOGY_REPORT_SHARE',
+  settingsChange: 'RADIOLOGY_SETTINGS_CHANGE',
 } as const;
 
 /** The steps of a scan, in order. The database also refuses going back (radiology_studies_guard). */
@@ -148,7 +149,21 @@ export const REPORT_SHARE = {
   channel: 'WHATSAPP',
   /** The same report is not sent again to the same patient within this many seconds (stops a double click and a flood). */
   cooldownSeconds: 60,
-  statuses: ['SENT', 'FAILED'],
+  /** What a send can end as. The NOT_SENT ones are written down for an automatic send that could not go. */
+  statuses: ['SENT', 'FAILED', 'NOT_SENT_NO_PHONE', 'NOT_SENT_NO_SENDER'],
+} as const;
+export type ReportShareStatus = (typeof REPORT_SHARE.statuses)[number];
+
+/**
+ * The typed report (the radiologist types Findings and Impression in the website). The limits match the database
+ * checks of radiology_reports. The text is kept as typed (line breaks kept, no markup).
+ */
+export const TYPED_REPORT = {
+  findingsMax: 20_000,
+  impressionMax: 5_000,
+  /** The typed report is served as a PDF made on the server; this is its name and type. */
+  contentType: 'application/pdf',
+  extension: 'pdf',
 } as const;
 
 /**

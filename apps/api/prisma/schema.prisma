@@ -398,9 +398,11 @@ model Hospital {
   radiologyContrastConsents RadiologyContrastConsent[]
   radiologyStudyUsages      RadiologyStudyUsage[]
 
-  radiologyReports      RadiologyReport[]
-  radiologyReportViews  RadiologyReportView[]
-  radiologyReportShares RadiologyReportShare[]
+  radiologyReports       RadiologyReport[]
+  radiologyReportViews   RadiologyReportView[]
+  radiologyReportShares  RadiologyReportShare[]
+  radiologySettings      RadiologySetting[]
+  radiologyReportNotices RadiologyReportNotice[]
 
   @@map("hospitals")
 }
@@ -567,6 +569,7 @@ model User {
   radiologyReportsUploaded  RadiologyReport[]      @relation("RadiologyReportUploader")
   radiologyReportViewsMade  RadiologyReportView[]  @relation("RadiologyReportViewer")
   radiologyReportSharesSent RadiologyReportShare[] @relation("RadiologyReportSender")
+  radiologySettingsUpdated  RadiologySetting[]     @relation("RadiologySettingUpdater")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1190,6 +1193,8 @@ model DoctorProfile {
   consultations       Consultation[]
   investigationOrders InvestigationOrder[]
   storedImages        StoredImage[]
+
+  radiologyReportNotices RadiologyReportNotice[] @relation("RadiologyReportNoticeDoctor")
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -3474,6 +3479,7 @@ model RadiologyStudy {
   usages   RadiologyStudyUsage[]
 
   reports RadiologyReport[]
+  notices RadiologyReportNotice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -3538,24 +3544,28 @@ model RadiologyReport {
   branchId         String   @map("branch_id")
   studyId          String   @map("study_id")
   version          Int
-  /// DOCX or PDF now; TEMPLATE (a typed report, no file) is room for later.
+  /// DOCX or PDF (a file) or TYPED (the radiologist typed Findings and Impression; no file).
   format           String
   storageKey       String?  @map("storage_key")
   contentType      String?  @map("content_type")
   originalFilename String?  @map("original_filename")
   sizeBytes        Int?     @map("size_bytes")
   sha256           String?
+  /// The typed text of a TYPED version (null for a file version). Never changes after it is written.
+  findings         String?
+  impression       String?
   /// Why the report was replaced (required from version 2).
   reason           String?
   isCurrent        Boolean  @default(true) @map("is_current")
   uploadedBy       String   @map("uploaded_by")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  study    RadiologyStudy         @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  uploader User                   @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
+  hospital Hospital                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy          @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  uploader User                    @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
   views    RadiologyReportView[]
   shares   RadiologyReportShare[]
+  notices  RadiologyReportNotice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studyId, version], map: "radiology_reports_study_version_key")
@@ -3593,9 +3603,11 @@ model RadiologyReportShare {
   studyId   String   @map("study_id")
   /// WHATSAPP now (the dev driver); room for others later.
   channel   String
-  /// SENT or FAILED (a database check).
+  /// SENT, FAILED, NOT_SENT_NO_PHONE or NOT_SENT_NO_SENDER (a database check).
   status    String
   sentBy    String   @map("sent_by")
+  /// True when the system sent it on its own right after the report was saved.
+  automatic Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -3605,4 +3617,45 @@ model RadiologyReportShare {
   @@unique([tenantId, id])
   @@index([tenantId, reportId, createdAt], map: "radiology_report_shares_report_idx")
   @@map("radiology_report_shares")
+}
+
+/// Radiology: the hospital's Radiology settings. At most one row per hospital, made the first time an admin changes it
+/// (auto_send is on when there is no row).
+model RadiologySetting {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  autoSend  Boolean  @default(true) @map("auto_send")
+  updatedBy String?  @map("updated_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updater  User?    @relation("RadiologySettingUpdater", fields: [tenantId, updatedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId], map: "radiology_settings_tenant_key")
+  @@map("radiology_settings")
+}
+
+/// Radiology: the ordering doctor's "New scan report" notice, one per report version and doctor. The only change after it is
+/// written is seen_at (once).
+model RadiologyReportNotice {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  branchId        String    @map("branch_id")
+  reportId        String    @map("report_id")
+  studyId         String    @map("study_id")
+  doctorProfileId String    @map("doctor_profile_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  seenAt          DateTime? @map("seen_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  study    RadiologyStudy  @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  doctor   DoctorProfile   @relation("RadiologyReportNoticeDoctor", fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, reportId, doctorProfileId], map: "radiology_report_notices_report_doctor_key")
+  @@index([tenantId, studyId], map: "radiology_report_notices_study_idx")
+  @@map("radiology_report_notices")
 }

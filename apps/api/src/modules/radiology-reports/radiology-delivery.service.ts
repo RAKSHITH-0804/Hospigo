@@ -1,13 +1,21 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { normalizePhoneIN } from '../../common/phone.normalize';
-import { TenantDb } from '../../database/tenant-db';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { MESSAGE_PROVIDER, type MessageProvider } from '../messaging/message.provider';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
 import { conflict, notFound, radiologyError } from '../radiology-core/radiology-errors';
 import { scopeFilter, studyScope } from '../radiology-core/radiology-scope';
-import { RADIOLOGY_AUDIT, REPORT_SHARE } from '../radiology-core/radiology.config';
+import {
+  RADIOLOGY_AUDIT,
+  REPORT_SHARE,
+  type ReportShareStatus,
+} from '../radiology-core/radiology.config';
+import { RadiologySettingsService } from './radiology-settings.service';
+
+/** The most unseen notices one doctor's indicator reads at once. */
+const NOTICE_LIST_MAX = 500;
 
 /** The words the patient gets. No link and no file: the patient collects the report from the hospital. */
 function shareText(hospitalName: string): string {
@@ -28,12 +36,14 @@ export class RadiologyDeliveryService {
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
     @Inject(MESSAGE_PROVIDER) private readonly messages: MessageProvider,
+    private readonly settings: RadiologySettingsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async forVisit(actor: RadiologyActor, visitId: string) {
     return this.tenantDb.withTenant(async (tx) => {
-      const only = scopeFilter(await studyScope(tx, this.access, actor));
+      const scope = await studyScope(tx, this.access, actor);
+      const only = scopeFilter(scope);
       if (!only) {
         return notFound();
       }
@@ -81,6 +91,23 @@ export class RadiologyDeliveryService {
           },
         },
       });
+      // the doctor's own "new report" notices that are still unseen (staff have none)
+      const unseen =
+        !scope.all && scope.ownDoctorId
+          ? new Set(
+              (
+                await tx.radiologyReportNotice.findMany({
+                  where: {
+                    tenantId: actor.tenantId,
+                    doctorProfileId: scope.ownDoctorId,
+                    studyId: { in: rows.map((r) => r.id) },
+                    seenAt: null,
+                  },
+                  select: { reportId: true },
+                })
+              ).map((n) => n.reportId),
+            )
+          : new Set<string>();
       const phoneKnown = this.phoneOf(visit.patient.phone) !== null;
       return {
         // a person who may send sees only whether sending can work, never the number
@@ -104,6 +131,7 @@ export class RadiologyDeliveryService {
                   sizeBytes: current.sizeBytes,
                   createdAt: current.createdAt.toISOString(),
                   lastSharedAt: current.shares[0]?.createdAt.toISOString() ?? null,
+                  unseen: unseen.has(current.id),
                 }
               : null,
           };
@@ -112,7 +140,109 @@ export class RadiologyDeliveryService {
     });
   }
 
+  /**
+   * The doctor's "New scan report" indicator: how many report notices are still unseen, and for which visits (so the queue can
+   * mark the rows). A person with no doctor profile has none. The count of one doctor never includes another doctor's.
+   */
+  async notices(actor: RadiologyActor): Promise<{
+    count: number;
+    visits: Array<{ visitId: string; reports: number }>;
+  }> {
+    return this.tenantDb.withTenant(async (tx) => {
+      const profile = await tx.doctorProfile.findFirst({
+        where: { tenantId: actor.tenantId, userId: actor.userId },
+        select: { id: true },
+      });
+      if (!profile) {
+        return { count: 0, visits: [] };
+      }
+      const rows = await tx.radiologyReportNotice.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          doctorProfileId: profile.id,
+          seenAt: null,
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: NOTICE_LIST_MAX,
+        select: { study: { select: { visitId: true } } },
+      });
+      const byVisit = new Map<string, number>();
+      for (const r of rows) {
+        byVisit.set(r.study.visitId, (byVisit.get(r.study.visitId) ?? 0) + 1);
+      }
+      return {
+        count: rows.length,
+        visits: [...byVisit].map(([visitId, reports]) => ({ visitId, reports })),
+      };
+    });
+  }
+
+  /** The button "Send to patient": the same send as the automatic one, but a refusal is an error the person sees. */
   async share(actor: RadiologyActor, reportId: string) {
+    const result = await this.deliver(actor, reportId, false);
+    switch (result.outcome) {
+      case 'SENT':
+        return {
+          id: result.id,
+          reportId,
+          channel: REPORT_SHARE.channel,
+          status: 'SENT' as const,
+          sentAt: result.sentAt.toISOString(),
+        };
+      case 'NOT_CURRENT':
+        return conflict('NOT_CURRENT');
+      case 'NOT_SENT_NO_PHONE':
+        return conflict('PATIENT_PHONE_MISSING');
+      case 'NOT_SENT_NO_SENDER':
+        return conflict('SENDER_NOT_SET_UP');
+      case 'TOO_SOON':
+        return conflict('SHARE_TOO_SOON');
+      default:
+        throw radiologyError(502, 'RADIOLOGY_CONFLICT', { reason: 'SEND_FAILED' });
+    }
+  }
+
+  /**
+   * Right after a report is saved: tell the patient it is ready, when the hospital's setting "Send reports automatically"
+   * is on. It never fails the caller: the report is already saved, and whatever happened (sent, no phone number, no
+   * sender, a failed try) is written down as the record of that send. Returns the outcome for the screen.
+   */
+  async autoSend(
+    actor: RadiologyActor,
+    reportId: string,
+  ): Promise<{ status: ReportShareStatus | 'OFF' | 'TOO_SOON' | 'NOT_CURRENT' }> {
+    try {
+      const on = await this.tenantDb.withTenant((tx) =>
+        this.settings.autoSendIn(tx, actor.tenantId),
+      );
+      if (!on) {
+        return { status: 'OFF' };
+      }
+      const result = await this.deliver(actor, reportId, true);
+      return { status: result.outcome };
+    } catch (error) {
+      this.logger.warn(`an automatic send of a report did not complete: ${String(error)}`);
+      return { status: 'FAILED' };
+    }
+  }
+
+  /**
+   * The one place that sends. It reads the patient's registered phone for this call only (never kept), refuses a second
+   * send of the same report within the cooldown, and writes one record per outcome (no number, no text). `automatic` marks
+   * a send the system made on its own (the person of record is then the one who saved the report) and also writes down the
+   * outcomes that need no error, so the status screens can say "not sent: no number".
+   */
+  private async deliver(
+    actor: RadiologyActor,
+    reportId: string,
+    automatic: boolean,
+  ): Promise<
+    | { outcome: 'SENT'; id: string; sentAt: Date }
+    | {
+        outcome: 'NOT_SENT_NO_PHONE' | 'NOT_SENT_NO_SENDER' | 'TOO_SOON' | 'NOT_CURRENT' | 'FAILED';
+      }
+  > {
     const now = this.clock.now();
     let failedStudyId: string | null = null;
     try {
@@ -131,11 +261,7 @@ export class RadiologyDeliveryService {
           return notFound();
         }
         if (!report.isCurrent) {
-          return conflict('NOT_CURRENT');
-        }
-        const phone = this.phoneOf(report.study.patient.phone);
-        if (!phone) {
-          return conflict('PATIENT_PHONE_MISSING');
+          return { outcome: 'NOT_CURRENT' as const };
         }
         // Taking the scan's row first queues two sends of the same report: the second one sees the first one's record.
         const locked = await tx.radiologyStudy.updateMany({
@@ -145,6 +271,39 @@ export class RadiologyDeliveryService {
         if (locked.count !== 1) {
           return notFound();
         }
+        const record = async (status: Exclude<ReportShareStatus, 'FAILED'>) => {
+          const row = await tx.radiologyReportShare.create({
+            data: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              reportId: report.id,
+              studyId: report.studyId,
+              channel: REPORT_SHARE.channel,
+              status,
+              sentBy: actor.userId,
+              automatic,
+            },
+            select: { id: true, createdAt: true },
+          });
+          await tx.auditLog.create({
+            data: {
+              tenantId: actor.tenantId,
+              actorUserId: actor.userId,
+              branchId: actor.branchId,
+              action: RADIOLOGY_AUDIT.reportShare,
+              entityType: 'radiology_report',
+              entityId: report.id,
+              // channel and result only: never the number or the words
+              metadata: {
+                channel: REPORT_SHARE.channel,
+                status,
+                version: report.version,
+                automatic,
+              },
+            },
+          });
+          return row;
+        };
         const since = new Date(now.getTime() - REPORT_SHARE.cooldownSeconds * 1000);
         const recent = await tx.radiologyReportShare.findFirst({
           where: {
@@ -156,7 +315,19 @@ export class RadiologyDeliveryService {
           select: { id: true },
         });
         if (recent) {
-          return conflict('SHARE_TOO_SOON');
+          return { outcome: 'TOO_SOON' as const };
+        }
+        const phone = this.phoneOf(report.study.patient.phone);
+        if (!phone) {
+          // a person pressing Send is told at once (and nothing is recorded); the automatic send keeps the record
+          if (automatic) {
+            await record('NOT_SENT_NO_PHONE');
+          }
+          return { outcome: 'NOT_SENT_NO_PHONE' as const };
+        }
+        if (!(await this.senderReady(tx, actor.tenantId))) {
+          await record('NOT_SENT_NO_SENDER');
+          return { outcome: 'NOT_SENT_NO_SENDER' as const };
         }
         const hospital = await tx.hospital.findFirst({
           where: { id: actor.tenantId },
@@ -164,43 +335,14 @@ export class RadiologyDeliveryService {
         });
         failedStudyId = report.studyId;
         await this.messages.send(REPORT_SHARE.channel, phone, shareText(hospital?.name ?? ''));
-        const row = await tx.radiologyReportShare.create({
-          data: {
-            tenantId: actor.tenantId,
-            branchId: actor.branchId,
-            reportId: report.id,
-            studyId: report.studyId,
-            channel: REPORT_SHARE.channel,
-            status: 'SENT',
-            sentBy: actor.userId,
-          },
-          select: { id: true, createdAt: true },
-        });
-        await tx.auditLog.create({
-          data: {
-            tenantId: actor.tenantId,
-            actorUserId: actor.userId,
-            branchId: actor.branchId,
-            action: RADIOLOGY_AUDIT.reportShare,
-            entityType: 'radiology_report',
-            entityId: report.id,
-            // channel and result only: never the number or the words
-            metadata: { channel: REPORT_SHARE.channel, status: 'SENT', version: report.version },
-          },
-        });
-        return {
-          id: row.id,
-          reportId: report.id,
-          channel: REPORT_SHARE.channel,
-          status: 'SENT' as const,
-          sentAt: row.createdAt.toISOString(),
-        };
+        const row = await record('SENT');
+        return { outcome: 'SENT' as const, id: row.id, sentAt: row.createdAt };
       });
     } catch (error) {
       if (failedStudyId === null) {
         throw error;
       }
-      // the provider refused: the failed try is written down (without the number), and the caller is told
+      // the provider refused: the failed try is written down (without the number)
       this.logger.warn(`a report could not be sent: ${String(error)}`);
       await this.tenantDb
         .withTenant(async (tx) => {
@@ -213,12 +355,21 @@ export class RadiologyDeliveryService {
               channel: REPORT_SHARE.channel,
               status: 'FAILED',
               sentBy: actor.userId,
+              automatic,
             },
           });
         })
         .catch((e: unknown) => this.logger.warn(`could not record a failed send: ${String(e)}`));
-      throw radiologyError(502, 'RADIOLOGY_CONFLICT', { reason: 'SEND_FAILED' });
+      return { outcome: 'FAILED' as const };
     }
+  }
+
+  /**
+   * Whether the hospital has a WhatsApp sender of its own. The per-hospital sender comes in a later step (the dev driver is
+   * the only provider now), so for now the answer is always yes; this is the one place that step changes.
+   */
+  private senderReady(_tx: TenantTx, _tenantId: string): Promise<boolean> {
+    return Promise.resolve(true);
   }
 
   private phoneOf(raw: string | null): string | null {

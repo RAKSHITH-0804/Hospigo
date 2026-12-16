@@ -76,8 +76,9 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
       expect(row!.sha256).toBe(createHash('sha256').update(pdf).digest('hex'));
       expect(row!.storageKey).toMatch(/^radiology\/reports\//);
       expect(existsSync(join(root(), k.A.tenant, row!.storageKey!))).toBe(true);
-      // nothing of the file is in the database or the audit trail
-      expect(JSON.stringify(row)).not.toContain('findings');
+      // nothing of the file is in the database or the audit trail (a file version has no typed text)
+      expect(row!.findings).toBeNull();
+      expect(row!.impression).toBeNull();
       const s = await study(id);
       expect(s.status).toBe('REPORTED');
       expect(s.reportedAt).not.toBeNull();

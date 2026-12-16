@@ -1591,6 +1591,24 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       })
     ).id;
 
+    // Radiology fixes (b): the hospital's Radiology settings and the doctor's "new scan report" notice.
+    sampleB.radiology_settings = (
+      await prisma.radiologySetting.create({
+        data: { tenantId: tenantB, autoSend: true, updatedBy: sampleB.users! },
+      })
+    ).id;
+    sampleB.radiology_report_notices = (
+      await prisma.radiologyReportNotice.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          doctorProfileId: sampleB.doctor_profiles!,
+        },
+      })
+    ).id;
+
     // Step 7-3: a print template of hospital B (the app role may change only its setting columns).
     const printTemplate = await prisma.printTemplate.create({
       data: {

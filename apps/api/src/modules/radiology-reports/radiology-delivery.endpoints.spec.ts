@@ -17,6 +17,11 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
   beforeAll(async () => {
     k = await bootRadiologyKit('del');
     provider = k.app.get<MessageProvider>(MESSAGE_PROVIDER);
+    // These tests press Send themselves: the automatic send (on by default) is switched off for both hospitals here and is
+    // tested in radiology-auto-send.endpoints.spec.ts.
+    for (const tenantId of [k.A.tenant, k.B.tenant]) {
+      await k.owner.radiologySetting.create({ data: { tenantId, autoSend: false } });
+    }
   });
   afterAll(async () => {
     await k.close();

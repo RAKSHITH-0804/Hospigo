@@ -110,11 +110,45 @@ export class RadiologyReportsController {
     return this.reports.replace(actorOf(req), idOf(id), file, body?.reason);
   }
 
+  @Post('studies/:id/report/typed')
+  @HttpCode(201)
+  @RadiologyRateClass('upload')
+  @RequirePermission(P.reportReplace, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'Type the first report of a finished scan: Findings and Impression (the radiologist only; no file is made)',
+  })
+  typedFirst(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.reports.typedFirst(actorOf(req), idOf(id), body);
+  }
+
+  @Put('studies/:id/report/typed')
+  @HttpCode(200)
+  @RadiologyRateClass('upload')
+  @RequirePermission(P.reportReplace, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'Edit the typed report as a new version (the radiologist only; the old versions are kept; a reason is recorded)',
+  })
+  typedReplace(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.reports.typedReplace(actorOf(req), idOf(id), body);
+  }
+
   @Get('studies/:id/reports')
   @RequireAnyPermission(READ_REPORT)
   @ApiOperation({ summary: 'The versions of the report of a scan, newest first' })
   versions(@Req() req: HttpReq, @Param('id') id: string) {
     return this.reports.versions(actorOf(req), idOf(id));
+  }
+
+  @Get('reports/:id/print-data')
+  @RequirePermission(P.reportRead, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'The text and the details a typed report prints with (the letterhead copy and the editor). Every opening is logged.',
+  })
+  printData(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.reports.printData(actorOf(req), idOf(id));
   }
 
   @Get('reports/:id/file')

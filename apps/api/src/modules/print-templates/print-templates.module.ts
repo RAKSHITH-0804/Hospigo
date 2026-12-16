@@ -12,7 +12,8 @@ import { PrintValuesService } from './print-values.service';
 @Module({
   imports: [AccessModule, ImagesModule],
   controllers: [PrintTemplatesController, PrintValuesController, PrintLibraryController],
-  exports: [PrintTemplatesService],
+  // PrintValuesService: the Radiology report PDF reads the hospital's letterhead values (read only, no other change)
+  exports: [PrintTemplatesService, PrintValuesService],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
     PrintTemplatesService,

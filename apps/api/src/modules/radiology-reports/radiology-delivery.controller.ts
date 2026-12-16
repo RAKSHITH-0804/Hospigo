@@ -54,6 +54,16 @@ export class RadiologyDeliveryController {
     return this.delivery.forVisit(actorOf(req), idOf(id));
   }
 
+  @Get('notices')
+  @RequirePermission(P.reportRead, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'The doctor\'s "New scan report" indicator: unseen reports of the doctor\'s own visits (a count and the visits)',
+  })
+  notices(@Req() req: HttpReq) {
+    return this.delivery.notices(actorOf(req));
+  }
+
   @Post('reports/:id/share')
   @HttpCode(201)
   @RadiologyRateClass('share')
