@@ -33,3 +33,42 @@ Not covered here (later steps): refund after a scan is done, consent before the 
 ### What this branch does not do
 
 Billing a scan (R3), the work list (R4), reports (R5), sharing (R6), totals (R7). Until R3 lands, a scan ordered in a hospital that has Radiology on waits on the Radiology list and cannot be billed anywhere (the lab desk skips it by design).
+
+## PR2 (`feature/radiology-r3-r5`): R3 billing, R4 work list, R5 reports
+
+### Answer to the open question (decided by the builder, as instructed)
+
+The Radiology counter bills with `radiology.bills.collect` ALONE (no OPD collect permission). `InvestigationsService.billInvestigations` checks `radiology.bills.collect` (module RADIOLOGY) when its scope is `RADIOLOGY_ONLY` and `opd.billing.collect` (module OPD) otherwise. Only the Radiology controller can ask for `RADIOLOGY_ONLY`; the OPD routes never do. The regression spec was extended: a Radiology-counter-only person gets 403 on the OPD lab bill, the lab bill still needs the OPD code, and a lab bill creates no scan work item. The Counter starting set no longer says it needs the OPD code.
+
+### R3: billing and payment
+
+- **One billing system.** `RadiologyBillingService` calls the OPD bill code (bill, lines, receipt, payments, ledger by trigger, number series, idempotency) with a hook `afterBilled` that runs in the SAME transaction and writes one `radiology_studies` row per paid scan (status BILLED). Nothing in the request can set a price, a discount or a total (a wrong `expectedTotalPaise` is refused with PRICE_CHANGED and nothing is written; unknown price fields are never used).
+- **Change to OPD billing (minimal):** a hook parameter and the collect-permission switch above. OPD passes no hook and behaves as before (regression spec).
+- **Bill list and receipt.** `GET /radiology/bills` (paged, search by bill number, name or UHID), `GET /radiology/bills/:id`, `GET /radiology/bills/:id/print-data`. Every print is audited; a later print is marked DUPLICATE. The receipt is a bare page under `/print/radiology/bills/:id/receipt` printed from the hidden frame (direct printing, no preview page). It uses an own receipt layout (not a new `PrintDocType`, which would touch a CODEOWNER file).
+- **No refund once the scan is done.** The database refuses it: a trigger on `refund_requests` and on `refunds` raises a check violation when any scan of the bill is DONE or REPORTED, so a request made earlier cannot be approved after the scan was done. The OPD refund code already turns a check violation into a clean 409 `RULE_REFUSED`; `opd-refunds` was NOT touched, so that route shows its generic "the situation just changed" sentence. The clear sentence "Scan is done, refund not allowed" is shown on the Radiology bill list and bill answers (`refundBlocked: true`). **Limit:** the whole bill is blocked as soon as ONE of its scans is done (the refund request has no per-scan figure).
+- **The scan record.** `radiology_studies` moves forward only (BILLED, IN_PROGRESS, DONE, REPORTED), its identity columns never change, it is never deleted, and a finished scan's technician, time and contrast answer cannot be rewritten (trigger). `pacs_ref` is the only room left for PACS.
+
+### R4: technician work
+
+- **Work list** `GET /radiology/studies` (paid scans, oldest first, `status=BILLED,IN_PROGRESS` by default, search, paged). No money on it. Readers: `worklist.read`, `report.upload` or `report.read`. Writers: `scan.perform` only.
+- **Consent first.** `POST /radiology/studies/:id/consent` writes one append-only row per scan (the written note stays in the record, never in the audit). Contrast (`contrastUsed = true`) is refused by the service AND the database when the scan's profile says contrast is not possible or no consent row exists.
+- **Start and done** are ONE conditional update on the status, so two clicks or two technicians cannot both win. A scan can be finished without a start. Done takes the contrast and film used: each line is one conditional decrement (never below zero, even with two scans at once), one `USAGE` stock move and one usage row pointing at it; the whole step is one transaction, so a refusal (`NOT_ENOUGH_STOCK`) changes nothing. Contrast stock is used only when contrast is used with a consent. The answer lists the items that are now running low.
+
+### R5: reports
+
+- **File rules** (`report-file.ts`, constants in `REPORT_LIMITS`): the real type is read from the bytes. PDF: `%PDF-` start, `%%EOF` near the end, refused when encrypted or holding `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile` or `/RichMedia`. Word: a zip with `[Content_Types].xml` and `word/document.xml`; every part is really unpacked under a hard limit (a small stated size hiding a big file is refused), encrypted parts, macros (`vbaProject`, macro-enabled content type), embedded or ActiveX parts and external template links are refused. An old Word file (OLE2, which is also how an encrypted .docx looks) is refused; `.doc`, `.dot`, `.docm`, `.dotm`, `.dotx` and `.rtf` names are refused with their own reason; the file name must match the real type. Limit 10 MB (a constant, like the other upload limits). The type the browser sends is never looked at.
+- **Storage.** `StorageService` under the hospital's own prefix, key `radiology/reports/<study>/<uuid>.<ext>` (no file name in the key), original kept, nothing in the database but the key, type, size, sha256 and the shown file name. The file is written first and removed again if the record cannot be saved.
+- **Versions.** `radiology_reports`: versions 1, 2, 3 without gaps (trigger), one current version per scan (partial unique index), the only change allowed afterwards is an older version stopping being current, never deleted; version 2 and later need a written reason (check). A report is added only to a scan that is DONE, and the scan becomes REPORTED (a scan cannot be REPORTED without a current report: trigger). Two reports for the same scan at the same moment queue on the scan's row.
+- **Who.** First report: `report.upload`. Replace: `report.replace` (Radiologist only; the Super Admin and Admin do not get it). Versions list: `report.read` or `report.upload`. Open: `report.read`.
+- **Viewing.** `GET /radiology/reports/:id/file` streams the file with `Cache-Control: no-store`, `nosniff` and a sandbox CSP. A PDF is shown inline, a Word file is an attachment. Every opening writes a row to `radiology_report_views` (append only) and an audit row (version and kind only). The browser reaches it through a Next route handler with its cookie; no token is ever in an address.
+- **Typed templates later.** `format = 'TEMPLATE'` (no file) is allowed by the table now.
+
+### Self-review (money, RLS, tokens, file upload)
+
+Attacked and covered by tests: wrong tenant and wrong branch on every route, replay of the same bill key (same bill, one work item), the same key for other scans (409), two clicks at the same moment, two keys for the same scan at the same moment (one wins), a lab test on the scan bill and a scan on the lab bill, short and split payments, a forced price or discount in the body, a refund asked before and approved after the scan was done, a status moved backwards or deleted in the database, contrast without consent (service and database), contrast on a scan that cannot use it, usage above stock, two scans competing for the last unit, finishing the same scan twice at once, items of another hospital or branch, hostile usage input, uploads of renamed programs, old Word, macro Word, encrypted files, zip bombs, PDFs with scripts or a launch action, cut-short PDFs, empty, no and oversized files, path tricks in the file name, replacing by a non-radiologist (including a real Admin with every other code), a replacement without a reason, two replacements at once, opening by people without the code, another hospital opening a report, every opening logged, and a database that refuses a report on a scan not done, a gap in versions, a second current version, any change to a version and any delete.
+
+Not covered by an automated test here: a real browser upload (Playwright was not run in this stage), printing from the hidden frame, and a Windows antivirus scanning stored files.
+
+### What this branch does not do
+
+The doctor's view of the report, the patient copy and the WhatsApp message (R6), the admin totals, Postman, the manual test file and the browser smoke (R7). The Nandavana dev data has no billed scan, finished scan or report yet.

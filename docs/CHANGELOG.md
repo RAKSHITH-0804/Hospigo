@@ -11,6 +11,14 @@
 ### Entry template
 
 ```markdown
+## 16 Dec 2026 (Radiology R3 to R5, branch feature/radiology-r3-r5)
+
+- **Billing and payment at the counter:** `POST /radiology/orders/:visitId/bills` bills the scans through the OPD bill, receipt, payments and numbers, with `radiology.bills.collect` alone (no OPD collect code). Each paid scan gets a work item in the same transaction. Scan bill list, receipt print data and a direct-print receipt page (`/print/radiology/bills/:id/receipt`, a second print says DUPLICATE). The OPD lab bill behaves as before (regression spec extended).
+- **No refund once a scan is done:** the database refuses a refund request or a refund while any scan of the bill is done; the Radiology screens say "Scan is done, refund not allowed". Migration `20261216100000_radiology_studies_billing`.
+- **Technician work list:** paid scans, consent to contrast recorded before the scan (database enforced), start, and done with the contrast and film used; counts go down in one step, never below zero, with a low-stock alert. Migration `20261216110000_radiology_scan_work`.
+- **Reports:** Word (.docx) or PDF, checked by the real bytes (old Word, macros, encryption, zip bombs and PDF scripts refused), stored per hospital, kept in versions, replaced only by the radiologist with a written reason, every opening logged. Migration `20261216120000_radiology_reports`.
+- New sidebar pages: Scan bills, Work list, Reports.
+
 ## 16 Dec 2026 (Radiology R0 to R2, branch feature/radiology-r0-r2)
 
 - **Radiology module scaffold:** 17 permission codes (`radiology.*`), four starting sets (Radiologist, Technician, Counter, Admin), a guarded API with a health route and a one-call dashboard, its own sidebar mode and page `/app/radiology`. Super Admin and Admin receive every code except `radiology.report.replace`.

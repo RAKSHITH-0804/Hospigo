@@ -13,18 +13,18 @@ Out of scope: PACS and DICOM (a nullable `pacs_ref` is the only room left), type
 | Branch                    | Steps                                                                                | Status                          |
 | ------------------------- | ------------------------------------------------------------------------------------ | ------------------------------- |
 | `feature/radiology-r0-r2` | R0 scaffold, R1 catalogue and prices, contrast and film, R2 doctor orders a scan     | Built, committed locally        |
-| `feature/radiology-r3-r5` | R3 billing and payment with direct print, R4 scan work list, R5 report upload        | See the tracker and the handoff |
+| `feature/radiology-r3-r5` | R3 billing and payment with direct print, R4 scan work list, R5 report upload        | Built, committed locally        |
 | `feature/radiology-r6-r7` | R6 doctor views the report, patient copy, WhatsApp, R7 admin reports, tests, Postman | See the tracker and the handoff |
 
 ## Tables (all with `tenant_id`, forced RLS, composite foreign keys, no DELETE grant)
 
-| Migration                                 | Tables                                                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `20261216090000_radiology_catalogue` (R1) | `radiology_hospital_modalities`, `radiology_scan_profiles`, `radiology_consumables`, `radiology_consumable_moves` (append only) |
-| R3 (studies and billing)                  | `radiology_studies` (one row per paid scan; `pacs_ref` room), a trigger that refuses a refund once a scan is done               |
-| R4 (scan work)                            | `radiology_contrast_consents`, `radiology_study_usage`                                                                          |
-| R5 (reports)                              | `radiology_reports` (versions, format, storage key, sha256), `radiology_report_views` (append only)                             |
-| R6 (sharing)                              | `radiology_report_shares` (status and time only, no phone number)                                                               |
+| Migration                                       | Tables                                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `20261216090000_radiology_catalogue` (R1)       | `radiology_hospital_modalities`, `radiology_scan_profiles`, `radiology_consumables`, `radiology_consumable_moves` (append only) |
+| `20261216100000_radiology_studies_billing` (R3) | `radiology_studies` (one row per paid scan; `pacs_ref` room), triggers that refuse a refund once a scan is done                 |
+| `20261216110000_radiology_scan_work` (R4)       | `radiology_contrast_consents`, `radiology_study_usage`                                                                          |
+| `20261216120000_radiology_reports` (R5)         | `radiology_reports` (versions, format, storage key, sha256), `radiology_report_views` (append only)                             |
+| R6 (sharing)                                    | `radiology_report_shares` (status and time only, no phone number)                                                               |
 
 A scan is a charge item of category RADIOLOGY (its price history, bills and numbers are the OPD ones); Radiology adds a profile row.
 
