@@ -4,7 +4,17 @@ import { staffCopy } from '../apps/web/src/config/staff-copy';
 
 /** The seeded demo users (fake hospitals; see docs/guides/dev-accounts.md). Passwords come from .env. */
 export type DemoRole =
-  'reception' | 'nurse' | 'doctor' | 'superadmin' | 'branchadmin' | 'pharmacist' | 'pharmacyadmin';
+  | 'reception'
+  | 'nurse'
+  | 'doctor'
+  | 'superadmin'
+  | 'branchadmin'
+  | 'pharmacist'
+  | 'pharmacyadmin'
+  | 'radiologist'
+  | 'radiotech'
+  | 'radiocounter'
+  | 'radioadmin';
 
 const ACCOUNTS: Record<
   DemoRole,
@@ -46,6 +56,27 @@ const ACCOUNTS: Record<
   },
   pharmacyadmin: {
     email: 'priya.sharma@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  // the Radiology people made by npm run prisma:seed-browser-people (Radiology is switched on for the fixture hospital)
+  radiologist: {
+    email: 'rohan.mehta@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  radiotech: {
+    email: 'suresh.pillai@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  radiocounter: {
+    email: 'divya.kamath@lakeshore.example.org',
+    accessCode: 'lakeshore-main',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  radioadmin: {
+    email: 'anjali.nair@lakeshore.example.org',
     accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
