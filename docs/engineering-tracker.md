@@ -244,14 +244,15 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 
 ## Phase 3 groundwork, run 2, part 2: charge item category (3 Dec)
 
-| Item                                                   | Status      | Notes                                                                            |
-| ------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------- |
-| Category (Lab, Radiology) and modality on charge items | Built       | Migration `20261203090000_charge_item_category`; all existing tests are LAB      |
-| Tests API and Excel columns                            | Built       | `/settings/tests*`; Category and Modality columns are optional                   |
-| Settings, OPD, Tests page and likely-scans list        | Built       | Nothing moves without a click; doctors and the desk still see both categories    |
-| Postman (8b masters, folder 3) and Playwright spec     | Built       | `e2e/opd-test-category.spec.ts`                                                  |
-| Category on investigation orders (snapshot)            | Not done    | Needs a column and a migration; decide with the Radiology orders step            |
-| Radiology study, report and file tables, print types   | In progress | R1, R3, R4, R5 tables built; own receipt page (no new print type); sharing is R6 |
+| Item                                                                     | Status      | Notes                                                                                                |
+| ------------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------- |
+| Category (Lab, Radiology) and modality on charge items                   | Built       | Migration `20261203090000_charge_item_category`; all existing tests are LAB                          |
+| Tests API and Excel columns                                              | Built       | `/settings/tests*`; Category and Modality columns are optional                                       |
+| Settings, OPD, Tests page and likely-scans list                          | Built       | Nothing moves without a click; doctors and the desk still see both categories                        |
+| Postman (8b masters, folder 3) and Playwright spec                       | Built       | `e2e/opd-test-category.spec.ts`                                                                      |
+| Investigations page, one receipt for lab tests and scans (fixes group a) | Built       | Reception bills scans; Radiology Counter removed from menus and dev data; see decisions-radiology.md |
+| Category on investigation orders (snapshot)                              | Not done    | Needs a column and a migration; decide with the Radiology orders step                                |
+| Radiology study, report and file tables, print types                     | In progress | R1, R3, R4, R5 tables built; own receipt page (no new print type); sharing is R6                     |
 
 - Pharmacy web screens W1 to W11: first manual-test fixes done on W4 and W6 (lost-answer lock, Bill this by id and quantity, change batch, staff search); stack replayed, nothing pushed. Details: `docs/decisions/decisions-pharmacy-billing.md`.
 - Pharmacy Postman collections (11) now run on Hospigo Local (Nandavana) and on the isolated stack: logins and branch code from the environment, `MT-` data new on each run. Not yet executed by Claude: run them once and log in the manual test file. Details: `docs/guides/postman-run.md` section 1b.

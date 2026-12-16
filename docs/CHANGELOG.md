@@ -11,6 +11,12 @@
 ### Entry template
 
 ```markdown
+## 16 Dec 2026 (Radiology fixes, group a: Investigations, one receipt, no Radiology Counter; branch feature/radiology-r6-r7)
+
+- **Investigations** page in the hospital menu (replaces "Lab and radiology"): **Tests to bill** lists lab tests and scans together and bills them with **one bill and one receipt**; **Receipts** finds a bill by bill number, receipt number, UHID or name, prints it again, or starts a refund request. "Tests to bill" moved out of the OPD queue (old address redirects). After "Take cash" the same panel shows **Paid** and **Print receipt**. The printed bill uses the hospital's design (A5 landscape).
+- **No Radiology Counter:** the reception bills scans. The Radiology menu lost Scans to bill and Scan bills; the Counter starting set stays in code, not created by `dev:reset`. New codes `radiology.status.read`, `radiology.report.version`; Technician handles the report file (read, upload, new version, send); the Radiologist does the technician's work too. Run `npm run roles:upgrade` and `npm run dev:reset`.
+- Detail and what is left (groups b and c): `docs/decisions/decisions-radiology.md`.
+
 ## 16 Dec 2026 (Radiology R6 and R7, branch feature/radiology-r6-r7)
 
 - **Doctor views the report:** a **Scan reports** block under the consultation (PDF opens in the browser, Word downloads, **Print copy** from a hidden frame). A doctor sees only the scans of their own visits (`GET /radiology/visits/:id/studies`); the work list of the whole branch is no longer open to `radiology.report.read` alone. The Doctor starting set carries `radiology.report.read` (no Radiology menu for it).

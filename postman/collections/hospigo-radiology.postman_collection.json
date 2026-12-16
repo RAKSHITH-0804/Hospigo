@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo Radiology (R0 to R7)",
-    "description": "Radiology end to end on the DEVELOPMENT database hospigo (Nandavana, branch nandavana-hubballi, made by npm run dev:reset): scans and prices, the doctor orders a scan, the counter bills it, the technician does it, the radiologist uploads the report (a PDF), the doctor opens it, the patient is told on WhatsApp (dev driver: nothing leaves the server) and the admin sees the totals. Import, pick the \"Hospigo Local\" environment (it holds baseUrl and the passwords as current values), and Run collection. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. Every name made by a run starts with MT- and a run id, so it can be run again. Each run adds one real patient, visit, bill and report to the dev database (nothing is ever deleted: bills and reports are append-only).",
+    "description": "Radiology end to end on the DEVELOPMENT database hospigo (Nandavana, branch nandavana-hubballi, made by npm run dev:reset): scans and prices, the doctor orders a scan, the reception bills it (one bill, one receipt), the technician does it, the radiologist uploads the report (a PDF), the doctor opens it, the patient is told on WhatsApp (dev driver: nothing leaves the server) and the admin sees the totals. Import, pick the \"Hospigo Local\" environment (it holds baseUrl and the passwords as current values), and Run collection. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. Every name made by a run starts with MT- and a run id, so it can be run again. Each run adds one real patient, visit, bill and report to the dev database (nothing is ever deleted: bills and reports are append-only).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -23,11 +23,6 @@
     {
       "key": "doctorEmail",
       "value": "vinayak.hegde@nandavana.example.org",
-      "type": "string"
-    },
-    {
-      "key": "counterEmail",
-      "value": "pooja.patil@nandavana.example.org",
       "type": "string"
     },
     {
@@ -152,51 +147,7 @@
           ]
         },
         {
-          "name": "3 Login Radiology Counter",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/hospital/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "hospital",
-                "login"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{counterEmail}}\", \"password\": \"{{staffPassword}}\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('rCounter', pm.response.json().accessToken);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "4 Login Radiology Technician",
+          "name": "3 Login Radiology Technician",
           "request": {
             "method": "POST",
             "header": [
@@ -240,7 +191,7 @@
           ]
         },
         {
-          "name": "5 Login Radiologist",
+          "name": "4 Login Radiologist",
           "request": {
             "method": "POST",
             "header": [
@@ -284,7 +235,7 @@
           ]
         },
         {
-          "name": "6 Login Radiology Admin",
+          "name": "5 Login Radiology Admin",
           "request": {
             "method": "POST",
             "header": [
@@ -333,7 +284,7 @@
       "name": "1 Who may call",
       "item": [
         {
-          "name": "7 No token is 401",
+          "name": "6 No token is 401",
           "request": {
             "method": "GET",
             "header": [],
@@ -361,7 +312,7 @@
           ]
         },
         {
-          "name": "8 The technician cannot read the totals (403)",
+          "name": "7 The technician cannot read the totals (403)",
           "request": {
             "method": "GET",
             "header": [
@@ -395,7 +346,7 @@
           ]
         },
         {
-          "name": "9 The radiologist cannot read the totals (403)",
+          "name": "8 The radiologist cannot read the totals (403)",
           "request": {
             "method": "GET",
             "header": [
@@ -429,13 +380,13 @@
           ]
         },
         {
-          "name": "10 The counter cannot open the work list (403)",
+          "name": "9 The reception cannot open the work list (403)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               }
             ],
             "url": {
@@ -462,7 +413,7 @@
           ]
         },
         {
-          "name": "11 The doctor cannot open the work list of the branch (403)",
+          "name": "10 The doctor cannot open the work list of the branch (403)",
           "request": {
             "method": "GET",
             "header": [
@@ -495,7 +446,7 @@
           ]
         },
         {
-          "name": "12 The doctor cannot send a report to the patient (403)",
+          "name": "11 The doctor cannot send a report to the patient (403)",
           "request": {
             "method": "POST",
             "header": [
@@ -535,7 +486,7 @@
       "name": "2 Scans and prices",
       "item": [
         {
-          "name": "13 Admin: the scan catalogue (a chest X-ray with a price)",
+          "name": "12 Admin: the scan catalogue (a chest X-ray with a price)",
           "request": {
             "method": "GET",
             "header": [
@@ -579,7 +530,7 @@
           ]
         },
         {
-          "name": "14 Admin: contrast and film counts",
+          "name": "13 Admin: contrast and film counts",
           "request": {
             "method": "GET",
             "header": [
@@ -613,7 +564,7 @@
           ]
         },
         {
-          "name": "15 The technician cannot change a price (403)",
+          "name": "14 The technician cannot change a price (403)",
           "request": {
             "method": "PUT",
             "header": [
@@ -665,7 +616,7 @@
       "name": "3 One scan from the doctor to the report",
       "item": [
         {
-          "name": "16 Reception: the doctors of this branch",
+          "name": "15 Reception: the doctors of this branch",
           "request": {
             "method": "GET",
             "header": [
@@ -702,7 +653,7 @@
           ]
         },
         {
-          "name": "17 Reception: register the patient (a valid mobile number, so the report can be sent)",
+          "name": "16 Reception: register the patient (a valid mobile number, so the report can be sent)",
           "request": {
             "method": "POST",
             "header": [
@@ -748,7 +699,7 @@
           ]
         },
         {
-          "name": "18 Reception: preview the visit fee",
+          "name": "17 Reception: preview the visit fee",
           "request": {
             "method": "POST",
             "header": [
@@ -796,7 +747,7 @@
           ]
         },
         {
-          "name": "19 Reception: create the visit and take the fee in cash",
+          "name": "18 Reception: create the visit and take the fee in cash",
           "request": {
             "method": "POST",
             "header": [
@@ -843,7 +794,7 @@
           ]
         },
         {
-          "name": "20 Doctor: start the consultation",
+          "name": "19 Doctor: start the consultation",
           "request": {
             "method": "POST",
             "header": [
@@ -878,7 +829,7 @@
           ]
         },
         {
-          "name": "21 Doctor: order the scan",
+          "name": "20 Doctor: order the scan",
           "request": {
             "method": "PUT",
             "header": [
@@ -926,23 +877,23 @@
           ]
         },
         {
-          "name": "22 Counter: the scan is on the \"Scans to bill\" list of the branch",
+          "name": "21 Reception: the scan is on the \"Tests to bill\" list (lab tests and scans together)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/orders/pending",
+              "raw": "{{baseUrl}}/radiology/investigations/pending",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
-                "orders",
+                "investigations",
                 "pending"
               ]
             }
@@ -955,22 +906,24 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const v = pm.response.json().items.find((x) => x.visitId === pm.collectionVariables.get('visitId'));",
-                  "pm.test('the visit waits at the counter', () => pm.expect(v).to.be.ok);",
-                  "pm.collectionVariables.set('orderId', v.orders[0].id);",
-                  "pm.collectionVariables.set('scanTotal', String(v.totalPaise));"
+                  "pm.test('the visit waits for billing', () => pm.expect(v).to.be.ok);",
+                  "const scan = v.orders.find((o) => o.category === 'RADIOLOGY');",
+                  "pm.test('the scan is tagged as a scan', () => pm.expect(scan).to.be.ok);",
+                  "pm.collectionVariables.set('orderId', scan.id);",
+                  "pm.collectionVariables.set('scanTotal', String(scan.pricePaise));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "23 Counter: bill the scan and take the payment (no price field, no discount)",
+          "name": "22 Reception: bill and take the payment (one bill, one receipt; no price field, no discount)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               },
               {
                 "key": "Content-Type",
@@ -978,13 +931,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/orders/{{visitId}}/bills",
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
-                "orders",
+                "investigations",
                 "{{visitId}}",
                 "bills"
               ]
@@ -1008,7 +961,9 @@
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "const b = pm.response.json();",
                   "pm.test('one work item was made, billed', () => { pm.expect(b.scans).to.have.length(1); pm.expect(b.scans[0].status).to.eql('BILLED'); });",
+                  "pm.test('one receipt', () => pm.expect(b.bill.receipts).to.have.length(1));",
                   "pm.collectionVariables.set('billId', b.bill.id);",
+                  "pm.collectionVariables.set('billNumber', b.bill.billNumber);",
                   "pm.collectionVariables.set('studyId', b.scans[0].id);"
                 ]
               }
@@ -1016,13 +971,13 @@
           ]
         },
         {
-          "name": "24 Counter: the same key again is the same bill (replay)",
+          "name": "23 Reception: the same key again is the same bill (replay)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               },
               {
                 "key": "Content-Type",
@@ -1030,13 +985,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/orders/{{visitId}}/bills",
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
-                "orders",
+                "investigations",
                 "{{visitId}}",
                 "bills"
               ]
@@ -1065,13 +1020,13 @@
           ]
         },
         {
-          "name": "25 Counter: a price sent in the body is refused",
+          "name": "24 Reception: a price sent in the body is refused",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               },
               {
                 "key": "Content-Type",
@@ -1079,13 +1034,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/orders/{{visitId}}/bills",
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
-                "orders",
+                "investigations",
                 "{{visitId}}",
                 "bills"
               ]
@@ -1113,22 +1068,23 @@
           ]
         },
         {
-          "name": "26 Counter: the receipt data",
+          "name": "25 Reception: the printed bill data (patient, doctor, lines, payment)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rCounter}}"
+                "value": "Bearer {{rRecv}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/bills/{{billId}}/print-data",
+              "raw": "{{baseUrl}}/radiology/investigations/bills/{{billId}}/print-data",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
+                "investigations",
                 "bills",
                 "{{billId}}",
                 "print-data"
@@ -1142,7 +1098,53 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('has the scan', () => pm.expect(pm.response.json().scans).to.have.length(1));"
+                  "const d = pm.response.json();",
+                  "pm.test('has the scan and the note rule', () => { pm.expect(d.scans).to.have.length(1); pm.expect(d.hasScans).to.eql(true); });",
+                  "pm.test('has patient, doctor and branch', () => { pm.expect(d.patient.uhid).to.be.a('string'); pm.expect(d.doctorName).to.be.a('string'); pm.expect(d.branchName).to.be.a('string'); });",
+                  "pm.test('the first print is not a duplicate', () => pm.expect(d.duplicate).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 Reception: Receipts finds the bill by its bill number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/receipts?q={{billNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "receipts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{billNumber}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const row = pm.response.json().items.find((x) => x.id === pm.collectionVariables.get('billId'));",
+                  "pm.test('the bill is found with its receipt number', () => { pm.expect(row).to.be.ok; pm.expect(row.receiptNumbers).to.have.length(1); });",
+                  "pm.test('its scan is listed', () => pm.expect(row.scans).to.have.length(1));"
                 ]
               }
             }
@@ -1334,13 +1336,13 @@
           ]
         },
         {
-          "name": "31 The technician cannot upload a report (403)",
+          "name": "31 The reception cannot upload a report (403)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rTech}}"
+                "value": "Bearer {{rRecv}}"
               }
             ],
             "url": {
@@ -1559,7 +1561,7 @@
           ]
         },
         {
-          "name": "36 Technician: cannot open a report (403)",
+          "name": "36 Technician: can open the report (200)",
           "request": {
             "method": "GET",
             "header": [
@@ -1587,7 +1589,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
