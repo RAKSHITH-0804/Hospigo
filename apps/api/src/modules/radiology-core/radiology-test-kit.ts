@@ -95,6 +95,7 @@ export async function bootRadiologyKit(prefix: string) {
       ...RADIOLOGY_COUNTER_PERMISSIONS,
       ...TECHNICIAN_PERMISSIONS,
       ...RADIOLOGIST_PERMISSIONS,
+      'opd.refunds.approve',
     ]),
   ];
   const perms = await owner.permission.findMany({ where: { code: { in: allCodes } } });
@@ -254,6 +255,9 @@ export async function bootRadiologyKit(prefix: string) {
     }
     await makeUser('recv', [...RECEPTION_PERMS, ...RADIOLOGY_COUNTER_PERMISSIONS], [main]);
     await makeUser('recvLab', RECEPTION_PERMS, [main]);
+    // the counter of Radiology with NO OPD code at all: bills scans with radiology.bills.collect alone
+    await makeUser('radCounter', RADIOLOGY_COUNTER_PERMISSIONS, [main]);
+    await makeUser('refunder', ['opd.refunds.approve', 'opd.billing.read'], [main]);
     await makeUser('admin', RADIOLOGY_ADMIN_PERMISSIONS, [main]);
     await makeUser('tech', TECHNICIAN_PERMISSIONS, [main]);
     await makeUser('radiologist', RADIOLOGIST_PERMISSIONS, [main]);
@@ -334,6 +338,46 @@ export async function bootRadiologyKit(prefix: string) {
   const order = (h: KitHospital, id: string, ids: string[]) =>
     put(h, 'doc', `/opd/visits/${id}/investigations`, { chargeItemIds: ids });
 
+  /** The orders of a visit by test code (made through the real OPD route). */
+  async function orderIdsOf(h: KitHospital, visitId: string): Promise<Record<string, string>> {
+    const res = await get(h, 'recv', `/opd/visits/${visitId}/investigations`);
+    expect(res.status).toBe(200);
+    return Object.fromEntries(res.body.orders.map((o: Loose) => [o.code, o.id]));
+  }
+
+  /**
+   * A visit whose scans the doctor ordered and the counter billed and took cash for, through the real routes.
+   * Returns the visit, the bill and the work items (studies) of the scans.
+   */
+  async function paidScans(
+    h: KitHospital,
+    keys: Array<'xray' | 'usg'> = ['xray'],
+  ): Promise<{ visitId: string; billId: string; studyIds: string[]; studies: Loose[] }> {
+    const v = await consulting(h);
+    expect(
+      (
+        await order(
+          h,
+          v.id,
+          keys.map((x) => h.items[x]!),
+        )
+      ).status,
+    ).toBe(200);
+    const ids = await orderIdsOf(h, v.id);
+    const codes = keys.map((x) => (x === 'xray' ? 'XR-CHEST' : 'USG-ABD'));
+    const res = await post(h, 'recv', `/radiology/orders/${v.id}/bills`, {
+      orderIds: codes.map((c) => ids[c]),
+      idempotencyKey: uniq('KEY-RB'),
+    });
+    expect(res.status).toBe(201);
+    return {
+      visitId: v.id,
+      billId: res.body.bill.id as string,
+      studyIds: res.body.scans.map((x: Loose) => x.id as string),
+      studies: res.body.scans,
+    };
+  }
+
   async function close(): Promise<void> {
     await app.close();
     await owner.$disconnect();
@@ -355,6 +399,8 @@ export async function bootRadiologyKit(prefix: string) {
     put,
     consulting,
     order,
+    orderIdsOf,
+    paidScans,
     newPatient,
     close,
   };

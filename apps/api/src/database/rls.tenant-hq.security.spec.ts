@@ -1481,10 +1481,29 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           refundedBy: approver.id,
         },
       });
-      return { request, refund };
+      return { request, refund, bill, line };
     });
     sampleB.refund_requests = refundSample.request.id;
     sampleB.refunds = refundSample.refund.id;
+
+    // Radiology R3: the work item of the scan on that bill (made after the refund rows: a done scan blocks later refunds).
+    sampleB.radiology_studies = (
+      await prisma.radiologyStudy.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          visitId: money.visit.id,
+          patientId: sampleB.patients!,
+          orderId: testOrder.id,
+          billId: refundSample.bill.id,
+          billLineId: refundSample.line.id,
+          chargeItemId: testItem.id,
+          codeSnapshot: testItem.code,
+          nameSnapshot: testItem.name,
+          modality: 'XRAY',
+        },
+      })
+    ).id;
 
     // Step 7-3: a print template of hospital B (the app role may change only its setting columns).
     const printTemplate = await prisma.printTemplate.create({

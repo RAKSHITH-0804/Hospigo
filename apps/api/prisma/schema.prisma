@@ -393,6 +393,8 @@ model Hospital {
   printLibraryAssignments     PrintLibraryAssignment[]
   terminologyOverrides        TerminologyOverride[]
 
+  radiologyStudies RadiologyStudy[]
+
   @@map("hospitals")
 }
 
@@ -445,6 +447,8 @@ model Branch {
   pharmacyGoodsReceipts   PharmacyGoodsReceipt[]
   pharmacyOpeningImports  PharmacyOpeningImport[]
   pharmacyStockBatches    PharmacyStockBatch[]
+
+  radiologyStudies RadiologyStudy[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -510,43 +514,45 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital                    Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  userBranches                UserBranch[]
-  roleAssignments             RoleAssignment[]
-  authSessions                AuthSession[]
-  actionTokens                AuthActionToken[]
-  auditLogs                   AuditLog[]             @relation("AuditActor")
-  createdPatients             Patient[]              @relation("PatientCreatedBy")
-  uhidFormatConfigs           UhidFormatConfig[]     @relation("UhidConfigCreatedBy")
-  patientFieldSettingsChanged PatientFieldSetting[]  @relation("FieldSettingChangedBy")
-  importBatchesCreated        ImportBatch[]          @relation("ImportBatchCreatedBy")
-  importBatchesApproved       ImportBatch[]          @relation("ImportBatchApprovedBy")
-  importBatchesUndone         ImportBatch[]          @relation("ImportBatchUndoneBy")
-  importExceptionsResolved    ImportException[]      @relation("ImportExceptionResolvedBy")
-  storedImagesMade            StoredImage[]          @relation("StoredImageCreator")
-  doctorProfiles              DoctorProfile[]
-  chargeItemPricesCreated     ChargeItemPrice[]      @relation("ChargeItemPriceCreatedBy")
+  hospital                     Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userBranches                 UserBranch[]
+  roleAssignments              RoleAssignment[]
+  authSessions                 AuthSession[]
+  actionTokens                 AuthActionToken[]
+  auditLogs                    AuditLog[]                @relation("AuditActor")
+  createdPatients              Patient[]                 @relation("PatientCreatedBy")
+  uhidFormatConfigs            UhidFormatConfig[]        @relation("UhidConfigCreatedBy")
+  patientFieldSettingsChanged  PatientFieldSetting[]     @relation("FieldSettingChangedBy")
+  importBatchesCreated         ImportBatch[]             @relation("ImportBatchCreatedBy")
+  importBatchesApproved        ImportBatch[]             @relation("ImportBatchApprovedBy")
+  importBatchesUndone          ImportBatch[]             @relation("ImportBatchUndoneBy")
+  importExceptionsResolved     ImportException[]         @relation("ImportExceptionResolvedBy")
+  storedImagesMade             StoredImage[]             @relation("StoredImageCreator")
+  doctorProfiles               DoctorProfile[]
+  chargeItemPricesCreated      ChargeItemPrice[]         @relation("ChargeItemPriceCreatedBy")
   radiologyConsumableMovesMade RadiologyConsumableMove[] @relation("RadiologyConsumableMoveCreator")
-  doctorFeesCreated           DoctorFee[]            @relation("DoctorFeeCreatedBy")
-  consultationVersionsEdited  ConsultationVersion[]  @relation("ConsultationVersionEditor")
-  patientViewsLogged          PatientViewLog[]       @relation("PatientViewLogViewer")
-  leaveRequestsMade           DoctorLeaveRequest[]   @relation("LeaveRequestedBy")
-  leaveRequestsDecided        DoctorLeaveRequest[]   @relation("LeaveDecidedBy")
-  opdVisitsCreated            OpdVisit[]             @relation("OpdVisitCreatedBy")
-  billsCreated                Bill[]                 @relation("BillCreatedBy")
-  paymentsReceived            Payment[]              @relation("PaymentReceivedBy")
-  receiptsIssued              Receipt[]              @relation("ReceiptIssuedBy")
-  addendaWritten              ConsultationAddendum[] @relation("AddendumAddedBy")
-  vitalsRecorded              VisitVitals[]          @relation("VitalsRecordedBy")
-  investigationsOrdered       InvestigationOrder[]   @relation("InvestigationOrderedBy")
-  investigationsResolved      InvestigationOrder[]   @relation("InvestigationResolvedBy")
-  refundsRequested            RefundRequest[]        @relation("RefundRequestedBy")
-  refundsDecided              RefundRequest[]        @relation("RefundDecidedBy")
-  refundsRecorded             Refund[]               @relation("RefundRecordedBy")
-  printTemplatesCreated       PrintTemplate[]        @relation("PrintTemplateCreatedBy")
-  printTemplatesUpdated       PrintTemplate[]        @relation("PrintTemplateUpdatedBy")
-  printValuesCreated          PrintValue[]           @relation("PrintValueCreatedBy")
-  printValuesUpdated          PrintValue[]           @relation("PrintValueUpdatedBy")
+  doctorFeesCreated            DoctorFee[]               @relation("DoctorFeeCreatedBy")
+  consultationVersionsEdited   ConsultationVersion[]     @relation("ConsultationVersionEditor")
+  patientViewsLogged           PatientViewLog[]          @relation("PatientViewLogViewer")
+  leaveRequestsMade            DoctorLeaveRequest[]      @relation("LeaveRequestedBy")
+  leaveRequestsDecided         DoctorLeaveRequest[]      @relation("LeaveDecidedBy")
+  opdVisitsCreated             OpdVisit[]                @relation("OpdVisitCreatedBy")
+  billsCreated                 Bill[]                    @relation("BillCreatedBy")
+  paymentsReceived             Payment[]                 @relation("PaymentReceivedBy")
+  receiptsIssued               Receipt[]                 @relation("ReceiptIssuedBy")
+  addendaWritten               ConsultationAddendum[]    @relation("AddendumAddedBy")
+  vitalsRecorded               VisitVitals[]             @relation("VitalsRecordedBy")
+  investigationsOrdered        InvestigationOrder[]      @relation("InvestigationOrderedBy")
+  investigationsResolved       InvestigationOrder[]      @relation("InvestigationResolvedBy")
+  refundsRequested             RefundRequest[]           @relation("RefundRequestedBy")
+  refundsDecided               RefundRequest[]           @relation("RefundDecidedBy")
+  refundsRecorded              Refund[]                  @relation("RefundRecordedBy")
+  printTemplatesCreated        PrintTemplate[]           @relation("PrintTemplateCreatedBy")
+  printTemplatesUpdated        PrintTemplate[]           @relation("PrintTemplateUpdatedBy")
+  printValuesCreated           PrintValue[]              @relation("PrintValueCreatedBy")
+  printValuesUpdated           PrintValue[]              @relation("PrintValueUpdatedBy")
+
+  radiologyStudiesDone RadiologyStudy[] @relation("RadiologyStudyTechnician")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -762,6 +768,8 @@ model Patient {
   customFieldValues PatientCustomFieldValue[]
   opdVisits         OpdVisit[]
   registrationFees  PatientRegistrationFee[]
+
+  radiologyStudies RadiologyStudy[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, uhid])
@@ -1274,11 +1282,13 @@ model ChargeItem {
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hospital            Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prices              ChargeItemPrice[]
   billLines           BillLine[]
   investigationOrders InvestigationOrder[]
   radiologyProfile    RadiologyScanProfile?
+
+  radiologyStudies RadiologyStudy[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1776,6 +1786,8 @@ model OpdVisit {
   investigationOrders InvestigationOrder[]
   refundRequests      RefundRequest[]
 
+  radiologyStudies RadiologyStudy[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@index([tenantId, branchId, doctorProfileId, status, queuedAt], map: "opd_visits_doctor_queue_idx")
@@ -1814,6 +1826,8 @@ model Bill {
   refundRequests RefundRequest[]
   refunds        Refund[]
 
+  radiologyStudies RadiologyStudy[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@unique([tenantId, billNumber])
@@ -1847,6 +1861,8 @@ model BillLine {
   doctorFee          DoctorFee?              @relation(fields: [tenantId, doctorFeeId], references: [tenantId, id], onDelete: Restrict)
   registrationFee    PatientRegistrationFee?
   investigationOrder InvestigationOrder?
+
+  radiologyStudy RadiologyStudy?
 
   @@unique([tenantId, id])
   @@unique([tenantId, billId, lineNo], map: "bill_lines_tenant_bill_line_no_key")
@@ -2123,6 +2139,8 @@ model InvestigationOrder {
   billLine   BillLine?     @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
   orderer    User          @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
   resolver   User?         @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
+
+  radiologyStudy RadiologyStudy?
 
   @@unique([tenantId, id])
   @@unique([tenantId, visitId, chargeItemId], map: "investigation_orders_visit_test_key")
@@ -3392,4 +3410,55 @@ model RadiologyConsumableMove {
   @@unique([tenantId, id])
   @@index([tenantId, consumableId, createdAt], map: "radiology_consumable_moves_item_idx")
   @@map("radiology_consumable_moves")
+}
+
+/// Radiology R3: the work item of ONE paid scan. Written in the same transaction as the bill; moves forward only
+/// (BILLED, IN_PROGRESS, DONE, REPORTED). The database refuses a refund once the scan is DONE.
+model RadiologyStudy {
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  branchId         String    @map("branch_id")
+  visitId          String    @map("visit_id")
+  patientId        String    @map("patient_id")
+  orderId          String    @map("order_id")
+  billId           String    @map("bill_id")
+  billLineId       String    @map("bill_line_id")
+  chargeItemId     String    @map("charge_item_id")
+  codeSnapshot     String    @map("code_snapshot")
+  nameSnapshot     String    @map("name_snapshot")
+  /// The kind of scan when it was billed (XRAY, USG, CT, ...).
+  modality         String?
+  contrastPossible Boolean   @default(false) @map("contrast_possible")
+  /// BILLED, IN_PROGRESS, DONE or REPORTED (a database check).
+  status           String    @default("BILLED")
+  technicianId     String?   @map("technician_id")
+  startedAt        DateTime? @map("started_at") @db.Timestamptz(3)
+  doneAt           DateTime? @map("done_at") @db.Timestamptz(3)
+  reportedAt       DateTime? @map("reported_at") @db.Timestamptz(3)
+  /// Null until the technician says whether contrast is used for this scan.
+  contrastUsed     Boolean?  @map("contrast_used")
+  /// Room for a later PACS link; nothing writes it yet.
+  pacsRef          String?   @map("pacs_ref")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital   Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch             @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  visit      OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  patient    Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  order      InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  bill       Bill               @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  billLine   BillLine           @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  chargeItem ChargeItem         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+  technician User?              @relation("RadiologyStudyTechnician", fields: [tenantId, technicianId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId])
+  @@unique([tenantId, orderId], map: "radiology_studies_order_key")
+  @@unique([tenantId, billLineId], map: "radiology_studies_bill_line_key")
+  @@index([tenantId, branchId, status, createdAt], map: "radiology_studies_worklist_idx")
+  @@index([tenantId, billId], map: "radiology_studies_bill_idx")
+  @@index([tenantId, visitId], map: "radiology_studies_visit_idx")
+  @@index([tenantId, patientId], map: "radiology_studies_patient_idx")
+  @@map("radiology_studies")
 }

@@ -95,4 +95,16 @@ export const RADIOLOGY_AUDIT = {
   consumableCreate: 'RADIOLOGY_CONSUMABLE_CREATE',
   consumableUpdate: 'RADIOLOGY_CONSUMABLE_UPDATE',
   consumableAdjust: 'RADIOLOGY_CONSUMABLE_ADJUST',
+  studyCreate: 'RADIOLOGY_STUDY_CREATE',
+  billPrint: 'RADIOLOGY_BILL_PRINT',
+  consentRecord: 'RADIOLOGY_CONSENT_RECORD',
+  studyStart: 'RADIOLOGY_STUDY_START',
+  studyComplete: 'RADIOLOGY_STUDY_COMPLETE',
+  reportUpload: 'RADIOLOGY_REPORT_UPLOAD',
+  reportReplace: 'RADIOLOGY_REPORT_REPLACE',
+  reportView: 'RADIOLOGY_REPORT_VIEW',
 } as const;
+
+/** The steps of a scan, in order. The database also refuses going back (radiology_studies_guard). */
+export const STUDY_STATUSES = ['BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED'] as const;
+export type StudyStatus = (typeof STUDY_STATUSES)[number];

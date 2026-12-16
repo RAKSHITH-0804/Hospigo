@@ -54,6 +54,28 @@ export type OrderView = {
   modality?: string | null;
 };
 
+/** One test of a bill that was just written: the Radiology module makes its work item from these, in the SAME transaction. */
+export type BilledOrder = {
+  orderId: string;
+  billLineId: string;
+  chargeItemId: string;
+  code: string;
+  name: string;
+  unitPricePaise: number;
+};
+
+/**
+ * Radiology hooks into the bill. It runs inside the bill's own transaction, so a work item exists exactly when the bill
+ * exists. OPD itself passes nothing and behaves as before.
+ */
+export type BillHooks = {
+  afterBilled?: (
+    tx: TenantTx,
+    info: { billId: string; visitId: string; patientId: string; orders: BilledOrder[] },
+    actor: Actor,
+  ) => Promise<void>;
+};
+
 export type BillInvestigationsResult = {
   replayed: boolean;
   visitId: string;
@@ -369,14 +391,20 @@ export class InvestigationsService {
     input: BillInvestigationsDto,
     actor: Actor,
     scope: TestScope = 'ALL',
+    hooks: BillHooks = {},
   ): Promise<BillInvestigationsResult> {
-    // The route needs opd.investigations.bill; taking the money is a separate permission.
-    if (!(await this.access.can('opd.billing.collect', actor.branchId, 'OPD'))) {
+    // The route needs opd.investigations.bill; taking the money is a separate permission. A scan bill (only the
+    // Radiology controller asks for RADIOLOGY_ONLY) is collected with the Radiology permission instead.
+    const collects =
+      scope === 'RADIOLOGY_ONLY'
+        ? await this.access.can('radiology.bills.collect', actor.branchId, RADIOLOGY_MODULE_CODE)
+        : await this.access.can('opd.billing.collect', actor.branchId, 'OPD');
+    if (!collects) {
       throw opdError(403, OpdErrorCode.FORBIDDEN);
     }
     try {
       return await this.tenantDb.withTenant((tx) =>
-        this.billInTx(tx, visitId, input, actor, scope),
+        this.billInTx(tx, visitId, input, actor, scope, hooks),
       );
     } catch (error) {
       // The same key sent at the same moment (double click): the other request won and has
@@ -433,6 +461,7 @@ export class InvestigationsService {
     input: BillInvestigationsDto,
     actor: Actor,
     scope: TestScope,
+    hooks: BillHooks,
   ): Promise<BillInvestigationsResult> {
     const replay = await this.replayInTx(tx, visitId, input, actor);
     if (replay) {
@@ -448,7 +477,7 @@ export class InvestigationsService {
     }
     const visit = await tx.opdVisit.findFirst({
       where: { id: visitId, tenantId, branchId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, patientId: true },
     });
     if (!visit) {
       throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
@@ -533,6 +562,7 @@ export class InvestigationsService {
         createdBy: userId,
       },
     });
+    const billedForHook: BilledOrder[] = [];
     for (const [index, l] of lines.entries()) {
       const line = await tx.billLine.create({
         data: {
@@ -558,6 +588,14 @@ export class InvestigationsService {
       if (moved.count !== 1) {
         throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
       }
+      billedForHook.push({
+        orderId: l.order.id,
+        billLineId: line.id,
+        chargeItemId: l.item.id,
+        code: l.item.code,
+        name: l.item.name,
+        unitPricePaise: l.unit,
+      });
     }
     for (const d of declined) {
       const moved = await tx.investigationOrder.updateMany({
@@ -652,6 +690,13 @@ export class InvestigationsService {
           },
         },
       });
+    }
+    if (hooks.afterBilled) {
+      await hooks.afterBilled(
+        tx,
+        { billId: bill.id, visitId, patientId: visit.patientId, orders: billedForHook },
+        actor,
+      );
     }
     return this.resultInTx(tx, actor, visitId, bill.id, false);
   }

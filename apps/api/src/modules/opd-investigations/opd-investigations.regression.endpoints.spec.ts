@@ -154,6 +154,40 @@ describe('OPD tests ordering and billing are unchanged by Radiology (HTTP)', () 
           ).status,
         ).toBe(403);
       });
+
+      it('R3: lab billing still needs opd.billing.collect (the Radiology collect code opens nothing here) and never makes a scan work item', async () => {
+        const v = await k.consulting(h());
+        await k.order(h(), v.id, [h().items.labA!]);
+        const id = (await k.get(h(), 'recvLab', `/opd/visits/${v.id}/investigations`)).body
+          .orders[0].id;
+        if (label === 'A') {
+          const counterOnly = await k.post(
+            h(),
+            'radCounter',
+            `/opd/visits/${v.id}/investigation-bills`,
+            {
+              orderIds: [id],
+              idempotencyKey: k.uniq('KEY-REGR'),
+            },
+          );
+          expect(counterOnly.status).toBe(403);
+        }
+        const ok = await k.post(h(), 'recvLab', `/opd/visits/${v.id}/investigation-bills`, {
+          orderIds: [id],
+          idempotencyKey: k.uniq('KEY-REGL'),
+        });
+        expect(ok.status).toBe(201);
+        expect(ok.body.bill).toMatchObject({ totalPaise: 30_000, paidPaise: 30_000 });
+        expect(await k.owner.radiologyStudy.count({ where: { visitId: v.id } })).toBe(0);
+        // the Radiology bill route refuses the same lab order whoever asks
+        if (label === 'A') {
+          const lab = await k.post(h(), 'radCounter', `/radiology/orders/${v.id}/bills`, {
+            orderIds: [id],
+            idempotencyKey: k.uniq('KEY-REGX'),
+          });
+          expect(lab.status).toBe(409);
+        }
+      });
     });
   }
 });
