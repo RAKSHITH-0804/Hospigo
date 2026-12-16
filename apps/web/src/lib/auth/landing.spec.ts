@@ -30,7 +30,12 @@ describe('landingPathFor (first page after sign-in)', () => {
 
   it('sends staff with ONLY Radiology permissions to the Radiology home, only when Radiology is on', () => {
     const on = ['OPD', 'RADIOLOGY'];
+    // the first working page of their menu, not the overview: a technician starts on the work list
     expect(landingPathFor(['radiology.worklist.read', 'radiology.scan.perform'], on)).toBe(
+      '/app/radiology/worklist',
+    );
+    // a counter person has only the overview
+    expect(landingPathFor(['radiology.bills.collect', 'radiology.dashboard.read'], on)).toBe(
       '/app/radiology',
     );
     expect(landingPathFor(['radiology.worklist.read'], ['OPD'])).toBe('/app');

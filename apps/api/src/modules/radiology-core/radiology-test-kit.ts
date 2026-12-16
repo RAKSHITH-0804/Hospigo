@@ -8,6 +8,7 @@ import { SECRET_KEY_ENV, SecretBox } from '../../common/secret-box';
 import { createOwnerPrisma } from '../../database/db-test.util';
 import { bootApp, prepareTestEnv } from '../../database/hospital-test-kit';
 import { AuthRedisService } from '../auth/auth-redis.service';
+import { ROLE_TEMPLATES } from '../staff/staff.config';
 import {
   RADIOLOGIST_PERMISSIONS,
   RADIOLOGY_ADMIN_PERMISSIONS,
@@ -36,6 +37,9 @@ const DOCTOR_PERMS = [
   'opd.notes.write',
   'opd.investigations.order',
 ] as const;
+/** What the real Receptionist starting set carries (OPD and the Radiology reading codes), taken from the template itself. */
+const REAL_RECEPTIONIST_PERMS: readonly string[] =
+  ROLE_TEMPLATES.find((t) => t.key === 'RECEPTIONIST')?.permissions ?? [];
 const RECEPTION_PERMS = [
   'opd.visits.create',
   'opd.visits.read',
@@ -66,7 +70,7 @@ export type RadiologyKit = Awaited<ReturnType<typeof bootRadiologyKit>>;
  *   A: OPD + Radiology on in the MAIN branch only (EAST has OPD but no Radiology), with lab tests and scans;
  *   B: OPD + Radiology on, with its own scans (to prove the hospitals never see each other);
  *   C: OPD only, with a lab test and a scan-category item (Radiology never switched on).
- * People of A (token branch MAIN unless named): recv (reception + counter), doc (doctor), admin (Radiology Admin),
+ * People of A (token branch MAIN unless named): recv (reception + counter), reception (the real Receptionist set), doc (doctor), admin (Radiology Admin),
  * tech, radiologist, nobody, adminEast (Radiology Admin in EAST, where the module is off).
  */
 export async function bootRadiologyKit(prefix: string) {
@@ -101,6 +105,7 @@ export async function bootRadiologyKit(prefix: string) {
     ...new Set([
       ...DOCTOR_PERMS,
       ...RECEPTION_PERMS,
+      ...REAL_RECEPTIONIST_PERMS,
       ...RADIOLOGY_ADMIN_PERMISSIONS,
       ...RADIOLOGY_COUNTER_PERMISSIONS,
       ...TECHNICIAN_PERMISSIONS,
@@ -279,6 +284,8 @@ export async function bootRadiologyKit(prefix: string) {
     }
     await makeUser('recv', [...RECEPTION_PERMS, ...RADIOLOGY_COUNTER_PERMISSIONS], [main]);
     await makeUser('recvLab', RECEPTION_PERMS, [main]);
+    // the real Receptionist starting set: no work-list, upload or totals code, so the scope rule is what lets them open a report
+    await makeUser('reception', REAL_RECEPTIONIST_PERMS, [main]);
     // the counter of Radiology with NO OPD code at all: bills scans with radiology.bills.collect alone
     await makeUser('radCounter', RADIOLOGY_COUNTER_PERMISSIONS, [main]);
     await makeUser('refunder', ['opd.refunds.approve', 'opd.billing.read'], [main]);
@@ -294,6 +301,8 @@ export async function bootRadiologyKit(prefix: string) {
     await makeUser('adminEast', RADIOLOGY_ADMIN_PERMISSIONS, [east]);
     // reads the scan status list and nothing else
     await makeUser('statusViewer', [RADIOLOGY_PERMISSION.statusRead], [main]);
+    // may read reports but has no doctor profile and no staff code: sees none (the scope rule)
+    await makeUser('readerOnly', [RADIOLOGY_PERMISSION.reportRead], [main]);
     await makeUser('nobody', [], [main]);
     // the doctor may read the reports of their own patients (the code the Doctor starting set carries)
     const doc = await makeUser('doc', [...DOCTOR_PERMS, RADIOLOGY_PERMISSION.reportRead], [main]);

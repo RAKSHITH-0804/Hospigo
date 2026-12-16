@@ -70,3 +70,20 @@ export function activeRadiologyKey(
   }
   return best?.key;
 }
+
+/** The permission that marks an admin of the hospital (Super Admin and Admin): they keep the two-level menu. */
+const HOSPITAL_ADMIN_PERMISSION = 'hospital.settings.read';
+
+/**
+ * Super Admin and Admin keep two levels (the hospital menu, then the Radiology menu inside Radiology). Every other role
+ * gets ONE sidebar with its own Radiology items directly, so a technician never starts on an empty hospital page.
+ */
+export function radiologyMenuIsFlat(permissions: readonly string[] | undefined): boolean {
+  return !(permissions ?? []).includes(HOSPITAL_ADMIN_PERMISSION);
+}
+
+/** The page a person who works in Radiology only starts on: the first working page (not the overview). */
+export function radiologyStartHref(permissions: readonly string[] | undefined): string {
+  const first = radiologyNavFor(permissions).find((item) => item.key !== 'dashboard');
+  return first?.href ?? RADIOLOGY_HOME_HREF;
+}

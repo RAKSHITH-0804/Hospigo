@@ -11,8 +11,9 @@ import {
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
-import { radiologyNavFor } from '@/config/radiology-nav';
-import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
+import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
+import { isRadiologyOnly, RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
 import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
@@ -31,9 +32,33 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   ).map((item) =>
     item.href === '/app/opd' ? { ...item, label: termOr(terms, 'queue', item.label) } : item,
   );
+  // The Radiology menu of this person (the pages they may open). Super Admin and Admin keep two levels (the hospital menu,
+  // then this menu inside Radiology); every other role gets ONE sidebar with these items directly.
+  const radiologyItems = radiologyNavFor(session.permissions).map((i) => ({
+    key: i.key,
+    href: i.href,
+    label: staffCopy.radiology.nav.items[i.key] ?? i.key,
+    alsoPaths: i.alsoPaths,
+  }));
+  const radiologyOnMenu = moduleItems.some((item) => item.href === RADIOLOGY_HOME_HREF);
+  const radiologyFlat =
+    radiologyOnMenu && radiologyItems.length > 0 && radiologyMenuIsFlat(session.permissions);
+  const radiologyFlatItems: ShellNavItem[] = radiologyFlat
+    ? radiologyItems.map((i) => ({
+        href: i.href,
+        label: i.label,
+        icon: i.key === 'dashboard' ? 'radiology' : `radiology-${i.key}`,
+      }))
+    : [];
+  // a person who works in Radiology only has no use for the hospital dashboard
+  const dropHospitalDashboard = radiologyFlat && isRadiologyOnly(session.permissions);
   // Dashboard first, then Patients, then clinical modules, then Settings last.
-  const dashboard = moduleItems.find((item) => item.href === '/app');
-  const modules = moduleItems.filter((item) => item.href !== '/app');
+  const dashboard = dropHospitalDashboard
+    ? undefined
+    : moduleItems.find((item) => item.href === '/app');
+  const modules = moduleItems.filter(
+    (item) => item.href !== '/app' && !(radiologyFlat && item.href === RADIOLOGY_HOME_HREF),
+  );
   const navItems: ShellNavItem[] = [];
   if (dashboard) {
     navItems.push(dashboard);
@@ -62,6 +87,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'investigations',
     });
   }
+  navItems.push(...radiologyFlatItems);
   navItems.push(...modules.filter((item) => item.href !== '/app/opd'));
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
@@ -105,13 +131,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       badge: i.badge,
     })),
   }));
-  // the Radiology menu of the sidebar's Radiology mode (the pages this person may open)
-  const radiologyItems = radiologyNavFor(session.permissions).map((i) => ({
-    key: i.key,
-    href: i.href,
-    label: staffCopy.radiology.nav.items[i.key] ?? i.key,
-    alsoPaths: i.alsoPaths,
-  }));
   const settingsGroups = groupSettingsSections(
     visibleSettingsSections(session.permissions, {
       canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
@@ -147,7 +166,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             <div className="viewport-fill">
               <AppShell
                 pharmacyGroups={pharmacyGroups}
-                radiologyItems={radiologyItems}
+                radiologyItems={radiologyFlat ? [] : radiologyItems}
                 settingsGroups={settingsGroups}
                 pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
                 brandLabel={staffCopy.brand}
