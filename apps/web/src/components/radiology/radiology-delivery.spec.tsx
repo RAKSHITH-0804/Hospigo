@@ -75,9 +75,16 @@ describe("the doctor's scan reports on a visit", () => {
     render(<VisitScans visitId="v1" initial={visit()} />);
     expect(screen.getByText('X-ray chest PA view')).toBeTruthy();
     expect(screen.getByText(staffCopy.radiology.studyStatus.REPORTED!)).toBeTruthy();
-    const open = screen.getByRole('link', { name: scans.open });
-    expect(open.getAttribute('href')).toBe('/api/staff/radiology/reports/r1/file');
-    expect(open.getAttribute('href')).not.toMatch(/token|bearer/i);
+    // a real button: it opens the report route in a new tab; no token is in the address
+    const opened = jest.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(screen.getByRole('button', { name: /Open the report of X-ray chest PA view/ }));
+    expect(opened).toHaveBeenCalledWith(
+      '/api/staff/radiology/reports/r1/file',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    expect(String(opened.mock.calls[0]![0])).not.toMatch(/token|bearer/i);
+    opened.mockRestore();
     expect(screen.getByText(scans.waiting)).toBeTruthy();
   });
 
@@ -85,8 +92,8 @@ describe("the doctor's scan reports on a visit", () => {
     const data = visit();
     data.items[0]!.report!.format = 'DOCX';
     render(<VisitScans visitId="v1" initial={data} />);
-    expect(screen.getByRole('link', { name: scans.download })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: scans.open })).toBeNull();
+    expect(screen.getByRole('button', { name: /Download the report of/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Open the report of/ })).toBeNull();
   });
 
   it('a doctor (no sending permission) sees no send button and learns nothing about the phone', () => {
@@ -158,10 +165,8 @@ describe("the doctor's scan reports on a visit", () => {
     data.items[0]!.report = { ...data.items[0]!.report!, format: 'TYPED', unseen: true };
     render(<VisitScans visitId="v1" initial={data} />);
     expect(screen.getByText(scans.newBadge)).toBeTruthy();
-    expect(screen.getByRole('link', { name: scans.open }).getAttribute('href')).toBe(
-      '/api/staff/radiology/reports/r1/file',
-    );
-    expect(screen.queryByRole('link', { name: scans.download })).toBeNull();
+    expect(screen.getByRole('button', { name: /Open the report of/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Download the report of/ })).toBeNull();
   });
 
   it('shows an error with a retry when the list could not be loaded', () => {

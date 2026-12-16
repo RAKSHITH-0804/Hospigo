@@ -9,6 +9,7 @@ import {
   RADIOLOGY_CONFIG as C,
   type StudyStatus,
 } from '../radiology-core/radiology.config';
+import { deliveryOf } from './radiology-status.service';
 import { isLow } from '../radiology-catalogue/radiology-consumables.service';
 import {
   parseComplete,
@@ -159,8 +160,20 @@ export class RadiologyWorkService {
       if (!row) {
         return notFound();
       }
+      const current = await tx.radiologyReport.findFirst({
+        where: { tenantId: actor.tenantId, studyId: id, isCurrent: true },
+        select: {
+          shares: {
+            orderBy: [{ createdAt: 'desc' }],
+            take: 5,
+            select: { status: true, createdAt: true },
+          },
+        },
+      });
       return {
         ...studyView(row),
+        // whether the current report reached the patient (null while there is no report)
+        delivery: current ? deliveryOf(current.shares) : null,
         usage: row.usages.map((u) => ({
           consumableId: u.consumable.id,
           name: u.consumable.name,

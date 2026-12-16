@@ -244,7 +244,11 @@ export type StudyRow = {
 
 export type StudiesResponse = { items: StudyRow[]; total: number; page: number; pageSize: number };
 
+/** Whether the current report reached the patient (null while there is no report). */
+export type StudyDelivery = { sent: boolean; at: string | null; reason: string | null };
+
 export type StudyDetail = StudyRow & {
+  delivery?: StudyDelivery | null;
   usage: Array<{
     consumableId: string;
     name: string;

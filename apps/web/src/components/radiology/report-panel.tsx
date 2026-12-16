@@ -1,20 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
+import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
 import { loadStudy, shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
 import { printReportCopy } from '@/lib/radiology/print-report';
-import {
-  radiologyReportFileHref,
-  reportOpensInBrowser,
-  type StudyRow,
-} from '@/lib/radiology/types';
-import { ReportLink, ReportTypedForm, ReportUploadForm, ReportVersionsList } from './report-forms';
+import { downloadReportFile, openReportFile } from '@/lib/radiology/report-actions';
+import { reportOpensInBrowser, type StudyDelivery, type StudyRow } from '@/lib/radiology/types';
+import { ReportTypedForm, ReportUploadForm, ReportVersionsList } from './report-forms';
 
 const copy = staffCopy.radiology.reports;
 
@@ -53,6 +51,23 @@ export function ReportPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | 'send' | 'print'>(null);
   const report = row.report;
+  const gid = useId();
+  const [delivery, setDelivery] = useState<StudyDelivery | null>(null);
+
+  // whether the current report reached the patient (shown next to Send)
+  useEffect(() => {
+    let live = true;
+    if (row.report) {
+      void loadStudy(row.id).then((result) => {
+        if (live && result.ok) {
+          setDelivery(result.data.delivery ?? null);
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [row.id, row.report]);
 
   async function saved(message: string) {
     setMode(null);
@@ -74,6 +89,7 @@ export function ReportPanel({
     setBusy(null);
     if (result.ok) {
       setFlash(copy.sent);
+      setDelivery({ sent: true, at: new Date().toISOString(), reason: null });
     } else {
       setError(radiologyErrorMessage(result));
     }
@@ -89,6 +105,13 @@ export function ReportPanel({
     if (outcome === 'word') setFlash(copy.printWord);
     if (outcome === 'failed') setError(copy.printFailed);
   }
+
+  const sentLine = !delivery
+    ? null
+    : delivery.sent
+      ? fill(copy.lastSent.sent!, { when: formatDateAndTime(delivery.at ?? '') })
+      : (copy.lastSent[delivery.reason ?? 'NOT_TRIED'] ?? copy.lastSent.NOT_TRIED);
+  const name = row.patient.name;
 
   return (
     <section className="section-stack" aria-label={copy.panelHeading}>
@@ -106,98 +129,144 @@ export function ReportPanel({
           ) : (
             <p className="type-label text-muted-foreground">{copy.panelNone}</p>
           )}
-          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-            {report && rights.read ? (
-              <>
+          {report && rights.read ? (
+            <div role="group" aria-labelledby={`${gid}-view`} className="dialog-group">
+              <div className="dialog-group-head">
+                <h4 id={`${gid}-view`} className="type-label-strong">
+                  {copy.groupView}
+                </h4>
+                <p className="type-label text-muted-foreground">{copy.groupViewHint}</p>
+              </div>
+              <div className="dialog-group-actions">
                 {reportOpensInBrowser(report.format) ? (
-                  <ReportLink id={report.id} format={report.format} label={copy.open} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={fill(copy.openLabel, { name })}
+                    onClick={() => openReportFile(report.id)}
+                  >
+                    {copy.open}
+                  </Button>
                 ) : null}
-                <a
-                  className="text-primary underline-offset-4 hover:underline"
-                  href={radiologyReportFileHref(report.id)}
-                  download
-                >
-                  {copy.download}
-                </a>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={busy !== null}
-                  aria-label={fill(copy.printLabel, { name: row.patient.name })}
-                  onClick={() => void print()}
+                  aria-label={fill(copy.downloadLabel, { name })}
+                  onClick={() => downloadReportFile(report.id)}
                 >
-                  {copy.print}
+                  {copy.download}
                 </Button>
-              </>
-            ) : null}
-            {report && rights.share ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy !== null}
-                aria-label={fill(copy.sendLabel, { name: row.patient.name })}
-                onClick={() => void send()}
-              >
-                {busy === 'send' ? copy.sending : copy.send}
-              </Button>
-            ) : null}
-            {!report && row.status === 'DONE' && rights.upload ? (
-              <Button
-                type="button"
-                className="touch-target"
-                aria-label={fill(copy.uploadLabel, { name: row.patient.name })}
-                onClick={() => setMode('upload')}
-              >
-                {copy.upload}
-              </Button>
-            ) : null}
-            {!report && row.status === 'DONE' && rights.type ? (
-              <Button
-                type="button"
-                variant={rights.upload ? 'outline' : 'default'}
-                className="touch-target"
-                aria-label={fill(copy.typeLabel, { name: row.patient.name })}
-                onClick={() => setMode('typed')}
-              >
-                {copy.type}
-              </Button>
-            ) : null}
-            {report && rights.version ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={fill(copy.replaceLabel, { name: row.patient.name })}
-                onClick={() => setMode('replace')}
-              >
-                {copy.replace}
-              </Button>
-            ) : null}
-            {report && rights.type ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={fill(copy.editTypedLabel, { name: row.patient.name })}
-                onClick={() => setMode('typed')}
-              >
-                {report.format === 'TYPED' ? copy.editTyped : copy.typeNewVersion}
-              </Button>
-            ) : null}
-            {report && (rights.read || rights.upload) ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={fill(copy.versionsLabel, { name: row.patient.name })}
-                onClick={() => setMode('versions')}
-              >
-                {copy.versions}
-              </Button>
-            ) : null}
-          </div>
+              </div>
+            </div>
+          ) : null}
+          {report && (rights.read || rights.share) ? (
+            <div role="group" aria-labelledby={`${gid}-print`} className="dialog-group">
+              <div className="dialog-group-head">
+                <h4 id={`${gid}-print`} className="type-label-strong">
+                  {copy.groupPrint}
+                </h4>
+                <p className="type-label text-muted-foreground">{copy.groupPrintHint}</p>
+              </div>
+              <div className="dialog-group-actions">
+                {rights.read ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy !== null}
+                    aria-label={fill(copy.printLabel, { name })}
+                    onClick={() => void print()}
+                  >
+                    {copy.print}
+                  </Button>
+                ) : null}
+                {rights.share ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy !== null}
+                    aria-label={fill(copy.sendLabel, { name })}
+                    onClick={() => void send()}
+                  >
+                    {busy === 'send' ? copy.sending : copy.send}
+                  </Button>
+                ) : null}
+              </div>
+              {rights.share && sentLine ? (
+                <p className="type-label text-muted-foreground">{sentLine}</p>
+              ) : null}
+            </div>
+          ) : null}
+          {(!report && row.status === 'DONE' && (rights.upload || rights.type)) ||
+          (report && (rights.version || rights.type || rights.read || rights.upload)) ? (
+            <div role="group" aria-labelledby={`${gid}-change`} className="dialog-group">
+              <div className="dialog-group-head">
+                <h4 id={`${gid}-change`} className="type-label-strong">
+                  {copy.groupChange}
+                </h4>
+                <p className="type-label text-muted-foreground">{copy.groupChangeHint}</p>
+              </div>
+              <div className="dialog-group-actions">
+                {!report && row.status === 'DONE' && rights.upload ? (
+                  <Button
+                    type="button"
+                    className="touch-target"
+                    aria-label={fill(copy.uploadLabel, { name })}
+                    onClick={() => setMode('upload')}
+                  >
+                    {copy.upload}
+                  </Button>
+                ) : null}
+                {!report && row.status === 'DONE' && rights.type ? (
+                  <Button
+                    type="button"
+                    variant={rights.upload ? 'outline' : 'default'}
+                    className="touch-target"
+                    aria-label={fill(copy.typeLabel, { name })}
+                    onClick={() => setMode('typed')}
+                  >
+                    {copy.type}
+                  </Button>
+                ) : null}
+                {report && rights.version ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={fill(copy.replaceLabel, { name })}
+                    onClick={() => setMode('replace')}
+                  >
+                    {copy.replace}
+                  </Button>
+                ) : null}
+                {report && rights.type ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={fill(copy.editTypedLabel, { name })}
+                    onClick={() => setMode('typed')}
+                  >
+                    {report.format === 'TYPED' ? copy.editTyped : copy.typeNewVersion}
+                  </Button>
+                ) : null}
+                {report && (rights.read || rights.upload) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={fill(copy.versionsLabel, { name })}
+                    onClick={() => setMode('versions')}
+                  >
+                    {copy.versions}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </>
       ) : null}
       {mode === 'upload' || mode === 'replace' ? (
@@ -223,7 +292,7 @@ export function ReportPanel({
           <ReportVersionsList studyId={row.id} canRead={rights.read} />
           <div>
             <Button type="button" variant="outline" onClick={() => setMode(null)}>
-              {copy.close}
+              {copy.backToReport}
             </Button>
           </div>
         </>

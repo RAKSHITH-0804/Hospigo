@@ -2808,6 +2808,49 @@
     gap: var(--space-3);
   }
 
+  /* A labelled group inside a pop-up: a small heading and a one-line hint, then its controls. */
+  .dialog-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .dialog-group-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .dialog-group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  /* One line per item used: item, quantity and Remove on the bottom line, so the three controls share one height. */
+  .usage-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(5rem, 1fr) auto;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  @media (max-width: 40rem) {
+    .usage-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .usage-row > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* A pop-up dialog: dimmed page behind, one panel in the middle, scrolls inside when tall. */
   .modal-backdrop {
     position: fixed;
@@ -3718,17 +3761,45 @@
   min-width: 0;
 }
 
+/* Under the note: the way back first, then the scan reports and the previous visits, each using the full width. */
 .consult-footer {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-3);
 }
 
+.consult-footer-back {
+  align-self: flex-start;
+}
+
 .consult-footer-previous {
-  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
+}
+
+/* One scan of a visit: name, step, report and the buttons in aligned columns (stacked on a phone). */
+.scan-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.5fr) auto minmax(6rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.scan-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 40rem) {
+  .scan-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 .consult-footer-previous .section-heading {

@@ -426,8 +426,9 @@ function ScanDialog({
 
         {working ? (
           <>
-            <fieldset disabled={busy !== null} className="section-stack">
-              <legend className="type-label-strong">{copy.contrastHeading}</legend>
+            <fieldset disabled={busy !== null} className="dialog-group">
+              <legend className="type-label-strong">{copy.consentGroup}</legend>
+              <p className="type-label text-muted-foreground">{copy.consentGroupHint}</p>
               {study.contrastPossible ? (
                 <>
                   <p className="type-label">{copy.contrastQuestion}</p>
@@ -480,8 +481,9 @@ function ScanDialog({
               )}
             </fieldset>
 
-            <fieldset disabled={busy !== null} className="section-stack">
-              <legend className="type-label-strong">{copy.usageHeading}</legend>
+            <fieldset disabled={busy !== null} className="dialog-group">
+              <legend className="type-label-strong">{copy.usageGroup}</legend>
+              <p className="type-label text-muted-foreground">{copy.usageGroupHint}</p>
               {itemsFailed ? <Alert tone="danger">{copy.stockLoadError}</Alert> : null}
               {items && items.length === 0 ? (
                 <p className="type-label text-muted-foreground">{copy.usageNoItems}</p>
@@ -489,60 +491,52 @@ function ScanDialog({
               {lines.length === 0 && items && items.length > 0 ? (
                 <p className="type-label text-muted-foreground">{copy.usageNone}</p>
               ) : null}
-              {lines.map((line) => {
-                const item = items?.find((i) => i.id === line.consumableId);
-                return (
-                  <div key={line.key} className="cluster-end">
-                    <SelectField
-                      label={copy.usageItemLabel}
-                      value={line.consumableId}
-                      onChange={(e) =>
-                        setLines((cur) =>
-                          cur.map((l) =>
-                            l.key === line.key ? { ...l, consumableId: e.target.value } : l,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="">{copy.usageChoose}</option>
-                      {(items ?? [])
-                        .filter((i) => i.id === line.consumableId || !chosen.has(i.id))
-                        .filter((i) => useContrast || i.kind !== 'CONTRAST')
-                        .map((i) => (
-                          <option key={i.id} value={i.id}>
-                            {i.name} ({fill(copy.usageOnHand, { onHand: i.onHand, unit: i.unit })})
-                          </option>
-                        ))}
-                    </SelectField>
-                    <InputField
-                      label={copy.usageQuantityLabel}
-                      inputMode="numeric"
-                      value={line.quantity}
-                      maxLength={4}
-                      autoComplete="off"
-                      hint={
-                        item
-                          ? fill(copy.usageOnHand, { onHand: item.onHand, unit: item.unit })
-                          : undefined
-                      }
-                      onChange={(e) =>
-                        setLines((cur) =>
-                          cur.map((l) =>
-                            l.key === line.key ? { ...l, quantity: e.target.value } : l,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setLines((cur) => cur.filter((l) => l.key !== line.key))}
-                    >
-                      {copy.usageRemove}
-                    </Button>
-                  </div>
-                );
-              })}
+              {lines.map((line) => (
+                <div key={line.key} className="usage-row">
+                  <SelectField
+                    label={copy.usageItemLabel}
+                    value={line.consumableId}
+                    onChange={(e) =>
+                      setLines((cur) =>
+                        cur.map((l) =>
+                          l.key === line.key ? { ...l, consumableId: e.target.value } : l,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="">{copy.usageChoose}</option>
+                    {(items ?? [])
+                      .filter((i) => i.id === line.consumableId || !chosen.has(i.id))
+                      .filter((i) => useContrast || i.kind !== 'CONTRAST')
+                      .map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} ({fill(copy.usageOnHand, { onHand: i.onHand, unit: i.unit })})
+                        </option>
+                      ))}
+                  </SelectField>
+                  <InputField
+                    label={copy.usageQuantityLabel}
+                    inputMode="numeric"
+                    value={line.quantity}
+                    maxLength={4}
+                    autoComplete="off"
+                    onChange={(e) =>
+                      setLines((cur) =>
+                        cur.map((l) =>
+                          l.key === line.key ? { ...l, quantity: e.target.value } : l,
+                        ),
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLines((cur) => cur.filter((l) => l.key !== line.key))}
+                  >
+                    {copy.usageRemove}
+                  </Button>
+                </div>
+              ))}
               {items && items.length > 0 ? (
                 <div>
                   <Button
@@ -561,31 +555,37 @@ function ScanDialog({
               ) : null}
             </fieldset>
 
-            <div className="cluster">
-              {!started ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="touch-target"
-                  disabled={busy !== null || consentNeeded}
-                  onClick={() => void run('start')}
-                >
-                  {busy === 'start' ? copy.starting : copy.start}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                className="touch-target"
-                disabled={busy !== null || consentNeeded || !quantitiesOk}
-                aria-busy={busy === 'complete'}
-                onClick={() => void run('complete')}
-              >
-                {busy === 'complete' ? copy.completing : copy.complete}
-              </Button>
-              <Button type="button" variant="outline" disabled={busy !== null} onClick={onClose}>
-                {copy.close}
-              </Button>
-            </div>
+            <fieldset disabled={busy !== null} className="dialog-group">
+              <legend className="type-label-strong">{copy.statusGroup}</legend>
+              <div className="dialog-group-actions">
+                {!started ? (
+                  <div className="dialog-group-head">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="touch-target"
+                      disabled={busy !== null || consentNeeded}
+                      onClick={() => void run('start')}
+                    >
+                      {busy === 'start' ? copy.starting : copy.start}
+                    </Button>
+                    <p className="type-label text-muted-foreground">{copy.startHint}</p>
+                  </div>
+                ) : null}
+                <div className="dialog-group-head">
+                  <Button
+                    type="button"
+                    className="touch-target"
+                    disabled={busy !== null || consentNeeded || !quantitiesOk}
+                    aria-busy={busy === 'complete'}
+                    onClick={() => void run('complete')}
+                  >
+                    {busy === 'complete' ? copy.completing : copy.complete}
+                  </Button>
+                  <p className="type-label text-muted-foreground">{copy.completeHint}</p>
+                </div>
+              </div>
+            </fieldset>
           </>
         ) : (
           <>
@@ -611,11 +611,6 @@ function ScanDialog({
                 ))}
               </ul>
             ) : null}
-            <div>
-              <Button type="button" variant="outline" onClick={onClose}>
-                {copy.close}
-              </Button>
-            </div>
           </>
         )}
       </div>

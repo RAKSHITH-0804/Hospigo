@@ -414,11 +414,6 @@ function ReportDialog({
         {dialog.mode === 'versions' ? (
           <>
             <ReportVersionsList studyId={row.id} canRead={canRead} />
-            <div>
-              <Button type="button" variant="outline" onClick={onClose}>
-                {copy.close}
-              </Button>
-            </div>
           </>
         ) : null}
       </div>

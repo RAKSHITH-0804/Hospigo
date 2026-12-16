@@ -171,6 +171,52 @@ describe('Scan work list', () => {
     );
   });
 
+  it('the scan window has three labelled groups with a hint each, one aligned row per item used, and ONE Close button', async () => {
+    render(<RadiologyWorklist initial={list(study())} initialErrorCode={null} canPerform />);
+    fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
+    await screen.findByText(work.contrastNotPossible);
+    for (const [heading, hint] of [
+      [work.consentGroup, work.consentGroupHint],
+      [work.usageGroup, work.usageGroupHint],
+    ] as const) {
+      const legend = screen.getByText(heading);
+      expect(legend.closest('fieldset')?.textContent).toContain(hint);
+    }
+    const status = screen.getByText(work.statusGroup).closest('fieldset')!;
+    // Start the scan and Scan done each carry their one-line hint
+    expect(status.textContent).toContain(work.startHint);
+    expect(status.textContent).toContain(work.completeHint);
+    expect(status.querySelectorAll('button')).toHaveLength(2);
+    // the row of an item: Item, Quantity and Remove together; Add item sits below the row
+    const add = await screen.findByRole('button', { name: work.usageAdd });
+    fireEvent.click(add);
+    const row = document.querySelector('.usage-row')!;
+    expect(row.querySelectorAll('select')).toHaveLength(1);
+    expect(row.querySelectorAll('input')).toHaveLength(1);
+    expect(row.querySelectorAll('button')).toHaveLength(1);
+    expect(row.textContent).toContain(work.usageRemove);
+    expect(row.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // the window's own Close is the only one
+    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(1);
+  });
+
+  it('a finished scan window has one Close button too', async () => {
+    api.loadStudy.mockResolvedValue({
+      ok: true,
+      data: { ...study({ status: 'DONE' }), usage: [], delivery: null },
+    });
+    render(
+      <RadiologyWorklist
+        initial={list(study({ status: 'DONE', doneAt: '2026-12-16T06:00:00.000Z' }))}
+        initialErrorCode={null}
+        canPerform={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
+    await screen.findByText(rep.panelHeading);
+    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(1);
+  });
+
   it('a person without the technician code can look but has no start or finish', async () => {
     api.loadStudy.mockResolvedValue({
       ok: true,

@@ -35,6 +35,21 @@ const REASON: Record<string, NotSentReason> = {
   FAILED: 'FAILED',
 };
 
+/** Whether the current report reached the patient, from its newest sends (newest first). Null while there is no report. */
+export function deliveryOf(
+  shares: ReadonlyArray<{ status: string; createdAt: Date }>,
+): NonNullable<ScanStatusRow['delivery']> {
+  const sent = shares.find((s) => s.status === 'SENT');
+  const latest = shares[0];
+  return sent
+    ? { sent: true, at: sent.createdAt.toISOString(), reason: null }
+    : {
+        sent: false,
+        at: null,
+        reason: latest ? (REASON[latest.status] ?? 'FAILED') : 'NOT_TRIED',
+      };
+}
+
 /**
  * The reception's read-only view of every scan of the active branch and where it stands. Nothing here changes a scan; the
  * only people who see it hold radiology.status.read (a code of its own, not the work list's). The branch always comes
@@ -139,18 +154,7 @@ export class RadiologyStatusService {
       const prefix = settings?.tokenPrefix ?? '';
       const items: ScanStatusRow[] = rows.map((r) => {
         const current = r.reports[0] ?? null;
-        let delivery: ScanStatusRow['delivery'] = null;
-        if (current) {
-          const sent = current.shares.find((s) => s.status === 'SENT');
-          const latest = current.shares[0];
-          delivery = sent
-            ? { sent: true, at: sent.createdAt.toISOString(), reason: null }
-            : {
-                sent: false,
-                at: null,
-                reason: latest ? (REASON[latest.status] ?? 'FAILED') : 'NOT_TRIED',
-              };
-        }
+        const delivery: ScanStatusRow['delivery'] = current ? deliveryOf(current.shares) : null;
         return {
           id: r.id,
           visitId: r.visitId,

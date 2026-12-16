@@ -53,6 +53,8 @@ const detail = (row: StudyRow): StudyDetail => ({ ...row, usage: [] });
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // the panel reads the scan once to show whether the report reached the patient
+  api.loadStudy.mockResolvedValue({ ok: true, data: { ...detail(study()), delivery: null } });
 });
 
 describe('the report part of a finished scan', () => {
@@ -232,12 +234,32 @@ describe('the report part of a finished scan', () => {
       },
     });
     render(<ReportPanel study={reported('TYPED')} rights={TECH} onChanged={() => undefined} />);
-    expect(screen.getByRole('link', { name: rep.open }).getAttribute('href')).toBe(
+    // every item is a real button (no links), in three labelled groups, each with a one-line hint
+    expect(screen.queryByRole('link')).toBeNull();
+    for (const [heading, hint] of [
+      [rep.groupView, rep.groupViewHint],
+      [rep.groupPrint, rep.groupPrintHint],
+      [rep.groupChange, rep.groupChangeHint],
+    ] as const) {
+      const group = screen.getByRole('group', { name: heading });
+      expect(group.textContent).toContain(hint);
+    }
+    const view = screen.getByRole('group', { name: rep.groupView });
+    expect(view.querySelectorAll('button')).toHaveLength(2);
+    const opened = jest.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(screen.getByRole('button', { name: /Open the report of Meena Rao/ }));
+    expect(opened).toHaveBeenCalledWith(
       '/api/staff/radiology/reports/r1/file',
+      '_blank',
+      'noopener,noreferrer',
     );
-    const download = screen.getByRole('link', { name: rep.download });
-    expect(download.getAttribute('href')).toBe('/api/staff/radiology/reports/r1/file');
-    expect(download.hasAttribute('download')).toBe(true);
+    const clicked = jest
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: /Download the report of Meena Rao/ }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+    opened.mockRestore();
+    clicked.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: /Print the report of Meena Rao/ }));
     await waitFor(() =>
       expect(print.printReportCopy).toHaveBeenCalledWith(
@@ -298,6 +320,32 @@ describe('the report part of a finished scan', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('Send to patient shows the last sent status, and it changes after a send', async () => {
+    api.loadStudy.mockResolvedValue({
+      ok: true,
+      data: {
+        ...detail(reported()),
+        delivery: { sent: false, at: null, reason: 'NO_SENDER' },
+      },
+    });
+    api.shareReport.mockResolvedValue({
+      ok: true,
+      data: {
+        id: 'x',
+        reportId: 'r1',
+        channel: 'WHATSAPP',
+        status: 'SENT',
+        sentAt: '2026-12-16T08:00:00.000Z',
+      },
+    });
+    render(<ReportPanel study={reported()} rights={TECH} onChanged={() => undefined} />);
+    expect(await screen.findByText(rep.lastSent.NO_SENDER!)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Tell Meena Rao on WhatsApp/ }));
+    await waitFor(() => expect(api.shareReport).toHaveBeenCalledWith('r1'));
+    expect(await screen.findByText(/Last sent to the patient:/)).toBeTruthy();
+    expect(screen.queryByText(rep.lastSent.NO_SENDER!)).toBeNull();
+  });
 });
 
 describe('Open on a done scan in the work list', () => {
@@ -330,8 +378,8 @@ describe('Open on a done scan in the work list', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
     expect(await screen.findByText(/Current report: version 1 · PDF/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: rep.open })).toBeTruthy();
-    expect(screen.getByRole('link', { name: rep.download })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Open the report of Meena Rao/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download the report of Meena Rao/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Print the report of Meena Rao/ })).toBeTruthy();
     const used = await screen.findByText(/Dry film 14x17 pack: 2 PACK/);
     // the stock used comes after the report in the dialog

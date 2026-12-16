@@ -750,13 +750,16 @@ export function ConsultScreen({
           ) : null}
 
           <div className="consult-area-footer consult-footer">
-            <div className="consult-footer-previous">{children}</div>
             <Link
               href={backHref}
-              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target shrink-0')}
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'touch-target shrink-0 consult-footer-back',
+              )}
             >
               {copy.backToQueue}
             </Link>
+            <div className="consult-footer-previous">{children}</div>
           </div>
         </div>
       </div>

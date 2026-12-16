@@ -123,4 +123,22 @@ describe('Radiology: the reception opens a report (HTTP)', () => {
     expect((await fileOf('radiologist', id, k.B)).status).toBe(404);
     expect((await fileOf('nobody', id)).status).toBe(403);
   });
+
+  it('the scan detail says whether the current report reached the patient (for the Send button)', async () => {
+    const { studyId } = await doneStudy();
+    const none = await k.get(k.A, 'tech', `/radiology/studies/${studyId}`);
+    expect(none.status).toBe(200);
+    expect(none.body.delivery).toBeNull();
+    const up = await upload(studyId, makePdf({ text: 'send me' }), 'r.pdf', PDF);
+    expect(up.status).toBe(201);
+    // the automatic send is off in this spec, so nothing was tried yet
+    const waiting = await k.get(k.A, 'tech', `/radiology/studies/${studyId}`);
+    expect(waiting.body.delivery).toMatchObject({ sent: false, reason: 'NOT_TRIED' });
+    const row = await k.owner.radiologyStudy.findUniqueOrThrow({ where: { id: studyId } });
+    await k.owner.patient.update({ where: { id: row.patientId }, data: { phone: '98450 12345' } });
+    const share = await k.post(k.A, 'tech', `/radiology/reports/${up.body.report.id}/share`, {});
+    expect(share.status).toBe(201);
+    const sent = await k.get(k.A, 'tech', `/radiology/studies/${studyId}`);
+    expect(sent.body.delivery).toMatchObject({ sent: true, reason: null });
+  });
 });

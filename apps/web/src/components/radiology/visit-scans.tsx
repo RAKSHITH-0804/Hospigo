@@ -11,8 +11,8 @@ import { patientsApi } from '@/lib/patients/client';
 import { shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
 import { printReportCopy } from '@/lib/radiology/print-report';
+import { downloadReportFile, openReportFile } from '@/lib/radiology/report-actions';
 import {
-  radiologyReportFileHref,
   reportOpensInBrowser,
   type VisitStudiesResponse,
   type VisitStudy,
@@ -96,7 +96,7 @@ export function VisitScans({
       ) : (
         <ul className="section-stack">
           {data.items.map((study) => (
-            <li key={study.id} className="flex flex-wrap items-center gap-[var(--space-3)]">
+            <li key={study.id} className="scan-row">
               <span className="type-label-strong">{study.name}</span>
               <Badge variant={study.status === 'REPORTED' ? 'success' : 'neutral'}>
                 {statusWords[study.status] ?? study.status}
@@ -108,42 +108,54 @@ export function VisitScans({
                       version: study.report.version,
                       format: formats[study.report.format] ?? study.report.format,
                     })}
+                    {study.report.lastSharedAt
+                      ? ` · ${fill(copy.sentAt, { when: formatDateAndTime(study.report.lastSharedAt) })}`
+                      : ''}
                   </span>
-                  <a
-                    className="text-primary underline-offset-4 hover:underline"
-                    href={radiologyReportFileHref(study.report.id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {reportOpensInBrowser(study.report.format) ? copy.open : copy.download}
-                  </a>
-                  {study.report.unseen ? <Badge variant="info">{copy.newBadge}</Badge> : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={fill(copy.printLabel, { scan: study.name })}
-                    onClick={() => void print(study)}
-                  >
-                    {copy.print}
-                  </Button>
-                  {mayShare ? (
+                  <div className="scan-row-actions">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={busy === study.id || !data.patientHasPhone}
-                      aria-label={fill(copy.sendLabel, { scan: study.name })}
-                      onClick={() => void send(study)}
+                      aria-label={fill(
+                        reportOpensInBrowser(study.report.format)
+                          ? copy.openLabel
+                          : copy.downloadLabel,
+                        { scan: study.name },
+                      )}
+                      onClick={() => {
+                        if (reportOpensInBrowser(study.report!.format)) {
+                          openReportFile(study.report!.id);
+                        } else {
+                          downloadReportFile(study.report!.id);
+                        }
+                      }}
                     >
-                      {busy === study.id ? copy.sending : copy.send}
+                      {reportOpensInBrowser(study.report.format) ? copy.open : copy.download}
                     </Button>
-                  ) : null}
-                  {study.report.lastSharedAt ? (
-                    <span className="type-small text-muted-foreground">
-                      {fill(copy.sentAt, { when: formatDateAndTime(study.report.lastSharedAt) })}
-                    </span>
-                  ) : null}
+                    {study.report.unseen ? <Badge variant="info">{copy.newBadge}</Badge> : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={fill(copy.printLabel, { scan: study.name })}
+                      onClick={() => void print(study)}
+                    >
+                      {copy.print}
+                    </Button>
+                    {mayShare ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy === study.id || !data.patientHasPhone}
+                        aria-label={fill(copy.sendLabel, { scan: study.name })}
+                        onClick={() => void send(study)}
+                      >
+                        {busy === study.id ? copy.sending : copy.send}
+                      </Button>
+                    ) : null}
+                  </div>
                 </>
               ) : (
                 <span className="type-small text-muted-foreground">{copy.waiting}</span>
