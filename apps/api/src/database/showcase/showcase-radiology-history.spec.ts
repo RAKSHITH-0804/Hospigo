@@ -84,10 +84,27 @@ describe('the Radiology showcase history (hospigo_test)', () => {
     expect(
       await k.owner.investigationOrder.count({ where: { tenantId: h.tenant, status: 'ORDERED' } }),
     ).toBeGreaterThanOrEqual(1);
+    const formats = new Set<string>();
     for (const s of studies.filter((x) => x.status === 'REPORTED')) {
       expect(s.reports).toHaveLength(1);
-      expect(s.reports[0]).toMatchObject({ format: 'PDF', isCurrent: true });
+      expect(s.reports[0]).toMatchObject({ isCurrent: true });
+      formats.add(s.reports[0]!.format);
     }
+    // half of the reports are typed on the website, half are a PDF with the hospital's header
+    expect([...formats].sort()).toEqual(['PDF', 'TYPED']);
+    // the typed ones read like real reports: Findings and an Impression
+    const typed = await k.owner.radiologyReport.findMany({
+      where: { tenantId: h.tenant, format: 'TYPED' },
+    });
+    expect(typed.length).toBeGreaterThan(0);
+    for (const t of typed) {
+      expect((t.findings ?? '').length).toBeGreaterThan(40);
+      expect((t.impression ?? '').length).toBeGreaterThan(10);
+    }
+    // the automatic send told the patients from the hospital's own number (the kit hospital has one)
+    expect(
+      await k.owner.radiologyReportShare.count({ where: { tenantId: h.tenant, status: 'SENT' } }),
+    ).toBeGreaterThan(0);
     // money: every scan bill is fully paid, from the bill's own payments
     const bills = await k.owner.bill.findMany({
       where: { tenantId: h.tenant, radiologyStudies: { some: {} } },

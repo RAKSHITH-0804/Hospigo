@@ -10,7 +10,13 @@ import {
   type StudyStatus,
 } from '../radiology-core/radiology.config';
 import { isLow } from '../radiology-catalogue/radiology-consumables.service';
-import { parseComplete, parseConsent, parseStart, parseStatusFilter } from './radiology-work.rules';
+import {
+  parseComplete,
+  parseConsent,
+  parseDateSort,
+  parseStart,
+  parseStatusFilter,
+} from './radiology-work.rules';
 
 type StudyRow = Prisma.RadiologyStudyGetPayload<{
   include: {
@@ -94,9 +100,11 @@ export class RadiologyWorkService {
 
   async list(
     actor: RadiologyActor,
-    query: { status?: string; q?: string; page: number; pageSize: number },
+    query: { status?: string; q?: string; sort?: string; page: number; pageSize: number },
   ) {
     const statuses = parsed(() => parseStatusFilter(query.status, ['BILLED', 'IN_PROGRESS']));
+    const order = parsed(() => parseDateSort(query.sort, 'asc'));
+    const byDone = statuses.every((st) => st === 'DONE' || st === 'REPORTED');
     const q = (query.q ?? '').trim().slice(0, C.searchMaxLength);
     const where: Prisma.RadiologyStudyWhereInput = {
       tenantId: actor.tenantId,
@@ -108,6 +116,13 @@ export class RadiologyWorkService {
               { nameSnapshot: { contains: q, mode: 'insensitive' } },
               { visit: { patient: { name: { contains: q, mode: 'insensitive' } } } },
               { visit: { patient: { uhid: { contains: q, mode: 'insensitive' } } } },
+              // the desk finds a patient by the number on the paper they hold: the bill or the receipt
+              { bill: { billNumber: { contains: q, mode: 'insensitive' } } },
+              {
+                bill: {
+                  receipts: { some: { receiptNumber: { contains: q, mode: 'insensitive' } } },
+                },
+              },
             ],
           }
         : {}),
@@ -116,7 +131,8 @@ export class RadiologyWorkService {
       const total = await tx.radiologyStudy.count({ where });
       const rows = await tx.radiologyStudy.findMany({
         where,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        // the Date column shows when it was billed, or (for finished scans) when it was done: sort by that
+        orderBy: [{ [byDone ? 'doneAt' : 'createdAt']: order }, { id: order }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
         include: STUDY_INCLUDE,

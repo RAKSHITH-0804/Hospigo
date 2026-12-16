@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { normalizePhoneIN } from '../../common/phone.normalize';
-import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { HospitalSenderService } from '../messaging/hospital-sender.service';
 import { MESSAGE_PROVIDER, type MessageProvider } from '../messaging/message.provider';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
 import { conflict, notFound, radiologyError } from '../radiology-core/radiology-errors';
@@ -12,14 +13,20 @@ import {
   REPORT_SHARE,
   type ReportShareStatus,
 } from '../radiology-core/radiology.config';
+import { RadiologySendFileService } from './radiology-send-file.service';
 import { RadiologySettingsService } from './radiology-settings.service';
 
 /** The most unseen notices one doctor's indicator reads at once. */
 const NOTICE_LIST_MAX = 500;
 
-/** The words the patient gets. No link and no file: the patient collects the report from the hospital. */
+/** The words the patient gets when no file can go with them. No link: the patient collects the report from the hospital. */
 function shareText(hospitalName: string): string {
   return `${hospitalName}: your radiology report is ready. Please collect it from the hospital.`;
+}
+
+/** The short text under the report file. */
+function shareCaption(hospitalName: string): string {
+  return `${hospitalName}: your radiology report is attached.`;
 }
 
 /**
@@ -37,6 +44,8 @@ export class RadiologyDeliveryService {
     private readonly access: AccessService,
     @Inject(MESSAGE_PROVIDER) private readonly messages: MessageProvider,
     private readonly settings: RadiologySettingsService,
+    private readonly senders: HospitalSenderService,
+    private readonly sendFiles: RadiologySendFileService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -245,6 +254,15 @@ export class RadiologyDeliveryService {
   > {
     const now = this.clock.now();
     let failedStudyId: string | null = null;
+    // The hospital's own sender is opened for this one send (never logged, never returned). Without it nothing is sent.
+    const sender = await this.senders.resolve();
+    // The report file goes with the message; if it cannot be read the text still goes.
+    const file = sender
+      ? await this.sendFiles.fileFor(actor, reportId).catch((e: unknown) => {
+          this.logger.warn(`a report file could not be read for sending: ${String(e)}`);
+          return null;
+        })
+      : null;
     try {
       return await this.tenantDb.withTenant(async (tx) => {
         const report = await tx.radiologyReport.findFirst({
@@ -325,7 +343,7 @@ export class RadiologyDeliveryService {
           }
           return { outcome: 'NOT_SENT_NO_PHONE' as const };
         }
-        if (!(await this.senderReady(tx, actor.tenantId))) {
+        if (!sender) {
           await record('NOT_SENT_NO_SENDER');
           return { outcome: 'NOT_SENT_NO_SENDER' as const };
         }
@@ -334,7 +352,19 @@ export class RadiologyDeliveryService {
           select: { name: true },
         });
         failedStudyId = report.studyId;
-        await this.messages.send(REPORT_SHARE.channel, phone, shareText(hospital?.name ?? ''));
+        const hospitalName = hospital?.name ?? '';
+        if (file && this.messages.sendDocument) {
+          await this.messages.sendDocument(
+            REPORT_SHARE.channel,
+            phone,
+            { ...file, caption: shareCaption(hospitalName) },
+            { sender },
+          );
+        } else {
+          await this.messages.send(REPORT_SHARE.channel, phone, shareText(hospitalName), {
+            sender,
+          });
+        }
         const row = await record('SENT');
         return { outcome: 'SENT' as const, id: row.id, sentAt: row.createdAt };
       });
@@ -362,14 +392,6 @@ export class RadiologyDeliveryService {
         .catch((e: unknown) => this.logger.warn(`could not record a failed send: ${String(e)}`));
       return { outcome: 'FAILED' as const };
     }
-  }
-
-  /**
-   * Whether the hospital has a WhatsApp sender of its own. The per-hospital sender comes in a later step (the dev driver is
-   * the only provider now), so for now the answer is always yes; this is the one place that step changes.
-   */
-  private senderReady(_tx: TenantTx, _tenantId: string): Promise<boolean> {
-    return Promise.resolve(true);
   }
 
   private phoneOf(raw: string | null): string | null {

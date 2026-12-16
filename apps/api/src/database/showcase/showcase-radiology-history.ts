@@ -24,6 +24,8 @@ export type RadiologyHistoryInput = {
     radiologist: string;
     doctors: Array<{ profileId: string; token: string }>;
   };
+  /** The radiologist's name, printed under a report. */
+  radiologistName?: string;
   /** How many scan visits to make (the default is a month's worth for a showcase). */
   visits?: number;
   seed: number;
@@ -32,19 +34,69 @@ export type RadiologyHistoryInput = {
 const STAGES = ['ORDERED', 'BILLED', 'BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED'] as const;
 type Stage = 'ORDERED' | 'BILLED' | 'IN_PROGRESS' | 'DONE' | 'REPORTED';
 
-const FINDINGS: Record<string, string[]> = {
+/** What a radiologist writes for each kind of scan: Findings and Impression, in the words of a real report. */
+type ReportText = { findings: string; impression: string };
+const REPORT_TEXTS: Record<string, ReportText[]> = {
   XRAY: [
-    'Lung fields are clear. Heart size is normal.',
-    'No fracture or dislocation seen. Joint spaces are preserved.',
-    'Mild degenerative change. No bony injury.',
+    {
+      findings:
+        'Both lung fields are clear. The cardiac silhouette is normal in size. The costophrenic angles are sharp. The domes of the diaphragm are normal. The bony thorax and soft tissues are unremarkable.',
+      impression: 'Normal chest radiograph.',
+    },
+    {
+      findings:
+        'No fracture or dislocation is seen. Joint spaces are preserved. Mild marginal osteophytes are present at the knee. Soft tissues are normal.',
+      impression: 'Mild degenerative change of the knee. No bony injury.',
+    },
+    {
+      findings:
+        'Bronchovascular markings are mildly prominent in both lower zones. No focal consolidation or pleural effusion. Heart size is within normal limits.',
+      impression:
+        'Mild bronchial wall thickening, likely inflammatory. Clinical correlation advised.',
+    },
   ],
   USG: [
-    'Liver, gall bladder, pancreas and kidneys are normal in size and echotexture.',
-    'No free fluid. Urinary bladder is normal.',
+    {
+      findings:
+        'The liver is normal in size and shows normal echotexture. The gall bladder is well distended with no calculi. The pancreas and spleen are normal. Both kidneys are normal in size and echotexture with no hydronephrosis. The urinary bladder is normal. No free fluid is seen.',
+      impression: 'Normal ultrasound of the abdomen and pelvis.',
+    },
+    {
+      findings:
+        'The liver is mildly enlarged with increased echogenicity. No focal lesion. The gall bladder, pancreas, spleen and both kidneys are normal. No free fluid.',
+      impression: 'Grade I fatty liver. Advised dietary changes and follow-up.',
+    },
   ],
-  CT: ['No acute intracranial bleed. Ventricles and sulci are normal.'],
-  MRI: ['No focal lesion. Normal brain parenchyma. No restricted diffusion.'],
+  CT: [
+    {
+      findings:
+        'No acute intracranial haemorrhage or mass effect. The ventricles and sulci are normal for age. The grey-white differentiation is preserved. The midline is central. The visualised paranasal sinuses and mastoids are clear.',
+      impression: 'No acute intracranial abnormality.',
+    },
+  ],
+  MRI: [
+    {
+      findings:
+        'The brain parenchyma shows normal signal intensity. No focal lesion or restricted diffusion. The ventricles and sulci are normal. The pituitary and the craniovertebral junction are normal. The major intracranial flow voids are preserved.',
+      impression: 'Normal MRI of the brain.',
+    },
+  ],
 };
+
+/** A paragraph cut into lines of at most `width` characters (the tiny PDF has no wrapping of its own). */
+function wrapLines(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  return line ? [...lines, line] : lines;
+}
 
 function rng(seed: number): () => number {
   let state = seed >>> 0;
@@ -160,6 +212,18 @@ async function buildRadiologyHistory(
   const contrast = consumables.filter((c) => c.kind === 'CONTRAST');
   const film = consumables.filter((c) => c.kind === 'FILM');
 
+  const hospitalName =
+    (await prisma.hospital.findUnique({ where: { id: tenantId }, select: { name: true } }))?.name ??
+    '';
+  const doctorNames = new Map(
+    (
+      await prisma.doctorProfile.findMany({
+        where: { tenantId },
+        select: { id: true, user: { select: { displayName: true } } },
+      })
+    ).map((d) => [d.id, d.user.displayName]),
+  );
+
   const total = input.visits ?? 28;
   const IST_OFFSET_MS = 5.5 * 3600_000;
   const todayIst = new Date(Date.now() + IST_OFFSET_MS);
@@ -203,6 +267,8 @@ async function buildRadiologyHistory(
       addressPincode: city.pin,
     });
     must(created, 'patient');
+    const patientName = created.body.name as string;
+    const patientUhid = (created.body.uhid as string | undefined) ?? '';
     const doctor = pick(rand, tokens.doctors);
     const choice = {
       patientId: created.body.id as string,
@@ -308,32 +374,52 @@ async function buildRadiologyHistory(
       continue;
     }
 
-    // the radiologist writes the report (a tiny real PDF), the doctor opens it, some are sent to the patient
+    // the radiologist reports each scan: half are typed on the website (printed on the hospital letterhead), half are a PDF
+    // written elsewhere and uploaded. The patient is told by the automatic send (the hospital's own number, when set up).
     for (const [n, study] of studies.entries()) {
       const item = chosen.find((c) => c.code === study.code)!;
       clock.set(at(120 + n * 15));
-      const pdf = tinyPdf([
-        'Radiology report',
-        item.name,
-        '',
-        `Findings: ${pick(rand, FINDINGS[item.modality ?? 'XRAY'] ?? FINDINGS.XRAY!)}`,
-        'Impression: no acute abnormality.',
-      ]);
-      const up = await http()
-        .post(`/radiology/studies/${study.id}/report`)
-        .set('Authorization', `Bearer ${tokens.radiologist}`)
-        .attach('file', pdf, { filename: 'report.pdf', contentType: 'application/pdf' });
-      must(up, 'report upload');
+      const text = pick(rand, REPORT_TEXTS[item.modality ?? 'XRAY'] ?? REPORT_TEXTS.XRAY!);
+      let reportId: string;
+      if ((i + n) % 2 === 0) {
+        const typed = await call(
+          'post',
+          `/radiology/studies/${study.id}/report/typed`,
+          tokens.radiologist,
+          text,
+        );
+        must(typed, 'typed report');
+        reportId = typed.body.report.id as string;
+      } else {
+        const pdf = tinyPdf([
+          hospitalName.toUpperCase(),
+          'Department of Radiology',
+          '------------------------------------------------------------',
+          `Patient: ${patientName}  (${female ? 'Female' : 'Male'}, ${age} years)   UHID: ${patientUhid}`,
+          `Referred by: ${doctorNames.get(doctor.profileId) ?? ''}`,
+          `Examination: ${item.name}`,
+          `Date: ${at(120 + n * 15)
+            .toISOString()
+            .slice(0, 10)}`,
+          '',
+          'FINDINGS',
+          ...wrapLines(text.findings, 70),
+          '',
+          'IMPRESSION',
+          ...wrapLines(text.impression, 70),
+          '',
+          `Reported by ${input.radiologistName ?? 'the consultant radiologist'}`,
+        ]);
+        const up = await http()
+          .post(`/radiology/studies/${study.id}/report`)
+          .set('Authorization', `Bearer ${tokens.radiologist}`)
+          .attach('file', pdf, { filename: 'report.pdf', contentType: 'application/pdf' });
+        must(up, 'report upload');
+        reportId = up.body.report.id as string;
+      }
       reported += 1;
       clock.set(at(150 + n * 15));
-      await call('get', `/radiology/reports/${up.body.report.id as string}/file`, doctor.token);
-      if (rand() < 0.35) {
-        await call(
-          'post',
-          `/radiology/reports/${up.body.report.id as string}/share`,
-          tokens.radiologist,
-        );
-      }
+      await call('get', `/radiology/reports/${reportId}/file`, doctor.token);
     }
   }
   clock.set(new Date());

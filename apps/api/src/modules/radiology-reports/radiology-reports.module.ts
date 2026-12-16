@@ -11,6 +11,7 @@ import { RadiologyDeliveryService } from './radiology-delivery.service';
 import { RadiologyReportPdfService } from './radiology-report-pdf.service';
 import { RadiologyReportsController } from './radiology-reports.controller';
 import { RadiologyReportsService } from './radiology-reports.service';
+import { RadiologySendFileService } from './radiology-send-file.service';
 import { RadiologySettingsController } from './radiology-settings.controller';
 import { RadiologySettingsService } from './radiology-settings.service';
 
@@ -28,6 +29,7 @@ import { RadiologySettingsService } from './radiology-settings.service';
     RadiologyDeliveryService,
     RadiologySettingsService,
     RadiologyReportPdfService,
+    RadiologySendFileService,
     RadiologyRateLimitGuard,
   ],
   exports: [RadiologyReportsService],

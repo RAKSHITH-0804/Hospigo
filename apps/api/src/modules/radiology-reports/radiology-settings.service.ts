@@ -4,8 +4,13 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
 import { invalid } from '../radiology-core/radiology-errors';
 import { RADIOLOGY_AUDIT } from '../radiology-core/radiology.config';
+import { HospitalSenderService, type SenderStatus } from '../messaging/hospital-sender.service';
 
-export type RadiologySettingsView = { autoSend: boolean };
+export type RadiologySettingsView = {
+  autoSend: boolean;
+  /** Whether Indigo has set up the hospital's own WhatsApp number (a status only; never the credentials). */
+  whatsapp: SenderStatus;
+};
 
 /**
  * The hospital's Radiology settings. For now one switch: "send reports automatically" (on until an admin turns it off).
@@ -15,6 +20,7 @@ export type RadiologySettingsView = { autoSend: boolean };
 export class RadiologySettingsService {
   constructor(
     private readonly tenantDb: TenantDb,
+    private readonly senders: HospitalSenderService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -28,9 +34,11 @@ export class RadiologySettingsService {
   }
 
   async get(actor: RadiologyActor): Promise<RadiologySettingsView> {
-    return this.tenantDb.withTenant(async (tx) => ({
-      autoSend: await this.autoSendIn(tx, actor.tenantId),
-    }));
+    const [autoSend, whatsapp] = await Promise.all([
+      this.tenantDb.withTenant((tx) => this.autoSendIn(tx, actor.tenantId)),
+      this.senders.status(),
+    ]);
+    return { autoSend, whatsapp };
   }
 
   async update(actor: RadiologyActor, body: unknown): Promise<RadiologySettingsView> {
@@ -40,7 +48,7 @@ export class RadiologySettingsService {
     }
     const autoSend = b.autoSend;
     const now = this.clock.now();
-    return this.tenantDb.withTenant(async (tx) => {
+    await this.tenantDb.withTenant(async (tx) => {
       const existing = await tx.radiologySetting.findFirst({
         where: { tenantId: actor.tenantId },
         select: { autoSend: true },
@@ -66,7 +74,7 @@ export class RadiologySettingsService {
           },
         });
       }
-      return { autoSend };
     });
+    return this.get(actor);
   }
 }

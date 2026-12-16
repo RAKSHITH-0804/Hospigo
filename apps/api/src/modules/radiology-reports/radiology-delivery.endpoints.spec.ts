@@ -134,19 +134,21 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
   });
 
   describe('POST /radiology/reports/:id/share', () => {
-    it('sends "report is ready" through the provider, keeps NO number and NO words, and writes a field-names-only audit row', async () => {
+    it('sends the report file through the provider from the hospital number, keeps NO number and NO words, and writes a field-names-only audit row', async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       const res = await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
       expect(res.status).toBe(201);
       expect(res.body).toMatchObject({ reportId: r.reportId, channel: 'WHATSAPP', status: 'SENT' });
       expect(send).toHaveBeenCalledTimes(1);
-      const [channel, phone, text] = send.mock.calls[0]!;
+      const [channel, phone, document, options] = send.mock.calls[0]!;
       expect(channel).toBe('WHATSAPP');
       expect(phone).toBe('+919845012345');
-      expect(text).toMatch(/report is ready/);
-      // no link and no file in the message
-      expect(text).not.toMatch(/http|www\./i);
+      // the report file goes with a short text from the hospital's own number; no link
+      expect(document.caption).toMatch(/report is attached/);
+      expect(document.contentType).toBe('application/pdf');
+      expect(document.caption).not.toMatch(/http|www\./i);
+      expect(options?.sender?.senderNumber).toBe('+918041234567');
       const rows = await k.owner.radiologyReportShare.findMany({ where: { reportId: r.reportId } });
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
@@ -167,7 +169,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
 
     it('the same report is not sent again within the cooldown (a double click or a replay sends once)', async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       const first = await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
       expect(first.status).toBe(201);
       const again = await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
@@ -178,7 +180,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
 
     it('two sends at the same moment: exactly one goes out', async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       const both = await Promise.all([
         k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`),
         k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`),
@@ -189,7 +191,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
     });
 
     it('a patient with no phone (or a bad one) is refused before anything is sent', async () => {
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       const none = await reported(k.A, null);
       const res = await k.post(k.A, 'radiologist', `/radiology/reports/${none.reportId}/share`);
       expect(res.status).toBe(409);
@@ -218,7 +220,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
           contentType: 'application/pdf',
         });
       expect(rep.status).toBe(200);
-      jest.spyOn(provider, 'send').mockResolvedValue();
+      jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       const old = await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
       expect(old.status).toBe(409);
       expect(old.body.reason).toBe('NOT_CURRENT');
@@ -229,7 +231,9 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
 
     it('when the provider fails, the caller is told (502) and a FAILED record is kept; a retry is allowed', async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockRejectedValueOnce(new Error('gateway down'));
+      const send = jest
+        .spyOn(provider, 'sendDocument')
+        .mockRejectedValueOnce(new Error('gateway down'));
       const res = await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
       expect(res.status).toBe(502);
       expect(res.body.reason).toBe('SEND_FAILED');
@@ -244,7 +248,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
 
     it('needs radiology.report.share: the doctor, counter and a person with no role get 403 (the technician holds it); no token is 401', async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       for (const who of ['doc', 'radCounter', 'nobody', 'adminEast']) {
         expect((await k.post(k.A, who, `/radiology/reports/${r.reportId}/share`)).status).toBe(403);
       }
@@ -254,7 +258,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
 
     it("another hospital's radiologist cannot send this report (404), and an unknown id is 404", async () => {
       const r = await reported();
-      const send = jest.spyOn(provider, 'send').mockResolvedValue();
+      const send = jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       expect(
         (await k.post(k.B, 'radiologist', `/radiology/reports/${r.reportId}/share`)).status,
       ).toBe(404);
@@ -268,7 +272,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
   describe('the database', () => {
     it('refuses to change or delete a share record', async () => {
       const r = await reported();
-      jest.spyOn(provider, 'send').mockResolvedValue();
+      jest.spyOn(provider, 'sendDocument').mockResolvedValue();
       await k.post(k.A, 'radiologist', `/radiology/reports/${r.reportId}/share`);
       const row = (await k.owner.radiologyReportShare.findFirst({
         where: { reportId: r.reportId },

@@ -48,18 +48,20 @@ export class RadiologyWorkController {
   @RequireAnyPermission(READ_WORK)
   @ApiOperation({
     summary:
-      'Paid scans of the active branch, oldest first (status=BILLED,IN_PROGRESS by default; q searches scan, name, UHID)',
+      'Paid scans of the active branch, oldest first (status=BILLED,IN_PROGRESS by default; q searches scan, name, UHID, bill and receipt number; sort=date_asc|date_desc)',
   })
   list(
     @Req() req: HttpReq,
     @Query('status') status?: string,
     @Query('q') q?: string,
+    @Query('sort') sort?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
     return this.work.list(actorOf(req), {
       status: typeof status === 'string' ? status : undefined,
       q: typeof q === 'string' ? q : undefined,
+      sort: typeof sort === 'string' ? sort : undefined,
       page: positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
       pageSize: positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
     });

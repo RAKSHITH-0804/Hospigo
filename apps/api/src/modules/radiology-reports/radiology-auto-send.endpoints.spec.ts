@@ -63,14 +63,18 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
   describe('the setting before anyone changed it (hospital B has no row yet)', () => {
     it('is on by default, and two admins saving at the same moment make exactly one row', async () => {
       expect(await k.owner.radiologySetting.count({ where: { tenantId: k.B.tenant } })).toBe(0);
-      expect((await k.get(k.B, 'admin', '/radiology/settings')).body).toEqual({ autoSend: true });
+      expect((await k.get(k.B, 'admin', '/radiology/settings')).body).toMatchObject({
+        autoSend: true,
+      });
       const both = await Promise.all([
         k.put(k.B, 'admin', '/radiology/settings', { autoSend: false }),
         k.put(k.B, 'adminAll', '/radiology/settings', { autoSend: false }),
       ]);
       expect(both.map((x) => x.status)).toEqual([200, 200]);
       expect(await k.owner.radiologySetting.count({ where: { tenantId: k.B.tenant } })).toBe(1);
-      expect((await k.get(k.B, 'admin', '/radiology/settings')).body).toEqual({ autoSend: false });
+      expect((await k.get(k.B, 'admin', '/radiology/settings')).body).toMatchObject({
+        autoSend: false,
+      });
     });
   });
 
@@ -80,16 +84,16 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     });
 
     it('a saved file report is sent at once: the provider gets the registered phone and no link, the record keeps no number', async () => {
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       const { studyId } = await doneStudy();
       const res = await uploadPdf('radiologist', studyId);
       expect(res.status).toBe(201);
       expect(res.body.delivery).toEqual({ status: 'SENT' });
       expect(send).toHaveBeenCalledTimes(1);
-      const [channel, phone, words] = send.mock.calls[0]!;
+      const [channel, phone, document] = send.mock.calls[0]!;
       expect(channel).toBe('WHATSAPP');
       expect(phone).toMatch(/9845012345$/);
-      expect(words).not.toMatch(/http|www\./i);
+      expect(document.caption).not.toMatch(/http|www\./i);
       const rows = await shares(studyId);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
@@ -113,7 +117,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     });
 
     it('a typed report is sent too, and a technician who uploads is the person of record', async () => {
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       const one = await doneStudy();
       expect((await typed('radiologist', one.studyId)).body.delivery).toEqual({ status: 'SENT' });
       const two = await doneStudy();
@@ -124,7 +128,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     });
 
     it('a new version is a new report: it is sent again, and the double-send guard still stops a manual send straight after', async () => {
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       const { studyId } = await doneStudy();
       const first = await typed('radiologist', studyId);
       expect(first.body.delivery.status).toBe('SENT');
@@ -144,7 +148,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     });
 
     it('a patient with no phone number: the report is saved, nothing is sent, and "not sent: no number" is recorded', async () => {
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       for (const phone of [null, 'not a number']) {
         const { studyId } = await doneStudy(phone);
         const res = await uploadPdf('radiologist', studyId);
@@ -159,7 +163,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     });
 
     it('when the provider fails the report is still saved, and a FAILED record is kept (a person can send again later)', async () => {
-      jest.spyOn(provider, 'send').mockRejectedValueOnce(new Error('gateway down 98450'));
+      jest.spyOn(provider, 'sendDocument').mockRejectedValueOnce(new Error('gateway down 98450'));
       const { studyId } = await doneStudy();
       const res = await uploadPdf('radiologist', studyId);
       expect(res.status).toBe(201);
@@ -178,7 +182,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
 
   describe('automatic send switched off', () => {
     it('the report is saved, nothing is sent and nothing is recorded; the notice is still left; Send by hand works', async () => {
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       const put = await k.put(k.A, 'admin', '/radiology/settings', { autoSend: false });
       expect(put.status).toBe(200);
       const { studyId } = await doneStudy();
@@ -198,7 +202,7 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
     it("one hospital's setting never changes another's", async () => {
       await setSetting(k.A.tenant, false);
       await setSetting(k.B.tenant, true);
-      const send = jest.spyOn(provider, 'send');
+      const send = jest.spyOn(provider, 'sendDocument');
       const p = await k.paidScans(k.B);
       const studyId = p.studyIds[0]!;
       expect((await k.post(k.B, 'tech', `/radiology/studies/${studyId}/complete`, {})).status).toBe(
@@ -230,16 +234,16 @@ describe('Radiology: automatic send, the doctor notice and the setting (HTTP)', 
       });
       const first = await k.get(k.A, 'admin', '/radiology/settings');
       expect(first.status).toBe(200);
-      expect(first.body).toEqual({ autoSend: true });
+      expect(first.body).toMatchObject({ autoSend: true });
       const off = await k.put(k.A, 'admin', '/radiology/settings', { autoSend: false });
-      expect(off.body).toEqual({ autoSend: false });
-      expect((await k.get(k.A, 'adminAll', '/radiology/settings')).body).toEqual({
+      expect(off.body).toMatchObject({ autoSend: false });
+      expect((await k.get(k.A, 'adminAll', '/radiology/settings')).body).toMatchObject({
         autoSend: false,
       });
       // the same value again changes nothing and writes nothing
       await k.put(k.A, 'admin', '/radiology/settings', { autoSend: false });
       const on = await k.put(k.A, 'adminAll', '/radiology/settings', { autoSend: true });
-      expect(on.body).toEqual({ autoSend: true });
+      expect(on.body).toMatchObject({ autoSend: true });
       const audits = await k.owner.auditLog.findMany({
         where: { tenantId: k.A.tenant, action: 'RADIOLOGY_SETTINGS_CHANGE' },
         orderBy: { createdAt: 'asc' },

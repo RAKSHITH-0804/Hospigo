@@ -324,6 +324,7 @@ model Hospital {
   pharmacyBranchMedicines     PharmacyBranchMedicine[]
   pharmacySuppliers           PharmacySupplier[]
   radiologyHospitalModalities RadiologyHospitalModality[]
+  messageSenders              HospitalMessageSender[]
   radiologyScanProfiles       RadiologyScanProfile[]
   radiologyConsumables        RadiologyConsumable[]
   radiologyConsumableMoves    RadiologyConsumableMove[]
@@ -3658,4 +3659,26 @@ model RadiologyReportNotice {
   @@unique([tenantId, reportId, doctorProfileId], map: "radiology_report_notices_report_doctor_key")
   @@index([tenantId, studyId], map: "radiology_report_notices_study_idx")
   @@map("radiology_report_notices")
+}
+
+/// The hospital's own messaging sender (for now WhatsApp), set up by Indigo. The credentials are stored sealed (AES-256-GCM,
+/// key in the environment) and are never returned by any route; the hospital only sees whether it is set up and on.
+model HospitalMessageSender {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  channel           String
+  /// The sender number or id, as the provider knows it. Null once cleared.
+  senderNumber      String?  @map("sender_number")
+  credentialsSealed String?  @map("credentials_sealed")
+  enabled           Boolean  @default(false)
+  /// The Indigo (HQ) user who last changed it (an HQ user is not a hospital user, so no foreign key).
+  changedBy         String   @map("changed_by")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, channel], map: "hospital_message_senders_tenant_channel_key")
+  @@map("hospital_message_senders")
 }

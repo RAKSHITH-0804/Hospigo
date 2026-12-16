@@ -114,3 +114,17 @@ export function parseStatusFilter(raw: string | undefined, fallback: StudyStatus
   }
   return parts;
 }
+
+/** The Date column sort of a list: date_asc (oldest first) or date_desc (newest first). Anything else is refused. */
+export function parseDateSort(raw: string | undefined, fallback: 'asc' | 'desc'): 'asc' | 'desc' {
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  if (raw === 'date_asc') {
+    return 'asc';
+  }
+  if (raw === 'date_desc') {
+    return 'desc';
+  }
+  throw new RadiologyRuleError('sort', 'SORT_INVALID');
+}

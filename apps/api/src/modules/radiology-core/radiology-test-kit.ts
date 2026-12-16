@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import 'reflect-metadata';
 import 'dotenv/config';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { FakeClock } from '../../common/clock';
+import { SECRET_KEY_ENV, SecretBox } from '../../common/secret-box';
 import { createOwnerPrisma } from '../../database/db-test.util';
 import { bootApp, prepareTestEnv } from '../../database/hospital-test-kit';
 import { AuthRedisService } from '../auth/auth-redis.service';
@@ -69,6 +71,8 @@ export type RadiologyKit = Awaited<ReturnType<typeof bootRadiologyKit>>;
  */
 export async function bootRadiologyKit(prefix: string) {
   prepareTestEnv();
+  // a key for the sealed sender credentials, made for this test process only (never read from or written to a file)
+  process.env[SECRET_KEY_ENV] = process.env[SECRET_KEY_ENV] || randomBytes(32).toString('hex');
   process.env.AUTH_IP_RATE_LIMIT_PER_MIN = '1000';
   // the specs upload, share and export far more often than a person would: the per-person limits are raised here and
   // tested on their own (the delivery spec lowers one of them for a moment)
@@ -129,6 +133,19 @@ export async function bootRadiologyKit(prefix: string) {
       },
       include: { branches: true },
     });
+    if (o.radiology) {
+      // every Radiology hospital of the kit has its own WhatsApp sender, so a send works unless a spec switches it off
+      await owner.hospitalMessageSender.create({
+        data: {
+          tenantId: hospitalRow.id,
+          channel: 'WHATSAPP',
+          senderNumber: '+918041234567',
+          credentialsSealed: SecretBox.fromEnv()!.seal('kit-sender-credentials'),
+          enabled: true,
+          changedBy: 'kit',
+        },
+      });
+    }
     const tenant = hospitalRow.id;
     const main = hospitalRow.branches.find((b) => b.code === 'MAIN')!.id;
     const east = hospitalRow.branches.find((b) => b.code === 'EAST')!.id;
@@ -275,6 +292,8 @@ export async function bootRadiologyKit(prefix: string) {
     await makeUser('tech', TECHNICIAN_PERMISSIONS, [main]);
     await makeUser('radiologist', RADIOLOGIST_PERMISSIONS, [main]);
     await makeUser('adminEast', RADIOLOGY_ADMIN_PERMISSIONS, [east]);
+    // reads the scan status list and nothing else
+    await makeUser('statusViewer', [RADIOLOGY_PERMISSION.statusRead], [main]);
     await makeUser('nobody', [], [main]);
     // the doctor may read the reports of their own patients (the code the Doctor starting set carries)
     const doc = await makeUser('doc', [...DOCTOR_PERMS, RADIOLOGY_PERMISSION.reportRead], [main]);

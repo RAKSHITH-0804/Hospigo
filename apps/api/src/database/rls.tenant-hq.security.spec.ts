@@ -1597,6 +1597,19 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         data: { tenantId: tenantB, autoSend: true, updatedBy: sampleB.users! },
       })
     ).id;
+    // Radiology fixes (c): the hospital's own messaging sender (credentials are stored sealed).
+    sampleB.hospital_message_senders = (
+      await prisma.hospitalMessageSender.create({
+        data: {
+          tenantId: tenantB,
+          channel: 'WHATSAPP',
+          senderNumber: '+918041230002',
+          credentialsSealed: 'v1:aXY=:dGFn:Ym9keQ==',
+          enabled: true,
+          changedBy: 'indigo',
+        },
+      })
+    ).id;
     sampleB.radiology_report_notices = (
       await prisma.radiologyReportNotice.create({
         data: {

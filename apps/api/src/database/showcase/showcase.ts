@@ -9,6 +9,9 @@ import { seedApprovals } from './showcase-approvals';
 import { seedPharmacyProfiles } from './showcase-pharmacy-profile';
 import { seedRadiologyShowcase } from './showcase-radiology';
 import { makeRadiologyHistory } from './showcase-radiology-history';
+import { randomBytes } from 'node:crypto';
+import { SecretBox } from '../../common/secret-box';
+import { HospitalSenderService } from '../../modules/messaging/hospital-sender.service';
 import { seedShowcaseStock } from './showcase-stock';
 import { chooseDesigns, seedLibrary, seedShowcaseIndigo } from './showcase-library';
 import { ensureSystemRolesForTenant, SYSTEM_ROLE_CODES } from '../system-roles';
@@ -817,6 +820,28 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
         const technician = byRole('RADIOLOGY_TECHNICIAN');
         const radiologist = byRole('RADIOLOGIST');
         if (technician && radiologist && setup.receptionists[0]) {
+          // The hospital's own WhatsApp number (set up by Indigo in real life): so the automatic send of the reports below
+          // goes out as "sent". It needs the key that protects stored credentials; without it the sender is skipped and
+          // the reports show "not sent: no WhatsApp number set up".
+          if (SecretBox.fromEnv()) {
+            const hq = await prisma.hqUser.findFirst({ select: { id: true } });
+            await app
+              .get(HospitalSenderService)
+              .setForHospital(setup.tenantId, hq?.id ?? 'indigo', {
+                senderNumber: index === 0 ? '+918362224417' : '+918029965210',
+                credentials: randomBytes(24).toString('base64'),
+                enabled: true,
+              });
+            console.log(`${setup.hospital.name}: WhatsApp sender set up.`);
+          } else {
+            console.log(
+              `${setup.hospital.name}: WhatsApp sender skipped (MESSAGING_SECRET_KEY is not set in .env).`,
+            );
+          }
+          const radiologistRow = await prisma.user.findUnique({
+            where: { id: radiologist.id },
+            select: { displayName: true },
+          });
           const scans = await makeRadiologyHistory({
             app,
             clock,
@@ -824,6 +849,7 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
             tenantId: setup.tenantId,
             branchId: setup.mainBranchId,
             seed: 5000 + index,
+            radiologistName: radiologistRow?.displayName,
             tokens: {
               reception: as(setup.receptionists[0]),
               technician: as(technician),
