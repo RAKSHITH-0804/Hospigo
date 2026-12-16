@@ -14,6 +14,7 @@ import { NavIcon } from '@/components/shell/nav-icon';
 import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
 import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
+import { RadiologyModeNav, type RadiologyNavEntry } from '@/components/shell/radiology-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
 import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
@@ -25,7 +26,7 @@ import { WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
-import { activeMainHref, isPharmacyPath } from '@/lib/nav/active-item';
+import { activeMainHref, isPharmacyPath, isRadiologyPath } from '@/lib/nav/active-item';
 import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 
 export type ShellNavGroup = {
@@ -93,6 +94,7 @@ function NavLinks({
   collapsed,
   onNavigate,
   pharmacyGroups,
+  radiologyItems,
   settingsGroups,
   showHospitalMenuLink,
 }: {
@@ -102,6 +104,8 @@ function NavLinks({
   onNavigate?: () => void;
   /** The Pharmacy menu; inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  /** The Radiology menu; inside Radiology the sidebar shows only this (Radiology mode). */
+  radiologyItems?: RadiologyNavEntry[];
   settingsGroups?: SettingsNavGroup[];
   showHospitalMenuLink?: boolean;
 }) {
@@ -109,17 +113,19 @@ function NavLinks({
   const activeHref = activeMainHref(pathname, flat);
   const ref = useRef<HTMLElement>(null);
   const pharmacyMode = isPharmacyPath(pathname) && !!pharmacyGroups && pharmacyGroups.length > 0;
+  const radiologyMode = isRadiologyPath(pathname) && !!radiologyItems && radiologyItems.length > 0;
 
   useEffect(() => {
-    if (pharmacyMode) return;
+    if (pharmacyMode || radiologyMode) return;
     // jsdom has no scrollIntoView; a browser scrolls only when the item is out of sight
     ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
       block: 'nearest',
     });
-  }, [pathname, pharmacyMode]);
+  }, [pathname, pharmacyMode, radiologyMode]);
 
   if (
     !pharmacyMode &&
+    !radiologyMode &&
     settingsGroups &&
     settingsGroups.length > 0 &&
     (pathname === '/app/settings' || pathname.startsWith('/app/settings/'))
@@ -130,6 +136,19 @@ function NavLinks({
         pathname={pathname}
         collapsed={collapsed}
         homeHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  if (radiologyMode) {
+    return (
+      <RadiologyModeNav
+        items={radiologyItems!}
+        pathname={pathname}
+        collapsed={collapsed}
+        showHospitalLink={showHospitalMenuLink !== false}
+        hospitalHref={flat[0]?.href ?? '/app'}
         onNavigate={onNavigate}
       />
     );
@@ -213,6 +232,7 @@ export function AppShell({
   canApprove = false,
   extra,
   pharmacyGroups,
+  radiologyItems,
   settingsGroups,
   pharmacyOnly = false,
   children,
@@ -240,6 +260,8 @@ export function AppShell({
   extra?: ReactNode;
   /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  /** The Radiology menu: inside Radiology the sidebar shows only this (Radiology mode). */
+  radiologyItems?: RadiologyNavEntry[];
   /** The Settings menu: inside Settings the sidebar shows only this (Settings mode). */
   settingsGroups?: SettingsNavGroup[];
   /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
@@ -414,6 +436,7 @@ export function AppShell({
             collapsed={collapsedHere}
             onNavigate={onNavigate}
             pharmacyGroups={pharmacyGroups}
+            radiologyItems={radiologyItems}
             settingsGroups={settingsGroups}
             showHospitalMenuLink={!pharmacyOnly}
           />

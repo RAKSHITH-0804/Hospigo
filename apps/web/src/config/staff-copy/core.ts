@@ -3,6 +3,17 @@
  * Pages read from here; components take labels as props.
  */
 
+import { radiologyCopy } from './radiology';
+
+type HelpText = {
+  what: string;
+  steps: readonly string[];
+  example: string;
+  good: readonly string[];
+};
+/** The Radiology copy is read-only; the settings help list wants plain arrays. */
+const helpOf = (h: HelpText) => ({ ...h, steps: [...h.steps], good: [...h.good] });
+
 export const coreCopy = {
   brand: 'Hospigo',
   brandMark: '✚',
@@ -89,6 +100,7 @@ export const coreCopy = {
   /** Small workspace label above a page title (first matching route prefix wins). */
   workspaceLabels: [
     { prefix: '/app/pharmacy', label: 'Pharmacy' },
+    { prefix: '/app/radiology', label: 'Radiology' },
     { prefix: '/app/patients', label: 'Patients' },
     { prefix: '/app/opd', label: 'OPD' },
     { prefix: '/app/ipd', label: 'IPD' },
@@ -575,6 +587,9 @@ export const coreCopy = {
       pharmacyPrescriptions: 'Prescriptions',
       pharmacyStock: 'Stock and expiry',
       pharmacyOrders: 'Purchase orders',
+      radiologyScans: 'Scans and prices',
+      radiologyConsumables: 'Contrast and film',
+      radiologyUpload: 'Upload scan list',
     },
     groups: {
       hospital: 'Hospital',
@@ -583,6 +598,7 @@ export const coreCopy = {
       opd: 'OPD',
       billing: 'Billing',
       pharmacy: 'Pharmacy',
+      radiology: 'Radiology',
     },
     help: {
       aboutTitle: 'About this page',
@@ -800,6 +816,10 @@ export const coreCopy = {
             'With approval on, a person who may approve decides before the order is sent.',
           ],
         },
+        // Radiology: the help texts live in the Radiology copy file, listed here so every settings page has one
+        'radiology-scans': helpOf(radiologyCopy.scans.help),
+        'radiology-consumables': helpOf(radiologyCopy.consumables.help),
+        'radiology-upload': helpOf(radiologyCopy.upload.help),
         'print-values': {
           what: 'These are short texts you define once, such as a helpline number, and then place on a printed slip, receipt or prescription.',
           steps: [
@@ -2446,6 +2466,9 @@ export const coreCopy = {
         USG: 'USG',
         CT: 'CT',
         MRI: 'MRI',
+        MAMMOGRAPHY: 'Mammography',
+        DEXA: 'DEXA',
+        FLUOROSCOPY: 'Fluoroscopy',
         OTHER: 'Other',
       } as Record<string, string>,
       columns: { name: 'Test', category: 'Category', modality: 'Scan', status: 'Status' },
@@ -2961,6 +2984,7 @@ export const coreCopy = {
       DOCTOR_FEES: 'Doctor fees',
       MEDICINES: 'Medicines',
       SUPPLIERS: 'Suppliers',
+      RADIOLOGY_SCANS: 'Radiology scans and prices',
     } as Record<string, string>,
     typeHints: {
       TESTS: 'Columns: Code, Name, Price. Start date and Active are optional.',
@@ -2970,6 +2994,8 @@ export const coreCopy = {
         'Columns: Code, Name. Composition, Form, Active, Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code and Reorder level are optional. (An old file with the heading Pack size still works.) For a medicine that already exists, an empty Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code or Reorder level cell leaves that detail as it is.',
       SUPPLIERS:
         'Columns: Code, Name. Contact person, Phone, Email, Address, GSTIN, Drug licence no and Active are optional. For a supplier that already exists, an empty optional cell leaves that detail as it is.',
+      RADIOLOGY_SCANS:
+        'Columns: Code, Name, Modality (XRAY, USG, CT, MRI, MAMMOGRAPHY, DEXA, FLUOROSCOPY or OTHER) and Price. Start date, Contrast possible, Preparation note and Active are optional. Only the kinds of scan Indigo switched on for your hospital are accepted.',
     } as Record<string, string>,
     sample: 'Download the sample file',
     fileLabel: 'Excel file (.xlsx)',
@@ -3032,8 +3058,14 @@ export const coreCopy = {
       address: 'Address',
       gstin: 'GSTIN',
       drugLicenceNo: 'Drug licence no',
+      modality: 'Kind of scan',
+      contrast: 'Contrast possible',
+      preparationNote: 'Preparation note',
     } as Record<string, string>,
     rowReasons: {
+      MODALITY_REQUIRED: 'The kind of scan is missing.',
+      MODALITY_NOT_ENABLED: 'Indigo has not switched on that kind of scan for your hospital.',
+      CONTRAST_INVALID: 'Contrast possible must be Yes or No.',
       CODE_REQUIRED: 'The code is missing.',
       CODE_INVALID: 'The code has characters that are not allowed or is too long.',
       NAME_REQUIRED: 'The name is missing.',

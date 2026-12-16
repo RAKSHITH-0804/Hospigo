@@ -22,6 +22,7 @@ export const SETTINGS_GROUPS = [
   'opd',
   'billing',
   'pharmacy',
+  'radiology',
 ] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
@@ -54,7 +55,10 @@ export type SettingsSection = {
     | 'pharmacyRules'
     | 'pharmacyPrescriptions'
     | 'pharmacyStock'
-    | 'pharmacyOrders';
+    | 'pharmacyOrders'
+    | 'radiologyScans'
+    | 'radiologyConsumables'
+    | 'radiologyUpload';
   route: string;
   /** Where it lives: Settings (configuration, the default) or Administration (people). */
   area?: 'administration';
@@ -249,6 +253,31 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     route: `${SETTINGS_BASE_ROUTE}/pharmacy-orders`,
     permission: 'pharmacy.settings.write',
     module: 'PHARMACY',
+  },
+  // Radiology: the scans and their prices, the contrast and film items, and the Excel upload of the scan list.
+  {
+    id: 'radiology-scans',
+    group: 'radiology',
+    copyKey: 'radiologyScans',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-scans`,
+    permission: 'radiology.catalogue.read',
+    module: 'RADIOLOGY',
+  },
+  {
+    id: 'radiology-consumables',
+    group: 'radiology',
+    copyKey: 'radiologyConsumables',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-consumables`,
+    permission: 'radiology.stock.read',
+    module: 'RADIOLOGY',
+  },
+  {
+    id: 'radiology-upload',
+    group: 'radiology',
+    copyKey: 'radiologyUpload',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-upload`,
+    permission: 'radiology.import',
+    module: 'RADIOLOGY',
   },
 ];
 

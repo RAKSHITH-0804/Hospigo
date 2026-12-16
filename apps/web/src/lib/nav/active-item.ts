@@ -67,3 +67,10 @@ export function activePharmacyKey(
 export function isPharmacyPath(pathname: string): boolean {
   return pathname === PHARMACY_HOME || pathname.startsWith(`${PHARMACY_HOME}/`);
 }
+
+const RADIOLOGY_HOME = '/app/radiology';
+
+/** True inside the Radiology pages; the Radiology settings live in Settings and are NOT Radiology. */
+export function isRadiologyPath(pathname: string): boolean {
+  return pathname === RADIOLOGY_HOME || pathname.startsWith(`${RADIOLOGY_HOME}/`);
+}

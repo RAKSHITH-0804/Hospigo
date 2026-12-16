@@ -1,0 +1,80 @@
+/**
+ * @jest-environment node
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  RADIOLOGIST_PERMISSIONS,
+  RADIOLOGY_ADMIN_PERMISSIONS,
+  RADIOLOGY_COUNTER_PERMISSIONS,
+  TECHNICIAN_PERMISSIONS,
+} from '../../../api/src/modules/radiology-core/radiology-roles';
+import { MODULE_NAV_BY_CODE, shellNavFromEnabledModules } from './modules';
+import { RADIOLOGY_PERMISSION, RADIOLOGY_PERMISSION_PREFIX } from './radiology-permissions';
+import { activeRadiologyKey, radiologyNavFor } from './radiology-nav';
+
+const ON = ['OPD', 'IPD', 'LAB', 'RADIOLOGY'].map((code) => ({ code, name: code }));
+const keys = (permissions: readonly string[]) => radiologyNavFor(permissions).map((i) => i.key);
+
+describe('Radiology permission codes of the web match the API catalog', () => {
+  it('lists exactly the codes of the API seed file, all under the prefix', () => {
+    const seed = readFileSync(
+      join(__dirname, '../../../api/prisma/seeds/modules/radiology.ts'),
+      'utf8',
+    );
+    const inSeed = [...seed.matchAll(/code: '(radiology\.[a-z.]+)'/g)].map((m) => m[1]).sort();
+    expect(Object.values(RADIOLOGY_PERMISSION).sort()).toEqual(inSeed);
+    for (const code of inSeed) expect(code!.startsWith(RADIOLOGY_PERMISSION_PREFIX)).toBe(true);
+  });
+});
+
+describe('the Radiology sub-menu', () => {
+  it('shows the dashboard to anyone with a Radiology permission, and Scans to bill to the counter and the admin only', () => {
+    expect(keys(TECHNICIAN_PERMISSIONS)).toEqual(['dashboard']);
+    expect(keys(RADIOLOGIST_PERMISSIONS)).toEqual(['dashboard']);
+    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).toEqual(['dashboard', 'orders']);
+    expect(keys(RADIOLOGY_ADMIN_PERMISSIONS)).toEqual(['dashboard', 'orders']);
+  });
+
+  it('shows nothing to a person with no Radiology permission', () => {
+    expect(keys(['opd.visits.read'])).toEqual([]);
+    expect(keys([])).toEqual([]);
+  });
+
+  it('marks exactly one item as the current page', () => {
+    const items = radiologyNavFor(RADIOLOGY_ADMIN_PERMISSIONS);
+    expect(activeRadiologyKey('/app/radiology', items)).toBe('dashboard');
+    expect(activeRadiologyKey('/app/radiology/', items)).toBe('dashboard');
+    expect(activeRadiologyKey('/app/radiology/orders', items)).toBe('orders');
+    expect(activeRadiologyKey('/app/radiology/orders/x', items)).toBe('orders');
+    expect(activeRadiologyKey('/app/pharmacy', items)).toBeUndefined();
+  });
+});
+
+describe('the Radiology entry of the main menu', () => {
+  it('has its own page and the Radiology prefix, apart from the Lab placeholder', () => {
+    expect(MODULE_NAV_BY_CODE.RADIOLOGY!.href).toBe('/app/radiology');
+    expect(MODULE_NAV_BY_CODE.RADIOLOGY!.permissionPrefix).toBe(RADIOLOGY_PERMISSION_PREFIX);
+    expect(MODULE_NAV_BY_CODE.LAB!.href).toBe('/app/lab');
+  });
+
+  it('shows to a person with a Radiology permission and is hidden from everyone else', () => {
+    const hrefs = (p: readonly string[]) => shellNavFromEnabledModules(ON, p).map((i) => i.href);
+    expect(hrefs(RADIOLOGY_ADMIN_PERMISSIONS)).toContain('/app/radiology');
+    expect(hrefs(['opd.visits.read'])).not.toContain('/app/radiology');
+  });
+
+  it('a technician (Radiology permissions only) sees Dashboard and Radiology: no IPD or Lab placeholder', () => {
+    expect(shellNavFromEnabledModules(ON, TECHNICIAN_PERMISSIONS).map((i) => i.href)).toEqual([
+      '/app',
+      '/app/radiology',
+    ]);
+  });
+
+  it('a hospital that has not switched Radiology on shows no Radiology entry', () => {
+    const off = ON.filter((m) => m.code !== 'RADIOLOGY');
+    expect(
+      shellNavFromEnabledModules(off, RADIOLOGY_ADMIN_PERMISSIONS).map((i) => i.href),
+    ).not.toContain('/app/radiology');
+  });
+});

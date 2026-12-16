@@ -223,7 +223,7 @@ describe('menu words and icons come from the copy file', () => {
     expect(shellNavFromEnabledModules([])[0]!.label).toBe(staffCopy.nav.dashboard);
   });
 
-  it('the module menu keeps every entry: opd, ipd, pharmacy, lab and radiology (one); online booking is gone', () => {
+  it('the module menu keeps every entry: opd, ipd, pharmacy, lab and radiology (its own page); online booking is gone', () => {
     const items = shellNavFromEnabledModules([
       { code: 'OPD', name: 'x' },
       { code: 'IPD', name: 'x' },
@@ -238,6 +238,7 @@ describe('menu words and icons come from the copy file', () => {
       '/app/ipd',
       '/app/pharmacy',
       '/app/lab',
+      '/app/radiology',
     ]);
   });
 

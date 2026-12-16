@@ -35,7 +35,8 @@ export function searchTests(
   limit: number,
   signal?: AbortSignal,
 ): Promise<PatientsApiResult<TestsSearchResponse>> {
-  const params = new URLSearchParams({ q, limit: String(limit) });
+  // withCategory: the doctor's box tells scans from lab tests
+  const params = new URLSearchParams({ q, limit: String(limit), withCategory: 'true' });
   return patientsApi<TestsSearchResponse>(`${OPD_TESTS_SEARCH_API}?${params.toString()}`, {
     signal,
   });

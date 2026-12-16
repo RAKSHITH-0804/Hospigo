@@ -37,7 +37,7 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
       ? fetchStaffOnServer<VitalsResponse>(apiVisitVitalsPath(id))
       : Promise.resolve(null),
     canOrderTests
-      ? fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id))
+      ? fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id), { withCategory: 'true' })
       : Promise.resolve(null),
   ]);
 

@@ -8,6 +8,9 @@ export type TestChip = {
   /** Plain text on purpose: a status this screen does not know must never break it. */
   status: string;
   notTakenReason: string | null;
+  /** LAB or RADIOLOGY (a scan), when the server said so. */
+  category?: string;
+  modality?: string | null;
 };
 
 export type StatusKind = 'ordered' | 'billed' | 'notTaken' | 'other';
@@ -32,6 +35,7 @@ export function chipsFromOrders(orders: OrderView[]): TestChip[] {
     name: o.name,
     status: o.status,
     notTakenReason: o.notTakenReason,
+    ...(o.category !== undefined ? { category: o.category, modality: o.modality ?? null } : {}),
   }));
 }
 
@@ -42,6 +46,9 @@ export function newChip(test: TestItem): TestChip {
     name: test.name,
     status: 'ORDERED',
     notTakenReason: null,
+    ...(test.category !== undefined
+      ? { category: test.category, modality: test.modality ?? null }
+      : {}),
   };
 }
 
@@ -75,7 +82,11 @@ export function testsKey(chips: TestChip[]): string {
  */
 export function mergeServer(local: TestChip[], orders: OrderView[]): TestChip[] {
   const server = new Map(chipsFromOrders(orders).map((c) => [c.chargeItemId, c]));
-  const merged = local.map((c) => server.get(c.chargeItemId) ?? c);
+  // the server's answer to a save carries no category: the chip keeps the one it already had
+  const merged = local.map((c) => {
+    const s = server.get(c.chargeItemId);
+    return s ? { ...s, category: s.category ?? c.category, modality: s.modality ?? c.modality } : c;
+  });
   const have = new Set(local.map((c) => c.chargeItemId));
   for (const c of server.values()) {
     if (!have.has(c.chargeItemId) && !canRemoveChip(c)) {

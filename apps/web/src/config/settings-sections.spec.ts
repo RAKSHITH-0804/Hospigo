@@ -16,7 +16,7 @@ describe('the settings menu', () => {
     }
   });
 
-  it('lists the sections under Hospital, People, Patients, OPD, Billing and Pharmacy, in that order', () => {
+  it('lists the sections under Hospital, People, Patients, OPD, Billing, Pharmacy and Radiology, in that order', () => {
     const grouped = groupSettingsSections(SETTINGS_SECTIONS).map((g) => [
       g.group,
       g.sections.map((s) => s.id),
@@ -39,6 +39,7 @@ describe('the settings menu', () => {
           'pharmacy-orders',
         ],
       ],
+      ['radiology', ['radiology-scans', 'radiology-consumables', 'radiology-upload']],
     ]);
   });
 

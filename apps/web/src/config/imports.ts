@@ -33,6 +33,7 @@ export const importValueColumns = {
     'packUnit',
     'canBeSoldLoose',
   ],
+  RADIOLOGY_SCANS: ['code', 'name', 'modality', 'price', 'startDate', 'contrast', 'active'],
   SUPPLIERS: [
     'code',
     'name',

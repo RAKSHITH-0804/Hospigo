@@ -5,6 +5,8 @@ import { AppShell } from '@/components/shell/app-shell';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
+import { radiologyNavFor } from '@/config/radiology-nav';
+import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
 import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
@@ -55,7 +57,14 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   if (
     session.permissions?.includes('hospital.settings.read') ||
     ((session.enabledModules ?? []).some((m) => m.code === 'PHARMACY') &&
-      session.permissions?.includes('pharmacy.settings.write'))
+      session.permissions?.includes('pharmacy.settings.write')) ||
+    // a Radiology admin without hospital settings still reaches the Radiology set-up
+    ((session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY') &&
+      [
+        RADIOLOGY_PERMISSION.catalogueRead,
+        RADIOLOGY_PERMISSION.stockRead,
+        RADIOLOGY_PERMISSION.import,
+      ].some((p) => session.permissions?.includes(p)))
   ) {
     navItems.push({
       href: '/app/settings',
@@ -75,6 +84,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       alsoPaths: i.alsoPaths,
       badge: i.badge,
     })),
+  }));
+  // the Radiology menu of the sidebar's Radiology mode (the pages this person may open)
+  const radiologyItems = radiologyNavFor(session.permissions).map((i) => ({
+    key: i.key,
+    href: i.href,
+    label: staffCopy.radiology.nav.items[i.key] ?? i.key,
+    alsoPaths: i.alsoPaths,
   }));
   const settingsGroups = groupSettingsSections(
     visibleSettingsSections(session.permissions, {
@@ -104,6 +120,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <div className="viewport-fill">
             <AppShell
               pharmacyGroups={pharmacyGroups}
+              radiologyItems={radiologyItems}
               settingsGroups={settingsGroups}
               pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
               brandLabel={staffCopy.brand}

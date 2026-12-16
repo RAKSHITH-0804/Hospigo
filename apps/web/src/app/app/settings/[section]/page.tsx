@@ -24,6 +24,15 @@ import { StaffAdmin } from '@/components/staff/staff-admin';
 import { EmptyState } from '@/components/states/empty-state';
 import { importScreenConfig } from '@/config/imports';
 import { pharmacySettingsContent } from '@/components/pharmacy/settings/pharmacy-settings-content';
+import { ConsumablesScreen } from '@/components/radiology/settings/consumables-screen';
+import { ScansScreen } from '@/components/radiology/settings/scans-screen';
+import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import {
+  API_RADIOLOGY_CONSUMABLES,
+  API_RADIOLOGY_SCANS,
+  type ConsumablesResponse,
+  type ScansResponse,
+} from '@/lib/radiology/types';
 import { sessionConfig } from '@/config/session';
 import { findSettingsSection, visibleSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
@@ -93,6 +102,7 @@ const WIDE_SECTIONS = [
   'pharmacy-profile',
   'pharmacy-numbering',
   'pharmacy-rules',
+  'radiology-scans',
 ];
 
 export const metadata: Metadata = { title: staffCopy.pageTitles.settings };
@@ -116,9 +126,20 @@ export default async function SettingsSectionPage({
     canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
     area,
     enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-  }).filter((s) => area === 'administration' || mayReadHospital || s.group === 'pharmacy');
+  }).filter(
+    (s) =>
+      area === 'administration' ||
+      mayReadHospital ||
+      s.group === 'pharmacy' ||
+      s.group === 'radiology',
+  );
   const section = findSettingsSection(sectionId);
-  if (area === 'settings' && !mayReadHospital && section?.group !== 'pharmacy') {
+  if (
+    area === 'settings' &&
+    !mayReadHospital &&
+    section?.group !== 'pharmacy' &&
+    section?.group !== 'radiology'
+  ) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   // a section asked for in the wrong place goes to where it lives now (old bookmarks keep working)
@@ -148,6 +169,42 @@ export default async function SettingsSectionPage({
   let content: ReactNode = null;
   if (section.group === 'pharmacy') {
     content = await pharmacySettingsContent(section.id, session.activeBranchId ?? '');
+  }
+  if (section.id === 'radiology-scans') {
+    const scans = await fetchStaffOnServer<ScansResponse>(API_RADIOLOGY_SCANS);
+    content = (
+      <ScansScreen
+        initial={scans.status === 'ok' ? scans.data : null}
+        initialErrorCode={scans.status === 'ok' ? null : serverErrorCode(scans)}
+        canWrite={session.permissions?.includes(RADIOLOGY_PERMISSION.catalogueWrite) ?? false}
+        canUpload={session.permissions?.includes(RADIOLOGY_PERMISSION.import) ?? false}
+      />
+    );
+  }
+  if (section.id === 'radiology-consumables') {
+    const items = await fetchStaffOnServer<ConsumablesResponse>(API_RADIOLOGY_CONSUMABLES);
+    content = (
+      <ConsumablesScreen
+        initial={items.status === 'ok' ? items.data : null}
+        initialErrorCode={items.status === 'ok' ? null : serverErrorCode(items)}
+        canManage={session.permissions?.includes(RADIOLOGY_PERMISSION.settingsWrite) ?? false}
+        canAdjust={session.permissions?.includes(RADIOLOGY_PERMISSION.stockAdjust) ?? false}
+      />
+    );
+  }
+  if (section.id === 'radiology-upload') {
+    const batches = await fetchStaffOnServer<ImportListResponse>(API_IMPORTS, {
+      page: 1,
+      pageSize: importScreenConfig.historyPageSize,
+    });
+    content = (
+      <ImportsScreen
+        initial={batches.status === 'ok' ? batches.data : null}
+        initialErrorCode={batches.status === 'ok' ? null : serverErrorCode(batches)}
+        allowPrices
+        onlyTypes={['RADIOLOGY_SCANS']}
+      />
+    );
   }
   if (section.id === 'print-library') {
     const view = await fetchStaffOnServer<ChooserView>('/print-library');

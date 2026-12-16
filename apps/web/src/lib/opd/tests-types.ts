@@ -1,7 +1,14 @@
 /** Shapes aligned with docs/reference/api-opd.md ("Step 6a"). Money is whole paise. */
 import type { BillView, PaymentLinePayload } from './types';
 
-export type TestItem = { id: string; code: string; name: string };
+export type TestItem = {
+  id: string;
+  code: string;
+  name: string;
+  /** Only when asked for (withCategory): LAB, or RADIOLOGY for a scan, and the kind of scan. */
+  category?: string;
+  modality?: string | null;
+};
 export type TestsSearchResponse = { items: TestItem[] };
 
 /** Statuses this version knows. The API may add more later (lab results): unknown ones are shown neutrally. */
@@ -18,6 +25,9 @@ export type OrderView = {
   billNumber: string | null;
   orderedAt: string;
   resolvedAt: string | null;
+  /** Only when asked for (withCategory). */
+  category?: string;
+  modality?: string | null;
 };
 
 export type SaveOrdersResponse = { orders: OrderView[] };

@@ -792,6 +792,10 @@ describe('patients pages', () => {
           'pharmacy-prescriptions': 'pharmacy.settings.write',
           'pharmacy-stock': 'pharmacy.settings.write',
           'pharmacy-orders': 'pharmacy.settings.write',
+          // the Radiology set-up needs its own permission only
+          'radiology-scans': 'radiology.catalogue.read',
+          'radiology-consumables': 'radiology.stock.read',
+          'radiology-upload': 'radiology.import',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }
