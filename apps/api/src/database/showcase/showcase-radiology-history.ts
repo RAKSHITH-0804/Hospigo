@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { PrismaClient } from '../../generated/prisma';
+import { RADIOLOGY_RATE_LIMITS } from '../../modules/radiology-core/radiology.config';
 import { CITIES, FIRST_NAMES_F, FIRST_NAMES_M, LAST_NAMES } from './showcase-data';
 
 /**
@@ -86,7 +87,39 @@ export function tinyPdf(lines: string[]): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
+/**
+ * The seed sends many uploads and shares as one person within a few seconds, which the real per-person limit
+ * (RADIOLOGY_RATE_LIMITS) would refuse. So only inside this seed process the limits are raised through the keys the
+ * guard already reads, and put back afterwards. The limit in the code and for real use is not changed.
+ */
+const SEED_RATE_LIMIT = '100000';
+
 export async function makeRadiologyHistory(
+  input: RadiologyHistoryInput,
+): Promise<{ visits: number; reported: number }> {
+  const keys: string[] = [
+    RADIOLOGY_RATE_LIMITS.upload.env,
+    RADIOLOGY_RATE_LIMITS.share.env,
+    RADIOLOGY_RATE_LIMITS.export.env,
+  ];
+  const before = new Map(keys.map((k) => [k, process.env[k]]));
+  for (const k of keys) {
+    process.env[k] = SEED_RATE_LIMIT;
+  }
+  try {
+    return await buildRadiologyHistory(input);
+  } finally {
+    for (const [k, v] of before) {
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
+    }
+  }
+}
+
+async function buildRadiologyHistory(
   input: RadiologyHistoryInput,
 ): Promise<{ visits: number; reported: number }> {
   const { prisma, tenantId, branchId, clock, tokens } = input;
