@@ -93,6 +93,13 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.investigations.bill',
       'opd.refunds.request',
       'opd.prints.clinical',
+      // Radiology: the reception bills lab tests and scans together (one bill, one receipt), sees the scan status and
+      // can open and print the report for the patient. These codes open no Radiology menu (see the web nav).
+      'radiology.orders.read',
+      'radiology.bills.collect',
+      'radiology.bills.read',
+      'radiology.report.read',
+      'radiology.status.read',
     ],
   },
   {

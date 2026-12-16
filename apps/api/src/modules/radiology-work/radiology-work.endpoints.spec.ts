@@ -129,10 +129,10 @@ describe('Radiology: technician work on a scan (HTTP)', () => {
     expect((await study(id)).status).toBe('BILLED');
   });
 
-  it('only the technician code changes a scan: radiologist, counter, admin and a person with no code are refused', async () => {
+  it('only scan.perform changes a scan (technician, radiologist): counter, admin and a person with no code are refused', async () => {
     const p = await k.paidScans(k.A);
     const id = p.studyIds[0]!;
-    for (const who of ['radiologist', 'radCounter', 'admin', 'nobody', 'adminEast']) {
+    for (const who of ['radCounter', 'admin', 'nobody', 'adminEast']) {
       for (const action of ['consent', 'start', 'complete']) {
         const res = await k.post(k.A, who, `/radiology/studies/${id}/${action}`, {
           contrastUsed: false,

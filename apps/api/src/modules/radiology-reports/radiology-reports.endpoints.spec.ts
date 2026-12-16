@@ -302,9 +302,9 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
   });
 
   describe('who may do what', () => {
-    it('only a holder of radiology.report.upload uploads; technician, counter, a person with no code and another branch cannot', async () => {
+    it('only a holder of radiology.report.upload uploads (the radiologist and the technician); counter, a person with no code and another branch cannot', async () => {
       const id = await doneStudy();
-      for (const who of ['tech', 'radCounter', 'nobody', 'adminEast']) {
+      for (const who of ['radCounter', 'nobody', 'adminEast']) {
         expect((await upload(who, id, makePdf(), 'r.pdf')).status).toBe(403);
       }
       expect(
@@ -312,7 +312,9 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
           .status,
       ).toBe(401);
       expect(await reports(id)).toHaveLength(0);
-      expect((await upload('radiologist', id, makePdf(), 'r.pdf')).status).toBe(201);
+      expect((await upload('tech', id, makePdf(), 'r.pdf')).status).toBe(201);
+      const [row] = await reports(id);
+      expect(row!.uploadedBy).toBe(k.A.users.tech);
     });
 
     it('another hospital cannot upload to or open a scan of this hospital', async () => {
@@ -321,23 +323,23 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
       expect(await reports(id)).toHaveLength(0);
     });
 
-    it('a real Admin (every Radiology code but replace) can upload but can NOT replace; only the radiologist replaces', async () => {
+    it('a new file version needs radiology.report.version (radiologist, technician, a real Admin); the counter, the Admin starting set and a person with no code cannot', async () => {
       const id = await doneStudy();
       expect((await upload('adminAll', id, makePdf(), 'r.pdf')).status).toBe(201);
-      const res = await replace(
-        'adminAll',
-        id,
-        makePdf({ text: 'x' }),
-        'r2.pdf',
-        'Correction of the side',
-      );
-      expect(res.status).toBe(403);
-      for (const who of ['admin', 'tech', 'radCounter', 'nobody']) {
+      for (const who of ['admin', 'radCounter', 'nobody', 'adminEast']) {
         expect((await replace(who, id, makePdf(), 'r2.pdf', 'Correction of the side')).status).toBe(
           403,
         );
       }
       expect(await reports(id)).toHaveLength(1);
+      // the technician uploads the file the radiologist checked and changed; the uploader and the reason are kept
+      const res = await replace('tech', id, makePdf({ text: 'x' }), 'r2.pdf', 'Side corrected');
+      expect(res.status).toBe(200);
+      const rows = await reports(id);
+      expect(rows).toHaveLength(2);
+      const current = rows.find((r) => r.isCurrent)!;
+      expect(current.uploadedBy).toBe(k.A.users.tech);
+      expect(current.reason).toBe('Side corrected');
     });
   });
 
@@ -483,7 +485,10 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
       expect(
         (await k.get(k.A, 'radiologist', `/radiology/reports/${v1.body.report.id}/file`)).status,
       ).toBe(200);
-      for (const who of ['tech', 'radCounter', 'nobody', 'adminEast']) {
+      expect(
+        (await k.get(k.A, 'tech', `/radiology/reports/${v1.body.report.id}/file`)).status,
+      ).toBe(200);
+      for (const who of ['radCounter', 'nobody', 'adminEast']) {
         expect((await k.get(k.A, who, `/radiology/reports/${v1.body.report.id}/file`)).status).toBe(
           403,
         );
@@ -494,7 +499,8 @@ describe('Radiology: report upload, versions and viewing (HTTP)', () => {
       expect((await k.http().get(`/radiology/reports/${v1.body.report.id}/file`)).status).toBe(401);
       // versions list: radiologist and admin yes, counter and technician no, other hospital 404
       expect((await k.get(k.A, 'adminAll', `/radiology/studies/${id}/reports`)).status).toBe(200);
-      expect((await k.get(k.A, 'tech', `/radiology/studies/${id}/reports`)).status).toBe(403);
+      expect((await k.get(k.A, 'tech', `/radiology/studies/${id}/reports`)).status).toBe(200);
+      expect((await k.get(k.A, 'radCounter', `/radiology/studies/${id}/reports`)).status).toBe(403);
       expect((await k.get(k.B, 'radiologist', `/radiology/studies/${id}/reports`)).status).toBe(
         404,
       );

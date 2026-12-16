@@ -95,11 +95,11 @@ export class RadiologyReportsController {
   @Put('studies/:id/report')
   @HttpCode(200)
   @RadiologyRateClass('upload')
-  @RequirePermission(P.reportReplace, { module: MODULE })
+  @RequirePermission(P.reportVersion, { module: MODULE })
   @UseInterceptors(ReportUploadInterceptor)
   @ApiOperation({
     summary:
-      'Replace the report with a new version (radiologist only; the old versions are kept; a reason is required)',
+      'Upload a new version of the report file (radiologist or technician; the old versions are kept; the uploader and a reason are recorded)',
   })
   replace(
     @Req() req: HttpReq,

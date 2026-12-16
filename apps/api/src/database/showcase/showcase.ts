@@ -814,10 +814,9 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
             branchId: setup.mainBranchId,
           });
         const byRole = (role: string) => setup.radiologyPeople.find((p) => p.role === role);
-        const counter = byRole('RADIOLOGY_COUNTER');
         const technician = byRole('RADIOLOGY_TECHNICIAN');
         const radiologist = byRole('RADIOLOGIST');
-        if (counter && technician && radiologist && setup.receptionists[0]) {
+        if (technician && radiologist && setup.receptionists[0]) {
           const scans = await makeRadiologyHistory({
             app,
             clock,
@@ -827,7 +826,6 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
             seed: 5000 + index,
             tokens: {
               reception: as(setup.receptionists[0]),
-              counter: as(counter),
               technician: as(technician),
               radiologist: as(radiologist),
               doctors: setup.doctors.map((d) => ({ profileId: d.profileId, token: as(d) })),

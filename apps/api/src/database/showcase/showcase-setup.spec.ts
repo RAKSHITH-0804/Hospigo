@@ -108,7 +108,7 @@ describe('showcase hospital setup (hospigo_test)', () => {
       where: {
         tenantId,
         displayName: {
-          in: ['Dr. Anand Joshi', 'Ganesh Hiremath', 'Pooja Patil', 'Swati Kulkarni'],
+          in: ['Dr. Anand Joshi', 'Ganesh Hiremath', 'Swati Kulkarni'],
         },
       },
       include: { roleAssignments: { include: { role: true, branches: true } } },
@@ -117,7 +117,6 @@ describe('showcase hospital setup (hospigo_test)', () => {
     expect(people.map((p) => [p.displayName, p.email, p.roleAssignments[0]!.role.code])).toEqual([
       ['Dr. Anand Joshi', 'anand.joshi@nandavana.example.org', 'RADIOLOGIST'],
       ['Ganesh Hiremath', 'ganesh.hiremath@nandavana.example.org', 'RADIOLOGY_TECHNICIAN'],
-      ['Pooja Patil', 'pooja.patil@nandavana.example.org', 'RADIOLOGY_COUNTER'],
       ['Swati Kulkarni', 'swati.kulkarni@nandavana.example.org', 'RADIOLOGY_ADMIN'],
     ]);
     // the Radiology Admin works in every branch, the others in the main branch

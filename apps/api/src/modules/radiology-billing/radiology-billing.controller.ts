@@ -10,7 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { BillInvestigationsDto } from '../opd-investigations/dto/investigations.dto';
 import { actorOf, positiveInt, type HttpReq } from '../radiology-core/radiology-actor';
@@ -20,6 +20,12 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyBillingService } from './radiology-billing.service';
+
+/** The people who may look at investigation bills: OPD billing readers (all bills) or Radiology bill readers (scan bills). */
+const READ_BILLS = [
+  { code: 'opd.billing.read', module: 'OPD' },
+  { code: P.billsRead, module: MODULE },
+] as const;
 
 function idOf(value: string): string {
   if (!C.idPattern.test(value)) {
@@ -91,5 +97,59 @@ export class RadiologyBillingController {
   @ApiOperation({ summary: 'Everything the receipt needs (audited; a later print is a duplicate)' })
   printData(@Req() req: HttpReq, @Param('id') id: string) {
     return this.billing.printData(actorOf(req), idOf(id));
+  }
+
+  // ------------------------------------------------------------------ Investigations page (lab tests and scans together)
+
+  @Get('investigations/pending')
+  @RequirePermission('opd.investigations.bill', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Tests to bill: lab tests and scans ordered by the doctors and not yet billed (scans only with the Radiology orders code)',
+  })
+  hubPending(@Req() req: HttpReq) {
+    return this.billing.hubPending(actorOf(req));
+  }
+
+  @Post('investigations/:visitId/bills')
+  @HttpCode(201)
+  @RequirePermission('opd.investigations.bill', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Bill the lab tests and the scans the patient takes: ONE bill, ONE receipt (needs opd.billing.collect, and radiology.bills.collect when a scan is on the bill)',
+  })
+  hubBill(
+    @Req() req: HttpReq,
+    @Param('visitId') visitId: string,
+    @Body() body: BillInvestigationsDto,
+  ) {
+    return this.billing.hubBill(actorOf(req), idOf(visitId), body);
+  }
+
+  @Get('investigations/receipts')
+  @RequireAnyPermission(READ_BILLS)
+  @ApiOperation({
+    summary: 'Receipts: investigation bills (search by bill number, receipt number, UHID or name)',
+  })
+  hubReceipts(
+    @Req() req: HttpReq,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.billing.hubReceipts(actorOf(req), {
+      q: typeof q === 'string' ? q : undefined,
+      page: positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
+      pageSize: positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
+    });
+  }
+
+  @Get('investigations/bills/:id/print-data')
+  @RequireAnyPermission(READ_BILLS)
+  @ApiOperation({
+    summary: 'Everything the printed bill needs (audited; a later print is a duplicate)',
+  })
+  hubPrintData(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.billing.hubPrintData(actorOf(req), idOf(id));
   }
 }

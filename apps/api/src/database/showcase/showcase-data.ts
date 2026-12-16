@@ -175,7 +175,7 @@ export type ShowcaseSupplier = {
 };
 export type ShowcaseRadiologyPerson = {
   name: string;
-  role: 'RADIOLOGIST' | 'RADIOLOGY_TECHNICIAN' | 'RADIOLOGY_COUNTER' | 'RADIOLOGY_ADMIN';
+  role: 'RADIOLOGIST' | 'RADIOLOGY_TECHNICIAN' | 'RADIOLOGY_ADMIN';
 };
 export type ShowcasePharmacyPerson = { name: string; role: 'PHARMACIST' | 'PHARMACY_ADMIN' };
 
@@ -258,7 +258,6 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
     radiologyPeople: [
       { name: 'Dr. Anand Joshi', role: 'RADIOLOGIST' },
       { name: 'Ganesh Hiremath', role: 'RADIOLOGY_TECHNICIAN' },
-      { name: 'Pooja Patil', role: 'RADIOLOGY_COUNTER' },
       { name: 'Swati Kulkarni', role: 'RADIOLOGY_ADMIN' },
     ],
     suppliers: NANDAVANA_SUPPLIERS,

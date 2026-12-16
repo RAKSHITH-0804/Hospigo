@@ -188,6 +188,53 @@ describe('OPD tests ordering and billing are unchanged by Radiology (HTTP)', () 
           expect(lab.status).toBe(409);
         }
       });
+
+      it('Investigations page: the combined bill of LAB tests only gives the OPD answer (same keys, same money), plus an empty scans list; the OPD routes stay as they were', async () => {
+        const opdVisit = await k.consulting(h());
+        await k.order(h(), opdVisit.id, [h().items.labA!]);
+        const opdOrder = (await k.get(h(), 'recvLab', `/opd/visits/${opdVisit.id}/investigations`))
+          .body.orders[0].id;
+        const viaOpd = await k.post(
+          h(),
+          'recvLab',
+          `/opd/visits/${opdVisit.id}/investigation-bills`,
+          {
+            orderIds: [opdOrder],
+            idempotencyKey: k.uniq('KEY-REGH1'),
+          },
+        );
+        const hubVisit = await k.consulting(h());
+        await k.order(h(), hubVisit.id, [h().items.labA!]);
+        const hubOrder = (await k.get(h(), 'recvLab', `/opd/visits/${hubVisit.id}/investigations`))
+          .body.orders[0].id;
+        const viaHub = await k.post(
+          h(),
+          'recvLab',
+          `/radiology/investigations/${hubVisit.id}/bills`,
+          { orderIds: [hubOrder], idempotencyKey: k.uniq('KEY-REGH2') },
+        );
+        expect(viaOpd.status).toBe(201);
+        expect(viaHub.status).toBe(201);
+        expect(keys(viaHub.body)).toEqual([...keys(viaOpd.body), 'scans'].sort());
+        expect(keys(viaHub.body.bill)).toEqual(keys(viaOpd.body.bill));
+        expect(viaHub.body.bill).toMatchObject({
+          billType: 'INVESTIGATION',
+          totalPaise: viaOpd.body.bill.totalPaise,
+          paidPaise: viaOpd.body.bill.paidPaise,
+          refundedPaise: 0,
+        });
+        expect(viaHub.body.bill.receipts).toHaveLength(1);
+        expect(viaHub.body.scans).toEqual([]);
+        expect(await k.owner.radiologyStudy.count({ where: { visitId: hubVisit.id } })).toBe(0);
+        // the OPD pending list is still the lab list (no category field, as before)
+        const pending = await k.get(h(), 'recvLab', '/opd/investigations/pending');
+        expect(pending.status).toBe(200);
+        for (const visit of pending.body.items) {
+          for (const o of visit.orders) {
+            expect(o).not.toHaveProperty('category');
+          }
+        }
+      });
     });
   }
 });

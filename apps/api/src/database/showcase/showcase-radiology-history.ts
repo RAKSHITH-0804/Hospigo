@@ -8,7 +8,7 @@ import { CITIES, FIRST_NAMES_F, FIRST_NAMES_M, LAST_NAMES } from './showcase-dat
  * Radiology history for a showcase hospital (development database only, made by npm run dev:reset): scans ordered by the
  * doctors and taken through every step with the application's own HTTP routes, so the bills, receipts, ledger, counts, audit
  * rows and report files are exactly what real use writes. About four weeks of scans: most are reported with a real (tiny)
- * PDF, some wait for the report, and the newest few are still at the counter, in the scan room or waiting to be billed.
+ * PDF, some wait for the report, and the newest few are still at reception, in the scan room or waiting to be billed.
  * It makes no change to anything but what those routes write.
  */
 export type RadiologyHistoryInput = {
@@ -20,7 +20,6 @@ export type RadiologyHistoryInput = {
   /** Bearer tokens of the people who do each step (all for the same branch). */
   tokens: {
     reception: string;
-    counter: string;
     technician: string;
     radiologist: string;
     doctors: Array<{ profileId: string; token: string }>;
@@ -234,7 +233,7 @@ async function buildRadiologyHistory(
       continue;
     }
 
-    // the radiology counter bills and takes the payment
+    // the reception bills and takes the payment (one bill and one receipt, the same screen as for lab tests)
     clock.set(at(25));
     const orders = await call('get', `/opd/visits/${visitId}/investigations`, tokens.reception);
     const orderIds = (orders.body.orders as Array<{ id: string; code: string }>)
@@ -242,18 +241,23 @@ async function buildRadiologyHistory(
       .map((o) => o.id);
     const due = chosen.reduce((s, c) => s + (c.prices[0]?.amountPaise ?? 0), 0);
     const upi = rand() < 0.4;
-    const bill = await call('post', `/radiology/orders/${visitId}/bills`, tokens.counter, {
-      orderIds,
-      idempotencyKey: `SHOWRB-${tenantId.slice(-6)}-${i}-${Math.floor(rand() * 1e6)}`,
-      expectedTotalPaise: due,
-      payments: [
-        {
-          paymentModeCode: upi ? 'UPI' : 'CASH',
-          amountPaise: due,
-          ...(upi ? { referenceNo: `UPI${Math.floor(rand() * 9e9) + 1e9}` } : {}),
-        },
-      ],
-    });
+    const bill = await call(
+      'post',
+      `/radiology/investigations/${visitId}/bills`,
+      tokens.reception,
+      {
+        orderIds,
+        idempotencyKey: `SHOWRB-${tenantId.slice(-6)}-${i}-${Math.floor(rand() * 1e6)}`,
+        expectedTotalPaise: due,
+        payments: [
+          {
+            paymentModeCode: upi ? 'UPI' : 'CASH',
+            amountPaise: due,
+            ...(upi ? { referenceNo: `UPI${Math.floor(rand() * 9e9) + 1e9}` } : {}),
+          },
+        ],
+      },
+    );
     must(bill, 'scan bill');
     const studies = bill.body.scans as Array<{ id: string; code: string }>;
     if (stage === 'BILLED') {

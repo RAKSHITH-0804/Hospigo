@@ -94,6 +94,51 @@ describe('Radiology permission catalog and starting sets', () => {
     expect(RADIOLOGY_ADMIN_PERMISSIONS).toContain(RADIOLOGY_PERMISSION.reportsRead);
   });
 
+  it('the Technician handles the report file (read, first upload, new version, send) but cannot type a report', () => {
+    for (const code of [
+      RADIOLOGY_PERMISSION.reportRead,
+      RADIOLOGY_PERMISSION.reportUpload,
+      RADIOLOGY_PERMISSION.reportVersion,
+      RADIOLOGY_PERMISSION.reportShare,
+      RADIOLOGY_PERMISSION.worklistRead,
+      RADIOLOGY_PERMISSION.scanPerform,
+    ]) {
+      expect(TECHNICIAN_PERMISSIONS).toContain(code);
+    }
+    expect(TECHNICIAN_PERMISSIONS).not.toContain(RADIOLOGY_PERMISSION.reportReplace);
+    expect(TECHNICIAN_PERMISSIONS).not.toContain(RADIOLOGY_PERMISSION.reportsRead);
+  });
+
+  it('the Radiologist holds every Technician right as well, and types the report', () => {
+    for (const code of TECHNICIAN_PERMISSIONS) {
+      expect(RADIOLOGIST_PERMISSIONS).toContain(code);
+    }
+    expect(RADIOLOGIST_PERMISSIONS).toContain(RADIOLOGY_PERMISSION.reportReplace);
+  });
+
+  it('the Receptionist starting set carries the reception Radiology codes and nothing else of Radiology', () => {
+    const reception = ROLE_TEMPLATES.find((t) => t.key === 'RECEPTIONIST')!;
+    const held = reception.permissions.filter((c) => c.startsWith(RADIOLOGY_PERMISSION_PREFIX));
+    expect([...held].sort()).toEqual(
+      [
+        RADIOLOGY_PERMISSION.ordersRead,
+        RADIOLOGY_PERMISSION.billsCollect,
+        RADIOLOGY_PERMISSION.billsRead,
+        RADIOLOGY_PERMISSION.reportRead,
+        RADIOLOGY_PERMISSION.statusRead,
+      ].sort(),
+    );
+    for (const code of held) {
+      expect(catalog.has(code)).toBe(true);
+    }
+  });
+
+  it('the Radiology Counter stays a starting set for big hospitals (bills scans only), with no OPD code', () => {
+    const counter = RADIOLOGY_ROLE_TEMPLATES.find((t) => t.key === 'RADIOLOGY_COUNTER')!;
+    expect(counter.permissions).toContain(RADIOLOGY_PERMISSION.billsCollect);
+    expect(counter.permissions.some((c) => c.startsWith('opd.'))).toBe(false);
+  });
+
   it('the templates are registered in the role templates of the staff screen, with unique keys', () => {
     const keys = RADIOLOGY_ROLE_TEMPLATES.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);

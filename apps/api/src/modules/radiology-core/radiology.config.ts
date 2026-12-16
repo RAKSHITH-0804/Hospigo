@@ -16,6 +16,8 @@ export const RADIOLOGY_PERMISSION = {
   scanPerform: 'radiology.scan.perform',
   reportUpload: 'radiology.report.upload',
   reportReplace: 'radiology.report.replace',
+  reportVersion: 'radiology.report.version',
+  statusRead: 'radiology.status.read',
   reportRead: 'radiology.report.read',
   reportShare: 'radiology.report.share',
   stockRead: 'radiology.stock.read',

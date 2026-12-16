@@ -101,7 +101,9 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
       expect((await k.get(k.A, 'adminEast', `/radiology/visits/${r.visitId}/studies`)).status).toBe(
         403,
       );
-      expect((await k.get(k.A, 'tech', `/radiology/visits/${r.visitId}/studies`)).status).toBe(403);
+      expect(
+        (await k.get(k.A, 'radCounter', `/radiology/visits/${r.visitId}/studies`)).status,
+      ).toBe(403);
       // the radiologist of hospital B cannot see hospital A's visit
       expect(
         (await k.get(k.B, 'radiologist', `/radiology/visits/${r.visitId}/studies`)).status,
@@ -235,10 +237,10 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
       ).toBe(201);
     });
 
-    it('needs radiology.report.share: the doctor, technician, counter and a person with no role get 403; no token is 401', async () => {
+    it('needs radiology.report.share: the doctor, counter and a person with no role get 403 (the technician holds it); no token is 401', async () => {
       const r = await reported();
       const send = jest.spyOn(provider, 'send').mockResolvedValue();
-      for (const who of ['doc', 'tech', 'radCounter', 'nobody', 'adminEast']) {
+      for (const who of ['doc', 'radCounter', 'nobody', 'adminEast']) {
         expect((await k.post(k.A, who, `/radiology/reports/${r.reportId}/share`)).status).toBe(403);
       }
       expect((await k.http().post(`/radiology/reports/${r.reportId}/share`)).status).toBe(401);
@@ -327,7 +329,7 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
     it('holds no token, no password and no key; the passwords come only from the environment', () => {
       expect(text).not.toMatch(/eyJ/);
       expect(text).not.toMatch(/Bearer [^{]/);
-      expect(text.match(/\{\{staffPassword\}\}/g)!.length).toBeGreaterThanOrEqual(6);
+      expect(text.match(/\{\{staffPassword\}\}/g)!.length).toBeGreaterThanOrEqual(5);
       expect(JSON.stringify(collection.variable)).not.toMatch(/password|secret|token/i);
       expect(text).not.toMatch(/localhost/);
     });

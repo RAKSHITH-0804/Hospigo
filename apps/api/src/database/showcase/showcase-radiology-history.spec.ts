@@ -67,7 +67,6 @@ describe('the Radiology showcase history (hospigo_test)', () => {
       visits: 12,
       tokens: {
         reception: h.tokens.recv!,
-        counter: h.tokens.radCounter!,
         technician: h.tokens.tech!,
         radiologist: h.tokens.radiologist!,
         doctors: [{ profileId: h.doctorProfile, token: h.tokens.doc! }],

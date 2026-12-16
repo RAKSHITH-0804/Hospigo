@@ -37,7 +37,6 @@ const BROWSER_PHARMACY_PEOPLE = [
 const BROWSER_RADIOLOGY_PEOPLE = [
   { code: 'RD001', name: FIXTURE_RADIOLOGY_PEOPLE.radiologist, roleKey: 'RADIOLOGIST' },
   { code: 'RD002', name: FIXTURE_RADIOLOGY_PEOPLE.technician, roleKey: 'RADIOLOGY_TECHNICIAN' },
-  { code: 'RD003', name: FIXTURE_RADIOLOGY_PEOPLE.counter, roleKey: 'RADIOLOGY_COUNTER' },
   { code: 'RA001', name: FIXTURE_RADIOLOGY_PEOPLE.admin, roleKey: 'RADIOLOGY_ADMIN' },
 ] as const;
 

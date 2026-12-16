@@ -293,8 +293,15 @@ export class InvestigationsService {
    * or declined), oldest order first, with each test's CURRENT price (paise) so the screen can show
    * the total before taking payment.
    */
-  async listPending(actor: Actor, scope: TestScope = 'ALL') {
+  async listPending(
+    actor: Actor,
+    scope: TestScope = 'ALL',
+    options: { withCategory?: boolean } = {},
+  ) {
     const now = this.clock.now();
+    // The Investigations page shows lab tests and scans in one list and so asks which is which. Without the option the
+    // answer is exactly what it always was.
+    const withCategory = options.withCategory === true;
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await tx.investigationOrder.findMany({
         where: {
@@ -305,7 +312,9 @@ export class InvestigationsService {
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         include: {
-          ...(scope === 'RADIOLOGY_ONLY' ? { chargeItem: { select: { modality: true } } } : {}),
+          ...(scope === 'RADIOLOGY_ONLY' || withCategory
+            ? { chargeItem: { select: { modality: true, category: true } } }
+            : {}),
           visit: {
             select: {
               id: true,
@@ -342,6 +351,7 @@ export class InvestigationsService {
             pricePaise: number | null;
             orderedAt: string;
             modality?: string | null;
+            category?: string;
           }>;
           totalPaise: number;
         }
@@ -371,11 +381,14 @@ export class InvestigationsService {
           name: r.nameSnapshot,
           pricePaise: price,
           orderedAt: r.createdAt.toISOString(),
-          ...(scope === 'RADIOLOGY_ONLY'
+          ...(scope === 'RADIOLOGY_ONLY' || withCategory
             ? {
                 modality:
                   (r as { chargeItem?: { modality: string | null } }).chargeItem?.modality ?? null,
               }
+            : {}),
+          ...(withCategory
+            ? { category: (r as { chargeItem?: { category: string } }).chargeItem?.category }
             : {}),
         });
         entry.totalPaise += price ?? 0;

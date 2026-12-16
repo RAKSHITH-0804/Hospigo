@@ -21,7 +21,16 @@ export const permissions: readonly { code: string; description: string }[] = [
   { code: 'radiology.report.upload', description: 'Upload the first report of a scan' },
   {
     code: 'radiology.report.replace',
-    description: 'Replace a report with a new version (the radiologist only)',
+    description: 'Type and edit a report on the website (the radiologist only)',
+  },
+  {
+    code: 'radiology.report.version',
+    description:
+      'Upload a new version of a report file (the radiologist checks and changes the file)',
+  },
+  {
+    code: 'radiology.status.read',
+    description: 'See the status of the scans of the branch (read only, no scan actions)',
   },
   { code: 'radiology.report.read', description: 'Open and download scan reports' },
   { code: 'radiology.report.share', description: 'Send the report-ready message to the patient' },

@@ -71,7 +71,6 @@ describe('showcase data (development database)', () => {
     expect(nandavana.radiologyPeople.map((p) => p.role).sort()).toEqual([
       'RADIOLOGIST',
       'RADIOLOGY_ADMIN',
-      'RADIOLOGY_COUNTER',
       'RADIOLOGY_TECHNICIAN',
     ]);
     const templateKeys = RADIOLOGY_ROLE_TEMPLATES.map((t) => t.key);

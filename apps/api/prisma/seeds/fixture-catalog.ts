@@ -68,7 +68,6 @@ export const FIXTURE_PHARMACY_PEOPLE = {
 export const FIXTURE_RADIOLOGY_PEOPLE = {
   radiologist: 'Rohan Mehta',
   technician: 'Suresh Pillai',
-  counter: 'Divya Kamath',
   admin: 'Anjali Nair',
 } as const;
 
