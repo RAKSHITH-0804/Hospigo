@@ -395,6 +395,9 @@ model Hospital {
 
   radiologyStudies RadiologyStudy[]
 
+  radiologyContrastConsents RadiologyContrastConsent[]
+  radiologyStudyUsages      RadiologyStudyUsage[]
+
   @@map("hospitals")
 }
 
@@ -553,6 +556,9 @@ model User {
   printValuesUpdated           PrintValue[]              @relation("PrintValueUpdatedBy")
 
   radiologyStudiesDone RadiologyStudy[] @relation("RadiologyStudyTechnician")
+
+  radiologyConsentsRecorded RadiologyContrastConsent[] @relation("RadiologyConsentRecorder")
+  radiologyUsageRecorded    RadiologyStudyUsage[]      @relation("RadiologyUsageRecorder")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -3379,6 +3385,8 @@ model RadiologyConsumable {
   branch   Branch                    @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   moves    RadiologyConsumableMove[]
 
+  usages RadiologyStudyUsage[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@unique([tenantId, branchId, code], map: "radiology_consumables_tenant_branch_code_key")
@@ -3406,6 +3414,8 @@ model RadiologyConsumableMove {
   hospital   Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   consumable RadiologyConsumable @relation(fields: [tenantId, consumableId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   creator    User                @relation("RadiologyConsumableMoveCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  usage RadiologyStudyUsage?
 
   @@unique([tenantId, id])
   @@index([tenantId, consumableId, createdAt], map: "radiology_consumable_moves_item_idx")
@@ -3452,6 +3462,9 @@ model RadiologyStudy {
   chargeItem ChargeItem         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
   technician User?              @relation("RadiologyStudyTechnician", fields: [tenantId, technicianId], references: [tenantId, id], onDelete: Restrict)
 
+  consents RadiologyContrastConsent[]
+  usages   RadiologyStudyUsage[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@unique([tenantId, orderId], map: "radiology_studies_order_key")
@@ -3461,4 +3474,48 @@ model RadiologyStudy {
   @@index([tenantId, visitId], map: "radiology_studies_visit_idx")
   @@index([tenantId, patientId], map: "radiology_studies_patient_idx")
   @@map("radiology_studies")
+}
+
+/// Radiology R4: the patient's consent to contrast, recorded before the scan. One per scan, append only.
+model RadiologyContrastConsent {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  branchId      String   @map("branch_id")
+  studyId       String   @map("study_id")
+  screeningNote String?  @map("screening_note")
+  recordedBy    String   @map("recorded_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  recorder User           @relation("RadiologyConsentRecorder", fields: [tenantId, recordedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId], map: "radiology_contrast_consents_study_key")
+  @@map("radiology_contrast_consents")
+}
+
+/// Radiology R4: contrast or film used on a scan; each line points at the stock move that reduced the count. Append only.
+model RadiologyStudyUsage {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  branchId     String   @map("branch_id")
+  studyId      String   @map("study_id")
+  consumableId String   @map("consumable_id")
+  moveId       String   @map("move_id")
+  quantity     Int
+  recordedBy   String   @map("recorded_by")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital   Hospital                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study      RadiologyStudy          @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  consumable RadiologyConsumable     @relation(fields: [tenantId, consumableId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  move       RadiologyConsumableMove @relation(fields: [tenantId, moveId], references: [tenantId, id], onDelete: Restrict)
+  recorder   User                    @relation("RadiologyUsageRecorder", fields: [tenantId, recordedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId, consumableId], map: "radiology_study_usage_item_key")
+  @@unique([tenantId, moveId], map: "radiology_study_usage_move_key")
+  @@index([tenantId, consumableId], map: "radiology_study_usage_consumable_idx")
+  @@map("radiology_study_usage")
 }

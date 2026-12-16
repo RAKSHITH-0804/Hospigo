@@ -70,7 +70,7 @@ export const RADIOLOGY_ROLE_TEMPLATES: ReadonlyArray<{
     key: 'RADIOLOGY_COUNTER',
     name: 'Radiology Counter',
     description:
-      'Bills the scans the doctors ordered and takes the payment (needs the OPD collect permission too)',
+      'Bills the scans the doctors ordered and takes the payment (no OPD permission needed)',
     permissions: RADIOLOGY_COUNTER_PERMISSIONS,
   },
   {

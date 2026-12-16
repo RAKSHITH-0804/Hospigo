@@ -83,6 +83,9 @@ export const RADIOLOGY_CONFIG = {
   scanListMax: 100,
   /** The most contrast and film items one branch may hold when the low ones are looked for. */
   consumableScanMax: 1000,
+  /** Contrast and film lines on one scan, and the most of one item a single scan may use. */
+  usageLinesMax: 10,
+  usageQuantityMax: 1000,
   /** Price: whole rupees in paise, never negative; an upper guard against a mistyped zero. */
   priceMaxPaise: 100_000_000,
 } as const;

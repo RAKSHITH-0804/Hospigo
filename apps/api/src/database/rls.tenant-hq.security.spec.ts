@@ -1504,6 +1504,42 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Radiology R4: a contrast consent and a usage line (with its stock move) for that scan.
+    sampleB.radiology_contrast_consents = (
+      await prisma.radiologyContrastConsent.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          studyId: sampleB.radiology_studies!,
+          recordedBy: sampleB.users!,
+        },
+      })
+    ).id;
+    const usageMove = await prisma.radiologyConsumableMove.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        consumableId: sampleB.radiology_consumables!,
+        moveType: 'USAGE',
+        delta: -1,
+        balanceAfter: 2,
+        studyId: sampleB.radiology_studies!,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_study_usage = (
+      await prisma.radiologyStudyUsage.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          studyId: sampleB.radiology_studies!,
+          consumableId: sampleB.radiology_consumables!,
+          moveId: usageMove.id,
+          quantity: 1,
+          recordedBy: sampleB.users!,
+        },
+      })
+    ).id;
 
     // Step 7-3: a print template of hospital B (the app role may change only its setting columns).
     const printTemplate = await prisma.printTemplate.create({

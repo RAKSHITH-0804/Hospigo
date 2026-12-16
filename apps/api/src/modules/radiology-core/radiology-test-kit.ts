@@ -378,6 +378,81 @@ export async function bootRadiologyKit(prefix: string) {
     };
   }
 
+  /** A CT scan (contrast possible) of a hospital, made on first use so the other specs' scan lists stay as they are. */
+  const ctCache = new Map<string, string>();
+  async function ctScan(h: KitHospital): Promise<string> {
+    const known = ctCache.get(h.tenant);
+    if (known) {
+      return known;
+    }
+    const item = await owner.chargeItem.create({
+      data: {
+        tenantId: h.tenant,
+        code: 'CT-ABD',
+        name: 'CT abdomen with contrast',
+        kind: 'INVESTIGATION',
+        category: 'RADIOLOGY',
+        modality: 'CT',
+      },
+    });
+    await owner.chargeItemPrice.create({
+      data: {
+        tenantId: h.tenant,
+        chargeItemId: item.id,
+        amountPaise: 250_000,
+        effectiveFrom: new Date('2020-01-01'),
+        createdBy: h.staff,
+      },
+    });
+    await owner.radiologyScanProfile.create({
+      data: { tenantId: h.tenant, chargeItemId: item.id, contrastPossible: true },
+    });
+    ctCache.set(h.tenant, item.id);
+    return item.id;
+  }
+
+  /** A contrast or film item of the MAIN branch with a count. */
+  async function newConsumable(
+    h: KitHospital,
+    o: { kind: 'CONTRAST' | 'FILM'; onHand: number; low?: number },
+  ): Promise<string> {
+    const row = await owner.radiologyConsumable.create({
+      data: {
+        tenantId: h.tenant,
+        branchId: h.main,
+        code: uniq(o.kind === 'CONTRAST' ? 'CON' : 'FIL'),
+        name: o.kind === 'CONTRAST' ? 'Iohexol 350 bottle' : 'Dry film 14x17 pack',
+        kind: o.kind,
+        unit: o.kind === 'CONTRAST' ? 'BOTTLE' : 'PACK',
+        onHand: o.onHand,
+        lowStockLevel: o.low ?? 0,
+      },
+    });
+    return row.id;
+  }
+
+  /** Like paidScans, for any scan items of the hospital (ids from h.items or ctScan). */
+  async function paidItems(
+    h: KitHospital,
+    itemIds: string[],
+  ): Promise<{ visitId: string; billId: string; studyIds: string[]; studies: Loose[] }> {
+    const v = await consulting(h);
+    expect((await order(h, v.id, itemIds)).status).toBe(200);
+    const res0 = await get(h, 'recv', `/opd/visits/${v.id}/investigations`);
+    const orderIds = res0.body.orders.map((o: Loose) => o.id as string);
+    const res = await post(h, 'recv', `/radiology/orders/${v.id}/bills`, {
+      orderIds,
+      idempotencyKey: uniq('KEY-RB'),
+    });
+    expect(res.status).toBe(201);
+    return {
+      visitId: v.id,
+      billId: res.body.bill.id as string,
+      studyIds: res.body.scans.map((x: Loose) => x.id as string),
+      studies: res.body.scans,
+    };
+  }
+
   async function close(): Promise<void> {
     await app.close();
     await owner.$disconnect();
@@ -401,6 +476,9 @@ export async function bootRadiologyKit(prefix: string) {
     order,
     orderIdsOf,
     paidScans,
+    paidItems,
+    ctScan,
+    newConsumable,
     newPatient,
     close,
   };
