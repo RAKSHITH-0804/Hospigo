@@ -224,6 +224,19 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 2 combined collection frozen                     | Built              | Only phase collections are included; new modules run their own collection                |
 | Run 2: billing, tax, print types, charge item category | Not started        | Waits for the manager's answers                                                          |
 
+## Radiology (R0 to R7, 16 Dec 2026; plan `docs/modules/radiology/plan.md`)
+
+| Item                                                                  | Status      | Notes                                                                                          |
+| --------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| R0 scaffold: permission codes, role sets, module switch, sidebar mode | Built       | Branch `feature/radiology-r0-r2`; own page `/app/radiology`; four starting sets                |
+| R1 catalogue: Indigo's kinds, scans and prices, Excel upload          | Built       | Migration `20261216090000_radiology_catalogue`; scans are charge items of category RADIOLOGY   |
+| R1 contrast and film: one count per item, low-stock alert, adjustment | Built       | Append-only moves; an adjustment needs a reason; Settings, Radiology                           |
+| R2 doctor orders a scan, reception list                               | Built       | Tests box marks scans; OPD lists use a scope; regression spec proves the lab flow is unchanged |
+| Dev data for Nandavana (people, scans, stock)                         | Built       | `showcase-radiology.ts`; the real-hospital starter creates nothing                             |
+| R3 billing and payment with direct print                              | Not started | Branch `feature/radiology-r3-r5`                                                               |
+| R4 work list, R5 reports                                              | Not started | Same branch                                                                                    |
+| R6 doctor view, patient copy, WhatsApp; R7 admin reports, Postman     | Not started | Branch `feature/radiology-r6-r7`                                                               |
+
 ## Phase 3 groundwork, run 2, part 2: charge item category (3 Dec)
 
 | Item                                                   | Status      | Notes                                                                         |
@@ -233,7 +246,7 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Settings, OPD, Tests page and likely-scans list        | Built       | Nothing moves without a click; doctors and the desk still see both categories |
 | Postman (8b masters, folder 3) and Playwright spec     | Built       | `e2e/opd-test-category.spec.ts`                                               |
 | Category on investigation orders (snapshot)            | Not done    | Needs a column and a migration; decide with the Radiology orders step         |
-| Radiology study, report and file tables, print types   | Not started | Later steps                                                                   |
+| Radiology study, report and file tables, print types   | In progress | R1 tables built; studies, reports and print follow in the Radiology run       |
 
 - Pharmacy web screens W1 to W11: first manual-test fixes done on W4 and W6 (lost-answer lock, Bill this by id and quantity, change batch, staff search); stack replayed, nothing pushed. Details: `docs/decisions/decisions-pharmacy-billing.md`.
 - Pharmacy Postman collections (11) now run on Hospigo Local (Nandavana) and on the isolated stack: logins and branch code from the environment, `MT-` data new on each run. Not yet executed by Claude: run them once and log in the manual test file. Details: `docs/guides/postman-run.md` section 1b.

@@ -11,6 +11,14 @@
 ### Entry template
 
 ```markdown
+## 16 Dec 2026 (Radiology R0 to R2, branch feature/radiology-r0-r2)
+
+- **Radiology module scaffold:** 17 permission codes (`radiology.*`), four starting sets (Radiologist, Technician, Counter, Admin), a guarded API with a health route and a one-call dashboard, its own sidebar mode and page `/app/radiology`. Super Admin and Admin receive every code except `radiology.report.replace`.
+- **Catalogue:** Indigo switches the kinds of scan on per hospital (`PUT /indigo/hospitals/:id/radiology/modalities`); the hospital adds scans and prices inside them (Settings, Radiology, Scans and prices; Excel list `RADIOLOGY_SCANS`); a scan is a charge item of category RADIOLOGY so the price history is the OPD one. New kinds: Mammography, DEXA, Fluoroscopy.
+- **Contrast and film:** one count per item and branch, low-stock alert, append-only history, an adjustment needs a written reason. Migration `20261216090000_radiology_catalogue` (4 tables, forced RLS).
+- **Doctor orders a scan:** the Tests box marks scans; the Radiology reception list (`GET /radiology/orders/pending`) shows them; when Radiology is on, the lab list and the lab bill leave scans alone. A regression spec proves lab ordering and billing are unchanged.
+- Dev data for Nandavana (people, scans, stock); the real-hospital starter creates nothing. Details and the self-review: `docs/decisions/decisions-radiology.md`.
+
 ## 11 Dec 2026 (pen writing, direct printing, flowing prints; branch demo/manager-changes)
 
 - **Pen writing** for Symptoms, Diagnosis and Advice: full writing page, Pointer Events (only the pen draws), strokes saved as JSON, converted to text in the background on our own server (TrOCR in a worker thread, provider interface, per-hospital switch, `ocr:install` and `ocr:check` scripts). New table `consultation_note_inks` (RLS, freeze trigger, versions on Admin amend), migration `20261211090000_handwriting_notes` (also two OPD settings and the finished-note rule moved into the guard trigger).
