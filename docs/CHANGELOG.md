@@ -1,5 +1,14 @@
 # Changelog
 
+## 20 Dec 2026 (Radiology fixes batch 2: reports for the reception, scan order without a visit, patient Reports tab, Report review visit; branch feature/radiology-r8-ux-review)
+
+- **Bug fixed:** the Receptionist opening a scan report from Investigations, Scan status got `{"code":"NOT_AVAILABLE"}` (the scope check treated a person without a doctor profile as a doctor). `radiology.status.read` and `radiology.bills.read` now see every scan of the branch. One test per report type.
+- **Menus:** Super Admin and Admin keep the two-level menu; every other role gets one flat sidebar with its own items; Radiologist and Technician land on the Work list. Work-list and report windows have labelled groups, one aligned stock row and real buttons; the consult page's Scan reports card is placed properly.
+- **Scan order without a doctor visit** (new visit type `SCAN_ORDER`, migrations `20261219090000` and `20261219100000`): the reception orders a scan for a patient by UHID (or registers name, age, gender, phone), with an optional referring doctor, Walk-in and Emergency; emergency scans sit at the top of the work list. Hidden from the doctor queue, the patient's Latest and Recent visits cards, OPD counts and doctor and revenue figures; shown only in the Visits tab as "Scan order". New permission `radiology.orders.create` (Receptionist; not in the admin automatic sets).
+- **Patient page:** a Reports tab (every scan across visits and reception orders) and a Consultation column on the Visits tab with a read-only summary (pen notes drawn as SVG).
+- **Report review visit** (`REPORT_REVIEW`, migration `20261220090000`, approved shared OPD trigger edit): the Receptionist or the Nurse raises a tokenless, feeless, billless visit for a patient back with a ready report (free within the follow-up days counted from the consultation that ordered the scan; otherwise a normal paid visit). It shows in a "Report review" strip at the top of the doctor's queue. New permission `opd.reportreview.create` (Receptionist, Nurse; not in the admin automatic sets).
+- **Existing hospitals:** tick `radiology.orders.create` and `opd.reportreview.create` on the Receptionist (and Nurse) roles. Run `npm run dev:reset` for the dev data. Detail: `docs/decisions/decisions-radiology.md`.
+
 ## 18 Dec 2026 (Radiology fixes, group c: hospital WhatsApp sender, Scan status, Date sort, seed data; branch feature/radiology-r6-r7)
 
 - **Hospital's own WhatsApp number** (code ready, dev driver only): Indigo sets the number and credentials in the Indigo console; the hospital only sees a status. Credentials are stored sealed (new key `MESSAGING_SECRET_KEY` in `.env`, value added by hand). Reports go out as a file from the hospital number; with no sender they are saved and marked "not sent: no WhatsApp number set up". New migration `20261218090000_hospital_message_senders`.

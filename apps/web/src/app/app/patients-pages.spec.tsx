@@ -344,14 +344,13 @@ describe('patients pages', () => {
     };
     const codes = ['patients.registry.read', 'opd.reportreview.create'];
     expect(await check(hospitalSession(codes))).toBe(false);
+    expect(await check(hospitalSession(codes, { enabledModules: [{ code: 'RADIOLOGY' }] }))).toBe(
+      true,
+    );
     expect(
-      await check({ ...hospitalSession(codes), enabledModules: [{ code: 'RADIOLOGY' }] }),
-    ).toBe(true);
-    expect(
-      await check({
-        ...hospitalSession(['patients.registry.read']),
-        enabledModules: [{ code: 'RADIOLOGY' }],
-      }),
+      await check(
+        hospitalSession(['patients.registry.read'], { enabledModules: [{ code: 'RADIOLOGY' }] }),
+      ),
     ).toBe(false);
   });
 

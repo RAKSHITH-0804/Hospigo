@@ -8,6 +8,7 @@ People (all use `SEED_STAFF_PASSWORD`):
 | -------------------- | --------------------------------------- | --------------------------------------------------------------------- |
 | Receptionist         | `anitha.gowda@nandavana.example.org`    | The dashboard (OPD); menu: Investigations (bills lab tests and scans) |
 | Doctor               | `vinayak.hegde@nandavana.example.org`   | The dashboard; no Radiology menu                                      |
+| Nurse                | `mercy.thomas@nandavana.example.org`    | OPD queue; raises a Report review; never sees a report                |
 | Radiology Technician | `ganesh.hiremath@nandavana.example.org` | Radiology: Work list, Reports (uploads the file)                      |
 | Radiologist          | `anand.joshi@nandavana.example.org`     | Radiology: Work list, Reports                                         |
 | Radiology Admin      | `swati.kulkarni@nandavana.example.org`  | Radiology: everything, Totals                                         |
@@ -77,6 +78,53 @@ Each section says what to click and what you should see. Mark each line when it 
 
 The browser always shows its own print window unless Chrome runs in kiosk-printing mode (see `docs/guides/manual-test-pen-and-printing.md`). Check the bill receipt and the PDF copy both open that window without a preview page of the app. The hidden-frame print of a PDF depends on the browser's PDF viewer: if your browser does not open the print window for a PDF, use **Open** and print from there (tell Claude which browser).
 
+## 6. Batch 2 (after pulling: `npm run dev:reset`, the dev database gets three new migrations)
+
+### 6a. Windows and buttons (Technician, Radiologist)
+
+1. **Technician**, Work list, **Open** a scan that is waiting. You see three labelled groups, each with a one-line hint: "1 Contrast consent", "2 Contrast and film used" (Item, Quantity and Remove in ONE aligned row, **Add item** below it), "3 Scan status" with **Start the scan** (hint: the patient is on the table, status In progress) and **Scan done** (hint: saves and deducts the stock used). One **Close** button only.
+2. Open a **Done** scan: the Report part comes first (Open, Print copy, Download, Send, Upload, New version), the stock used is below it.
+3. **Radiologist**, Reports, open a reported scan. Three groups: **View** (Open, Download), **Print and send** (Print copy, Send to patient, with the last sent status next to it), **Change** (New version, Versions). All of them are buttons; Versions has a **Back to the report** button.
+4. Check the Work list, To report and Reported lists: click the **Date** column heading; the order flips.
+
+### 6b. Menus (every role)
+
+1. **Technician** and **Radiologist**: ONE sidebar with Dashboard, Work list, Reports directly (no "Hospital menu" link), and you land on the Work list, not on a "Good evening" page.
+2. **Radiology Admin** and the hospital admins (Super Admin, Admin): the two-level menu (the hospital menu, then the Radiology menu with a "Hospital menu" link).
+3. **Receptionist**, **Doctor** and **Nurse**: no Radiology items. The Receptionist has Investigations.
+
+### 6c. The reception opens every report (Receptionist)
+
+1. Sign in as the **Receptionist**, Investigations, **Scan status**, chip **Reported**.
+2. **Open** a typed report, a PDF report and a Word report (the dev data has all three). The PDF and the typed report open in the browser; the Word file downloads. You must NOT see `{"code":"NOT_AVAILABLE"}` on any of them.
+3. **Print copy** on a typed report: the letterhead copy (A4, portrait).
+
+### 6d. A scan without a doctor visit (Receptionist)
+
+1. Investigations, **Tests to bill**, **New scan order**. Search a patient by UHID, name or phone. For a new patient choose **Register** with only name, age, gender and phone.
+2. Pick a scan. Leave "Referred by doctor" empty = **Walk-in** (the report goes to the patient only). Tick **Emergency**. Save.
+3. The order appears on Tests to bill tagged Walk-in and Emergency. Bill it (cash): one bill, one receipt.
+4. **Technician**, Work list: the emergency scan is at the TOP and carries an Emergency tag.
+5. Raise a second order with a **Referred by doctor** chosen. Once its report is saved that doctor gets the "New scan report" chip (OPD queue row and the OPD menu count); another doctor sees nothing.
+6. Check the walk-in does NOT appear in: the doctor's OPD queue, the patient's Latest visit and Recent visits cards, the OPD dashboard counts and the daily collection's visit and doctor numbers. It DOES appear in the patient's **Visits** tab, tagged **Scan order** (no Consultation view).
+7. As **Doctor** or **Technician** there is no "New scan order" button.
+
+### 6e. The patient page (Receptionist, Doctor)
+
+1. Patients, open a patient who has scans. New tab **Reports** beside Bills: scan, date, doctor (empty = Walk-in), status, **Open**, **Print copy**. A scan with no report yet shows its status and no buttons.
+2. As the **Doctor** (history right): you see ALL the patient's reports, including another doctor's.
+3. **Visits** tab: new column **Consultation** after Symptoms with **View** on a completed visit: symptoms, diagnosis, advice, prescription, tests, and the pen notes drawn. A scan order shows the "Scan order" tag and no View.
+
+### 6f. Report review (Nurse, Receptionist, Doctor)
+
+1. Use the patient `dev:reset` prints at the end ("back with a ready report"): a completed consultation (inside the 14-day window) with a REPORTED scan.
+2. **Nurse**, OPD queue, **Report review for a patient**, search the name. You see "Report ready" and nothing else: no scan name, no report. Click **Raise Report review**.
+3. **Doctor** (the doctor of that consultation): the OPD queue has a separate **Report review** strip at the top, tagged, with NO token. Open it: you see the old consultation and the new scan report together. **Start**, write notes and a prescription, order a test if you like, **Complete**.
+4. The review is in the patient's Visits tab tagged **Report review** with its own Consultation view. It is not counted as a new patient, a doctor fee or revenue (OPD dashboard, daily collection). The prescription shows in the Pharmacy inbox as usual. A test ordered on it is billed at the Receptionist's Tests to bill as usual.
+5. **Receptionist**: the same from the patient header, or the button on a **Reported** row in Scan status.
+6. Try a patient whose scan was a walk-in or emergency scan order: the screen says there is no recent paid consultation and to raise a normal paid visit.
+7. A second review for the same earlier visit is refused (one review per visit).
+
 ## Postman
 
-`postman/collections/hospigo-radiology.postman_collection.json` runs sections 3, 3b and 4 against this database in one go (Run collection with the "Hospigo Local" environment: `baseUrl` and `staffPassword`). Each run adds one real patient, visit, bill and report named `MT-<run id>`: nothing is ever deleted (bills and reports are append only).
+`postman/collections/hospigo-radiology.postman_collection.json` runs sections 3, 3b, 4 and 6 (folders 9 to 12: the reception opens every report type, a scan order without a doctor visit, the patient's Reports tab, the Report review) against this database in one go (Run collection with the "Hospigo Local" environment: `baseUrl` and `staffPassword`). Each run adds one real patient, visit, bill and report named `MT-<run id>`: nothing is ever deleted (bills and reports are append only).

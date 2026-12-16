@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { copy, signedIn } from './helpers';
 
 /**
- * Radiology smoke (run on the isolated stack, see docs/guides/e2e.md): each role lands on the Radiology home, sees only
+ * Radiology smoke (run on the isolated stack, see docs/guides/e2e.md): each Radiology role lands on its first working page (the Work list), sees only
  * the menu items it can use, and the admin-only totals page is reachable only by the admin. The Radiology people and a
  * few scans are made by npm run prisma:seed-browser-people (part of npm run e2e:fresh).
  */
@@ -15,14 +15,16 @@ const menuLink = (page: Page, label: string) =>
   page
     .locator('nav.shell-nav')
     .first()
-    .locator('a.shell-nav-sublink')
+    .locator('a.shell-nav-sublink, a.shell-nav-link')
     .filter({ hasText: new RegExp(String.raw`^\s*${escape(label)}\s*$`) });
 
 test('a Radiologist lands on the Radiology home; the menu shows the work list and the reports, never the totals', async ({
   browser,
 }) => {
   const { page, close } = await signedIn(browser, 'radiologist');
-  await expect(page).toHaveURL(/\/app\/radiology$/);
+  // a Radiology-only person lands on the first working page (the Work list), not on the overview
+  await expect(page).toHaveURL(/\/app\/radiology\/worklist$/);
+  await page.goto('/app/radiology');
   await expect(menuLink(page, nav.worklist!)).toBeVisible();
   await expect(menuLink(page, nav.reports!)).toBeVisible();
   await expect(menuLink(page, nav.totals!)).toHaveCount(0);
@@ -41,7 +43,8 @@ test('the Radiology Admin opens the totals page with real numbers and the Excel 
   browser,
 }) => {
   const { page, close } = await signedIn(browser, 'radioadmin');
-  await expect(page).toHaveURL(/\/app\/radiology$/);
+  await expect(page).toHaveURL(/\/app\/radiology\/worklist$/);
+  await page.goto('/app/radiology');
   await expect(menuLink(page, nav.totals!)).toBeVisible();
   await expect(page.getByText(home.totals.title)).toBeVisible();
   await menuLink(page, nav.totals!).click();
@@ -61,7 +64,7 @@ test('the Technician sees the work list and the reports (uploads the file), neve
   browser,
 }) => {
   const { page, close } = await signedIn(browser, 'radiotech');
-  await expect(page).toHaveURL(/\/app\/radiology$/);
+  await expect(page).toHaveURL(/\/app\/radiology\/worklist$/);
   await expect(menuLink(page, nav.worklist!)).toBeVisible();
   await expect(menuLink(page, nav.reports!)).toBeVisible();
   await expect(menuLink(page, nav.totals!)).toHaveCount(0);
