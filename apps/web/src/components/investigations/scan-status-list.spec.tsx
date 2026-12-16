@@ -64,6 +64,25 @@ describe('Investigations, Scan status (read-only)', () => {
     delivery: { sent: false, at: null, reason: 'NO_SENDER' },
   });
 
+  it('a Report review button shows on a reported scan only with the permission, never on a scan with no report yet', () => {
+    const reviewCopy = staffCopy.opd.reportReview;
+    const { unmount } = render(
+      <ScanStatusList
+        initial={page([row(), reported])}
+        initialErrorCode={null}
+        canOpenReport
+        canRaiseReportReview
+      />,
+    );
+    // one button: on the reported scan only
+    expect(screen.getAllByRole('button', { name: reviewCopy.open })).toHaveLength(1);
+    unmount();
+    render(
+      <ScanStatusList initial={page([row(), reported])} initialErrorCode={null} canOpenReport />,
+    );
+    expect(screen.queryByRole('button', { name: reviewCopy.open })).toBeNull();
+  });
+
   it('shows the step, the doctor and why a report did not reach the patient, with no scan action', () => {
     render(
       <ScanStatusList initial={page([row(), reported])} initialErrorCode={null} canOpenReport />,

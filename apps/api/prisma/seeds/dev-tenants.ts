@@ -266,6 +266,7 @@ async function seedOpdMasters(
       'opd.investigations.bill',
       'opd.refunds.request',
       'opd.prints.clinical',
+      'opd.reportreview.create',
     ],
     [OPD_ROLE_CODES.NURSE]: [
       'opd.masters.read',
@@ -276,6 +277,7 @@ async function seedOpdMasters(
       'opd.vitals.write',
       'opd.notes.read',
       'opd.prints.clinical',
+      'opd.reportreview.create',
     ],
     [OPD_ROLE_CODES.DOCTOR]: [
       'opd.masters.read',

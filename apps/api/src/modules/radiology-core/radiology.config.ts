@@ -108,6 +108,7 @@ export const RADIOLOGY_AUDIT = {
   consumableAdjust: 'RADIOLOGY_CONSUMABLE_ADJUST',
   studyCreate: 'RADIOLOGY_STUDY_CREATE',
   receptionOrder: 'RADIOLOGY_RECEPTION_ORDER',
+  reportReviewCreate: 'RADIOLOGY_REPORT_REVIEW_CREATE',
   billPrint: 'RADIOLOGY_BILL_PRINT',
   consentRecord: 'RADIOLOGY_CONSENT_RECORD',
   studyStart: 'RADIOLOGY_STUDY_START',

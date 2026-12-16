@@ -2239,6 +2239,7 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       'radiology.report.replace',
       // Radiology: raising a scan order at the reception is a reception task, like making a visit
       'radiology.orders.create',
+      'opd.reportreview.create',
     ];
     const FLOOR_READS = ['opd.queue.read', 'opd.vitals.read', 'opd.notes.read'];
 

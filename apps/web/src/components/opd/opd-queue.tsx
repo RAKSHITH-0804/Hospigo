@@ -9,6 +9,7 @@ import { SymptomsLine } from '@/components/opd/symptoms-line';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { printPaths } from '@/lib/print/direct-print';
 import { ageText } from '@/components/opd/visit-header';
+import { ReportReviewButton } from '@/components/opd/report-review';
 import { ReportNoticeChip } from '@/components/radiology/report-notices';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +30,10 @@ import { EMPTY_VALUE, formatDateOnly, genderLabel } from '@/lib/patients/format'
 import { cn } from '@/lib/utils';
 
 const copy = staffCopy.opd.clinical.queue;
+const reviewCopy = staffCopy.opd.reportReview;
+
+/** A Report review visit: a patient back with a scan report (no token, no fee). */
+const isReview = (item: QueueItem): boolean => item.visitType === 'REPORT_REVIEW';
 
 type Filter = 'WAITING' | 'COMPLETED' | 'ALL';
 
@@ -56,6 +61,7 @@ export function OpdQueue({
   allBranches = false,
   canPrintClinical = false,
   canEditSymptoms = false,
+  canRaiseReportReview = false,
 }: {
   initial: QueueResponse;
   refreshSeconds: number;
@@ -70,6 +76,8 @@ export function OpdQueue({
   canPrintClinical?: boolean;
   /** Reception may change the symptoms of a waiting visit (opd.visits.create). */
   canEditSymptoms?: boolean;
+  /** Reception and a nurse may start a Report review for a patient with a ready report (opd.reportreview.create). */
+  canRaiseReportReview?: boolean;
 }) {
   const [data, setData] = useState<QueueResponse>(initial);
   const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
@@ -123,7 +131,7 @@ export function OpdQueue({
   const inConsultation = data.items.filter((i) => i.status === 'IN_CONSULTATION').length;
   const completed = data.items.filter((i) => i.status === 'COMPLETED').length;
   const needle = query.trim().toLowerCase();
-  const shown = data.items.filter(
+  const found = data.items.filter(
     (i) =>
       matches(i, filter) &&
       (needle === '' ||
@@ -131,6 +139,10 @@ export function OpdQueue({
           text.toLowerCase().includes(needle),
         )),
   );
+  // the open report reviews sit in their own strip at the top; the finished ones stay in the list, tagged
+  const reviewStrip =
+    filter === 'COMPLETED' ? [] : found.filter((i) => isReview(i) && i.status !== 'COMPLETED');
+  const shown = found.filter((i) => !(isReview(i) && i.status !== 'COMPLETED'));
   const showDoctor = data.scope === 'BRANCH';
 
   const columns: DataTableColumn<QueueItem>[] = [
@@ -155,6 +167,7 @@ export function OpdQueue({
         <div className="flex flex-col">
           <span className="type-label-strong">
             {v.patient.name} <ReportNoticeChip visitId={v.id} />
+            {isReview(v) ? <Badge variant="info">{reviewCopy.tag}</Badge> : null}
           </span>
           <span className="type-small text-muted-foreground">
             {v.patient.uhid} · {genderLabel(v.patient.gender)} · {ageText(v.patient.ageYears)}
@@ -288,16 +301,19 @@ export function OpdQueue({
         title={copy.title}
         description={data.scope === 'OWN' ? copy.descriptionOwn : copy.descriptionBranch}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            className="touch-target"
-            disabled={refreshing}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-            {refreshing ? copy.refreshing : copy.refresh}
-          </Button>
+          <>
+            {canRaiseReportReview ? <ReportReviewButton onRaised={() => void refresh()} /> : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+              {refreshing ? copy.refreshing : copy.refresh}
+            </Button>
+          </>
         }
       />
       <div className="kit-card-grid">
@@ -341,7 +357,24 @@ export function OpdQueue({
         </div>
       ) : null}
       {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
-      {shown.length === 0 ? (
+      {reviewStrip.length > 0 ? (
+        <section
+          className="flex flex-col gap-[var(--space-2)]"
+          aria-label={reviewCopy.strip.heading}
+        >
+          <div className="flex flex-col">
+            <h2 className="section-heading">{reviewCopy.strip.heading}</h2>
+            <p className="type-small text-muted-foreground">{reviewCopy.strip.description}</p>
+          </div>
+          <DataTable
+            columns={columns}
+            rows={reviewStrip}
+            ariaLabel={reviewCopy.strip.heading}
+            stackOnPhone
+          />
+        </section>
+      ) : null}
+      {shown.length === 0 && reviewStrip.length > 0 ? null : shown.length === 0 ? (
         filter === 'COMPLETED' ? (
           <EmptyState
             title={copy.emptyCompletedTitle}

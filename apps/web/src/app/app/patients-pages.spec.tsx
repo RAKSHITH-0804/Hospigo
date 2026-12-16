@@ -324,11 +324,35 @@ describe('patients pages', () => {
       canSeeTests: false,
       canViewHistory: false,
       canSeeConsultation: false,
+      // a Report review needs its own code and Radiology on
+      canRaiseReportReview: false,
       visitsTab: { status: 'noAccess' },
       billsTab: { status: 'noAccess' },
       // no Radiology report right: the Reports tab is not offered
       reportsTab: null,
     });
+  });
+
+  it('record page: the Report review button needs opd.reportreview.create AND Radiology on for the branch', async () => {
+    fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
+    const check = async (session: ReturnType<typeof hospitalSession>) => {
+      requireKindMock.mockResolvedValue(session);
+      const view = render(await PatientRecordPage(idParams));
+      const value = propsOf('patient-record').canRaiseReportReview;
+      view.unmount();
+      return value;
+    };
+    const codes = ['patients.registry.read', 'opd.reportreview.create'];
+    expect(await check(hospitalSession(codes))).toBe(false);
+    expect(
+      await check({ ...hospitalSession(codes), enabledModules: [{ code: 'RADIOLOGY' }] }),
+    ).toBe(true);
+    expect(
+      await check({
+        ...hospitalSession(['patients.registry.read']),
+        enabledModules: [{ code: 'RADIOLOGY' }],
+      }),
+    ).toBe(false);
   });
 
   describe('record page: Reports tab and Consultation column (Radiology batch 2, item E)', () => {

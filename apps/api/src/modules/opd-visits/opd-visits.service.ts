@@ -728,8 +728,8 @@ export class OpdVisitsService {
           patientId: patient.id,
           doctorProfileId: doctor.id,
           status: 'COMPLETED',
-          // a reception scan order is not a consultation to follow up
-          visitType: { not: 'SCAN_ORDER' },
+          // a reception scan order and a Report review are not consultations to follow up
+          visitType: { notIn: ['SCAN_ORDER', 'REPORT_REVIEW'] },
         },
         orderBy: { visitDate: 'desc' },
         select: { id: true, visitDate: true },
@@ -833,8 +833,8 @@ export class OpdVisitsService {
           doctorProfileId: priced.doctor.id,
           visitDate: priced.today,
           status: { not: 'CANCELLED' },
-          // a reception scan order is not a visit with the doctor
-          visitType: { not: 'SCAN_ORDER' },
+          // a reception scan order and a Report review (free, no token) are not a paid visit with the doctor
+          visitType: { notIn: ['SCAN_ORDER', 'REPORT_REVIEW'] },
         },
       });
       const lines = [

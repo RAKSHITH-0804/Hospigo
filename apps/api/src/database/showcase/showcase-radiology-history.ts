@@ -520,5 +520,32 @@ async function buildRadiologyHistory(
     reported += 1;
   }
   clock.set(new Date());
+  // A patient who is back with a ready report after a consultation (the Report review flow): the newest reported scan of a
+  // completed consultation inside the hospital's follow-up days. Only the name and UHID are written (both are made-up
+  // names of the history), so a person can search for the patient on the Report review screen.
+  const settings = await prisma.opdSettings.findUnique({
+    where: { tenantId },
+    select: { followUpFreeDays: true },
+  });
+  const windowDays = Math.max((settings?.followUpFreeDays ?? 7) - 1, 1);
+  const reviewable = await prisma.radiologyStudy.findFirst({
+    where: {
+      tenantId,
+      branchId,
+      status: 'REPORTED',
+      visit: {
+        visitType: { in: ['NEW', 'FOLLOW_UP'] },
+        status: 'COMPLETED',
+        completedAt: { gte: new Date(Date.now() - windowDays * 86400_000) },
+      },
+    },
+    orderBy: [{ reportedAt: 'desc' }],
+    select: { patient: { select: { name: true, uhid: true } } },
+  });
+  if (reviewable) {
+    console.log(
+      `${hospitalName}: report review: ${reviewable.patient.name} (${reviewable.patient.uhid}) is back with a ready report.`,
+    );
+  }
   return { visits: made, reported };
 }

@@ -33,6 +33,7 @@ export const ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
   'radiology.report.replace',
   // raising a scan order is a reception task, like making a visit or ordering tests (admins never do it)
   'radiology.orders.create',
+  'opd.reportreview.create',
 ];
 
 /**
@@ -58,6 +59,7 @@ export const SUPER_ADMIN_EXCLUDED_PERMISSION_CODES: readonly string[] = [
   'radiology.report.replace',
   // raising a scan order is a reception task, like making a visit or ordering tests (admins never do it)
   'radiology.orders.create',
+  'opd.reportreview.create',
 ];
 
 export const SYSTEM_ROLE_CODES = {

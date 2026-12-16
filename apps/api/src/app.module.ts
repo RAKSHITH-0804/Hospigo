@@ -42,6 +42,7 @@ import { RadiologyCatalogueModule } from './modules/radiology-catalogue/radiolog
 import { RadiologyTotalsModule } from './modules/radiology-totals/radiology-totals.module';
 import { RadiologyCoreModule } from './modules/radiology-core/radiology-core.module';
 import { RadiologyOrdersModule } from './modules/radiology-orders/radiology-orders.module';
+import { RadiologyReviewsModule } from './modules/radiology-reviews/radiology-reviews.module';
 import { StorageModule } from './modules/storage/storage.module';
 
 @Module({
@@ -83,6 +84,7 @@ import { StorageModule } from './modules/storage/storage.module';
     RadiologyCoreModule,
     RadiologyCatalogueModule,
     RadiologyOrdersModule,
+    RadiologyReviewsModule,
     RadiologyBillingModule,
     RadiologyWorkModule,
     RadiologyReportsModule,

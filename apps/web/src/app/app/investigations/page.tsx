@@ -73,6 +73,7 @@ export default async function InvestigationsPage({
           initial={result.status === 'ok' ? result.data : null}
           initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
           canOpenReport={session.permissions?.includes(R.reportRead) === true}
+          canRaiseReportReview={session.permissions?.includes('opd.reportreview.create') === true}
         />
       </>
     );

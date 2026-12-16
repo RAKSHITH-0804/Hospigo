@@ -19,6 +19,9 @@ export type ClinicalPatient = {
 export type ClinicalVisit = {
   id: string;
   status: ClinicalVisitStatus;
+  /** NEW, FOLLOW_UP or REPORT_REVIEW (a report review has no token and links to the earlier visit). */
+  visitType?: string;
+  previousVisitId?: string | null;
   visitDate: string;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;

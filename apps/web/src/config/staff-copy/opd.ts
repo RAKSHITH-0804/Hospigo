@@ -691,6 +691,43 @@ export const opdCopy = {
       NOT_TAKEN: 'Not taken',
     } as Record<string, string>,
   },
+  /** Report review: a visit for a patient who returns with a ready scan report (no token, no fee, no bill). */
+  reportReview: {
+    open: 'Report review',
+    title: 'Report review for a patient',
+    description:
+      'For a patient who comes back with a ready scan report. It goes to the doctor of the earlier visit, with no token and no fee.',
+    searchLabel: 'Find the patient',
+    searchPlaceholder: 'UHID, name or phone',
+    searchHint: 'Type at least 2 characters.',
+    searching: 'Searching…',
+    searchError: 'The search could not be completed. Try again.',
+    none: 'No patient with a ready report matches.',
+    reportReady: 'Report ready',
+    withDoctor: 'Doctor: {doctor}',
+    start: 'Start report review',
+    startLabel: 'Start a report review for {name}',
+    starting: 'Starting…',
+    notFree: 'No recent paid consultation: raise a normal paid visit.',
+    alreadyRaised: 'A report review was already raised for this visit.',
+    added: 'Added to the queue of the doctor. There is no token and no fee.',
+    startFailed: 'The report review could not be started. Try again.',
+    noReport: 'This patient has no report that is ready.',
+    /** The tag on a report review visit in the queue and the lists. */
+    tag: 'Report review',
+    strip: {
+      heading: 'Report review',
+      description: 'Patients back with a scan report. They have no token.',
+    },
+    consult: {
+      heading: 'Report review of an earlier visit',
+      description:
+        'The patient is back with the scan report. Write the notes and the prescription on this visit; the earlier consultation is not changed.',
+      earlier: 'Earlier consultation of {date}',
+      earlierUnknown: 'Earlier consultation',
+      reports: 'Scan reports of the earlier visit',
+    },
+  },
   tabs: {
     visitsHeading: 'Visits',
     billsHeading: 'Bills',

@@ -41,6 +41,9 @@ const DOCTOR_PERMS = [
 /** What the real Receptionist starting set carries (OPD and the Radiology reading codes), taken from the template itself. */
 const REAL_RECEPTIONIST_PERMS: readonly string[] =
   ROLE_TEMPLATES.find((t) => t.key === 'RECEPTIONIST')?.permissions ?? [];
+/** What the real Nurse starting set carries (it holds no Radiology code), taken from the template itself. */
+const REAL_NURSE_PERMS: readonly string[] =
+  ROLE_TEMPLATES.find((t) => t.key === 'NURSE')?.permissions ?? [];
 const RECEPTION_PERMS = [
   'opd.visits.create',
   'opd.visits.read',
@@ -114,6 +117,12 @@ export async function bootRadiologyKit(prefix: string) {
       'opd.refunds.approve',
       'opd.prints.clinical',
       'patients.history.view_all',
+      ...REAL_NURSE_PERMS,
+      // codes the review spec gives to people it adds later
+      'opd.reports.read',
+      'pharmacy.inbox.read',
+      'pharmacy.prescriptions.print',
+      'pharmacy.dispense.write',
       ...Object.values(RADIOLOGY_PERMISSION),
     ]),
   ];
@@ -307,6 +316,8 @@ export async function bootRadiologyKit(prefix: string) {
     // may read reports but has no doctor profile and no staff code: sees none (the scope rule)
     await makeUser('readerOnly', [RADIOLOGY_PERMISSION.reportRead], [main]);
     await makeUser('nobody', [], [main]);
+    // the real Nurse starting set: vitals, queue, notes, prints and the Report review; no Radiology code at all
+    await makeUser('nurse', REAL_NURSE_PERMS, [main]);
     // the doctor may read the reports of their own patients (the code the Doctor starting set carries)
     const doc = await makeUser('doc', [...DOCTOR_PERMS, RADIOLOGY_PERMISSION.reportRead], [main]);
     const profile = await owner.doctorProfile.create({
@@ -361,6 +372,46 @@ export async function bootRadiologyKit(prefix: string) {
   const A = await hospital('A', { radiology: true });
   const B = await hospital('B', { radiology: true });
   const C = await hospital('C', { radiology: false });
+
+  /** A person made after the hospitals (for a spec that switches another module on): a role of their own, one branch. */
+  async function addUser(
+    h: KitHospital,
+    key: string,
+    codes: readonly string[],
+    branchId: string = h.main,
+  ): Promise<string> {
+    const u = await owner.user.create({
+      data: {
+        tenantId: h.tenant,
+        code: `${key}${stamp}`.slice(0, 40),
+        email: `rd_${key}_${stamp}@example.test`,
+        displayName: `Person ${key}`,
+        passwordHash: 'x',
+      },
+    });
+    await owner.userBranch.create({ data: { tenantId: h.tenant, userId: u.id, branchId } });
+    const role = await owner.role.create({
+      data: { tenantId: h.tenant, code: `R_${key}_${stamp}`, name: key },
+    });
+    for (const code of codes) {
+      await owner.rolePermission.create({
+        data: { tenantId: h.tenant, roleId: role.id, permissionId: permId[code]! },
+      });
+    }
+    const assignment = await owner.roleAssignment.create({
+      data: { tenantId: h.tenant, userId: u.id, roleId: role.id, scopeType: 'BRANCH' },
+    });
+    await owner.roleAssignmentBranch.create({
+      data: { tenantId: h.tenant, assignmentId: assignment.id, branchId },
+    });
+    h.users[key] = u.id;
+    h.tokens[key] = tokenService.signHospitalAccess({
+      tenantId: h.tenant,
+      userId: u.id,
+      branchId,
+    });
+    return u.id;
+  }
 
   const http = () => request(app.getHttpServer());
   const as = (h: KitHospital, who: string) => ({ Authorization: `Bearer ${h.tokens[who]}` });
@@ -545,6 +596,7 @@ export async function bootRadiologyKit(prefix: string) {
     orderIdsOf,
     paidScans,
     paidItems,
+    addUser,
     ctScan,
     newConsumable,
     newPatient,

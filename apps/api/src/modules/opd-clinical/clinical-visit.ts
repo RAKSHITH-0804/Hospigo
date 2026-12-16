@@ -9,6 +9,8 @@ export const CLINICAL_VISIT_SELECT = {
   id: true,
   branchId: true,
   status: true,
+  visitType: true,
+  previousVisitId: true,
   visitDate: true,
   tokenNo: true,
   tokenDate: true,
@@ -49,6 +51,9 @@ export function withDoctor(row: RawClinicalVisitRow): ClinicalVisitRow | null {
 export type VisitSummary = {
   id: string;
   status: string;
+  /** NEW, FOLLOW_UP or REPORT_REVIEW (a review has no token and links to the earlier visit). */
+  visitType: string;
+  previousVisitId: string | null;
   visitDate: string;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
@@ -95,6 +100,8 @@ export function toVisitSummary(
   return {
     id: row.id,
     status: row.status,
+    visitType: row.visitType,
+    previousVisitId: row.previousVisitId,
     visitDate: isoDate(row.visitDate),
     token:
       row.tokenNo !== null && row.tokenDate !== null

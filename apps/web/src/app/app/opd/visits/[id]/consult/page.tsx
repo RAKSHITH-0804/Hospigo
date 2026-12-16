@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ConsultScreen } from '@/components/opd/consult-screen';
 import { PreviousVisits } from '@/components/opd/previous-visits';
+import { ReportReviewContext } from '@/components/opd/report-review-context';
 import { EmptyState } from '@/components/states/empty-state';
 import { SkeletonBlock } from '@/components/states/skeletons';
 import { opdWebConfig } from '@/config/opd';
@@ -81,6 +82,19 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
       }}
       backHref={QUEUE_PATH}
     >
+      {consult.data.visit.visitType === 'REPORT_REVIEW' && consult.data.visit.previousVisitId ? (
+        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+          <ReportReviewContext
+            patientId={consult.data.visit.patient.id}
+            previousVisitId={consult.data.visit.previousVisitId}
+            canReadScanReports={canReadScanReports}
+            canSeeConsultation={
+              permissions.includes('opd.prints.clinical') ||
+              permissions.includes('patients.history.view_all')
+            }
+          />
+        </Suspense>
+      ) : null}
       {canReadScanReports ? (
         <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
           <VisitScansSection visitId={id} />

@@ -8,6 +8,11 @@ export const permissions = [
   { code: 'opd.settings.write', description: 'Write OPD settings' },
   { code: 'opd.visits.create', description: 'Create an OPD visit and its consultation bill' },
   { code: 'opd.visits.read', description: 'Read OPD visits' },
+  {
+    code: 'opd.reportreview.create',
+    description:
+      'Raise a Report review visit when a patient returns with a ready scan report (no token, no fee); sees only that a report is ready',
+  },
   { code: 'opd.billing.collect', description: 'Take payment for an OPD bill' },
   { code: 'opd.billing.read', description: 'Read OPD bills and receipts' },
   { code: 'opd.queue.read', description: 'Read the OPD queue (own queue for a doctor)' },

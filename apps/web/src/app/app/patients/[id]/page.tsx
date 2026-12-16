@@ -168,6 +168,10 @@ export default async function PatientRecordPage({
       canSeeTests={permissions.includes('opd.investigations.bill')}
       canViewHistory={permissions.includes('patients.history.view_all')}
       canSeeConsultation={canSeeConsultation}
+      canRaiseReportReview={
+        permissions.includes('opd.reportreview.create') &&
+        (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
+      }
       visitsTab={visitsTab}
       billsTab={billsTab}
       reportsTab={reportsTab}

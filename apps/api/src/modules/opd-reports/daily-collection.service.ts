@@ -318,7 +318,7 @@ export class DailyCollectionService {
     // parameters, never text in the SQL.
     // A reception scan order (SCAN_ORDER) is not a consultation: its money stays in the totals by payment mode, bill type
     // and branch (the cash must tally) but it is left out of the doctor and department numbers and the visit counts.
-    const notScanOrder = Prisma.sql`AND v.visit_type::text <> 'SCAN_ORDER'`;
+    const notScanOrder = Prisma.sql`AND v.visit_type::text NOT IN ('SCAN_ORDER', 'REPORT_REVIEW')`;
     const forDoctor = filters.doctorId
       ? Prisma.sql`AND d.id = ${filters.doctorId} ${notScanOrder}`
       : Prisma.empty;
@@ -465,7 +465,7 @@ export class DailyCollectionService {
        WHERE v.tenant_id = ${tenantId}
          AND ${inBranches(Prisma.sql`v.branch_id`)}
          AND v.visit_date = ${date}::date
-         AND v.visit_type::text <> 'SCAN_ORDER'
+         AND v.visit_type::text NOT IN ('SCAN_ORDER', 'REPORT_REVIEW')
          ${forDoctor} ${forDepartment}
        GROUP BY d.code, u.display_name, br.code`);
     const visitsByDoctor = new Map<string, number>();

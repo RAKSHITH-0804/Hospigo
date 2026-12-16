@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ReportReviewButton } from '@/components/opd/report-review';
 import { ReportLink } from '@/components/radiology/report-forms';
 import { ErrorState } from '@/components/states/error-state';
 import { EmptyState } from '@/components/states/empty-state';
@@ -52,10 +53,13 @@ export function ScanStatusList({
   initial,
   initialErrorCode,
   canOpenReport,
+  canRaiseReportReview = false,
 }: {
   initial: ScanStatusResponse | null;
   initialErrorCode: string | null;
   canOpenReport: boolean;
+  /** Reception may start a Report review for a patient whose report is ready (opd.reportreview.create). */
+  canRaiseReportReview?: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [filter, setFilter] = useState<Filter>('all');
@@ -231,18 +235,25 @@ export function ScanStatusList({
       id: 'actions',
       header: copy.columns.actions,
       cell: (r) =>
-        r.report && canOpenReport ? (
+        (r.report && canOpenReport) || (r.status === 'REPORTED' && canRaiseReportReview) ? (
           <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-            <ReportLink id={r.report.id} format={r.report.format} label={copy.openReport} />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label={fill(copy.printLabel, { name: r.patient.name })}
-              onClick={() => void print(r)}
-            >
-              {copy.printCopy}
-            </Button>
+            {r.report && canOpenReport ? (
+              <>
+                <ReportLink id={r.report.id} format={r.report.format} label={copy.openReport} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={fill(copy.printLabel, { name: r.patient.name })}
+                  onClick={() => void print(r)}
+                >
+                  {copy.printCopy}
+                </Button>
+              </>
+            ) : null}
+            {r.status === 'REPORTED' && canRaiseReportReview ? (
+              <ReportReviewButton size="sm" className="" presetQuery={r.patient.uhid} />
+            ) : null}
           </div>
         ) : null,
     },

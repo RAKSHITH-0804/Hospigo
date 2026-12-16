@@ -1,3 +1,4 @@
+import { ReportReviewButton } from '@/components/opd/report-review';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { PatientClinicalHistory } from '@/components/patients/patient-clinical-history';
@@ -35,6 +36,7 @@ export function PatientRecord({
   canSeeTests = false,
   canViewHistory = false,
   canSeeConsultation = false,
+  canRaiseReportReview = false,
   visitsTab = { status: 'noAccess' },
   billsTab = { status: 'noAccess' },
   reportsTab = null,
@@ -58,6 +60,8 @@ export function PatientRecord({
   canViewHistory?: boolean;
   /** The Consultation column: the read-only summary of a completed visit (opd.prints.clinical or the history right). */
   canSeeConsultation?: boolean;
+  /** Start a Report review for this patient (opd.reportreview.create, with Radiology on). */
+  canRaiseReportReview?: boolean;
   /** The patient's visits for the active branch (page already fetched on the server). */
   visitsTab?: VisitsTabData;
   /** All bills of the patient for the active branch (consultation and tests). */
@@ -104,6 +108,7 @@ export function PatientRecord({
                 {staffCopy.opd.newVisit.action}
               </Link>
             ) : null}
+            {canRaiseReportReview ? <ReportReviewButton presetQuery={patient.uhid} /> : null}
             <PrintMenu patientId={patient.id} name={patient.name} variant="button" />
             {canWrite ? (
               <Link

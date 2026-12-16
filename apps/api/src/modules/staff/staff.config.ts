@@ -62,6 +62,9 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'opd.investigations.order',
   'opd.investigations.bill',
   'opd.refunds.request',
+  // the Admin roles are kept away from these two on purpose (reception tasks), so any role giver may hand them out
+  'opd.reportreview.create',
+  'radiology.orders.create',
   'opd.doctors.own',
   // Step 2.1b: a doctor may read any patient of the hospital with the history (views are logged)
   'patients.history.view_all',
@@ -93,6 +96,8 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.investigations.bill',
       'opd.refunds.request',
       'opd.prints.clinical',
+      // a patient returns with a ready scan report: a Report review visit (no token, no fee)
+      'opd.reportreview.create',
       // Radiology: the reception bills lab tests and scans together (one bill, one receipt), sees the scan status and
       // can open and print the report for the patient. These codes open no Radiology menu (see the web nav).
       'radiology.orders.read',
@@ -116,6 +121,7 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.vitals.write',
       'opd.notes.read',
       'opd.prints.clinical',
+      'opd.reportreview.create',
     ],
   },
   {
