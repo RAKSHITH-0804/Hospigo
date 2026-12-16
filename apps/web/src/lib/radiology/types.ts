@@ -8,20 +8,26 @@ export const API_RADIOLOGY_PENDING = '/radiology/orders/pending';
 export const API_RADIOLOGY_SCANS = '/radiology/scans';
 export const API_RADIOLOGY_CONSUMABLES = '/radiology/consumables';
 export const API_RADIOLOGY_BILLS = '/radiology/bills';
+/** The Investigations page (lab tests and scans together). */
+export const API_INVESTIGATIONS_PENDING = '/radiology/investigations/pending';
+export const API_INVESTIGATIONS_RECEIPTS = '/radiology/investigations/receipts';
+export const apiInvestigationBillPrintData = (id: string) =>
+  `/radiology/investigations/bills/${encodeURIComponent(id)}/print-data`;
 export const API_RADIOLOGY_PAYMENT_MODES = '/radiology/payment-modes';
 export const API_RADIOLOGY_STUDIES = '/radiology/studies';
 export const apiRadiologyVisitStudies = (visitId: string) =>
   `/radiology/visits/${encodeURIComponent(visitId)}/studies`;
 export const API_RADIOLOGY_SUMMARY = '/radiology/reports/summary';
-export const apiRadiologyBillPrintData = (id: string) =>
-  `${API_RADIOLOGY_BILLS}/${encodeURIComponent(id)}/print-data`;
 
 /** Paths of our own route handlers (called from the browser). */
 export const RADIOLOGY_ROUTES = {
   pending: '/api/staff/radiology/orders/pending',
   scans: '/api/staff/radiology/scans',
   consumables: '/api/staff/radiology/consumables',
-  bills: '/api/staff/radiology/bills',
+  hubPending: '/api/staff/radiology/investigations/pending',
+  hubReceipts: '/api/staff/radiology/investigations/receipts',
+  hubBill: (visitId: string) =>
+    `/api/staff/radiology/investigations/${encodeURIComponent(visitId)}/bills`,
   studies: '/api/staff/radiology/studies',
   reports: '/api/staff/radiology/reports',
   summary: '/api/staff/radiology/reports/summary',
@@ -150,22 +156,27 @@ export type RadiologyScanBrief = {
   status: StudyStatus;
 };
 
-export type RadiologyBillRow = {
+/** A bill of the Receipts tab: lab tests, scans or both. */
+export type ReceiptRow = {
   id: string;
+  visitId: string;
   billNumber: string;
-  billDate: string;
+  receiptNumbers: string[];
   createdAt: string;
   totalPaise: number;
   paidPaise: number;
   refundedPaise: number;
   patient: { id: string; uhid: string; name: string };
+  doctorName: string;
+  /** The names of the lines of the bill. */
+  items: string[];
   scans: RadiologyScanBrief[];
   /** True once a scan of the bill is done: a refund is refused from then on. */
   refundBlocked: boolean;
 };
 
-export type RadiologyBillsResponse = {
-  items: RadiologyBillRow[];
+export type ReceiptsResponse = {
+  items: ReceiptRow[];
   total: number;
   page: number;
   pageSize: number;
@@ -179,12 +190,24 @@ export type RadiologyBillResponse = {
   scans: RadiologyScanBrief[];
 };
 
-export type RadiologyPrintData = {
+/** Everything the printed bill needs (any investigation bill). */
+export type InvestigationPrintData = {
   duplicate: boolean;
   bill: BillView;
-  patient: { id: string; uhid: string; name: string; gender: string | null };
+  patient: {
+    id: string;
+    uhid: string;
+    name: string;
+    gender: string | null;
+    ageYears: number | null;
+    age: { years: number; months: number; days: number } | null;
+    dobIsEstimated: boolean;
+  };
   doctorName: string;
+  branchName: string;
+  visitDate: string;
   scans: RadiologyScanBrief[];
+  hasScans: boolean;
   refundBlocked: boolean;
 };
 

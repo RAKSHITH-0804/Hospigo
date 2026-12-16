@@ -1,63 +1,7 @@
-import { Alert } from '@/components/ui/alert';
-import type { Metadata } from 'next';
-import { TestsToBill } from '@/components/opd/tests-to-bill';
-import { EmptyState } from '@/components/states/empty-state';
-import { opdWebConfig } from '@/config/opd';
-import { staffCopy } from '@/config/staff-copy';
-import { requirePermission } from '@/lib/auth/guards';
-import { API_OPD_PAYMENT_MODES, API_OPD_PENDING_TESTS } from '@/lib/opd/server';
-import type { PendingTestsResponse } from '@/lib/opd/tests-types';
-import type { PaymentModesResponse } from '@/lib/opd/types';
-import { errorMessageFor } from '@/lib/patients/client';
-import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
+import { redirect } from 'next/navigation';
+import { INVESTIGATIONS_HREF } from '@/config/investigations';
 
-const copy = staffCopy.opd.tests.reception;
-
-export const metadata: Metadata = { title: staffCopy.pageTitles.opdTests };
-
-export default async function TestsToBillPage() {
-  const session = await requirePermission('opd.investigations.bill');
-
-  // Billing the tests also takes the money: both permissions are needed (the API checks again).
-  if (!session.permissions?.includes('opd.billing.collect')) {
-    return <EmptyState title={copy.noPermissionTitle} description={copy.noPermissionDescription} />;
-  }
-
-  // Independent first-paint fetches run in parallel.
-  const [pending, modes] = await Promise.all([
-    fetchStaffOnServer<PendingTestsResponse>(API_OPD_PENDING_TESTS),
-    fetchStaffOnServer<PaymentModesResponse>(API_OPD_PAYMENT_MODES),
-  ]);
-
-  if (pending.status !== 'ok') {
-    return (
-      <div className="flex flex-col gap-[var(--space-2)]">
-        <p className="type-label-strong">{copy.loadErrorTitle}</p>
-        <Alert tone="danger">{errorMessageFor(serverErrorCode(pending))}</Alert>
-      </div>
-    );
-  }
-  if (modes.status !== 'ok') {
-    return (
-      <div className="flex flex-col gap-[var(--space-2)]">
-        <p className="type-label-strong">{staffCopy.opd.newVisit.paymentModesErrorTitle}</p>
-        <Alert tone="danger">{errorMessageFor(serverErrorCode(modes))}</Alert>
-      </div>
-    );
-  }
-  if (modes.data.items.length === 0 || !modes.data.defaultCode) {
-    return <EmptyState title={staffCopy.opd.newVisit.noPaymentModes} />;
-  }
-
-  return (
-    <TestsToBill
-      initial={pending.data}
-      paymentModes={{
-        items: modes.data.items,
-        defaultCode: modes.data.defaultCode,
-        maxLines: modes.data.maxLines,
-      }}
-      refreshSeconds={opdWebConfig.pendingRefreshSeconds}
-    />
-  );
+/** "Tests to bill" moved to the Investigations page (lab tests and scans together); the old address still works. */
+export default function TestsToBillMovedPage(): never {
+  redirect(INVESTIGATIONS_HREF);
 }

@@ -26,7 +26,8 @@ test('a Radiologist lands on the Radiology home; the menu shows the work list an
   await expect(menuLink(page, nav.worklist!)).toBeVisible();
   await expect(menuLink(page, nav.reports!)).toBeVisible();
   await expect(menuLink(page, nav.totals!)).toHaveCount(0);
-  await expect(menuLink(page, nav.orders!)).toHaveCount(0);
+  // billing is on the Investigations page, not in the Radiology menu
+  await expect(page.getByRole('link', { name: copy.investigations.nav.title })).toHaveCount(0);
   // the dashboard shows the work block and no money
   await expect(page.getByText(home.work.title)).toBeVisible();
   await expect(page.getByText(home.totals.title)).toHaveCount(0);
@@ -56,29 +57,38 @@ test('the Radiology Admin opens the totals page with real numbers and the Excel 
   await close();
 });
 
-test('the Technician sees the work list only, and the reports and totals addresses send them away', async ({
+test('the Technician sees the work list and the reports (uploads the file), never the totals', async ({
   browser,
 }) => {
   const { page, close } = await signedIn(browser, 'radiotech');
   await expect(page).toHaveURL(/\/app\/radiology$/);
   await expect(menuLink(page, nav.worklist!)).toBeVisible();
-  await expect(menuLink(page, nav.reports!)).toHaveCount(0);
-  await expect(menuLink(page, nav.bills!)).toHaveCount(0);
-  await page.goto('/app/radiology/reports');
-  await expect(page).not.toHaveURL(/\/app\/radiology\/reports/);
+  await expect(menuLink(page, nav.reports!)).toBeVisible();
+  await expect(menuLink(page, nav.totals!)).toHaveCount(0);
+  await page.goto('/app/radiology/totals');
+  await expect(page).not.toHaveURL(/\/app\/radiology\/totals/);
   await close();
 });
 
-test('the Radiology Counter sees the scans to bill and the scan bills, nothing of the work list', async ({
+test('the reception has Investigations (tests to bill and receipts) and no Radiology menu', async ({
   browser,
 }) => {
-  const { page, close } = await signedIn(browser, 'radiocounter');
-  await expect(page).toHaveURL(/\/app\/radiology$/);
-  await expect(menuLink(page, nav.orders!)).toBeVisible();
-  await expect(menuLink(page, nav.bills!)).toBeVisible();
-  await expect(menuLink(page, nav.worklist!)).toHaveCount(0);
-  await menuLink(page, nav.orders!).click();
-  await expect(page).toHaveURL(/\/app\/radiology\/orders$/);
+  const { page, close } = await signedIn(browser, 'reception');
+  const entry = page.getByRole('link', { name: copy.investigations.nav.title, exact: true });
+  await expect(entry).toBeVisible();
+  await expect(page.getByRole('link', { name: copy.radiology.nav.title, exact: true })).toHaveCount(
+    0,
+  );
+  await entry.click();
+  await expect(page).toHaveURL(/\/app\/investigations$/);
+  await expect(
+    page.getByRole('link', { name: copy.investigations.tabs.receipts, exact: true }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: copy.investigations.tabs.receipts, exact: true }).click();
+  await expect(page).toHaveURL(/tab=receipts/);
+  // the old Tests to bill address still works
+  await page.goto('/app/opd/tests');
+  await expect(page).toHaveURL(/\/app\/investigations$/);
   await close();
 });
 

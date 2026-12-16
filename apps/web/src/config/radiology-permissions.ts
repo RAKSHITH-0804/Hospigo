@@ -11,6 +11,8 @@ export const RADIOLOGY_PERMISSION = {
   scanPerform: 'radiology.scan.perform',
   reportUpload: 'radiology.report.upload',
   reportReplace: 'radiology.report.replace',
+  reportVersion: 'radiology.report.version',
+  statusRead: 'radiology.status.read',
   reportRead: 'radiology.report.read',
   reportShare: 'radiology.report.share',
   stockRead: 'radiology.stock.read',
@@ -27,9 +29,16 @@ export const RADIOLOGY_PERMISSION_PREFIX = 'radiology.';
 
 /**
  * Codes that do NOT open the Radiology section: a doctor holds radiology.report.read only to read the report of their own
- * patient's scan on the visit page (they use no Radiology menu, work list or dashboard).
+ * patient's scan on the visit page, and the reception holds the order, bill and status codes to work from the
+ * Investigations page. None of these gives a Radiology menu, work list or dashboard.
  */
-export const RADIOLOGY_NOT_A_SECTION: readonly string[] = [RADIOLOGY_PERMISSION.reportRead];
+export const RADIOLOGY_NOT_A_SECTION: readonly string[] = [
+  RADIOLOGY_PERMISSION.reportRead,
+  RADIOLOGY_PERMISSION.ordersRead,
+  RADIOLOGY_PERMISSION.billsCollect,
+  RADIOLOGY_PERMISSION.billsRead,
+  RADIOLOGY_PERMISSION.statusRead,
+];
 
 /**
  * True when the person holds permissions and every one of them is a Radiology permission (a radiologist, a technician, a

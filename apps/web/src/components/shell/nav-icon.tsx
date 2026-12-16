@@ -25,6 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   ipd: BedDouble,
   pharmacy: Pill,
   lab: FlaskConical,
+  investigations: FlaskConical,
   radiology: ScanLine,
   settings: Settings,
   hospitals: Building2,

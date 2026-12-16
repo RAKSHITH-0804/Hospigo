@@ -3,6 +3,7 @@
 import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState } from 'react';
 import { PaymentLines } from '@/components/opd/payment-lines';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { InputField } from '@/components/ui/field';
@@ -20,9 +21,11 @@ import {
 import type { BillTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
 import type { PaymentModesResponse } from '@/lib/opd/types';
 import { usePaymentRows } from '@/lib/opd/use-payment-rows';
+import { printPaths } from '@/lib/print/direct-print';
 
 const baseCopy = staffCopy.opd.tests.reception;
 const payCopy = staffCopy.opd.newVisit;
+const paidCopy = staffCopy.investigations.paid;
 
 /** What the panel sends to bill the choices; OPD bills tests, Radiology passes its own call for scans. */
 type SubmitBill = typeof billTests;
@@ -45,6 +48,7 @@ export function TestsBillPanel({
   onReload,
   onClose,
   submitBill = billTests,
+  printPath = printPaths.testsReceipt,
   wording,
 }: {
   visit: PendingVisit;
@@ -54,6 +58,8 @@ export function TestsBillPanel({
   onClose: () => void;
   /** Radiology bills scans through its own route; the default is the OPD tests bill. */
   submitBill?: SubmitBill;
+  /** The bare page that prints the receipt of the bill just made. */
+  printPath?: (visitId: string, billId: string) => string;
   /** Words that differ (scans instead of tests); the rest are the OPD words. */
   wording?: Partial<Words>;
 }) {
@@ -61,6 +67,8 @@ export function TestsBillPanel({
   const [choices, setChoices] = useState<Record<string, TestChoice | undefined>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // after the money is taken the same panel says Paid and offers the receipt (no new page)
+  const [paid, setPaid] = useState<BillTestsResponse | null>(null);
   const keyRef = useRef<string | null>(null);
   const inFlight = useRef(false);
 
@@ -101,8 +109,9 @@ export function TestsBillPanel({
       ...(plan.totalPaise > 0 ? { payments: pay.plan.payments } : {}),
     });
     if (result.ok) {
+      setPaid(result.data);
       onBilled(result.data);
-      return; // stay locked: the parent replaces this panel
+      return; // stay locked: this panel now shows the receipt
     }
     if (RELOAD_CODES.has(result.code)) {
       // Nothing was charged. Show the list as it is now before anything is collected.
@@ -129,6 +138,42 @@ export function TestsBillPanel({
         ? copy.reasonNeeded
         : null;
   const payBlocked = !plan.ok || (plan.totalPaise > 0 && !pay.plan.ok);
+
+  if (paid) {
+    const receipt = paid.bill.receipts?.[0];
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{paid.bill.paidPaise > 0 ? paidCopy.title : paidCopy.titleFree}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-[var(--space-3)]">
+          <p role="status" className="type-label">
+            {fill(paidCopy.line, { name: visit.patient.name, bill: paid.bill.billNumber })}
+            {receipt ? ` · ${fill(paidCopy.receipt, { number: receipt.receiptNumber })}` : ''}
+          </p>
+          {paid.bill.paidPaise > 0 ? (
+            <p className="type-label-strong">
+              {fill(paidCopy.amount, { amount: formatPaise(paid.bill.paidPaise) })}
+            </p>
+          ) : null}
+          {paid.scans && paid.scans.length > 0 ? (
+            <p className="type-small text-muted-foreground">{paidCopy.scanNote}</p>
+          ) : null}
+          <div className="flex flex-wrap gap-[var(--space-2)]">
+            <DirectPrintButton
+              path={printPath(paid.visitId, paid.bill.id)}
+              label={paidCopy.printReceipt}
+              variant="default"
+              size="default"
+            />
+            <Button type="button" variant="outline" className="touch-target" onClick={onClose}>
+              {paidCopy.done}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/states/empty-state';
 import { formatPaise } from '@/config/money';
+import { INVESTIGATIONS_HREF } from '@/config/investigations';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { RADIOLOGY_PERMISSION as P } from '@/config/radiology-permissions';
 import { staffCopy } from '@/config/staff-copy';
@@ -45,9 +46,9 @@ export function RadiologyDashboard({
                 <StatCard label={copy.pending.visits} value={pendingOrders.visits} />
               </div>
               <p className="type-small text-muted-foreground">{copy.pending.hint}</p>
-              {may(P.ordersRead) ? (
+              {may(P.ordersRead) && may(P.billsCollect) ? (
                 <Link
-                  href={`${RADIOLOGY_HOME_HREF}/orders`}
+                  href={INVESTIGATIONS_HREF}
                   className="type-label text-primary underline-offset-4 hover:underline"
                 >
                   {copy.pending.open}

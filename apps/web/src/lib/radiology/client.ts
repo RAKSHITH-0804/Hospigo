@@ -1,5 +1,9 @@
 import { patientsApi, type PatientsApiResult } from '@/lib/patients/client';
-import type { BillTestsPayload } from '@/lib/opd/tests-types';
+import type {
+  BillTestsPayload,
+  BillTestsResponse,
+  PendingTestsResponse,
+} from '@/lib/opd/tests-types';
 import {
   RADIOLOGY_ROUTES,
   type CompleteStudyResponse,
@@ -8,7 +12,7 @@ import {
   type ConsumablesResponse,
   type PendingScansResponse,
   type RadiologyBillResponse,
-  type RadiologyBillsResponse,
+  type ReceiptsResponse,
   type ReportVersionsResponse,
   type ScanActiveFilter,
   type ScanInput,
@@ -105,15 +109,53 @@ export function billScans(
   });
 }
 
-export function listBills(query: {
+/** The scan-only desk bills through the Radiology route; the answer is given the shape of the OPD bill answer. */
+export async function billScansAsTests(
+  visitId: string,
+  payload: BillTestsPayload,
+): Promise<PatientsApiResult<BillTestsResponse>> {
+  const result = await billScans(visitId, payload);
+  return result.ok
+    ? {
+        ok: true,
+        data: {
+          replayed: result.data.replayed,
+          visitId: result.data.visitId,
+          bill: result.data.bill,
+          orders: [],
+          scans: result.data.scans,
+        },
+      }
+    : result;
+}
+
+/** Lab tests and scans to bill, in one list (the reception). */
+export function loadHubPending(
+  signal?: AbortSignal,
+): Promise<PatientsApiResult<PendingTestsResponse>> {
+  return patientsApi<PendingTestsResponse>(RADIOLOGY_ROUTES.hubPending, { signal });
+}
+
+/** ONE bill and ONE receipt for the lab tests and the scans the patient takes. */
+export function billHub(
+  visitId: string,
+  payload: BillTestsPayload,
+): Promise<PatientsApiResult<BillTestsResponse>> {
+  return patientsApi<BillTestsResponse>(RADIOLOGY_ROUTES.hubBill(visitId), {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listReceipts(query: {
   q: string;
   page: number;
-}): Promise<PatientsApiResult<RadiologyBillsResponse>> {
+}): Promise<PatientsApiResult<ReceiptsResponse>> {
   const params = new URLSearchParams();
   if (query.q) params.set('q', query.q);
   if (query.page > 1) params.set('page', String(query.page));
   const text = params.toString();
-  return patientsApi<RadiologyBillsResponse>(`${RADIOLOGY_ROUTES.bills}${text ? `?${text}` : ''}`);
+  return patientsApi<ReceiptsResponse>(`${RADIOLOGY_ROUTES.hubReceipts}${text ? `?${text}` : ''}`);
 }
 
 export function listStudies(query: {

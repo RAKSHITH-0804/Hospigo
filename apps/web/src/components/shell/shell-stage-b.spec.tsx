@@ -219,11 +219,12 @@ describe('menu words and icons come from the copy file', () => {
     expect(MODULE_NAV_BY_CODE.OPD!.label).toBe(staffCopy.nav.opdQueue);
     expect(MODULE_NAV_BY_CODE.IPD!.label).toBe(staffCopy.nav.ipdWards);
     expect(MODULE_NAV_BY_CODE.PHARMACY!.label).toBe(staffCopy.nav.pharmacy);
-    expect(MODULE_NAV_BY_CODE.LAB!.label).toBe(staffCopy.nav.labRadiology);
+    // the Lab placeholder left the menu: Lab tests are billed from Investigations
+    expect(MODULE_NAV_BY_CODE.LAB).toBeUndefined();
     expect(shellNavFromEnabledModules([])[0]!.label).toBe(staffCopy.nav.dashboard);
   });
 
-  it('the module menu keeps every entry: opd, ipd, pharmacy, lab and radiology (its own page); online booking is gone', () => {
+  it('the module menu keeps every entry: opd, ipd, pharmacy and radiology (its own page); lab and online booking are not in it', () => {
     const items = shellNavFromEnabledModules([
       { code: 'OPD', name: 'x' },
       { code: 'IPD', name: 'x' },
@@ -237,7 +238,6 @@ describe('menu words and icons come from the copy file', () => {
       '/app/opd',
       '/app/ipd',
       '/app/pharmacy',
-      '/app/lab',
       '/app/radiology',
     ]);
   });

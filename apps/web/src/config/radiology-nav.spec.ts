@@ -33,18 +33,43 @@ describe('Radiology permission codes of the web match the API catalog', () => {
 });
 
 describe('the Radiology sub-menu', () => {
-  it('shows each role only the pages it can use: the technician the work list, the radiologist the reports, the counter the orders and bills, the admin all', () => {
-    expect(keys(TECHNICIAN_PERMISSIONS)).toEqual(['dashboard', 'worklist']);
+  it('shows each role only the pages it can use: the technician and the radiologist the work list and the reports, the admin all; billing is on Investigations, not here', () => {
+    // the technician uploads the report file, so the Reports page is theirs too (typing stays with the radiologist)
+    expect(keys(TECHNICIAN_PERMISSIONS)).toEqual(['dashboard', 'worklist', 'reports']);
     expect(keys(RADIOLOGIST_PERMISSIONS)).toEqual(['dashboard', 'worklist', 'reports']);
-    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).toEqual(['dashboard', 'orders', 'bills']);
+    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).toEqual(['dashboard']);
     expect(keys(RADIOLOGY_ADMIN_PERMISSIONS)).toEqual([
       'dashboard',
-      'orders',
-      'bills',
       'worklist',
       'reports',
       'totals',
     ]);
+  });
+
+  it('there is no Scans to bill or Scan bills page in the Radiology menu any more', () => {
+    for (const role of [
+      TECHNICIAN_PERMISSIONS,
+      RADIOLOGIST_PERMISSIONS,
+      RADIOLOGY_COUNTER_PERMISSIONS,
+      RADIOLOGY_ADMIN_PERMISSIONS,
+    ]) {
+      expect(keys(role)).not.toContain('orders');
+      expect(keys(role)).not.toContain('bills');
+    }
+  });
+
+  it('the reception codes (orders, bills, status, report read) open no Radiology menu', () => {
+    const reception = [
+      RADIOLOGY_PERMISSION.ordersRead,
+      RADIOLOGY_PERMISSION.billsCollect,
+      RADIOLOGY_PERMISSION.billsRead,
+      RADIOLOGY_PERMISSION.reportRead,
+      RADIOLOGY_PERMISSION.statusRead,
+    ];
+    expect(keys(reception)).toEqual([]);
+    expect(hasRadiologyPermission(reception)).toBe(false);
+    const shell = shellNavFromEnabledModules(ON, ['opd.visits.read', ...reception]);
+    expect(shell.map((i) => i.href)).not.toContain('/app/radiology');
   });
 
   it('only a person with radiology.reports.read sees the totals page', () => {
@@ -68,8 +93,8 @@ describe('the Radiology sub-menu', () => {
     expect(shell.map((i) => i.href)).not.toContain('/app/radiology');
   });
 
-  it('a technician never sees the money pages, the counter never sees the work list or the reports', () => {
-    expect(keys(TECHNICIAN_PERMISSIONS)).not.toContain('bills');
+  it('a technician never sees the totals, the counter never sees the work list or the reports', () => {
+    expect(keys(TECHNICIAN_PERMISSIONS)).not.toContain('totals');
     expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).not.toContain('worklist');
     expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).not.toContain('reports');
   });
@@ -83,9 +108,6 @@ describe('the Radiology sub-menu', () => {
     const items = radiologyNavFor(RADIOLOGY_ADMIN_PERMISSIONS);
     expect(activeRadiologyKey('/app/radiology', items)).toBe('dashboard');
     expect(activeRadiologyKey('/app/radiology/', items)).toBe('dashboard');
-    expect(activeRadiologyKey('/app/radiology/orders', items)).toBe('orders');
-    expect(activeRadiologyKey('/app/radiology/orders/x', items)).toBe('orders');
-    expect(activeRadiologyKey('/app/radiology/bills', items)).toBe('bills');
     expect(activeRadiologyKey('/app/radiology/worklist', items)).toBe('worklist');
     expect(activeRadiologyKey('/app/radiology/reports', items)).toBe('reports');
     expect(activeRadiologyKey('/app/radiology/totals', items)).toBe('totals');
@@ -94,10 +116,10 @@ describe('the Radiology sub-menu', () => {
 });
 
 describe('the Radiology entry of the main menu', () => {
-  it('has its own page and the Radiology prefix, apart from the Lab placeholder', () => {
+  it('has its own page and the Radiology prefix; the Lab placeholder is gone from the menu', () => {
     expect(MODULE_NAV_BY_CODE.RADIOLOGY!.href).toBe('/app/radiology');
     expect(MODULE_NAV_BY_CODE.RADIOLOGY!.permissionPrefix).toBe(RADIOLOGY_PERMISSION_PREFIX);
-    expect(MODULE_NAV_BY_CODE.LAB!.href).toBe('/app/lab');
+    expect(MODULE_NAV_BY_CODE.LAB).toBeUndefined();
   });
 
   it('shows to a person with a Radiology permission and is hidden from everyone else', () => {
@@ -106,7 +128,7 @@ describe('the Radiology entry of the main menu', () => {
     expect(hrefs(['opd.visits.read'])).not.toContain('/app/radiology');
   });
 
-  it('a technician (Radiology permissions only) sees Dashboard and Radiology: no IPD or Lab placeholder', () => {
+  it('a technician (Radiology permissions only) sees Dashboard and Radiology: no IPD', () => {
     expect(shellNavFromEnabledModules(ON, TECHNICIAN_PERMISSIONS).map((i) => i.href)).toEqual([
       '/app',
       '/app/radiology',

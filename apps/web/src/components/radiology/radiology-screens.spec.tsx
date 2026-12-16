@@ -1,18 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { RadiologyBills } from '@/components/radiology/radiology-bills';
-import { RadiologyReceipt } from '@/components/radiology/radiology-receipt';
 import { RadiologyReports } from '@/components/radiology/radiology-reports';
 import { RadiologyWorklist } from '@/components/radiology/radiology-worklist';
 import { staffCopy } from '@/config/staff-copy';
 import * as client from '@/lib/radiology/client';
 import * as uploads from '@/lib/radiology/upload-client';
-import type {
-  RadiologyBillRow,
-  RadiologyPrintData,
-  StudiesResponse,
-  StudyRow,
-} from '@/lib/radiology/types';
+import type { StudiesResponse, StudyRow } from '@/lib/radiology/types';
 
 jest.mock('next/link', () => {
   return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
@@ -25,16 +18,11 @@ jest.mock('next/link', () => {
 });
 jest.mock('@/lib/radiology/client');
 jest.mock('@/lib/radiology/upload-client');
-jest.mock('@/lib/print/direct-print', () => ({
-  printPaths: { radiologyReceipt: (id: string) => `/print/radiology/bills/${id}/receipt` },
-  printDirect: jest.fn(),
-}));
 
 const api = jest.mocked(client);
 const up = jest.mocked(uploads);
 const work = staffCopy.radiology.work;
 const rep = staffCopy.radiology.reports;
-const bills = staffCopy.radiology.bills;
 
 const study = (over: Partial<StudyRow> = {}): StudyRow => ({
   id: 's1',
@@ -95,137 +83,6 @@ beforeEach(() => {
       page: 1,
       pageSize: 25,
     },
-  });
-});
-
-describe('Scan bills', () => {
-  const row = (over: Partial<RadiologyBillRow> = {}): RadiologyBillRow => ({
-    id: 'b1',
-    billNumber: '26-27/00012',
-    billDate: '2026-12-16',
-    createdAt: '2026-12-16T05:00:00.000Z',
-    totalPaise: 40000,
-    paidPaise: 40000,
-    refundedPaise: 0,
-    patient: { id: 'p1', uhid: 'UH001', name: 'Meena Rao' },
-    scans: [
-      {
-        id: 's1',
-        code: 'XR-CHEST',
-        name: 'X-ray chest PA view',
-        modality: 'XRAY',
-        status: 'BILLED',
-      },
-    ],
-    refundBlocked: false,
-    ...over,
-  });
-
-  it('lists the bills with a print button, and says so when a scan is done and no refund is possible', () => {
-    render(
-      <RadiologyBills
-        initial={{
-          items: [
-            row(),
-            row({
-              id: 'b2',
-              billNumber: '26-27/00013',
-              scans: [
-                {
-                  id: 's2',
-                  code: 'USG',
-                  name: 'Ultrasound abdomen',
-                  modality: 'USG',
-                  status: 'DONE',
-                },
-              ],
-              refundBlocked: true,
-            }),
-          ],
-          total: 2,
-          page: 1,
-          pageSize: 25,
-        }}
-        initialErrorCode={null}
-      />,
-    );
-    expect(screen.getByText('26-27/00012')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: bills.print })).toHaveLength(2);
-    expect(screen.getAllByText(staffCopy.radiology.refundBlocked)).toHaveLength(1);
-    expect(staffCopy.radiology.refundBlocked).toBe('Scan is done, refund not allowed');
-  });
-
-  it('shows a calm message when the list could not be loaded', () => {
-    render(<RadiologyBills initial={null} initialErrorCode="UNAVAILABLE" />);
-    expect(screen.getByRole('alert')).toBeTruthy();
-  });
-});
-
-describe('Scan receipt', () => {
-  const data: RadiologyPrintData = {
-    duplicate: true,
-    refundBlocked: false,
-    patient: { id: 'p1', uhid: 'UH001', name: 'Meena Rao', gender: 'F' },
-    doctorName: 'Dr Vinayak Hegde',
-    scans: [],
-    bill: {
-      id: 'b1',
-      billNumber: '26-27/00012',
-      billType: 'INVESTIGATION',
-      billDate: '2026-12-16',
-      subtotalPaise: 40000,
-      taxPaise: 0,
-      totalPaise: 40000,
-      paidPaise: 40000,
-      refundedPaise: 0,
-      paymentStatus: 'PAID',
-      billedBy: 'Anitha Gowda',
-      lines: [
-        {
-          lineNo: 1,
-          kind: 'INVESTIGATION',
-          code: 'XR-CHEST',
-          description: 'X-ray chest PA view',
-          quantity: 1,
-          unitPricePaise: 40000,
-          taxPaise: 0,
-          lineTotalPaise: 40000,
-          pricingNote: null,
-        },
-      ],
-      receipts: [
-        { receiptNumber: 'R-26-27/00008', totalPaise: 40000, issuedAt: '2026-12-16T05:00:00.000Z' },
-      ],
-      payments: [
-        {
-          id: 'pay1',
-          receiptNumber: 'R-26-27/00008',
-          amountPaise: 40000,
-          paymentMode: { code: 'CASH', name: 'Cash' },
-          referenceNo: null,
-          paidAt: '2026-12-16T05:00:00.000Z',
-        },
-      ],
-    },
-  };
-
-  it('prints the hospital name from the session, the scan and the money, and marks a later print as a duplicate', () => {
-    render(<RadiologyReceipt data={data} hospitalName="Nandavana Multispeciality Hospital" />);
-    expect(screen.getByText('Nandavana Multispeciality Hospital')).toBeTruthy();
-    expect(screen.getByText(/DUPLICATE/)).toBeTruthy();
-    expect(screen.getByText('X-ray chest PA view')).toBeTruthy();
-    expect(screen.getByText('R-26-27/00008')).toBeTruthy();
-    expect(screen.getByText(staffCopy.radiology.receipt.footnote)).toBeTruthy();
-  });
-
-  it('an original print has no duplicate mark', () => {
-    render(
-      <RadiologyReceipt
-        data={{ ...data, duplicate: false }}
-        hospitalName="Nandavana Multispeciality Hospital"
-      />,
-    );
-    expect(screen.queryByText(/DUPLICATE/)).toBeNull();
   });
 });
 

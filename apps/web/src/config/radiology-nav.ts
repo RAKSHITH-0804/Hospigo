@@ -25,16 +25,6 @@ export const RADIOLOGY_NAV_ITEMS: readonly RadiologyNavItem[] = [
     allowed: (may) => SECTION_PERMISSIONS.some(may),
   },
   {
-    key: 'orders',
-    href: `${RADIOLOGY_HOME_HREF}/orders`,
-    allowed: (may) => may(P.ordersRead),
-  },
-  {
-    key: 'bills',
-    href: `${RADIOLOGY_HOME_HREF}/bills`,
-    allowed: (may) => may(P.billsRead),
-  },
-  {
     key: 'worklist',
     href: `${RADIOLOGY_HOME_HREF}/worklist`,
     allowed: (may) => may(P.worklistRead),

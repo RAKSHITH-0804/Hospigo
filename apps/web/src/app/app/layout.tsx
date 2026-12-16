@@ -2,6 +2,11 @@ import type { ReactNode } from 'react';
 import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
 import { PendingLeaveProvider } from '@/components/opd/pending-leave';
 import { AppShell } from '@/components/shell/app-shell';
+import {
+  hasInvestigations,
+  INVESTIGATIONS_HREF,
+  investigationsAccess,
+} from '@/config/investigations';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
@@ -39,11 +44,24 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  // OPD queue sits right after Patients for every role; the other modules keep their order
-  navItems.push(
-    ...modules.filter((item) => item.href === '/app/opd'),
-    ...modules.filter((item) => item.href !== '/app/opd'),
-  );
+  // OPD queue sits right after Patients for every role; then Investigations (lab tests and scans at reception) for
+  // the people who bill or look up receipts; the other modules keep their order
+  navItems.push(...modules.filter((item) => item.href === '/app/opd'));
+  if (
+    hasInvestigations(
+      investigationsAccess(
+        session.permissions,
+        (session.enabledModules ?? []).map((m) => m.code),
+      ),
+    )
+  ) {
+    navItems.push({
+      href: INVESTIGATIONS_HREF,
+      label: staffCopy.investigations.nav.title,
+      icon: 'investigations',
+    });
+  }
+  navItems.push(...modules.filter((item) => item.href !== '/app/opd'));
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {

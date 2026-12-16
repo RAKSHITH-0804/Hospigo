@@ -67,7 +67,6 @@ jest.mock('@/components/opd/visit-receipt', () => ({
   ),
 }));
 
-const copy = staffCopy.opd.tests.reception;
 const propsOf = (testId: string) =>
   JSON.parse(screen.getByTestId(testId).getAttribute('data-props') ?? '{}');
 const session = (permissions: string[], hospitalName = 'Lakeshore Hospital') => ({
@@ -77,69 +76,14 @@ const session = (permissions: string[], hospitalName = 'Lakeshore Hospital') => 
 });
 const RECEPTION = ['opd.investigations.bill', 'opd.billing.collect', 'opd.billing.read'];
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data });
-const modes = {
-  items: [{ code: 'CASH', name: 'Cash', requiresReference: false }],
-  defaultCode: 'CASH',
-  maxLines: 4,
-};
-
 beforeEach(() => {
   fetchMock.mockReset();
   sessionMock.mockReset();
 });
 
-describe('tests to bill page', () => {
-  it('needs the permission to bill tests', async () => {
-    sessionMock.mockResolvedValue(session(['opd.billing.collect']));
-    await expect(TestsToBillPage()).rejects.toThrow('REDIRECT:/app?notice=no-permission');
-  });
-
-  it('billing also takes money: without the collect permission nothing is fetched', async () => {
-    sessionMock.mockResolvedValue(session(['opd.investigations.bill']));
-    render(await TestsToBillPage());
-    expect(screen.getByText(copy.noPermissionTitle)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('fetches the pending tests and the payment modes together and passes the settings', async () => {
-    sessionMock.mockResolvedValue(session(RECEPTION));
-    fetchMock.mockImplementation(async (path: string) =>
-      path === '/opd/payment-modes' ? ok(modes) : ok({ items: [] }),
-    );
-    render(await TestsToBillPage());
-    expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual([
-      '/opd/investigations/pending',
-      '/opd/payment-modes',
-    ]);
-    expect(propsOf('tests')).toMatchObject({
-      initial: { items: [] },
-      paymentModes: { defaultCode: 'CASH', maxLines: 4 },
-      refreshSeconds: opdWebConfig.pendingRefreshSeconds,
-    });
-  });
-
-  it('failures and a hospital with no payment modes are shown in plain words', async () => {
-    sessionMock.mockResolvedValue(session(RECEPTION));
-    fetchMock.mockImplementation(async (path: string) =>
-      path === '/opd/payment-modes' ? ok(modes) : { status: 'error', code: 'UNAVAILABLE' },
-    );
-    const first = render(await TestsToBillPage());
-    expect(screen.getByText(copy.loadErrorTitle)).toBeTruthy();
-    expect(screen.getByRole('alert')).toBeTruthy();
-    first.unmount();
-    fetchMock.mockImplementation(async (path: string) =>
-      path === '/opd/payment-modes' ? { status: 'error', code: 'UNAVAILABLE' } : ok({ items: [] }),
-    );
-    const second = render(await TestsToBillPage());
-    expect(screen.getByText(staffCopy.opd.newVisit.paymentModesErrorTitle)).toBeTruthy();
-    second.unmount();
-    fetchMock.mockImplementation(async (path: string) =>
-      path === '/opd/payment-modes'
-        ? ok({ items: [], defaultCode: null, maxLines: 4 })
-        : ok({ items: [] }),
-    );
-    render(await TestsToBillPage());
-    expect(screen.getByText(staffCopy.opd.newVisit.noPaymentModes)).toBeTruthy();
+describe('tests to bill page (moved)', () => {
+  it('the old address sends the person to the Investigations page', () => {
+    expect(() => TestsToBillPage()).toThrow('REDIRECT:/app/investigations');
   });
 });
 

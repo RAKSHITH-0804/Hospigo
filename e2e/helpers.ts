@@ -13,7 +13,6 @@ export type DemoRole =
   | 'pharmacyadmin'
   | 'radiologist'
   | 'radiotech'
-  | 'radiocounter'
   | 'radioadmin';
 
 const ACCOUNTS: Record<
@@ -67,11 +66,6 @@ const ACCOUNTS: Record<
   },
   radiotech: {
     email: 'suresh.pillai@lakeshore.example.org',
-    accessCode: 'lakeshore-main',
-    passwordEnv: 'SEED_STAFF_PASSWORD',
-  },
-  radiocounter: {
-    email: 'divya.kamath@lakeshore.example.org',
     accessCode: 'lakeshore-main',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },

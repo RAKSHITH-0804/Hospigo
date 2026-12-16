@@ -98,7 +98,7 @@ describe('OPD layout', () => {
   }
 
   it('gives each role only its own sections', async () => {
-    // reception: queue (read only), tests to bill (needs billing and collect), refund requests (read)
+    // reception: queue (read only) and refund requests (read); Tests to bill moved to the Investigations page
     expect(
       await sectionsFor([
         'opd.queue.read',
@@ -106,7 +106,7 @@ describe('OPD layout', () => {
         'opd.billing.collect',
         'opd.billing.read',
       ]),
-    ).toEqual([nav.queue, nav.tests, nav.refunds]);
+    ).toEqual([nav.queue, nav.refunds]);
     // a doctor or nurse: the queue only, so no strip at all
     expect(await sectionsFor(['opd.queue.read', 'opd.notes.read'])).toEqual([]);
     // an Admin: refund requests, offered from the page they land on

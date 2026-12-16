@@ -1,6 +1,6 @@
 import { staffRoute } from '@/lib/auth/staff-route';
 
-/** GET /api/staff/radiology/bills: the scan bills of the active branch (search, page). */
+/** GET /api/staff/radiology/investigations/receipts: investigation bills (search, page). */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const query: Record<string, string> = {};
@@ -8,5 +8,5 @@ export async function GET(request: Request) {
     const value = params.get(key);
     if (value) query[key] = value;
   }
-  return staffRoute({ method: 'GET', path: '/radiology/bills', query });
+  return staffRoute({ method: 'GET', path: '/radiology/investigations/receipts', query });
 }
