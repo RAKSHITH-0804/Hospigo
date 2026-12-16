@@ -111,3 +111,29 @@ export const RADIOLOGY_AUDIT = {
 /** The steps of a scan, in order. The database also refuses going back (radiology_studies_guard). */
 export const STUDY_STATUSES = ['BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED'] as const;
 export type StudyStatus = (typeof STUDY_STATUSES)[number];
+
+/**
+ * The report file rules. A report is a Word (.docx) or PDF file. The real type is read from the bytes, never from the file
+ * name or the type the browser says; .doc and .docm are refused. The limits are constants here (not environment values).
+ */
+export const REPORT_LIMITS = {
+  /** The biggest report file (10 MB). */
+  maxBytes: 10 * 1024 * 1024,
+  /** A .docx is a zip: the most parts, and the most it may unpack to, so a small file cannot hide a huge one. */
+  maxZipEntries: 200,
+  maxUnzippedBytes: 50 * 1024 * 1024,
+  /** The longest file name kept (only to show it back; the stored file has its own key). */
+  filenameMax: 150,
+  /** A PDF must end with its end-of-file marker within this many bytes of the end. */
+  pdfTailBytes: 2048,
+} as const;
+
+export const REPORT_FORMATS = {
+  PDF: { contentType: 'application/pdf', extension: 'pdf', inline: true },
+  DOCX: {
+    contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    extension: 'docx',
+    inline: false,
+  },
+} as const;
+export type ReportFormat = keyof typeof REPORT_FORMATS;

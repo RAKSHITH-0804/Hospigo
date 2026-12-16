@@ -22,6 +22,7 @@ type StudyRow = Prisma.RadiologyStudyGetPayload<{
     };
     technician: { select: { displayName: true } };
     consents: { select: { id: true } };
+    reports: { select: { id: true; version: true; format: true } };
   };
 }>;
 
@@ -41,6 +42,8 @@ export type StudyView = {
   doctorName: string;
   technicianName: string | null;
   consentRecorded: boolean;
+  /** The current report (the file is opened through the report routes), or null. */
+  report: { id: string; version: number; format: string } | null;
 };
 
 const STUDY_INCLUDE = {
@@ -52,6 +55,7 @@ const STUDY_INCLUDE = {
   },
   technician: { select: { displayName: true } },
   consents: { select: { id: true } },
+  reports: { where: { isCurrent: true }, select: { id: true, version: true, format: true } },
 } as const;
 
 export function studyView(r: StudyRow): StudyView {
@@ -71,6 +75,7 @@ export function studyView(r: StudyRow): StudyView {
     doctorName: r.visit.doctor.user.displayName,
     technicianName: r.technician?.displayName ?? null,
     consentRecorded: r.consents.length > 0,
+    report: r.reports[0] ?? null,
   };
 }
 
@@ -195,149 +200,155 @@ export class RadiologyWorkService {
   async start(actor: RadiologyActor, id: string, body: unknown) {
     const input = parsed(() => parseStart(body));
     const now = this.clock.now();
-    return this.tenantDb.withTenant(async (tx) => {
-      const study = await this.load(tx, actor, id);
-      if (study.status !== 'BILLED') {
-        return conflict('STUDY_STATE');
-      }
-      await this.requireContrastRules(tx, actor, study, input.contrastUsed);
-      const moved = await tx.radiologyStudy.updateMany({
-        where: { id, tenantId: actor.tenantId, branchId: actor.branchId, status: 'BILLED' },
-        data: {
-          status: 'IN_PROGRESS',
-          technicianId: actor.userId,
-          startedAt: now,
+    return this.refusedByDatabase(() =>
+      this.tenantDb.withTenant(async (tx) => {
+        const study = await this.load(tx, actor, id);
+        if (study.status !== 'BILLED') {
+          return conflict('STUDY_STATE');
+        }
+        await this.requireNotRefunded(tx, actor, study.billId);
+        await this.requireContrastRules(tx, actor, study, input.contrastUsed);
+        const moved = await tx.radiologyStudy.updateMany({
+          where: { id, tenantId: actor.tenantId, branchId: actor.branchId, status: 'BILLED' },
+          data: {
+            status: 'IN_PROGRESS',
+            technicianId: actor.userId,
+            startedAt: now,
+            contrastUsed: input.contrastUsed,
+          },
+        });
+        if (moved.count !== 1) {
+          return conflict('STUDY_STATE');
+        }
+        await this.audit(tx, actor, RADIOLOGY_AUDIT.studyStart, id, {
           contrastUsed: input.contrastUsed,
-        },
-      });
-      if (moved.count !== 1) {
-        return conflict('STUDY_STATE');
-      }
-      await this.audit(tx, actor, RADIOLOGY_AUDIT.studyStart, id, {
-        contrastUsed: input.contrastUsed,
-      });
-      return this.view(tx, actor, id);
-    });
+        });
+        return this.view(tx, actor, id);
+      }),
+    );
   }
 
   async complete(actor: RadiologyActor, id: string, body: unknown) {
     const input = parsed(() => parseComplete(body));
     const now = this.clock.now();
-    return this.tenantDb.withTenant(async (tx) => {
-      const study = await this.load(tx, actor, id);
-      if (study.status !== 'BILLED' && study.status !== 'IN_PROGRESS') {
-        return conflict('STUDY_STATE');
-      }
-      // contrast is decided at the start; a scan that skipped the start decides it here
-      let contrast: boolean;
-      if (study.status === 'IN_PROGRESS') {
-        contrast = study.contrastUsed ?? false;
-        if (input.contrastUsed !== undefined && input.contrastUsed !== contrast) {
-          return conflict('CONTRAST_DECIDED');
+    return this.refusedByDatabase(() =>
+      this.tenantDb.withTenant(async (tx) => {
+        const study = await this.load(tx, actor, id);
+        if (study.status !== 'BILLED' && study.status !== 'IN_PROGRESS') {
+          return conflict('STUDY_STATE');
         }
-      } else {
-        contrast = input.contrastUsed ?? false;
-      }
-      await this.requireContrastRules(tx, actor, study, contrast);
+        await this.requireNotRefunded(tx, actor, study.billId);
+        // contrast is decided at the start; a scan that skipped the start decides it here
+        let contrast: boolean;
+        if (study.status === 'IN_PROGRESS') {
+          contrast = study.contrastUsed ?? false;
+          if (input.contrastUsed !== undefined && input.contrastUsed !== contrast) {
+            return conflict('CONTRAST_DECIDED');
+          }
+        } else {
+          contrast = input.contrastUsed ?? false;
+        }
+        await this.requireContrastRules(tx, actor, study, contrast);
 
-      const wanted = [...input.usage].sort((a, b) => (a.consumableId < b.consumableId ? -1 : 1));
-      const items =
-        wanted.length === 0
-          ? []
-          : await tx.radiologyConsumable.findMany({
-              where: {
-                tenantId: actor.tenantId,
-                branchId: actor.branchId,
-                active: true,
-                id: { in: wanted.map((w) => w.consumableId) },
-              },
-              select: { id: true, kind: true },
-            });
-      if (items.length !== wanted.length) {
-        return conflict('CONSUMABLE_NOT_AVAILABLE');
-      }
-      const kindOf = new Map(items.map((i) => [i.id, i.kind]));
-      if (!contrast && wanted.some((w) => kindOf.get(w.consumableId) === 'CONTRAST')) {
-        // contrast stock is only used with a recorded consent
-        return conflict('CONTRAST_NOT_CONSENTED');
-      }
+        const wanted = [...input.usage].sort((a, b) => (a.consumableId < b.consumableId ? -1 : 1));
+        const items =
+          wanted.length === 0
+            ? []
+            : await tx.radiologyConsumable.findMany({
+                where: {
+                  tenantId: actor.tenantId,
+                  branchId: actor.branchId,
+                  active: true,
+                  id: { in: wanted.map((w) => w.consumableId) },
+                },
+                select: { id: true, kind: true },
+              });
+        if (items.length !== wanted.length) {
+          return conflict('CONSUMABLE_NOT_AVAILABLE');
+        }
+        const kindOf = new Map(items.map((i) => [i.id, i.kind]));
+        if (!contrast && wanted.some((w) => kindOf.get(w.consumableId) === 'CONTRAST')) {
+          // contrast stock is only used with a recorded consent
+          return conflict('CONTRAST_NOT_CONSENTED');
+        }
 
-      const moved = await tx.radiologyStudy.updateMany({
-        where: {
-          id,
-          tenantId: actor.tenantId,
-          branchId: actor.branchId,
-          status: study.status,
-        },
-        data: {
-          status: 'DONE',
-          technicianId: study.technicianId ?? actor.userId,
-          startedAt: study.startedAt ?? now,
-          doneAt: now,
-          contrastUsed: contrast,
-        },
-      });
-      if (moved.count !== 1) {
-        return conflict('STUDY_STATE');
-      }
-
-      const lowStock: Array<{ id: string; name: string; onHand: number; lowStockLevel: number }> =
-        [];
-      for (const line of wanted) {
-        // ONE conditional update takes the row lock: a count never goes below zero, even with two scans at once
-        const reduced = await tx.radiologyConsumable.updateMany({
+        const moved = await tx.radiologyStudy.updateMany({
           where: {
-            id: line.consumableId,
+            id,
             tenantId: actor.tenantId,
             branchId: actor.branchId,
-            onHand: { gte: line.quantity },
+            status: study.status,
           },
-          data: { onHand: { decrement: line.quantity } },
+          data: {
+            status: 'DONE',
+            technicianId: study.technicianId ?? actor.userId,
+            startedAt: study.startedAt ?? now,
+            doneAt: now,
+            contrastUsed: contrast,
+          },
         });
-        if (reduced.count !== 1) {
-          return conflict('NOT_ENOUGH_STOCK');
+        if (moved.count !== 1) {
+          return conflict('STUDY_STATE');
         }
-        const row = await tx.radiologyConsumable.findFirstOrThrow({
-          where: { id: line.consumableId, tenantId: actor.tenantId, branchId: actor.branchId },
-        });
-        const move = await tx.radiologyConsumableMove.create({
-          data: {
-            tenantId: actor.tenantId,
-            branchId: actor.branchId,
-            consumableId: line.consumableId,
-            moveType: 'USAGE',
-            delta: -line.quantity,
-            balanceAfter: row.onHand,
-            studyId: id,
-            createdBy: actor.userId,
-          },
-        });
-        await tx.radiologyStudyUsage.create({
-          data: {
-            tenantId: actor.tenantId,
-            branchId: actor.branchId,
-            studyId: id,
-            consumableId: line.consumableId,
-            moveId: move.id,
-            quantity: line.quantity,
-            recordedBy: actor.userId,
-          },
-        });
-        if (isLow(row)) {
-          lowStock.push({
-            id: row.id,
-            name: row.name,
-            onHand: row.onHand,
-            lowStockLevel: row.lowStockLevel,
+
+        const lowStock: Array<{ id: string; name: string; onHand: number; lowStockLevel: number }> =
+          [];
+        for (const line of wanted) {
+          // ONE conditional update takes the row lock: a count never goes below zero, even with two scans at once
+          const reduced = await tx.radiologyConsumable.updateMany({
+            where: {
+              id: line.consumableId,
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              onHand: { gte: line.quantity },
+            },
+            data: { onHand: { decrement: line.quantity } },
           });
+          if (reduced.count !== 1) {
+            return conflict('NOT_ENOUGH_STOCK');
+          }
+          const row = await tx.radiologyConsumable.findFirstOrThrow({
+            where: { id: line.consumableId, tenantId: actor.tenantId, branchId: actor.branchId },
+          });
+          const move = await tx.radiologyConsumableMove.create({
+            data: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              consumableId: line.consumableId,
+              moveType: 'USAGE',
+              delta: -line.quantity,
+              balanceAfter: row.onHand,
+              studyId: id,
+              createdBy: actor.userId,
+            },
+          });
+          await tx.radiologyStudyUsage.create({
+            data: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              studyId: id,
+              consumableId: line.consumableId,
+              moveId: move.id,
+              quantity: line.quantity,
+              recordedBy: actor.userId,
+            },
+          });
+          if (isLow(row)) {
+            lowStock.push({
+              id: row.id,
+              name: row.name,
+              onHand: row.onHand,
+              lowStockLevel: row.lowStockLevel,
+            });
+          }
         }
-      }
-      await this.audit(tx, actor, RADIOLOGY_AUDIT.studyComplete, id, {
-        contrastUsed: contrast,
-        usageLines: wanted.length,
-      });
-      return { study: await this.view(tx, actor, id), lowStock };
-    });
+        await this.audit(tx, actor, RADIOLOGY_AUDIT.studyComplete, id, {
+          contrastUsed: contrast,
+          usageLines: wanted.length,
+        });
+        return { study: await this.view(tx, actor, id), lowStock };
+      }),
+    );
   }
 
   // ------------------------------------------------------------------------------------ helpers
@@ -347,6 +358,32 @@ export class RadiologyWorkService {
       where: { id, tenantId: actor.tenantId, branchId: actor.branchId },
     });
     return study ?? notFound();
+  }
+
+  /** Money given back for the bill means the scan will not be done (the database holds the same rule). */
+  private async requireNotRefunded(tx: TenantTx, actor: RadiologyActor, billId: string) {
+    const bill = await tx.bill.findFirst({
+      where: { id: billId, tenantId: actor.tenantId },
+      select: { refundedPaise: true },
+    });
+    if (!bill || bill.refundedPaise > 0) {
+      return conflict('BILL_REFUNDED');
+    }
+  }
+
+  /**
+   * A rule of the database refusing a step because another request got there first (a refund at the same moment, a
+   * scan that moved on) is a plain 409, never a crash.
+   */
+  private async refusedByDatabase<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      if (String(error).includes('radiology:')) {
+        return conflict('STUDY_STATE');
+      }
+      throw error;
+    }
   }
 
   /** Contrast needs a profile that allows it and the patient's consent on record (the database checks both too). */

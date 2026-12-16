@@ -37,6 +37,7 @@ import { PharmacyStockModule } from './modules/pharmacy-stock/pharmacy-stock.mod
 import { PharmacyTransfersModule } from './modules/pharmacy-transfers/pharmacy-transfers.module';
 import { RadiologyBillingModule } from './modules/radiology-billing/radiology-billing.module';
 import { RadiologyWorkModule } from './modules/radiology-work/radiology-work.module';
+import { RadiologyReportsModule } from './modules/radiology-reports/radiology-reports.module';
 import { RadiologyCatalogueModule } from './modules/radiology-catalogue/radiology-catalogue.module';
 import { RadiologyCoreModule } from './modules/radiology-core/radiology-core.module';
 import { RadiologyOrdersModule } from './modules/radiology-orders/radiology-orders.module';
@@ -82,6 +83,7 @@ import { StorageModule } from './modules/storage/storage.module';
     RadiologyOrdersModule,
     RadiologyBillingModule,
     RadiologyWorkModule,
+    RadiologyReportsModule,
     DashboardModule,
     TerminologyModule,
     OpdPricesModule,

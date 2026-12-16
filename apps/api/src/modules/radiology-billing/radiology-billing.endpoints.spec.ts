@@ -69,6 +69,26 @@ describe('Radiology: scan billing at reception (HTTP)', () => {
     expect(audit).toBe(2);
   });
 
+  it('the counter (radiology.bills.collect alone) can load the payment modes; others cannot; each hospital sees its own', async () => {
+    const res = await k.get(k.A, 'radCounter', '/radiology/payment-modes');
+    expect(res.status).toBe(200);
+    expect(res.body.defaultCode).toBe('CASH');
+    expect(res.body.items.map((m: Loose) => m.code).sort()).toEqual(['CASH', 'UPI']);
+    expect(res.body.items[0]).not.toHaveProperty('id');
+    expect(res.body.maxLines).toBeGreaterThan(1);
+    for (const who of ['tech', 'radiologist', 'nobody', 'recvLab', 'adminEast']) {
+      expect((await k.get(k.A, who, '/radiology/payment-modes')).status).toBe(403);
+    }
+    expect((await k.http().get('/radiology/payment-modes')).status).toBe(401);
+    await k.owner.paymentMode.create({
+      data: { tenantId: k.B.tenant, code: 'CARD', name: 'Card', requiresReference: true },
+    });
+    const own = await k.get(k.A, 'radCounter', '/radiology/payment-modes');
+    expect(own.body.items.some((m: Loose) => m.code === 'CARD')).toBe(false);
+    const b = await k.get(k.B, 'recv', '/radiology/payment-modes');
+    expect(b.body.items.some((m: Loose) => m.code === 'CARD')).toBe(true);
+  });
+
   it('radiology.bills.collect ALONE is enough (no OPD code), and it does not open the OPD lab bill', async () => {
     const { visitId, ids } = await orderedScans(k.A);
     const res = await k.post(k.A, 'radCounter', `/radiology/orders/${visitId}/bills`, {
@@ -338,6 +358,68 @@ describe('Radiology: scan billing at reception (HTTP)', () => {
       expect(await k.owner.refund.count({ where: { billId: p.billId } })).toBe(0);
       const bill = await k.owner.bill.findUniqueOrThrow({ where: { id: p.billId } });
       expect(bill.refundedPaise).toBe(0);
+    });
+  });
+
+  describe('refund and finishing the scan never both happen', () => {
+    it('after a refund was paid the scan cannot be started or finished (service and database)', async () => {
+      const p = await k.paidScans(k.A);
+      const req = await k.post(k.A, 'recv', `/opd/bills/${p.billId}/refund-requests`, {
+        amountPaise: 40_000,
+        reason: 'Doctor cancelled the scan',
+        idempotencyKey: k.uniq('KEY-R4'),
+      });
+      expect(req.status).toBe(201);
+      const approved = await k.post(
+        k.A,
+        'refunder',
+        `/opd/refund-requests/${req.body.request.id}/approve`,
+        {},
+      );
+      expect(approved.status).toBe(200);
+      const id = p.studyIds[0]!;
+      const start = await k.post(k.A, 'tech', `/radiology/studies/${id}/start`, {
+        contrastUsed: false,
+      });
+      expect(start.status).toBe(409);
+      expect(start.body.reason).toBe('BILL_REFUNDED');
+      const complete = await k.post(k.A, 'tech', `/radiology/studies/${id}/complete`, {});
+      expect(complete.status).toBe(409);
+      await expect(
+        k.owner.radiologyStudy.update({
+          where: { id },
+          data: { status: 'DONE', technicianId: k.A.users.tech, doneAt: new Date() },
+        }),
+      ).rejects.toThrow();
+      expect((await k.owner.radiologyStudy.findUniqueOrThrow({ where: { id } })).status).toBe(
+        'BILLED',
+      );
+    });
+
+    it('a refund approved at the same moment as the scan is finished: one wins, never both', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const p = await k.paidScans(k.A);
+        const req = await k.post(k.A, 'recv', `/opd/bills/${p.billId}/refund-requests`, {
+          amountPaise: 40_000,
+          reason: 'Patient left',
+          idempotencyKey: k.uniq(`KEY-R5-${round}`),
+        });
+        expect(req.status).toBe(201);
+        const [done, refund] = await Promise.all([
+          k.post(k.A, 'tech', `/radiology/studies/${p.studyIds[0]}/complete`, {}),
+          k.post(k.A, 'refunder', `/opd/refund-requests/${req.body.request.id}/approve`, {}),
+        ]);
+        expect([200, 409]).toContain(done.status);
+        expect([200, 409]).toContain(refund.status);
+        const status = (
+          await k.owner.radiologyStudy.findUniqueOrThrow({ where: { id: p.studyIds[0]! } })
+        ).status;
+        const refunds = await k.owner.refund.count({ where: { billId: p.billId } });
+        const scanDone = status === 'DONE' || status === 'REPORTED';
+        expect(scanDone && refunds > 0).toBe(false);
+        expect(scanDone || refunds > 0).toBe(true);
+        expect(done.status === 200).toBe(scanDone);
+      }
     });
   });
 

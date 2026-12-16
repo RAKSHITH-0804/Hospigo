@@ -39,6 +39,13 @@ function idOf(value: string): string {
 export class RadiologyBillingController {
   constructor(private readonly billing: RadiologyBillingService) {}
 
+  @Get('payment-modes')
+  @RequirePermission(P.billsCollect, { module: MODULE })
+  @ApiOperation({ summary: 'Active payment modes for the take-payment box (the default first)' })
+  paymentModes(@Req() req: HttpReq) {
+    return this.billing.paymentModes(actorOf(req));
+  }
+
   @Post('orders/:visitId/bills')
   @HttpCode(201)
   @RequirePermission(P.billsCollect, { module: MODULE })

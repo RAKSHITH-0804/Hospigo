@@ -398,6 +398,9 @@ model Hospital {
   radiologyContrastConsents RadiologyContrastConsent[]
   radiologyStudyUsages      RadiologyStudyUsage[]
 
+  radiologyReports     RadiologyReport[]
+  radiologyReportViews RadiologyReportView[]
+
   @@map("hospitals")
 }
 
@@ -559,6 +562,9 @@ model User {
 
   radiologyConsentsRecorded RadiologyContrastConsent[] @relation("RadiologyConsentRecorder")
   radiologyUsageRecorded    RadiologyStudyUsage[]      @relation("RadiologyUsageRecorder")
+
+  radiologyReportsUploaded RadiologyReport[]     @relation("RadiologyReportUploader")
+  radiologyReportViewsMade RadiologyReportView[] @relation("RadiologyReportViewer")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -3465,6 +3471,8 @@ model RadiologyStudy {
   consents RadiologyContrastConsent[]
   usages   RadiologyStudyUsage[]
 
+  reports RadiologyReport[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@unique([tenantId, orderId], map: "radiology_studies_order_key")
@@ -3518,4 +3526,57 @@ model RadiologyStudyUsage {
   @@unique([tenantId, moveId], map: "radiology_study_usage_move_key")
   @@index([tenantId, consumableId], map: "radiology_study_usage_consumable_idx")
   @@map("radiology_study_usage")
+}
+
+/// Radiology R5: one VERSION of the radiologist's report. The file is in object storage (never in the database).
+/// Append only: the one change allowed is that an older version stops being current. Versions run 1, 2, 3 without gaps.
+model RadiologyReport {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  branchId         String   @map("branch_id")
+  studyId          String   @map("study_id")
+  version          Int
+  /// DOCX or PDF now; TEMPLATE (a typed report, no file) is room for later.
+  format           String
+  storageKey       String?  @map("storage_key")
+  contentType      String?  @map("content_type")
+  originalFilename String?  @map("original_filename")
+  sizeBytes        Int?     @map("size_bytes")
+  sha256           String?
+  /// Why the report was replaced (required from version 2).
+  reason           String?
+  isCurrent        Boolean  @default(true) @map("is_current")
+  uploadedBy       String   @map("uploaded_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy        @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  uploader User                  @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
+  views    RadiologyReportView[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId, version], map: "radiology_reports_study_version_key")
+  @@index([tenantId, studyId], map: "radiology_reports_study_idx")
+  @@map("radiology_reports")
+}
+
+/// Radiology R5: every time a report is opened or downloaded. Append only.
+model RadiologyReportView {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  branchId  String   @map("branch_id")
+  reportId  String   @map("report_id")
+  studyId   String   @map("study_id")
+  viewedBy  String   @map("viewed_by")
+  /// VIEW (opened in the browser) or DOWNLOAD (a Word file).
+  viewKind  String   @map("view_kind")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  viewer   User            @relation("RadiologyReportViewer", fields: [tenantId, viewedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, reportId, createdAt], map: "radiology_report_views_report_idx")
+  @@map("radiology_report_views")
 }

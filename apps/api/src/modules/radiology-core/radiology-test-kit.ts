@@ -12,7 +12,7 @@ import {
   RADIOLOGY_COUNTER_PERMISSIONS,
   TECHNICIAN_PERMISSIONS,
 } from './radiology-roles';
-import { RADIOLOGY_MODULE_CODE } from './radiology.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from './radiology.config';
 
 /** JSON bodies of the HTTP responses are checked field by field in these tests. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,6 +96,7 @@ export async function bootRadiologyKit(prefix: string) {
       ...TECHNICIAN_PERMISSIONS,
       ...RADIOLOGIST_PERMISSIONS,
       'opd.refunds.approve',
+      ...Object.values(RADIOLOGY_PERMISSION),
     ]),
   ];
   const perms = await owner.permission.findMany({ where: { code: { in: allCodes } } });
@@ -259,6 +260,12 @@ export async function bootRadiologyKit(prefix: string) {
     await makeUser('radCounter', RADIOLOGY_COUNTER_PERMISSIONS, [main]);
     await makeUser('refunder', ['opd.refunds.approve', 'opd.billing.read'], [main]);
     await makeUser('admin', RADIOLOGY_ADMIN_PERMISSIONS, [main]);
+    // what a Super Admin or Admin really holds: every Radiology code except replacing a report
+    await makeUser(
+      'adminAll',
+      Object.values(RADIOLOGY_PERMISSION).filter((c) => c !== RADIOLOGY_PERMISSION.reportReplace),
+      [main],
+    );
     await makeUser('tech', TECHNICIAN_PERMISSIONS, [main]);
     await makeUser('radiologist', RADIOLOGIST_PERMISSIONS, [main]);
     await makeUser('adminEast', RADIOLOGY_ADMIN_PERMISSIONS, [east]);

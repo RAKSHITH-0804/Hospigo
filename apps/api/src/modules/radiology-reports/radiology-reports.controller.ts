@@ -1,0 +1,135 @@
+import {
+  BadRequestException,
+  Body,
+  CallHandler,
+  Controller,
+  ExecutionContext,
+  Get,
+  HttpCode,
+  Injectable,
+  NestInterceptor,
+  Param,
+  PayloadTooLargeException,
+  Post,
+  Put,
+  Req,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
+import { TokenKinds } from '../auth/token-kinds.decorator';
+import { actorOf, type HttpReq } from '../radiology-core/radiology-actor';
+import { radiologyError, RadiologyErrorCode } from '../radiology-core/radiology-errors';
+import {
+  RADIOLOGY_CONFIG as C,
+  RADIOLOGY_MODULE_CODE as MODULE,
+  RADIOLOGY_PERMISSION as P,
+  REPORT_LIMITS,
+} from '../radiology-core/radiology.config';
+import { RadiologyReportsService, type UploadedFile as Upload } from './radiology-reports.service';
+
+function idOf(value: string): string {
+  if (!C.idPattern.test(value)) {
+    throw new BadRequestException('id is not valid');
+  }
+  return value;
+}
+
+/**
+ * The upload reader: one file in the field "file" (and the text field "reason" for a replacement), kept in memory. A
+ * file bigger than the limit is stopped while it is being read, and answered like any other refusal of the file.
+ */
+const ReadOneReport = FileInterceptor('file', {
+  limits: { fileSize: REPORT_LIMITS.maxBytes + 1, files: 1, fields: 1, parts: 3 },
+});
+
+@Injectable()
+export class ReportUploadInterceptor extends ReadOneReport implements NestInterceptor {
+  override async intercept(context: ExecutionContext, next: CallHandler) {
+    try {
+      return await super.intercept(context, next);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeException) {
+        throw radiologyError(400, RadiologyErrorCode.INVALID, { field: 'file', reason: 'TOO_BIG' });
+      }
+      throw error;
+    }
+  }
+}
+
+const READ_REPORT = [
+  { code: P.reportRead, module: MODULE },
+  { code: P.reportUpload, module: MODULE },
+];
+
+/** Radiology R5: upload, replace, list the versions of, and open a report. */
+@ApiTags('radiology')
+@ApiBearerAuth()
+@Controller('radiology')
+@TokenKinds('HOSPITAL')
+export class RadiologyReportsController {
+  constructor(private readonly reports: RadiologyReportsService) {}
+
+  @Post('studies/:id/report')
+  @HttpCode(201)
+  @RequirePermission(P.reportUpload, { module: MODULE })
+  @UseInterceptors(ReportUploadInterceptor)
+  @ApiOperation({
+    summary: 'Upload the first report of a finished scan (Word .docx or PDF, field "file")',
+  })
+  upload(@Req() req: HttpReq, @Param('id') id: string, @UploadedFile() file: Upload) {
+    return this.reports.upload(actorOf(req), idOf(id), file);
+  }
+
+  @Put('studies/:id/report')
+  @HttpCode(200)
+  @RequirePermission(P.reportReplace, { module: MODULE })
+  @UseInterceptors(ReportUploadInterceptor)
+  @ApiOperation({
+    summary:
+      'Replace the report with a new version (radiologist only; the old versions are kept; a reason is required)',
+  })
+  replace(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @UploadedFile() file: Upload,
+    @Body() body: { reason?: unknown },
+  ) {
+    return this.reports.replace(actorOf(req), idOf(id), file, body?.reason);
+  }
+
+  @Get('studies/:id/reports')
+  @RequireAnyPermission(READ_REPORT)
+  @ApiOperation({ summary: 'The versions of the report of a scan, newest first' })
+  versions(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.reports.versions(actorOf(req), idOf(id));
+  }
+
+  @Get('reports/:id/file')
+  @RequirePermission(P.reportRead, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'The report file: a PDF opens in the browser, a Word file is downloaded. Every opening is logged.',
+  })
+  async file(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: { set: (headers: Record<string, string>) => void },
+  ) {
+    const found = await this.reports.open(actorOf(req), idOf(id));
+    res.set({
+      'Content-Type': found.contentType,
+      ...(found.sizeBytes === null ? {} : { 'Content-Length': String(found.sizeBytes) }),
+      'Content-Disposition': `${found.inline ? 'inline' : 'attachment'}; filename="${found.filename}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      // a PDF shown in the browser is shown as a document only: nothing in it can run or load anything
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    });
+    return new StreamableFile(found.stream);
+  }
+}

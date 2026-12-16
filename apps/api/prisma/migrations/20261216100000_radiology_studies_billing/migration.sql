@@ -96,6 +96,13 @@ BEGIN
   IF NEW.status = 'REPORTED' AND OLD.status <> 'DONE' AND OLD.status <> 'REPORTED' THEN
     RAISE EXCEPTION 'radiology: only a scan that is done can be reported' USING ERRCODE = 'restrict_violation';
   END IF;
+  -- money already given back for the bill means the scan will not be done (the refund check below is the other half:
+  -- together they leave no way for a scan to be done AND refunded, even with both requests at the same moment)
+  IF NEW.status = 'DONE' AND OLD.status IN ('BILLED', 'IN_PROGRESS') AND EXISTS (
+    SELECT 1 FROM refunds r WHERE r.tenant_id = NEW.tenant_id AND r.bill_id = NEW.bill_id
+  ) THEN
+    RAISE EXCEPTION 'radiology: money was refunded for this bill, the scan cannot be done' USING ERRCODE = 'restrict_violation';
+  END IF;
   -- what the technician recorded is not rewritten once the scan is done
   IF OLD.status IN ('DONE', 'REPORTED') AND (
        NEW.technician_id IS DISTINCT FROM OLD.technician_id
@@ -119,6 +126,9 @@ CREATE TRIGGER radiology_studies_refuse_truncate BEFORE TRUNCATE ON radiology_st
 -- No refund once a scan of the bill is done. A check violation (23514) is what the OPD refund code turns into a 409.
 CREATE FUNCTION radiology_refuse_refund_after_scan() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- take the scan rows first (a shared row lock held to the end of this transaction): a scan being finished at the same
+  -- moment either commits first (then this sees it DONE and refuses) or waits for this refund (then its own check refuses)
+  PERFORM 1 FROM radiology_studies s WHERE s.tenant_id = NEW.tenant_id AND s.bill_id = NEW.bill_id FOR SHARE;
   IF EXISTS (
     SELECT 1 FROM radiology_studies s
     WHERE s.tenant_id = NEW.tenant_id AND s.bill_id = NEW.bill_id AND s.status IN ('DONE', 'REPORTED')

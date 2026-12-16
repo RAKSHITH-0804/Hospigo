@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { InvestigationsService } from '../opd-investigations/investigations.service';
 import type { BillInvestigationsDto } from '../opd-investigations/dto/investigations.dto';
+import { OPD_VISITS_CONFIG as V } from '../opd-visits/opd-visits.config';
 import { BILL_INCLUDE, toBillView } from '../opd-visits/opd-visits.service';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
 import { notFound } from '../radiology-core/radiology-errors';
@@ -65,6 +66,32 @@ export class RadiologyBillingService {
     private readonly tenantDb: TenantDb,
     private readonly investigations: InvestigationsService,
   ) {}
+
+  /**
+   * The payment modes for the "take payment" box, same answer as the OPD one. The Radiology counter holds
+   * radiology.bills.collect and not the OPD collect code, so it asks here (no ids, nothing but code, name and whether a
+   * reference is needed).
+   */
+  async paymentModes(actor: RadiologyActor) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const rows = await tx.paymentMode.findMany({
+        where: { tenantId: actor.tenantId, active: true },
+        orderBy: { name: 'asc' },
+        select: { code: true, name: true, requiresReference: true },
+      });
+      const items = [
+        ...rows.filter((r) => r.code === V.defaultPaymentModeCode),
+        ...rows.filter((r) => r.code !== V.defaultPaymentModeCode),
+      ];
+      return {
+        items,
+        defaultCode: items.some((r) => r.code === V.defaultPaymentModeCode)
+          ? V.defaultPaymentModeCode
+          : (items[0]?.code ?? null),
+        maxLines: V.maxPaymentLines,
+      };
+    });
+  }
 
   async bill(actor: RadiologyActor, visitId: string, body: BillInvestigationsDto) {
     const result = await this.investigations.billInvestigations(

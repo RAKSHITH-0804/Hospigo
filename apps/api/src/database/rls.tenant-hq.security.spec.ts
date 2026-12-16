@@ -1501,6 +1501,9 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           codeSnapshot: testItem.code,
           nameSnapshot: testItem.name,
           modality: 'XRAY',
+          status: 'DONE',
+          technicianId: sampleB.users!,
+          doneAt: new Date(),
         },
       })
     ).id;
@@ -1537,6 +1540,39 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           moveId: usageMove.id,
           quantity: 1,
           recordedBy: sampleB.users!,
+        },
+      })
+    ).id;
+    // Radiology R5: one report version and one opening of it (the scan row was written as done: its bill already has a refund).
+    const reportRow = await prisma.radiologyReport.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        studyId: sampleB.radiology_studies!,
+        version: 1,
+        format: 'PDF',
+        storageKey: `radiology/reports/iso-${stamp}.pdf`,
+        contentType: 'application/pdf',
+        originalFilename: 'iso.pdf',
+        sizeBytes: 10,
+        sha256: 'a'.repeat(64),
+        uploadedBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_reports = reportRow.id;
+    await prisma.radiologyStudy.update({
+      where: { id: sampleB.radiology_studies! },
+      data: { status: 'REPORTED', reportedAt: new Date() },
+    });
+    sampleB.radiology_report_views = (
+      await prisma.radiologyReportView.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          viewedBy: sampleB.users!,
+          viewKind: 'VIEW',
         },
       })
     ).id;
