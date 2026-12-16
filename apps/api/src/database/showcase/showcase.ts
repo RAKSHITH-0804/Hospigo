@@ -7,6 +7,7 @@ import type { PrismaClient } from '../../generated/prisma';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { seedApprovals } from './showcase-approvals';
 import { seedPharmacyProfiles } from './showcase-pharmacy-profile';
+import { seedRadiologyShowcase } from './showcase-radiology';
 import { seedShowcaseStock } from './showcase-stock';
 import { chooseDesigns, seedLibrary, seedShowcaseIndigo } from './showcase-library';
 import { ensureSystemRolesForTenant, SYSTEM_ROLE_CODES } from '../system-roles';
@@ -309,6 +310,30 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     }
   }
 
+  // Radiology (only where the module is on): the named people from the Radiology role templates (the data of the scans
+  // and of the contrast and film follows after the tests list is made)
+  if (hospital.moduleCodes.includes('RADIOLOGY')) {
+    for (const [index, person] of hospital.radiologyPeople.entries()) {
+      const isAdmin = person.role === 'RADIOLOGY_ADMIN';
+      const user = await upsertUser(
+        prisma,
+        tenantId,
+        `${isAdmin ? 'RA' : 'RD'}${String(index + 1).padStart(3, '0')}`,
+        `${slugOf(person.name)}@${domain}`,
+        person.name,
+        staffPassword,
+      );
+      await giveRole(
+        prisma,
+        tenantId,
+        user.id,
+        roleIds[person.role]!,
+        'BRANCH',
+        isAdmin ? Object.values(branchIds) : [mainBranchId],
+      );
+    }
+  }
+
   // the starter masters (payment modes, vitals fields, number series, OPD rules, registration item)
   await runHospitalStarter(prisma, {
     ...defaultStarterOptions(hospital.code),
@@ -359,6 +384,13 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
         createdBy: superAdmin.id,
       },
       update: {},
+    });
+  }
+  if (hospital.moduleCodes.includes('RADIOLOGY')) {
+    await seedRadiologyShowcase(prisma, {
+      tenantId,
+      branchIds: Object.values(branchIds),
+      userId: superAdmin.id,
     });
   }
   const medicineIds: string[] = [];

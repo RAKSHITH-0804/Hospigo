@@ -588,6 +588,53 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     });
     sampleB.pharmacy_suppliers = supplier.id;
 
+    // Radiology R1: the kinds of scan, the scan profile, a contrast item and one count move.
+    sampleB.radiology_hospital_modalities = (
+      await prisma.radiologyHospitalModality.create({
+        data: { tenantId: tenantB, modality: 'XRAY', changedBy: 'iso' },
+      })
+    ).id;
+    const scan = await prisma.chargeItem.create({
+      data: {
+        tenantId: tenantB,
+        code: `ISO_SCAN_${stamp}`,
+        name: 'Isolation scan',
+        kind: 'INVESTIGATION',
+        category: 'RADIOLOGY',
+        modality: 'XRAY',
+      },
+    });
+    sampleB.radiology_scan_profiles = (
+      await prisma.radiologyScanProfile.create({
+        data: { tenantId: tenantB, chargeItemId: scan.id, contrastPossible: true },
+      })
+    ).id;
+    const consumable = await prisma.radiologyConsumable.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        code: `ISO_CON_${stamp}`,
+        name: 'Isolation contrast',
+        kind: 'CONTRAST',
+        unit: 'BOTTLE',
+        onHand: 3,
+      },
+    });
+    sampleB.radiology_consumables = consumable.id;
+    sampleB.radiology_consumable_moves = (
+      await prisma.radiologyConsumableMove.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          consumableId: consumable.id,
+          moveType: 'OPENING',
+          delta: 3,
+          balanceAfter: 3,
+          createdBy: sampleB.users,
+        },
+      })
+    ).id;
+
     // Pharmacy P1-4a: the hospital's Pharmacy settings.
     sampleB.pharmacy_settings = (
       await prisma.pharmacySettings.create({ data: { tenantId: tenantB, expiringSoonDays: 45 } })
@@ -1186,7 +1233,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         value: 500,
         validFrom: new Date('2026-01-01T00:00:00Z'),
         validTo: new Date('2027-01-01T00:00:00Z'),
-        createdBy: sampleB.users!,
+        createdBy: sampleB.users,
       },
     });
     sampleB.pharmacy_offers = offerB.id;
@@ -1221,7 +1268,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           gstPaise: 10,
           refundPaise: 100,
           dueReductionPaise: 0,
-          createdBy: sampleB.users!,
+          createdBy: sampleB.users,
           idempotencyKey: `iso-ret-${stamp}-key`,
           requestHash: 'h',
         },

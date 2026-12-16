@@ -1,0 +1,361 @@
+import 'reflect-metadata';
+import 'dotenv/config';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { FakeClock } from '../../common/clock';
+import { createOwnerPrisma } from '../../database/db-test.util';
+import { bootApp, prepareTestEnv } from '../../database/hospital-test-kit';
+import { AuthRedisService } from '../auth/auth-redis.service';
+import {
+  RADIOLOGIST_PERMISSIONS,
+  RADIOLOGY_ADMIN_PERMISSIONS,
+  RADIOLOGY_COUNTER_PERMISSIONS,
+  TECHNICIAN_PERMISSIONS,
+} from './radiology-roles';
+import { RADIOLOGY_MODULE_CODE } from './radiology.config';
+
+/** JSON bodies of the HTTP responses are checked field by field in these tests. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Loose = any;
+
+export const FY_FORMAT = [
+  { type: 'FINANCIAL_YEAR', style: 'SHORT' },
+  { type: 'SEPARATOR', text: '/' },
+  { type: 'RUNNING', width: 5 },
+];
+
+const DOCTOR_PERMS = [
+  'opd.masters.read',
+  'opd.visits.read',
+  'opd.queue.read',
+  'opd.vitals.read',
+  'opd.vitals.write',
+  'opd.notes.read',
+  'opd.notes.write',
+  'opd.investigations.order',
+] as const;
+const RECEPTION_PERMS = [
+  'opd.visits.create',
+  'opd.visits.read',
+  'opd.billing.collect',
+  'opd.billing.read',
+  'opd.queue.read',
+  'patients.registry.read',
+  'opd.investigations.bill',
+  'opd.refunds.request',
+] as const;
+
+export type KitHospital = {
+  tenant: string;
+  main: string;
+  east: string;
+  staff: string;
+  doctorProfile: string;
+  items: Record<string, string>;
+  tokens: Record<string, string>;
+  users: Record<string, string>;
+};
+
+export type RadiologyKit = Awaited<ReturnType<typeof bootRadiologyKit>>;
+
+/**
+ * Test kit of the Radiology specs (hospigo_test). Three hospitals:
+ *   A: OPD + Radiology on in the MAIN branch only (EAST has OPD but no Radiology), with lab tests and scans;
+ *   B: OPD + Radiology on, with its own scans (to prove the hospitals never see each other);
+ *   C: OPD only, with a lab test and a scan-category item (Radiology never switched on).
+ * People of A (token branch MAIN unless named): recv (reception + counter), doc (doctor), admin (Radiology Admin),
+ * tech, radiologist, nobody, adminEast (Radiology Admin in EAST, where the module is off).
+ */
+export async function bootRadiologyKit(prefix: string) {
+  prepareTestEnv();
+  process.env.AUTH_IP_RATE_LIMIT_PER_MIN = '1000';
+  const owner = createOwnerPrisma();
+  const clock = new FakeClock(new Date());
+  const booted = await bootApp(clock);
+  const app: INestApplication = booted.app;
+  app.get(AuthRedisService).setKeyPrefix(`${prefix}-${Date.now()}:`);
+  const tokenService = booted.tokens;
+  const stamp = Date.now();
+  let seq = 0;
+  const uniq = (p: string) => `${p}-${stamp}-${(seq += 1)}`;
+
+  const opd = await owner.module.upsert({
+    where: { code: 'OPD' },
+    create: { code: 'OPD', name: 'Outpatient' },
+    update: { isActive: true },
+  });
+  const radiologyModule = await owner.module.findUniqueOrThrow({
+    where: { code: RADIOLOGY_MODULE_CODE },
+  });
+  const allCodes = [
+    ...new Set([
+      ...DOCTOR_PERMS,
+      ...RECEPTION_PERMS,
+      ...RADIOLOGY_ADMIN_PERMISSIONS,
+      ...RADIOLOGY_COUNTER_PERMISSIONS,
+      ...TECHNICIAN_PERMISSIONS,
+      ...RADIOLOGIST_PERMISSIONS,
+    ]),
+  ];
+  const perms = await owner.permission.findMany({ where: { code: { in: allCodes } } });
+  if (perms.length !== allCodes.length) {
+    throw new Error('permissions missing from the test catalog (re-run the reference seed)');
+  }
+  const permId = Object.fromEntries(perms.map((p) => [p.code, p.id]));
+
+  async function hospital(
+    label: string,
+    o: { radiology: boolean; radiologyEast?: boolean },
+  ): Promise<KitHospital> {
+    const hospitalRow = await owner.hospital.create({
+      data: {
+        code: `RD_${prefix}_${label}_${stamp}`,
+        name: `Radiology kit ${label}`,
+        isTest: true,
+        branches: {
+          create: [
+            { code: 'MAIN', name: 'Main', isMain: true, accessCode: `rd-${label}-m-${stamp}` },
+            { code: 'EAST', name: 'East', isMain: false, accessCode: `rd-${label}-e-${stamp}` },
+          ],
+        },
+      },
+      include: { branches: true },
+    });
+    const tenant = hospitalRow.id;
+    const main = hospitalRow.branches.find((b) => b.code === 'MAIN')!.id;
+    const east = hospitalRow.branches.find((b) => b.code === 'EAST')!.id;
+    const modules = [{ id: opd.id, branches: [main, east] }];
+    if (o.radiology) {
+      modules.push({
+        id: radiologyModule.id,
+        branches: o.radiologyEast ? [main, east] : [main],
+      });
+    }
+    for (const m of modules) {
+      await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId: m.id } });
+      for (const branchId of m.branches) {
+        await owner.branchModule.create({
+          data: { tenantId: tenant, branchId, moduleId: m.id, enabledByIndigo: true },
+        });
+      }
+    }
+    await owner.opdSettings.create({
+      data: { tenantId: tenant, followUpFreeDays: 7, tokenPrefix: 'T', timezone: 'Asia/Kolkata' },
+    });
+    for (const series of ['BILL', 'RECEIPT', 'REFUND'] as const) {
+      await owner.numberSeriesSettings.create({
+        data: {
+          tenantId: tenant,
+          series,
+          format: FY_FORMAT,
+          resetRule: 'FINANCIAL_YEAR',
+          fyStartMonth: 4,
+        },
+      });
+    }
+    await owner.paymentMode.create({
+      data: { tenantId: tenant, code: 'CASH', name: 'CASH', requiresReference: false },
+    });
+    await owner.paymentMode.create({
+      data: { tenantId: tenant, code: 'UPI', name: 'UPI', requiresReference: true },
+    });
+    const staff = await owner.user.create({
+      data: {
+        tenantId: tenant,
+        code: `S${label}${stamp}`,
+        email: `rd_s_${label}_${stamp}@example.test`,
+        displayName: 'Setup',
+        passwordHash: 'x',
+      },
+    });
+    const item = async (
+      code: string,
+      name: string,
+      price: number | null,
+      scan?: { modality: string },
+    ) => {
+      const row = await owner.chargeItem.create({
+        data: {
+          tenantId: tenant,
+          code,
+          name,
+          kind: code === 'REG' ? 'REGISTRATION' : 'INVESTIGATION',
+          ...(scan ? { category: 'RADIOLOGY' as const, modality: scan.modality } : {}),
+        },
+      });
+      if (price !== null) {
+        await owner.chargeItemPrice.create({
+          data: {
+            tenantId: tenant,
+            chargeItemId: row.id,
+            amountPaise: price,
+            effectiveFrom: new Date('2020-01-01'),
+            createdBy: staff.id,
+          },
+        });
+      }
+      return row.id;
+    };
+    const items: Record<string, string> = {
+      reg: await item('REG', 'Registration', 10_000),
+      labA: await item('INVA', 'Blood sugar fasting', 30_000),
+      labB: await item('INVB', 'Lipid profile', 60_000),
+      xray: await item('XR-CHEST', 'X-ray chest PA view', 40_000, { modality: 'XRAY' }),
+      usg: await item('USG-ABD', 'Ultrasound abdomen', 90_000, { modality: 'USG' }),
+    };
+    if (o.radiology) {
+      for (const modality of ['XRAY', 'USG', 'CT']) {
+        await owner.radiologyHospitalModality.create({
+          data: { tenantId: tenant, modality, changedBy: 'kit' },
+        });
+      }
+    }
+
+    const users: Record<string, string> = {};
+    const tokens: Record<string, string> = {};
+    async function makeUser(key: string, codes: readonly string[], branches: string[]) {
+      const u = await owner.user.create({
+        data: {
+          tenantId: tenant,
+          code: `${key}${label}${stamp}`.slice(0, 40),
+          email: `rd_${key}_${label}_${stamp}@example.test`,
+          displayName: `Person ${key} ${label}`,
+          passwordHash: 'x',
+        },
+      });
+      for (const branchId of branches) {
+        await owner.userBranch.create({ data: { tenantId: tenant, userId: u.id, branchId } });
+      }
+      if (codes.length > 0) {
+        const role = await owner.role.create({
+          data: { tenantId: tenant, code: `R_${key}_${stamp}`, name: key },
+        });
+        for (const code of codes) {
+          await owner.rolePermission.create({
+            data: { tenantId: tenant, roleId: role.id, permissionId: permId[code]! },
+          });
+        }
+        const assignment = await owner.roleAssignment.create({
+          data: { tenantId: tenant, userId: u.id, roleId: role.id, scopeType: 'BRANCH' },
+        });
+        for (const branchId of branches) {
+          await owner.roleAssignmentBranch.create({
+            data: { tenantId: tenant, assignmentId: assignment.id, branchId },
+          });
+        }
+      }
+      users[key] = u.id;
+      tokens[key] = tokenService.signHospitalAccess({
+        tenantId: tenant,
+        userId: u.id,
+        branchId: branches[0]!,
+      });
+      return u;
+    }
+    await makeUser('recv', [...RECEPTION_PERMS, ...RADIOLOGY_COUNTER_PERMISSIONS], [main]);
+    await makeUser('recvLab', RECEPTION_PERMS, [main]);
+    await makeUser('admin', RADIOLOGY_ADMIN_PERMISSIONS, [main]);
+    await makeUser('tech', TECHNICIAN_PERMISSIONS, [main]);
+    await makeUser('radiologist', RADIOLOGIST_PERMISSIONS, [main]);
+    await makeUser('adminEast', RADIOLOGY_ADMIN_PERMISSIONS, [east]);
+    await makeUser('nobody', [], [main]);
+    const doc = await makeUser('doc', DOCTOR_PERMS, [main]);
+    const profile = await owner.doctorProfile.create({
+      data: { tenantId: tenant, userId: doc.id, code: `DOC_${label}_${stamp}` },
+    });
+    for (const type of ['NEW', 'FOLLOW_UP'] as const) {
+      await owner.doctorFee.create({
+        data: {
+          tenantId: tenant,
+          doctorProfileId: profile.id,
+          visitType: type,
+          amountPaise: 50_000,
+          effectiveFrom: new Date('2020-01-01'),
+          createdBy: staff.id,
+        },
+      });
+    }
+    return {
+      tenant,
+      main,
+      east,
+      staff: staff.id,
+      doctorProfile: profile.id,
+      items,
+      tokens,
+      users,
+    };
+  }
+
+  const A = await hospital('A', { radiology: true });
+  const B = await hospital('B', { radiology: true });
+  const C = await hospital('C', { radiology: false });
+
+  const http = () => request(app.getHttpServer());
+  const as = (h: KitHospital, who: string) => ({ Authorization: `Bearer ${h.tokens[who]}` });
+  const get = (h: KitHospital, who: string, url: string) => http().get(url).set(as(h, who));
+  const post = (h: KitHospital, who: string, url: string, body?: object) =>
+    http()
+      .post(url)
+      .set(as(h, who))
+      .send(body ?? {});
+  const put = (h: KitHospital, who: string, url: string, body: object) =>
+    http().put(url).set(as(h, who)).send(body);
+
+  let patientCounter = 0;
+  async function newPatient(h: KitHospital): Promise<string> {
+    patientCounter += 1;
+    const p = await owner.patient.create({
+      data: {
+        tenantId: h.tenant,
+        uhid: `RD${h.tenant.slice(-6)}${stamp}${patientCounter}`,
+        registeredBranchId: h.main,
+        name: `Patient ${patientCounter}`,
+        gender: 'F',
+        createdBy: h.staff,
+      },
+    });
+    return p.id;
+  }
+
+  /** A visit in consultation, made through the real reception and doctor APIs. */
+  async function consulting(h: KitHospital): Promise<{ id: string }> {
+    const res = await post(h, 'recv', '/opd/visits', {
+      patientId: await newPatient(h),
+      doctorProfileId: h.doctorProfile,
+      visitType: 'NEW',
+      idempotencyKey: uniq('KEY-RD'),
+    });
+    expect([200, 201]).toContain(res.status);
+    const started = await post(h, 'doc', `/opd/visits/${res.body.id}/start`);
+    expect(started.status).toBe(200);
+    return { id: res.body.id as string };
+  }
+  const order = (h: KitHospital, id: string, ids: string[]) =>
+    put(h, 'doc', `/opd/visits/${id}/investigations`, { chargeItemIds: ids });
+
+  async function close(): Promise<void> {
+    await app.close();
+    await owner.$disconnect();
+  }
+
+  return {
+    app,
+    owner,
+    A,
+    B,
+    C,
+    stamp,
+    uniq,
+    tokenService,
+    http,
+    as,
+    get,
+    post,
+    put,
+    consulting,
+    order,
+    newPatient,
+    close,
+  };
+}

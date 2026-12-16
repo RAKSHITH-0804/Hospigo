@@ -174,7 +174,16 @@ describe('Test category and modality (HTTP and database, hospigo_test)', () => {
       expect(body.total).toBe(TESTS.length);
       expect(body.items.every((r) => r.category === 'LAB' && r.modality === null)).toBe(true);
       expect(body.categories).toEqual(['LAB', 'RADIOLOGY']);
-      expect(body.modalities).toEqual(['XRAY', 'USG', 'CT', 'MRI', 'OTHER']);
+      expect(body.modalities).toEqual([
+        'XRAY',
+        'USG',
+        'CT',
+        'MRI',
+        'MAMMOGRAPHY',
+        'DEXA',
+        'FLUOROSCOPY',
+        'OTHER',
+      ]);
       // the registration fee is not a test
       expect(body.items.find((r) => r.code === 'REG')).toBeUndefined();
     });

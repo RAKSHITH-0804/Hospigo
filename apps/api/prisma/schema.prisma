@@ -323,6 +323,10 @@ model Hospital {
   medicines                   Medicine[]
   pharmacyBranchMedicines     PharmacyBranchMedicine[]
   pharmacySuppliers           PharmacySupplier[]
+  radiologyHospitalModalities RadiologyHospitalModality[]
+  radiologyScanProfiles       RadiologyScanProfile[]
+  radiologyConsumables        RadiologyConsumable[]
+  radiologyConsumableMoves    RadiologyConsumableMove[]
   pharmacySettings            PharmacySettings?
   pharmacyOpeningImports      PharmacyOpeningImport[]
   pharmacyOpeningImportRows   PharmacyOpeningImportRow[]
@@ -430,6 +434,7 @@ model Branch {
   printValues             PrintValue[]
   doctorFees              DoctorFee[]
   auditLogs               AuditLog[]
+  radiologyConsumables    RadiologyConsumable[]
   authSessions            AuthSession[]
   registeredPatients      Patient[]
   importBatches           ImportBatch[]
@@ -521,6 +526,7 @@ model User {
   storedImagesMade            StoredImage[]          @relation("StoredImageCreator")
   doctorProfiles              DoctorProfile[]
   chargeItemPricesCreated     ChargeItemPrice[]      @relation("ChargeItemPriceCreatedBy")
+  radiologyConsumableMovesMade RadiologyConsumableMove[] @relation("RadiologyConsumableMoveCreator")
   doctorFeesCreated           DoctorFee[]            @relation("DoctorFeeCreatedBy")
   consultationVersionsEdited  ConsultationVersion[]  @relation("ConsultationVersionEditor")
   patientViewsLogged          PatientViewLog[]       @relation("PatientViewLogViewer")
@@ -1272,6 +1278,7 @@ model ChargeItem {
   prices              ChargeItemPrice[]
   billLines           BillLine[]
   investigationOrders InvestigationOrder[]
+  radiologyProfile    RadiologyScanProfile?
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -3292,4 +3299,97 @@ model PharmacyShiftCount {
   @@unique([tenantId, id])
   @@unique([tenantId, shiftId, paymentModeId], map: "pharmacy_shift_counts_mode_key")
   @@map("pharmacy_shift_counts")
+}
+
+// ------------------------------------------------------------------------------------------------ Radiology
+
+/// Radiology R1: the kinds of scan (X-ray, USG, CT, ...) Indigo has switched on for a hospital. Written by Indigo (HQ).
+model RadiologyHospitalModality {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  modality  String
+  isActive  Boolean  @default(true) @map("is_active")
+  /// The Indigo (HQ) user who last changed it (an HQ user is not a hospital user, so no foreign key).
+  changedBy String   @map("changed_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, modality])
+  @@index([tenantId])
+  @@map("radiology_hospital_modalities")
+}
+
+/// Radiology R1: what Radiology adds to a scan (a charge item of category RADIOLOGY). One row per scan.
+model RadiologyScanProfile {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  chargeItemId     String   @map("charge_item_id")
+  contrastPossible Boolean  @default(false) @map("contrast_possible")
+  preparationNote  String?  @map("preparation_note")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital   Hospital   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chargeItem ChargeItem @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, chargeItemId])
+  @@index([tenantId])
+  @@map("radiology_scan_profiles")
+}
+
+/// Radiology R1: a contrast or film item of one branch with ONE count (no batches, no expiry).
+model RadiologyConsumable {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  branchId      String   @map("branch_id")
+  code          String
+  name          String
+  /// CONTRAST, FILM or OTHER (a database check).
+  kind          String
+  unit          String
+  onHand        Int      @default(0) @map("on_hand")
+  lowStockLevel Int      @default(0) @map("low_stock_level")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch                    @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  moves    RadiologyConsumableMove[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId])
+  @@unique([tenantId, branchId, code], map: "radiology_consumables_tenant_branch_code_key")
+  @@index([tenantId, branchId, active], map: "radiology_consumables_branch_active_idx")
+  @@map("radiology_consumables")
+}
+
+/// Radiology R1: every change of a count. Append only (the database refuses UPDATE, DELETE and TRUNCATE).
+model RadiologyConsumableMove {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  branchId     String   @map("branch_id")
+  consumableId String   @map("consumable_id")
+  /// OPENING, RECEIPT, USAGE or ADJUSTMENT (a database check; the sign follows the type).
+  moveType     String   @map("move_type")
+  delta        Int
+  balanceAfter Int      @map("balance_after")
+  /// Required for an ADJUSTMENT (a database check).
+  reason       String?
+  /// The scan a USAGE belongs to (a later step links it).
+  studyId      String?  @map("study_id")
+  createdBy    String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital   Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  consumable RadiologyConsumable @relation(fields: [tenantId, consumableId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  creator    User                @relation("RadiologyConsumableMoveCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, consumableId, createdAt], map: "radiology_consumable_moves_item_idx")
+  @@map("radiology_consumable_moves")
 }

@@ -1,5 +1,6 @@
 /** Limits and fixed lists of the staff and roles screens. One place, no magic numbers. */
 import { PHARMACY_ROLE_TEMPLATES } from '../pharmacy-stock/pharmacy-roles';
+import { RADIOLOGY_ROLE_TEMPLATES } from '../radiology-core/radiology-roles';
 
 export const STAFF_LIMITS = {
   nameMax: 100,
@@ -130,4 +131,5 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
     ],
   },
   ...PHARMACY_ROLE_TEMPLATES,
+  ...RADIOLOGY_ROLE_TEMPLATES,
 ];

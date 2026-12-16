@@ -1,0 +1,98 @@
+/** One place for the codes the Radiology API and its tests share. No UI text here (the web has its own copy file). */
+
+/** The module code in the Modules matrix (HQ switches it on per hospital and branch). */
+export const RADIOLOGY_MODULE_CODE = 'RADIOLOGY';
+
+/** Every Radiology permission code starts with this. */
+export const RADIOLOGY_PERMISSION_PREFIX = 'radiology.';
+
+/** Every Radiology permission code, once. The reference catalog (prisma seed) lists the same codes with their words. */
+export const RADIOLOGY_PERMISSION = {
+  dashboardRead: 'radiology.dashboard.read',
+  ordersRead: 'radiology.orders.read',
+  billsCollect: 'radiology.bills.collect',
+  billsRead: 'radiology.bills.read',
+  worklistRead: 'radiology.worklist.read',
+  scanPerform: 'radiology.scan.perform',
+  reportUpload: 'radiology.report.upload',
+  reportReplace: 'radiology.report.replace',
+  reportRead: 'radiology.report.read',
+  reportShare: 'radiology.report.share',
+  stockRead: 'radiology.stock.read',
+  stockAdjust: 'radiology.stock.adjust',
+  catalogueRead: 'radiology.catalogue.read',
+  catalogueWrite: 'radiology.catalogue.write',
+  import: 'radiology.import',
+  settingsWrite: 'radiology.settings.write',
+  reportsRead: 'radiology.reports.read',
+} as const;
+
+/** Any of these opens the Radiology home (each block of the answer is still checked on its own). */
+export const RADIOLOGY_HOME_PERMISSIONS: readonly string[] = [
+  RADIOLOGY_PERMISSION.dashboardRead,
+  RADIOLOGY_PERMISSION.ordersRead,
+  RADIOLOGY_PERMISSION.billsRead,
+  RADIOLOGY_PERMISSION.worklistRead,
+  RADIOLOGY_PERMISSION.reportRead,
+  RADIOLOGY_PERMISSION.stockRead,
+  RADIOLOGY_PERMISSION.catalogueRead,
+];
+
+/**
+ * The kinds of scan. The API is the one place that knows the list; Indigo (HQ) switches kinds on per
+ * hospital, and the hospital admin adds scans inside the kinds that are on. The web only adds the words.
+ */
+export const RADIOLOGY_MODALITY_CODES = [
+  'XRAY',
+  'USG',
+  'CT',
+  'MRI',
+  'MAMMOGRAPHY',
+  'DEXA',
+  'FLUOROSCOPY',
+  'OTHER',
+] as const;
+export type RadiologyModalityCode = (typeof RADIOLOGY_MODALITY_CODES)[number];
+
+export const CONSUMABLE_KINDS = ['CONTRAST', 'FILM', 'OTHER'] as const;
+export type ConsumableKind = (typeof CONSUMABLE_KINDS)[number];
+
+/** Why a count moved. USAGE is written by the technician's scan screen (a later step); the others by stock screens. */
+export const CONSUMABLE_MOVE_TYPES = ['OPENING', 'RECEIPT', 'USAGE', 'ADJUSTMENT'] as const;
+export type ConsumableMoveType = (typeof CONSUMABLE_MOVE_TYPES)[number];
+
+export const RADIOLOGY_CONFIG = {
+  idPattern: /^[A-Za-z0-9_-]{1,64}$/,
+  codePattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  codeMax: 40,
+  nameMax: 150,
+  noteMax: 300,
+  unitMax: 20,
+  reasonMax: 300,
+  searchMaxLength: 60,
+  listDefaultPageSize: 25,
+  listMaxPageSize: 100,
+  /** The most a count, a low-stock level or one adjustment may hold (guards against typing mistakes). */
+  quantityMax: 1_000_000,
+  /** The doctor's scan search. */
+  scanSearchDefaultLimit: 20,
+  scanSearchMaxLimit: 50,
+  /** Longest "scans to bill" list one screen gets (visits). */
+  pendingMaxVisits: 100,
+  /** The most scans one hospital catalogue may hold in one list call. */
+  scanListMax: 100,
+  /** The most contrast and film items one branch may hold when the low ones are looked for. */
+  consumableScanMax: 1000,
+  /** Price: whole rupees in paise, never negative; an upper guard against a mistyped zero. */
+  priceMaxPaise: 100_000_000,
+} as const;
+
+/** Audit actions of the Radiology module. The trail keeps ids and field names, never what was typed. */
+export const RADIOLOGY_AUDIT = {
+  modalitiesChange: 'RADIOLOGY_MODALITIES_CHANGE',
+  scanCreate: 'RADIOLOGY_SCAN_CREATE',
+  scanUpdate: 'RADIOLOGY_SCAN_UPDATE',
+  consumableCreate: 'RADIOLOGY_CONSUMABLE_CREATE',
+  consumableUpdate: 'RADIOLOGY_CONSUMABLE_UPDATE',
+  consumableAdjust: 'RADIOLOGY_CONSUMABLE_ADJUST',
+} as const;

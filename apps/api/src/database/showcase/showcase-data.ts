@@ -32,6 +32,8 @@ export type ShowcaseHospital = {
   moduleCodes: string[];
   /** The Pharmacist and PharmacyAdmin made from the role templates (only where PHARMACY is on). */
   pharmacyPeople: ShowcasePharmacyPerson[];
+  /** The Radiology people made from the role templates (only where RADIOLOGY is on). */
+  radiologyPeople: ShowcaseRadiologyPerson[];
   suppliers: ShowcaseSupplier[];
 };
 
@@ -171,6 +173,10 @@ export type ShowcaseSupplier = {
   gstin: string;
   drugLicenceNo: string;
 };
+export type ShowcaseRadiologyPerson = {
+  name: string;
+  role: 'RADIOLOGIST' | 'RADIOLOGY_TECHNICIAN' | 'RADIOLOGY_COUNTER' | 'RADIOLOGY_ADMIN';
+};
 export type ShowcasePharmacyPerson = { name: string; role: 'PHARMACIST' | 'PHARMACY_ADMIN' };
 
 export const NANDAVANA_SUPPLIERS: ShowcaseSupplier[] = [
@@ -249,6 +255,12 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { name: 'Lakshmi Prabhu', role: 'PHARMACIST' },
       { name: 'Mahesh Shetty', role: 'PHARMACY_ADMIN' },
     ],
+    radiologyPeople: [
+      { name: 'Dr. Anand Joshi', role: 'RADIOLOGIST' },
+      { name: 'Ganesh Hiremath', role: 'RADIOLOGY_TECHNICIAN' },
+      { name: 'Pooja Patil', role: 'RADIOLOGY_COUNTER' },
+      { name: 'Swati Kulkarni', role: 'RADIOLOGY_ADMIN' },
+    ],
     suppliers: NANDAVANA_SUPPLIERS,
     superAdmin: 'Ramesh Kulkarni',
     admin: 'Shobha Patil',
@@ -316,6 +328,7 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
     superAdmin: 'Lakshmi Prabhu',
     moduleCodes: ['OPD'],
     pharmacyPeople: [],
+    radiologyPeople: [],
     suppliers: [],
     admin: "Joseph D'Souza",
     receptionists: ['Pooja Shetty', 'Abdul Rahim'],

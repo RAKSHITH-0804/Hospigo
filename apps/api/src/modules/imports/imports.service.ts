@@ -17,6 +17,7 @@ import {
   IMPORT_PHARMACY_ONLY_TYPES,
   IMPORT_PHARMACY_TYPES,
   IMPORT_PRICE_TYPES,
+  IMPORT_RADIOLOGY_TYPES,
   IMPORT_SAMPLE_ROWS,
   IMPORT_TEMPLATE_VERSION,
   IMPORT_TYPE_CODES,
@@ -26,6 +27,7 @@ import {
 import { loadContext, prepareRows, type PreparedRow, type RowData } from './import-processors';
 import { ImportFileError, inspectXlsx, readSheet } from './xlsx-file';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
 
 export type BatchView = {
   id: string;
@@ -136,12 +138,19 @@ export class ImportsService {
       actor.branchId,
       PHARMACY_MODULE_CODE,
     );
+    const mayRadiology = await this.access.can(
+      RADIOLOGY_PERMISSION.import,
+      actor.branchId,
+      RADIOLOGY_MODULE_CODE,
+    );
     const allowed = new Set<ImportTypeCode>();
     for (const type of IMPORT_TYPE_CODES) {
-      const pharmacyOnly = IMPORT_PHARMACY_ONLY_TYPES.includes(type);
-      const viaOpd = mayOpd && !pharmacyOnly && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
+      const ownedElsewhere =
+        IMPORT_PHARMACY_ONLY_TYPES.includes(type) || IMPORT_RADIOLOGY_TYPES.includes(type);
+      const viaOpd = mayOpd && !ownedElsewhere && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
       const viaPharmacy = mayPharmacy && IMPORT_PHARMACY_TYPES.includes(type);
-      if (viaOpd || viaPharmacy) {
+      const viaRadiology = mayRadiology && IMPORT_RADIOLOGY_TYPES.includes(type);
+      if (viaOpd || viaPharmacy || viaRadiology) {
         allowed.add(type);
       }
     }
@@ -977,6 +986,28 @@ export class ImportsService {
           data: { name: data.name, active: data.active, category, modality },
         });
         action = 'UPDATE';
+      }
+    }
+    if (data.radiology && Object.keys(data.radiology).length > 0) {
+      // the Radiology profile of a scan row (the scan list upload only); a blank cell leaves a value as it is
+      const profile = await tx.radiologyScanProfile.findUnique({
+        where: { tenantId_chargeItemId: { tenantId, chargeItemId: item.id } },
+      });
+      const changed =
+        !profile ||
+        (data.radiology.contrastPossible !== undefined &&
+          data.radiology.contrastPossible !== profile.contrastPossible) ||
+        (data.radiology.preparationNote !== undefined &&
+          data.radiology.preparationNote !== profile.preparationNote);
+      if (changed) {
+        await tx.radiologyScanProfile.upsert({
+          where: { tenantId_chargeItemId: { tenantId, chargeItemId: item.id } },
+          create: { tenantId, chargeItemId: item.id, ...data.radiology },
+          update: data.radiology,
+        });
+        if (action === 'NONE') {
+          action = 'UPDATE';
+        }
       }
     }
     let priceVersion = false;

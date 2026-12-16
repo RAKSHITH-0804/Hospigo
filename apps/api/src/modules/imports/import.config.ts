@@ -1,7 +1,14 @@
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
 /** Step 8b, part C: Excel upload of the masters. No UI text here (the web has its own copy file). */
 
-export const IMPORT_TYPE_CODES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'] as const;
+export const IMPORT_TYPE_CODES = [
+  'TESTS',
+  'DOCTOR_FEES',
+  'MEDICINES',
+  'SUPPLIERS',
+  'RADIOLOGY_SCANS',
+] as const;
 export type ImportTypeCode = (typeof IMPORT_TYPE_CODES)[number];
 
 /** Names kept in the catalog (import_types); the screen shows its own words. */
@@ -10,10 +17,14 @@ export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
   DOCTOR_FEES: 'Doctor fees',
   MEDICINES: 'Medicines',
   SUPPLIERS: 'Suppliers',
+  RADIOLOGY_SCANS: 'Radiology scans and prices',
 };
 
 /** Permission that changes prices: needed on top of opd.masters.write for these types. */
 export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_FEES'];
+
+/** The scan list belongs to Radiology: radiology.import opens it (prices included), opd.masters.write does NOT. */
+export const IMPORT_RADIOLOGY_TYPES: readonly ImportTypeCode[] = ['RADIOLOGY_SCANS'];
 
 /**
  * Who may use the upload routes. Every type needs opd.masters.write, EXCEPT MEDICINES, which Pharmacy staff
@@ -22,6 +33,7 @@ export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_F
 export const IMPORT_ROUTE_PERMISSIONS = [
   { code: 'opd.masters.write', module: 'OPD' },
   { code: PHARMACY_PERMISSION.mastersWrite, module: PHARMACY_MODULE_CODE },
+  { code: RADIOLOGY_PERMISSION.import, module: RADIOLOGY_MODULE_CODE },
 ] as const;
 export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES', 'SUPPLIERS'];
 /** Lists that belong to Pharmacy alone: opd.masters.write does NOT open them, pharmacy.masters.write does. */
@@ -289,6 +301,64 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
     },
   ],
   // Pharmacy P1-2. Every optional column: a blank cell on an existing supplier leaves that detail as it is.
+  RADIOLOGY_SCANS: [
+    {
+      key: 'code',
+      header: 'Code',
+      aliases: ['code', 'scancode'],
+      required: true,
+      example: 'XR-CHEST',
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      aliases: ['name', 'scanname'],
+      required: true,
+      example: 'X-ray chest PA view',
+    },
+    {
+      key: 'modality',
+      header: 'Modality',
+      aliases: ['modality', 'scantype', 'kind'],
+      required: true,
+      example: 'XRAY',
+    },
+    {
+      key: 'price',
+      header: 'Price',
+      aliases: ['price', 'pricerupees', 'amount', 'rate'],
+      required: true,
+      example: 400,
+    },
+    {
+      key: 'startDate',
+      header: 'Start date',
+      aliases: ['startdate', 'effectivedate', 'effectivefrom', 'date'],
+      required: false,
+      example: '',
+    },
+    {
+      key: 'contrast',
+      header: 'Contrast possible',
+      aliases: ['contrast', 'contrastpossible'],
+      required: false,
+      example: 'No',
+    },
+    {
+      key: 'preparationNote',
+      header: 'Preparation note',
+      aliases: ['preparationnote', 'preparation', 'note'],
+      required: false,
+      example: '',
+    },
+    {
+      key: 'active',
+      header: 'Active',
+      aliases: ['active', 'status'],
+      required: false,
+      example: 'Yes',
+    },
+  ],
   SUPPLIERS: [
     {
       key: 'code',
@@ -379,6 +449,18 @@ export const IMPORT_SAMPLE_ROWS: Record<
       canBeSoldLoose: 'Yes',
       gstRatePercent: 12,
       expiryStopMonths: 3,
+    },
+  ],
+  RADIOLOGY_SCANS: [
+    {
+      code: 'XR-CHEST',
+      name: 'X-ray chest PA view',
+      modality: 'XRAY',
+      price: 400,
+      startDate: '',
+      contrast: 'No',
+      preparationNote: '',
+      active: 'Yes',
     },
   ],
   SUPPLIERS: [

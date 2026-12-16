@@ -102,6 +102,72 @@ describe('showcase hospital setup (hospigo_test)', () => {
     expect(mahesh!.roleAssignments[0]!.branches).toHaveLength(2);
   });
 
+  it('Nandavana, which has Radiology, has the named Radiology people from the role templates, the scans with prices and the contrast and film of every branch', async () => {
+    const tenantId = tenants.NANDAVANA!;
+    const people = await owner.user.findMany({
+      where: {
+        tenantId,
+        displayName: {
+          in: ['Dr. Anand Joshi', 'Ganesh Hiremath', 'Pooja Patil', 'Swati Kulkarni'],
+        },
+      },
+      include: { roleAssignments: { include: { role: true, branches: true } } },
+      orderBy: { displayName: 'asc' },
+    });
+    expect(people.map((p) => [p.displayName, p.email, p.roleAssignments[0]!.role.code])).toEqual([
+      ['Dr. Anand Joshi', 'anand.joshi@nandavana.example.org', 'RADIOLOGIST'],
+      ['Ganesh Hiremath', 'ganesh.hiremath@nandavana.example.org', 'RADIOLOGY_TECHNICIAN'],
+      ['Pooja Patil', 'pooja.patil@nandavana.example.org', 'RADIOLOGY_COUNTER'],
+      ['Swati Kulkarni', 'swati.kulkarni@nandavana.example.org', 'RADIOLOGY_ADMIN'],
+    ]);
+    // the Radiology Admin works in every branch, the others in the main branch
+    const byName = Object.fromEntries(people.map((p) => [p.displayName, p]));
+    expect(byName['Swati Kulkarni']!.roleAssignments[0]!.branches).toHaveLength(2);
+    expect(byName['Ganesh Hiremath']!.roleAssignments[0]!.branches).toHaveLength(1);
+    // Indigo's kinds of scan, the scans (priced, in Radiology) and the contrast and film of each branch
+    const kinds = await owner.radiologyHospitalModality.findMany({
+      where: { tenantId, isActive: true },
+      select: { modality: true },
+    });
+    expect(kinds.map((k) => k.modality).sort()).toEqual(['CT', 'MRI', 'USG', 'XRAY']);
+    const scans = await owner.chargeItem.findMany({
+      where: { tenantId, category: 'RADIOLOGY' },
+      include: { prices: true, radiologyProfile: true },
+    });
+    expect(scans.map((s) => s.code).sort()).toEqual([
+      'CTHEAD',
+      'MRIBRAIN',
+      'USGAB',
+      'XRAYCH',
+      'XRAYKN',
+    ]);
+    for (const scan of scans) {
+      expect(scan.prices.length).toBeGreaterThan(0);
+      expect(scan.radiologyProfile).not.toBeNull();
+    }
+    const branches = await owner.branch.count({ where: { tenantId } });
+    const items = await owner.radiologyConsumable.count({ where: { tenantId } });
+    expect(items).toBe(branches * 4);
+    // nothing in dev data may call itself a demo, test, mock, seed or sample
+    const words = /\b(demo|test|mock|seed|sample|north|south)\b/i;
+    for (const scan of scans) expect(words.test(scan.name)).toBe(false);
+    for (const p of people) expect(words.test(p.displayName)).toBe(false);
+    const consumables = await owner.radiologyConsumable.findMany({ where: { tenantId } });
+    for (const c of consumables) expect(words.test(c.name)).toBe(false);
+  });
+
+  it('Sagarika, which has no Radiology, has no Radiology people, scans or stock', async () => {
+    const tenantId = tenants.SAGARIKA!;
+    expect(await owner.radiologyConsumable.count({ where: { tenantId } })).toBe(0);
+    expect(await owner.radiologyHospitalModality.count({ where: { tenantId } })).toBe(0);
+    expect(await owner.chargeItem.count({ where: { tenantId, category: 'RADIOLOGY' } })).toBe(0);
+    expect(
+      await owner.roleAssignment.count({
+        where: { tenantId, role: { code: { startsWith: 'RADIOLOG' } } },
+      }),
+    ).toBe(0);
+  });
+
   it('Sagarika, which has no Pharmacy, has no Pharmacy people and no suppliers', async () => {
     const tenantId = tenants.SAGARIKA!;
     expect(await owner.pharmacySupplier.count({ where: { tenantId } })).toBe(0);

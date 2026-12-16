@@ -2235,6 +2235,8 @@ describe('OPD visits and billing endpoints (HTTP)', () => {
       // Step 2.1b: templates and logos belong to the Indigo Owner, the all-patients view to doctors
       'print.templates.manage',
       'patients.history.view_all',
+      // Radiology: only the radiologist replaces a report (admins receive every other Radiology code)
+      'radiology.report.replace',
     ];
     const FLOOR_READS = ['opd.queue.read', 'opd.vitals.read', 'opd.notes.read'];
 

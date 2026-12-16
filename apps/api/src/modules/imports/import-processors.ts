@@ -33,6 +33,8 @@ export type TestData = {
   /** Phase 3: the category and modality the row ends with. Missing in batches read before Phase 3 = unchanged (LAB for a new test). */
   category?: ChargeItemCategoryCode;
   modality?: string | null;
+  /** Radiology scan list only: what Radiology adds to the scan. Missing = leave as it is. */
+  radiology?: { contrastPossible?: boolean; preparationNote?: string | null };
 };
 export type FeeData = {
   kind: 'DOCTOR_FEES';
@@ -111,8 +113,13 @@ export type ImportContext = {
       category: ChargeItemCategoryCode;
       modality: string | null;
       latest: Latest | null;
+      /** Radiology scan list only. */
+      contrastPossible?: boolean;
+      preparationNote?: string | null;
     }
   >;
+  /** Radiology scan list only: the kinds of scan Indigo switched on for the hospital. */
+  radiologyModalities: Set<string>;
   doctors: Map<string, { id: string; active: boolean }>;
   /** Latest saved fee per doctor, visit type and scope: `doctorId|TYPE|branchId` (branch id empty = hospital-wide). */
   fees: Map<string, Latest>;
@@ -253,6 +260,10 @@ const MODALITY_WORDS: Record<string, string> = {
   xray: 'XRAY',
   usg: 'USG',
   ultrasound: 'USG',
+  mammography: 'MAMMOGRAPHY',
+  mammogram: 'MAMMOGRAPHY',
+  dexa: 'DEXA',
+  fluoroscopy: 'FLUOROSCOPY',
   ct: 'CT',
   ctscan: 'CT',
   mri: 'MRI',
@@ -417,6 +428,51 @@ function prepareTest(row: ParsedSheet['rows'][number], ctx: ImportContext): Prep
       ? 'UPDATE'
       : 'NONE';
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
+}
+
+/**
+ * A row of the Radiology scan list: the same checks and the same price history as a lab test row, but the category is
+ * always RADIOLOGY, the kind of scan is required and must be one Indigo switched on for the hospital, and the
+ * contrast and preparation note go to the scan's Radiology profile.
+ */
+function prepareRadiologyScan(row: ParsedSheet['rows'][number], ctx: ImportContext): PreparedRow {
+  const base = prepareTest({ ...row, cells: { ...row.cells, category: 'Radiology' } }, ctx);
+  if (base.issue !== null || base.data === null || base.data.kind !== 'TESTS') {
+    return base;
+  }
+  const fail = (field: string, reason: string): PreparedRow => ({
+    ...base,
+    issue: { reason, field },
+    action: null,
+    data: null,
+  });
+  const data = base.data;
+  if (!data.modality || !ctx.radiologyModalities.has(data.modality)) {
+    return fail('modality', data.modality ? 'MODALITY_NOT_ENABLED' : 'MODALITY_REQUIRED');
+  }
+  const c = row.cells;
+  const radiology: NonNullable<TestData['radiology']> = {};
+  if (c.contrast !== undefined && c.contrast !== null) {
+    const contrast = activeOf(c.contrast);
+    if (!contrast.ok) return fail('contrast', 'CONTRAST_INVALID');
+    radiology.contrastPossible = contrast.value;
+  }
+  if (c.preparationNote !== undefined && c.preparationNote !== null) {
+    const note = textOf(c.preparationNote, 300);
+    if (!note.ok) return fail('preparationNote', note.reason);
+    radiology.preparationNote = note.value === '' ? null : note.value;
+  }
+  const item = ctx.tests.get(data.code);
+  const profileChanges =
+    (radiology.contrastPossible !== undefined &&
+      radiology.contrastPossible !== (item?.contrastPossible ?? false)) ||
+    (radiology.preparationNote !== undefined &&
+      radiology.preparationNote !== (item?.preparationNote ?? null));
+  return {
+    ...base,
+    action: base.action === 'NONE' && profileChanges ? 'UPDATE' : base.action,
+    data: { ...data, radiology },
+  };
 }
 
 function prepareFee(row: ParsedSheet['rows'][number], ctx: ImportContext): PreparedRow {
@@ -741,11 +797,13 @@ export function prepareRows(
   const prepare =
     type === 'TESTS'
       ? prepareTest
-      : type === 'DOCTOR_FEES'
-        ? prepareFee
-        : type === 'SUPPLIERS'
-          ? prepareSupplier
-          : prepareMedicine;
+      : type === 'RADIOLOGY_SCANS'
+        ? prepareRadiologyScan
+        : type === 'DOCTOR_FEES'
+          ? prepareFee
+          : type === 'SUPPLIERS'
+            ? prepareSupplier
+            : prepareMedicine;
   const rows = sheet.rows.map((row) => prepare(row, ctx));
 
   // Only rows that are fine on their own can make each other ambiguous (a row that is already an
@@ -821,6 +879,7 @@ export async function loadContext(
     feeScope,
     medicines: new Map(),
     suppliers: new Map(),
+    radiologyModalities: new Set(),
   };
   const textCell = (cell: RawCell | undefined): string | null => {
     if (typeof cell === 'string') return cell.trim();
@@ -846,7 +905,15 @@ export async function loadContext(
       });
     }
   }
-  if (type === 'TESTS' || type === 'MEDICINES') {
+  if (type === 'RADIOLOGY_SCANS') {
+    for (const m of await tx.radiologyHospitalModality.findMany({
+      where: { tenantId, isActive: true },
+      select: { modality: true },
+    })) {
+      ctx.radiologyModalities.add(m.modality);
+    }
+  }
+  if (type === 'TESTS' || type === 'MEDICINES' || type === 'RADIOLOGY_SCANS') {
     const codes = [
       ...new Set(sheet.rows.map((r) => textCell(r.cells.code)).filter((c): c is string => !!c)),
     ];
@@ -902,7 +969,18 @@ export async function loadContext(
           });
         }
       }
+      const profiles =
+        type === 'RADIOLOGY_SCANS' && items.length
+          ? new Map(
+              (
+                await tx.radiologyScanProfile.findMany({
+                  where: { tenantId, chargeItemId: { in: items.map((i) => i.id) } },
+                })
+              ).map((p) => [p.chargeItemId, p]),
+            )
+          : new Map<string, { contrastPossible: boolean; preparationNote: string | null }>();
       for (const i of items) {
+        const profile = profiles.get(i.id);
         ctx.tests.set(i.code, {
           id: i.id,
           kind: i.kind,
@@ -911,6 +989,12 @@ export async function loadContext(
           category: i.category,
           modality: i.modality,
           latest: latest.get(i.id) ?? null,
+          ...(type === 'RADIOLOGY_SCANS'
+            ? {
+                contrastPossible: profile?.contrastPossible ?? false,
+                preparationNote: profile?.preparationNote ?? null,
+              }
+            : {}),
         });
       }
     }
