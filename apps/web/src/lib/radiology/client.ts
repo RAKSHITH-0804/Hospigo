@@ -1,14 +1,22 @@
 import { patientsApi, type PatientsApiResult } from '@/lib/patients/client';
+import type { BillTestsPayload } from '@/lib/opd/tests-types';
 import {
   RADIOLOGY_ROUTES,
+  type CompleteStudyResponse,
   type ConsumableInput,
   type ConsumableRow,
   type ConsumablesResponse,
   type PendingScansResponse,
+  type RadiologyBillResponse,
+  type RadiologyBillsResponse,
+  type ReportVersionsResponse,
   type ScanActiveFilter,
   type ScanInput,
   type ScanRow,
   type ScansResponse,
+  type StudiesResponse,
+  type StudyDetail,
+  type StudyUsageLine,
 } from './types';
 
 /** Browser calls to the Radiology route handlers. Tokens never reach the browser. */
@@ -82,4 +90,79 @@ export function adjustConsumable(
     `${RADIOLOGY_ROUTES.consumables}/${encodeURIComponent(id)}/adjust`,
     { method: 'POST', body },
   );
+}
+
+/** Bill the scans the patient will take. One idempotency key per attempt; the caller keeps it on retries. */
+export function billScans(
+  visitId: string,
+  payload: BillTestsPayload,
+): Promise<PatientsApiResult<RadiologyBillResponse>> {
+  return patientsApi<RadiologyBillResponse>(RADIOLOGY_ROUTES.billScans(visitId), {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function listBills(query: {
+  q: string;
+  page: number;
+}): Promise<PatientsApiResult<RadiologyBillsResponse>> {
+  const params = new URLSearchParams();
+  if (query.q) params.set('q', query.q);
+  if (query.page > 1) params.set('page', String(query.page));
+  const text = params.toString();
+  return patientsApi<RadiologyBillsResponse>(`${RADIOLOGY_ROUTES.bills}${text ? `?${text}` : ''}`);
+}
+
+export function listStudies(query: {
+  status: string;
+  q: string;
+  page: number;
+}): Promise<PatientsApiResult<StudiesResponse>> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.q) params.set('q', query.q);
+  if (query.page > 1) params.set('page', String(query.page));
+  const text = params.toString();
+  return patientsApi<StudiesResponse>(`${RADIOLOGY_ROUTES.studies}${text ? `?${text}` : ''}`);
+}
+
+const studyPath = (id: string) => `${RADIOLOGY_ROUTES.studies}/${encodeURIComponent(id)}`;
+
+export function loadStudy(id: string): Promise<PatientsApiResult<StudyDetail>> {
+  return patientsApi<StudyDetail>(studyPath(id));
+}
+
+export function recordConsent(
+  id: string,
+  note: string,
+): Promise<PatientsApiResult<{ studyId: string; consentRecorded: boolean; replayed: boolean }>> {
+  return patientsApi(`${studyPath(id)}/consent`, {
+    method: 'POST',
+    body: note.trim() ? { note: note.trim() } : {},
+  });
+}
+
+export function startStudy(
+  id: string,
+  contrastUsed: boolean,
+): Promise<PatientsApiResult<StudyDetail>> {
+  return patientsApi<StudyDetail>(`${studyPath(id)}/start`, {
+    method: 'POST',
+    body: { contrastUsed },
+  });
+}
+
+export function completeStudy(
+  id: string,
+  body: { contrastUsed?: boolean; usage: StudyUsageLine[] },
+): Promise<PatientsApiResult<CompleteStudyResponse>> {
+  return patientsApi<CompleteStudyResponse>(`${studyPath(id)}/complete`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function listReportVersions(id: string): Promise<PatientsApiResult<ReportVersionsResponse>> {
+  return patientsApi<ReportVersionsResponse>(`${studyPath(id)}/reports`);
 }

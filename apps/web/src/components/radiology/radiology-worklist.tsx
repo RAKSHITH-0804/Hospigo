@@ -1,0 +1,598 @@
+'use client';
+
+import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorState } from '@/components/states/error-state';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { InputField, SelectField } from '@/components/ui/field';
+import { FilterTabs } from '@/components/ui/filter-tabs';
+import { Modal } from '@/components/ui/modal';
+import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
+import { SearchBox } from '@/components/ui/search-box';
+import { staffScreenConfig } from '@/config/settings';
+import { staffCopy } from '@/config/staff-copy';
+import { formatDateAndTime } from '@/lib/format-datetime';
+import { fill } from '@/lib/opd/clinical-format';
+import { errorMessageFor } from '@/lib/patients/client';
+import {
+  completeStudy,
+  listConsumables,
+  listStudies,
+  loadStudy,
+  recordConsent,
+  startStudy,
+} from '@/lib/radiology/client';
+import { radiologyErrorMessage } from '@/lib/radiology/errors';
+import type {
+  ConsumableRow,
+  StudiesResponse,
+  StudyDetail,
+  StudyRow,
+  StudyUsageLine,
+} from '@/lib/radiology/types';
+
+const copy = staffCopy.radiology.work;
+const status = staffCopy.radiology.studyStatus;
+const kinds = staffCopy.radiology.modalities;
+const paging = staffCopy.pagination;
+
+/** The steps still to do, and the ones already done (the API takes a comma list of steps). */
+const TABS = { todo: 'BILLED,IN_PROGRESS', done: 'DONE,REPORTED' } as const;
+type Tab = keyof typeof TABS;
+
+const STATUS_VARIANT = {
+  BILLED: 'neutral',
+  IN_PROGRESS: 'info',
+  DONE: 'success',
+  REPORTED: 'success',
+} as const;
+
+type Line = { key: number; consumableId: string; quantity: string };
+
+/**
+ * Radiology, Scan work list: the paid scans, oldest first, in two tabs (to do, done). A technician opens a scan, records
+ * the patient's consent when contrast is used, starts it and marks it done with the contrast and film used. Everyone with
+ * the work list sees it; only the technician code changes anything. The API checks every step again.
+ */
+export function RadiologyWorklist({
+  initial,
+  initialErrorCode,
+  canPerform,
+}: {
+  initial: StudiesResponse | null;
+  initialErrorCode: string | null;
+  canPerform: boolean;
+}) {
+  const [data, setData] = useState(initial);
+  const [tab, setTab] = useState<Tab>('todo');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(
+    initial ? null : initialErrorCode ? errorMessageFor(initialErrorCode) : copy.loadError,
+  );
+  const [tick, setTick] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(
+      () => {
+        setLoading(true);
+        setError(null);
+        void listStudies({ status: TABS[tab], q: q.trim(), page }).then((result) => {
+          if (!live) {
+            return;
+          }
+          setLoading(false);
+          if (result.ok) {
+            setData(result.data);
+          } else {
+            setError(errorMessageFor(result.code));
+          }
+        });
+      },
+      q ? staffScreenConfig.searchDebounceMs : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [tab, q, page, tick]);
+
+  if (!data) {
+    return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
+  }
+  const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
+  const opened = data.items.find((s) => s.id === openId) ?? null;
+
+  const columns: DataTableColumn<StudyRow>[] = [
+    {
+      id: 'patient',
+      header: copy.columns.patient,
+      cell: (s) => (
+        <div className="flex flex-col">
+          <span className="type-label-strong">{s.patient.name}</span>
+          <span className="type-small text-muted-foreground">{s.patient.uhid}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'scan',
+      header: copy.columns.scan,
+      cell: (s) => (
+        <div className="flex flex-col">
+          <span className="type-label">{s.name}</span>
+          <span className="type-small text-muted-foreground">
+            {s.modality ? (kinds[s.modality] ?? s.modality) : ''}
+            {s.contrastPossible ? ` · ${copy.contrastBadge}` : ''}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: copy.columns.status,
+      cell: (s) => <Badge variant={STATUS_VARIANT[s.status]}>{status[s.status] ?? s.status}</Badge>,
+    },
+    {
+      id: tab === 'todo' ? 'billed' : 'done',
+      header: tab === 'todo' ? copy.columns.billed : copy.columns.done,
+      hideOnPhone: true,
+      nowrap: true,
+      cell: (s) => formatDateAndTime(tab === 'todo' ? s.createdAt : s.doneAt),
+    },
+    {
+      id: 'actions',
+      header: copy.columns.actions,
+      cell: (s) => (
+        <Button
+          type="button"
+          className="touch-target"
+          variant={tab === 'todo' && canPerform ? 'default' : 'outline'}
+          aria-label={fill(copy.openLabel, { name: s.patient.name })}
+          onClick={() => setOpenId(s.id)}
+        >
+          {copy.open}
+        </Button>
+      ),
+    },
+  ];
+
+  function changed(row: StudyRow) {
+    setData((cur) =>
+      cur ? { ...cur, items: cur.items.map((s) => (s.id === row.id ? row : s)) } : cur,
+    );
+  }
+
+  return (
+    <div className="section-stack content-container-inner">
+      <PageHeader
+        title={copy.title}
+        description={copy.description}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            disabled={loading}
+            onClick={() => setTick((n) => n + 1)}
+          >
+            <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+            {loading ? copy.refreshing : copy.refresh}
+          </Button>
+        }
+      />
+      <div className="cluster-end">
+        <FilterTabs
+          label={copy.tabsLabel}
+          items={[
+            { value: 'todo', label: copy.tabs.todo },
+            { value: 'done', label: copy.tabs.done },
+          ]}
+          value={tab}
+          onChange={(value) => {
+            setTab(value as Tab);
+            setPage(1);
+          }}
+        />
+        <SearchBox
+          label={copy.searchLabel}
+          placeholder={copy.searchPlaceholder}
+          value={q}
+          maxLength={60}
+          onChange={(event) => {
+            setQ(event.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+      {flash ? (
+        <p role="status" className="type-label text-foreground">
+          {flash}
+        </p>
+      ) : null}
+      {error ? (
+        <Alert tone="danger">
+          {error}{' '}
+          <Button type="button" variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>
+            {copy.retry}
+          </Button>
+        </Alert>
+      ) : null}
+      {data.items.length === 0 ? (
+        <p className="type-label text-muted-foreground">
+          {q ? copy.empty : tab === 'todo' ? copy.emptyTodo : copy.empty}
+        </p>
+      ) : (
+        <div aria-busy={loading || undefined}>
+          <DataTable<StudyRow>
+            ariaLabel={copy.title}
+            columns={columns}
+            rows={data.items}
+            stackOnPhone
+          />
+        </div>
+      )}
+      <Pagination
+        page={data.page}
+        totalPages={totalPages}
+        total={data.total}
+        previousLabel={paging.previous}
+        nextLabel={paging.next}
+        pageOfLabel={paging.pageOf}
+        totalLabel={paging.total}
+        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+      />
+      {opened ? (
+        <ScanDialog
+          key={opened.id}
+          row={opened}
+          canPerform={canPerform}
+          onClose={() => setOpenId(null)}
+          onChanged={changed}
+          onFinished={(message) => {
+            setOpenId(null);
+            setFlash(message);
+            setTick((n) => n + 1);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * One scan: contrast question and consent, start, and done with the contrast and film used. Each button is one call; a
+ * refusal shows its plain sentence and nothing else changes. The consumables are loaded when the dialog opens.
+ */
+function ScanDialog({
+  row,
+  canPerform,
+  onClose,
+  onChanged,
+  onFinished,
+}: {
+  row: StudyRow;
+  canPerform: boolean;
+  onClose: () => void;
+  onChanged: (row: StudyRow) => void;
+  onFinished: (message: string) => void;
+}) {
+  const [study, setStudy] = useState<StudyDetail | StudyRow>(row);
+  const [contrast, setContrast] = useState<'yes' | 'no'>(row.contrastUsed ? 'yes' : 'no');
+  const [note, setNote] = useState('');
+  const [lines, setLines] = useState<Line[]>([]);
+  const [items, setItems] = useState<ConsumableRow[] | null>(null);
+  const [itemsFailed, setItemsFailed] = useState(false);
+  const [busy, setBusy] = useState<null | 'consent' | 'start' | 'complete'>(null);
+  const [error, setError] = useState<string | null>(null);
+  const keyRef = useRef(1);
+  const inFlight = useRef(false);
+
+  const working = canPerform && (study.status === 'BILLED' || study.status === 'IN_PROGRESS');
+  const started = study.status === 'IN_PROGRESS';
+  const useContrast = started ? study.contrastUsed === true : contrast === 'yes';
+
+  // contrast and film items (for the usage lines) and, for a finished scan, what was used
+  const [usage, setUsage] = useState<StudyDetail['usage']>([]);
+  useEffect(() => {
+    let live = true;
+    if (working) {
+      void listConsumables({ q: '', kind: '', lowOnly: false, page: 1 }).then((result) => {
+        if (!live) {
+          return;
+        }
+        if (result.ok) {
+          setItems(result.data.items.filter((i) => i.active));
+        } else {
+          setItemsFailed(true);
+        }
+      });
+    } else {
+      void loadStudy(row.id).then((result) => {
+        if (live && result.ok) {
+          setUsage(result.data.usage);
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [row.id, working]);
+
+  async function run(step: 'consent' | 'start' | 'complete') {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(step);
+    setError(null);
+    if (step === 'consent') {
+      const result = await recordConsent(study.id, note);
+      if (result.ok) {
+        const next = { ...study, consentRecorded: true };
+        setStudy(next);
+        onChanged(next);
+      } else {
+        setError(radiologyErrorMessage(result));
+      }
+    } else if (step === 'start') {
+      const result = await startStudy(study.id, useContrast);
+      if (result.ok) {
+        setStudy(result.data);
+        onChanged(result.data);
+      } else {
+        setError(radiologyErrorMessage(result));
+      }
+    } else {
+      const usageLines: StudyUsageLine[] = lines
+        .filter((l) => l.consumableId !== '')
+        .map((l) => ({ consumableId: l.consumableId, quantity: Number(l.quantity) }));
+      const result = await completeStudy(study.id, {
+        ...(started ? {} : { contrastUsed: useContrast }),
+        usage: usageLines,
+      });
+      if (result.ok) {
+        const low = result.data.lowStock.map((i) => i.name).join(', ');
+        onChanged(result.data.study);
+        inFlight.current = false;
+        onFinished(
+          low ? `${copy.completed} ${fill(copy.lowStock, { items: low })}` : copy.completed,
+        );
+        return;
+      }
+      setError(radiologyErrorMessage(result));
+    }
+    inFlight.current = false;
+    setBusy(null);
+  }
+
+  const consentNeeded = useContrast && !study.consentRecorded;
+  const quantitiesOk = lines.every(
+    (l) => l.consumableId === '' || /^[1-9]\d{0,3}$/.test(l.quantity.trim()),
+  );
+  const chosen = new Set(lines.map((l) => l.consumableId).filter(Boolean));
+
+  return (
+    <Modal
+      title={fill(copy.dialogTitle, { scan: study.name, name: study.patient.name })}
+      onClose={onClose}
+      form
+    >
+      <div className="section-stack">
+        <p className="type-small text-muted-foreground">
+          {fill(copy.patientLine, { uhid: study.patient.uhid, doctor: study.doctorName })}
+          {' · '}
+          <Badge variant={STATUS_VARIANT[study.status]}>
+            {status[study.status] ?? study.status}
+          </Badge>
+        </p>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+
+        {working ? (
+          <>
+            <fieldset disabled={busy !== null} className="section-stack">
+              <legend className="type-label-strong">{copy.contrastHeading}</legend>
+              {study.contrastPossible ? (
+                <>
+                  <p className="type-label">{copy.contrastQuestion}</p>
+                  <FilterTabs
+                    label={copy.contrastHeading}
+                    items={[
+                      { value: 'no', label: copy.contrastNo },
+                      { value: 'yes', label: copy.contrastYes },
+                    ]}
+                    value={useContrast ? 'yes' : 'no'}
+                    onChange={(value) => {
+                      if (!started) {
+                        setContrast(value as 'yes' | 'no');
+                        setError(null);
+                      }
+                    }}
+                  />
+                  {useContrast ? (
+                    study.consentRecorded ? (
+                      <p role="status" className="type-label">
+                        {copy.consentRecorded}
+                      </p>
+                    ) : (
+                      <div className="section-stack">
+                        <p className="type-label text-muted-foreground">{copy.consentMissing}</p>
+                        <InputField
+                          label={copy.consentNoteLabel}
+                          hint={copy.consentNoteHint}
+                          value={note}
+                          maxLength={300}
+                          autoComplete="off"
+                          onChange={(e) => setNote(e.target.value)}
+                        />
+                        <div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="touch-target"
+                            onClick={() => void run('consent')}
+                          >
+                            {busy === 'consent' ? copy.consentSaving : copy.consentRecord}
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  ) : null}
+                </>
+              ) : (
+                <p className="type-label text-muted-foreground">{copy.contrastNotPossible}</p>
+              )}
+            </fieldset>
+
+            <fieldset disabled={busy !== null} className="section-stack">
+              <legend className="type-label-strong">{copy.usageHeading}</legend>
+              {itemsFailed ? <Alert tone="danger">{copy.stockLoadError}</Alert> : null}
+              {items && items.length === 0 ? (
+                <p className="type-label text-muted-foreground">{copy.usageNoItems}</p>
+              ) : null}
+              {lines.length === 0 && items && items.length > 0 ? (
+                <p className="type-label text-muted-foreground">{copy.usageNone}</p>
+              ) : null}
+              {lines.map((line) => {
+                const item = items?.find((i) => i.id === line.consumableId);
+                return (
+                  <div key={line.key} className="cluster-end">
+                    <SelectField
+                      label={copy.usageItemLabel}
+                      value={line.consumableId}
+                      onChange={(e) =>
+                        setLines((cur) =>
+                          cur.map((l) =>
+                            l.key === line.key ? { ...l, consumableId: e.target.value } : l,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="">{copy.usageChoose}</option>
+                      {(items ?? [])
+                        .filter((i) => i.id === line.consumableId || !chosen.has(i.id))
+                        .filter((i) => useContrast || i.kind !== 'CONTRAST')
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name} ({fill(copy.usageOnHand, { onHand: i.onHand, unit: i.unit })})
+                          </option>
+                        ))}
+                    </SelectField>
+                    <InputField
+                      label={copy.usageQuantityLabel}
+                      inputMode="numeric"
+                      value={line.quantity}
+                      maxLength={4}
+                      autoComplete="off"
+                      hint={
+                        item
+                          ? fill(copy.usageOnHand, { onHand: item.onHand, unit: item.unit })
+                          : undefined
+                      }
+                      onChange={(e) =>
+                        setLines((cur) =>
+                          cur.map((l) =>
+                            l.key === line.key ? { ...l, quantity: e.target.value } : l,
+                          ),
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setLines((cur) => cur.filter((l) => l.key !== line.key))}
+                    >
+                      {copy.usageRemove}
+                    </Button>
+                  </div>
+                );
+              })}
+              {items && items.length > 0 ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setLines((cur) => [
+                        ...cur,
+                        { key: (keyRef.current += 1), consumableId: '', quantity: '1' },
+                      ])
+                    }
+                  >
+                    {copy.usageAdd}
+                  </Button>
+                </div>
+              ) : null}
+            </fieldset>
+
+            <div className="cluster">
+              {!started ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="touch-target"
+                  disabled={busy !== null || consentNeeded}
+                  onClick={() => void run('start')}
+                >
+                  {busy === 'start' ? copy.starting : copy.start}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                className="touch-target"
+                disabled={busy !== null || consentNeeded || !quantitiesOk}
+                aria-busy={busy === 'complete'}
+                onClick={() => void run('complete')}
+              >
+                {busy === 'complete' ? copy.completing : copy.complete}
+              </Button>
+              <Button type="button" variant="outline" disabled={busy !== null} onClick={onClose}>
+                {copy.close}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="type-label">
+              {study.doneAt
+                ? fill(copy.doneNote, {
+                    time: formatDateAndTime(study.doneAt),
+                    by: study.technicianName
+                      ? fill(copy.doneBy, { name: study.technicianName })
+                      : '',
+                  })
+                : ''}
+            </p>
+            {usage.length > 0 ? (
+              <ul className="flex flex-col" aria-label={copy.usageHeading}>
+                {usage.map((u) => (
+                  <li key={u.consumableId} className="type-label">
+                    {fill(copy.usageLine, { name: u.name, quantity: u.quantity, unit: u.unit })}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div>
+              <Button type="button" variant="outline" onClick={onClose}>
+                {copy.close}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

@@ -21,8 +21,12 @@ import type { BillTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
 import type { PaymentModesResponse } from '@/lib/opd/types';
 import { usePaymentRows } from '@/lib/opd/use-payment-rows';
 
-const copy = staffCopy.opd.tests.reception;
+const baseCopy = staffCopy.opd.tests.reception;
 const payCopy = staffCopy.opd.newVisit;
+
+/** What the panel sends to bill the choices; OPD bills tests, Radiology passes its own call for scans. */
+type SubmitBill = typeof billTests;
+type Words = Record<keyof typeof baseCopy, string>;
 
 /** Codes after which the list on screen is out of date: nothing was charged, look again. */
 const RELOAD_CODES = new Set(['PRICE_CHANGED', 'ORDERS_NOT_AVAILABLE', 'VISIT_NOT_BILLABLE']);
@@ -40,13 +44,20 @@ export function TestsBillPanel({
   onBilled,
   onReload,
   onClose,
+  submitBill = billTests,
+  wording,
 }: {
   visit: PendingVisit;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
   onBilled: (result: BillTestsResponse) => void;
   onReload: () => void;
   onClose: () => void;
+  /** Radiology bills scans through its own route; the default is the OPD tests bill. */
+  submitBill?: SubmitBill;
+  /** Words that differ (scans instead of tests); the rest are the OPD words. */
+  wording?: Partial<Words>;
 }) {
+  const copy: Words = wording ? { ...baseCopy, ...wording } : baseCopy;
   const [choices, setChoices] = useState<Record<string, TestChoice | undefined>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +92,7 @@ export function TestsBillPanel({
     setSubmitting(true);
     setError(null);
     const key = keyRef.current ?? (keyRef.current = newIdempotencyKey());
-    const result = await billTests(visit.visitId, {
+    const result = await submitBill(visit.visitId, {
       idempotencyKey: key,
       orderIds: plan.orderIds,
       ...(plan.notTaken.length > 0 ? { notTaken: plan.notTaken } : {}),

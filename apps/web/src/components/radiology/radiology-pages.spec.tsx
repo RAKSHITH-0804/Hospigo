@@ -105,7 +105,7 @@ describe('Scans to bill', () => {
   };
 
   it('lists the patients with their scans, the kind of each, and flags a scan that has no price', () => {
-    render(<ScansToBill initial={list} refreshSeconds={0} />);
+    render(<ScansToBill initial={list} refreshSeconds={0} paymentModes={null} />);
     expect(screen.getByText('Meena Rao')).toBeTruthy();
     expect(screen.getByText('UH001')).toBeTruthy();
     expect(screen.getByText('X-ray chest PA view')).toBeTruthy();
@@ -115,7 +115,7 @@ describe('Scans to bill', () => {
   });
 
   it('shows an empty state when no scan waits', () => {
-    render(<ScansToBill initial={{ items: [] }} refreshSeconds={0} />);
+    render(<ScansToBill initial={{ items: [] }} refreshSeconds={0} paymentModes={null} />);
     expect(screen.getByText(staffCopy.radiology.orders.empty)).toBeTruthy();
   });
 });

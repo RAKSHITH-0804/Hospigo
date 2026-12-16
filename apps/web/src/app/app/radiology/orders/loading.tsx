@@ -1,9 +1,9 @@
-import { PageSkeleton, TableSkeleton } from '@/components/states/skeletons';
+import { CardsSkeleton, PageSkeleton } from '@/components/states/skeletons';
 
 export default function Loading() {
   return (
     <PageSkeleton>
-      <TableSkeleton rows={6} />
+      <CardsSkeleton />
     </PageSkeleton>
   );
 }

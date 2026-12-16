@@ -29,11 +29,23 @@ describe('Radiology permission codes of the web match the API catalog', () => {
 });
 
 describe('the Radiology sub-menu', () => {
-  it('shows the dashboard to anyone with a Radiology permission, and Scans to bill to the counter and the admin only', () => {
-    expect(keys(TECHNICIAN_PERMISSIONS)).toEqual(['dashboard']);
-    expect(keys(RADIOLOGIST_PERMISSIONS)).toEqual(['dashboard']);
-    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).toEqual(['dashboard', 'orders']);
-    expect(keys(RADIOLOGY_ADMIN_PERMISSIONS)).toEqual(['dashboard', 'orders']);
+  it('shows each role only the pages it can use: the technician the work list, the radiologist the reports, the counter the orders and bills, the admin all', () => {
+    expect(keys(TECHNICIAN_PERMISSIONS)).toEqual(['dashboard', 'worklist']);
+    expect(keys(RADIOLOGIST_PERMISSIONS)).toEqual(['dashboard', 'worklist', 'reports']);
+    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).toEqual(['dashboard', 'orders', 'bills']);
+    expect(keys(RADIOLOGY_ADMIN_PERMISSIONS)).toEqual([
+      'dashboard',
+      'orders',
+      'bills',
+      'worklist',
+      'reports',
+    ]);
+  });
+
+  it('a technician never sees the money pages, the counter never sees the work list or the reports', () => {
+    expect(keys(TECHNICIAN_PERMISSIONS)).not.toContain('bills');
+    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).not.toContain('worklist');
+    expect(keys(RADIOLOGY_COUNTER_PERMISSIONS)).not.toContain('reports');
   });
 
   it('shows nothing to a person with no Radiology permission', () => {
@@ -47,6 +59,9 @@ describe('the Radiology sub-menu', () => {
     expect(activeRadiologyKey('/app/radiology/', items)).toBe('dashboard');
     expect(activeRadiologyKey('/app/radiology/orders', items)).toBe('orders');
     expect(activeRadiologyKey('/app/radiology/orders/x', items)).toBe('orders');
+    expect(activeRadiologyKey('/app/radiology/bills', items)).toBe('bills');
+    expect(activeRadiologyKey('/app/radiology/worklist', items)).toBe('worklist');
+    expect(activeRadiologyKey('/app/radiology/reports', items)).toBe('reports');
     expect(activeRadiologyKey('/app/pharmacy', items)).toBeUndefined();
   });
 });

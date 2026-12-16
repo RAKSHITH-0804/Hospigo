@@ -27,6 +27,21 @@ export const RADIOLOGY_NAV_ITEMS: readonly RadiologyNavItem[] = [
     href: `${RADIOLOGY_HOME_HREF}/orders`,
     allowed: (may) => may(P.ordersRead),
   },
+  {
+    key: 'bills',
+    href: `${RADIOLOGY_HOME_HREF}/bills`,
+    allowed: (may) => may(P.billsRead),
+  },
+  {
+    key: 'worklist',
+    href: `${RADIOLOGY_HOME_HREF}/worklist`,
+    allowed: (may) => may(P.worklistRead),
+  },
+  {
+    key: 'reports',
+    href: `${RADIOLOGY_HOME_HREF}/reports`,
+    allowed: (may) => may(P.reportRead) || may(P.reportUpload),
+  },
 ];
 
 /** The items this person may open, in menu order. */

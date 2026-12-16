@@ -9,6 +9,8 @@ export const printPaths = {
   feeReceipt: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/receipt`,
   testsReceipt: (visitId: string, billId: string) =>
     `/print/opd/visits/${encodeURIComponent(visitId)}/tests/${encodeURIComponent(billId)}/receipt`,
+  radiologyReceipt: (billId: string) =>
+    `/print/radiology/bills/${encodeURIComponent(billId)}/receipt`,
   prescription: (visitId: string) =>
     `/print/opd/visits/${encodeURIComponent(visitId)}/prescription`,
   patientReport: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/report`,
