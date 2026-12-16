@@ -3,9 +3,11 @@ import type { Readable } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
 import { STORAGE_SERVICE, StorageService } from '../storage/storage.service';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
 import { conflict, invalid, notFound } from '../radiology-core/radiology-errors';
+import { scopeFilter, studyScope } from '../radiology-core/radiology-scope';
 import {
   RADIOLOGY_AUDIT,
   RADIOLOGY_CONFIG as C,
@@ -85,6 +87,7 @@ export class RadiologyReportsService {
 
   constructor(
     private readonly tenantDb: TenantDb,
+    private readonly access: AccessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -111,7 +114,7 @@ export class RadiologyReportsService {
 
   async versions(actor: RadiologyActor, studyId: string) {
     return this.tenantDb.withTenant(async (tx) => {
-      await this.requireStudy(tx, actor, studyId);
+      await this.requireStudy(tx, actor, studyId, true);
       const rows = await tx.radiologyReport.findMany({
         where: { tenantId: actor.tenantId, studyId },
         orderBy: [{ version: 'desc' }],
@@ -124,8 +127,19 @@ export class RadiologyReportsService {
   /** Opens a report for reading; the opening is logged in the same transaction. */
   async open(actor: RadiologyActor, reportId: string) {
     const opened = await this.tenantDb.withTenant(async (tx) => {
+      // a doctor opens only the reports of their own visits; anything else answers as if it did not exist
+      const scope = await studyScope(tx, this.access, actor);
+      const only = scopeFilter(scope);
+      if (!only) {
+        return notFound();
+      }
       const row = await tx.radiologyReport.findFirst({
-        where: { id: reportId, tenantId: actor.tenantId, branchId: actor.branchId },
+        where: {
+          id: reportId,
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          ...(only.visit ? { study: { visit: only.visit } } : {}),
+        },
         select: {
           id: true,
           studyId: true,
@@ -302,9 +316,23 @@ export class RadiologyReportsService {
     }
   }
 
-  private async requireStudy(tx: TenantTx, actor: RadiologyActor, studyId: string) {
+  /** The scan of the active branch; with `scoped` a doctor gets only the scans of their own visits. */
+  private async requireStudy(tx: TenantTx, actor: RadiologyActor, studyId: string, scoped = false) {
+    let visit: { doctorProfileId: string } | undefined;
+    if (scoped) {
+      const only = scopeFilter(await studyScope(tx, this.access, actor));
+      if (!only) {
+        return notFound();
+      }
+      visit = only.visit;
+    }
     const study = await tx.radiologyStudy.findFirst({
-      where: { id: studyId, tenantId: actor.tenantId, branchId: actor.branchId },
+      where: {
+        id: studyId,
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        ...(visit ? { visit } : {}),
+      },
       select: { id: true, status: true },
     });
     return study ?? notFound();

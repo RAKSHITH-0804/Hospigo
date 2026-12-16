@@ -27,13 +27,15 @@ export const RADIOLOGY_PERMISSION = {
   reportsRead: 'radiology.reports.read',
 } as const;
 
-/** Any of these opens the Radiology home (each block of the answer is still checked on its own). */
+/**
+ * Any of these opens the Radiology home (each block of the answer is still checked on its own). `report.read` is NOT here: a
+ * doctor holds it only to read the report of their own patient's scan on the visit page (no dashboard, no menu).
+ */
 export const RADIOLOGY_HOME_PERMISSIONS: readonly string[] = [
   RADIOLOGY_PERMISSION.dashboardRead,
   RADIOLOGY_PERMISSION.ordersRead,
   RADIOLOGY_PERMISSION.billsRead,
   RADIOLOGY_PERMISSION.worklistRead,
-  RADIOLOGY_PERMISSION.reportRead,
   RADIOLOGY_PERMISSION.stockRead,
   RADIOLOGY_PERMISSION.catalogueRead,
 ];
@@ -106,6 +108,7 @@ export const RADIOLOGY_AUDIT = {
   reportUpload: 'RADIOLOGY_REPORT_UPLOAD',
   reportReplace: 'RADIOLOGY_REPORT_REPLACE',
   reportView: 'RADIOLOGY_REPORT_VIEW',
+  reportShare: 'RADIOLOGY_REPORT_SHARE',
 } as const;
 
 /** The steps of a scan, in order. The database also refuses going back (radiology_studies_guard). */
@@ -137,3 +140,30 @@ export const REPORT_FORMATS = {
   },
 } as const;
 export type ReportFormat = keyof typeof REPORT_FORMATS;
+
+/** Sending the report to the patient (R6). Only the dev driver exists; no phone number is kept with the record. */
+export const REPORT_SHARE = {
+  channel: 'WHATSAPP',
+  /** The same report is not sent again to the same patient within this many seconds (stops a double click and a flood). */
+  cooldownSeconds: 60,
+  statuses: ['SENT', 'FAILED'],
+} as const;
+
+/**
+ * Rate limits of the Radiology routes that cost the most, per person and per minute. Each can be changed with the
+ * environment key named next to it (a number).
+ */
+export const RADIOLOGY_RATE_LIMITS = {
+  windowMs: 60_000,
+  upload: { perMinute: 20, env: 'RADIOLOGY_RATE_LIMIT_UPLOAD_PER_MIN' },
+  share: { perMinute: 20, env: 'RADIOLOGY_RATE_LIMIT_SHARE_PER_MIN' },
+  export: { perMinute: 20, env: 'RADIOLOGY_RATE_LIMIT_EXPORT_PER_MIN' },
+} as const;
+export type RadiologyRateKind = keyof Omit<typeof RADIOLOGY_RATE_LIMITS, 'windowMs'>;
+
+/** The admin summary (R7): the longest range one call may cover, and the most scan kinds / lines it returns. */
+export const RADIOLOGY_REPORT_LIMITS = {
+  maxRangeDays: 366,
+  defaultRangeDays: 30,
+  lowStockMax: 100,
+} as const;

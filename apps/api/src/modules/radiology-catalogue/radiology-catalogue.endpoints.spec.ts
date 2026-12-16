@@ -424,11 +424,19 @@ describe('Radiology catalogue, consumables and guards (HTTP)', () => {
     it('the dashboard sends each block only to people who hold its permission', async () => {
       const tech = await k.get(k.A, 'tech', '/radiology/home');
       expect(tech.status).toBe(200);
-      expect(Object.keys(tech.body)).toEqual(['lowStock']);
+      // the technician works scans (the work block) and sees the stock; no money, no totals
+      expect(Object.keys(tech.body).sort()).toEqual(['lowStock', 'work']);
       const counter = await k.get(k.A, 'recv', '/radiology/home');
       expect(Object.keys(counter.body)).toEqual(['pendingOrders']);
       const admin = await k.get(k.A, 'admin', '/radiology/home');
-      expect(Object.keys(admin.body).sort()).toEqual(['catalogue', 'lowStock', 'pendingOrders']);
+      // the admin holds every block, and the totals (radiology.reports.read) only the admin
+      expect(Object.keys(admin.body).sort()).toEqual([
+        'catalogue',
+        'lowStock',
+        'pendingOrders',
+        'totals',
+        'work',
+      ]);
     });
 
     it('the database refuses to change or remove a move, to empty the table, and a count below zero', async () => {

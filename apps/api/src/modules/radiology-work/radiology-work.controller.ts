@@ -27,11 +27,13 @@ function idOf(value: string): string {
   return value;
 }
 
-/** Anyone who works on or reports a scan may read the list; only the technician's code changes it. */
+/**
+ * Anyone who works on or reports a scan may read the list; only the technician's code changes it. Reading a report (the
+ * doctor's code) does NOT open this list: a doctor sees the scans of their own visits through /radiology/visits/:id/studies.
+ */
 const READ_WORK = [
   { code: P.worklistRead, module: MODULE },
   { code: P.reportUpload, module: MODULE },
-  { code: P.reportRead, module: MODULE },
 ];
 
 /** Radiology R4: the technician's work list and the steps of a scan. */

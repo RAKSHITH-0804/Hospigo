@@ -1,0 +1,68 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
+import { TokenKinds } from '../auth/token-kinds.decorator';
+import { actorOf, type HttpReq } from '../radiology-core/radiology-actor';
+import {
+  RadiologyRateClass,
+  RadiologyRateLimitGuard,
+} from '../radiology-core/radiology-rate-limit.guard';
+import {
+  RADIOLOGY_CONFIG as C,
+  RADIOLOGY_MODULE_CODE as MODULE,
+  RADIOLOGY_PERMISSION as P,
+} from '../radiology-core/radiology.config';
+import { RadiologyDeliveryService } from './radiology-delivery.service';
+
+function idOf(value: string): string {
+  if (!C.idPattern.test(value)) {
+    throw new BadRequestException('id is not valid');
+  }
+  return value;
+}
+
+const SEE_REPORTS = [
+  { code: P.reportRead, module: MODULE },
+  { code: P.reportUpload, module: MODULE },
+];
+
+/** Radiology R6: the doctor's view of a visit's scans and the sending of a report to the patient. */
+@ApiTags('radiology')
+@ApiBearerAuth()
+@Controller('radiology')
+@UseGuards(RadiologyRateLimitGuard)
+@TokenKinds('HOSPITAL')
+export class RadiologyDeliveryController {
+  constructor(private readonly delivery: RadiologyDeliveryService) {}
+
+  @Get('visits/:id/studies')
+  @RequireAnyPermission(SEE_REPORTS)
+  @ApiOperation({
+    summary:
+      'The scans of one visit with the current report of each (a doctor sees only their own visits)',
+  })
+  forVisit(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.delivery.forVisit(actorOf(req), idOf(id));
+  }
+
+  @Post('reports/:id/share')
+  @HttpCode(201)
+  @RadiologyRateClass('share')
+  @RequirePermission(P.reportShare, { module: MODULE })
+  @ApiOperation({
+    summary:
+      'Tell the patient on WhatsApp that the report is ready (dev driver only; no phone number is stored; not again within a minute)',
+  })
+  share(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.delivery.share(actorOf(req), idOf(id));
+  }
+}

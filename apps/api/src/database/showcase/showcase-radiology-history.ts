@@ -1,0 +1,304 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { PrismaClient } from '../../generated/prisma';
+import { CITIES, FIRST_NAMES_F, FIRST_NAMES_M, LAST_NAMES } from './showcase-data';
+
+/**
+ * Radiology history for a showcase hospital (development database only, made by npm run dev:reset): scans ordered by the
+ * doctors and taken through every step with the application's own HTTP routes, so the bills, receipts, ledger, counts, audit
+ * rows and report files are exactly what real use writes. About four weeks of scans: most are reported with a real (tiny)
+ * PDF, some wait for the report, and the newest few are still at the counter, in the scan room or waiting to be billed.
+ * It makes no change to anything but what those routes write.
+ */
+export type RadiologyHistoryInput = {
+  app: INestApplication;
+  clock: { set(at: Date): void };
+  prisma: PrismaClient;
+  tenantId: string;
+  branchId: string;
+  /** Bearer tokens of the people who do each step (all for the same branch). */
+  tokens: {
+    reception: string;
+    counter: string;
+    technician: string;
+    radiologist: string;
+    doctors: Array<{ profileId: string; token: string }>;
+  };
+  /** How many scan visits to make (the default is a month's worth for a showcase). */
+  visits?: number;
+  seed: number;
+};
+
+const STAGES = ['ORDERED', 'BILLED', 'BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED'] as const;
+type Stage = 'ORDERED' | 'BILLED' | 'IN_PROGRESS' | 'DONE' | 'REPORTED';
+
+const FINDINGS: Record<string, string[]> = {
+  XRAY: [
+    'Lung fields are clear. Heart size is normal.',
+    'No fracture or dislocation seen. Joint spaces are preserved.',
+    'Mild degenerative change. No bony injury.',
+  ],
+  USG: [
+    'Liver, gall bladder, pancreas and kidneys are normal in size and echotexture.',
+    'No free fluid. Urinary bladder is normal.',
+  ],
+  CT: ['No acute intracranial bleed. Ventricles and sulci are normal.'],
+  MRI: ['No focal lesion. Normal brain parenchyma. No restricted diffusion.'],
+};
+
+function rng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+const pick = <T>(rand: () => number, list: readonly T[]): T =>
+  list[Math.floor(rand() * list.length)]!;
+
+/** A real, valid one-page PDF with a few lines of text (readable in any PDF viewer). */
+export function tinyPdf(lines: string[]): Buffer {
+  const esc = (t: string) => t.replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, '?');
+  const text = [
+    'BT /F1 12 Tf 56 780 Td 16 TL',
+    ...lines.map((l) => `(${esc(l)}) Tj T*`),
+    'ET',
+  ].join('\n');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${Buffer.byteLength(text, 'latin1')} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out, 'latin1'));
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out, 'latin1');
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offsets) {
+    out += `${String(o).padStart(10, '0')} 00000 n \n`;
+  }
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+export async function makeRadiologyHistory(
+  input: RadiologyHistoryInput,
+): Promise<{ visits: number; reported: number }> {
+  const { prisma, tenantId, branchId, clock, tokens } = input;
+  const rand = rng(input.seed);
+  const http = () => request(input.app.getHttpServer());
+  const call = (method: 'get' | 'post' | 'put', url: string, bearer: string, body?: object) => {
+    const r = http()[method](url).set('Authorization', `Bearer ${bearer}`);
+    return body ? r.send(body) : r;
+  };
+  const must = (res: { status: number; body: unknown }, what: string): void => {
+    if (res.status !== 200 && res.status !== 201) {
+      throw new Error(
+        `radiology history: ${what} failed ${res.status} ${JSON.stringify(res.body).slice(0, 240)}`,
+      );
+    }
+  };
+
+  const scans = await prisma.chargeItem.findMany({
+    where: { tenantId, category: 'RADIOLOGY', active: true },
+    orderBy: [{ code: 'asc' }],
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      modality: true,
+      radiologyProfile: { select: { contrastPossible: true } },
+      prices: { orderBy: [{ effectiveFrom: 'desc' }], take: 1, select: { amountPaise: true } },
+    },
+  });
+  const priced = scans.filter((s) => (s.prices[0]?.amountPaise ?? 0) > 0);
+  if (priced.length === 0 || tokens.doctors.length === 0) {
+    return { visits: 0, reported: 0 };
+  }
+  const consumables = await prisma.radiologyConsumable.findMany({
+    where: { tenantId, branchId, active: true },
+    orderBy: [{ code: 'asc' }],
+    select: { id: true, kind: true },
+  });
+  const contrast = consumables.filter((c) => c.kind === 'CONTRAST');
+  const film = consumables.filter((c) => c.kind === 'FILM');
+
+  const total = input.visits ?? 28;
+  const IST_OFFSET_MS = 5.5 * 3600_000;
+  const todayIst = new Date(Date.now() + IST_OFFSET_MS);
+  todayIst.setUTCHours(0, 0, 0, 0);
+  let made = 0;
+  let reported = 0;
+
+  for (let i = 0; i < total; i += 1) {
+    const back = Math.floor(((total - 1 - i) * 20) / Math.max(total - 1, 1));
+    const dayStart = todayIst.getTime() - back * 86400_000 - IST_OFFSET_MS;
+    const at = (minutes: number) =>
+      new Date(dayStart + (10 * 60 + (i % 6) * 35 + minutes) * 60_000);
+    const stage: Stage =
+      i >= total - 6
+        ? STAGES[i - (total - 6)]!
+        : i === total - 8 || i === total - 7
+          ? 'DONE'
+          : 'REPORTED';
+    if (back === 0 && at(0).getTime() > Date.now()) {
+      // a scan "in the future" of today: leave it for another day of the history
+      continue;
+    }
+    const scan = priced[i % priced.length]!;
+    const second = i % 7 === 3 ? priced[(i + 1) % priced.length] : undefined;
+    const chosen = second && second.id !== scan.id ? [scan, second] : [scan];
+
+    // the patient registers, pays the registration at the front desk and meets the doctor
+    clock.set(at(0));
+    const female = rand() < 0.5;
+    const city = pick(rand, CITIES);
+    const age = 18 + Math.floor(rand() * 60);
+    const created = await call('post', '/patients', tokens.reception, {
+      name: `${pick(rand, female ? FIRST_NAMES_F : FIRST_NAMES_M)} ${pick(rand, LAST_NAMES)}`,
+      gender: female ? 'F' : 'M',
+      dateOfBirth: new Date(Date.now() - age * 365.25 * 86400_000).toISOString().slice(0, 10),
+      phone: `${pick(rand, ['9', '8', '7'])}${String(Math.floor(rand() * 1e9)).padStart(9, '0')}`,
+      addressStreet: `${1 + Math.floor(rand() * 90)}, ${pick(rand, city.areas)} Main Road`,
+      addressArea: pick(rand, city.areas),
+      addressCity: city.city,
+      addressState: city.state,
+      addressPincode: city.pin,
+    });
+    must(created, 'patient');
+    const doctor = pick(rand, tokens.doctors);
+    const choice = {
+      patientId: created.body.id as string,
+      doctorProfileId: doctor.profileId,
+      visitType: 'NEW',
+    };
+    const preview = await call('post', '/opd/visits/preview', tokens.reception, choice);
+    must(preview, 'visit preview');
+    const fee = preview.body.totalPaise as number;
+    const visit = await call('post', '/opd/visits', tokens.reception, {
+      ...choice,
+      idempotencyKey: `SHOWRD-${tenantId.slice(-6)}-${i}-${Math.floor(rand() * 1e6)}`,
+      expectedTotalPaise: fee,
+      ...(fee > 0 ? { payments: [{ paymentModeCode: 'CASH', amountPaise: fee }] } : {}),
+    });
+    must(visit, 'visit');
+    const visitId = visit.body.id as string;
+    clock.set(at(10));
+    must(await call('post', `/opd/visits/${visitId}/start`, doctor.token), 'start');
+    must(
+      await call('put', `/opd/visits/${visitId}/investigations`, doctor.token, {
+        chargeItemIds: chosen.map((s) => s.id),
+      }),
+      'order scans',
+    );
+    if (stage === 'ORDERED') {
+      made += 1;
+      continue;
+    }
+
+    // the radiology counter bills and takes the payment
+    clock.set(at(25));
+    const orders = await call('get', `/opd/visits/${visitId}/investigations`, tokens.reception);
+    const orderIds = (orders.body.orders as Array<{ id: string; code: string }>)
+      .filter((o) => chosen.some((s) => s.code === o.code))
+      .map((o) => o.id);
+    const due = chosen.reduce((s, c) => s + (c.prices[0]?.amountPaise ?? 0), 0);
+    const upi = rand() < 0.4;
+    const bill = await call('post', `/radiology/orders/${visitId}/bills`, tokens.counter, {
+      orderIds,
+      idempotencyKey: `SHOWRB-${tenantId.slice(-6)}-${i}-${Math.floor(rand() * 1e6)}`,
+      expectedTotalPaise: due,
+      payments: [
+        {
+          paymentModeCode: upi ? 'UPI' : 'CASH',
+          amountPaise: due,
+          ...(upi ? { referenceNo: `UPI${Math.floor(rand() * 9e9) + 1e9}` } : {}),
+        },
+      ],
+    });
+    must(bill, 'scan bill');
+    const studies = bill.body.scans as Array<{ id: string; code: string }>;
+    if (stage === 'BILLED') {
+      made += 1;
+      continue;
+    }
+
+    // the technician takes the scan
+    for (const [n, study] of studies.entries()) {
+      // the scans of a bill come in the bill's own order: find the scan by its code
+      const item = chosen.find((c) => c.code === study.code)!;
+      const withContrast = item.radiologyProfile?.contrastPossible === true && contrast.length > 0;
+      clock.set(at(45 + n * 20));
+      if (withContrast) {
+        must(
+          await call('post', `/radiology/studies/${study.id}/consent`, tokens.technician, {
+            note: 'No allergy to contrast. Kidney function checked.',
+          }),
+          'consent',
+        );
+      }
+      must(
+        await call('post', `/radiology/studies/${study.id}/start`, tokens.technician, {
+          contrastUsed: withContrast,
+        }),
+        'start scan',
+      );
+      if (stage === 'IN_PROGRESS') {
+        continue;
+      }
+      const usage = [
+        ...(withContrast ? [{ consumableId: pick(rand, contrast).id, quantity: 1 }] : []),
+        ...(item.modality === 'XRAY' && film.length > 0
+          ? [{ consumableId: pick(rand, film).id, quantity: 1 }]
+          : []),
+      ];
+      clock.set(at(60 + n * 20));
+      must(
+        await call('post', `/radiology/studies/${study.id}/complete`, tokens.technician, {
+          contrastUsed: withContrast,
+          usage,
+        }),
+        'finish scan',
+      );
+    }
+    made += 1;
+    if (stage !== 'REPORTED') {
+      continue;
+    }
+
+    // the radiologist writes the report (a tiny real PDF), the doctor opens it, some are sent to the patient
+    for (const [n, study] of studies.entries()) {
+      const item = chosen.find((c) => c.code === study.code)!;
+      clock.set(at(120 + n * 15));
+      const pdf = tinyPdf([
+        'Radiology report',
+        item.name,
+        '',
+        `Findings: ${pick(rand, FINDINGS[item.modality ?? 'XRAY'] ?? FINDINGS.XRAY!)}`,
+        'Impression: no acute abnormality.',
+      ]);
+      const up = await http()
+        .post(`/radiology/studies/${study.id}/report`)
+        .set('Authorization', `Bearer ${tokens.radiologist}`)
+        .attach('file', pdf, { filename: 'report.pdf', contentType: 'application/pdf' });
+      must(up, 'report upload');
+      reported += 1;
+      clock.set(at(150 + n * 15));
+      await call('get', `/radiology/reports/${up.body.report.id as string}/file`, doctor.token);
+      if (rand() < 0.35) {
+        await call(
+          'post',
+          `/radiology/reports/${up.body.report.id as string}/share`,
+          tokens.radiologist,
+        );
+      }
+    }
+  }
+  clock.set(new Date());
+  return { visits: made, reported };
+}

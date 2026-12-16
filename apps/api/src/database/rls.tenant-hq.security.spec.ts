@@ -1576,6 +1576,20 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         },
       })
     ).id;
+    // Radiology R6: one record of sending the report to the patient (no number, no text).
+    sampleB.radiology_report_shares = (
+      await prisma.radiologyReportShare.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          channel: 'WHATSAPP',
+          status: 'SENT',
+          sentBy: sampleB.users!,
+        },
+      })
+    ).id;
 
     // Step 7-3: a print template of hospital B (the app role may change only its setting columns).
     const printTemplate = await prisma.printTemplate.create({

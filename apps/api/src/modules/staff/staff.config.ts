@@ -128,6 +128,8 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'patients.history.view_all',
       // the quantity hint under a medicine while writing a prescription (a quantity only)
       'pharmacy.stock.check',
+      // the doctor reads the report of their own patient's scan (only their own visits; never the work list)
+      'radiology.report.read',
     ],
   },
   ...PHARMACY_ROLE_TEMPLATES,

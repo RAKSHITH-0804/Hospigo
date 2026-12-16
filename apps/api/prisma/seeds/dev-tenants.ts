@@ -289,6 +289,8 @@ async function seedOpdMasters(
       'opd.notes.write',
       'opd.investigations.order',
       'opd.doctors.own',
+      // the doctor reads the report of their own patient's scan (same code as the Doctor starting set)
+      'radiology.report.read',
     ],
   };
 

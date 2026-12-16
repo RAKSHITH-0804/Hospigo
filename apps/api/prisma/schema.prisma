@@ -398,8 +398,9 @@ model Hospital {
   radiologyContrastConsents RadiologyContrastConsent[]
   radiologyStudyUsages      RadiologyStudyUsage[]
 
-  radiologyReports     RadiologyReport[]
-  radiologyReportViews RadiologyReportView[]
+  radiologyReports      RadiologyReport[]
+  radiologyReportViews  RadiologyReportView[]
+  radiologyReportShares RadiologyReportShare[]
 
   @@map("hospitals")
 }
@@ -563,8 +564,9 @@ model User {
   radiologyConsentsRecorded RadiologyContrastConsent[] @relation("RadiologyConsentRecorder")
   radiologyUsageRecorded    RadiologyStudyUsage[]      @relation("RadiologyUsageRecorder")
 
-  radiologyReportsUploaded RadiologyReport[]     @relation("RadiologyReportUploader")
-  radiologyReportViewsMade RadiologyReportView[] @relation("RadiologyReportViewer")
+  radiologyReportsUploaded  RadiologyReport[]      @relation("RadiologyReportUploader")
+  radiologyReportViewsMade  RadiologyReportView[]  @relation("RadiologyReportViewer")
+  radiologyReportSharesSent RadiologyReportShare[] @relation("RadiologyReportSender")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -3549,10 +3551,11 @@ model RadiologyReport {
   uploadedBy       String   @map("uploaded_by")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  study    RadiologyStudy        @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  uploader User                  @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
+  hospital Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy         @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  uploader User                   @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
   views    RadiologyReportView[]
+  shares   RadiologyReportShare[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, studyId, version], map: "radiology_reports_study_version_key")
@@ -3579,4 +3582,27 @@ model RadiologyReportView {
   @@unique([tenantId, id])
   @@index([tenantId, reportId, createdAt], map: "radiology_report_views_report_idx")
   @@map("radiology_report_views")
+}
+
+/// Radiology R6: a record of sending a report to the patient. It keeps no phone number and no text, only who, when and whether it went.
+model RadiologyReportShare {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  branchId  String   @map("branch_id")
+  reportId  String   @map("report_id")
+  studyId   String   @map("study_id")
+  /// WHATSAPP now (the dev driver); room for others later.
+  channel   String
+  /// SENT or FAILED (a database check).
+  status    String
+  sentBy    String   @map("sent_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  sender   User            @relation("RadiologyReportSender", fields: [tenantId, sentBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, reportId, createdAt], map: "radiology_report_shares_report_idx")
+  @@map("radiology_report_shares")
 }

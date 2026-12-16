@@ -16,6 +16,7 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -23,6 +24,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, type HttpReq } from '../radiology-core/radiology-actor';
+import {
+  RadiologyRateClass,
+  RadiologyRateLimitGuard,
+} from '../radiology-core/radiology-rate-limit.guard';
 import { radiologyError, RadiologyErrorCode } from '../radiology-core/radiology-errors';
 import {
   RADIOLOGY_CONFIG as C,
@@ -70,12 +75,14 @@ const READ_REPORT = [
 @ApiTags('radiology')
 @ApiBearerAuth()
 @Controller('radiology')
+@UseGuards(RadiologyRateLimitGuard)
 @TokenKinds('HOSPITAL')
 export class RadiologyReportsController {
   constructor(private readonly reports: RadiologyReportsService) {}
 
   @Post('studies/:id/report')
   @HttpCode(201)
+  @RadiologyRateClass('upload')
   @RequirePermission(P.reportUpload, { module: MODULE })
   @UseInterceptors(ReportUploadInterceptor)
   @ApiOperation({
@@ -87,6 +94,7 @@ export class RadiologyReportsController {
 
   @Put('studies/:id/report')
   @HttpCode(200)
+  @RadiologyRateClass('upload')
   @RequirePermission(P.reportReplace, { module: MODULE })
   @UseInterceptors(ReportUploadInterceptor)
   @ApiOperation({

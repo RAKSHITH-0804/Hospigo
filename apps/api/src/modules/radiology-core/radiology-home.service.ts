@@ -3,6 +3,7 @@ import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { RadiologyConsumablesService } from '../radiology-catalogue/radiology-consumables.service';
 import { RadiologyModalitiesService } from '../radiology-catalogue/radiology-modalities.service';
+import { RadiologyTotalsService } from '../radiology-totals/radiology-totals.service';
 import {
   RADIOLOGY_CONFIG as C,
   RADIOLOGY_MODULE_CODE,
@@ -21,6 +22,7 @@ export class RadiologyHomeService {
     private readonly access: AccessService,
     private readonly consumables: RadiologyConsumablesService,
     private readonly modalities: RadiologyModalitiesService,
+    private readonly totals: RadiologyTotalsService,
   ) {}
 
   private can(code: string, actor: RadiologyActor): Promise<boolean> {
@@ -28,20 +30,28 @@ export class RadiologyHomeService {
   }
 
   async home(actor: RadiologyActor) {
-    const [seeOrders, seeStock, seeCatalogue] = await Promise.all([
+    const [seeOrders, seeStock, seeCatalogue, seeWork, seeReport, seeTotals] = await Promise.all([
       this.can(P.ordersRead, actor),
       this.can(P.stockRead, actor),
       this.can(P.catalogueRead, actor),
+      this.can(P.worklistRead, actor),
+      this.can(P.reportUpload, actor),
+      this.can(P.reportsRead, actor),
     ]);
-    const [orders, lowStock, catalogue] = await Promise.all([
+    const [orders, lowStock, catalogue, work, today] = await Promise.all([
       seeOrders ? this.pendingOrders(actor) : undefined,
       seeStock ? this.consumables.lowStock(actor) : undefined,
       seeCatalogue ? this.catalogue(actor) : undefined,
+      seeWork || seeReport ? this.waiting(actor) : undefined,
+      // rupees and totals: only for people who hold radiology.reports.read, built only for them
+      seeTotals ? this.totals.today(actor) : undefined,
     ]);
     return {
       ...(orders ? { pendingOrders: orders } : {}),
+      ...(work ? { work } : {}),
       ...(lowStock ? { lowStock: { items: lowStock } } : {}),
       ...(catalogue ? { catalogue } : {}),
+      ...(today ? { totals: today } : {}),
     };
   }
 
@@ -64,6 +74,19 @@ export class RadiologyHomeService {
         }),
       ]);
       return { scans, visits: visits.length };
+    });
+  }
+
+  /** Paid scans waiting for the technician and for the radiologist's report, in the active branch. */
+  private waiting(actor: RadiologyActor) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const rows = await tx.radiologyStudy.groupBy({
+        by: ['status'],
+        where: { tenantId: actor.tenantId, branchId: actor.branchId },
+        _count: { _all: true },
+      });
+      const n = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
+      return { toScan: n('BILLED'), inProgress: n('IN_PROGRESS'), toReport: n('DONE') };
     });
   }
 

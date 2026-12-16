@@ -41,6 +41,7 @@ const RECEPTION_PERMS = [
   'opd.billing.read',
   'opd.queue.read',
   'patients.registry.read',
+  'patients.registry.write',
   'opd.investigations.bill',
   'opd.refunds.request',
 ] as const;
@@ -69,6 +70,11 @@ export type RadiologyKit = Awaited<ReturnType<typeof bootRadiologyKit>>;
 export async function bootRadiologyKit(prefix: string) {
   prepareTestEnv();
   process.env.AUTH_IP_RATE_LIMIT_PER_MIN = '1000';
+  // the specs upload, share and export far more often than a person would: the per-person limits are raised here and
+  // tested on their own (the delivery spec lowers one of them for a moment)
+  process.env.RADIOLOGY_RATE_LIMIT_UPLOAD_PER_MIN = '1000';
+  process.env.RADIOLOGY_RATE_LIMIT_SHARE_PER_MIN = '1000';
+  process.env.RADIOLOGY_RATE_LIMIT_EXPORT_PER_MIN = '1000';
   const owner = createOwnerPrisma();
   const clock = new FakeClock(new Date());
   const booted = await bootApp(clock);
@@ -270,7 +276,8 @@ export async function bootRadiologyKit(prefix: string) {
     await makeUser('radiologist', RADIOLOGIST_PERMISSIONS, [main]);
     await makeUser('adminEast', RADIOLOGY_ADMIN_PERMISSIONS, [east]);
     await makeUser('nobody', [], [main]);
-    const doc = await makeUser('doc', DOCTOR_PERMS, [main]);
+    // the doctor may read the reports of their own patients (the code the Doctor starting set carries)
+    const doc = await makeUser('doc', [...DOCTOR_PERMS, RADIOLOGY_PERMISSION.reportRead], [main]);
     const profile = await owner.doctorProfile.create({
       data: { tenantId: tenant, userId: doc.id, code: `DOC_${label}_${stamp}` },
     });
@@ -286,6 +293,11 @@ export async function bootRadiologyKit(prefix: string) {
         },
       });
     }
+    // a second doctor with a profile of their own: sees nothing of the first doctor's patients
+    const doc2 = await makeUser('doc2', [...DOCTOR_PERMS, RADIOLOGY_PERMISSION.reportRead], [main]);
+    await owner.doctorProfile.create({
+      data: { tenantId: tenant, userId: doc2.id, code: `DOC2_${label}_${stamp}` },
+    });
     return {
       tenant,
       main,
@@ -467,6 +479,7 @@ export async function bootRadiologyKit(prefix: string) {
 
   return {
     app,
+    clock,
     owner,
     A,
     B,
