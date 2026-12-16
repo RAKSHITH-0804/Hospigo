@@ -11,6 +11,12 @@
 ### Entry template
 
 ```markdown
+## 17 Dec 2026 (Radiology fixes, group b: typed report, Technician upload, auto send, doctor indicator; branch feature/radiology-r6-r7)
+
+- **Typed report:** the radiologist types Findings and Impression (create and edit as new versions with a reason); it opens as a PDF on the hospital letterhead (A4, made on the server with `pdfkit`) and prints through the hidden frame. Typing stays Radiologist only. The **Technician** uploads the first file, uploads new versions, opens, prints and sends; each version shows who saved it and why. On a done scan in the work list the Report part comes first.
+- **Send reports automatically** (Settings, Radiology, Report sending; on by default): a saved report tells the patient on WhatsApp at once (dev driver), only on the registered phone, never twice within a minute, no number kept; off means staff press **Send** after the check. The doctor sees **New scan report** (menu count, queue chip, **New** tag) until they open it.
+- New migration `20261217090000_radiology_typed_reports_auto_send`; new dependency `pdfkit`. Run `npm run dev:reset`. Detail and what is left (group c): `docs/decisions/decisions-radiology.md`.
+
 ## 16 Dec 2026 (Radiology fixes, group a: Investigations, one receipt, no Radiology Counter; branch feature/radiology-r6-r7)
 
 - **Investigations** page in the hospital menu (replaces "Lab and radiology"): **Tests to bill** lists lab tests and scans together and bills them with **one bill and one receipt**; **Receipts** finds a bill by bill number, receipt number, UHID or name, prints it again, or starts a refund request. "Tests to bill" moved out of the OPD queue (old address redirects). After "Take cash" the same panel shows **Paid** and **Print receipt**. The printed bill uses the hospital's design (A5 landscape).
