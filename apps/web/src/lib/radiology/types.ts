@@ -8,6 +8,7 @@ export const API_RADIOLOGY_PENDING = '/radiology/orders/pending';
 export const API_RADIOLOGY_SCANS = '/radiology/scans';
 export const API_RADIOLOGY_CONSUMABLES = '/radiology/consumables';
 export const API_RADIOLOGY_BILLS = '/radiology/bills';
+export const API_RADIOLOGY_STATUS = '/radiology/status';
 /** The Investigations page (lab tests and scans together). */
 export const API_INVESTIGATIONS_PENDING = '/radiology/investigations/pending';
 export const API_INVESTIGATIONS_RECEIPTS = '/radiology/investigations/receipts';
@@ -29,6 +30,7 @@ export const RADIOLOGY_ROUTES = {
   hubBill: (visitId: string) =>
     `/api/staff/radiology/investigations/${encodeURIComponent(visitId)}/bills`,
   studies: '/api/staff/radiology/studies',
+  status: '/api/staff/radiology/status',
   reports: '/api/staff/radiology/reports',
   summary: '/api/staff/radiology/reports/summary',
   summaryExport: '/api/staff/radiology/reports/summary/export',
@@ -334,7 +336,36 @@ export const apiRadiologyReportPrintData = (reportId: string) =>
 export type ReportNotices = { count: number; visits: Array<{ visitId: string; reports: number }> };
 
 /** The hospital's Radiology settings. */
-export type RadiologySettings = { autoSend: boolean };
+export type RadiologySettings = {
+  autoSend: boolean;
+  /** Whether Indigo has set up the hospital's own WhatsApp number (a status only). */
+  whatsapp: { channel: 'WHATSAPP'; state: 'NOT_SET_UP' | 'ON' | 'OFF'; endsWith: string | null };
+};
+
+/** One scan on the reception's read-only status list. */
+export type ScanStatusRow = {
+  id: string;
+  visitId: string;
+  token: string | null;
+  patient: { id: string; uhid: string; name: string };
+  doctorName: string;
+  scan: string;
+  modality: string | null;
+  status: string;
+  billedAt: string;
+  startedAt: string | null;
+  doneAt: string | null;
+  reportedAt: string | null;
+  report: { id: string; version: number; format: string } | null;
+  delivery: { sent: boolean; at: string | null; reason: string | null } | null;
+};
+export type ScanStatusResponse = {
+  items: ScanStatusRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  doctors: Array<{ id: string; name: string }>;
+};
 
 /** The address a report opens at: the browser sends only its cookie, the token is added by the route. */
 export const radiologyReportFileHref = (id: string): string =>

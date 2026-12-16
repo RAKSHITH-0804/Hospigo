@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
+import { fill } from '@/lib/opd/clinical-format';
 import { loadRadiologySettings, saveRadiologySettings } from '@/lib/radiology/client';
 import type { RadiologySettings } from '@/lib/radiology/types';
 
@@ -79,6 +80,16 @@ export function ReportSendingScreen({
           <span className="type-label-strong">{saving ? copy.saving : copy.autoSendLabel}</span>
         </div>
         <p className="type-small text-muted-foreground">{copy.autoSendHint}</p>
+      </div>
+      <div className="section-stack">
+        <p className="type-label-strong">{copy.whatsapp.label}</p>
+        <p className="type-label text-muted-foreground">
+          {settings.whatsapp.state === 'NOT_SET_UP'
+            ? copy.whatsapp.notSetUp
+            : fill(settings.whatsapp.state === 'ON' ? copy.whatsapp.on : copy.whatsapp.off, {
+                digits: settings.whatsapp.endsWith ?? '',
+              })}
+        </p>
       </div>
       {flash ? (
         <p role="status" className="type-label text-foreground">

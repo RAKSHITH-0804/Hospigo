@@ -2112,6 +2112,28 @@ export const coreCopy = {
   setup: {
     branchModules: 'Modules of {name}',
     branchModulesSave: 'Save for this branch',
+    /** Indigo console: the hospital's own WhatsApp number for reports. */
+    whatsapp: {
+      heading: 'WhatsApp number for reports',
+      hint: 'Patients receive their reports from the hospital number set here, never from Indigo. The hospital sees only whether it works.',
+      stateNotSetUp: 'Not set up',
+      stateOn: 'On, number ending {digits}',
+      stateOff: 'Off, number ending {digits}',
+      numberLabel: 'Sender number',
+      numberHint: 'With country code, for example +91 80 4123 4567.',
+      credentialsLabel: 'Provider credentials',
+      credentialsHint: 'Stored sealed and never shown again. Leave empty to keep the stored ones.',
+      enabledLabel: 'Send reports from this number',
+      save: 'Save',
+      saving: 'Saving…',
+      clear: 'Remove the number',
+      saved: 'Saved.',
+      cleared: 'The number was removed.',
+      loadError: 'The WhatsApp number could not be loaded.',
+      saveError: 'It could not be saved. Check the number and the credentials.',
+      keyMissing:
+        'The server has no key to store credentials with. Add it to the server settings first.',
+    },
     starterHeading: 'Starter masters',
     starterHint:
       'Payment modes, vitals fields, number series, the registration charge and the patient number format. Safe to press twice: what exists is kept.',

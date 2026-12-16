@@ -47,11 +47,19 @@ describe('Investigations: who may open what', () => {
   ];
 
   it('the reception bills lab tests and scans together and reads the receipts', () => {
-    expect(investigationsAccess(reception, ALL)).toEqual({ bill: 'combined', receipts: true });
+    expect(investigationsAccess(reception, ALL)).toEqual({
+      bill: 'combined',
+      receipts: true,
+      status: false,
+    });
   });
 
   it('a lab-only reception (Radiology off) still bills the tests and reads receipts', () => {
-    expect(investigationsAccess(reception, ['OPD'])).toEqual({ bill: 'combined', receipts: true });
+    expect(investigationsAccess(reception, ['OPD'])).toEqual({
+      bill: 'combined',
+      receipts: true,
+      status: false,
+    });
   });
 
   it('a scan-only billing desk bills scans only and reads the scan bills', () => {
@@ -60,7 +68,14 @@ describe('Investigations: who may open what', () => {
         ['radiology.orders.read', 'radiology.bills.collect', 'radiology.bills.read'],
         ALL,
       ),
-    ).toEqual({ bill: 'scans', receipts: true });
+    ).toEqual({ bill: 'scans', receipts: true, status: false });
+  });
+
+  it('the scan status tab needs Radiology on and radiology.status.read, and nothing else', () => {
+    const viewer = ['radiology.status.read'];
+    expect(investigationsAccess(viewer, ['RADIOLOGY']).status).toBe(true);
+    expect(investigationsAccess(viewer, ['OPD']).status).toBe(false);
+    expect(investigationsAccess(['radiology.worklist.read'], ['RADIOLOGY']).status).toBe(false);
   });
 
   it('a nurse, a technician and a doctor get no Investigations entry', () => {
@@ -79,12 +94,15 @@ describe('Investigations: who may open what', () => {
         ['radiology.orders.read', 'radiology.bills.collect', 'radiology.bills.read'],
         ['OPD'],
       ),
-    ).toEqual({ bill: null, receipts: false });
+    ).toEqual({ bill: null, receipts: false, status: false });
   });
 
   it('the tabs show only with two sections, and mark the open one', () => {
     const { container, rerender } = render(
-      <InvestigationsTabs access={{ bill: 'combined', receipts: true }} active="receipts" />,
+      <InvestigationsTabs
+        access={{ bill: 'combined', receipts: true, status: false }}
+        active="receipts"
+      />,
     );
     expect(
       screen.getByRole('link', { name: copy.tabs.receipts }).getAttribute('aria-current'),
@@ -92,7 +110,12 @@ describe('Investigations: who may open what', () => {
     expect(screen.getByRole('link', { name: copy.tabs.bill }).getAttribute('href')).toBe(
       '/app/investigations',
     );
-    rerender(<InvestigationsTabs access={{ bill: 'combined', receipts: false }} active="bill" />);
+    rerender(
+      <InvestigationsTabs
+        access={{ bill: 'combined', receipts: false, status: false }}
+        active="bill"
+      />,
+    );
     expect(container.querySelector('nav')).toBeNull();
   });
 });

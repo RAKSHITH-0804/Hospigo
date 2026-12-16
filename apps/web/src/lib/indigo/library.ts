@@ -114,6 +114,32 @@ export const runStarter = (
     body: {},
   });
 
+// ---- the hospital's own WhatsApp number for reports (status only; never a secret) ----------------
+
+export type WhatsappSenderStatus = {
+  channel: 'WHATSAPP';
+  state: 'NOT_SET_UP' | 'ON' | 'OFF';
+  endsWith: string | null;
+};
+const whatsappPath = (hospitalId: string) =>
+  `${BASE}/hospitals/${encodeURIComponent(hospitalId)}/messaging/whatsapp`;
+
+export const loadWhatsappSender = (
+  hospitalId: string,
+): Promise<PatientsApiResult<WhatsappSenderStatus>> =>
+  patientsApi<WhatsappSenderStatus>(whatsappPath(hospitalId));
+
+export const saveWhatsappSender = (
+  hospitalId: string,
+  body: { senderNumber: string; credentials?: string; enabled: boolean },
+): Promise<PatientsApiResult<WhatsappSenderStatus>> =>
+  patientsApi<WhatsappSenderStatus>(whatsappPath(hospitalId), { method: 'PUT', body });
+
+export const clearWhatsappSender = (
+  hospitalId: string,
+): Promise<PatientsApiResult<WhatsappSenderStatus>> =>
+  patientsApi<WhatsappSenderStatus>(whatsappPath(hospitalId), { method: 'DELETE' });
+
 // ---- the hospital side -----------------------------------------------------------------------
 
 export const chooseTemplate = (

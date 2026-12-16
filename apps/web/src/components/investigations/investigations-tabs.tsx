@@ -25,6 +25,9 @@ export function InvestigationsTabs({
   if (access.receipts) {
     items.push({ tab: 'receipts', label: copy.receipts });
   }
+  if (access.status) {
+    items.push({ tab: 'status', label: copy.status });
+  }
   if (items.length < 2) {
     return null;
   }

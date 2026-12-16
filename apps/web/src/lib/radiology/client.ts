@@ -21,6 +21,7 @@ import {
   type ReportVersionsResponse,
   type ScanActiveFilter,
   type ScanInput,
+  type ScanStatusResponse,
   type ScanRow,
   type ShareReportResponse,
   type SummaryResponse,
@@ -167,13 +168,32 @@ export function listStudies(query: {
   status: string;
   q: string;
   page: number;
+  /** The Date column: oldest first (asc) or newest first (desc). The API's own default is oldest first. */
+  sort?: 'asc' | 'desc';
 }): Promise<PatientsApiResult<StudiesResponse>> {
   const params = new URLSearchParams();
   if (query.status) params.set('status', query.status);
   if (query.q) params.set('q', query.q);
+  if (query.sort) params.set('sort', query.sort === 'desc' ? 'date_desc' : 'date_asc');
   if (query.page > 1) params.set('page', String(query.page));
   const text = params.toString();
   return patientsApi<StudiesResponse>(`${RADIOLOGY_ROUTES.studies}${text ? `?${text}` : ''}`);
+}
+
+export function listScanStatus(query: {
+  status: string;
+  q: string;
+  doctorId: string;
+  page: number;
+  sort: 'asc' | 'desc';
+}): Promise<PatientsApiResult<ScanStatusResponse>> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.q) params.set('q', query.q);
+  if (query.doctorId) params.set('doctorId', query.doctorId);
+  params.set('sort', query.sort === 'desc' ? 'date_desc' : 'date_asc');
+  if (query.page > 1) params.set('page', String(query.page));
+  return patientsApi<ScanStatusResponse>(`${RADIOLOGY_ROUTES.status}?${params.toString()}`);
 }
 
 const studyPath = (id: string) => `${RADIOLOGY_ROUTES.studies}/${encodeURIComponent(id)}`;
@@ -270,7 +290,7 @@ export function loadRadiologySettings(): Promise<PatientsApiResult<RadiologySett
 }
 
 export function saveRadiologySettings(
-  body: RadiologySettings,
+  body: Pick<RadiologySettings, 'autoSend'>,
 ): Promise<PatientsApiResult<RadiologySettings>> {
   return patientsApi<RadiologySettings>(RADIOLOGY_ROUTES.settings, { method: 'PUT', body });
 }

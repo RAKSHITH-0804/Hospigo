@@ -101,7 +101,13 @@ export function ReceiptsList({
         </div>
       ),
     },
-    { id: 'doctor', header: copy.columns.doctor, cell: (r) => r.doctorName, hideOnPhone: true },
+    {
+      id: 'doctor',
+      header: copy.columns.doctor,
+      cell: (r) => r.doctorName,
+      hideOnPhone: true,
+      nowrap: true,
+    },
     {
       id: 'items',
       header: copy.columns.items,

@@ -352,6 +352,20 @@
     padding-inline: var(--space-page-x);
   }
 
+  /* A list with a side panel (Tests to bill): the table takes the rest of the width, the panel a fixed share. */
+  .list-with-panel,
+  .list-only {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 64rem) {
+    .list-with-panel {
+      grid-template-columns: minmax(0, 1fr) var(--size-list-panel);
+      align-items: start;
+    }
+  }
+
   .content-container-inner {
     width: 100%;
     max-width: var(--size-content-max);

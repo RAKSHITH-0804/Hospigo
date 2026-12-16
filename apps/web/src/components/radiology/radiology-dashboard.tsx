@@ -140,7 +140,7 @@ export function RadiologyDashboard({
                   ))}
                 </ul>
               )}
-              {may(P.stockRead) ? (
+              {may(P.stockAdjust) ? (
                 <Link
                   href="/app/settings/radiology-consumables"
                   className="type-label text-primary underline-offset-4 hover:underline"

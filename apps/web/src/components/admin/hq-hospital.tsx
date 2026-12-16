@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BranchesPanel } from '@/components/admin/branches-panel';
 import { StarterButton } from '@/components/admin/starter-button';
+import { WhatsappSenderBlock } from '@/components/admin/whatsapp-sender-block';
 import { ModulesMatrix } from '@/components/admin/modules-matrix';
 import { OneTimePassword } from '@/components/admin/one-time-password';
 import { Alert } from '@/components/ui/alert';
@@ -467,6 +468,7 @@ export function HqHospital({
             }
           />
           {can('hq.modules') && can('hq.onboard') ? <StarterButton hospitalId={live.id} /> : null}
+          {can('hq.modules') ? <WhatsappSenderBlock hospitalId={live.id} /> : null}
         </div>,
       )}
       {panel(

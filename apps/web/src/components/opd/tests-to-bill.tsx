@@ -129,7 +129,7 @@ export function TestsToBill({
         </div>
       ),
     },
-    { id: 'doctor', header: copy.colDoctor, cell: (v) => v.doctor.name },
+    { id: 'doctor', header: copy.colDoctor, nowrap: true, cell: (v) => v.doctor.name },
     {
       id: 'tests',
       header: copy.colTests,
@@ -193,7 +193,7 @@ export function TestsToBill({
       ) : null}
 
       {items.length > 0 || selected ? (
-        <div className="grid gap-[var(--space-4)] lg:grid-cols-2">
+        <div className={selected ? 'list-with-panel' : 'list-only'}>
           {items.length > 0 ? (
             <DataTable
               columns={columns}

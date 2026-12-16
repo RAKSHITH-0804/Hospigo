@@ -1,0 +1,113 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { ScanStatusList } from '@/components/investigations/scan-status-list';
+import { staffCopy } from '@/config/staff-copy';
+import type { ScanStatusResponse, ScanStatusRow } from '@/lib/radiology/types';
+
+const listScanStatus = jest.fn();
+const printReportCopy = jest.fn();
+jest.mock('@/lib/radiology/client', () => ({
+  listScanStatus: (...args: unknown[]) => listScanStatus(...args),
+}));
+jest.mock('@/lib/radiology/print-report', () => ({
+  printReportCopy: (...args: unknown[]) => printReportCopy(...args),
+}));
+jest.mock('next/link', () => {
+  return function Link({ href, children, ...props }: { href: string; children: ReactNode }) {
+    return (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    );
+  };
+});
+
+const copy = staffCopy.investigations.status;
+
+const row = (over: Partial<ScanStatusRow> = {}): ScanStatusRow => ({
+  id: 's1',
+  visitId: 'v1',
+  token: 'T12',
+  patient: { id: 'p1', uhid: 'UH-0001', name: 'Meena Shetty' },
+  doctorName: 'Dr. Vinayak Hegde',
+  scan: 'X-ray chest PA view',
+  modality: 'XRAY',
+  status: 'BILLED',
+  billedAt: '2026-12-16T05:30:00.000Z',
+  startedAt: null,
+  doneAt: null,
+  reportedAt: null,
+  report: null,
+  delivery: null,
+  ...over,
+});
+const page = (items: ScanStatusRow[]): ScanStatusResponse => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 25,
+  doctors: [{ id: 'd1', name: 'Dr. Vinayak Hegde' }],
+});
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  listScanStatus.mockResolvedValue({ ok: true, data: page([]) });
+});
+
+describe('Investigations, Scan status (read-only)', () => {
+  const reported = row({
+    id: 's2',
+    status: 'REPORTED',
+    reportedAt: '2026-12-16T08:00:00.000Z',
+    report: { id: 'r1', version: 1, format: 'PDF' },
+    delivery: { sent: false, at: null, reason: 'NO_SENDER' },
+  });
+
+  it('shows the step, the doctor and why a report did not reach the patient, with no scan action', () => {
+    render(
+      <ScanStatusList initial={page([row(), reported])} initialErrorCode={null} canOpenReport />,
+    );
+    expect(screen.getAllByText('Meena Shetty').length).toBe(2);
+    expect(screen.getAllByText(copy.steps.BILLED!).length).toBeGreaterThan(0);
+    expect(screen.getByText(copy.noReport)).toBeTruthy();
+    expect(screen.getByText(copy.notSent)).toBeTruthy();
+    expect(screen.getByText(new RegExp(copy.reasons.NO_SENDER!))).toBeTruthy();
+    // nothing that starts, finishes or changes a scan
+    expect(
+      screen.queryByRole('button', { name: /^(start|complete|upload|send|type)/i }),
+    ).toBeNull();
+  });
+
+  it('opens the report and prints a copy only for a person who may read reports', () => {
+    const { unmount } = render(
+      <ScanStatusList initial={page([reported])} initialErrorCode={null} canOpenReport />,
+    );
+    expect(screen.getByText(copy.openReport)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Print a copy/ })).toBeTruthy();
+    unmount();
+    render(
+      <ScanStatusList initial={page([reported])} initialErrorCode={null} canOpenReport={false} />,
+    );
+    expect(screen.queryByText(copy.openReport)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Print a copy/ })).toBeNull();
+  });
+
+  it('asks the API for the chip, the doctor and the sort the person chose', async () => {
+    render(<ScanStatusList initial={page([row()])} initialErrorCode={null} canOpenReport />);
+    fireEvent.click(screen.getByRole('button', { name: copy.sortDateLabel }));
+    await waitFor(() =>
+      expect(listScanStatus).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'asc' })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: copy.filters.reported }));
+    await waitFor(() =>
+      expect(listScanStatus).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'REPORTED', sort: 'asc', page: 1 }),
+      ),
+    );
+  });
+
+  it('shows one plain message and a retry when the list cannot be loaded', () => {
+    render(<ScanStatusList initial={null} initialErrorCode="UNAVAILABLE" canOpenReport />);
+    expect(screen.getByRole('button')).toBeTruthy();
+  });
+});

@@ -81,7 +81,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     ((session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY') &&
       [
         RADIOLOGY_PERMISSION.catalogueRead,
-        RADIOLOGY_PERMISSION.stockRead,
+        // the technician reads the stock to record what a scan used, but does not manage it: no Settings for that
+        RADIOLOGY_PERMISSION.stockAdjust,
         RADIOLOGY_PERMISSION.import,
       ].some((p) => session.permissions?.includes(p)))
   ) {

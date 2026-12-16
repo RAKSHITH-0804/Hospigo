@@ -794,7 +794,7 @@ describe('patients pages', () => {
           'pharmacy-orders': 'pharmacy.settings.write',
           // the Radiology set-up needs its own permission only
           'radiology-scans': 'radiology.catalogue.read',
-          'radiology-consumables': 'radiology.stock.read',
+          'radiology-consumables': 'radiology.stock.adjust',
           'radiology-upload': 'radiology.import',
           'radiology-options': 'radiology.settings.write',
         };

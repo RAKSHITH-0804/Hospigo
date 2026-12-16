@@ -269,7 +269,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: 'radiology',
     copyKey: 'radiologyConsumables',
     route: `${SETTINGS_BASE_ROUTE}/radiology-consumables`,
-    permission: 'radiology.stock.read',
+    permission: 'radiology.stock.adjust',
     module: 'RADIOLOGY',
   },
   {

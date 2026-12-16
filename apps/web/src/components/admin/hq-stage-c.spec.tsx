@@ -20,6 +20,14 @@ jest.mock('@/lib/indigo/client', () => ({
 }));
 jest.mock('@/lib/indigo/library', () => ({
   runStarter: jest.fn(),
+  loadWhatsappSender: jest.fn(() =>
+    Promise.resolve({
+      ok: true,
+      data: { channel: 'WHATSAPP', state: 'NOT_SET_UP', endsWith: null },
+    }),
+  ),
+  saveWhatsappSender: jest.fn(),
+  clearWhatsappSender: jest.fn(),
   saveBranchModules: (...a: unknown[]) => saveBranchMock(...a),
 }));
 jest.mock('@/lib/auth/navigate', () => ({

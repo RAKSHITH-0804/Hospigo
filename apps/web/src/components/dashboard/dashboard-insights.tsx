@@ -163,11 +163,14 @@ export function DashboardInsights({
         {s.queue ? (
           <Kpi label={copy.completed} value={data.today.completed} href={toQueue} />
         ) : null}
-        <Kpi
-          label={copy.registrations}
-          value={data.today.registrations}
-          href={can('patients.registry.read') ? '/app/patients' : undefined}
-        />
+        {/* a person with no queue, money or patient-list right (a scan technician, a counter) has no use for it */}
+        {s.queue || s.money || can('patients.registry.read') ? (
+          <Kpi
+            label={copy.registrations}
+            value={data.today.registrations}
+            href={can('patients.registry.read') ? '/app/patients' : undefined}
+          />
+        ) : null}
         {s.money && data.today.collectionPaise !== null ? (
           <Kpi
             label={copy.collection}

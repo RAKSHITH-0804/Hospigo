@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { InvestigationsTabs } from '@/components/investigations/investigations-tabs';
 import { ReceiptsList } from '@/components/investigations/receipts-list';
+import { ScanStatusList } from '@/components/investigations/scan-status-list';
 import { TestsToBill } from '@/components/opd/tests-to-bill';
 import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { hasInvestigations, investigationsAccess } from '@/config/investigations';
+import { RADIOLOGY_PERMISSION as R } from '@/config/radiology-permissions';
 import { opdWebConfig } from '@/config/opd';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -20,7 +22,9 @@ import {
   API_INVESTIGATIONS_RECEIPTS,
   API_RADIOLOGY_PAYMENT_MODES,
   API_RADIOLOGY_PENDING,
+  API_RADIOLOGY_STATUS,
   type ReceiptsResponse,
+  type ScanStatusResponse,
 } from '@/lib/radiology/types';
 
 const copy = staffCopy.opd.tests.reception;
@@ -47,8 +51,32 @@ export default async function InvestigationsPage({
   }
   const params = (await searchParams) ?? {};
   const tab =
-    params.tab === 'receipts' && access.receipts ? 'receipts' : access.bill ? 'bill' : 'receipts';
+    params.tab === 'status' && access.status
+      ? 'status'
+      : params.tab === 'receipts' && access.receipts
+        ? 'receipts'
+        : access.bill
+          ? 'bill'
+          : access.receipts
+            ? 'receipts'
+            : 'status';
   const tabs = <InvestigationsTabs access={access} active={tab} />;
+
+  if (tab === 'status') {
+    const result = await fetchStaffOnServer<ScanStatusResponse>(
+      `${API_RADIOLOGY_STATUS}?sort=date_desc`,
+    );
+    return (
+      <>
+        {tabs}
+        <ScanStatusList
+          initial={result.status === 'ok' ? result.data : null}
+          initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
+          canOpenReport={session.permissions?.includes(R.reportRead) === true}
+        />
+      </>
+    );
+  }
 
   if (tab === 'receipts') {
     const result = await fetchStaffOnServer<ReceiptsResponse>(API_INVESTIGATIONS_RECEIPTS);

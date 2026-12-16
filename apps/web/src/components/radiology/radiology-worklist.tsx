@@ -82,6 +82,7 @@ export function RadiologyWorklist({
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<Tab>('todo');
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
@@ -102,7 +103,7 @@ export function RadiologyWorklist({
       () => {
         setLoading(true);
         setError(null);
-        void listStudies({ status: TABS[tab], q: q.trim(), page }).then((result) => {
+        void listStudies({ status: TABS[tab], q: q.trim(), page, sort }).then((result) => {
           if (!live) {
             return;
           }
@@ -120,7 +121,7 @@ export function RadiologyWorklist({
       live = false;
       clearTimeout(timer);
     };
-  }, [tab, q, page, tick]);
+  }, [tab, q, page, sort, tick]);
 
   if (!data) {
     return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
@@ -162,6 +163,13 @@ export function RadiologyWorklist({
       header: tab === 'todo' ? copy.columns.billed : copy.columns.done,
       hideOnPhone: true,
       nowrap: true,
+      sortable: true,
+      sortDirection: sort,
+      sortAriaLabel: copy.sortDateLabel,
+      onSort: () => {
+        setSort((cur) => (cur === 'asc' ? 'desc' : 'asc'));
+        setPage(1);
+      },
       cell: (s) => formatDateAndTime(tab === 'todo' ? s.createdAt : s.doneAt),
     },
     {

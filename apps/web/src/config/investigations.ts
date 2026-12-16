@@ -3,7 +3,7 @@ import { RADIOLOGY_PERMISSION as R } from '@/config/radiology-permissions';
 /** The Investigations page of the hospital menu: lab tests and scans at reception. */
 export const INVESTIGATIONS_HREF = '/app/investigations';
 
-export const INVESTIGATIONS_TABS = ['bill', 'receipts'] as const;
+export const INVESTIGATIONS_TABS = ['bill', 'receipts', 'status'] as const;
 export type InvestigationsTab = (typeof INVESTIGATIONS_TABS)[number];
 
 /**
@@ -13,6 +13,8 @@ export type InvestigationsTab = (typeof INVESTIGATIONS_TABS)[number];
 export type InvestigationsAccess = {
   bill: 'combined' | 'scans' | null;
   receipts: boolean;
+  /** The read-only scan status list (needs Radiology on and radiology.status.read). */
+  status: boolean;
 };
 
 export function investigationsAccess(
@@ -29,8 +31,9 @@ export function investigationsAccess(
         ? 'scans'
         : null;
   const receipts = (opd && may('opd.billing.read')) || (radiology && may(R.billsRead));
-  return { bill, receipts };
+  const status = radiology && may(R.statusRead);
+  return { bill, receipts, status };
 }
 
 export const hasInvestigations = (a: InvestigationsAccess): boolean =>
-  a.bill !== null || a.receipts;
+  a.bill !== null || a.receipts || a.status;

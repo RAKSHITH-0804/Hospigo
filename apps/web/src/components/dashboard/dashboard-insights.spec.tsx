@@ -86,6 +86,46 @@ describe('DashboardInsights', () => {
   });
 });
 
+describe('New patients today', () => {
+  const sectionsOff = {
+    money: false,
+    queue: false,
+    vitals: false,
+    doctor: false,
+    approvals: false,
+  };
+  afterEach(() => {
+    global.fetch = originalFetchForNewPatients;
+  });
+  const originalFetchForNewPatients = global.fetch;
+
+  it('is left out for a person with no queue, money or patient-list right (a scan technician, a counter)', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => base({ sections: sectionsOff }),
+    }) as unknown as typeof fetch;
+    render(<DashboardInsights permissions={[]} />);
+    await waitFor(() => expect(document.querySelector('.dash-insights')).toBeTruthy());
+    expect(screen.queryByText(copy.registrations)).toBeNull();
+  });
+
+  it('stays for the reception (queue) and for a person who may open the patient list', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => base({ sections: { ...sectionsOff, queue: true } }),
+    }) as unknown as typeof fetch;
+    const first = render(<DashboardInsights permissions={[]} />);
+    await waitFor(() => expect(screen.getByText(copy.registrations)).toBeTruthy());
+    first.unmount();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => base({ sections: sectionsOff }),
+    }) as unknown as typeof fetch;
+    render(<DashboardInsights permissions={['patients.registry.read']} />);
+    await waitFor(() => expect(screen.getByText(copy.registrations)).toBeTruthy());
+  });
+});
+
 describe('Attention required', () => {
   it('lists only real things that wait, with the long waits', async () => {
     global.fetch = jest.fn().mockResolvedValue({

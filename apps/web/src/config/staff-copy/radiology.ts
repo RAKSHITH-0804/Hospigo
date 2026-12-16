@@ -120,7 +120,8 @@ export const radiologyCopy = {
     refresh: 'Refresh',
     refreshing: 'Refreshing…',
     searchLabel: 'Search scans',
-    searchPlaceholder: 'Scan, name or UHID',
+    searchPlaceholder: 'Scan, name, UHID, bill or receipt',
+    sortDateLabel: 'Sort by date',
     tabs: { todo: 'To do', done: 'Done' },
     tabsLabel: 'Show',
     empty: 'No scan matches your search.',
@@ -180,6 +181,7 @@ export const radiologyCopy = {
       'Type the report of a finished scan or upload it as a Word (.docx) or PDF file. Every change is a new version; older versions are kept.',
     loadError: 'The scans could not be loaded.',
     retry: 'Try again',
+    sortDateLabel: 'Sort by date',
     searchLabel: 'Search scans',
     searchPlaceholder: 'Scan, name or UHID',
     tabs: { todo: 'To report', done: 'Reported' },
@@ -302,6 +304,14 @@ export const radiologyCopy = {
     saving: 'Saving…',
     saved: 'The setting was saved.',
     saveError: 'The setting could not be saved. Try again.',
+    /** The hospital's own WhatsApp number: Indigo sets it up, the hospital only sees whether it works. */
+    whatsapp: {
+      label: 'WhatsApp number',
+      notSetUp:
+        'Not set up. Reports are saved but not sent: ask Indigo to set up your hospital WhatsApp number.',
+      on: 'Reports are sent from your hospital WhatsApp number ending {digits}.',
+      off: 'Your hospital WhatsApp number ending {digits} is switched off. Reports are saved but not sent.',
+    },
     help: {
       what: 'Decide whether the patient is told automatically when a scan report is saved.',
       steps: [
