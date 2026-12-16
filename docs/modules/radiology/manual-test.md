@@ -53,6 +53,20 @@ Each section says what to click and what you should see. Mark each line when it 
 5. **Admin** (Settings, Radiology, **Report sending**): turn **Send reports automatically** off. Save a new report: the screen says "Press Send when the report has been checked.", the doctor still gets the notice, nothing is sent. Press **Send** on the report: it is sent. Turn the setting on again.
 6. A patient with no mobile number on file: the report is saved and the line says "Not sent: the patient has no valid mobile number on file." (Correct the number in the patient record, then press **Send**.) With no WhatsApp number of the hospital set up (comes with the next step) it would say "Not sent: no WhatsApp number is set up for this hospital."
 
+## 3c. Scan status, Date sort, search by bill or receipt, and the hospital WhatsApp number
+
+(Run `npm run dev:reset` first. For "sent" to show you need `MESSAGING_SECRET_KEY` in `.env`; without it every report shows "not sent: no WhatsApp number set up", which is also a good thing to check once.)
+
+1. **Receptionist** (Anitha Gowda): the **Investigations** page has a third tab **Scan status**. Chips **All, Waiting, In progress, Done, Reported**, a **Doctor** list and a search box. Each row: date, token, patient and UHID, doctor, scan, step, **Report sent** (sent with the time, or "Not sent: no WhatsApp number set up" / "no phone number on the patient" / "sending failed" / "not sent yet"), times. There is no button that starts, finishes or changes a scan. Press **Reported**: only reported scans. Press the **Date** heading: the order flips (an arrow shows which way).
+2. On a reported row press **Open report** (a PDF opens in a new tab; a typed one is made on the letterhead) and **Print copy** (the print window for the file opens; a Word report is downloaded instead and a line says so).
+3. Type a patient's name, UHID, part of the scan name or a token number in the search: the list narrows. A wrong word gives "No scan matches your search."
+4. **Technician** (Mercy Thomas... the Radiology technician): there is **no Scan status tab**, and no **Settings** in the hospital menu any more. On the Radiology dashboard the stock block has no "Change counts in Settings" link. Open the **Work list**: press **Date**: oldest and newest first swap. Search for a bill number or a receipt number from a patient's paper: the scan is found.
+5. **Radiologist**: **Reports** (To report and Reported): press **Date** in each tab.
+6. **Technician and Radiology Admin without queue rights**: the general **Dashboard** does not show **New patients today** any more. The Receptionist, a Doctor and a Super Admin still see it.
+7. **Admin** (Settings, Radiology, **Report sending**): under the switch a line **WhatsApp number** says "Not set up..." or "Reports are sent from your hospital WhatsApp number ending 4417." The hospital cannot change it.
+8. **Indigo** (sign in with an empty access code as the Indigo admin): open the hospital, the **Modules** tab: the block **WhatsApp number for reports**. Type the sender number (for example +91 83622 24417) and the provider credentials, keep **Send reports from this number** on, press **Save**: the status says "On, number ending 4417" and the credentials box is empty again (it is never filled). Press **Save** again with only a changed number and no credentials: the old credentials stay. **Remove the number** wipes both. If `MESSAGING_SECRET_KEY` is not in `.env` the block says the server has no key to store credentials with.
+9. Save a new report as the radiologist: the status list shows "Sent" (or the reason). The API console shows a `[dev-message]` line: the file name, type and size, never the phone number.
+
 ## 4. Admin totals (Radiology Admin)
 
 1. Totals: pick a range (the last 30 days by default). Scans billed, billed money, refunded, after refunds, scans done, reported, by kind of scan, the top scans, how long it takes (billed to done, done to report), what is waiting now, and what is running low.

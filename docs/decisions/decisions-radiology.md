@@ -148,3 +148,47 @@ Migration `20261217090000_radiology_typed_reports_auto_send` (new; RLS and `tena
 - **Doctor indicator.** `radiology_report_notices`: one row per report version and ordering doctor (the doctor of the visit), `seen_at` is the only change allowed, once. `GET /radiology/notices` (`radiology.report.read`) returns the doctor's own unseen count and visits (ids and numbers only). Opening the file or the print copy of a report by that doctor marks their own notice seen; radiology staff opening it does not, another doctor is refused. The visit's scan block tags an unseen report **New**. Web: a count on the OPD menu item and **New scan report** on the queue row, from a light poll like the refund approvals (only for a doctor with `radiology.report.read` and `opd.notes.write` in a branch with Radiology on).
 - **Tests changed deliberately:** two existing API specs (a file version no longer "contains" the word findings as a column; the delivery spec switches the automatic send off for its own hospitals because it presses Send itself), the RLS spec (two new tables), four web specs (settings section list, the print helper now `printReportCopy`, the Reports screen props, the new section). New: `radiology-typed-report.endpoints.spec.ts`, `radiology-auto-send.endpoints.spec.ts`, `radiology-report-pdf.spec.ts`, and web specs for the panel, the notices, the sending screen, the print helper and the typed sheet.
 - **Not in this group:** WhatsApp sender per hospital and document send, Scan status tab, Date sorting, seed reports (typed and PDF with letterhead), UI fixes, the final full suites (group c).
+
+## Fixes after the manual test, group (c): the hospital's own WhatsApp sender, Scan status, Date sort, seed data, menu fixes
+
+### The hospital's own WhatsApp sender (code ready, dev driver only)
+
+- Patients get a report from the HOSPITAL's number, never Indigo's. New table `hospital_message_senders` (migration `20261218090000_hospital_message_senders`): one row per hospital and channel (WHATSAPP), the sender number, the credentials **sealed** (AES-256-GCM by the API; the database never sees them in the clear), an on/off flag and the Indigo user who last changed it. Forced RLS, no DELETE (clearing sets the number and credentials to NULL and the flag to off; a database check says a sender that is on has both).
+- The key is a new environment key `MESSAGING_SECRET_KEY` (32 bytes: 64 hex characters or base64). It is named in `.env.example` with no value; Rakshith adds the value in `.env` himself. Without it: Indigo gets a clear 503 `MESSAGING_KEY_MISSING` when setting a sender up, and a saved report is marked "not sent: no WhatsApp number set up". Nothing crashes. The value is never printed, logged or committed.
+- `MessageProvider` is extended additively: `send(..., options?)` and an optional `sendDocument(...)`, both able to use a per-hospital sender. The OTP messages are unchanged and stay on Indigo's number. The dev driver only logs (channel, file name, type, size; never the phone number, the bytes or a credential).
+- Indigo sets it up in the Indigo console (hospital page, a small block under the Modules matrix; permission `hq.modules`, the hospital must be visible to that Indigo user): `GET`, `PUT` and `DELETE /indigo/hospitals/:id/messaging/whatsapp`. The credentials are typed once, sent once, stored sealed and never shown again (the field is always empty). Audit rows say what changed (number, credentials, on or off), never the values.
+- The hospital only sees a status line under Settings, Radiology, Report sending (`whatsapp: { state, endsWith }`: not set up, on, off, with the last four digits). `GET /radiology/settings` carries it.
+- The delivery service now sends from the sender: no sender (not set up, off, or no key) records `NOT_SENT_NO_SENDER` and the report is still saved; with a sender the report goes as a **document** (an uploaded Word or PDF as stored, a typed report as the `pdfkit` PDF) with a short text, from the hospital number. A provider that cannot send a file still gets the text. The double-send guard, "registered phone only" and "no phone number stored" are unchanged.
+- To avoid a circular dependency (reports saves, delivery sends, delivery needs the file) the file for a send is made by its own small service, `RadiologySendFileService`.
+
+### Scan status (Investigations, third tab)
+
+- `GET /radiology/status` (permission `radiology.status.read`, a code of its own, not the work list's): read-only, paginated, branch-scoped from the token. Columns: Date (billed), token, patient and UHID, doctor, scan, step, whether the report reached the patient, times. Chips Waiting, In progress, Done, Reported, All; search (name, UHID, scan, token); doctor filter; Date sort (server-side, whitelisted `date_asc` or `date_desc`, newest first by default). No route changes anything. Reception can open the report and print a copy when it also holds `radiology.report.read`. No phone number and no money are in the answer.
+- "Billed" and "Waiting" are the same step in the data (a paid scan waiting for the technician), so the list says **Waiting**. Lab tests join this list when the Lab module exists.
+- Sent or not sent: sent with the time, or "not sent" with the reason (no WhatsApp number set up, no phone number on the patient, sending failed, not sent yet).
+
+### Date sorting and search
+
+- The Work list (To do, Done) and the To report and Reported lists sort by the Date column both ways, server-side. The date sorted is the one shown: billed time for scans still to do, done time for finished ones.
+- The Work list also finds a scan by the **bill number or receipt number** the patient holds.
+
+### Menus and dashboards: why the Technician saw Settings and "New patients today"
+
+- **Settings:** the hospital menu showed Settings to anyone holding `radiology.stock.read`, which the Technician needs to record what a scan used. The Settings page for contrast and film items now needs `radiology.stock.adjust` (the admin), the menu check uses the same code, and the dashboard link "Change counts in Settings" is shown only to someone who may use it.
+- **New patients today:** this tile of the general dashboard was shown to everybody (the API counts it for every signed-in person). It is now shown only to someone with a queue, money or patient-list right. This is a web-side fix; the API still returns the count (a number, no personal data). Tell Rakshith if that should be enforced in the API too.
+- Tables use the full page width: the Tests to bill list no longer shares the width equally with the bill panel (a fixed-width panel and a table that takes the rest) and doctor names do not wrap.
+
+### Seed data (dev:reset)
+
+- Nandavana's reports are half typed (Findings and Impression like a real report) and half a PDF with the hospital header; the doctor opens each; the patient is told by the automatic send. When `MESSAGING_SECRET_KEY` is in `.env`, each hospital with Radiology gets a hospital WhatsApp number (realistic number format) before the history runs, so most reports show "sent"; without the key the console says so and the reports show "not sent: no WhatsApp number set up".
+
+### What ran and what did not (group c)
+
+- See the final report of the branch (and the handoff). Full API and web suites ran once at the end of this group.
+
+### Follow-ups (noticed, not fixed)
+
+- A real WhatsApp provider driver (the code is ready: it needs the provider's send call for a text and a document, and per-hospital templates if the provider requires them).
+- Kannada or Hindi text in a typed report shows as "?" in the PDF (standard fonts); embed a font.
+- The "New patients today" count is still returned by the API to everyone.
+- A doctor's "New scan report" is shown on the OPD queue; there is no bell on other pages.

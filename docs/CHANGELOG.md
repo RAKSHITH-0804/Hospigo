@@ -1,5 +1,12 @@
 # Changelog
 
+## 18 Dec 2026 (Radiology fixes, group c: hospital WhatsApp sender, Scan status, Date sort, seed data; branch feature/radiology-r6-r7)
+
+- **Hospital's own WhatsApp number** (code ready, dev driver only): Indigo sets the number and credentials in the Indigo console; the hospital only sees a status. Credentials are stored sealed (new key `MESSAGING_SECRET_KEY` in `.env`, value added by hand). Reports go out as a file from the hospital number; with no sender they are saved and marked "not sent: no WhatsApp number set up". New migration `20261218090000_hospital_message_senders`.
+- **Investigations, Scan status** tab (read-only, `radiology.status.read`): step, doctor, whether the report reached the patient, times, chips, search, doctor filter, Date sort. Date sort on the Work list, To report and Reported; the Work list also searches by bill or receipt number.
+- Technician no longer sees Settings for contrast and film; "New patients today" only for people who use it; Tests to bill uses the full width. `dev:reset` makes typed and PDF reports and a hospital WhatsApp number (needs the key).
+- Run `npm run dev:reset`. Detail: `docs/decisions/decisions-radiology.md`.
+
 ## How to add an entry
 
 1. Add a new section under **Unreleased** (or promote Unreleased into a dated step when the step commits land).
