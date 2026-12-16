@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/states/error-state';
+import { ReportPanel, type ReportRights } from './report-panel';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,14 @@ const kinds = staffCopy.radiology.modalities;
 const paging = staffCopy.pagination;
 
 /** The steps still to do, and the ones already done (the API takes a comma list of steps). */
+const NO_REPORT_RIGHTS: ReportRights = {
+  read: false,
+  upload: false,
+  version: false,
+  type: false,
+  share: false,
+};
+
 const TABS = { todo: 'BILLED,IN_PROGRESS', done: 'DONE,REPORTED' } as const;
 type Tab = keyof typeof TABS;
 
@@ -62,10 +71,13 @@ export function RadiologyWorklist({
   initial,
   initialErrorCode,
   canPerform,
+  report = NO_REPORT_RIGHTS,
 }: {
   initial: StudiesResponse | null;
   initialErrorCode: string | null;
   canPerform: boolean;
+  /** What the person may do with the report of a finished scan (Open, Print copy, upload, type, send); none by default. */
+  report?: ReportRights;
 }) {
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<Tab>('todo');
@@ -260,6 +272,7 @@ export function RadiologyWorklist({
           key={opened.id}
           row={opened}
           canPerform={canPerform}
+          report={report}
           onClose={() => setOpenId(null)}
           onChanged={changed}
           onFinished={(message) => {
@@ -280,12 +293,14 @@ export function RadiologyWorklist({
 function ScanDialog({
   row,
   canPerform,
+  report,
   onClose,
   onChanged,
   onFinished,
 }: {
   row: StudyRow;
   canPerform: boolean;
+  report: ReportRights;
   onClose: () => void;
   onChanged: (row: StudyRow) => void;
   onFinished: (message: string) => void;
@@ -566,6 +581,9 @@ function ScanDialog({
           </>
         ) : (
           <>
+            {study.status === 'DONE' || study.status === 'REPORTED' ? (
+              <ReportPanel study={row} rights={report} onChanged={onChanged} />
+            ) : null}
             <p className="type-label">
               {study.doneAt
                 ? fill(copy.doneNote, {

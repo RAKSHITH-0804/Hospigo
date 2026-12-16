@@ -10,6 +10,7 @@ import { BranchChip } from '@/components/shell/branch-chip';
 import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
+import { ReportNoticesBadge } from '@/components/radiology/report-notices';
 import { NavIcon } from '@/components/shell/nav-icon';
 import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
 import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
@@ -196,6 +197,7 @@ function NavLinks({
                     {item.label}
                   </span>
                   {item.href === '/app/opd' ? <PendingBadge /> : null}
+                  {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
                   {item.href === '/app/administration' ? <PendingLeaveBadge /> : null}
                 </Link>
               );

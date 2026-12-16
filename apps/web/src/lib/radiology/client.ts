@@ -11,6 +11,11 @@ import {
   type ConsumableRow,
   type ConsumablesResponse,
   type PendingScansResponse,
+  type RadiologySettings,
+  type ReportNotices,
+  type ReportSavedResponse,
+  type TypedReportData,
+  type TypedReportInput,
   type RadiologyBillResponse,
   type ReceiptsResponse,
   type ReportVersionsResponse,
@@ -226,4 +231,46 @@ export function loadSummary(range: {
   if (range.to) params.set('to', range.to);
   const text = params.toString();
   return patientsApi<SummaryResponse>(`${RADIOLOGY_ROUTES.summary}${text ? `?${text}` : ''}`);
+}
+
+/** The radiologist types the first report of a scan (Findings and Impression). */
+export function saveTypedReport(
+  studyId: string,
+  body: TypedReportInput,
+): Promise<PatientsApiResult<ReportSavedResponse>> {
+  return patientsApi<ReportSavedResponse>(RADIOLOGY_ROUTES.typedReport(studyId), {
+    method: 'POST',
+    body,
+  });
+}
+
+/** The typed report edited as a new version (a reason is required). */
+export function editTypedReport(
+  studyId: string,
+  body: TypedReportInput,
+): Promise<PatientsApiResult<ReportSavedResponse>> {
+  return patientsApi<ReportSavedResponse>(RADIOLOGY_ROUTES.typedReport(studyId), {
+    method: 'PUT',
+    body,
+  });
+}
+
+/** The text of a typed report (fills the editor). */
+export function loadTypedReport(reportId: string): Promise<PatientsApiResult<TypedReportData>> {
+  return patientsApi<TypedReportData>(RADIOLOGY_ROUTES.reportPrintData(reportId));
+}
+
+/** The doctor's unseen "New scan report" notices. */
+export function loadReportNotices(): Promise<PatientsApiResult<ReportNotices>> {
+  return patientsApi<ReportNotices>(RADIOLOGY_ROUTES.notices);
+}
+
+export function loadRadiologySettings(): Promise<PatientsApiResult<RadiologySettings>> {
+  return patientsApi<RadiologySettings>(RADIOLOGY_ROUTES.settings);
+}
+
+export function saveRadiologySettings(
+  body: RadiologySettings,
+): Promise<PatientsApiResult<RadiologySettings>> {
+  return patientsApi<RadiologySettings>(RADIOLOGY_ROUTES.settings, { method: 'PUT', body });
 }

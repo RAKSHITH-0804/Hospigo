@@ -9,6 +9,7 @@ import { SymptomsLine } from '@/components/opd/symptoms-line';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { printPaths } from '@/lib/print/direct-print';
 import { ageText } from '@/components/opd/visit-header';
+import { ReportNoticeChip } from '@/components/radiology/report-notices';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -152,7 +153,9 @@ export function OpdQueue({
       header: copy.colPatient,
       cell: (v) => (
         <div className="flex flex-col">
-          <span className="type-label-strong">{v.patient.name}</span>
+          <span className="type-label-strong">
+            {v.patient.name} <ReportNoticeChip visitId={v.id} />
+          </span>
           <span className="type-small text-muted-foreground">
             {v.patient.uhid} · {genderLabel(v.patient.gender)} · {ageText(v.patient.ageYears)}
             {v.branchName ? ` · ${v.branchName}` : ''}

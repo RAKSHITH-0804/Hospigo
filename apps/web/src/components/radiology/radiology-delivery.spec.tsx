@@ -131,12 +131,37 @@ describe("the doctor's scan reports on a visit", () => {
     );
   });
 
-  it('prints a PDF copy straight from a hidden frame, and tells a Word report to be printed from Word', async () => {
-    print.printReportFile.mockResolvedValue({ ok: true });
+  it('prints the copy of the report through the one print helper (a PDF, a typed report or a Word file)', async () => {
+    print.printReportCopy.mockResolvedValue('printed');
     const data = visit();
     render(<VisitScans visitId="v1" initial={data} />);
     fireEvent.click(screen.getByRole('button', { name: /Print the report/ }));
-    await waitFor(() => expect(print.printReportFile).toHaveBeenCalledWith('r1'));
+    await waitFor(() =>
+      expect(print.printReportCopy).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'r1', format: 'PDF' }),
+      ),
+    );
+  });
+
+  it('says a Word report is downloaded, and shows an error when the print failed', async () => {
+    print.printReportCopy.mockResolvedValueOnce('word');
+    render(<VisitScans visitId="v1" initial={visit()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Print the report/ }));
+    expect(await screen.findByText(scans.printWord)).toBeTruthy();
+    print.printReportCopy.mockResolvedValueOnce('failed');
+    fireEvent.click(screen.getByRole('button', { name: /Print the report/ }));
+    expect(await screen.findByText(scans.printFailed)).toBeTruthy();
+  });
+
+  it('marks a report the doctor has not opened yet as New, and a typed report opens in the browser', () => {
+    const data = visit();
+    data.items[0]!.report = { ...data.items[0]!.report!, format: 'TYPED', unseen: true };
+    render(<VisitScans visitId="v1" initial={data} />);
+    expect(screen.getByText(scans.newBadge)).toBeTruthy();
+    expect(screen.getByRole('link', { name: scans.open }).getAttribute('href')).toBe(
+      '/api/staff/radiology/reports/r1/file',
+    );
+    expect(screen.queryByRole('link', { name: scans.download })).toBeNull();
   });
 
   it('shows an error with a retry when the list could not be loaded', () => {

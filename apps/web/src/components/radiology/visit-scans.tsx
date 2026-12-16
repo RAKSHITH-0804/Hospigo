@@ -10,9 +10,10 @@ import { fill } from '@/lib/opd/clinical-format';
 import { patientsApi } from '@/lib/patients/client';
 import { shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
-import { printReportFile } from '@/lib/radiology/print-report';
+import { printReportCopy } from '@/lib/radiology/print-report';
 import {
   radiologyReportFileHref,
+  reportOpensInBrowser,
   type VisitStudiesResponse,
   type VisitStudy,
 } from '@/lib/radiology/types';
@@ -69,13 +70,9 @@ export function VisitScans({
     if (!study.report) return;
     setFlash(null);
     setError(null);
-    if (study.report.format !== 'PDF') {
-      setFlash(copy.printWord);
-      window.open(radiologyReportFileHref(study.report.id), '_blank', 'noopener,noreferrer');
-      return;
-    }
-    const result = await printReportFile(study.report.id);
-    if (!result.ok) setError(copy.printFailed);
+    const outcome = await printReportCopy(study.report);
+    if (outcome === 'word') setFlash(copy.printWord);
+    if (outcome === 'failed') setError(copy.printFailed);
   }
 
   if (!data) {
@@ -118,8 +115,9 @@ export function VisitScans({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {study.report.format === 'PDF' ? copy.open : copy.download}
+                    {reportOpensInBrowser(study.report.format) ? copy.open : copy.download}
                   </a>
+                  {study.report.unseen ? <Badge variant="info">{copy.newBadge}</Badge> : null}
                   <Button
                     type="button"
                     variant="outline"

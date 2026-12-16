@@ -1,4 +1,5 @@
 import { directPrintConfig } from '@/config/print';
+import { printDirect, printPaths } from '@/lib/print/direct-print';
 import { radiologyReportFileHref } from './types';
 
 /**
@@ -43,4 +44,25 @@ export function printReportFile(reportId: string): Promise<{ ok: boolean }> {
     });
     document.body.appendChild(frame);
   });
+}
+
+export type ReportPrintOutcome = 'printed' | 'word' | 'failed';
+
+/**
+ * Prints the patient's copy of a report, whatever its kind, without showing a page of the app. A typed report prints on the
+ * hospital letterhead (A4); an uploaded PDF prints as the file it is; a Word file cannot be printed from here, so it is
+ * downloaded and the caller says so ('word'). Opening is logged by the API in every case.
+ */
+export async function printReportCopy(report: {
+  id: string;
+  format: string;
+}): Promise<ReportPrintOutcome> {
+  if (report.format === 'TYPED') {
+    return (await printDirect(printPaths.radiologyReport(report.id))).ok ? 'printed' : 'failed';
+  }
+  if (report.format === 'PDF') {
+    return (await printReportFile(report.id)).ok ? 'printed' : 'failed';
+  }
+  window.open(radiologyReportFileHref(report.id), '_blank', 'noopener,noreferrer');
+  return 'word';
 }

@@ -25,12 +25,15 @@ import { EmptyState } from '@/components/states/empty-state';
 import { importScreenConfig } from '@/config/imports';
 import { pharmacySettingsContent } from '@/components/pharmacy/settings/pharmacy-settings-content';
 import { ConsumablesScreen } from '@/components/radiology/settings/consumables-screen';
+import { ReportSendingScreen } from '@/components/radiology/settings/report-sending-screen';
 import { ScansScreen } from '@/components/radiology/settings/scans-screen';
 import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
 import {
   API_RADIOLOGY_CONSUMABLES,
   API_RADIOLOGY_SCANS,
+  API_RADIOLOGY_SETTINGS,
   type ConsumablesResponse,
+  type RadiologySettings,
   type ScansResponse,
 } from '@/lib/radiology/types';
 import { sessionConfig } from '@/config/session';
@@ -189,6 +192,15 @@ export default async function SettingsSectionPage({
         initialErrorCode={items.status === 'ok' ? null : serverErrorCode(items)}
         canManage={session.permissions?.includes(RADIOLOGY_PERMISSION.settingsWrite) ?? false}
         canAdjust={session.permissions?.includes(RADIOLOGY_PERMISSION.stockAdjust) ?? false}
+      />
+    );
+  }
+  if (section.id === 'radiology-options') {
+    const options = await fetchStaffOnServer<RadiologySettings>(API_RADIOLOGY_SETTINGS);
+    content = (
+      <ReportSendingScreen
+        initial={options.status === 'ok' ? options.data : null}
+        initialErrorCode={options.status === 'ok' ? null : serverErrorCode(options)}
       />
     );
   }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
 import { PendingLeaveProvider } from '@/components/opd/pending-leave';
+import { ReportNoticesProvider } from '@/components/radiology/report-notices';
 import { AppShell } from '@/components/shell/app-shell';
 import {
   hasInvestigations,
@@ -128,6 +129,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
 
   const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
   const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
+  // a doctor who may read scan reports sees "New scan report" on the OPD menu and queue (the API gives only their own)
+  const showReportNotices =
+    (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY') &&
+    [RADIOLOGY_PERMISSION.reportRead, 'opd.notes.write'].every((p) =>
+      session.permissions?.includes(p),
+    );
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
@@ -135,29 +142,31 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     <TermsProvider terms={terms}>
       <PendingApprovalsProvider enabled={canApprove}>
         <PendingLeaveProvider enabled={canDecideLeave}>
-          <div className="viewport-fill">
-            <AppShell
-              pharmacyGroups={pharmacyGroups}
-              radiologyItems={radiologyItems}
-              settingsGroups={settingsGroups}
-              pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
-              brandLabel={staffCopy.brand}
-              title={hospitalTitle}
-              workspaceHint={branchName}
-              groups={[{ label: '', items: navItems }]}
-              branchName={branchName}
-              activeBranchId={session.activeBranchId}
-              canSwitchBranch={session.canSwitchBranch === true}
-              userDisplayName={session.displayName}
-              userEmail={session.email}
-              roleCodes={session.roleCodes ?? []}
-              hospitalName={hospitalTitle}
-              profileHref="/app/profile"
-              canApprove={canApprove}
-            >
-              {children}
-            </AppShell>
-          </div>
+          <ReportNoticesProvider enabled={showReportNotices}>
+            <div className="viewport-fill">
+              <AppShell
+                pharmacyGroups={pharmacyGroups}
+                radiologyItems={radiologyItems}
+                settingsGroups={settingsGroups}
+                pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
+                brandLabel={staffCopy.brand}
+                title={hospitalTitle}
+                workspaceHint={branchName}
+                groups={[{ label: '', items: navItems }]}
+                branchName={branchName}
+                activeBranchId={session.activeBranchId}
+                canSwitchBranch={session.canSwitchBranch === true}
+                userDisplayName={session.displayName}
+                userEmail={session.email}
+                roleCodes={session.roleCodes ?? []}
+                hospitalName={hospitalTitle}
+                profileHref="/app/profile"
+                canApprove={canApprove}
+              >
+                {children}
+              </AppShell>
+            </div>
+          </ReportNoticesProvider>
         </PendingLeaveProvider>
       </PendingApprovalsProvider>
     </TermsProvider>

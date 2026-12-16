@@ -19,3 +19,8 @@ export const radiologyReportConfig = {
     },
   },
 } as const;
+
+/** The typed report is printed on A4 portrait (the bill is A5 landscape); the margin is the same as the other flowing sheets. */
+export const radiologyReportPrintConfig = {
+  paperMm: { width: 210, height: 297 },
+} as const;

@@ -6,28 +6,21 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
-import { radiologyReportConfig } from '@/config/radiology-reports';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
-import { listReportVersions, listStudies, shareReport } from '@/lib/radiology/client';
+import { listStudies, shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
-import { printReportFile } from '@/lib/radiology/print-report';
-import { replaceReport, uploadReport } from '@/lib/radiology/upload-client';
-import {
-  radiologyReportFileHref,
-  type ReportVersion,
-  type StudiesResponse,
-  type StudyRow,
-} from '@/lib/radiology/types';
+import { printReportCopy } from '@/lib/radiology/print-report';
+import type { StudiesResponse, StudyRow } from '@/lib/radiology/types';
+import { ReportLink, ReportTypedForm, ReportUploadForm, ReportVersionsList } from './report-forms';
 
 const copy = staffCopy.radiology.reports;
 const kinds = staffCopy.radiology.modalities;
@@ -39,41 +32,32 @@ type Tab = keyof typeof TABS;
 type Dialog =
   | { mode: 'upload'; row: StudyRow }
   | { mode: 'replace'; row: StudyRow }
+  | { mode: 'typed'; row: StudyRow }
   | { mode: 'versions'; row: StudyRow };
-
-const megabytes = Math.round(radiologyReportConfig.maxBytes / (1024 * 1024));
-
-/** A link that opens a report: a PDF opens in the browser, a Word file downloads (the route decides; no token in it). */
-function ReportLink({ id, format, label }: { id: string; format: string; label?: string }) {
-  return (
-    <a
-      className="text-primary underline-offset-4 hover:underline"
-      href={radiologyReportFileHref(id)}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {label ?? (format === 'PDF' ? copy.open : copy.download)}
-    </a>
-  );
-}
 
 /**
  * Radiology, Scan reports: the finished scans waiting for a report (To report) and the reported ones. The radiologist
- * uploads a Word (.docx) or PDF file, replaces it with a new version and a written reason, and sees every version. The
- * API reads the real file and decides every permission; this screen only keeps the file chooser and the messages tidy.
+ * types the report or uploads a Word (.docx) or PDF file; the technician uploads the file and new file versions; each change
+ * is a new version with its reason. The API reads the real file and decides every permission; this screen only keeps the
+ * file chooser and the messages tidy.
  */
 export function RadiologyReports({
   initial,
   initialErrorCode,
   canUpload,
-  canReplace,
+  canVersion,
+  canType,
   canRead,
   canShare = false,
 }: {
   initial: StudiesResponse | null;
   initialErrorCode: string | null;
+  /** radiology.report.upload: the first report file. */
   canUpload: boolean;
-  canReplace: boolean;
+  /** radiology.report.version: a new file version. */
+  canVersion: boolean;
+  /** radiology.report.replace: typing and editing the report text (the radiologist). */
+  canType: boolean;
   canRead: boolean;
   /** radiology.report.share: tell the patient on WhatsApp that the report is ready. */
   canShare?: boolean;
@@ -140,13 +124,9 @@ export function RadiologyReports({
     if (!row.report) return;
     setFlash(null);
     setError(null);
-    if (row.report.format !== 'PDF') {
-      setFlash(copy.printWord);
-      window.open(radiologyReportFileHref(row.report.id), '_blank', 'noopener,noreferrer');
-      return;
-    }
-    const result = await printReportFile(row.report.id);
-    if (!result.ok) setError(copy.printFailed);
+    const outcome = await printReportCopy(row.report);
+    if (outcome === 'word') setFlash(copy.printWord);
+    if (outcome === 'failed') setError(copy.printFailed);
   }
 
   if (!data) {
@@ -214,6 +194,17 @@ export function RadiologyReports({
               {copy.upload}
             </Button>
           ) : null}
+          {s.status === 'DONE' && canType ? (
+            <Button
+              type="button"
+              variant={canUpload ? 'outline' : 'default'}
+              className="touch-target"
+              aria-label={fill(copy.typeLabel, { name: s.patient.name })}
+              onClick={() => setDialog({ mode: 'typed', row: s })}
+            >
+              {copy.type}
+            </Button>
+          ) : null}
           {s.report && canRead ? <ReportLink id={s.report.id} format={s.report.format} /> : null}
           {s.report && canRead ? (
             <Button
@@ -249,7 +240,7 @@ export function RadiologyReports({
               {copy.versions}
             </Button>
           ) : null}
-          {s.report && canReplace ? (
+          {s.report && canVersion ? (
             <Button
               type="button"
               variant="outline"
@@ -258,6 +249,17 @@ export function RadiologyReports({
               onClick={() => setDialog({ mode: 'replace', row: s })}
             >
               {copy.replace}
+            </Button>
+          ) : null}
+          {s.report && canType ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={fill(copy.editTypedLabel, { name: s.patient.name })}
+              onClick={() => setDialog({ mode: 'typed', row: s })}
+            >
+              {s.report.format === 'TYPED' ? copy.editTyped : copy.typeNewVersion}
             </Button>
           ) : null}
         </div>
@@ -331,11 +333,11 @@ export function RadiologyReports({
         onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
       />
 
-      {dialog && dialog.mode !== 'versions' ? (
-        <UploadDialog
+      {dialog ? (
+        <ReportDialog
           key={`${dialog.mode}-${dialog.row.id}`}
-          row={dialog.row}
-          replacing={dialog.mode === 'replace'}
+          dialog={dialog}
+          canRead={canRead}
           onClose={() => setDialog(null)}
           onSaved={(message) => {
             setDialog(null);
@@ -344,179 +346,73 @@ export function RadiologyReports({
           }}
         />
       ) : null}
-      {dialog && dialog.mode === 'versions' ? (
-        <VersionsDialog row={dialog.row} canRead={canRead} onClose={() => setDialog(null)} />
-      ) : null}
     </div>
   );
 }
 
-function UploadDialog({
-  row,
-  replacing,
+/** The dialog of one report action: a file upload, a typed report, or the list of versions. */
+function ReportDialog({
+  dialog,
+  canRead,
   onClose,
   onSaved,
 }: {
-  row: StudyRow;
-  replacing: boolean;
+  dialog: Dialog;
+  canRead: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
-
-  async function save() {
-    if (inFlight.current) {
-      return;
-    }
-    if (!file) {
-      setError(copy.noFile);
-      return;
-    }
-    if (file.size > radiologyReportConfig.maxBytes) {
-      setError(staffCopy.radiology.errors.reasons.TOO_BIG ?? copy.noFile);
-      return;
-    }
-    inFlight.current = true;
-    setSaving(true);
-    setError(null);
-    const result = replacing
-      ? await replaceReport(row.id, file, reason)
-      : await uploadReport(row.id, file);
-    inFlight.current = false;
-    setSaving(false);
-    if (result.ok) {
-      onSaved(replacing ? copy.replaced : copy.saved);
-    } else {
-      setError(radiologyErrorMessage(result));
-    }
-  }
-
-  const reasonOk = !replacing || reason.trim().length >= 3;
+  const { row } = dialog;
+  const title =
+    dialog.mode === 'upload'
+      ? copy.uploadTitle
+      : dialog.mode === 'replace'
+        ? copy.replaceTitle
+        : dialog.mode === 'typed'
+          ? row.report
+            ? copy.editTypedTitle
+            : copy.typeTitle
+          : copy.versionsTitle;
   return (
     <Modal
-      title={fill(replacing ? copy.replaceTitle : copy.uploadTitle, { name: row.patient.name })}
+      title={fill(title, { name: row.patient.name })}
       onClose={onClose}
-      form
+      form={dialog.mode !== 'versions'}
     >
-      <form
-        className="section-stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <p className="type-small text-muted-foreground">
-          {row.name} · {row.patient.uhid}
-        </p>
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-        <fieldset disabled={saving} className="section-stack">
-          <InputField
-            label={copy.fileLabel}
-            hint={fill(copy.fileHint, { size: megabytes })}
-            type="file"
-            accept={radiologyReportConfig.accept}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              setError(null);
-            }}
-          />
-          {replacing ? (
-            <InputField
-              label={copy.reasonLabel}
-              hint={copy.reasonHint}
-              value={reason}
-              maxLength={300}
-              autoComplete="off"
-              onChange={(event) => setReason(event.target.value)}
-            />
-          ) : null}
-        </fieldset>
-        <div className="cluster">
-          <Button type="submit" className="touch-target" disabled={saving || !file || !reasonOk}>
-            {saving ? copy.saving : replacing ? copy.saveReplace : copy.save}
-          </Button>
-          <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-            {copy.cancel}
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function VersionsDialog({
-  row,
-  canRead,
-  onClose,
-}: {
-  row: StudyRow;
-  canRead: boolean;
-  onClose: () => void;
-}) {
-  const [items, setItems] = useState<ReportVersion[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void listReportVersions(row.id).then((result) => {
-      if (!live) {
-        return;
-      }
-      if (result.ok) {
-        setItems(result.data.items);
-      } else {
-        setFailed(true);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [row.id]);
-
-  return (
-    <Modal title={fill(copy.versionsTitle, { name: row.patient.name })} onClose={onClose}>
       <div className="section-stack">
-        {failed ? <Alert tone="danger">{copy.versionsLoadError}</Alert> : null}
-        {items && items.length === 0 ? (
-          <p className="type-label text-muted-foreground">{copy.noVersions}</p>
+        {dialog.mode !== 'versions' ? (
+          <p className="type-small text-muted-foreground">
+            {row.name} · {row.patient.uhid}
+          </p>
         ) : null}
-        <ul className="flex flex-col gap-[var(--space-3)]">
-          {(items ?? []).map((v) => (
-            <li key={v.id} className="flex flex-col gap-[var(--space-1)]">
-              <p className="type-label-strong">
-                {fill(copy.versionRow, {
-                  version: v.version,
-                  format: copy.formats[v.format] ?? v.format,
-                  name: v.uploadedBy.name,
-                })}{' '}
-                <Badge variant={v.isCurrent ? 'success' : 'neutral'}>
-                  {v.isCurrent ? copy.current : copy.older}
-                </Badge>
-              </p>
-              <p className="type-small text-muted-foreground">
-                {fill(copy.versionMeta, {
-                  when: formatDateAndTime(v.createdAt),
-                  size:
-                    v.sizeBytes === null ? '' : `${Math.max(Math.round(v.sizeBytes / 1024), 1)} KB`,
-                })}
-              </p>
-              {v.reason ? (
-                <p className="type-small">{fill(copy.versionReason, { reason: v.reason })}</p>
-              ) : null}
-              {canRead ? <ReportLink id={v.id} format={v.format} /> : null}
-            </li>
-          ))}
-        </ul>
-        <div>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {copy.close}
-          </Button>
-        </div>
+        {dialog.mode === 'upload' || dialog.mode === 'replace' ? (
+          <ReportUploadForm
+            studyId={row.id}
+            replacing={dialog.mode === 'replace'}
+            onSaved={onSaved}
+            onCancel={onClose}
+          />
+        ) : null}
+        {dialog.mode === 'typed' ? (
+          <ReportTypedForm
+            studyId={row.id}
+            editing={row.report !== null}
+            currentReportId={row.report?.id ?? null}
+            currentIsTyped={row.report?.format === 'TYPED'}
+            onSaved={onSaved}
+            onCancel={onClose}
+          />
+        ) : null}
+        {dialog.mode === 'versions' ? (
+          <>
+            <ReportVersionsList studyId={row.id} canRead={canRead} />
+            <div>
+              <Button type="button" variant="outline" onClick={onClose}>
+                {copy.close}
+              </Button>
+            </div>
+          </>
+        ) : null}
       </div>
     </Modal>
   );

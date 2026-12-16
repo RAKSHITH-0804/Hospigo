@@ -32,6 +32,12 @@ export const RADIOLOGY_ROUTES = {
   reports: '/api/staff/radiology/reports',
   summary: '/api/staff/radiology/reports/summary',
   summaryExport: '/api/staff/radiology/reports/summary/export',
+  notices: '/api/staff/radiology/notices',
+  settings: '/api/staff/radiology/settings',
+  reportPrintData: (reportId: string) =>
+    `/api/staff/radiology/reports/${encodeURIComponent(reportId)}/print-data`,
+  typedReport: (studyId: string) =>
+    `/api/staff/radiology/studies/${encodeURIComponent(studyId)}/report/typed`,
   share: (reportId: string) => `/api/staff/radiology/reports/${encodeURIComponent(reportId)}/share`,
   billScans: (visitId: string) =>
     `/api/staff/radiology/orders/${encodeURIComponent(visitId)}/bills`,
@@ -269,7 +275,66 @@ export type ReportVersion = {
 };
 
 export type ReportVersionsResponse = { items: ReportVersion[] };
-export type ReportSavedResponse = { report: ReportVersion; studyStatus: string };
+
+/** What happened to the automatic message to the patient when a report was saved. */
+export type ReportDelivery = {
+  status:
+    | 'SENT'
+    | 'FAILED'
+    | 'NOT_SENT_NO_PHONE'
+    | 'NOT_SENT_NO_SENDER'
+    | 'OFF'
+    | 'TOO_SOON'
+    | 'NOT_CURRENT';
+};
+export type ReportSavedResponse = {
+  report: ReportVersion;
+  studyStatus: string;
+  delivery?: ReportDelivery;
+};
+
+/** A report saved as typed text (Findings and Impression); `reason` is required for an edit (a new version). */
+export type TypedReportInput = { findings: string; impression: string; reason?: string };
+
+/** A typed report with everything its letterhead copy shows (the print page and the editor read this). */
+export type TypedReportData = {
+  report: {
+    id: string;
+    version: number;
+    isCurrent: boolean;
+    createdAt: string;
+    findings: string;
+    impression: string;
+    reason: string | null;
+  };
+  radiologistName: string;
+  scan: { name: string; modality: string | null; doneAt: string | null };
+  patient: {
+    uhid: string;
+    name: string;
+    gender: string | null;
+    ageYears: number | null;
+    age: { years: number; months: number; days: number } | null;
+  };
+  doctorName: string;
+  branchName: string;
+  visitDate: string;
+};
+
+/** The format that opens in the browser: a PDF file, and a typed report (made into a PDF by the server). */
+export const reportOpensInBrowser = (format: string): boolean =>
+  format === 'PDF' || format === 'TYPED';
+
+export const API_RADIOLOGY_NOTICES = '/radiology/notices';
+export const API_RADIOLOGY_SETTINGS = '/radiology/settings';
+export const apiRadiologyReportPrintData = (reportId: string) =>
+  `/radiology/reports/${encodeURIComponent(reportId)}/print-data`;
+
+/** The doctor's unseen "New scan report" notices. */
+export type ReportNotices = { count: number; visits: Array<{ visitId: string; reports: number }> };
+
+/** The hospital's Radiology settings. */
+export type RadiologySettings = { autoSend: boolean };
 
 /** The address a report opens at: the browser sends only its cookie, the token is added by the route. */
 export const radiologyReportFileHref = (id: string): string =>
@@ -293,6 +358,8 @@ export type VisitStudy = {
     sizeBytes: number | null;
     createdAt: string;
     lastSharedAt: string | null;
+    /** The doctor's own "New scan report" notice for this report is not seen yet. */
+    unseen?: boolean;
   } | null;
 };
 

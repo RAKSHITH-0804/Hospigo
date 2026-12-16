@@ -58,7 +58,8 @@ export type SettingsSection = {
     | 'pharmacyOrders'
     | 'radiologyScans'
     | 'radiologyConsumables'
-    | 'radiologyUpload';
+    | 'radiologyUpload'
+    | 'radiologyOptions';
   route: string;
   /** Where it lives: Settings (configuration, the default) or Administration (people). */
   area?: 'administration';
@@ -277,6 +278,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     copyKey: 'radiologyUpload',
     route: `${SETTINGS_BASE_ROUTE}/radiology-upload`,
     permission: 'radiology.import',
+    module: 'RADIOLOGY',
+  },
+  {
+    id: 'radiology-options',
+    group: 'radiology',
+    copyKey: 'radiologyOptions',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-options`,
+    permission: 'radiology.settings.write',
     module: 'RADIOLOGY',
   },
 ];

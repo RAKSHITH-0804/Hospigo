@@ -796,6 +796,7 @@ describe('patients pages', () => {
           'radiology-scans': 'radiology.catalogue.read',
           'radiology-consumables': 'radiology.stock.read',
           'radiology-upload': 'radiology.import',
+          'radiology-options': 'radiology.settings.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }

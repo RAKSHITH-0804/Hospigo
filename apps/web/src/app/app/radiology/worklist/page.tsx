@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: staffCopy.radiology.pageTitles.workli
 /** Radiology, Scan work list: the paid scans still to do (the API checks the permission and every step). */
 export default async function RadiologyWorklistPage() {
   const session = await requirePermission(RADIOLOGY_PERMISSION.worklistRead);
+  const held = new Set(session.permissions ?? []);
   const result = await fetchStaffOnServer<StudiesResponse>(
     `${API_RADIOLOGY_STUDIES}?status=BILLED,IN_PROGRESS`,
   );
@@ -18,7 +19,14 @@ export default async function RadiologyWorklistPage() {
     <RadiologyWorklist
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
-      canPerform={session.permissions?.includes(RADIOLOGY_PERMISSION.scanPerform) ?? false}
+      canPerform={held.has(RADIOLOGY_PERMISSION.scanPerform)}
+      report={{
+        read: held.has(RADIOLOGY_PERMISSION.reportRead),
+        upload: held.has(RADIOLOGY_PERMISSION.reportUpload),
+        version: held.has(RADIOLOGY_PERMISSION.reportVersion),
+        type: held.has(RADIOLOGY_PERMISSION.reportReplace),
+        share: held.has(RADIOLOGY_PERMISSION.reportShare),
+      }}
     />
   );
 }

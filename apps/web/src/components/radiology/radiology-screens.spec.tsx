@@ -210,7 +210,8 @@ describe('Scan reports', () => {
         initial={list(done)}
         initialErrorCode={null}
         canUpload
-        canReplace
+        canVersion
+        canType
         canRead
       />,
     );
@@ -237,7 +238,8 @@ describe('Scan reports', () => {
         initial={list(done)}
         initialErrorCode={null}
         canUpload
-        canReplace
+        canVersion
+        canType
         canRead
       />,
     );
@@ -250,7 +252,7 @@ describe('Scan reports', () => {
     );
   });
 
-  it('replacing needs a written reason; only a holder of the replace code sees the button', async () => {
+  it('replacing needs a written reason; only a holder of the version code sees the button', async () => {
     up.replaceReport.mockResolvedValue({
       ok: true,
       data: { report: {} as never, studyStatus: 'REPORTED' },
@@ -261,11 +263,14 @@ describe('Scan reports', () => {
         initial={list(reported)}
         initialErrorCode={null}
         canUpload
-        canReplace
+        canVersion
+        canType
         canRead
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Replace the report of Meena Rao/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Upload a new version of the report of Meena Rao/ }),
+    );
     const submit = (await screen.findByRole('button', {
       name: rep.saveReplace,
     })) as HTMLButtonElement;
@@ -286,11 +291,14 @@ describe('Scan reports', () => {
         initial={list(reported)}
         initialErrorCode={null}
         canUpload
-        canReplace={false}
+        canVersion={false}
+        canType={false}
         canRead
       />,
     );
-    expect(screen.queryByRole('button', { name: /Replace the report of/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Upload a new version of the report of/ }),
+    ).toBeNull();
   });
 
   it('opens a report through our own route (no token in the address); hidden without the read code', () => {
@@ -299,7 +307,8 @@ describe('Scan reports', () => {
         initial={list(reported)}
         initialErrorCode={null}
         canUpload
-        canReplace
+        canVersion
+        canType
         canRead
       />,
     );
@@ -313,7 +322,8 @@ describe('Scan reports', () => {
         initial={list(reported)}
         initialErrorCode={null}
         canUpload={false}
-        canReplace={false}
+        canVersion={false}
+        canType={false}
         canRead={false}
       />,
     );
@@ -358,7 +368,8 @@ describe('Scan reports', () => {
         initial={list(reported)}
         initialErrorCode={null}
         canUpload
-        canReplace
+        canVersion
+        canType
         canRead
       />,
     );
@@ -370,5 +381,61 @@ describe('Scan reports', () => {
     expect(within(dialog).getByRole('link', { name: rep.download }).getAttribute('href')).toBe(
       '/api/staff/radiology/reports/r8/file',
     );
+  });
+});
+
+describe('Scan reports: who sees which report buttons', () => {
+  const doneRow = study({ id: 'd1', status: 'DONE', doneAt: '2026-12-16T05:20:00.000Z' });
+  const typedRow = study({
+    id: 'd2',
+    status: 'REPORTED',
+    doneAt: '2026-12-16T05:20:00.000Z',
+    report: { id: 'rt', version: 2, format: 'TYPED' },
+  });
+  const fileRow = study({
+    id: 'd3',
+    status: 'REPORTED',
+    doneAt: '2026-12-16T05:20:00.000Z',
+    report: { id: 'rf', version: 1, format: 'PDF' },
+  });
+
+  it('the radiologist can type a report that is not there yet, and edit or retype a reported one', () => {
+    render(
+      <RadiologyReports
+        initial={list(doneRow, typedRow, fileRow)}
+        initialErrorCode={null}
+        canUpload
+        canVersion
+        canType
+        canRead
+        canShare
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Type the report of Meena Rao/ })).toBeTruthy();
+    // a typed report is edited; a file report can be typed as a new version
+    expect(screen.getByText(rep.editTyped)).toBeTruthy();
+    expect(screen.getByText(rep.typeNewVersion)).toBeTruthy();
+    expect(screen.getAllByText(/Version 2 · Typed/).length).toBeGreaterThan(0);
+  });
+
+  it('the technician uploads files and new versions but never gets a Type or Edit button', () => {
+    render(
+      <RadiologyReports
+        initial={list(doneRow, typedRow, fileRow)}
+        initialErrorCode={null}
+        canUpload
+        canVersion
+        canType={false}
+        canRead
+        canShare
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Upload the report of Meena Rao/ })).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: /Upload a new version of the report/ }).length,
+    ).toBe(2);
+    expect(screen.queryByText(rep.type)).toBeNull();
+    expect(screen.queryByText(rep.editTyped)).toBeNull();
+    expect(screen.queryByText(rep.typeNewVersion)).toBeNull();
   });
 });

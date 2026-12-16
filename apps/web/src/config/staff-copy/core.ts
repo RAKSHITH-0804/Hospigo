@@ -590,6 +590,7 @@ export const coreCopy = {
       radiologyScans: 'Scans and prices',
       radiologyConsumables: 'Contrast and film',
       radiologyUpload: 'Upload scan list',
+      radiologyOptions: 'Report sending',
     },
     groups: {
       hospital: 'Hospital',
@@ -820,6 +821,7 @@ export const coreCopy = {
         'radiology-scans': helpOf(radiologyCopy.scans.help),
         'radiology-consumables': helpOf(radiologyCopy.consumables.help),
         'radiology-upload': helpOf(radiologyCopy.upload.help),
+        'radiology-options': helpOf(radiologyCopy.options.help),
         'print-values': {
           what: 'These are short texts you define once, such as a helpline number, and then place on a printed slip, receipt or prescription.',
           steps: [

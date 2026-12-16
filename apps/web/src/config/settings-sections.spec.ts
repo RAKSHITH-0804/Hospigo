@@ -39,7 +39,10 @@ describe('the settings menu', () => {
           'pharmacy-orders',
         ],
       ],
-      ['radiology', ['radiology-scans', 'radiology-consumables', 'radiology-upload']],
+      [
+        'radiology',
+        ['radiology-scans', 'radiology-consumables', 'radiology-upload', 'radiology-options'],
+      ],
     ]);
   });
 

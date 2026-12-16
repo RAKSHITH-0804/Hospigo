@@ -24,7 +24,8 @@ export default async function RadiologyReportsPage() {
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
       canUpload={held.has(P.reportUpload)}
-      canReplace={held.has(P.reportReplace)}
+      canVersion={held.has(P.reportVersion)}
+      canType={held.has(P.reportReplace)}
       canRead={held.has(P.reportRead)}
       canShare={held.has(P.reportShare)}
     />
