@@ -323,8 +323,99 @@ describe('patients pages', () => {
       canEditSymptoms: false,
       canSeeTests: false,
       canViewHistory: false,
+      canSeeConsultation: false,
       visitsTab: { status: 'noAccess' },
       billsTab: { status: 'noAccess' },
+      // no Radiology report right: the Reports tab is not offered
+      reportsTab: null,
+    });
+  });
+
+  describe('record page: Reports tab and Consultation column (Radiology batch 2, item E)', () => {
+    const REPORTS_PATH = '/radiology/patients/p1/reports';
+    const reportsPage = { items: [{ id: 's1' }], total: 1, page: 1, pageSize: 10 };
+    const RADIOLOGY_ON = { enabledModules: [{ code: 'OPD' }, { code: 'RADIOLOGY' }] };
+
+    function withReports(reportsResult: unknown) {
+      return async (requested: string) =>
+        requested === CONFIG_PATH
+          ? ok(formConfig)
+          : requested === REPORTS_PATH
+            ? reportsResult
+            : requested === OVERVIEW_PATH
+              ? ok(overviewData)
+              : ok(patient);
+    }
+
+    it('asks for the scan reports only with the report right AND Radiology on for the branch', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], RADIOLOGY_ON),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      render(await PatientRecordPage(idParams));
+      expect(fetchMock).toHaveBeenCalledWith(REPORTS_PATH, { page: 1, pageSize: 10 });
+      expect(propsOf('patient-record').reportsTab).toEqual({ status: 'ok', data: reportsPage });
+    });
+
+    it('never asks for them when Radiology is off or the right is missing', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], {
+          enabledModules: [{ code: 'OPD' }],
+        }),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      const first = render(await PatientRecordPage(idParams));
+      expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain(REPORTS_PATH);
+      expect(propsOf('patient-record').reportsTab).toBeNull();
+      first.unmount();
+      fetchMock.mockClear();
+      requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read'], RADIOLOGY_ON));
+      render(await PatientRecordPage(idParams));
+      expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain(REPORTS_PATH);
+      expect(propsOf('patient-record').reportsTab).toBeNull();
+    });
+
+    it('reads the page from the address; a refusal or not found is "not available", another failure is shown calmly', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], RADIOLOGY_ON),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      const first = render(
+        await PatientRecordPage({
+          ...idParams,
+          searchParams: Promise.resolve({ rp: '3', tab: 'reports' }),
+        }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(REPORTS_PATH, { page: 3, pageSize: 10 });
+      expect(propsOf('patient-record').initialTab).toBe('reports');
+      first.unmount();
+      for (const status of ['forbidden', 'notFound']) {
+        fetchMock.mockImplementation(withReports({ status }));
+        const r = render(await PatientRecordPage(idParams));
+        expect(propsOf('patient-record').reportsTab).toEqual({ status: 'noAccess' });
+        r.unmount();
+      }
+      fetchMock.mockImplementation(withReports({ status: 'error', code: 'UNAVAILABLE' }));
+      render(await PatientRecordPage(idParams));
+      expect(propsOf('patient-record').reportsTab).toMatchObject({ status: 'error' });
+    });
+
+    it('the Consultation column follows the print right or the history right, nothing else', async () => {
+      for (const [codes, shown] of [
+        [['patients.registry.read'], false],
+        [['patients.registry.read', 'opd.visits.read'], false],
+        [['patients.registry.read', 'opd.prints.clinical'], true],
+        [['patients.registry.read', 'patients.history.view_all'], true],
+      ] as const) {
+        requireKindMock.mockResolvedValue(hospitalSession([...codes]));
+        fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
+        const r = render(await PatientRecordPage(idParams));
+        expect([codes.join(','), propsOf('patient-record').canSeeConsultation]).toEqual([
+          codes.join(','),
+          shown,
+        ]);
+        r.unmount();
+      }
     });
   });
 

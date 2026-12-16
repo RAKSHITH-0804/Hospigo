@@ -352,6 +352,22 @@ export const radiologyCopy = {
     },
   },
   /** The doctor's list of the scans of this visit, under the consultation. */
+  /** The Reports tab on the patient page. */
+  patientReports: {
+    heading: 'Scan reports',
+    ariaLabel: 'Scans and reports of this patient',
+    emptyTitle: 'No scans yet',
+    emptyDescription:
+      'Scans ordered for this patient in this branch will appear here with their reports.',
+    noAccessTitle: 'Not available',
+    noAccessDescription: 'You do not have permission to see the scan reports.',
+    loadErrorTitle: 'Scan reports could not be loaded',
+    columns: { scan: 'Scan', date: 'Date', doctor: 'Doctor', status: 'Status', report: 'Report' },
+    walkIn: 'Walk-in',
+    emergency: 'Emergency',
+    reportNotReady: 'Report not ready',
+    versionLine: 'Version {version} · {format}',
+  },
   visitScans: {
     title: 'Scan reports',
     loadError: 'The scan reports could not be loaded.',

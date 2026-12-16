@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
+import { ConsultationViewButton } from '@/components/opd/consultation-view';
 import { SymptomsLine } from '@/components/opd/symptoms-line';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { visitTestsPath } from '@/lib/opd/tests-client';
@@ -63,7 +64,7 @@ function typeLabel(type: VisitView['visitType']): string {
 }
 
 /** Previous / next as plain links, so the lists stay server-rendered. */
-function Pager({
+export function Pager({
   hrefFor,
   data,
 }: {
@@ -119,6 +120,8 @@ export function VisitsPanel({
   canRequestRefund = false,
   canSeeTests = false,
   canEditSymptoms = false,
+  canSeeConsultation = false,
+  patientId,
 }: {
   tab: VisitsTabData;
   hrefFor: (page: number) => string;
@@ -130,6 +133,10 @@ export function VisitsPanel({
   canSeeTests?: boolean;
   /** Reception may change the symptoms of a waiting visit (opd.visits.create). */
   canEditSymptoms?: boolean;
+  /** The Consultation column (the read-only summary of a completed visit). */
+  canSeeConsultation?: boolean;
+  /** The patient whose visits these are (the summary is read through the patient). */
+  patientId?: string;
 }) {
   if (tab.status !== 'ok') {
     return <Unavailable tab={tab} />;
@@ -164,6 +171,24 @@ export function VisitsPanel({
                 editable={canEditSymptoms && v.status === 'WAITING'}
               />
             ),
+          } satisfies DataTableColumn<VisitView>,
+        ]
+      : []),
+    ...(canSeeConsultation && patientId
+      ? [
+          {
+            id: 'consultation',
+            header: staffCopy.opd.consultationSummary.caption,
+            cell: (v: VisitView) =>
+              v.status === 'COMPLETED' && v.visitType !== 'SCAN_ORDER' ? (
+                <ConsultationViewButton
+                  patientId={patientId}
+                  visitId={v.id}
+                  visitDate={v.visitDate}
+                />
+              ) : (
+                '—'
+              ),
           } satisfies DataTableColumn<VisitView>,
         ]
       : []),

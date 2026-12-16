@@ -8,7 +8,11 @@ import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION as P } from './radiology.co
  * status list and the bills) see every scan of the active branch; the route's own permission still decides what they may do. Anyone else who may read reports (a doctor) sees ONLY the scans of the visits that are their own; a
  * person with no doctor profile sees none. The rule is applied in every route that returns a scan or a report file.
  */
-export type StudyScope = { all: true } | { all: false; ownDoctorId: string | null };
+export type StudyScope =
+  { all: true; ownDoctorId?: string | null } | { all: false; ownDoctorId: string | null };
+
+/** The hospital-wide clinical history right of a doctor: whoever may open any patient's whole history may also see the scan reports of that patient. */
+const HISTORY_VIEW_ALL = 'patients.history.view_all';
 
 export async function studyScope(
   tx: TenantTx,
@@ -27,6 +31,11 @@ export async function studyScope(
     where: { tenantId: actor.tenantId, userId: actor.userId },
     select: { id: true },
   });
+  // A doctor who may read any patient's whole history sees every scan report of the branch, not only their own visits'
+  // (their own "new report" notices still follow their own doctor profile).
+  if (await access.can(HISTORY_VIEW_ALL, actor.branchId)) {
+    return { all: true, ownDoctorId: profile?.id ?? null };
+  }
   return { all: false, ownDoctorId: profile?.id ?? null };
 }
 

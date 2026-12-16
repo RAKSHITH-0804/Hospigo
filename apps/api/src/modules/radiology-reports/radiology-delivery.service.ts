@@ -6,7 +6,7 @@ import { AccessService } from '../access/access.service';
 import { HospitalSenderService } from '../messaging/hospital-sender.service';
 import { MESSAGE_PROVIDER, type MessageProvider } from '../messaging/message.provider';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
-import { conflict, notFound, radiologyError } from '../radiology-core/radiology-errors';
+import { conflict, forbidden, notFound, radiologyError } from '../radiology-core/radiology-errors';
 import { scopeFilter, studyScope } from '../radiology-core/radiology-scope';
 import {
   RADIOLOGY_AUDIT,
@@ -101,22 +101,21 @@ export class RadiologyDeliveryService {
         },
       });
       // the doctor's own "new report" notices that are still unseen (staff have none)
-      const unseen =
-        !scope.all && scope.ownDoctorId
-          ? new Set(
-              (
-                await tx.radiologyReportNotice.findMany({
-                  where: {
-                    tenantId: actor.tenantId,
-                    doctorProfileId: scope.ownDoctorId,
-                    studyId: { in: rows.map((r) => r.id) },
-                    seenAt: null,
-                  },
-                  select: { reportId: true },
-                })
-              ).map((n) => n.reportId),
-            )
-          : new Set<string>();
+      const unseen = scope.ownDoctorId
+        ? new Set(
+            (
+              await tx.radiologyReportNotice.findMany({
+                where: {
+                  tenantId: actor.tenantId,
+                  doctorProfileId: scope.ownDoctorId,
+                  studyId: { in: rows.map((r) => r.id) },
+                  seenAt: null,
+                },
+                select: { reportId: true },
+              })
+            ).map((n) => n.reportId),
+          )
+        : new Set<string>();
       const phoneKnown = this.phoneOf(visit.patient.phone) !== null;
       return {
         // a person who may send sees only whether sending can work, never the number
@@ -141,6 +140,108 @@ export class RadiologyDeliveryService {
                   createdAt: current.createdAt.toISOString(),
                   lastSharedAt: current.shares[0]?.createdAt.toISOString() ?? null,
                   unseen: unseen.has(current.id),
+                }
+              : null,
+          };
+        }),
+      };
+    });
+  }
+
+  /**
+   * The scans and reports of ONE patient across all visits and reception orders of the active branch (the patient page's
+   * Reports tab). Radiology and reception staff see every scan of the patient; a doctor who may read any patient's history
+   * sees them all too; any other doctor only the scans of their own visits; a person with no scope sees nothing.
+   * Needs the right to read the patient registry as well, so the list never reaches someone who cannot open the patient.
+   */
+  async forPatient(
+    actor: RadiologyActor,
+    patientId: string,
+    query: { page: number; pageSize: number },
+  ) {
+    return this.tenantDb.withTenant(async (tx) => {
+      if (!(await this.access.can('patients.registry.read', actor.branchId))) {
+        return forbidden('PATIENT_RECORD_NOT_ALLOWED');
+      }
+      const only = scopeFilter(await studyScope(tx, this.access, actor));
+      if (!only) {
+        return notFound();
+      }
+      const patient = await tx.patient.findFirst({
+        where: { id: patientId, tenantId: actor.tenantId },
+        select: { id: true },
+      });
+      if (!patient) {
+        return notFound();
+      }
+      const where = {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        patientId,
+        // a doctor without the history right: only the studies of their own visits
+        ...(only.visit ? { visit: only.visit } : {}),
+      };
+      const total = await tx.radiologyStudy.count({ where });
+      const rows = await tx.radiologyStudy.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          codeSnapshot: true,
+          nameSnapshot: true,
+          modality: true,
+          status: true,
+          emergency: true,
+          createdAt: true,
+          reportedAt: true,
+          visit: {
+            select: {
+              visitType: true,
+              doctor: { select: { user: { select: { displayName: true } } } },
+            },
+          },
+          reports: {
+            where: { isCurrent: true },
+            select: {
+              id: true,
+              version: true,
+              format: true,
+              contentType: true,
+              sizeBytes: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+      return {
+        total,
+        page: query.page,
+        pageSize: query.pageSize,
+        items: rows.map((r) => {
+          const current = r.reports[0];
+          return {
+            id: r.id,
+            code: r.codeSnapshot,
+            name: r.nameSnapshot,
+            modality: r.modality,
+            status: r.status,
+            emergency: r.emergency,
+            // the day the scan was ordered and paid; the report day is shown once there is a report
+            orderedAt: r.createdAt.toISOString(),
+            reportedAt: r.reportedAt?.toISOString() ?? null,
+            // empty for a walk-in (a reception order with no referring doctor)
+            doctorName: r.visit.doctor?.user.displayName ?? null,
+            orderType: r.visit.visitType,
+            report: current
+              ? {
+                  id: current.id,
+                  version: current.version,
+                  format: current.format,
+                  contentType: current.contentType,
+                  sizeBytes: current.sizeBytes,
+                  createdAt: current.createdAt.toISOString(),
                 }
               : null,
           };

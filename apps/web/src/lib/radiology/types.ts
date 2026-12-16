@@ -451,3 +451,44 @@ export type ReceptionOrderBody = {
   idempotencyKey: string;
 };
 export type ReceptionOrderResponse = { replayed: boolean; visitId: string };
+
+// ------------------------------------------------------------------------------------ patient page: Reports tab
+
+export const apiRadiologyPatientReports = (patientId: string) =>
+  `/radiology/patients/${encodeURIComponent(patientId)}/reports`;
+
+/** One scan of the patient with its current report (the Reports tab on the patient page). */
+export type PatientReportItem = {
+  id: string;
+  code: string;
+  name: string;
+  modality: string | null;
+  status: StudyStatus;
+  emergency: boolean;
+  orderedAt: string;
+  reportedAt: string | null;
+  /** Empty for a walk-in scan ordered at the reception with no referring doctor. */
+  doctorName: string | null;
+  orderType: string;
+  report: {
+    id: string;
+    version: number;
+    format: string;
+    contentType: string | null;
+    sizeBytes: number | null;
+    createdAt: string;
+  } | null;
+};
+
+export type PatientReportsResponse = {
+  items: PatientReportItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+/** What the record page knows about the Reports tab: the tab is absent, or loaded, or refused, or failed. */
+export type PatientReportsTabData =
+  | { status: 'ok'; data: PatientReportsResponse }
+  | { status: 'noAccess' }
+  | { status: 'error'; message: string };

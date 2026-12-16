@@ -481,6 +481,7 @@ export const coreCopy = {
       tabOverview: 'Overview',
       tabVisits: 'Visits',
       tabBills: 'Bills',
+      tabReports: 'Reports',
       editAction: 'Edit',
       notFoundTitle: 'Patient not found',
       notFoundDescription: 'That record is not available for this hospital.',

@@ -1,6 +1,13 @@
-import { Controller, Get, Param, Req, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Param,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
@@ -37,5 +44,25 @@ export class PatientHistoryController {
       return this.history.history('invalid-id', actorOf(req));
     }
     return this.history.history(patientId, actorOf(req));
+  }
+
+  @Get('patients/:patientId/visits/:visitId/summary')
+  @RequireAnyPermission([
+    { code: 'opd.prints.clinical', module: 'OPD' },
+    { code: 'patients.history.view_all' },
+  ])
+  @ApiOperation({
+    summary:
+      'The read-only summary of one completed visit of the patient (symptoms, diagnosis, advice, prescription, tests ordered, pen writing). The history right opens any visit of the patient; the print right only a visit of the active branch. Every read is audited.',
+  })
+  async summary(
+    @Req() req: HttpReq,
+    @Param('patientId') patientId: string,
+    @Param('visitId') visitId: string,
+  ) {
+    if (!ID.test(patientId) || !ID.test(visitId)) {
+      throw new BadRequestException('id is not valid');
+    }
+    return this.history.visitSummary(patientId, visitId, actorOf(req));
   }
 }

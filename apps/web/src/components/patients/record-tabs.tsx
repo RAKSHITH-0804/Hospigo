@@ -8,8 +8,14 @@ const copy = staffCopy.patients.record;
 export const RECORD_TAB_OVERVIEW = 'overview';
 export const RECORD_TAB_VISITS = 'visits';
 export const RECORD_TAB_BILLS = 'bills';
+export const RECORD_TAB_REPORTS = 'reports';
 
-const TAB_VALUES: readonly string[] = [RECORD_TAB_OVERVIEW, RECORD_TAB_VISITS, RECORD_TAB_BILLS];
+const TAB_VALUES: readonly string[] = [
+  RECORD_TAB_OVERVIEW,
+  RECORD_TAB_VISITS,
+  RECORD_TAB_BILLS,
+  RECORD_TAB_REPORTS,
+];
 
 export function isRecordTab(value: string | null | undefined): value is string {
   return typeof value === 'string' && TAB_VALUES.includes(value);
@@ -43,15 +49,22 @@ export function RecordTabs({
   overview,
   visits,
   bills,
+  reports,
   initialTab = RECORD_TAB_OVERVIEW,
 }: {
   overview: ReactNode;
   visits: ReactNode;
   bills: ReactNode;
+  /** The scan reports of the patient; the tab is absent when it is not given (Radiology off, or no right to see it). */
+  reports?: ReactNode;
   /** Which tab opens first (the visits pager links reopen the visits tab). */
   initialTab?: string;
 }) {
-  const [tab, setTab] = useState(isRecordTab(initialTab) ? initialTab : RECORD_TAB_OVERVIEW);
+  const [tab, setTab] = useState(
+    isRecordTab(initialTab) && (initialTab !== RECORD_TAB_REPORTS || reports)
+      ? initialTab
+      : RECORD_TAB_OVERVIEW,
+  );
   return (
     <RecordTabContext.Provider value={setTab}>
       <Tabs
@@ -59,6 +72,7 @@ export function RecordTabs({
           { value: RECORD_TAB_OVERVIEW, label: copy.tabOverview },
           { value: RECORD_TAB_VISITS, label: copy.tabVisits },
           { value: RECORD_TAB_BILLS, label: copy.tabBills },
+          ...(reports ? [{ value: RECORD_TAB_REPORTS, label: copy.tabReports }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -72,6 +86,11 @@ export function RecordTabs({
       <TabPanel when={RECORD_TAB_BILLS} value={tab}>
         {bills}
       </TabPanel>
+      {reports ? (
+        <TabPanel when={RECORD_TAB_REPORTS} value={tab}>
+          {reports}
+        </TabPanel>
+      ) : null}
     </RecordTabContext.Provider>
   );
 }

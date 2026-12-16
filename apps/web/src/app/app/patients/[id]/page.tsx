@@ -27,6 +27,11 @@ import {
   serverErrorCode,
 } from '@/lib/patients/server';
 import type { FormConfigResponse, PatientDetail } from '@/lib/patients/types';
+import {
+  apiRadiologyPatientReports,
+  type PatientReportsResponse,
+  type PatientReportsTabData,
+} from '@/lib/radiology/types';
 
 export const metadata: Metadata = { title: staffCopy.pageTitles.patientRecord };
 
@@ -43,6 +48,13 @@ export default async function PatientRecordPage({
   const permissions = session.permissions ?? [];
   const canReadVisits = permissions.includes('opd.visits.read');
   const canReadBills = permissions.includes('opd.billing.read');
+  // the Reports tab needs Radiology on for the branch, the right to read reports and (checked again by the API) the patient record
+  const canReadReports =
+    permissions.includes('radiology.report.read') &&
+    (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY');
+  const canSeeConsultation =
+    permissions.includes('opd.prints.clinical') ||
+    permissions.includes('patients.history.view_all');
   const canCreateVisit =
     permissions.includes('opd.visits.create') && permissions.includes('opd.billing.collect');
   const query = (await searchParams) ?? {};
@@ -58,10 +70,16 @@ export default async function PatientRecordPage({
       : query[opdWebConfig.billsPageParam],
   );
   const billsPage = Number.isInteger(rawBillsPage) && rawBillsPage >= 1 ? rawBillsPage : 1;
+  const rawReportsPage = Number(
+    Array.isArray(query[opdWebConfig.reportsPageParam])
+      ? undefined
+      : query[opdWebConfig.reportsPageParam],
+  );
+  const reportsPage = Number.isInteger(rawReportsPage) && rawReportsPage >= 1 ? rawReportsPage : 1;
   const initialTab = typeof query.tab === 'string' ? query.tab : undefined;
 
   // Independent fetches run in parallel (one wait, not sequential).
-  const [detail, config, visits, bills, summary] = await Promise.all([
+  const [detail, config, visits, bills, summary, reports] = await Promise.all([
     fetchStaffOnServer<PatientDetail>(`${API_PATIENTS}/${encodeURIComponent(id)}`),
     fetchStaffOnServer<FormConfigResponse>(API_PATIENT_FORM_CONFIG),
     canReadVisits
@@ -79,6 +97,12 @@ export default async function PatientRecordPage({
     // ONE summary call (last 3 visits and bills, follow-up window, same phone): the API leaves out what this
     // caller may not see
     fetchStaffOnServer<PatientOverviewData>(apiPatientOverviewPath(id)),
+    canReadReports
+      ? fetchStaffOnServer<PatientReportsResponse>(apiRadiologyPatientReports(id), {
+          page: reportsPage,
+          pageSize: opdWebConfig.visitsPageSize,
+        })
+      : Promise.resolve(null),
   ]);
 
   let visitsTab: VisitsTabData = { status: 'noAccess' };
@@ -99,6 +123,16 @@ export default async function PatientRecordPage({
         : bills.status === 'forbidden'
           ? { status: 'noAccess' }
           : { status: 'error', message: opdErrorMessageFor(serverErrorCode(bills)) };
+  }
+
+  let reportsTab: PatientReportsTabData | null = null;
+  if (reports) {
+    reportsTab =
+      reports.status === 'ok'
+        ? { status: 'ok', data: reports.data }
+        : reports.status === 'forbidden' || reports.status === 'notFound'
+          ? { status: 'noAccess' }
+          : { status: 'error', message: opdErrorMessageFor(serverErrorCode(reports)) };
   }
 
   if (detail.status === 'notFound') {
@@ -133,8 +167,10 @@ export default async function PatientRecordPage({
       canEditSymptoms={permissions.includes('opd.visits.create')}
       canSeeTests={permissions.includes('opd.investigations.bill')}
       canViewHistory={permissions.includes('patients.history.view_all')}
+      canSeeConsultation={canSeeConsultation}
       visitsTab={visitsTab}
       billsTab={billsTab}
+      reportsTab={reportsTab}
       initialTab={initialTab}
     />
   );

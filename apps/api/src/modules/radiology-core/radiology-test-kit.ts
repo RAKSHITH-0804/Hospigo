@@ -36,6 +36,7 @@ const DOCTOR_PERMS = [
   'opd.notes.read',
   'opd.notes.write',
   'opd.investigations.order',
+  'patients.registry.read',
 ] as const;
 /** What the real Receptionist starting set carries (OPD and the Radiology reading codes), taken from the template itself. */
 const REAL_RECEPTIONIST_PERMS: readonly string[] =
@@ -111,6 +112,8 @@ export async function bootRadiologyKit(prefix: string) {
       ...TECHNICIAN_PERMISSIONS,
       ...RADIOLOGIST_PERMISSIONS,
       'opd.refunds.approve',
+      'opd.prints.clinical',
+      'patients.history.view_all',
       ...Object.values(RADIOLOGY_PERMISSION),
     ]),
   ];
@@ -326,6 +329,23 @@ export async function bootRadiologyKit(prefix: string) {
     await owner.doctorProfile.create({
       data: { tenantId: tenant, userId: doc2.id, code: `DOC2_${label}_${stamp}` },
     });
+    // a doctor who may open any patient's whole history (the Doctor starting set carries the code): sees every report of a patient
+    const docHistory = await makeUser(
+      'docHistory',
+      [
+        ...DOCTOR_PERMS,
+        RADIOLOGY_PERMISSION.reportRead,
+        'patients.history.view_all',
+        'opd.prints.clinical',
+      ],
+      [main],
+    );
+    await owner.doctorProfile.create({
+      data: { tenantId: tenant, userId: docHistory.id, code: `DOCH_${label}_${stamp}` },
+    });
+    // what the Nurse may do with clinical data: print only (no history right), in the main branch and in the east branch
+    await makeUser('printer', ['opd.prints.clinical', 'patients.registry.read'], [main]);
+    await makeUser('printerEast', ['opd.prints.clinical', 'patients.registry.read'], [east]);
     return {
       tenant,
       main,

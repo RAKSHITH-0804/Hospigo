@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -30,6 +31,11 @@ function idOf(value: string): string {
   return value;
 }
 
+function positiveInt(raw: string | undefined, fallback: number, max: number): number {
+  const n = Number(raw);
+  return !raw || !Number.isInteger(n) || n < 1 ? fallback : Math.min(n, max);
+}
+
 const SEE_REPORTS = [
   { code: P.reportRead, module: MODULE },
   { code: P.reportUpload, module: MODULE },
@@ -52,6 +58,24 @@ export class RadiologyDeliveryController {
   })
   forVisit(@Req() req: HttpReq, @Param('id') id: string) {
     return this.delivery.forVisit(actorOf(req), idOf(id));
+  }
+
+  @Get('patients/:patientId/reports')
+  @RequirePermission(P.reportRead, { module: MODULE })
+  @ApiOperation({
+    summary:
+      "One patient's scans and reports across all visits and reception orders of the branch (the patient page's Reports tab; also needs the right to read the patient registry)",
+  })
+  forPatient(
+    @Req() req: HttpReq,
+    @Param('patientId') patientId: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.delivery.forPatient(actorOf(req), idOf(patientId), {
+      page: positiveInt(page, 1, Number.MAX_SAFE_INTEGER),
+      pageSize: positiveInt(pageSize, C.listDefaultPageSize, C.listMaxPageSize),
+    });
   }
 
   @Get('notices')
