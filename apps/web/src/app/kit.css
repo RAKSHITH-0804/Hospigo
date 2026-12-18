@@ -1828,3 +1828,10 @@ h1.type-heading {
   outline: var(--border-width) solid var(--ring);
   outline-offset: var(--sp-1);
 }
+
+/* HQ section box: heading and its one-line description sit close, the divider is the head's bottom border. */
+.hq-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}

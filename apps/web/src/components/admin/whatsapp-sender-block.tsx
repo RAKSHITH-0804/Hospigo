@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { HqSection } from '@/components/admin/hq-section';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -86,9 +87,7 @@ export function WhatsappSenderBlock({ hospitalId }: { hospitalId: string }) {
         });
 
   return (
-    <div className="flex flex-col gap-[var(--space-1)]">
-      <p className="type-small font-medium">{copy.heading}</p>
-      <p className="type-small text-muted-foreground">{copy.hint}</p>
+    <HqSection title={copy.heading} description={copy.hint}>
       {stateText ? (
         <p className="type-small" role="status">
           {stateText}
@@ -131,6 +130,6 @@ export function WhatsappSenderBlock({ hospitalId }: { hospitalId: string }) {
         ) : null}
       </div>
       {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
-    </div>
+    </HqSection>
   );
 }

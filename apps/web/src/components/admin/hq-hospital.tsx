@@ -32,6 +32,7 @@ import type {
   IndigoOverview,
 } from '@/lib/indigo/types';
 import { fill } from '@/lib/opd/clinical-format';
+import { HqSection } from '@/components/admin/hq-section';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.admin.hq;
@@ -145,8 +146,7 @@ function PrintTab({
   }
 
   return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <p className="type-small text-muted-foreground">{copy.printHint}</p>
+    <HqSection title={copy.tabPrint} description={copy.printHint}>
       <div className="grid gap-[var(--space-3)] md:grid-cols-2">
         {docTypes.map((docType) => {
           const options = library.templates.filter((t) => t.docType === docType && !t.retired);
@@ -217,7 +217,7 @@ function PrintTab({
           {notice.text}
         </p>
       ) : null}
-    </div>
+    </HqSection>
   );
 }
 
@@ -265,8 +265,7 @@ function SuperAdminTab({
   }
 
   return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <p className="type-small text-muted-foreground">{copy.superAdminHint}</p>
+    <HqSection title={copy.tabSuperAdmin} description={copy.superAdminHint}>
       {list.length === 0 ? (
         <>
           <p className="type-label">{copy.superAdminNone}</p>
@@ -350,7 +349,7 @@ function SuperAdminTab({
       )}
       {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
       {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
-    </div>
+    </HqSection>
   );
 }
 
