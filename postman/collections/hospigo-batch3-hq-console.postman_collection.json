@@ -339,7 +339,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "const h = pm.response.json().hospitals.find((x) => x.code === pm.collectionVariables.get('hospitalCode'));",
+                  "const h = pm.response.json().items.find((x) => x.code === pm.collectionVariables.get('hospitalCode'));",
                   "pm.test('the hospital is in the HQ list', () => pm.expect(h).to.not.equal(undefined));",
                   "pm.collectionVariables.set('hospitalId', h.id);"
                 ]
