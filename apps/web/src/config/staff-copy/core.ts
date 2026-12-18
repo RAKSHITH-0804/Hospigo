@@ -2280,7 +2280,6 @@ export const coreCopy = {
         string
       >,
       shortcutAria: '{tab} of {name}',
-      nameAria: 'Open {name}',
       termsDescription:
         'The words this hospital uses for a few terms, next to the standard wording. Change them on the Terminology page.',
       termsColTerm: 'Term',

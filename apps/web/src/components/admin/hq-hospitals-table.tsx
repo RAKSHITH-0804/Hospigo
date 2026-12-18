@@ -56,11 +56,7 @@ export function HqHospitalsTable({
       id: 'name',
       header: copy.colName,
       cell: (h) => (
-        <Link
-          href={`/admin/hospitals/${h.id}`}
-          className="font-semibold hover:underline"
-          aria-label={fill(copy.nameAria, { name: h.name })}
-        >
+        <Link href={`/admin/hospitals/${h.id}`} className="font-semibold hover:underline">
           {h.name}
         </Link>
       ),

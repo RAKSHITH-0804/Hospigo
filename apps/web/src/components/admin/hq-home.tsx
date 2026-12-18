@@ -33,8 +33,9 @@ export function HqHome({
   const quickAll: Array<{ href: string; label: string } | null> = [
     overview.canManage ? { href: '/admin/onboard', label: consoleCopy.navOnboard } : null,
     { href: '/admin/library', label: staffCopy.library.navLibrary },
-    { href: '/admin/employees', label: consoleCopy.navEmployees },
-    { href: '/admin/activity', label: copy.navActivity },
+    // HQ Staff and the activity log are for the HQ Admin only: the menu hides them, so the quick actions do too
+    overview.canManage ? { href: '/admin/employees', label: consoleCopy.navEmployees } : null,
+    overview.canManage ? { href: '/admin/activity', label: copy.navActivity } : null,
   ];
   const quickLinks = quickAll.filter((l) => l !== null);
   return (
