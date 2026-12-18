@@ -10,6 +10,14 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/indigo/hq-activity.service.ts',
+    'HQ activity log: one call of the hq_activity_feed function through the HQ login (HqPrismaService, not a hospital transaction); the function can only return who, hospital, module, action, kind, result and time; values as parameters',
+  ],
+  [
+    'modules/indigo/indigo-imports.service.ts',
+    'HQ data upload: one call of hq_list_superadmins (the hospital technical owner) through the HQ login, as in HQ print; value as a parameter',
+  ],
+  [
     'modules/pharmacy-billing/pharmacy-dashboard.service.ts',
     'Pharmacy dashboard: three grouped reads (low stock, expiring batches, top sellers) filtered by tenant and branch, values as parameters, on the TenantDb tx; read only',
   ],

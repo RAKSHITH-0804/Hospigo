@@ -236,9 +236,12 @@ describe('the HQ activity log never carries patient or money data (HTTP and data
     await owner.$disconnect();
   });
 
+  // the seeded lines are from November; later lines (other tests, this run) are left out so the first page holds ours
   const get = (token: string, query = '') =>
     request(app.getHttpServer())
-      .get(`/indigo/activity${query}`)
+      .get(
+        `/indigo/activity${query.includes('to=') ? query : `${query}${query ? '&' : '?'}to=2026-11-30`}`,
+      )
       .set({ Authorization: `Bearer ${token}` });
   const ids = (res: request.Response) =>
     (res.body.items as Array<{ id: string }>).map((i) => i.id).filter((id) => /^q\d\d$/.test(id));
