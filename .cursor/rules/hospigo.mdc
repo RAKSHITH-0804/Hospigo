@@ -23,7 +23,7 @@ Monorepo, npm workspaces: `apps/api` (NestJS, Prisma, PostgreSQL) and `apps/web`
 - Every new table has a `tenant_id`, row level security ENABLED and FORCED, and a policy. A test fails when one is missing.
 - Every migration has explicit `GRANT` lines for the roles that need the table. New tables get no automatic grant for `hospigo_app`.
 - A migration that is already pushed is never edited; the next change is a NEW migration.
-- Money is integer paise. Never edited or deleted: reversal entries only. Audit stores field names, never personal values.
+- Money is integer paise. Never edited or deleted: reversal entries only. Audit lines hold the actor's name and role and a code-only record label; never clinical text, notes, patient names or amounts.
 
 ## Code rules
 

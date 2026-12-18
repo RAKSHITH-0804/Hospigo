@@ -1,0 +1,1894 @@
+{
+  "info": {
+    "name": "Hospigo Batch 3: profile photo, activity log, HQ data upload",
+    "description": "Batch 3. Needs the Hospigo Local environment (baseUrl, superPassword, staffPassword, indigoPassword). Run from the repository root so the fixture files are found. Re-running is safe: a repeated upload of the same file answers 409.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "accessCode",
+      "value": "lakeshore-main"
+    },
+    {
+      "key": "hospitalCode",
+      "value": "LAKESHORE"
+    },
+    {
+      "key": "superEmail",
+      "value": "anil.kulkarni@lakeshore.example.org"
+    },
+    {
+      "key": "techEmail",
+      "value": "suresh.pillai@lakeshore.example.org"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "kavita.rao@lakeshore.example.org"
+    },
+    {
+      "key": "hqAdminEmail",
+      "value": "hq.admin@indigo.example.org"
+    },
+    {
+      "key": "hqStaffEmail",
+      "value": "hq.staff@indigo.example.org"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "Login Super Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"{{accessCode}}\",\"email\":\"{{superEmail}}\",\"password\":\"{{superPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login Technician",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tTech', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"{{accessCode}}\",\"email\":\"{{techEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login Receptionist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tRecep', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"{{accessCode}}\",\"email\":\"{{receptionEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login HQ Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tHqAdmin', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hq/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hq",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{hqAdminEmail}}\",\"password\":\"{{indigoPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login HQ Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tHqStaff', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hq/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hq",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{hqStaffEmail}}\",\"password\":\"{{indigoPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Who is the Technician",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('techId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Who is the HQ Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('hqAdminId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "The hospital the uploads go to",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const h = pm.response.json().hospitals.find((x) => x.code === pm.collectionVariables.get('hospitalCode'));",
+                  "pm.test('the hospital is in the HQ list', () => pm.expect(h).to.not.equal(undefined));",
+                  "pm.collectionVariables.set('hospitalId', h.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 Profile photo",
+      "item": [
+        {
+          "name": "Technician adds a photo (PNG, checked by its bytes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('a sha256 comes back', () => pm.expect(pm.response.json().sha256).to.match(/^[0-9a-f]{64}$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/logo-64.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Text renamed .png is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/not-a-picture.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "The Technician sees the photo (private, not shared)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('an image', () => pm.expect(pm.response.headers.get('Content-Type')).to.eql('image/png'));",
+                  "pm.test('private cache', () => pm.expect(pm.response.headers.get('Cache-Control')).to.match(/^private/));",
+                  "pm.test('never sniffed', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo/{{techId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo",
+                "{{techId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A colleague of the same hospital sees it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo/{{techId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo",
+                "{{techId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "An HQ person cannot fetch it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo/{{techId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo",
+                "{{techId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nobody signed in gets nothing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo/{{techId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo",
+                "{{techId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "/auth/me carries the photo version",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('a version', () => pm.expect(pm.response.json().photoVersion).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Technician removes the photo (bytes deleted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "After removal there is no photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/photo/{{techId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "photo",
+                "{{techId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Admin adds a photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/me/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "me",
+                "photo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/logo-64.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Staff sees the HQ photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/me/photo/{{hqAdminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "me",
+                "photo",
+                "{{hqAdminId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A hospital person cannot reach HQ photos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/me/photo/{{hqAdminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "me",
+                "photo",
+                "{{hqAdminId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Admin removes the photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/me/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "me",
+                "photo"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Activity log (hospital)",
+      "item": [
+        {
+          "name": "Super Admin reads the log, newest first",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('whole hospital', () => pm.expect(j.scope).to.eql('HOSPITAL'));",
+                  "pm.test('lines with who and result', () => { pm.expect(j.items.length).to.be.above(0); pm.expect(j.items[0]).to.have.keys(['id','at','actorName','actorRole','branch','module','action','actionType','result','statusCode','entityType','entityLabel']); });",
+                  "pm.test('newest first', () => { const t = j.items.map((i) => Date.parse(i.at)); pm.expect(t).to.eql([...t].sort((a, b) => b - a)); });",
+                  "const text = JSON.stringify(pm.response.json());",
+                  "pm.test('no record content in the lines', () => pm.expect(text).to.not.match(/\"(metadata|reason|entityId)\"/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter: sign-ins",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only sign-ins', () => pm.expect(pm.response.json().items.every((i) => i.actionType === 'LOGIN')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?type=LOGIN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "LOGIN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter: failures",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only failures', () => pm.expect(pm.response.json().items.every((i) => i.result === 'FAILURE')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?result=FAILURE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "result",
+                  "value": "FAILURE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Paging gives a cursor and the next page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('cursor', pm.response.json().nextCursor);",
+                  "pm.test('a cursor', () => pm.expect(pm.response.json().nextCursor).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?size=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Next page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?size=2&cursor={{cursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "2"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{cursor}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "A filter that is not one of the known shapes is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the field', () => pm.expect(pm.response.json().field).to.eql('module'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?module=NOPE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "module",
+                  "value": "NOPE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filters for the screen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity",
+                "filters"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A Receptionist is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecep}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ]
+            }
+          }
+        },
+        {
+          "name": "The refusal is itself a line",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACCESS_REFUSED is logged', () => pm.expect(pm.response.json().items.some((i) => i.action === 'ACCESS_REFUSED')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?q=refused&result=FAILURE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "refused"
+                },
+                {
+                  "key": "result",
+                  "value": "FAILURE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "No token, no log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ]
+            }
+          }
+        },
+        {
+          "name": "An HQ token never reaches the hospital log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Activity log (HQ)",
+      "item": [
+        {
+          "name": "HQ Admin reads every hospital and HQ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('only safe fields', () => pm.expect(j.items[0]).to.have.keys(['id','at','actorName','actorRole','hospital','module','action','actionType','result','statusCode','entityType']));",
+                  "const text = JSON.stringify(j);",
+                  "pm.test('no record label, id, reason or metadata', () => pm.expect(text).to.not.match(/entityLabel|entityId|metadata|reason/));",
+                  "pm.test('no UHID-like number', () => pm.expect(text).to.not.match(/[A-Z]{3,5}\\d{3,}/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter by hospital",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only that hospital', () => pm.expect(pm.response.json().items.every((i) => i.hospital !== null)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity?hospital={{hospitalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "hospital",
+                  "value": "{{hospitalId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter: HQ module",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity?module=HQ",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "module",
+                  "value": "HQ"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Paging",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity?size=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filters for the screen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity",
+                "filters"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Staff does not read it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A hospital token never reaches it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 HQ data upload",
+      "item": [
+        {
+          "name": "What the hospital already holds (counts only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('master lists only', () => pm.expect(j.types.sort()).to.eql(['DOCTOR_FEES','MEDICINES','RADIOLOGY_SCANS','STAFF','SUPPLIERS','TESTS']));",
+                  "pm.test('counts only', () => pm.expect(Object.keys(j.counts).sort()).to.eql(['doctorFees','doctors','medicines','scans','staff','suppliers','tests']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "readiness"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sample file of the staff list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('an Excel file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/templates/STAFF",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "templates",
+                "STAFF"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload tests and prices (a repeat of the same file is refused)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202 or 409', () => pm.expect([202,409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 202) { pm.collectionVariables.set('batchId', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/TESTS/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "TESTS",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/hq-tests.xlsx"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "The batches of the hospital",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json().items.find((i) => i.type === 'TESTS');",
+                  "pm.test('shown as an HQ upload', () => pm.expect(b.createdByName).to.match(/\\(HQ\\)$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A list that is not a master list does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/PATIENTS/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "PATIENTS",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/hq-tests.xlsx"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "A bad file is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/TESTS/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "TESTS",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/not-a-picture.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Staff without the tick is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "readiness"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A hospital token never reaches HQ upload",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/imports/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "imports",
+                "readiness"
+              ]
+            }
+          }
+        },
+        {
+          "name": "The hospital cannot upload the staff list itself",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/imports/STAFF/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "imports",
+                "STAFF",
+                "upload"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/hq-tests.xlsx"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

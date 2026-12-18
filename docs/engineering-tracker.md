@@ -4,6 +4,16 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## HQ console batch (Batch 3, 18 Dec 2026)
+
+| Part | Item                                                                                       | Status                    | Notes                                                                     |
+| ---- | ------------------------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------------------- |
+| A    | Scan status Actions, patient form order, HQ boxes, Terminology tab, hospital list links    | Built (local, not pushed) | `feature/hq-console-batch`                                                |
+| B    | Profile photo (staff and HQ), `/admin/profile`                                             | Built                     | migration `20261221090000`                                                |
+| C    | Activity log: interceptor, sign-in events, reads, hospital page, HQ page and feed function | Built                     | migrations `20261222090000`, `20261222100000`; one extra grant to confirm |
+| D    | HQ Data upload, STAFF list, one-time passwords                                             | Built                     | migration `20261223090000`, permission `hq.upload`                        |
+| F    | Decisions (Q14 to Q17), manual test, Postman, docs                                         | Done                      | `docs/decisions/decisions-hq-console.md`                                  |
+
 ## Phase 2 (OPD)
 
 > **Audit (23 Nov 2026):** `docs/audit/phase2-audit.md` checked Steps 1 to 7e against the plan and the code (294 rows: 247 PASS, 21 PARTIAL, 9 MISSING, 9 DEVIATES, 8 UNVERIFIED). Not built although the plan asked for it: part payment with a balance, pending dues (UC-16), the Emergency flag, and any screen or API to write the masters (prices, fees, number series, branches). The audit ends with 15 questions that need Rakshith's decision.

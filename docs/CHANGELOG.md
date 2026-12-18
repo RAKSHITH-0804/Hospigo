@@ -1,5 +1,14 @@
 # Changelog
 
+## 18 Dec 2026 (HQ console batch: Batch 3; branch feature/hq-console-batch, from feature/radiology-r8-ux-review, not pushed)
+
+- **Small fixes:** Scan status has an Actions column (aligned, stacked on a narrower screen, empty Token column hidden); Register and Edit patient order is Patient details, Address, Relation details; HQ hospital page sections are boxes; the HQ Terminology tab shows the hospital's terms; the hospital list has name links and Modules and Users shortcuts.
+- **Profile photo** for hospital staff and HQ staff (migration `20261221090000_user_photos`): crop in the browser, JPG or PNG by real bytes up to 2 MB, private serving, bytes deleted on Remove, audit lines; minimal `/admin/profile`; the top-right chip avatar is 28 px.
+- **Activity log** (migrations `20261222090000_activity_log`, `20261222100000_hq_activity_feed`): central interceptor for every write, refusals (403), sign-in events, sensitive reads (`@AuditRead`, every GET declares itself), a trigger that stamps who and what, code-only record labels; hospital page `/app/activity` (`audit.read`: Super Admin all, Admin the branches in scope); HQ page `/admin/activity` through `hq_activity_feed`, which can never return a UHID, name, amount, label, reason or metadata. **One grant beyond the approved EXECUTE: `hospigo_security` reads 13 safe columns of `audit_logs`** (see decisions).
+- **HQ Data upload** (migration `20261223090000_hq_import_attribution`, permission `hq.upload`): per hospital, the same Excel engine through the tenant door, master lists only; batches and log lines name the HQ person. **STAFF list**: create-only, no Super Admin or Admin or people-making role, one-time passwords shown once (memory only, 15 minutes).
+- Rule change: CLAUDE.md now says audit lines hold the actor's name and role and a code-only record label.
+- Run `npm run dev:reset` to apply the migrations. Detail: `docs/decisions/decisions-hq-console.md`, manual test: `docs/modules/hq/manual-test.md`.
+
 ## 20 Dec 2026 (Radiology fixes batch 2: reports for the reception, scan order without a visit, patient Reports tab, Report review visit; branch feature/radiology-r8-ux-review)
 
 - **Bug fixed:** the Receptionist opening a scan report from Investigations, Scan status got `{"code":"NOT_AVAILABLE"}` (the scope check treated a person without a doctor profile as a doctor). `radiology.status.read` and `radiology.bills.read` now see every scan of the branch. One test per report type.

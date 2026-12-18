@@ -51,7 +51,7 @@ Self-review at every review gate: after your code and tests are done, do a separ
 - Write fast code from the start: pages must render as fast as possible (one session lookup per request, server first paint, parallel fetches, skeletons).
 - Every table has row level security. Tenant isolation must never be weakened.
 - Money is integer paise, never edited or deleted (reversal entries only).
-- Audit stores field names, not personal values.
+- Audit lines hold the actor's name and role and a code-only record label. Never clinical text, notes, patient names or amounts.
 - The access token never reaches the browser: not in URLs, bodies, logs, `NEXT_PUBLIC` vars. No patient data in browser storage.
 - Web forms are client components calling Next route handlers (no server actions). Route handlers return JSON 401/403 and never redirect. The API enforces permissions (deny by default); never rely on the web side for security.
 - Use the screen well (Rakshith, 21 Nov): no big empty areas and no long scrolling that is not needed. Wide screens get blocks side by side (auto-fit grids), narrow screens stack them; headings, hints and messages stay compact (no reserved blank lines unless a jump would hurt); detail goes in a hover tip or the help block. Check phone, tablet and wide widths. This applies to every page, new and old.
