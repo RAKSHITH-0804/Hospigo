@@ -208,12 +208,12 @@ describe('PatientForm (register)', () => {
     await screen.findByLabelText(/^Full name/);
   }
 
-  it('builds the three blocks from form-config: Patient, Next of kin and reference, Address (nothing collapsed)', async () => {
+  it('builds the three blocks from form-config: Patient details, Address, Relation details (nothing collapsed)', async () => {
     await renderRegister();
     const headings = Array.from(document.querySelectorAll('.patient-form-section-title')).map(
       (h) => h.textContent,
     );
-    expect(headings).toEqual([form.sectionPatient, form.sectionKinReference, form.sectionAddress]);
+    expect(headings).toEqual([form.sectionPatient, form.sectionAddress, form.sectionKinReference]);
     expect(screen.queryByRole('button', { name: /relative details/i })).toBeNull();
     // the hospital's own relative and reference fields are there at once
     expect(field('Title')).toBeTruthy();
@@ -547,7 +547,7 @@ describe('PatientForm (register)', () => {
       'Email',
       'Registration date',
     ]);
-    expect(order(1)).toEqual([
+    expect(order(2)).toEqual([
       'Relation',
       'Relative name',
       'Consultant',
@@ -556,7 +556,7 @@ describe('PatientForm (register)', () => {
       'Organisation',
     ]);
     expect(screen.queryByLabelText(/^Staff number/)).toBeNull();
-    expect(order(2)).toEqual(['State', 'City', 'Address line 1', 'Address line 2', 'Pincode']);
+    expect(order(1)).toEqual(['State', 'City', 'Address line 1', 'Address line 2', 'Pincode']);
     // the design's column spans
     const span = (label: string) =>
       screen

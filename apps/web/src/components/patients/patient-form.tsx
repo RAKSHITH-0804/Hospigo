@@ -169,8 +169,8 @@ function catalogToValueKey(catalogKey: string): TextKey | 'dateOfBirth' | 'ageYe
 /** The three blocks of the form, in the order of the design (each takes the fields of its sections). */
 const FORM_BLOCKS = [
   { id: 'PATIENT', sections: ['PERSONAL', 'CONTACT'] },
-  { id: 'KIN', sections: ['RELATIVE', 'OTHER'] },
   { id: 'ADDRESS', sections: ['ADDRESS'] },
+  { id: 'KIN', sections: ['RELATIVE', 'OTHER'] },
 ] as const;
 
 function isValidEmail(value: string): boolean {
