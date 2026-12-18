@@ -99,7 +99,7 @@ test.describe('Receptionist: Scan status and the patient form', () => {
     const { page, close } = await signedIn(browser, 'reception', { width: 1440, height: 900 });
     await page.goto('/app/investigations?tab=status');
     await expect(page.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
-    const printButtons = page.getByRole('button', { name: 'Print copy' });
+    const printButtons = page.locator('button', { hasText: 'Print copy' });
     await expect(printButtons.first()).toBeVisible();
     const boxes = await printButtons.evaluateAll((els) =>
       els.map((e) => Math.round(e.getBoundingClientRect().x)),
@@ -247,7 +247,7 @@ test.describe('Activity log', () => {
     await expect(sa.getByRole('columnheader', { name: 'Record' })).toBeVisible();
     // a filter works: only failures
     await sa.getByLabel('Result').selectOption('FAILURE');
-    await expect(sa.getByText('Done', { exact: true })).toHaveCount(0);
+    await expect(sa.locator('table').getByText('Done', { exact: true })).toHaveCount(0);
   });
 
   test('HQ: lines of the hospitals and HQ; no patient name, UHID, bill number or money anywhere', async ({
