@@ -17,6 +17,8 @@ export const GLOBAL_TABLES = new Set([
   'hq_user_hospitals',
   'hq_user_permissions',
   'hq_activity_log',
+  // Batch 3: the profile photo of an HQ person (HQ people belong to no hospital).
+  'hq_user_photos',
   // Step 2.1f: the Indigo template library has no hospital column (a hospital sees only what is assigned).
   'print_library_templates',
   'print_library_logos',

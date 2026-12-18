@@ -11,6 +11,7 @@ import { PatientAuthModule } from './modules/patient-auth/patient-auth.module';
 import { NumberingModule } from './modules/numbering/numbering.module';
 import { DoctorProfilesModule } from './modules/doctor-profiles/doctor-profiles.module';
 import { ImagesModule } from './modules/images/images.module';
+import { UserPhotosModule } from './modules/user-photos/user-photos.module';
 import { AccountModule } from './modules/account/account.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { HospitalSettingsModule } from './modules/hospital-settings/hospital-settings.module';
@@ -66,6 +67,7 @@ import { StorageModule } from './modules/storage/storage.module';
     HospitalSettingsModule,
     DoctorProfilesModule,
     ImagesModule,
+    UserPhotosModule,
     StaffModule,
     AccountModule,
     NumberingModule,

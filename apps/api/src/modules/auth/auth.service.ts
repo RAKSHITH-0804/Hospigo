@@ -44,6 +44,8 @@ export type AuthMeResponse = {
   activeBranchName: string | null;
   roleCodes: string[];
   mustChangePassword: boolean;
+  /** Short tag of the current profile photo (changes with the picture), or null when there is none. */
+  photoVersion: string | null;
   /** Hospital only: branches with an active membership. Empty for HQ. */
   branches: AuthMeBranch[];
   /**
@@ -494,6 +496,11 @@ export class AuthService {
               select: { id: true, name: true },
             });
 
+            const photo = await tx.userPhoto.findFirst({
+              where: { userId: hospitalClaims.userId },
+              select: { sha256: true },
+            });
+
             const subscribed = await tx.hospitalModuleSubscription.findMany({
               where: { isActive: true },
               select: { moduleId: true },
@@ -518,6 +525,7 @@ export class AuthService {
             return {
               user,
               branches,
+              photoVersion: photo?.sha256 ? photo.sha256.slice(0, 12) : null,
               activeBranchId: activeBranch?.id ?? hospitalClaims.branchId,
               activeBranchName: activeBranch?.name ?? null,
               enabledModules,
@@ -547,6 +555,7 @@ export class AuthService {
             activeBranchName: data.activeBranchName,
             roleCodes,
             mustChangePassword: data.user.mustChangePassword,
+            photoVersion: data.photoVersion,
             branches: data.branches,
             enabledModules: data.enabledModules,
             permissions,
@@ -565,6 +574,10 @@ export class AuthService {
     if (!user) {
       authFailed();
     }
+    const hqPhoto = await this.hqPrisma.hqUserPhoto.findUnique({
+      where: { hqUserId: user.id },
+      select: { sha256: true },
+    });
     return {
       id: user.id,
       displayName: user.displayName,
@@ -576,6 +589,7 @@ export class AuthService {
       // 'OWNER' in the database is the HQ Admin, 'EMPLOYEE' is HQ Staff (Phase 2.2 names)
       roleCodes: [user.indigoRole === 'EMPLOYEE' ? 'HQ_STAFF' : 'HQ_ADMIN'],
       mustChangePassword: user.mustChangePassword,
+      photoVersion: hqPhoto?.sha256 ? hqPhoto.sha256.slice(0, 12) : null,
       branches: [],
       enabledModules: [],
       permissions: [],

@@ -31,6 +31,8 @@ const HQ_ALLOWED: Record<string, Priv> = {
   indigo_access_log: { select: true, insert: true, update: false, delete: false },
   hq_user_permissions: { select: true, insert: true, update: false, delete: true },
   hq_activity_log: { select: true, insert: true, update: false, delete: false },
+  // Batch 3: the profile photo of an HQ person (column-limited update, never delete).
+  hq_user_photos: { select: true, insert: true, update: false, delete: false },
   // Step 2.1f: the Indigo template library, its assignments and the terminology overrides.
   print_library_templates: { select: true, insert: true, update: true, delete: false },
   print_library_logos: { select: true, insert: true, update: false, delete: false },
@@ -1607,6 +1609,19 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           credentialsSealed: 'v1:aXY=:dGFn:Ym9keQ==',
           enabled: true,
           changedBy: 'indigo',
+        },
+      })
+    ).id;
+    // Batch 3: a profile photo of a hospital user.
+    sampleB.user_photos = (
+      await prisma.userPhoto.create({
+        data: {
+          tenantId: tenantB,
+          userId: sampleB.users!,
+          storageKey: 'user-photos/sample',
+          contentType: 'image/png',
+          byteSize: 10,
+          sha256: 'a'.repeat(64),
         },
       })
     ).id;

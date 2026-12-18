@@ -60,6 +60,7 @@ model HqUser {
   hospitals    HqUserHospital[]
   sessions     HqAuthSession[]
   actionTokens HqAuthActionToken[]
+  photo        HqUserPhoto?
 
   @@map("hq_users")
 }
@@ -279,6 +280,7 @@ model Hospital {
   consultationVersions ConsultationVersion[]
   consultationNoteInks ConsultationNoteInk[]
   patientViewLogs      PatientViewLog[]
+  userPhotos           UserPhoto[]
   id                   String                @id @default(cuid())
   code                 String                @unique
   name                 String
@@ -394,7 +396,7 @@ model Hospital {
   printLibraryAssignments     PrintLibraryAssignment[]
   terminologyOverrides        TerminologyOverride[]
 
-  radiologyStudies RadiologyStudy[]
+  radiologyStudies         RadiologyStudy[]
   radiologyReceptionOrders RadiologyReceptionOrder[]
 
   radiologyContrastConsents RadiologyContrastConsent[]
@@ -526,6 +528,7 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  photo                        UserPhoto?
   hospital                     Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   userBranches                 UserBranch[]
   roleAssignments              RoleAssignment[]
@@ -2165,13 +2168,13 @@ model InvestigationOrder {
   resolvedAt      DateTime?                @map("resolved_at") @db.Timestamptz(3)
   createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  visit      OpdVisit      @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  hospital   Hospital       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  visit      OpdVisit       @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   doctor     DoctorProfile? @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
-  chargeItem ChargeItem    @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
-  billLine   BillLine?     @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
-  orderer    User          @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
-  resolver   User?         @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
+  chargeItem ChargeItem     @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+  billLine   BillLine?      @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  orderer    User           @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  resolver   User?          @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
 
   radiologyStudy RadiologyStudy?
 
@@ -3702,17 +3705,17 @@ model HospitalMessageSender {
 /// emergency). It sits on a visit of type SCAN_ORDER (no token, no consultation bill, never queued) so the bill, the
 /// receipt, the ledger and the refund rules stay the OPD ones. One row per such visit.
 model RadiologyReceptionOrder {
-  id                         String   @id @default(cuid())
-  tenantId                   String   @map("tenant_id")
-  branchId                   String   @map("branch_id")
-  visitId                    String   @map("visit_id")
+  id                        String   @id @default(cuid())
+  tenantId                  String   @map("tenant_id")
+  branchId                  String   @map("branch_id")
+  visitId                   String   @map("visit_id")
   /// The doctor who referred the patient; null for a walk-in (the report then goes to the patient only).
-  referredByDoctorProfileId  String?  @map("referred_by_doctor_profile_id")
-  walkIn                     Boolean  @map("walk_in")
-  emergency                  Boolean  @default(false)
-  idempotencyKey             String   @map("idempotency_key")
-  createdBy                  String   @map("created_by")
-  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  referredByDoctorProfileId String?  @map("referred_by_doctor_profile_id")
+  walkIn                    Boolean  @map("walk_in")
+  emergency                 Boolean  @default(false)
+  idempotencyKey            String   @map("idempotency_key")
+  createdBy                 String   @map("created_by")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital Hospital       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -3725,4 +3728,41 @@ model RadiologyReceptionOrder {
   @@unique([tenantId, idempotencyKey], map: "radiology_reception_orders_key")
   @@index([tenantId, branchId, createdAt], map: "radiology_reception_orders_branch_idx")
   @@map("radiology_reception_orders")
+}
+
+/// Profile photo of a hospital user (one row per user, kept for life). The bytes live in StorageService; Remove deletes the
+/// bytes and clears the storage columns, the row stays. Served only to signed-in users of the same hospital.
+model UserPhoto {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  userId      String   @map("user_id")
+  /// Null once the photo is removed.
+  storageKey  String?  @map("storage_key")
+  contentType String?  @map("content_type")
+  byteSize    Int?     @map("byte_size")
+  sha256      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, userId], map: "user_photos_tenant_user_key")
+  @@map("user_photos")
+}
+
+/// Profile photo of an HQ (Indigo) person. Same idea as UserPhoto; HQ users belong to no hospital.
+model HqUserPhoto {
+  id          String   @id @default(cuid())
+  hqUserId    String   @unique @map("hq_user_id")
+  storageKey  String?  @map("storage_key")
+  contentType String?  @map("content_type")
+  byteSize    Int?     @map("byte_size")
+  sha256      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hqUser HqUser @relation(fields: [hqUserId], references: [id], onDelete: Cascade)
+
+  @@map("hq_user_photos")
 }
