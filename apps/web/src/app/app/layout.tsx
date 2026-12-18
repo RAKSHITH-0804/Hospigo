@@ -98,6 +98,14 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'administration',
     });
   }
+  // The activity log: the Super Admin and the Admin (the permission the system roles hold)
+  if (session.permissions?.includes('audit.read')) {
+    navItems.push({
+      href: '/app/activity',
+      label: staffCopy.activity.navLabel,
+      icon: 'activity',
+    });
+  }
   // Settings: the hospital settings, or only the Pharmacy set-up for a Pharmacy Admin (no hospital settings right)
   if (
     session.permissions?.includes('hospital.settings.read') ||

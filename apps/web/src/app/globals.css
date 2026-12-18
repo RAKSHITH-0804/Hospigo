@@ -4313,3 +4313,22 @@
   border-radius: 9999px;
   box-shadow: 0 0 0 999px rgb(0 0 0 / 0.35);
 }
+
+/* Activity log: the filters sit side by side on a wide screen and stack on a narrow one. */
+.activity-filters {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+}
+.activity-filters-clear {
+  display: flex;
+  align-items: end;
+}
+.activity-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

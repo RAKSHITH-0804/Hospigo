@@ -9,6 +9,7 @@ export const ACTIVITY_MODULE_PREFIXES: ReadonlyArray<readonly [string, string]> 
   ['/patient', 'PATIENT_APP'],
   ['/doctor-profiles', 'OPD'],
   ['/staff', 'ADMIN'],
+  ['/activity', 'ADMIN'],
   ['/roles', 'ADMIN'],
   ['/settings', 'SETTINGS'],
   ['/terminology', 'SETTINGS'],

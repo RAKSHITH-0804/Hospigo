@@ -45,7 +45,7 @@ function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | u
 function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
   const labels = staffCopy.nav.groups;
   const modules = new Set(['ipd', 'pharmacy', 'lab']);
-  const manage = new Set(['administration', 'settings']);
+  const manage = new Set(['administration', 'activity', 'settings']);
   const out: ShellNavGroup[] = [
     {
       label: labels.workspace,
