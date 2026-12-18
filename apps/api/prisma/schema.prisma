@@ -93,15 +93,28 @@ model HqUserPermission {
 /// Who in HQ changed what, in which hospital (names and ids only; append-only, Phase 2.2).
 model HqActivityLog {
   id         String   @id @default(cuid())
-  hqUserId   String   @map("hq_user_id")
+  /// Null for a failed sign-in by an email that belongs to nobody.
+  hqUserId   String?  @map("hq_user_id")
   tenantId   String?  @map("tenant_id")
   action     String
   entityType String   @map("entity_type")
   entityId   String?  @map("entity_id")
   detail     Json     @default("{}")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Activity log (Batch 3): filled by a database trigger when the code does not give them.
+  actorName  String?  @map("actor_name")
+  actorRole  String?  @map("actor_role")
+  module     String?
+  actionType String?  @map("action_type")
+  result     String   @default("SUCCESS")
+  statusCode Int?     @map("status_code")
+  requestId  String?  @map("request_id")
+  source     String   @default("EXPLICIT")
 
   @@index([createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "hq_activity_log_created_id_idx")
+  @@index([tenantId, createdAt(sort: Desc)], map: "hq_activity_log_tenant_created_idx")
+  @@index([hqUserId, createdAt(sort: Desc)], map: "hq_activity_log_user_created_idx")
   @@map("hq_activity_log")
 }
 
@@ -751,6 +764,21 @@ model AuditLog {
   reason      String?
   metadata    Json?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Activity log (Batch 3). Filled by a database trigger when the code does not give them.
+  actorName   String?  @map("actor_name")
+  /// The role codes the person held at that moment, comma separated.
+  actorRole   String?  @map("actor_role")
+  module      String?
+  /// LOGIN, LOGOUT, CREATE, UPDATE, DELETE, UPLOAD, VIEW, PRINT, DOWNLOAD, EXPORT, SECURITY, ACCESS or OTHER.
+  actionType  String?  @map("action_type")
+  /// SUCCESS or FAILURE.
+  result      String   @default("SUCCESS")
+  statusCode  Int?     @map("status_code")
+  /// The record as a code only (a UHID or a bill number), never content; the database allows only code characters.
+  entityLabel String?  @map("entity_label")
+  requestId   String?  @map("request_id")
+  /// EXPLICIT (a line written by the feature), AUTO (the central interceptor), READ (a sensitive opening) or AUTH.
+  source      String   @default("EXPLICIT")
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actor    User?    @relation("AuditActor", fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: SetNull)
@@ -758,6 +786,12 @@ model AuditLog {
 
   @@index([tenantId, createdAt])
   @@index([tenantId, entityType, entityId])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_tenant_created_id_idx")
+  @@index([tenantId, module, createdAt(sort: Desc)], map: "audit_logs_tenant_module_created_idx")
+  @@index([tenantId, actorUserId, createdAt(sort: Desc)], map: "audit_logs_tenant_actor_created_idx")
+  @@index([tenantId, actionType, createdAt(sort: Desc)], map: "audit_logs_tenant_type_created_idx")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "audit_logs_tenant_branch_created_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_created_id_idx")
   @@map("audit_logs")
 }
 

@@ -12,6 +12,8 @@ export type RequestContext = {
   kind: RequestKind;
   activeBranchId: string | null;
   requestId: string;
+  /** The module of the route (set by the activity interceptor): the database stamps it on every audit line of the request. */
+  activityModule?: string;
   /** Request-scoped AccessService memo (keys are stable strings). */
   accessMemo?: Map<string, unknown>;
 };

@@ -30,9 +30,14 @@ export class TenantDb {
       throw new Error('TenantDb refused: no tenant in request context');
     }
     const tenantId = ctx.tenantId;
+    const requestId = ctx.requestId ?? '';
+    const activityModule = ctx.activityModule ?? '';
     return this.prisma.$transaction(
       async (tx) => {
-        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+        // one round trip: the hospital, plus the request id and module that the audit trigger stamps on every line
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true),
+          set_config('app.request_id', ${requestId}, true),
+          set_config('app.activity_module', ${activityModule}, true)`;
         if (options?.amendAddsTests) {
           // Only an amend of a completed note that adds tests passes this (the order trigger checks for it).
           await tx.$executeRaw`SELECT set_config('app.amend_tests', 'on', true)`;
