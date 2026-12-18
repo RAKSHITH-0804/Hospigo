@@ -37,6 +37,8 @@ export type ActivityLine = {
 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const pickId = (value: string | undefined): string | null =>
+  typeof value === 'string' && ID.test(value) ? value : null;
 
 /**
  * The one writer of activity lines that are not written by a feature itself: the central interceptor
@@ -74,7 +76,11 @@ export class ActivityService {
       method: (req.method ?? 'GET').toUpperCase(),
       routePath,
       paramId,
-      hospitalParam: routePath.startsWith('/indigo/hospitals/:id') ? paramId : null,
+      hospitalParam: routePath.startsWith('/indigo/hospitals/:id/')
+        ? paramId
+        : routePath.startsWith('/indigo/hospitals/:hospitalId')
+          ? pickId(req.params?.hospitalId)
+          : null,
     };
   }
 

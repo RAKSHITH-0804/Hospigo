@@ -1844,3 +1844,33 @@ h1.type-heading {
   gap: var(--sp-1) var(--sp-3);
   white-space: nowrap;
 }
+
+/* HQ Data upload: the order of the lists, one numbered line each with what the hospital already holds. */
+.hq-upload-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hq-upload-step {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+}
+.hq-upload-step-no {
+  display: inline-flex;
+  height: 1.5rem;
+  width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}

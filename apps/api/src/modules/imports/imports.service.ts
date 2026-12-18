@@ -2,17 +2,19 @@ import { createHash, randomUUID } from 'node:crypto';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { CLOCK, type Clock } from '../../common/clock';
+import { getContext } from '../../common/request-context';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
 import { PricesService } from '../opd-prices/prices.service';
-import type { Actor } from '../opd-visits/opd-visits.service';
+import type { Actor as HospitalActor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
 import { STORAGE_SERVICE, StorageService } from '../storage/storage.service';
 import { ImportBatchService } from './import-batch.service';
 import {
   IMPORT_AUDIT,
   IMPORT_COLUMNS,
+  IMPORT_HQ_TYPES,
   IMPORT_LIMITS,
   IMPORT_PHARMACY_ONLY_TYPES,
   IMPORT_PHARMACY_TYPES,
@@ -28,6 +30,10 @@ import { loadContext, prepareRows, type PreparedRow, type RowData } from './impo
 import { ImportFileError, inspectXlsx, readSheet } from './xlsx-file';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
+
+/** The person behind an upload: a hospital person, or (userId null) an Indigo person working through the HQ door. */
+export type ImportActor = Omit<HospitalActor, 'userId'> & { userId: string | null };
+type Actor = ImportActor;
 
 export type BatchView = {
   id: string;
@@ -69,6 +75,20 @@ class ImportStaleError extends Error {
   ) {
     super(reason);
   }
+}
+
+/**
+ * A price row needs a hospital user as its author (a foreign key). For an Indigo upload that is the hospital's
+ * technical owner; the batch, the log lines and HQ's log still name the real HQ person.
+ */
+function priceActor(actor: ImportActor): HospitalActor {
+  const owner = getContext()?.hqActor?.ownerUserId;
+  return { ...actor, userId: owner ?? actor.userId ?? '' };
+}
+
+/** An upload made by an Indigo person is shown with their name and the word HQ. */
+function hqName(b: { createdByHqName: string | null }): string | null {
+  return b.createdByHqName ? `${b.createdByHqName} (HQ)` : null;
 }
 
 const SAFE_NAME = /[^\p{L}\p{N} ._()-]/gu;
@@ -131,6 +151,10 @@ export class ImportsService {
    * IMPORT_PHARMACY_ONLY_TYPES (suppliers) are NOT opened by opd.masters.write.
    */
   private async allowedTypes(actor: Actor): Promise<Set<ImportTypeCode>> {
+    // an Indigo person (the HQ door checked their HQ permission and the hospital): master data lists only, never more
+    if (getContext()?.hqActor) {
+      return new Set(IMPORT_HQ_TYPES);
+    }
     const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
     const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
     const mayPharmacy = await this.access.can(
@@ -464,10 +488,12 @@ export class ImportsService {
         throw opdError(404, OpdErrorCode.IMPORT_NOT_FOUND);
       }
       await this.assertMayUse(actor, batch.importType.code as ImportTypeCode);
-      const user = await tx.user.findFirst({
-        where: { tenantId: actor.tenantId, id: batch.createdBy },
-        select: { displayName: true },
-      });
+      const user = batch.createdBy
+        ? await tx.user.findFirst({
+            where: { tenantId: actor.tenantId, id: batch.createdBy },
+            select: { displayName: true },
+          })
+        : null;
       const unchanged = await tx.importBatchRow.count({
         where: {
           tenantId: actor.tenantId,
@@ -476,7 +502,7 @@ export class ImportsService {
           action: 'NONE',
         },
       });
-      return this.toView(batch, user?.displayName ?? null, unchanged);
+      return this.toView(batch, user?.displayName ?? hqName(batch), unchanged);
     });
   }
 
@@ -503,13 +529,15 @@ export class ImportsService {
       const users = await tx.user.findMany({
         where: {
           tenantId: actor.tenantId,
-          id: { in: [...new Set(batches.map((b) => b.createdBy))] },
+          id: { in: [...new Set(batches.flatMap((b) => (b.createdBy ? [b.createdBy] : [])))] },
         },
         select: { id: true, displayName: true },
       });
       const names = new Map(users.map((u) => [u.id, u.displayName]));
       return {
-        items: batches.map((b) => this.toView(b, names.get(b.createdBy) ?? null, 0)),
+        items: batches.map((b) =>
+          this.toView(b, (b.createdBy ? names.get(b.createdBy) : null) ?? hqName(b), 0),
+        ),
         total,
         page: query.page,
         pageSize: query.pageSize,
@@ -634,6 +662,9 @@ export class ImportsService {
 
   /** What the uploader may set as a doctor fee: the hospital-wide fee and any branch, or only own branches. */
   private async feeScopeOf(): Promise<{ wide: boolean; branches: ReadonlySet<string> }> {
+    if (getContext()?.hqActor) {
+      return { wide: true, branches: new Set<string>() }; // HQ sets up the whole hospital
+    }
     const wide = (await this.access.hospitalWideBranches('opd.prices.write', 'OPD')).length > 0;
     return {
       wide,
@@ -924,7 +955,7 @@ export class ImportsService {
           effectiveFrom: data.startDate ?? undefined,
           branchId: data.branchId ?? null,
         },
-        actor,
+        priceActor(actor),
       );
       return {
         action: !result.changed
@@ -1016,7 +1047,7 @@ export class ImportsService {
         tx,
         item.id,
         { amountPaise: data.amountPaise, effectiveFrom: data.startDate ?? undefined },
-        actor,
+        priceActor(actor),
       );
       previous.amountPaise = result.previousAmountPaise;
       priceVersion = result.changed;

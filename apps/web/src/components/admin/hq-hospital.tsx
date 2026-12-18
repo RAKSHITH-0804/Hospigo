@@ -33,12 +33,13 @@ import type {
 } from '@/lib/indigo/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { HospitalTermsTable } from '@/components/admin/hospital-terms-table';
+import { HqDataUpload } from '@/components/admin/hq-data-upload';
 import { HqSection } from '@/components/admin/hq-section';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.admin.hq;
 const consoleCopy = staffCopy.admin.console;
-const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'users'] as const;
+const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'upload', 'users'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   overview: copy.tabOverview,
@@ -46,6 +47,7 @@ const TAB_LABEL: Record<Tab, string> = {
   modules: copy.tabModules,
   print: copy.tabPrint,
   terms: copy.tabTerms,
+  upload: copy.tabUpload,
   users: copy.tabSuperAdmin,
 };
 
@@ -476,6 +478,7 @@ export function HqHospital({
         <PrintTab hospital={live} library={library} active={active} canPrint={can('hq.print')} />,
       )}
       {panel('terms', <HospitalTermsTable hospitalId={live.id} canRead={can('hq.terminology')} />)}
+      {panel('upload', <HqDataUpload hospitalId={live.id} canUpload={can('hq.upload')} />)}
       {panel(
         'users',
         <SuperAdminTab

@@ -2251,6 +2251,34 @@ export const coreCopy = {
       colVisitsToday: 'Visits today',
       colLastActivity: 'Last activity',
       noActivity: 'No activity yet',
+      tabUpload: 'Data upload',
+      uploadDescription:
+        "Upload the hospital's master lists from Excel for them. It is the same upload as the hospital's own screen: sample file, check, problems list, approve and save. Master data only; never patients or clinical data.",
+      uploadNoAccess: 'Your HQ permissions do not include Data upload.',
+      uploadLoadError:
+        'The upload page could not be loaded. Check that the hospital has a Super Admin.',
+      uploadOrderTitle: 'Upload in this order',
+      uploadOrderHint:
+        'Staff and doctors first, then doctor fees, then tests, scans and medicines. A later list needs the earlier one.',
+      uploadSteps: {
+        staff: 'Staff and doctors',
+        doctorFees: 'Doctor fees',
+        tests: 'Tests and prices',
+        scans: 'Scans and prices',
+        medicines: 'Medicines',
+        suppliers: 'Suppliers',
+      } as Record<string, string>,
+      uploadThere: '{n} already there',
+      uploadNothing: 'Nothing yet',
+      uploadNotYet: 'Not available yet',
+      uploadWarnDoctors:
+        'This hospital has no doctors yet. Upload the staff (with a doctor role) first, or the fees have nobody to belong to.',
+      uploadWarnModule:
+        '{module} is not switched on for this hospital, so this list cannot be used yet. Switch it on in Modules first.',
+      moduleNames: { RADIOLOGY: 'Radiology', PHARMACY: 'Pharmacy', OPD: 'Outpatient' } as Record<
+        string,
+        string
+      >,
       shortcutAria: '{tab} of {name}',
       nameAria: 'Open {name}',
       termsDescription:
@@ -2314,6 +2342,7 @@ export const coreCopy = {
         'hq.branches': 'Add and edit branches and access codes',
         'hq.print': 'Print designs, logos and templates',
         'hq.terminology': 'Terminology',
+        'hq.upload': 'Data upload of master lists for a hospital',
         'hq.superadmin.reset': 'Create and reset Super Admins',
       } as Record<string, string>,
       activityTitle: 'HQ activity log',

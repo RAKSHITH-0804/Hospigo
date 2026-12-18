@@ -11,6 +11,19 @@ export const IMPORT_TYPE_CODES = [
 ] as const;
 export type ImportTypeCode = (typeof IMPORT_TYPE_CODES)[number];
 
+/**
+ * The only lists Indigo (HQ) may upload FOR a hospital: MASTER data (what the hospital sells and who works there).
+ * Never patients, visits, bills, stock or anything clinical. An explicit allow-list: a new list is HQ-closed until it
+ * is added here on purpose.
+ */
+export const IMPORT_HQ_TYPES: readonly ImportTypeCode[] = [
+  'TESTS',
+  'DOCTOR_FEES',
+  'MEDICINES',
+  'SUPPLIERS',
+  'RADIOLOGY_SCANS',
+];
+
 /** Names kept in the catalog (import_types); the screen shows its own words. */
 export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
   TESTS: 'Tests and prices',

@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert } from '@/components/ui/alert';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,12 +80,15 @@ export function ImportsScreen({
   initialErrorCode,
   allowPrices,
   onlyTypes,
+  base,
 }: {
   initial: ImportListResponse | null;
   initialErrorCode: string | null;
   allowPrices: boolean;
   /** Offer only these lists (the Pharmacy page offers medicines and nothing else). */
   onlyTypes?: readonly ImportType[];
+  /** Where the upload routes live (an Indigo person uploads for one hospital from its HQ page); the hospital's own by default. */
+  base?: string;
 }) {
   const types = IMPORT_TYPES.filter(
     (t) =>
@@ -93,6 +96,29 @@ export function ImportsScreen({
       (onlyTypes
         ? onlyTypes.includes(t)
         : !IMPORT_PHARMACY_ONLY_TYPES.includes(t) && !IMPORT_RADIOLOGY_ONLY_TYPES.includes(t)),
+  );
+  // the hospital's own routes, or (an Indigo person) one hospital's routes on its HQ page
+  const calls = useMemo(
+    () =>
+      base
+        ? {
+            list: (page: number, size: number) => listImports(page, size, base),
+            one: (id: string) => getImport(id, base),
+            rows: (id: string, view: RowView, page: number, size: number) =>
+              importRows(id, view, page, size, base),
+            action: (id: string, action: ImportAction) => importAction(id, action, base),
+            upload: (t: ImportType, f: File) => uploadImport(t, f, base),
+            template: (t: ImportType) => templateHref(t, base),
+          }
+        : {
+            list: listImports,
+            one: getImport,
+            rows: importRows,
+            action: importAction,
+            upload: uploadImport,
+            template: (t: ImportType) => templateHref(t),
+          },
+    [base],
   );
   const [type, setType] = useState<ImportType>(types[0] ?? 'MEDICINES');
   const [file, setFile] = useState<File | null>(null);
@@ -111,12 +137,15 @@ export function ImportsScreen({
   const batchRef = useRef<HTMLElement>(null);
   const scrollToBatch = useRef(false);
 
-  const refreshHistory = useCallback(async (page: number) => {
-    const result = await listImports(page, importScreenConfig.historyPageSize);
-    if (result.ok) {
-      setHistory(result.data);
-    }
-  }, []);
+  const refreshHistory = useCallback(
+    async (page: number) => {
+      const result = await calls.list(page, importScreenConfig.historyPageSize);
+      if (result.ok) {
+        setHistory(result.data);
+      }
+    },
+    [base],
+  );
 
   // The history pages.
   useEffect(() => {
@@ -135,7 +164,7 @@ export function ImportsScreen({
       return;
     }
     const timer = setTimeout(async () => {
-      const result = await getImport(currentId);
+      const result = await calls.one(currentId);
       if (result.ok) {
         setCurrent(result.data);
         if (!isRunning(result.data)) {
@@ -166,7 +195,7 @@ export function ImportsScreen({
       return;
     }
     let live = true;
-    void importRows(currentId, view, rowPage, importScreenConfig.rowsPageSize).then((result) => {
+    void calls.rows(currentId, view, rowPage, importScreenConfig.rowsPageSize).then((result) => {
       if (live && result.ok) {
         setRows(result.data);
       }
@@ -204,7 +233,7 @@ export function ImportsScreen({
     busy.current = true;
     setUploading(true);
     setFlash(null);
-    const result = await uploadImport(type, file);
+    const result = await calls.upload(type, file);
     busy.current = false;
     setUploading(false);
     if (!result.ok) {
@@ -225,12 +254,12 @@ export function ImportsScreen({
     busy.current = true;
     setWorking(action);
     setFlash(null);
-    const result = await importAction(current.id, action);
+    const result = await calls.action(current.id, action);
     busy.current = false;
     setWorking(null);
     if (!result.ok) {
       setFlash({ kind: 'error', text: importErrorMessage(result) });
-      const fresh = await getImport(current.id);
+      const fresh = await calls.one(current.id);
       if (fresh.ok) {
         setCurrent(fresh.data);
       }
@@ -357,7 +386,7 @@ export function ImportsScreen({
           </SelectField>
           <a
             className="type-label text-primary underline-offset-4 hover:underline"
-            href={templateHref(type)}
+            href={calls.template(type)}
           >
             {copy.sample}
           </a>

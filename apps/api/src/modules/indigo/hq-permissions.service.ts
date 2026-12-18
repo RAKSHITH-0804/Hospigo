@@ -15,6 +15,7 @@ export const HQ_PERMISSIONS = [
   'hq.branches',
   'hq.print',
   'hq.terminology',
+  'hq.upload',
   'hq.superadmin.reset',
 ] as const;
 export type HqPermission = (typeof HQ_PERMISSIONS)[number] | 'hq.staff.manage' | 'hq.activity.read';

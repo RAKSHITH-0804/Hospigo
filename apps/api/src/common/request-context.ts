@@ -16,6 +16,17 @@ export type RequestContext = {
   activityModule?: string;
   /** The record the request opened or changed, as a code only (set by ActivityService.label). */
   activityLabel?: string;
+  /**
+   * Set only by the HQ "tenant door" (an Indigo person doing work FOR a hospital): who the person is, so that the
+   * lines and batches written in the hospital are stamped with the real person and never with a hospital user.
+   */
+  hqActor?: {
+    id: string;
+    name: string;
+    role: 'HQ_ADMIN' | 'HQ_STAFF';
+    /** The hospital's technical owner (an active Super Admin): only the author column of a price row needs a hospital user. */
+    ownerUserId?: string;
+  };
   /** Request-scoped AccessService memo (keys are stable strings). */
   accessMemo?: Map<string, unknown>;
 };

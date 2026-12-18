@@ -43,6 +43,17 @@ BEGIN
   IF NEW.module IS NULL THEN
     NEW.module := nullif(current_setting('app.activity_module', true), '');
   END IF;
+  -- work an Indigo person does FOR a hospital (the HQ tenant door): the line names that person, never a hospital user
+  IF NEW.actor_user_id IS NULL AND NEW.actor_name IS NULL
+     AND nullif(current_setting('app.hq_actor_id', true), '') IS NOT NULL THEN
+    NEW.actor_name := current_setting('app.hq_actor_name', true);
+    NEW.actor_role := current_setting('app.hq_actor_role', true);
+    NEW.metadata := coalesce(NEW.metadata, '{}'::jsonb)
+                    || jsonb_build_object('hqUserId', current_setting('app.hq_actor_id', true));
+    IF NEW.module IS NULL THEN
+      NEW.module := 'HQ';
+    END IF;
+  END IF;
   IF NEW.module IS NULL AND NEW.entity_type = 'auth' THEN
     NEW.module := 'AUTH'; -- the sign-in lines are written before any route is known
   END IF;

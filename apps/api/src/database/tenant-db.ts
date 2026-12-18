@@ -32,12 +32,16 @@ export class TenantDb {
     const tenantId = ctx.tenantId;
     const requestId = ctx.requestId ?? '';
     const activityModule = ctx.activityModule ?? '';
+    const hq = ctx.hqActor;
     return this.prisma.$transaction(
       async (tx) => {
         // one round trip: the hospital, plus the request id and module that the audit trigger stamps on every line
         await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true),
           set_config('app.request_id', ${requestId}, true),
-          set_config('app.activity_module', ${activityModule}, true)`;
+          set_config('app.activity_module', ${activityModule}, true),
+          set_config('app.hq_actor_id', ${hq?.id ?? ''}, true),
+          set_config('app.hq_actor_name', ${hq?.name ?? ''}, true),
+          set_config('app.hq_actor_role', ${hq?.role ?? ''}, true)`;
         if (options?.amendAddsTests) {
           // Only an amend of a completed note that adds tests passes this (the order trigger checks for it).
           await tx.$executeRaw`SELECT set_config('app.amend_tests', 'on', true)`;
