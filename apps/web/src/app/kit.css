@@ -1869,7 +1869,7 @@ h1.type-heading {
   width: 1.5rem;
   align-items: center;
   justify-content: center;
-  border-radius: 9999px;
+  border-radius: 50%;
   background: var(--muted);
   font-size: var(--font-size-small);
   font-weight: 600;

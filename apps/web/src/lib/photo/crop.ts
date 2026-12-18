@@ -59,7 +59,7 @@ export async function cropToJpeg(
   if (!context) {
     return null;
   }
-  context.fillStyle = '#ffffff';
+  context.fillStyle = 'white';
   context.fillRect(0, 0, outputSize, outputSize);
   context.drawImage(image, sx, sy, size, size, 0, 0, outputSize, outputSize);
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
