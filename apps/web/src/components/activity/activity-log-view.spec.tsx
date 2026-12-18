@@ -96,6 +96,7 @@ describe('ActivityLogView', () => {
     expect(screen.getByRole('columnheader', { name: copy.columns.hospital })).toBeTruthy();
     expect(screen.getByText(copy.hqPerson)).toBeTruthy();
     expect(screen.getByLabelText(copy.hospital)).toBeTruthy();
+    expect(screen.getByPlaceholderText(copy.searchPlaceholderHq)).toBeTruthy();
   });
 
   it('a filter starts again from the newest line; Show older appends the next page', async () => {

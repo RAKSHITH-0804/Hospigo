@@ -188,7 +188,7 @@ export function ActivityLogView({
       <section className="activity-filters" aria-label={copy.filtersLabel}>
         <SearchBox
           label={copy.search}
-          placeholder={copy.searchPlaceholder}
+          placeholder={variant === 'hq' ? copy.searchPlaceholderHq : copy.searchPlaceholder}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

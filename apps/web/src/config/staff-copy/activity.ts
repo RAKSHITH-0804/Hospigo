@@ -13,6 +13,8 @@ export const activityCopy = {
   filtersLabel: 'Filters',
   search: 'Search',
   searchPlaceholder: 'Person, action or record number',
+  /** HQ never has a record number to search by. */
+  searchPlaceholderHq: 'Person or action',
   hospital: 'Hospital',
   user: 'Person',
   role: 'Role',
