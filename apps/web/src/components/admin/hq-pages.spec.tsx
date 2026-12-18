@@ -92,6 +92,15 @@ describe('HqHome', () => {
     );
     expect(screen.queryByRole('button', { name: /enter/i })).toBeNull();
     expect(screen.queryByRole('link', { name: staffCopy.admin.console.navOnboard })).toBeNull();
+    // the name and the row shortcuts go to the same hospital page, Modules and Users tabs
+    const name = screen.getAllByRole('link').find((l) => l.textContent === hospital.name);
+    expect(name?.getAttribute('href')).toBe('/admin/hospitals/h1');
+    const tabLink = (tab: string) =>
+      screen
+        .getAllByRole('link')
+        .find((l) => l.getAttribute('href') === `/admin/hospitals/h1?tab=${tab}`);
+    expect(tabLink('modules')?.textContent).toBe(copy.tabModules);
+    expect(tabLink('users')?.textContent).toBe(copy.tabSuperAdmin);
   });
 
   it('leaves out the numbers the person may not see', () => {

@@ -32,6 +32,7 @@ import type {
   IndigoOverview,
 } from '@/lib/indigo/types';
 import { fill } from '@/lib/opd/clinical-format';
+import { HospitalTermsTable } from '@/components/admin/hospital-terms-table';
 import { HqSection } from '@/components/admin/hq-section';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
@@ -474,12 +475,7 @@ export function HqHospital({
         'print',
         <PrintTab hospital={live} library={library} active={active} canPrint={can('hq.print')} />,
       )}
-      {panel(
-        'terms',
-        <Link href="/admin/terminology" className="type-label underline">
-          {copy.tabTerms}
-        </Link>,
-      )}
+      {panel('terms', <HospitalTermsTable hospitalId={live.id} canRead={can('hq.terminology')} />)}
       {panel(
         'users',
         <SuperAdminTab

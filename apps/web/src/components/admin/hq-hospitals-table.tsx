@@ -55,7 +55,15 @@ export function HqHospitalsTable({
     {
       id: 'name',
       header: copy.colName,
-      cell: (h) => <span className="font-semibold">{h.name}</span>,
+      cell: (h) => (
+        <Link
+          href={`/admin/hospitals/${h.id}`}
+          className="font-semibold hover:underline"
+          aria-label={fill(copy.nameAria, { name: h.name })}
+        >
+          {h.name}
+        </Link>
+      ),
     },
     { id: 'code', header: copy.colCode, cell: (h) => h.code, hideOnPhone: true },
     {
@@ -91,9 +99,25 @@ export function HqHospitalsTable({
       id: 'open',
       header: '',
       cell: (h) => (
-        <Link href={`/admin/hospitals/${h.id}`} className="underline">
-          {copy.open}
-        </Link>
+        <span className="hq-row-links">
+          <Link href={`/admin/hospitals/${h.id}`} className="underline">
+            {copy.open}
+          </Link>
+          <Link
+            href={`/admin/hospitals/${h.id}?tab=modules`}
+            className="underline"
+            aria-label={fill(copy.shortcutAria, { tab: copy.tabModules, name: h.name })}
+          >
+            {copy.tabModules}
+          </Link>
+          <Link
+            href={`/admin/hospitals/${h.id}?tab=users`}
+            className="underline"
+            aria-label={fill(copy.shortcutAria, { tab: copy.tabSuperAdmin, name: h.name })}
+          >
+            {copy.tabSuperAdmin}
+          </Link>
+        </span>
       ),
     },
   ];

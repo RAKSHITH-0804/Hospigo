@@ -1835,3 +1835,12 @@ h1.type-heading {
   flex-direction: column;
   gap: var(--sp-1);
 }
+
+/* HQ hospitals list: the row shortcuts (Open, Modules, Users) sit on one line. */
+.hq-row-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  white-space: nowrap;
+}
