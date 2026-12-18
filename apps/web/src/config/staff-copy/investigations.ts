@@ -131,7 +131,7 @@ export const investigationsCopy = {
       status: 'Status',
       sent: 'Report sent',
       times: 'Times',
-      actions: '',
+      actions: 'Actions',
     },
     /** The steps (the API sends the codes). */
     steps: {

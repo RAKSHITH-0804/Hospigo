@@ -216,6 +216,7 @@ export function ScanStatusList({
     {
       id: 'times',
       header: copy.columns.times,
+      nowrap: true,
       hideOnPhone: true,
       cell: (r) => (
         <div className="flex flex-col type-small text-muted-foreground">
@@ -234,12 +235,17 @@ export function ScanStatusList({
     {
       id: 'actions',
       header: copy.columns.actions,
+      nowrap: true,
       cell: (r) =>
         (r.report && canOpenReport) || (r.status === 'REPORTED' && canRaiseReportReview) ? (
-          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-            {r.report && canOpenReport ? (
-              <>
+          <div className="scan-actions">
+            <span className="scan-actions-slot">
+              {r.report && canOpenReport ? (
                 <ReportLink id={r.report.id} format={r.report.format} label={copy.openReport} />
+              ) : null}
+            </span>
+            <span className="scan-actions-slot">
+              {r.report && canOpenReport ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -249,11 +255,13 @@ export function ScanStatusList({
                 >
                   {copy.printCopy}
                 </Button>
-              </>
-            ) : null}
-            {r.status === 'REPORTED' && canRaiseReportReview ? (
-              <ReportReviewButton size="sm" className="" presetQuery={r.patient.uhid} />
-            ) : null}
+              ) : null}
+            </span>
+            <span className="scan-actions-slot">
+              {r.status === 'REPORTED' && canRaiseReportReview ? (
+                <ReportReviewButton size="sm" className="" presetQuery={r.patient.uhid} />
+              ) : null}
+            </span>
           </div>
         ) : null,
     },
