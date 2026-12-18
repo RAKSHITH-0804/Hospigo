@@ -8,7 +8,6 @@ import { HqScopeService } from './hq-scope.service';
 
 /** Where "today" is counted for the monitoring numbers (a hospital day), unless the environment says otherwise. */
 const MONITOR_TIMEZONE = process.env.HQ_MONITOR_TIMEZONE || 'Asia/Kolkata';
-const ACTIVITY_PAGE = 100;
 const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const PASSWORD_LENGTH = 14;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -81,42 +80,6 @@ export class HqMonitoringService {
       database: d.services.postgres.status,
       storage: d.services.storage.status,
       migrations: d.migrations.status,
-    };
-  }
-
-  /** The HQ activity log (HQ Admin only): who changed what in which hospital, newest first. */
-  async activity(hqUserId: string, page: number) {
-    await this.perms.require(hqUserId, 'hq.activity.read');
-    const skip = (Math.max(1, Math.trunc(page) || 1) - 1) * ACTIVITY_PAGE;
-    const [rows, total] = await Promise.all([
-      this.hq.hqActivityLog.findMany({
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: ACTIVITY_PAGE,
-      }),
-      this.hq.hqActivityLog.count(),
-    ]);
-    const people = await this.hq.hqUser.findMany({
-      where: { id: { in: [...new Set(rows.flatMap((r) => (r.hqUserId ? [r.hqUserId] : [])))] } },
-      select: { id: true, displayName: true },
-    });
-    const hospitals = await this.hq.hospital.findMany({
-      where: { id: { in: [...new Set(rows.flatMap((r) => (r.tenantId ? [r.tenantId] : [])))] } },
-      select: { id: true, name: true },
-    });
-    const personName = new Map(people.map((p) => [p.id, p.displayName]));
-    const hospitalName = new Map(hospitals.map((h) => [h.id, h.name]));
-    return {
-      total,
-      pageSize: ACTIVITY_PAGE,
-      items: rows.map((r) => ({
-        id: r.id,
-        at: r.createdAt.toISOString(),
-        person: (r.hqUserId ? personName.get(r.hqUserId) : null) ?? r.actorName ?? null,
-        hospital: r.tenantId ? (hospitalName.get(r.tenantId) ?? null) : null,
-        action: r.action,
-        entityType: r.entityType,
-      })),
     };
   }
 

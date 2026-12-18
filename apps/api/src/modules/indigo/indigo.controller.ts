@@ -14,8 +14,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedOnly } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HqAccessClaims } from '../auth/token.types';
+import { HqActivityService } from './hq-activity.service';
 import { HqMonitoringService } from './hq-monitoring.service';
 import { IndigoConsoleService } from './indigo-console.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const hqId = (req: HttpReq): string => (req.auth as HqAccessClaims).userId;
@@ -33,9 +35,11 @@ export class IndigoController {
   constructor(
     private readonly console: IndigoConsoleService,
     private readonly monitoring: HqMonitoringService,
+    private readonly hqActivity: HqActivityService,
   ) {}
 
   @Get('hospitals')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The hospitals this Indigo person may see, with branches and modules' })
   overview(@Req() req: HttpReq) {
@@ -89,6 +93,7 @@ export class IndigoController {
   }
 
   @Get('employees')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'HQ Staff and their hospitals (HQ Admin only)' })
   employees(@Req() req: HttpReq) {
@@ -140,6 +145,7 @@ export class IndigoController {
   }
 
   @Get('monitoring')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({
     summary: 'Counts per hospital: visits, active users, last activity (no names, no money)',
@@ -149,6 +155,7 @@ export class IndigoController {
   }
 
   @Get('health')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'One system status: API, database, storage, migrations' })
   health(@Req() req: HttpReq) {
@@ -156,13 +163,26 @@ export class IndigoController {
   }
 
   @Get('activity')
+  @AuditRead('ACTIVITY_LOG_VIEW', 'ACTIVITY_LOG')
   @AuthenticatedOnly()
-  @ApiOperation({ summary: 'The HQ activity log (HQ Admin only)' })
-  activity(@Req() req: HttpReq, @Query('page') page?: string) {
-    return this.monitoring.activity(hqId(req), Number(page ?? 1));
+  @ApiOperation({
+    summary:
+      'Every hospital and HQ, newest first, with filters and paging (HQ Admin only; never a patient name, UHID or money)',
+  })
+  activity(@Req() req: HttpReq, @Query() query: Record<string, unknown>) {
+    return this.hqActivity.list(hqId(req), query);
+  }
+
+  @Get('activity/filters')
+  @NotSensitive()
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'What the HQ activity log can be filtered by (HQ Admin only)' })
+  activityFilters(@Req() req: HttpReq) {
+    return this.hqActivity.filters(hqId(req));
   }
 
   @Get('hospitals/:id/super-admins')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The Super Admin accounts of a hospital' })
   superAdmins(@Req() req: HttpReq, @Param('id') id: string) {

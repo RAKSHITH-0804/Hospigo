@@ -1,51 +1,41 @@
 import type { Metadata } from 'next';
+import { ActivityLogView } from '@/components/activity/activity-log-view';
 import { Alert } from '@/components/ui/alert';
-import { EmptyState } from '@/components/states/empty-state';
-import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
-import { formatDateTime } from '@/lib/format-datetime';
-import type { HqActivityRow } from '@/lib/indigo/types';
+import type { ActivityFiltersPayload, ActivityPage } from '@/lib/activity/types';
 import { fetchStaffOnServer } from '@/lib/patients/server';
 
-const copy = staffCopy.admin.hq;
+const copy = staffCopy.activity;
 
-export const metadata: Metadata = { title: copy.activityTitle };
+export const metadata: Metadata = { title: copy.hqTitle };
 
-/** The HQ activity log: who in HQ changed what, in which hospital (HQ Admin only). */
+/**
+ * The HQ activity log: every hospital and HQ itself, newest first, with filters (HQ Admin only). HQ never
+ * sees a patient name, a UHID or money here: the API cannot read them for HQ.
+ */
 export default async function ActivityPage() {
-  const result = await fetchStaffOnServer<{ items: HqActivityRow[] }>('/indigo/activity');
-  if (result.status !== 'ok') {
-    return <Alert tone="warning">{staffCopy.admin.console.ownerOnly}</Alert>;
+  const [page, filters] = await Promise.all([
+    fetchStaffOnServer<ActivityPage>('/indigo/activity'),
+    fetchStaffOnServer<ActivityFiltersPayload>('/indigo/activity/filters'),
+  ]);
+  if (page.status !== 'ok' || filters.status !== 'ok') {
+    return (
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.hqTitle} description={copy.hqDescription} />
+        <Alert tone="warning">{staffCopy.admin.console.ownerOnly}</Alert>
+      </div>
+    );
   }
-  const rows = result.data.items;
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={copy.activityTitle} description={copy.activityHint} />
-      {rows.length === 0 ? (
-        <EmptyState title={copy.activityEmpty} />
-      ) : (
-        <DataTable<HqActivityRow>
-          caption={copy.activityTitle}
-          rows={rows}
-          columns={[
-            {
-              id: 'when',
-              header: copy.activityWhen,
-              cell: (row) => formatDateTime(row.at),
-              nowrap: true,
-            },
-            { id: 'who', header: copy.activityWho, cell: (row) => row.person ?? '-' },
-            {
-              id: 'where',
-              header: copy.activityWhere,
-              cell: (row) => row.hospital ?? '-',
-              hideOnPhone: true,
-            },
-            { id: 'what', header: copy.activityWhat, cell: (row) => row.action },
-          ]}
-        />
-      )}
+      <PageHeader title={copy.hqTitle} description={copy.hqDescription} />
+      <ActivityLogView
+        variant="hq"
+        endpoint="/api/staff/indigo/activity"
+        initialPage={page.data}
+        filtersData={filters.data}
+      />
     </div>
   );
 }

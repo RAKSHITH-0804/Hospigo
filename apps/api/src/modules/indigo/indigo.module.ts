@@ -6,6 +6,7 @@ import { PrintTemplatesModule } from '../print-templates/print-templates.module'
 import { MessagingModule } from '../messaging/messaging.module';
 import { RadiologyCatalogueModule } from '../radiology-catalogue/radiology-catalogue.module';
 import { HqPrintService } from './hq-print.service';
+import { HqActivityService } from './hq-activity.service';
 import { HqMonitoringService } from './hq-monitoring.service';
 import { HqPermissionsService } from './hq-permissions.service';
 import { HqScopeService } from './hq-scope.service';
@@ -39,6 +40,7 @@ import { IndigoSetupService } from './indigo-setup.service';
     HqMonitoringService,
     HqScopeService,
     HqPermissionsService,
+    HqActivityService,
     IndigoConsoleService,
     IndigoLibraryService,
     IndigoSetupService,
