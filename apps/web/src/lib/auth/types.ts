@@ -47,6 +47,8 @@ export type AuthMeProfile = {
   activeBranchName: string | null;
   roleCodes: string[];
   mustChangePassword: boolean;
+  /** Short tag of the current profile photo, or null when there is none (shows the initials). */
+  photoVersion?: string | null;
   branches: AuthMeBranch[];
   enabledModules: AuthMeModule[];
   /** Permission codes allowed on the active branch (hospital); empty for HQ. */

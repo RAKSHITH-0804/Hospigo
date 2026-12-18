@@ -4256,3 +4256,60 @@
     grid-template-columns: repeat(auto-fit, minmax(var(--scan-action-slot-w, 7.5rem), max-content));
   }
 }
+
+/* Profile photo: it fills the round avatar; the large one is the picture on My profile. */
+.shell-user-avatar {
+  overflow: hidden;
+}
+.shell-user-avatar-img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.photo-block-avatar {
+  height: var(--size-photo-profile, 6rem);
+  width: var(--size-photo-profile, 6rem);
+  flex-shrink: 0;
+  font-size: var(--font-size-heading, 1.5rem);
+}
+.photo-block-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.photo-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.photo-crop-view {
+  position: relative;
+  overflow: hidden;
+  margin-inline: auto;
+  height: var(--photo-crop-view, 18rem);
+  width: var(--photo-crop-view, 18rem);
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  background: var(--muted);
+  touch-action: none;
+  cursor: grab;
+}
+.photo-crop-view:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.photo-crop-view img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.photo-crop-ring {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.35);
+}

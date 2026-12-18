@@ -181,6 +181,9 @@ export default async function StaffLayout({ children }: { children: ReactNode })
                 roleCodes={session.roleCodes ?? []}
                 hospitalName={hospitalTitle}
                 profileHref="/app/profile"
+                userId={session.id}
+                photoVersion={session.photoVersion ?? null}
+                photoKind="HOSPITAL"
                 canApprove={canApprove}
               >
                 {children}

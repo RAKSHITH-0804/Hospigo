@@ -33,6 +33,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         userEmail={session.email}
         roleCodes={roleCodes}
         hospitalName={staffCopy.shell.hqWorkspaceName}
+        profileHref="/admin/profile"
+        userId={session.id}
+        photoVersion={session.photoVersion ?? null}
+        photoKind="HQ"
       >
         {children}
       </AppShell>

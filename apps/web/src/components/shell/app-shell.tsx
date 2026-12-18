@@ -231,6 +231,9 @@ export function AppShell({
   hospitalName,
   workspaceHint,
   profileHref,
+  userId,
+  photoVersion,
+  photoKind,
   canApprove = false,
   extra,
   pharmacyGroups,
@@ -256,6 +259,10 @@ export function AppShell({
   workspaceHint?: string | null;
   /** Link to the doctor's own profile page (only given to people who have a doctor profile). */
   profileHref?: string | null;
+  /** For the photo in the top-right chip (the initials stay without one). */
+  userId?: string | null;
+  photoVersion?: string | null;
+  photoKind?: 'HOSPITAL' | 'HQ';
   /** The person may approve refunds and cancellations: the bell and the badges are shown. */
   canApprove?: boolean;
   /** Something for the top bar (for example the Indigo hospital switch). */
@@ -521,6 +528,9 @@ export function AppShell({
                     branchName={branchName}
                     hospitalName={hospitalName}
                     profileHref={profileHref}
+                    userId={userId}
+                    photoVersion={photoVersion}
+                    photoKind={photoKind}
                   />
                 ) : null}
               </div>

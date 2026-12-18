@@ -19,7 +19,11 @@ const refuse = (status: number, reason?: string) =>
 export async function proxyPictureUpload(
   request: Request,
   path: string,
-  options: { method?: 'PUT' | 'POST'; query?: Record<string, string> } = {},
+  options: {
+    method?: 'PUT' | 'POST';
+    query?: Record<string, string>;
+    maxBodyBytes?: number;
+  } = {},
 ): Promise<NextResponse> {
   const originError = assertOrigin(request);
   if (originError) {
@@ -33,7 +37,7 @@ export async function proxyPictureUpload(
   if (!Number.isFinite(length) || length <= 0) {
     return refuse(400, 'REQUIRED');
   }
-  if (length > imageUploadConfig.bffMaxBodyBytes) {
+  if (length > (options.maxBodyBytes ?? imageUploadConfig.bffMaxBodyBytes)) {
     return refuse(400, 'TOO_BIG');
   }
   let form: FormData;

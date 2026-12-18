@@ -33,6 +33,7 @@ export default async function MyProfilePage() {
       <AccountPage
         initial={me.status === 'ok' ? me.data : null}
         initialErrorCode={me.status === 'ok' ? null : serverErrorCode(me)}
+        photoVersion={session.photoVersion ?? null}
       >
         {profile ? (
           profile.status === 'forbidden' ? (
