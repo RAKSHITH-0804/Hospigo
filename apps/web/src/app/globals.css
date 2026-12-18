@@ -209,6 +209,8 @@
   --size-table-row: 2.5rem;
   --size-header-height: 2.75rem;
   --size-icon-menu: 1rem;
+  /* the round person picture of the top-right chip (a photo needs more than an icon's size) */
+  --size-avatar: 1.75rem;
   --size-icon-button: 1.75rem;
   --size-kpi-min: 9rem;
   --size-library-logo: 3rem;
@@ -1678,13 +1680,14 @@
 
   .shell-user-avatar {
     display: inline-flex;
-    height: var(--size-icon-menu);
-    width: var(--size-icon-menu);
+    height: var(--size-avatar);
+    width: var(--size-avatar);
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
     background: var(--primary);
-    font-size: var(--font-size-small);
+    font-size: 0.6875rem;
     font-weight: 600;
     color: var(--primary-foreground);
   }
@@ -4239,10 +4242,10 @@
   color: var(--destructive);
 }
 
-/* Scan status: one aligned Actions box per row, three fixed slots in the same order. */
+/* Scan status: one aligned Actions box per row, three fixed slots in the same order. On a narrower screen the slots stack. */
 .scan-actions {
   display: grid;
-  grid-template-columns: repeat(3, var(--scan-action-slot-w, 7.5rem));
+  grid-template-columns: repeat(3, var(--scan-action-slot-w, 6.5rem));
   align-items: center;
   gap: var(--space-2);
 }
@@ -4251,9 +4254,12 @@
   align-items: center;
   white-space: nowrap;
 }
-@media (max-width: 640px) {
+@media (max-width: 1279px) {
   .scan-actions {
-    grid-template-columns: repeat(auto-fit, minmax(var(--scan-action-slot-w, 7.5rem), max-content));
+    grid-template-columns: var(--scan-action-slot-w, 6.5rem);
+  }
+  .scan-actions-slot:empty {
+    display: none;
   }
 }
 

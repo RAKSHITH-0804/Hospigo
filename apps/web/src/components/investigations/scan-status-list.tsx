@@ -143,13 +143,18 @@ export function ScanStatusList({
       },
       cell: (r) => formatDateAndTime(r.billedAt),
     },
-    {
-      id: 'token',
-      header: copy.columns.token,
-      nowrap: true,
-      hideOnPhone: true,
-      cell: (r) => r.token ?? '',
-    },
+    // a scan that came without a consultation has no token: the column shows only when some row has one
+    ...(data.items.some((r) => r.token)
+      ? [
+          {
+            id: 'token',
+            header: copy.columns.token,
+            nowrap: true,
+            hideOnPhone: true,
+            cell: (r: ScanStatusRow) => r.token ?? '',
+          },
+        ]
+      : []),
     {
       id: 'patient',
       header: copy.columns.patient,
@@ -216,7 +221,6 @@ export function ScanStatusList({
     {
       id: 'times',
       header: copy.columns.times,
-      nowrap: true,
       hideOnPhone: true,
       cell: (r) => (
         <div className="flex flex-col type-small text-muted-foreground">
