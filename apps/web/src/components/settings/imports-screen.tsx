@@ -3,6 +3,7 @@
 import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
+import { StaffCredentialsPanel } from '@/components/settings/staff-credentials-panel';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -20,6 +21,7 @@ import {
 } from '@/lib/imports/client';
 import { batchProblemText, importErrorMessage } from '@/lib/imports/errors';
 import {
+  IMPORT_HQ_ONLY_TYPES,
   IMPORT_PHARMACY_ONLY_TYPES,
   IMPORT_RADIOLOGY_ONLY_TYPES,
   IMPORT_PRICE_TYPES,
@@ -95,7 +97,9 @@ export function ImportsScreen({
       (allowPrices || !IMPORT_PRICE_TYPES.includes(t)) &&
       (onlyTypes
         ? onlyTypes.includes(t)
-        : !IMPORT_PHARMACY_ONLY_TYPES.includes(t) && !IMPORT_RADIOLOGY_ONLY_TYPES.includes(t)),
+        : !IMPORT_PHARMACY_ONLY_TYPES.includes(t) &&
+          !IMPORT_RADIOLOGY_ONLY_TYPES.includes(t) &&
+          !IMPORT_HQ_ONLY_TYPES.includes(t)),
   );
   // the hospital's own routes, or (an Indigo person) one hospital's routes on its HQ page
   const calls = useMemo(
@@ -543,6 +547,10 @@ export function ImportsScreen({
             </div>
           ) : null}
         </section>
+      ) : null}
+
+      {base && current?.type === 'STAFF' && current.status === 'POSTED' ? (
+        <StaffCredentialsPanel base={base} batchId={current.id} />
       ) : null}
 
       <section className="section-stack" aria-label={copy.historyTitle}>

@@ -329,7 +329,7 @@ describe('HQ data upload: Indigo uploads master data for a hospital through its 
   it('HQ may upload master lists only (an allow-list); anything else is not a list at all', async () => {
     const { IMPORT_HQ_TYPES } = await import('../imports/import.config');
     expect([...IMPORT_HQ_TYPES].sort()).toEqual(
-      ['DOCTOR_FEES', 'MEDICINES', 'RADIOLOGY_SCANS', 'SUPPLIERS', 'TESTS'].sort(),
+      ['DOCTOR_FEES', 'MEDICINES', 'RADIOLOGY_SCANS', 'STAFF', 'SUPPLIERS', 'TESTS'].sort(),
     );
     const file = await testsFile([['HQ-X', 'Whatever', 10, '2026-12-01', 'Yes']]);
     for (const type of ['PATIENTS', 'OPENING_STOCK', 'VISITS', 'BILLS', 'tests', 'TESTS ']) {

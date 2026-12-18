@@ -14,6 +14,7 @@ export const IMPORT_TYPES = [
   'MEDICINES',
   'SUPPLIERS',
   'RADIOLOGY_SCANS',
+  'STAFF',
 ] as const;
 export type ImportType = (typeof IMPORT_TYPES)[number];
 /** The lists Indigo (HQ) may upload for a hospital: master data only (the API has the same allow-list). */
@@ -24,6 +25,8 @@ export const IMPORT_PRICE_TYPES: readonly ImportType[] = ['TESTS', 'DOCTOR_FEES'
 export const IMPORT_PHARMACY_ONLY_TYPES: readonly ImportType[] = ['SUPPLIERS'];
 /** The scan list belongs to Radiology: shown only where the Radiology page asks for it. */
 export const IMPORT_RADIOLOGY_ONLY_TYPES: readonly ImportType[] = ['RADIOLOGY_SCANS'];
+/** The staff list is uploaded by Indigo only: the hospital's own screen never offers it. */
+export const IMPORT_HQ_ONLY_TYPES: readonly ImportType[] = ['STAFF'];
 
 export type ImportBatch = {
   id: string;

@@ -9,11 +9,16 @@ import { AccessService } from '../access/access.service';
 import { PricesService } from '../opd-prices/prices.service';
 import type { Actor as HospitalActor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
+import { PasswordService } from '../auth/password.service';
+import { StaffCodeService } from '../staff/staff-code.service';
 import { STORAGE_SERVICE, StorageService } from '../storage/storage.service';
+import { StaffCredentialVault, type StaffCredential } from './staff-credentials.vault';
+import { saveStaffRow } from './staff-import';
 import { ImportBatchService } from './import-batch.service';
 import {
   IMPORT_AUDIT,
   IMPORT_COLUMNS,
+  IMPORT_HQ_ONLY_TYPES,
   IMPORT_HQ_TYPES,
   IMPORT_LIMITS,
   IMPORT_PHARMACY_ONLY_TYPES,
@@ -123,7 +128,13 @@ export class ImportsService {
     private readonly prices: PricesService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly passwords: PasswordService,
+    private readonly staffCodes: StaffCodeService,
+    private readonly vault: StaffCredentialVault,
   ) {}
+
+  /** The one-time passwords made while a staff batch is being posted (memory only; handed to the vault after the commit). */
+  private readonly credentialSinks = new Map<string, StaffCredential[]>();
 
   /** Waits for the background runs that are going (used by tests and a clean shutdown). */
   async idle(): Promise<void> {
@@ -169,6 +180,9 @@ export class ImportsService {
     );
     const allowed = new Set<ImportTypeCode>();
     for (const type of IMPORT_TYPE_CODES) {
+      if (IMPORT_HQ_ONLY_TYPES.includes(type)) {
+        continue; // only Indigo uploads these (the HQ door returns its own list above)
+      }
       const ownedElsewhere =
         IMPORT_PHARMACY_ONLY_TYPES.includes(type) || IMPORT_RADIOLOGY_TYPES.includes(type);
       const viaOpd = mayOpd && !ownedElsewhere && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
@@ -697,6 +711,9 @@ export class ImportsService {
       const sheet = await readSheet(buffer, type);
       const now = this.clock.now();
       const feeScope = await this.feeScopeOf();
+      if (type === 'STAFF') {
+        this.credentialSinks.set(id, []);
+      }
       await this.engine.post(
         {
           tenantId: actor.tenantId,
@@ -714,8 +731,16 @@ export class ImportsService {
           });
         },
       );
+      // the transaction committed: only now do the one-time passwords go to the person who made the upload
+      const made = this.credentialSinks.get(id);
+      const hq = getContext()?.hqActor;
+      if (made && hq) {
+        this.vault.put(actor.tenantId, id, hq.id, made);
+      }
     } catch (error) {
       await this.recordPostFailure(actor, id, error);
+    } finally {
+      this.credentialSinks.delete(id);
     }
   }
 
@@ -766,7 +791,7 @@ export class ImportsService {
         // Valid at the preview, not valid now: the data changed since. Nothing is saved.
         throw new ImportStaleError(row.issue?.reason ?? 'ROW_CHANGED', row.rowNumber);
       }
-      const done = await this.applyRow(tx, actor, row.data);
+      const done = await this.applyRow(tx, actor, row.data, this.credentialSinks.get(batchId));
       await tx.importBatchRow.update({
         where: { id: was.id },
         data: {
@@ -799,6 +824,7 @@ export class ImportsService {
     tx: TenantTx,
     actor: Actor,
     data: RowData,
+    credentials: StaffCredential[] = [],
   ): Promise<{
     action: 'CREATE' | 'UPDATE' | 'NONE';
     entityType: string;
@@ -807,6 +833,20 @@ export class ImportsService {
     priceVersion: boolean;
   }> {
     const tenantId = actor.tenantId;
+    if (data.kind === 'STAFF') {
+      const saved = await saveStaffRow(tx, tenantId, data, {
+        passwords: this.passwords,
+        codes: this.staffCodes,
+        credentials,
+      });
+      return {
+        action: saved.action,
+        entityType: 'user',
+        entityId: saved.entityId,
+        previous: {},
+        priceVersion: false,
+      };
+    }
     if (data.kind === 'MEDICINES') {
       const existing = await tx.medicine.findUnique({
         where: { tenantId_code: { tenantId, code: data.code } },

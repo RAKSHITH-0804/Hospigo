@@ -30,7 +30,7 @@ describe('HQ Data upload', () => {
     api.mockResolvedValue({
       ok: true,
       data: {
-        types: ['DOCTOR_FEES', 'TESTS', 'RADIOLOGY_SCANS', 'MEDICINES', 'SUPPLIERS'],
+        types: ['STAFF', 'DOCTOR_FEES', 'TESTS', 'RADIOLOGY_SCANS', 'MEDICINES', 'SUPPLIERS'],
         counts,
         modules: ['OPD'],
       },
@@ -57,13 +57,12 @@ describe('HQ Data upload', () => {
     expect(
       screen.getAllByText(copy.uploadWarnModule.replace('{module}', copy.moduleNames.PHARMACY!)),
     ).toHaveLength(2);
-    // the staff list is not built yet: "not available yet"
-    expect(screen.getByText(copy.uploadNotYet)).toBeTruthy();
+    expect(screen.queryByText(copy.uploadNotYet)).toBeNull();
     await waitFor(() => expect(screenProps).toHaveBeenCalled());
     expect(screenProps.mock.calls.at(-1)![0]).toMatchObject({
       base: '/api/staff/indigo/hospitals/h1/imports',
       allowPrices: true,
-      onlyTypes: ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS', 'RADIOLOGY_SCANS'],
+      onlyTypes: ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS', 'RADIOLOGY_SCANS', 'STAFF'],
     });
   });
 

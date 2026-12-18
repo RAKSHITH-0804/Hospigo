@@ -8,6 +8,7 @@ export const IMPORT_TYPE_CODES = [
   'MEDICINES',
   'SUPPLIERS',
   'RADIOLOGY_SCANS',
+  'STAFF',
 ] as const;
 export type ImportTypeCode = (typeof IMPORT_TYPE_CODES)[number];
 
@@ -22,7 +23,11 @@ export const IMPORT_HQ_TYPES: readonly ImportTypeCode[] = [
   'MEDICINES',
   'SUPPLIERS',
   'RADIOLOGY_SCANS',
+  'STAFF',
 ];
+
+/** Lists only Indigo (HQ) may upload: a hospital's own upload screen never offers them. */
+export const IMPORT_HQ_ONLY_TYPES: readonly ImportTypeCode[] = ['STAFF'];
 
 /** Names kept in the catalog (import_types); the screen shows its own words. */
 export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
@@ -31,6 +36,7 @@ export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
   MEDICINES: 'Medicines',
   SUPPLIERS: 'Suppliers',
   RADIOLOGY_SCANS: 'Radiology scans and prices',
+  STAFF: 'Staff and doctors',
 };
 
 /** Permission that changes prices: needed on top of opd.masters.write for these types. */
@@ -372,6 +378,43 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
       example: 'Yes',
     },
   ],
+  STAFF: [
+    {
+      key: 'name',
+      header: 'Name',
+      aliases: ['name', 'fullname', 'staffname'],
+      required: true,
+      example: 'Kavya Shenoy',
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      aliases: ['email', 'emailaddress', 'loginemail'],
+      required: true,
+      example: 'kavya.shenoy@hospital.example.org',
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      aliases: ['phone', 'mobile'],
+      required: false,
+      example: '+91 98450 12345',
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      aliases: ['role', 'rolecode', 'rolename'],
+      required: true,
+      example: 'Receptionist',
+    },
+    {
+      key: 'branches',
+      header: 'Branch codes',
+      aliases: ['branches', 'branchcodes', 'branch', 'branchcode'],
+      required: true,
+      example: 'MAIN',
+    },
+  ],
   SUPPLIERS: [
     {
       key: 'code',
@@ -474,6 +517,15 @@ export const IMPORT_SAMPLE_ROWS: Record<
       contrast: 'No',
       preparationNote: '',
       active: 'Yes',
+    },
+  ],
+  STAFF: [
+    {
+      name: 'Kavya Shenoy',
+      email: 'kavya.shenoy@hospital.example.org',
+      phone: '+91 98450 12345',
+      role: 'Receptionist',
+      branches: 'MAIN',
     },
   ],
   SUPPLIERS: [

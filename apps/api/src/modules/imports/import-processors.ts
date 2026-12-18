@@ -13,7 +13,15 @@ import {
   type MedicineScheduleCode,
 } from '../pharmacy-stock/pharmacy-medicines.config';
 import { categoryProblem } from '../masters-admin/test-categories.rules';
+import { EMAIL_PATTERN, PHONE_PATTERN } from '../staff/staff.rules';
+import { STAFF_LIMITS } from '../staff/staff.config';
 import { IMPORT_LIMITS, type ImportTypeCode } from './import.config';
+import {
+  STAFF_IMPORT_MAX_ROWS,
+  loadStaffContext,
+  type StaffData,
+  type StaffRoleInfo,
+} from './staff-import';
 import type { ParsedSheet, RawCell } from './xlsx-file';
 
 /** Step 8b, part C: what each Excel row means, checked against the hospital's data. */
@@ -86,7 +94,7 @@ export type SupplierData = {
   drugLicenceNo?: string;
   active?: boolean;
 };
-export type RowData = TestData | FeeData | MedicineData | SupplierData;
+export type RowData = TestData | FeeData | MedicineData | SupplierData | StaffData;
 
 export type PreparedRow = {
   rowNumber: number;
@@ -155,6 +163,8 @@ export type ImportContext = {
       hasStock: boolean;
     }
   >;
+  /** Staff list only: the emails that exist, and the roles by code and by name. */
+  staff: { emails: Set<string>; roles: Map<string, StaffRoleInfo> };
   suppliers: Map<
     string,
     {
@@ -784,6 +794,79 @@ function prepareSupplier(row: ParsedSheet['rows'][number], ctx: ImportContext): 
   return { rowNumber: row.rowNumber, matchKey: code.value, raw, issue: null, action, data };
 }
 
+/** Splits "MAIN; EAST" or "MAIN, EAST" into branch codes. */
+function branchCodesOf(cell: RawCell): Read<string[]> {
+  const t = textOf(cell, IMPORT_LIMITS.cellMax);
+  if (!t.ok) return { ok: false, reason: 'TEXT_INVALID' };
+  const parts = t.value
+    .split(/[,;/\s]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return { ok: false, reason: 'BRANCH_REQUIRED' };
+  return { ok: true, value: [...new Set(parts)] };
+}
+
+/**
+ * One row of the staff list (Indigo uploads it for a hospital). Create-only: a person whose email already exists is
+ * left alone (unchanged). The Super Admin, the Admin and any role that can create people or roles are refused.
+ */
+function prepareStaff(row: ParsedSheet['rows'][number], ctx: ImportContext): PreparedRow {
+  const c = row.cells;
+  const raw = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, jsonSafe(v)]));
+  const fail = (field: string, reason: string, key = ''): PreparedRow => ({
+    rowNumber: row.rowNumber,
+    matchKey: key || `row-${row.rowNumber}`,
+    raw,
+    issue: { reason, field },
+    action: null,
+    data: null,
+  });
+  const problem = firstCellProblem(c);
+  if (problem) return fail(problem.field, problem.reason);
+  const emailCell = textOf(c.email ?? null, STAFF_LIMITS.emailMax);
+  if (!emailCell.ok) return fail('email', emailCell.reason);
+  const email = emailCell.value.toLowerCase();
+  if (email === '') return fail('email', 'EMAIL_REQUIRED');
+  if (email.includes(' ') || !EMAIL_PATTERN.test(email)) return fail('email', 'EMAIL_INVALID');
+  const name = textOf(c.name ?? null, STAFF_LIMITS.nameMax);
+  if (!name.ok) return fail('name', name.reason, email);
+  if (name.value === '') return fail('name', 'NAME_REQUIRED', email);
+  const phoneCell = textOf(c.phone ?? null, STAFF_LIMITS.phoneMax);
+  if (!phoneCell.ok) return fail('phone', phoneCell.reason, email);
+  if (phoneCell.value !== '' && !PHONE_PATTERN.test(phoneCell.value)) {
+    return fail('phone', 'PHONE_INVALID', email);
+  }
+  const roleCell = textOf(c.role ?? null, IMPORT_LIMITS.cellMax);
+  if (!roleCell.ok) return fail('role', roleCell.reason, email);
+  if (roleCell.value === '') return fail('role', 'ROLE_REQUIRED', email);
+  const role = ctx.staff.roles.get(roleCell.value.toLowerCase());
+  if (!role) return fail('role', 'ROLE_UNKNOWN', email);
+  if (role.refused) return fail('role', 'ROLE_NOT_ALLOWED', email);
+  const codes = branchCodesOf(c.branches ?? null);
+  if (!codes.ok) return fail('branches', codes.reason, email);
+  if (codes.value.length > 50) return fail('branches', 'TOO_MANY_BRANCHES', email);
+  const branchIds: string[] = [];
+  for (const code of codes.value) {
+    const branch = ctx.branches.get(code.toLowerCase());
+    if (!branch) return fail('branches', 'BRANCH_UNKNOWN', email);
+    branchIds.push(branch.id);
+  }
+  const data: StaffData = {
+    kind: 'STAFF',
+    email,
+    name: name.value,
+    phone: phoneCell.value === '' ? null : phoneCell.value,
+    roleId: role.id,
+    roleCode: role.code,
+    roleName: role.name,
+    isDoctor: role.isDoctor,
+    branchIds,
+  };
+  // create-only: a person who is already there is not touched
+  const action: RowAction = ctx.staff.emails.has(email) ? 'NONE' : 'CREATE';
+  return { rowNumber: row.rowNumber, matchKey: email, raw, issue: null, action, data };
+}
+
 /**
  * Checks every row. A row with a problem becomes an exception and is never saved. Rows that repeat
  * a code in the file are ALL exceptions (nobody can tell which one is meant), and a doctor needs
@@ -803,8 +886,18 @@ export function prepareRows(
           ? prepareFee
           : type === 'SUPPLIERS'
             ? prepareSupplier
-            : prepareMedicine;
+            : type === 'STAFF'
+              ? prepareStaff
+              : prepareMedicine;
   const rows = sheet.rows.map((row) => prepare(row, ctx));
+  if (type === 'STAFF') {
+    // a short list keeps the one transaction (every password is hashed in it) short
+    for (const r of rows.slice(STAFF_IMPORT_MAX_ROWS)) {
+      r.issue = { reason: 'TOO_MANY_ROWS', field: 'name' };
+      r.action = null;
+      r.data = null;
+    }
+  }
 
   // Only rows that are fine on their own can make each other ambiguous (a row that is already an
   // exception does not take a valid row down with it).
@@ -879,6 +972,7 @@ export async function loadContext(
     feeScope,
     medicines: new Map(),
     suppliers: new Map(),
+    staff: { emails: new Set(), roles: new Map() },
     radiologyModalities: new Set(),
   };
   const textCell = (cell: RawCell | undefined): string | null => {
@@ -886,6 +980,15 @@ export async function loadContext(
     if (typeof cell === 'number' && Number.isFinite(cell)) return String(cell);
     return null;
   };
+  if (type === 'STAFF') {
+    ctx.staff = await loadStaffContext(tx, tenantId);
+    for (const b of await tx.branch.findMany({
+      where: { tenantId, isActive: true },
+      select: { id: true, code: true },
+    })) {
+      ctx.branches.set(b.code.toLowerCase(), { id: b.id });
+    }
+  }
   if (type === 'SUPPLIERS') {
     const codes = [
       ...new Set(sheet.rows.map((r) => textCell(r.cells.code)).filter((c): c is string => !!c)),

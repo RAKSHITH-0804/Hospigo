@@ -3081,6 +3081,23 @@ export const coreCopy = {
   },
   /** Settings, OPD, Upload lists (Step 8b, part C). */
   imports: {
+    credentials: {
+      title: 'One-time passwords',
+      hint: 'These people now exist. Each one signs in with the email and the password below and must choose a new password at once. The passwords are shown ONCE: if you leave this page they cannot be shown again, and they were not sent to anyone.',
+      show: 'Show the passwords (once)',
+      showing: 'Opening…',
+      download: 'Download as a file now',
+      gone: 'The passwords were already shown, or the time to show them has passed. They cannot be shown again. The hospital Super Admin can send each person a reset link.',
+      none: 'No new person was made by this upload (they were already there).',
+      columns: {
+        name: 'Name',
+        email: 'Email',
+        code: 'Staff code',
+        role: 'Role',
+        password: 'One-time password',
+      },
+      fileName: 'one-time-passwords.csv',
+    },
     title: 'Upload lists',
     description:
       'Load tests with prices, doctor fees or medicines from an Excel file. You see a preview first; nothing is saved until you approve and save.',
@@ -3091,6 +3108,7 @@ export const coreCopy = {
       MEDICINES: 'Medicines',
       SUPPLIERS: 'Suppliers',
       RADIOLOGY_SCANS: 'Radiology scans and prices',
+      STAFF: 'Staff and doctors',
     } as Record<string, string>,
     typeHints: {
       TESTS: 'Columns: Code, Name, Price. Start date and Active are optional.',
@@ -3100,6 +3118,8 @@ export const coreCopy = {
         'Columns: Code, Name. Composition, Form, Active, Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code and Reorder level are optional. (An old file with the heading Pack size still works.) For a medicine that already exists, an empty Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code or Reorder level cell leaves that detail as it is.',
       SUPPLIERS:
         'Columns: Code, Name. Contact person, Phone, Email, Address, GSTIN, Drug licence no and Active are optional. For a supplier that already exists, an empty optional cell leaves that detail as it is.',
+      STAFF:
+        'Columns: Name, Email, Role and Branch codes (several codes with a comma, for example MAIN, EAST). Phone is optional. Each person is made once: an email that already exists is left as it is. The Super Admin and Admin roles, and any role that can make people or roles, cannot be given by an upload. Each new person gets a one-time password, shown once after saving.',
       RADIOLOGY_SCANS:
         'Columns: Code, Name, Modality (XRAY, USG, CT, MRI, MAMMOGRAPHY, DEXA, FLUOROSCOPY or OTHER) and Price. Start date, Contrast possible, Preparation note and Active are optional. Only the kinds of scan Indigo switched on for your hospital are accepted.',
     } as Record<string, string>,
@@ -3158,6 +3178,8 @@ export const coreCopy = {
       schedule: 'Schedule',
       hsnCode: 'HSN code',
       reorderLevel: 'Reorder level',
+      role: 'Role',
+      branches: 'Branch codes',
       contactPerson: 'Contact person',
       phone: 'Phone',
       email: 'Email',
@@ -3169,6 +3191,15 @@ export const coreCopy = {
       preparationNote: 'Preparation note',
     } as Record<string, string>,
     rowReasons: {
+      ROLE_REQUIRED: 'The role is missing.',
+      ROLE_UNKNOWN: 'The hospital has no role with that code or name.',
+      ROLE_NOT_ALLOWED:
+        'That role cannot be given by an upload (Super Admin, Admin, or a role that can make people or roles).',
+      BRANCH_REQUIRED: 'The branch code is missing.',
+      BRANCH_UNKNOWN: 'A branch code is not a branch of this hospital.',
+      TOO_MANY_BRANCHES: 'Too many branches for one person.',
+      TOO_MANY_ROWS: 'Only the first 200 people of a file are read. Put the rest in a new file.',
+      EMAIL_REQUIRED: 'The email is missing.',
       MODALITY_REQUIRED: 'The kind of scan is missing.',
       MODALITY_NOT_ENABLED: 'Indigo has not switched on that kind of scan for your hospital.',
       CONTRAST_INVALID: 'Contrast possible must be Yes or No.',

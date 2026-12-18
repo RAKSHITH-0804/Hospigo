@@ -1,7 +1,8 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { runWithContext } from '../../common/request-context';
+import { temporaryPassword } from '../../common/temporary-password';
 import { HqPrismaService } from '../../database/hq-prisma.service';
 import { ensureSystemRolesForTenant } from '../../database/system-roles';
 import { TenantDb } from '../../database/tenant-db';
@@ -64,16 +65,6 @@ function text(value: unknown, field: string, max: number): string {
     invalid(field, 'INVALID');
   }
   return (value as string).trim();
-}
-
-const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-function temporaryPassword(): string {
-  let out = '';
-  for (let i = 0; i < INDIGO_LIMITS.passwordLength; i += 1) {
-    out += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
-  }
-  // one of each kind, so every password rule passes
-  return `${out.slice(0, -3)}a7K`;
 }
 
 export type OnboardInput = {

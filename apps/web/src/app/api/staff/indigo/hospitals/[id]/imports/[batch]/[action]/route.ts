@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { proxyOpdWrite } from '@/lib/opd/route-write';
 
 type Context = { params: Promise<{ id: string; batch: string; action: string }> };
-const ACTIONS = ['approve', 'post', 'cancel'];
+const ACTIONS = ['approve', 'post', 'cancel', 'credentials'];
 
 /** POST .../imports/:batch/:action: approve, post or cancel a batch (the API decides who may). */
 export async function POST(request: Request, context: Context) {

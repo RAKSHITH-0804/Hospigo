@@ -165,6 +165,23 @@ export class IndigoImportsController {
     return this.uploads.post(hqId(req), idOf(hospitalId), idOf(id));
   }
 
+  @Post(':id/credentials')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'The one-time passwords of an uploaded staff list: shown once to the person who uploaded, then gone (410)',
+  })
+  credentials(
+    @Req() req: HttpReq,
+    @Param('hospitalId') hospitalId: string,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: HttpRes,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.uploads.credentials(hqId(req), idOf(hospitalId), idOf(id));
+  }
+
   @Post(':id/cancel')
   @HttpCode(200)
   @AuthenticatedOnly()

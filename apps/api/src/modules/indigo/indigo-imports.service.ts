@@ -5,6 +5,7 @@ import { HqPrismaService } from '../../database/hq-prisma.service';
 import { TenantDb } from '../../database/tenant-db';
 import { IMPORT_HQ_TYPES } from '../imports/import.config';
 import { ImportsService, type ImportActor } from '../imports/imports.service';
+import { StaffCredentialVault } from '../imports/staff-credentials.vault';
 import { HqPermissionsService } from './hq-permissions.service';
 import { HqScopeService } from './hq-scope.service';
 
@@ -33,6 +34,7 @@ export class IndigoImportsService {
     private readonly perms: HqPermissionsService,
     private readonly scope: HqScopeService,
     private readonly imports: ImportsService,
+    private readonly vault: StaffCredentialVault,
   ) {}
 
   /** Checks the HQ permission and the hospital in scope, then finds the technical owner and the main branch. */
@@ -167,6 +169,23 @@ export class IndigoImportsService {
   async post(hqUserId: string, hospitalId: string, batchId: string) {
     const door = await this.door(hqUserId, hospitalId);
     return this.inHospital(door, (actor) => this.imports.post(actor, batchId));
+  }
+
+  /**
+   * The one-time passwords of an uploaded staff list, handed over ONCE to the Indigo person who made the upload.
+   * A second ask, another person, or a late ask gets 410 Gone: the passwords are not kept anywhere to ask again.
+   */
+  async credentials(hqUserId: string, hospitalId: string, batchId: string) {
+    const door = await this.door(hqUserId, hospitalId);
+    const batch = await this.inHospital(door, (actor) => this.imports.getBatch(actor, batchId));
+    if (batch.type !== 'STAFF') {
+      throw new HttpException({ statusCode: 404, code: 'NOT_FOUND' }, 404);
+    }
+    const items = this.vault.take(hospitalId, batchId, hqUserId);
+    if (!items) {
+      throw new HttpException({ statusCode: 410, code: 'CREDENTIALS_GONE' }, 410);
+    }
+    return { items };
   }
 
   async cancel(hqUserId: string, hospitalId: string, batchId: string) {
