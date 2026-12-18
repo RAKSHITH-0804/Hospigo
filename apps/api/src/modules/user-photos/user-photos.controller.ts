@@ -26,6 +26,7 @@ import { isHospitalTokenType, isHqTokenType } from '../auth/token.types';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { PHOTO_CACHE_SECONDS, PHOTO_LIMITS } from './user-photos.config';
 import { UserPhotosService } from './user-photos.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type Upload = { buffer: Buffer } | undefined;
@@ -86,6 +87,7 @@ export class AccountPhotoController {
   constructor(private readonly photos: UserPhotosService) {}
 
   @Get(':userId')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The photo of a person of my hospital (private, never public)' })
   async get(
@@ -125,6 +127,7 @@ export class HqPhotoController {
   constructor(private readonly photos: UserPhotosService) {}
 
   @Get(':hqUserId')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The photo of an HQ person (HQ people only)' })
   async get(

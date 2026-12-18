@@ -4,6 +4,7 @@ import { AuthenticatedOnly } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HqAccessClaims } from '../auth/token.types';
 import { IndigoRadiologyService } from './indigo-radiology.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const hqId = (req: HttpReq): string => (req.auth as HqAccessClaims).userId;
@@ -17,6 +18,7 @@ export class IndigoRadiologyController {
   constructor(private readonly radiology: IndigoRadiologyService) {}
 
   @Get(':id/radiology/modalities')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The kinds of scan switched on for a hospital' })
   list(@Req() req: HttpReq, @Param('id') id: string) {

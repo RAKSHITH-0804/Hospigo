@@ -23,6 +23,7 @@ import {
 } from './dto/create-visit.dto';
 import { OPD_VISITS_CONFIG as C } from './opd-visits.config';
 import { OpdVisitsService, type Actor } from './opd-visits.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { status: (code: number) => unknown };
@@ -53,6 +54,7 @@ export class OpdVisitsController {
   constructor(private readonly visits: OpdVisitsService) {}
 
   @Get('opd/doctors')
+  @NotSensitive()
   @RequirePermission('opd.visits.create', { module: 'OPD' })
   @ApiOperation({ summary: 'Doctors of the active branch with availability and current fees' })
   async doctors(@Req() req: HttpReq) {
@@ -60,6 +62,7 @@ export class OpdVisitsController {
   }
 
   @Get('opd/payment-modes')
+  @NotSensitive()
   @RequirePermission('opd.billing.collect', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -100,6 +103,7 @@ export class OpdVisitsController {
   }
 
   @Get('opd/visits/:id')
+  @AuditRead('VISIT_VIEW', 'OPD_VISIT')
   @RequirePermission('opd.visits.read', { module: 'OPD' })
   @ApiOperation({ summary: 'One visit of the active branch (money only with opd.billing.read)' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {
@@ -121,6 +125,7 @@ export class OpdVisitsController {
   }
 
   @Get('patients/:patientId/visits')
+  @AuditRead('PATIENT_VISITS_VIEW', 'PATIENT')
   @RequirePermission('opd.visits.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Visits of one patient in the active branch, newest first' })
   async forPatient(
@@ -138,6 +143,7 @@ export class OpdVisitsController {
   }
 
   @Get('patients/:patientId/overview')
+  @AuditRead('PATIENT_OVERVIEW_VIEW', 'PATIENT')
   @RequirePermission('patients.registry.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -148,6 +154,7 @@ export class OpdVisitsController {
   }
 
   @Get('patients/:patientId/bills')
+  @AuditRead('PATIENT_BILLS_VIEW', 'PATIENT')
   @RequirePermission('opd.billing.read', { module: 'OPD' })
   @ApiOperation({
     summary: 'All bills of one patient in the active branch (consultation and tests), newest first',

@@ -4,6 +4,7 @@ import { RequirePermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, type HttpReq } from '../radiology-core/radiology-actor';
 import { RadiologyReviewsService } from './radiology-reviews.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /** The permission of the Report review visit. It belongs to OPD (a visit), so the OPD module switch is the one checked. */
 const REPORT_REVIEW_PERMISSION = 'opd.reportreview.create';
@@ -20,6 +21,7 @@ export class RadiologyReviewsController {
   constructor(private readonly reviews: RadiologyReviewsService) {}
 
   @Get('candidates')
+  @NotSensitive()
   @RequirePermission(REPORT_REVIEW_PERMISSION, { module: 'OPD' })
   @ApiOperation({
     summary:

@@ -21,6 +21,7 @@ import { NumberSeriesAdminService } from './number-series-admin.service';
 import { PaymentModesService } from './payment-modes.service';
 import { TestsAdminService } from './tests-admin.service';
 import { VitalsFieldsService } from './vitals-fields.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -60,6 +61,7 @@ export class MastersAdminController {
   // ----------------------------------------------------------------------- payment modes
 
   @Get('payment-modes')
+  @NotSensitive()
   @RequirePermission('opd.masters.write', { module: 'OPD' })
   @ApiOperation({ summary: 'All payment modes of the hospital, switched off ones included' })
   async paymentModes(@Req() req: HttpReq) {
@@ -88,6 +90,7 @@ export class MastersAdminController {
   // ------------------------------------------------------------------------ vitals fields
 
   @Get('vitals-fields')
+  @NotSensitive()
   @RequirePermission('opd.masters.write', { module: 'OPD' })
   @ApiOperation({ summary: 'All vitals fields of the hospital, switched off ones included' })
   async vitalsFields(@Req() req: HttpReq) {
@@ -123,6 +126,7 @@ export class MastersAdminController {
   // ----------------------------------------------------------------------- tests (category)
 
   @Get('tests')
+  @NotSensitive()
   @RequirePermission('opd.masters.write', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -144,6 +148,7 @@ export class MastersAdminController {
   }
 
   @Get('tests/radiology-suggestions')
+  @NotSensitive()
   @RequirePermission('opd.masters.write', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -175,6 +180,7 @@ export class MastersAdminController {
   // ----------------------------------------------------------------------- number series
 
   @Get('number-series')
+  @NotSensitive()
   @RequirePermission('opd.settings.write', { module: 'OPD' })
   @ApiOperation({
     summary:

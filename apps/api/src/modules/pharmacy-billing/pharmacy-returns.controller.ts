@@ -26,6 +26,7 @@ import {
   type HttpReq,
 } from './pharmacy-billing.http';
 import { PharmacyReturnsService } from './pharmacy-returns.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 const READ = [
   { code: P.returnsCreate, module: MODULE.module },
@@ -59,6 +60,7 @@ export class PharmacyReturnsController {
   }
 
   @Get('sales/:id/returns')
+  @NotSensitive()
   @RequireAnyPermission(READ)
   @ApiOperation({ summary: 'The returns of one bill' })
   ofSale(@Req() req: HttpReq, @Param('id') id: string) {
@@ -66,6 +68,7 @@ export class PharmacyReturnsController {
   }
 
   @Get('returns')
+  @NotSensitive()
   @RequirePermission(P.salesRead, MODULE)
   @ApiOperation({ summary: 'The credit notes of this branch' })
   list(@Req() req: HttpReq, @Query('q') q?: string, @Query('page') page?: string) {
@@ -73,6 +76,7 @@ export class PharmacyReturnsController {
   }
 
   @Get('returns/:id')
+  @AuditRead('PHARMACY_RETURN_VIEW', 'PHARMACY_RETURN')
   @RequireAnyPermission(READ)
   @ApiOperation({
     summary: 'One return (a person without pharmacy.sales.read sees only their own)',
@@ -82,6 +86,7 @@ export class PharmacyReturnsController {
   }
 
   @Get('returns/:id/print-data')
+  @AuditRead('PHARMACY_RETURN_PRINT', 'PHARMACY_RETURN', 'PRINT')
   @RequireAnyPermission(READ)
   @ApiOperation({ summary: 'The credit note as a printable document' })
   print(@Req() req: HttpReq, @Param('id') id: string) {

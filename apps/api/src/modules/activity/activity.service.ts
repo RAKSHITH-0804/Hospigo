@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { getContext, runWithContext, type RequestContext } from '../../common/request-context';
 import { HqPrismaService } from '../../database/hq-prisma.service';
-import { TenantDb } from '../../database/tenant-db';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import {
   ACTIVITY_LABEL_PATTERN,
   actionTypeOf,
@@ -68,7 +68,7 @@ export class ActivityService {
     params?: Record<string, string | undefined>;
   }): RequestFacts {
     const routePath = `${req.baseUrl ?? ''}${req.route?.path ?? ''}` || '/';
-    const id = req.params?.id;
+    const id = req.params?.id ?? req.params?.patientId ?? req.params?.customerId;
     const paramId = typeof id === 'string' && ID.test(id) ? id : null;
     return {
       method: (req.method ?? 'GET').toUpperCase(),
@@ -152,7 +152,7 @@ export class ActivityService {
     },
   ): Promise<void> {
     if (ctx.kind === 'HQ') {
-      if (line.source === 'AUTO' && line.result === 'SUCCESS') {
+      if (line.source !== 'AUTH' && line.result === 'SUCCESS') {
         // a feature already wrote its own line for this request
         const own = await this.hq.hqActivityLog.findFirst({
           where: { requestId: ctx.requestId },
@@ -188,8 +188,9 @@ export class ActivityService {
     const tenantId = ctx.tenantId;
     await runWithContext(ctx, () =>
       this.tenantDb.withTenant(async (tx) => {
-        if (line.source === 'AUTO' && line.result === 'SUCCESS') {
-          // a feature already wrote its own, richer line for this request: no second line for the same action
+        if (line.source !== 'AUTH' && line.result === 'SUCCESS') {
+          // a feature already wrote its own, richer line for this request (a write, or the opening of a record):
+          // no second line for the same action
           const own = await tx.auditLog.findFirst({
             where: { tenantId, requestId: ctx.requestId },
             select: { id: true },
@@ -198,6 +199,7 @@ export class ActivityService {
             return;
           }
         }
+        const label = line.entityLabel ?? (await this.resolveLabel(tx, line));
         await tx.auditLog.create({
           data: {
             tenantId,
@@ -207,7 +209,7 @@ export class ActivityService {
             action: line.action,
             entityType: line.entityType,
             entityId: line.entityId ?? null,
-            entityLabel: line.entityLabel ?? null,
+            entityLabel: label,
             metadata: (line.metadata ?? {}) as object,
             module: line.module ?? undefined,
             actionType: line.actionType ?? actionTypeOf(line.action),
@@ -219,6 +221,37 @@ export class ActivityService {
         });
       }),
     );
+  }
+
+  /**
+   * The record as a code, found by the central log itself: the UHID of a patient, the number of a bill. Only
+   * the code is read (never a name or an amount), and only when the service did not name the record already.
+   */
+  private async resolveLabel(
+    tx: TenantTx,
+    line: { entityType: string; entityId?: string | null },
+  ): Promise<string | null> {
+    const id = line.entityId;
+    if (!id || !ID.test(id)) {
+      return null;
+    }
+    let code: string | null | undefined;
+    switch (line.entityType) {
+      case 'PATIENT':
+        code = (await tx.patient.findFirst({ where: { id }, select: { uhid: true } }))?.uhid;
+        break;
+      case 'PHARMACY_SALE':
+        code = (await tx.pharmacySale.findFirst({ where: { id }, select: { saleNumber: true } }))
+          ?.saleNumber;
+        break;
+      case 'RADIOLOGY_BILL':
+        code = (await tx.bill.findFirst({ where: { id }, select: { billNumber: true } }))
+          ?.billNumber;
+        break;
+      default:
+        return null;
+    }
+    return code && ACTIVITY_LABEL_PATTERN.test(code) ? code : null;
   }
 
   /**

@@ -26,6 +26,7 @@ import {
 } from './pharmacy-purchase-orders.config';
 import { PharmacyPurchaseOrdersService } from './pharmacy-purchase-orders.service';
 import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -66,6 +67,7 @@ export class PharmacyPurchaseOrdersController {
   constructor(private readonly orders: PharmacyPurchaseOrdersService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(P.manage, MODULE)
   @ApiOperation({
     summary: 'The purchase orders of this branch (filter by status or supplier, search the number)',
@@ -94,6 +96,7 @@ export class PharmacyPurchaseOrdersController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequirePermission(P.manage, MODULE)
   @ApiOperation({
     summary: 'One purchase order with its lines, what was received and the receipts',
@@ -180,6 +183,7 @@ export class PharmacySupplierPricesController {
   constructor(private readonly orders: PharmacyPurchaseOrdersService) {}
 
   @Get(':id/supplier-prices')
+  @NotSensitive()
   @RequirePermission(P.manage, MODULE)
   @ApiOperation({
     summary: 'What each supplier charged for this medicine, newest first (from the goods receipts)',

@@ -21,6 +21,7 @@ import {
 } from '../pharmacy-stock/pharmacy-stock.config';
 import { MODULE, actorOf, idOf, numberOf, textOf, type HttpReq } from './pharmacy-billing.http';
 import { PharmacyShiftsService } from './pharmacy-shifts.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 const USE_OR_REVIEW = [
   { code: P.shiftUse, module: MODULE.module },
@@ -45,6 +46,7 @@ export class PharmacyShiftsController {
   }
 
   @Get('counters')
+  @NotSensitive()
   @RequireAnyPermission(USE_OR_REVIEW)
   @ApiOperation({ summary: 'The counters of this branch (and which are busy)' })
   counters(@Req() req: HttpReq) {
@@ -75,6 +77,7 @@ export class PharmacyShiftsController {
   }
 
   @Get('shifts/current')
+  @NotSensitive()
   @RequirePermission(P.shiftUse, MODULE)
   @ApiOperation({
     summary: 'Your open shift with what the system expects so far, per payment mode',
@@ -84,6 +87,7 @@ export class PharmacyShiftsController {
   }
 
   @Get('shifts')
+  @NotSensitive()
   @RequireAnyPermission(USE_OR_REVIEW)
   @ApiOperation({ summary: 'Shifts: your own, or every shift with pharmacy.shift.review' })
   async list(
@@ -100,6 +104,7 @@ export class PharmacyShiftsController {
   }
 
   @Get('shifts/:id')
+  @NotSensitive()
   @RequireAnyPermission(USE_OR_REVIEW)
   @ApiOperation({ summary: 'One shift with expected, counted and the difference per mode' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {

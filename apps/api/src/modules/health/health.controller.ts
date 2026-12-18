@@ -3,6 +3,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/public.decorator';
 import { HealthService } from './health.service';
 import type { HealthDetails } from './service-checker';
+import { NotSensitive } from '../activity/activity.decorators';
 
 @ApiTags('health')
 @Controller('health')
@@ -11,6 +12,7 @@ export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
   @Get()
+  @NotSensitive()
   @ApiOperation({ summary: 'Liveness probe' })
   @ApiOkResponse({
     schema: {
@@ -23,6 +25,7 @@ export class HealthController {
 
   // TODO: restrict /health/details to HQ admins (later).
   @Get('details')
+  @NotSensitive()
   @ApiOperation({ summary: 'Dependency health details' })
   @ApiOkResponse({
     schema: {

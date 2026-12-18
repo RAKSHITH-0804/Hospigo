@@ -13,6 +13,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { PatientHistoryService } from './patient-history.service';
+import { AuditRead } from '../activity/activity.decorators';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -34,6 +35,7 @@ export class PatientHistoryController {
   constructor(private readonly history: PatientHistoryService) {}
 
   @Get('patients/:patientId/clinical-history')
+  @AuditRead('CLINICAL_HISTORY_VIEW', 'PATIENT')
   @RequirePermission('patients.history.view_all')
   @ApiOperation({
     summary:
@@ -47,6 +49,7 @@ export class PatientHistoryController {
   }
 
   @Get('patients/:patientId/visits/:visitId/summary')
+  @AuditRead('VISIT_SUMMARY_VIEW', 'PATIENT')
   @RequireAnyPermission([
     { code: 'opd.prints.clinical', module: 'OPD' },
     { code: 'patients.history.view_all' },

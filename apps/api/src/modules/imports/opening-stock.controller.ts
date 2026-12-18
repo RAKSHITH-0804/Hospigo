@@ -30,6 +30,7 @@ import {
   PharmacyRateLimitGuard,
   PharmacyRateClass,
 } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -77,6 +78,7 @@ export class OpeningStockController {
   constructor(private readonly opening: OpeningStockService) {}
 
   @Get('template')
+  @NotSensitive()
   @PharmacyRateClass('export')
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'The Excel template for the opening stock' })
@@ -95,6 +97,7 @@ export class OpeningStockController {
   }
 
   @Get()
+  @NotSensitive()
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'The opening imports of this branch, newest first' })
   list(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -102,6 +105,7 @@ export class OpeningStockController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'One import with its rows (filter=errors for the rows with a problem)' })
   one(
@@ -119,6 +123,7 @@ export class OpeningStockController {
   }
 
   @Get(':id/errors')
+  @NotSensitive()
   @PharmacyRateClass('export')
   @RequirePermission(P.prepare, MODULE)
   @ApiOperation({ summary: 'Only the rows with a problem, as an Excel file' })

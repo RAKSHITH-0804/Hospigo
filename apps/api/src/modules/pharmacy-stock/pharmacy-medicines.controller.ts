@@ -23,6 +23,7 @@ import { PHARMACY_MEDICINES_CONFIG as C } from './pharmacy-medicines.config';
 import { PharmacyMedicinesService, type PharmacyActor } from './pharmacy-medicines.service';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
 import { PharmacyRateLimitGuard, PharmacyRateClass } from './pharmacy-rate-limit.guard';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -64,6 +65,7 @@ export class PharmacyMedicinesController {
   constructor(private readonly medicines: PharmacyMedicinesService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary:
@@ -91,6 +93,7 @@ export class PharmacyMedicinesController {
   }
 
   @Get('export')
+  @AuditRead('PHARMACY_MEDICINES_EXPORT', 'PHARMACY_MEDICINE', 'EXPORT')
   @PharmacyRateClass('export')
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
@@ -105,6 +108,7 @@ export class PharmacyMedicinesController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'One medicine' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {

@@ -17,6 +17,7 @@ import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.gu
 import { PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 import { PharmacyBillingProfileService } from './pharmacy-billing-profile.service';
 import { MODULE, actorOf, idOf, type HttpReq } from './pharmacy-billing.http';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /**
  * Pharmacy P8: the business profile (legal name, address, GSTIN, number formats, drug licences) and the billing
@@ -32,6 +33,7 @@ export class PharmacyBillingProfileController {
   constructor(private readonly profile: PharmacyBillingProfileService) {}
 
   @Get('profile')
+  @NotSensitive()
   @RequireAnyPermission([
     { code: PHARMACY_PERMISSION.settingsWrite, module: MODULE.module },
     { code: PHARMACY_PERMISSION.salesRead, module: MODULE.module },
@@ -73,6 +75,7 @@ export class PharmacyBillingProfileController {
   }
 
   @Get('billing-settings')
+  @NotSensitive()
   @RequireAnyPermission([
     { code: PHARMACY_PERMISSION.settingsWrite, module: MODULE.module },
     { code: PHARMACY_PERMISSION.salesWrite, module: MODULE.module },

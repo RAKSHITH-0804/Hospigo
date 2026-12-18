@@ -17,6 +17,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { parseDocType, parseScope, PrintTemplatesService } from './print-templates.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -38,6 +39,7 @@ export class PrintTemplatesController {
   constructor(private readonly templates: PrintTemplatesService) {}
 
   @Get('print-templates')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({
     summary:
@@ -48,6 +50,7 @@ export class PrintTemplatesController {
   }
 
   @Get('print-templates/presets')
+  @NotSensitive()
   @RequirePermission('hospital.settings.read')
   @ApiOperation({ summary: 'The built-in presets and what each gives every document' })
   presets() {
@@ -55,6 +58,7 @@ export class PrintTemplatesController {
   }
 
   @Get('print-templates/:docType')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The template of one document' })
   async one(@Req() req: HttpReq, @Param('docType') docType: string) {

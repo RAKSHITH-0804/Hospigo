@@ -19,6 +19,7 @@ import { OpdRulesService } from '../opd-masters/opd-rules.service';
 import { PatientFieldSettingsService } from '../patients/patient-field-settings.service';
 import { UhidService } from '../patients/uhid.service';
 import { parseUhidFormat } from '../patients/uhid-format.rules';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -46,6 +47,7 @@ export class HospitalSettingsController {
   // ------------------------------------------------------------------ OPD rules
 
   @Get('opd-rules')
+  @NotSensitive()
   @RequirePermission('hospital.settings.read')
   @ApiOperation({ summary: 'Free follow-up days and free repeat-visit hours of this hospital' })
   async opdRules(@Req() req: HttpReq) {
@@ -63,6 +65,7 @@ export class HospitalSettingsController {
   // ------------------------------------------------------------ registration fields
 
   @Get('patient-fields')
+  @NotSensitive()
   @RequirePermission('hospital.settings.read')
   @ApiOperation({ summary: 'Built-in and custom registration fields with their switches' })
   async patientFields(@Req() req: HttpReq) {
@@ -113,6 +116,7 @@ export class HospitalSettingsController {
   // ----------------------------------------------------------------- UHID format
 
   @Get('uhid-format')
+  @NotSensitive()
   @RequirePermission('hospital.settings.read')
   @ApiOperation({ summary: 'The patient number format in use, a sample, and the next number' })
   async uhidFormat(@Req() req: HttpReq) {

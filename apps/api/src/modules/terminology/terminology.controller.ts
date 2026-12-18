@@ -5,6 +5,7 @@ import { AuthenticatedOnly } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -20,6 +21,7 @@ export class TerminologyController {
   constructor(private readonly tenantDb: TenantDb) {}
 
   @Get()
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The words this hospital prefers, as { key: text }' })
   async list(@Req() req: HttpReq) {

@@ -9,6 +9,7 @@ import {
 } from '../radiology-core/radiology.config';
 import { actorOf, type HttpReq } from '../radiology-core/radiology-actor';
 import { RadiologyReceptionOrdersService } from './radiology-reception-orders.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /**
  * Radiology R2: the reception list of scans the doctors ordered. It is the OPD pending list narrowed to scans
@@ -25,6 +26,7 @@ export class RadiologyOrdersController {
   ) {}
 
   @Get('pending')
+  @NotSensitive()
   @RequirePermission(P.ordersRead, { module: MODULE })
   @ApiOperation({
     summary:

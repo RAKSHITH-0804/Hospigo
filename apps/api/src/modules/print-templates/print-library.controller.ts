@@ -18,6 +18,7 @@ import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { PrintLibraryService } from './print-library.service';
 import { parseScope } from './print-templates.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -39,6 +40,7 @@ export class PrintLibraryController {
   constructor(private readonly library: PrintLibraryService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission('print.templates.choose', { module: 'OPD' })
   @ApiOperation({
     summary: 'The templates and logos Indigo assigned to this hospital, and which is active',
@@ -67,6 +69,7 @@ export class PrintLibraryController {
   }
 
   @Get('templates/:id')
+  @NotSensitive()
   @RequirePermission('print.templates.choose', { module: 'OPD' })
   @ApiOperation({ summary: 'One assigned design, to look at before choosing it (Phase 2.3)' })
   viewTemplate(@Param('id') id: string) {
@@ -74,6 +77,7 @@ export class PrintLibraryController {
   }
 
   @Get('logos/:id/image')
+  @NotSensitive()
   @RequirePermission('print.templates.choose', { module: 'OPD' })
   @ApiOperation({ summary: 'The picture of an assigned logo (for the chooser)' })
   async logoImage(

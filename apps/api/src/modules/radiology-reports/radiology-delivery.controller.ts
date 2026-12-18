@@ -23,6 +23,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyDeliveryService } from './radiology-delivery.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 function idOf(value: string): string {
   if (!C.idPattern.test(value)) {
@@ -51,6 +52,7 @@ export class RadiologyDeliveryController {
   constructor(private readonly delivery: RadiologyDeliveryService) {}
 
   @Get('visits/:id/studies')
+  @AuditRead('VISIT_SCANS_VIEW', 'OPD_VISIT')
   @RequireAnyPermission(SEE_REPORTS)
   @ApiOperation({
     summary:
@@ -61,6 +63,7 @@ export class RadiologyDeliveryController {
   }
 
   @Get('patients/:patientId/reports')
+  @AuditRead('PATIENT_SCAN_REPORTS_VIEW', 'PATIENT')
   @RequirePermission(P.reportRead, { module: MODULE })
   @ApiOperation({
     summary:
@@ -79,6 +82,7 @@ export class RadiologyDeliveryController {
   }
 
   @Get('notices')
+  @NotSensitive()
   @RequirePermission(P.reportRead, { module: MODULE })
   @ApiOperation({
     summary:

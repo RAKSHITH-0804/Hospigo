@@ -8,6 +8,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologySettingsService } from './radiology-settings.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /** The hospital's Radiology settings (for now: send reports automatically). Changing needs radiology.settings.write. */
 @ApiTags('radiology')
@@ -18,6 +19,7 @@ export class RadiologySettingsController {
   constructor(private readonly settings: RadiologySettingsService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(P.settingsWrite, { module: MODULE })
   @ApiOperation({ summary: 'The Radiology settings of the hospital' })
   get(@Req() req: HttpReq) {

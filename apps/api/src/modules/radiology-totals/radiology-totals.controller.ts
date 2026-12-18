@@ -12,6 +12,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyTotalsService } from './radiology-totals.service';
+import { AuditRead } from '../activity/activity.decorators';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -25,6 +26,7 @@ export class RadiologyTotalsController {
   constructor(private readonly totals: RadiologyTotalsService) {}
 
   @Get()
+  @AuditRead('RADIOLOGY_TOTALS_VIEW', 'RADIOLOGY_REPORT')
   @RequirePermission(P.reportsRead, { module: MODULE })
   @ApiOperation({
     summary:
@@ -38,6 +40,7 @@ export class RadiologyTotalsController {
   }
 
   @Get('export')
+  @AuditRead('RADIOLOGY_TOTALS_EXPORT', 'RADIOLOGY_REPORT', 'EXPORT')
   @RadiologyRateClass('export')
   @RequirePermission(P.reportsRead, { module: MODULE })
   @ApiOperation({ summary: 'The same totals as an Excel file' })

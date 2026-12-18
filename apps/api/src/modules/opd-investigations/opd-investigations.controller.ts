@@ -20,6 +20,7 @@ import type { Actor } from '../opd-visits/opd-visits.service';
 import { BillInvestigationsDto, SaveOrdersDto } from './dto/investigations.dto';
 import { InvestigationsService } from './investigations.service';
 import { OPD_INVESTIGATIONS_CONFIG as C } from './opd-investigations.config';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { status: (code: number) => unknown };
@@ -42,6 +43,7 @@ export class OpdInvestigationsController {
   constructor(private readonly investigations: InvestigationsService) {}
 
   @Get('opd/investigations/tests')
+  @NotSensitive()
   @RequirePermission('opd.masters.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Search the active tests list (name or code), no prices' })
   async tests(
@@ -64,6 +66,7 @@ export class OpdInvestigationsController {
   }
 
   @Get('opd/investigations/pending')
+  @NotSensitive()
   @RequirePermission('opd.investigations.bill', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -86,6 +89,7 @@ export class OpdInvestigationsController {
   }
 
   @Get('opd/visits/:id/investigations')
+  @AuditRead('INVESTIGATIONS_VIEW', 'OPD_VISIT')
   @RequirePermission('opd.visits.read', { module: 'OPD' })
   @ApiOperation({
     summary:

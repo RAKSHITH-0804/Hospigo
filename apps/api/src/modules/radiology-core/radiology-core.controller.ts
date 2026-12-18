@@ -5,6 +5,7 @@ import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, type HttpReq } from './radiology-actor';
 import { RadiologyHomeService } from './radiology-home.service';
 import { RADIOLOGY_HOME_PERMISSIONS, RADIOLOGY_MODULE_CODE } from './radiology.config';
+import { NotSensitive } from '../activity/activity.decorators';
 
 const ANY_RADIOLOGY = RADIOLOGY_HOME_PERMISSIONS.map((code) => ({
   code,
@@ -23,6 +24,7 @@ export class RadiologyCoreController {
   constructor(private readonly home: RadiologyHomeService) {}
 
   @Get('health')
+  @NotSensitive()
   @RequireAnyPermission(ANY_RADIOLOGY)
   @ApiOperation({ summary: 'Radiology is on for this branch and the caller may use it' })
   @ApiOkResponse({ schema: { example: { status: 'ok' } } })
@@ -31,6 +33,7 @@ export class RadiologyCoreController {
   }
 
   @Get('home')
+  @NotSensitive()
   @RequireAnyPermission(ANY_RADIOLOGY)
   @ApiOperation({ summary: 'The dashboard blocks the caller may see (one call)' })
   homeBlocks(@Req() req: HttpReq) {

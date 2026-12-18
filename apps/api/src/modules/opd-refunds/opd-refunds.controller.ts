@@ -25,6 +25,7 @@ import {
 } from './dto/refunds.dto';
 import { OPD_REFUNDS_CONFIG as C } from './opd-refunds.config';
 import { RefundsService } from './refunds.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { status: (code: number) => unknown };
@@ -97,6 +98,7 @@ export class OpdRefundsController {
   }
 
   @Get('opd/refund-requests/pending-count')
+  @NotSensitive()
   @RequirePermission('opd.refunds.approve', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -107,6 +109,7 @@ export class OpdRefundsController {
   }
 
   @Get('opd/refund-requests')
+  @NotSensitive()
   @RequirePermission('opd.billing.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Refund and cancellation requests of the active branch, newest first' })
   async list(
@@ -131,6 +134,7 @@ export class OpdRefundsController {
   }
 
   @Get('opd/refund-requests/:id')
+  @AuditRead('REFUND_REQUEST_VIEW', 'REFUND_REQUEST')
   @RequirePermission('opd.billing.read', { module: 'OPD' })
   @ApiOperation({ summary: 'One refund or cancellation request' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {

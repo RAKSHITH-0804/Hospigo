@@ -6,6 +6,7 @@ import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.gu
 import { PHARMACY_PERMISSION as P } from '../pharmacy-stock/pharmacy-stock.config';
 import { MODULE, actorOf, type HttpReq } from './pharmacy-billing.http';
 import { PharmacyDashboardService } from './pharmacy-dashboard.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /**
  * Any right that opens a Pharmacy page may ask (the same list as the sidebar's Dashboard item: every Pharmacy permission
@@ -26,6 +27,7 @@ export class PharmacyDashboardController {
   constructor(private readonly dashboard: PharmacyDashboardService) {}
 
   @Get('dashboard')
+  @NotSensitive()
   @RequireAnyPermission(DASHBOARD)
   @ApiOperation({
     summary:

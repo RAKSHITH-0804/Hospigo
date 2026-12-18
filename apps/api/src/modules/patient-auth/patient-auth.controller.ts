@@ -28,6 +28,7 @@ import { PatientTokenResponseDto } from './dto/patient-token-response.dto';
 import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { PatientAuthService } from './patient-auth.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = {
   ip?: string;
@@ -105,6 +106,7 @@ export class PatientAuthController {
   }
 
   @Get('me')
+  @NotSensitive()
   @AuthenticatedOnly()
   @TokenKinds('PATIENT')
   @ApiBearerAuth()

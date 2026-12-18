@@ -384,6 +384,18 @@ export class AuthEmailService {
         where: { hqUserId: user.id, usedAt: null, id: { not: row.id } },
         data: { usedAt: new Date() },
       });
+      // HQ lines stay fail-closed: the line is in the same transaction as the new password
+      await tx.hqActivityLog.create({
+        data: {
+          hqUserId: user.id,
+          action: 'AUTH_PASSWORD_RESET',
+          entityType: 'auth',
+          entityId: user.id,
+          module: 'AUTH',
+          actionType: 'SECURITY',
+          source: 'AUTH',
+        },
+      });
     });
     this.logger.log(`HQ password reset completed userId=${hqUserIdForLog ?? 'unknown'}`);
   }

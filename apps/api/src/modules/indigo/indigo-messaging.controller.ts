@@ -4,6 +4,7 @@ import { AuthenticatedOnly } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HqAccessClaims } from '../auth/token.types';
 import { IndigoMessagingService } from './indigo-messaging.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const hqId = (req: HttpReq): string => (req.auth as HqAccessClaims).userId;
@@ -17,6 +18,7 @@ export class IndigoMessagingController {
   constructor(private readonly messaging: IndigoMessagingService) {}
 
   @Get(':id/messaging/whatsapp')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'Status of the hospital WhatsApp sender (never the credentials)' })
   status(@Req() req: HttpReq, @Param('id') id: string) {

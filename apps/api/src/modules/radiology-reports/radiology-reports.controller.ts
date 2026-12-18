@@ -36,6 +36,7 @@ import {
   REPORT_LIMITS,
 } from '../radiology-core/radiology.config';
 import { RadiologyReportsService, type UploadedFile as Upload } from './radiology-reports.service';
+import { AuditRead } from '../activity/activity.decorators';
 
 function idOf(value: string): string {
   if (!C.idPattern.test(value)) {
@@ -135,6 +136,7 @@ export class RadiologyReportsController {
   }
 
   @Get('studies/:id/reports')
+  @AuditRead('SCAN_REPORT_VERSIONS_VIEW', 'SCAN_REPORT')
   @RequireAnyPermission(READ_REPORT)
   @ApiOperation({ summary: 'The versions of the report of a scan, newest first' })
   versions(@Req() req: HttpReq, @Param('id') id: string) {
@@ -142,6 +144,7 @@ export class RadiologyReportsController {
   }
 
   @Get('reports/:id/print-data')
+  @AuditRead('SCAN_REPORT_PRINT', 'SCAN_REPORT', 'PRINT')
   @RequirePermission(P.reportRead, { module: MODULE })
   @ApiOperation({
     summary:
@@ -152,6 +155,7 @@ export class RadiologyReportsController {
   }
 
   @Get('reports/:id/file')
+  @AuditRead('SCAN_REPORT_DOWNLOAD', 'SCAN_REPORT', 'DOWNLOAD')
   @RequirePermission(P.reportRead, { module: MODULE })
   @ApiOperation({
     summary:

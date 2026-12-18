@@ -20,6 +20,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyBillingService } from './radiology-billing.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 /** The people who may look at investigation bills: OPD billing readers (all bills) or Radiology bill readers (scan bills). */
 const READ_BILLS = [
@@ -46,6 +47,7 @@ export class RadiologyBillingController {
   constructor(private readonly billing: RadiologyBillingService) {}
 
   @Get('payment-modes')
+  @NotSensitive()
   @RequirePermission(P.billsCollect, { module: MODULE })
   @ApiOperation({ summary: 'Active payment modes for the take-payment box (the default first)' })
   paymentModes(@Req() req: HttpReq) {
@@ -68,6 +70,7 @@ export class RadiologyBillingController {
   }
 
   @Get('bills')
+  @NotSensitive()
   @RequirePermission(P.billsRead, { module: MODULE })
   @ApiOperation({
     summary: 'Scan bills of the active branch (search by bill number, name or UHID)',
@@ -86,6 +89,7 @@ export class RadiologyBillingController {
   }
 
   @Get('bills/:id')
+  @AuditRead('RADIOLOGY_BILL_VIEW', 'RADIOLOGY_BILL')
   @RequirePermission(P.billsRead, { module: MODULE })
   @ApiOperation({ summary: 'One scan bill with its lines and payments' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
@@ -93,6 +97,7 @@ export class RadiologyBillingController {
   }
 
   @Get('bills/:id/print-data')
+  @AuditRead('RADIOLOGY_BILL_PRINT', 'RADIOLOGY_BILL', 'PRINT')
   @RequirePermission(P.billsRead, { module: MODULE })
   @ApiOperation({ summary: 'Everything the receipt needs (audited; a later print is a duplicate)' })
   printData(@Req() req: HttpReq, @Param('id') id: string) {
@@ -102,6 +107,7 @@ export class RadiologyBillingController {
   // ------------------------------------------------------------------ Investigations page (lab tests and scans together)
 
   @Get('investigations/pending')
+  @NotSensitive()
   @RequirePermission('opd.investigations.bill', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -127,6 +133,7 @@ export class RadiologyBillingController {
   }
 
   @Get('investigations/receipts')
+  @NotSensitive()
   @RequireAnyPermission(READ_BILLS)
   @ApiOperation({
     summary: 'Receipts: investigation bills (search by bill number, receipt number, UHID or name)',
@@ -145,6 +152,7 @@ export class RadiologyBillingController {
   }
 
   @Get('investigations/bills/:id/print-data')
+  @AuditRead('INVESTIGATION_BILL_PRINT', 'RADIOLOGY_BILL', 'PRINT')
   @RequireAnyPermission(READ_BILLS)
   @ApiOperation({
     summary: 'Everything the printed bill needs (audited; a later print is a duplicate)',

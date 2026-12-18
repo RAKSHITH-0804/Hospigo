@@ -22,6 +22,7 @@ import { actorOf, positiveInt, type HttpReq } from '../radiology-core/radiology-
 import { RadiologyConsumablesService } from './radiology-consumables.service';
 import { RadiologyModalitiesService } from './radiology-modalities.service';
 import { RadiologyScansService } from './radiology-scans.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 function idOf(value: string): string {
   if (!C.idPattern.test(value)) {
@@ -49,6 +50,7 @@ export class RadiologyCatalogueController {
   ) {}
 
   @Get('modalities')
+  @NotSensitive()
   @RequirePermission(P.catalogueRead, { module: MODULE })
   @ApiOperation({
     summary: 'The kinds of scan, each with a flag: has Indigo switched it on for this hospital',
@@ -60,6 +62,7 @@ export class RadiologyCatalogueController {
   // ------------------------------------------------------------------------------------- scans
 
   @Get('scans')
+  @NotSensitive()
   @RequirePermission(P.catalogueRead, { module: MODULE })
   @ApiOperation({
     summary: 'The scans of the hospital with their current price (search, kind, active)',
@@ -82,6 +85,7 @@ export class RadiologyCatalogueController {
   }
 
   @Get('scans/:id')
+  @NotSensitive()
   @RequirePermission(P.catalogueRead, { module: MODULE })
   @ApiOperation({ summary: 'One scan' })
   oneScan(@Req() req: HttpReq, @Param('id') id: string) {
@@ -111,6 +115,7 @@ export class RadiologyCatalogueController {
   // ------------------------------------------------------------------------------ consumables
 
   @Get('consumables')
+  @NotSensitive()
   @RequirePermission(P.stockRead, { module: MODULE })
   @ApiOperation({
     summary: 'Contrast and film of the active branch with their counts (search, kind, low only)',
@@ -163,6 +168,7 @@ export class RadiologyCatalogueController {
   }
 
   @Get('consumables/:id/moves')
+  @NotSensitive()
   @RequirePermission(P.stockRead, { module: MODULE })
   @ApiOperation({ summary: 'Every change of one count, newest first' })
   consumableMoves(

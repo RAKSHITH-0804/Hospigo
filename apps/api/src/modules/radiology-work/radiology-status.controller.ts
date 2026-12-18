@@ -9,6 +9,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyStatusService } from './radiology-status.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /** The reception's read-only scan status list. It has no route that changes anything. */
 @ApiTags('radiology')
@@ -19,6 +20,7 @@ export class RadiologyStatusController {
   constructor(private readonly status: RadiologyStatusService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(P.statusRead, { module: MODULE })
   @ApiOperation({
     summary:

@@ -9,6 +9,7 @@ import {
 import { PHARMACY_PERMISSION as P } from '../pharmacy-stock/pharmacy-stock.config';
 import { MODULE, actorOf, numberOf, textOf, type HttpReq } from './pharmacy-billing.http';
 import { PharmacyReportsService } from './pharmacy-reports.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -39,6 +40,7 @@ export class PharmacyReportsController {
   }
 
   @Get('home-summary')
+  @NotSensitive()
   @RequireAnyPermission(HOME)
   @ApiOperation({ summary: 'The numbers of the Pharmacy home (only what the caller may see)' })
   home(@Req() req: HttpReq) {
@@ -46,6 +48,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/daily-sales')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Sales per day with discount, GST, round-off, returns and the net' })
   daily(
@@ -58,6 +61,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/day-collection')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({
     summary:
@@ -72,6 +76,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/day-collection/export')
+  @AuditRead('PHARMACY_REPORT_EXPORT', 'PHARMACY_REPORT', 'EXPORT')
   @PharmacyRateClass('export')
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'The day collection as an Excel file' })
@@ -92,6 +97,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/payment-modes')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Money taken, dues taken and refunds paid, per payment mode' })
   modes(@Req() req: HttpReq, @Query('from') from?: string, @Query('to') to?: string) {
@@ -99,6 +105,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/gst-summary')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({
     summary: 'GST by rate for filing: bills less credit notes, CGST and SGST halves',
@@ -108,6 +115,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/gst-summary/export')
+  @AuditRead('PHARMACY_REPORT_EXPORT', 'PHARMACY_REPORT', 'EXPORT')
   @PharmacyRateClass('export')
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'The GST summary as an Excel file' })
@@ -125,6 +133,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/returns')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Credit notes with reason, value and refund' })
   returns(
@@ -137,6 +146,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/discounts')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Bills with a discount: the offer or the reason typed, and who billed' })
   discounts(
@@ -149,6 +159,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/price-changes')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Prices changed at the counter: original, new, reason, user' })
   priceChanges(
@@ -161,6 +172,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/register')
+  @AuditRead('PHARMACY_REGISTER_VIEW', 'PHARMACY_REPORT')
   @RequirePermission(P.registerRead, MODULE)
   @ApiOperation({ summary: 'The Schedule H1 and X register' })
   register(
@@ -173,6 +185,7 @@ export class PharmacyReportsController {
   }
 
   @Get('reports/stock-value')
+  @NotSensitive()
   @RequirePermission(P.reportsRead, MODULE)
   @ApiOperation({ summary: 'Stock on the shelf at cost and at MRP, expired stock apart' })
   stockValue(@Req() req: HttpReq, @Query('page') page?: string) {

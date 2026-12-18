@@ -18,6 +18,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import { pictureUpload } from '../images/images.controller';
 import { DoctorProfilesService } from './doctor-profiles.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type Upload = { buffer: Buffer } | undefined;
 
@@ -41,6 +42,7 @@ export class DoctorProfilesController {
   constructor(private readonly profiles: DoctorProfilesService) {}
 
   @Get('me')
+  @NotSensitive()
   @RequirePermission('opd.doctors.own', { module: 'OPD' })
   @ApiOperation({ summary: 'The profile of the signed-in doctor (found from the token user)' })
   async me(@Req() req: HttpReq) {
@@ -78,6 +80,7 @@ export class DoctorProfilesController {
   }
 
   @Get()
+  @NotSensitive()
   @RequirePermission('opd.doctors.read', { module: 'OPD' })
   @ApiOperation({
     summary:

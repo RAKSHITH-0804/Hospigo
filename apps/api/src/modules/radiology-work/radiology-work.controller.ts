@@ -19,6 +19,7 @@ import {
   RADIOLOGY_PERMISSION as P,
 } from '../radiology-core/radiology.config';
 import { RadiologyWorkService } from './radiology-work.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 function idOf(value: string): string {
   if (!C.idPattern.test(value)) {
@@ -45,6 +46,7 @@ export class RadiologyWorkController {
   constructor(private readonly work: RadiologyWorkService) {}
 
   @Get()
+  @NotSensitive()
   @RequireAnyPermission(READ_WORK)
   @ApiOperation({
     summary:
@@ -68,6 +70,7 @@ export class RadiologyWorkController {
   }
 
   @Get(':id')
+  @AuditRead('SCAN_VIEW', 'SCAN')
   @RequireAnyPermission(READ_WORK)
   @ApiOperation({ summary: 'One scan with the contrast and film used' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
