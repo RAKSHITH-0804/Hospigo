@@ -295,7 +295,11 @@ describe('account: my profile, email and password (HTTP)', () => {
         { changed: ['name', 'phone'] },
         { changed: ['phone'] },
       ]);
-      expect(JSON.stringify(trail)).not.toMatch(/Alice Rao|98765/);
+      // who acted is on the line by design (actorName); what was changed never is
+      expect(trail.every((t) => t.actorName === 'Alice Rao')).toBe(true);
+      expect(
+        JSON.stringify(trail.map(({ actorName: _name, actorRole: _role, ...content }) => content)),
+      ).not.toMatch(/Alice Rao|98765/);
       await owner.user.update({
         where: { id: people.alice!.id },
         data: { displayName: 'Person alice' },

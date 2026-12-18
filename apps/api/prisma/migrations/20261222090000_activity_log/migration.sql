@@ -45,21 +45,34 @@ BEGIN
   END IF;
   IF NEW.action_type IS NULL THEN
     NEW.action_type := CASE
-          WHEN NEW.action IS NULL THEN 'OTHER'
-          WHEN NEW.action ~* 'LOGIN' THEN 'LOGIN'
-          WHEN NEW.action ~* 'LOGOUT|SIGN_?OUT' THEN 'LOGOUT'
-          WHEN NEW.action ~* 'PASSWORD|OTP|TOKEN|(^|_)ACTIVATE' THEN 'SECURITY'
-          WHEN NEW.action ~* 'ROLE|PERMISSION|SCOPE|SUPERADMIN|SUPER_ADMIN|EMPLOYEE' THEN 'ACCESS'
-          WHEN NEW.action ~* 'UPLOAD|IMPORT' THEN 'UPLOAD'
-          WHEN NEW.action ~* 'PRINT' THEN 'PRINT'
-          WHEN NEW.action ~* 'DOWNLOAD' THEN 'DOWNLOAD'
-          WHEN NEW.action ~* 'EXPORT' THEN 'EXPORT'
-          WHEN NEW.action ~* 'VIEW|OPEN|READ' THEN 'VIEW'
-          WHEN NEW.action ~* 'DELETE|REMOVE|DEACTIVATE|CANCEL|VOID|RETIRE|REJECT|REVERSE' THEN 'DELETE'
-          WHEN NEW.action ~* 'CREATE|ADD|REGISTER|RECEIVE|ISSUE|BILL|NEW|ONBOARD|START|ORDER|RAISE|SEND|SHARE' THEN 'CREATE'
-          WHEN NEW.action ~* 'UPDATE|CHANGE|SAVE|SET|EDIT|REPLACE|APPROVE|REACTIVATE|CHOOSE|AMEND|CORRECT|ADJUST|TOGGLE|ENABLE|DISABLE|RESET|SWITCH|MARK|COMPLETE|CLOSE|POST' THEN 'UPDATE'
-          ELSE 'OTHER'
-        END;
+      WHEN NEW.action IS NULL THEN 'OTHER'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(LOGIN|LOGINS)([^A-Za-z]|$)' THEN 'LOGIN'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(LOGOUT|LOGOUTS)([^A-Za-z]|$)' THEN 'LOGOUT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(PASSWORD|PASSWORDS|OTP|TOKEN|TOKENS|ACTIVATE|ACTIVATION|REFRESH)([^A-Za-z]|$)' THEN 'SECURITY'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(ROLE|ROLES|PERMISSION|PERMISSIONS|SCOPE|SUPERADMIN|SUPERADMINS|EMPLOYEE|EMPLOYEES)([^A-Za-z]|$)' THEN 'ACCESS'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(UPLOAD|UPLOADS|IMPORT|IMPORTS)([^A-Za-z]|$)' THEN 'UPLOAD'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(PRINT|PRINTS)([^A-Za-z]|$)' THEN 'PRINT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(DOWNLOAD|DOWNLOADS)([^A-Za-z]|$)' THEN 'DOWNLOAD'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(EXPORT|EXPORTS)([^A-Za-z]|$)' THEN 'EXPORT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(VIEW|OPEN|READ)([^A-Za-z]|$)' THEN 'VIEW'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(DELETE|REMOVE|DEACTIVATE|CANCEL|VOID|RETIRE|REJECT|REVERSE)([^A-Za-z]|$)' THEN 'DELETE'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(CREATE|ADD|REGISTER|RECEIVE|ISSUE|BILL|NEW|ONBOARD|START|ORDER|RAISE|SEND|SHARE)([^A-Za-z]|$)' THEN 'CREATE'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(UPDATE|CHANGE|SAVE|SET|EDIT|REPLACE|APPROVE|REACTIVATE|CHOOSE|AMEND|CORRECT|ADJUST|TOGGLE|ENABLE|DISABLE|RESET|SWITCH|MARK|COMPLETE|CLOSE|SUBMIT)([^A-Za-z]|$)' THEN 'UPDATE'
+      ELSE 'OTHER'
+    END;
+  END IF;
+  -- a line the HQ role writes about a hospital (no hospital person; the HQ person is named in the metadata)
+  IF NEW.actor_user_id IS NULL AND NEW.actor_name IS NULL AND NEW.metadata ? 'hqUserId' THEN
+    BEGIN
+      SELECT h.display_name, CASE WHEN h.indigo_role = 'EMPLOYEE' THEN 'HQ_STAFF' ELSE 'HQ_ADMIN' END
+      INTO NEW.actor_name, NEW.actor_role
+      FROM hq_users h WHERE h.id = NEW.metadata ->> 'hqUserId';
+      IF NEW.module IS NULL THEN
+        NEW.module := 'HQ';
+      END IF;
+    EXCEPTION WHEN insufficient_privilege THEN
+      NULL; -- the hospital's own login cannot read HQ people
+    END;
   END IF;
   IF NEW.actor_user_id IS NOT NULL AND (NEW.actor_name IS NULL OR NEW.actor_role IS NULL) THEN
     BEGIN
@@ -102,26 +115,27 @@ ALTER TABLE "hq_activity_log"
 CREATE INDEX "hq_activity_log_created_id_idx" ON "hq_activity_log"("created_at" DESC, "id" DESC);
 CREATE INDEX "hq_activity_log_tenant_created_idx" ON "hq_activity_log"("tenant_id", "created_at" DESC);
 CREATE INDEX "hq_activity_log_user_created_idx" ON "hq_activity_log"("hq_user_id", "created_at" DESC);
+CREATE INDEX "hq_activity_log_request_idx" ON "hq_activity_log"("request_id") WHERE "request_id" IS NOT NULL;
 
 CREATE FUNCTION hq_activity_log_fill() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF NEW.action_type IS NULL THEN
     NEW.action_type := CASE
-          WHEN NEW.action IS NULL THEN 'OTHER'
-          WHEN NEW.action ~* 'LOGIN' THEN 'LOGIN'
-          WHEN NEW.action ~* 'LOGOUT|SIGN_?OUT' THEN 'LOGOUT'
-          WHEN NEW.action ~* 'PASSWORD|OTP|TOKEN|(^|_)ACTIVATE' THEN 'SECURITY'
-          WHEN NEW.action ~* 'ROLE|PERMISSION|SCOPE|SUPERADMIN|SUPER_ADMIN|EMPLOYEE' THEN 'ACCESS'
-          WHEN NEW.action ~* 'UPLOAD|IMPORT' THEN 'UPLOAD'
-          WHEN NEW.action ~* 'PRINT' THEN 'PRINT'
-          WHEN NEW.action ~* 'DOWNLOAD' THEN 'DOWNLOAD'
-          WHEN NEW.action ~* 'EXPORT' THEN 'EXPORT'
-          WHEN NEW.action ~* 'VIEW|OPEN|READ' THEN 'VIEW'
-          WHEN NEW.action ~* 'DELETE|REMOVE|DEACTIVATE|CANCEL|VOID|RETIRE|REJECT|REVERSE' THEN 'DELETE'
-          WHEN NEW.action ~* 'CREATE|ADD|REGISTER|RECEIVE|ISSUE|BILL|NEW|ONBOARD|START|ORDER|RAISE|SEND|SHARE' THEN 'CREATE'
-          WHEN NEW.action ~* 'UPDATE|CHANGE|SAVE|SET|EDIT|REPLACE|APPROVE|REACTIVATE|CHOOSE|AMEND|CORRECT|ADJUST|TOGGLE|ENABLE|DISABLE|RESET|SWITCH|MARK|COMPLETE|CLOSE|POST' THEN 'UPDATE'
-          ELSE 'OTHER'
-        END;
+      WHEN NEW.action IS NULL THEN 'OTHER'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(LOGIN|LOGINS)([^A-Za-z]|$)' THEN 'LOGIN'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(LOGOUT|LOGOUTS)([^A-Za-z]|$)' THEN 'LOGOUT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(PASSWORD|PASSWORDS|OTP|TOKEN|TOKENS|ACTIVATE|ACTIVATION|REFRESH)([^A-Za-z]|$)' THEN 'SECURITY'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(ROLE|ROLES|PERMISSION|PERMISSIONS|SCOPE|SUPERADMIN|SUPERADMINS|EMPLOYEE|EMPLOYEES)([^A-Za-z]|$)' THEN 'ACCESS'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(UPLOAD|UPLOADS|IMPORT|IMPORTS)([^A-Za-z]|$)' THEN 'UPLOAD'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(PRINT|PRINTS)([^A-Za-z]|$)' THEN 'PRINT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(DOWNLOAD|DOWNLOADS)([^A-Za-z]|$)' THEN 'DOWNLOAD'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(EXPORT|EXPORTS)([^A-Za-z]|$)' THEN 'EXPORT'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(VIEW|OPEN|READ)([^A-Za-z]|$)' THEN 'VIEW'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(DELETE|REMOVE|DEACTIVATE|CANCEL|VOID|RETIRE|REJECT|REVERSE)([^A-Za-z]|$)' THEN 'DELETE'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(CREATE|ADD|REGISTER|RECEIVE|ISSUE|BILL|NEW|ONBOARD|START|ORDER|RAISE|SEND|SHARE)([^A-Za-z]|$)' THEN 'CREATE'
+      WHEN NEW.action ~* '(^|[^A-Za-z])(UPDATE|CHANGE|SAVE|SET|EDIT|REPLACE|APPROVE|REACTIVATE|CHOOSE|AMEND|CORRECT|ADJUST|TOGGLE|ENABLE|DISABLE|RESET|SWITCH|MARK|COMPLETE|CLOSE|SUBMIT)([^A-Za-z]|$)' THEN 'UPDATE'
+      ELSE 'OTHER'
+    END;
   END IF;
   IF NEW.hq_user_id IS NOT NULL AND (NEW.actor_name IS NULL OR NEW.actor_role IS NULL) THEN
     BEGIN

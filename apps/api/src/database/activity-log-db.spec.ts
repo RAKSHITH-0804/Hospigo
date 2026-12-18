@@ -2,6 +2,7 @@ import 'dotenv/config';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import { ensureSystemRolesForTenant } from '../../prisma/seeds/reference';
+import { actionTypeOf } from '../modules/activity/activity.config';
 import { createOwnerPrisma, createPgClient, requireTestDatabaseUrl } from './db-test.util';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
@@ -120,6 +121,39 @@ describe('activity log: columns, trigger, label check, append-only (hospigo_test
       [`a3_${stamp}`, tenant, 'PHARMACY_BILL_PRINT'],
     );
     expect(typed.rows[0].action_type).toBe('PRINT');
+  });
+
+  it('the database trigger and the code give the same kind to the same words', async () => {
+    const samples = [
+      'AUTH_LOGIN_SUCCESS',
+      'AUTH_LOGOUT',
+      'AUTH_PASSWORD_CHANGE',
+      'AUTH_REFRESH_FAILED',
+      'STAFF_DEACTIVATE',
+      'STAFF_CHANGE',
+      'PHARMACY_BILL_PRINT',
+      'IMPORT_BATCH_APPLY',
+      'RADIOLOGY_REPORT_UPLOAD',
+      'PATIENT_REGISTER',
+      'PATIENT_VIEW',
+      'HQ_EMPLOYEE_PERMISSIONS_SET',
+      'ROLE_CREATE',
+      'REPORT_EXPORT',
+      'BILL_DOWNLOAD',
+      'SETTINGS_SOMETHING',
+      'IMPORTANT_THING',
+    ];
+    for (const [i, action] of samples.entries()) {
+      const res = await insertAsApp(
+        `INSERT INTO audit_logs (id, tenant_id, action, entity_type) VALUES ($1, $2, $3, 'X') RETURNING action_type`,
+        [`p_${stamp}_${i}`, tenant, action],
+      );
+      expect([action, res.rows[0].action_type]).toEqual([action, actionTypeOf(action)]);
+    }
+    // whole words only: "settings" is not "set", "important" is not "import"
+    expect(actionTypeOf('SETTINGS_SOMETHING')).toBe('OTHER');
+    expect(actionTypeOf('IMPORTANT_THING')).toBe('OTHER');
+    expect(actionTypeOf('/settings/probe/ok', 'POST')).toBe('CREATE');
   });
 
   it('a record label is a code, never text (a database check)', async () => {

@@ -97,7 +97,7 @@ export class HqMonitoringService {
       this.hq.hqActivityLog.count(),
     ]);
     const people = await this.hq.hqUser.findMany({
-      where: { id: { in: [...new Set(rows.map((r) => r.hqUserId))] } },
+      where: { id: { in: [...new Set(rows.flatMap((r) => (r.hqUserId ? [r.hqUserId] : [])))] } },
       select: { id: true, displayName: true },
     });
     const hospitals = await this.hq.hospital.findMany({
@@ -112,7 +112,7 @@ export class HqMonitoringService {
       items: rows.map((r) => ({
         id: r.id,
         at: r.createdAt.toISOString(),
-        person: personName.get(r.hqUserId) ?? null,
+        person: (r.hqUserId ? personName.get(r.hqUserId) : null) ?? r.actorName ?? null,
         hospital: r.tenantId ? (hospitalName.get(r.tenantId) ?? null) : null,
         action: r.action,
         entityType: r.entityType,

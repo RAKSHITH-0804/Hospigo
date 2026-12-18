@@ -399,7 +399,10 @@ describe('Branch switcher (Step 3d)', () => {
       'sessionId',
       'toBranchId',
     ]);
-    const text = JSON.stringify(row);
+    // the line names WHO acted (actorName and actorRole, by design of the activity log); the content holds no names
+    const { actorName, actorRole, ...content } = row;
+    expect([typeof actorName, typeof actorRole]).toEqual(['string', 'string']);
+    const text = JSON.stringify(content);
     expect(text).not.toContain(emails.superAdmin);
     expect(text).not.toContain('Person');
     expect(text).not.toContain(sw.body.refreshToken);

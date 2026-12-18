@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { getContext } from '../../common/request-context';
 import { createHash, randomUUID } from 'crypto';
 import type { Readable } from 'stream';
 import { HqPrismaService } from '../../database/hq-prisma.service';
@@ -229,6 +230,7 @@ export class UserPhotosService {
           entityType: USER_PHOTO_AUDIT.entityType,
           entityId: hqUserId,
           detail: {},
+          requestId: getContext()?.requestId ?? null,
         },
       ],
     });
