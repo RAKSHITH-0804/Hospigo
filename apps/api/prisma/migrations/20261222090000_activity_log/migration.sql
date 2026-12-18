@@ -43,6 +43,9 @@ BEGIN
   IF NEW.module IS NULL THEN
     NEW.module := nullif(current_setting('app.activity_module', true), '');
   END IF;
+  IF NEW.module IS NULL AND NEW.entity_type = 'auth' THEN
+    NEW.module := 'AUTH'; -- the sign-in lines are written before any route is known
+  END IF;
   IF NEW.action_type IS NULL THEN
     NEW.action_type := CASE
       WHEN NEW.action IS NULL THEN 'OTHER'

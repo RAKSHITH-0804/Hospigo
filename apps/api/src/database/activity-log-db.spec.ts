@@ -156,6 +156,14 @@ describe('activity log: columns, trigger, label check, append-only (hospigo_test
     expect(actionTypeOf('/settings/probe/ok', 'POST')).toBe('CREATE');
   });
 
+  it('a sign-in line written outside any route still belongs to the AUTH module', async () => {
+    const res = await insertAsApp(
+      `INSERT INTO audit_logs (id, tenant_id, action, entity_type) VALUES ($1, $2, 'AUTH_LOGIN_SUCCESS', 'auth') RETURNING module, action_type`,
+      [`m_${stamp}`, tenant],
+    );
+    expect(res.rows[0]).toEqual({ module: 'AUTH', action_type: 'LOGIN' });
+  });
+
   it('a record label is a code, never text (a database check)', async () => {
     for (const bad of ['Asha Rao', 'fever and cough', 'x'.repeat(61), '12/34 <b>', '']) {
       await expect(

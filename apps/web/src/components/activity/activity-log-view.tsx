@@ -22,6 +22,10 @@ const SEARCH_DELAY_MS = 300;
 
 /** "PHARMACY_BILL_PRINT" as "Pharmacy bill print"; a route such as "POST /staff/:id/reset" is kept as it is. */
 function humanAction(action: string): string {
+  const known = copy.actions[action];
+  if (known) {
+    return known;
+  }
   if (action.includes('/')) {
     return action;
   }

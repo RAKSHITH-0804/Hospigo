@@ -72,6 +72,7 @@ describe('ActivityLogView', () => {
     expect(screen.getAllByText('Meera Nair', { selector: 'span' })).toHaveLength(2);
     expect(screen.getByText('S-2627-0007')).toBeTruthy();
     expect(screen.getByText('Pharmacy bill print')).toBeTruthy();
+    expect(screen.getByText(copy.actions.ACCESS_REFUSED!)).toBeTruthy();
     expect(screen.getByText(`${copy.results.FAILURE} 403`)).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: copy.columns.record })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: copy.columns.branch })).toBeTruthy();
@@ -120,16 +121,16 @@ describe('ActivityLogView', () => {
     await act(async () => {
       jest.advanceTimersByTime(400);
     });
-    await waitFor(() => expect(screen.getByText('Auth login success')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(copy.actions.AUTH_LOGIN_SUCCESS!)).toBeTruthy());
     expect(fetchPage).toHaveBeenLastCalledWith('/api/staff/activity', { type: 'LOGIN' });
     expect(screen.queryByText('Pharmacy bill print')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: copy.older }));
-    await waitFor(() => expect(screen.getByText('Auth logout')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(copy.actions.AUTH_LOGOUT!)).toBeTruthy());
     expect(fetchPage).toHaveBeenLastCalledWith('/api/staff/activity', {
       type: 'LOGIN',
       cursor: 'CUR1',
     });
-    expect(screen.getByText('Auth login success')).toBeTruthy();
+    expect(screen.getByText(copy.actions.AUTH_LOGIN_SUCCESS!)).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.older })).toBeNull();
   });
 
