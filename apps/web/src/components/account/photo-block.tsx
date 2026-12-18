@@ -14,6 +14,19 @@ import { useRouter } from 'next/navigation';
 
 const copy = staffCopy.account.photo;
 
+/** JPEG starts FF D8 FF; PNG starts 89 50 4E 47 0D 0A 1A 0A. */
+async function looksLikeJpegOrPng(file: File): Promise<boolean> {
+  const head = await new Promise<Uint8Array>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => resolve(new Uint8Array());
+    reader.readAsArrayBuffer(file.slice(0, 8));
+  });
+  const jpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => head[i] === b);
+  return jpeg || png;
+}
+
 /**
  * Add, change or remove my own photo (hospital staff and HQ staff). The chosen picture is cropped to
  * a square in the browser, then sent; the API checks the real bytes. Without a photo the initials stay.
@@ -36,13 +49,18 @@ export function PhotoBlock({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
-  function choose(file: File | undefined) {
+  async function choose(file: File | undefined) {
     setMessage(null);
     if (!file) {
       return;
     }
     if (file.size > photoConfig.maxFileBytes) {
       setMessage({ kind: 'error', text: copy.errors.TOO_BIG! });
+      return;
+    }
+    // the real first bytes decide, never the name or the type the browser claims (a GIF is refused here, not turned into a JPEG)
+    if (!(await looksLikeJpegOrPng(file))) {
+      setMessage({ kind: 'error', text: copy.errors.NOT_AN_IMAGE! });
       return;
     }
     setChosen(file);
@@ -115,7 +133,7 @@ export function PhotoBlock({
           accept={photoConfig.accept}
           aria-label={copy.fileLabel}
           onChange={(event) => {
-            choose(event.target.files?.[0]);
+            void choose(event.target.files?.[0]);
             event.target.value = '';
           }}
         />

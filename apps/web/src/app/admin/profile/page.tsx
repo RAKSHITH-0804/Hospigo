@@ -28,7 +28,7 @@ export default async function HqProfilePage() {
           photoVersion={session.photoVersion ?? null}
         />
         <SettingBlock title={hq.detailsTitle} description={hq.detailsDescription}>
-          <dl className="settings-doctor-details">
+          <dl className="flex flex-col gap-[var(--space-3)]">
             <div>
               <dt className="type-small text-muted-foreground">{hq.name}</dt>
               <dd className="type-label">{session.displayName}</dd>

@@ -32,6 +32,8 @@ jest.mock('@/components/account/photo-cropper', () => ({
 }));
 
 const copy = staffCopy.account.photo;
+const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00];
+const png = (name = 'me.png') => new File([new Uint8Array(PNG_BYTES)], name, { type: 'image/png' });
 const pick = (file: File) =>
   fireEvent.change(screen.getByLabelText(copy.fileLabel), { target: { files: [file] } });
 
@@ -43,7 +45,7 @@ describe('PhotoBlock', () => {
     render(<PhotoBlock kind="HOSPITAL" userId="u1" name="Asha Rao" photoVersion={null} />);
     expect(screen.getByRole('button', { name: copy.add })).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.remove })).toBeNull();
-    pick(new File(['p'], 'me.png', { type: 'image/png' }));
+    pick(png());
     fireEvent.click(await screen.findByText('crop-done'));
     await waitFor(() => expect(screen.getByText(copy.saved)).toBeTruthy());
     expect(upload).toHaveBeenCalledWith('HOSPITAL', expect.any(File));
@@ -70,20 +72,30 @@ describe('PhotoBlock', () => {
       reason: 'NOT_AN_IMAGE',
     });
     render(<PhotoBlock kind="HOSPITAL" userId="u1" name="Asha Rao" photoVersion={null} />);
-    pick(new File(['p'], 'me.png', { type: 'image/png' }));
+    pick(png());
     fireEvent.click(await screen.findByText('crop-done'));
     expect(await screen.findByText(copy.errors.NOT_AN_IMAGE!)).toBeTruthy();
   });
 
   it('refuses a file over 2 MB before any crop or upload, and Cancel sends nothing', async () => {
     render(<PhotoBlock kind="HOSPITAL" userId="u1" name="Asha Rao" photoVersion={null} />);
-    const big = new File(['p'], 'big.jpg', { type: 'image/jpeg' });
+    const big = png('big.jpg');
     Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
     pick(big);
     expect(screen.getByText(copy.errors.TOO_BIG!)).toBeTruthy();
     expect(screen.queryByText('crop-done')).toBeNull();
-    pick(new File(['p'], 'ok.jpg', { type: 'image/jpeg' }));
+    pick(png('ok.jpg'));
     fireEvent.click(await screen.findByText('crop-cancel'));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('decides by the first bytes: a GIF or a renamed text file is refused before any crop', async () => {
+    render(<PhotoBlock kind="HOSPITAL" userId="u1" name="Asha Rao" photoVersion={null} />);
+    pick(new File(['GIF89a......'], 'me.png', { type: 'image/png' }));
+    expect(await screen.findByText(copy.errors.NOT_AN_IMAGE!)).toBeTruthy();
+    pick(new File(['plain text'], 'me.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText(copy.errors.NOT_AN_IMAGE!)).toBeTruthy();
+    expect(screen.queryByText('crop-done')).toBeNull();
     expect(upload).not.toHaveBeenCalled();
   });
 });
