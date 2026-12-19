@@ -645,6 +645,16 @@ describe('patients pages', () => {
         hospitalSession(['pharmacy.settings.write'], { enabledModules: [{ code: 'PHARMACY' }] }),
       );
       await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
+      // the Upload lists right does not push the Pharmacy set-up out of first place
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['pharmacy.settings.write', 'pharmacy.masters.write'], {
+          enabledModules: [{ code: 'PHARMACY' }],
+        }),
+      );
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
+      // a person with only an upload right lands on Upload lists
+      requireKindMock.mockResolvedValue(hospitalSession(['pharmacy.masters.write']));
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/upload-lists');
     });
 
     it('/app/settings sends a person with no settings right to the staff home', async () => {

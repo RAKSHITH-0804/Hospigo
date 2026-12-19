@@ -316,7 +316,9 @@ export function firstSectionRoute(
       s.group === 'radiology' ||
       Boolean(s.anyPermission),
   );
-  return sections[0]?.route ?? null;
+  // a section with several ways in (Upload lists) is never the first choice when the person has a section of their own area
+  const own = sections.filter((s) => !s.anyPermission);
+  return (own[0] ?? sections[0])?.route ?? null;
 }
 
 /** Sections the user may see, in list order. */

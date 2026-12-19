@@ -181,7 +181,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await page.goto('/app/pharmacy');
   await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
   await page.getByRole('link', { name: m.upload }).click();
-  await expect(page).toHaveURL(/\/app\/pharmacy\/upload$/);
+  await expect(page).toHaveURL(/\/app\/settings\/upload-lists$/);
   // only the two Pharmacy lists are offered (never the OPD lists), and the sample file is a real Excel file
   await expect(
     page.getByLabel(copy.imports.typeLabel, { exact: true }).locator('option'),
