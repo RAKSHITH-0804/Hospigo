@@ -269,7 +269,19 @@ for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
         fs.mkdirSync(SHOTS, { recursive: true });
         const tabPart = entry.tab ? `_tab_${entry.tab.replace(/[^a-z0-9]+/gi, '_')}` : '';
         const name = `${entry.as}${route.replace(/[^a-z0-9]+/gi, '_')}${tabPart}-${size.name}.png`;
+        // the shell scrolls inside its main area, so the window is made as tall as the page for the picture
+        const tall = await page.evaluate(() => {
+          const m = document.querySelector('.shell-main');
+          return m ? m.scrollHeight + (m.getBoundingClientRect().top || 0) : 0;
+        });
+        if (tall > size.height)
+          await page.setViewportSize({ width: size.width, height: Math.min(tall + 8, 2200) });
+        await page.waitForTimeout(250);
         await page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
+        if (tall > size.height) {
+          await page.setViewportSize({ width: size.width, height: size.height });
+          await page.waitForTimeout(250);
+        }
       }
       for (const f of await layoutFindings(page, { print: entry.print })) {
         problems.push(`[${size.name}] ${f.rule}: ${f.detail}`);

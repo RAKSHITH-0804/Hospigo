@@ -24,7 +24,7 @@ import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
-import { WIDE_SCREEN_QUERY } from '@/config/layout';
+import { RAIL_SCREEN_QUERY, WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
@@ -282,6 +282,8 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [collapseReady, setCollapseReady] = useState(false);
+  // 768 to 1023 wide: the sidebar is always the icon rail (the person's own collapse choice applies from 1024)
+  const [rail, setRail] = useState(false);
   const [modKey, setModKey] = useState<string>(staffCopy.shell.sidebarShortcutCtrl);
   const panelId = useId();
   const navId = useId();
@@ -317,6 +319,17 @@ export function AppShell({
         setMenuOpen(false);
       }
     };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const query = window.matchMedia(RAIL_SCREEN_QUERY);
+    setRail(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setRail(event.matches);
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
@@ -368,34 +381,36 @@ export function AppShell({
 
   function renderSidebar(onNavigate?: () => void, options?: { allowCollapse?: boolean }) {
     const allowCollapse = options?.allowCollapse !== false;
-    const collapsedHere = allowCollapse && collapseReady && collapsed;
+    const showRail = allowCollapse && rail;
+    const collapsedHere = showRail || (allowCollapse && collapseReady && collapsed);
     const actionLabel = collapsedHere
       ? staffCopy.shell.expandSidebar
       : staffCopy.shell.collapseSidebar;
-    const collapseControl = allowCollapse ? (
-      <Tooltip
-        side="right"
-        content={
-          <span className="ui-tooltip-with-kbd">
-            <span>{actionLabel}</span>
-            <Kbd>
-              {modKey} {staffCopy.shell.sidebarShortcutKey}
-            </Kbd>
-          </span>
-        }
-      >
-        <button
-          type="button"
-          className="shell-collapse-button"
-          aria-label={actionLabel}
-          aria-expanded={!collapsedHere}
-          aria-controls={navId}
-          onClick={toggleCollapsed}
+    const collapseControl =
+      allowCollapse && !showRail ? (
+        <Tooltip
+          side="right"
+          content={
+            <span className="ui-tooltip-with-kbd">
+              <span>{actionLabel}</span>
+              <Kbd>
+                {modKey} {staffCopy.shell.sidebarShortcutKey}
+              </Kbd>
+            </span>
+          }
         >
-          <PanelLeft aria-hidden="true" className="shell-menu-icon" />
-        </button>
-      </Tooltip>
-    ) : null;
+          <button
+            type="button"
+            className="shell-collapse-button"
+            aria-label={actionLabel}
+            aria-expanded={!collapsedHere}
+            aria-controls={navId}
+            onClick={toggleCollapsed}
+          >
+            <PanelLeft aria-hidden="true" className="shell-menu-icon" />
+          </button>
+        </Tooltip>
+      ) : null;
 
     return (
       <>
@@ -468,7 +483,10 @@ export function AppShell({
             {staffCopy.skipToMain}
           </a>
           <aside
-            className={cn('shell-sidebar', collapseReady && collapsed && 'is-collapsed')}
+            className={cn(
+              'shell-sidebar',
+              (rail || (collapseReady && collapsed)) && 'is-collapsed',
+            )}
             data-testid="shell-sidebar"
           >
             {renderSidebar(undefined, { allowCollapse: true })}

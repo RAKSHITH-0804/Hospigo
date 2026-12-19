@@ -1869,7 +1869,7 @@
     padding: var(--space-page-y) var(--space-page-x) var(--space-page-bottom);
   }
 
-  @media (width >= 43.75rem) {
+  @media (width >= 48rem) {
     .shell-sidebar {
       display: flex;
     }
@@ -2760,7 +2760,7 @@
     container-type: inline-size;
   }
 
-  @container (max-width: 36rem) {
+  @container (max-width: 48rem) {
     .rx-head {
       display: none;
     }

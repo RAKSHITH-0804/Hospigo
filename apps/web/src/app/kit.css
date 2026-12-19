@@ -478,7 +478,7 @@ button.kit-stat:hover {
   display: none;
   min-width: 0;
 }
-@media (width >= 43.75rem) {
+@media (width >= 48rem) {
   .shell-topbar-crumbs {
     display: block;
   }
@@ -650,7 +650,7 @@ ul.kit-facts > li {
 .shell-back-label {
   display: none;
 }
-@media (width >= 43.75rem) {
+@media (width >= 48rem) {
   .shell-back-label {
     display: inline;
   }
@@ -1915,4 +1915,189 @@ h1.type-heading {
     min-height: 4rem;
     height: 4rem;
   }
+}
+
+/* ===================================================== Part 4: every screen on every device */
+/* One rule for the shell: full sidebar from 64rem, icon rail from 48rem, a drawer below 48rem. */
+
+/* Page header: title block first, the actions wrap under it on a narrow screen and never leave the window. */
+.page-header-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+@media (width < 40rem) {
+  .page-header-actions {
+    flex: 1 1 100%;
+    flex-shrink: 1;
+  }
+  .page-header-actions > :is(a, button) {
+    flex: 1 1 8rem;
+    justify-content: center;
+  }
+  .page-header-actions > .next-uhid-box {
+    flex: 1 1 100%;
+  }
+  .next-uhid-box {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+}
+
+/* Top bar: the left and right groups share the row instead of pushing through each other. */
+.shell-topbar-right {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.shell-topbar-right > * {
+  min-width: 0;
+}
+.shell-branch-switcher,
+.shell-branch-chip {
+  flex-shrink: 1;
+}
+@media (width < 48rem) {
+  .shell-topbar {
+    gap: var(--sp-2);
+  }
+  .shell-topbar-left,
+  .shell-topbar-right {
+    gap: var(--sp-1);
+  }
+}
+
+/* Touch screens and anything below the tablet width: buttons, tabs, selects and fields are 40 px or more. */
+@media (width <= 48rem), (pointer: coarse) {
+  :where(
+    button,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    a.ui-btn,
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'])
+  ) {
+    min-height: var(--size-touch);
+  }
+  .shell-nav-link,
+  .shell-nav-sublink,
+  .settings-nav-link,
+  .settings-nav-heading {
+    min-height: var(--size-touch);
+    display: flex;
+    align-items: center;
+  }
+  .shell-topbar-crumbs a {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+@media (width < 64rem) {
+  .shell-nav-link,
+  .shell-nav-sublink {
+    min-height: var(--size-touch);
+  }
+}
+
+/* Register / Edit patient: one grid. 1 column on a phone, 2 from 40rem, 4 from 64rem; every field one cell wide,
+   long fields (address lines) a whole row, the relative's name two cells. Spans in the settings only choose which. */
+.patient-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (width >= 40rem) {
+  .patient-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 64rem) {
+  .patient-form-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.patient-form-grid > .patient-form-cell[data-span] {
+  grid-column: span 1;
+}
+.patient-form-grid > .patient-form-cell:is([data-span='6'], [data-span='9']) {
+  grid-column: 1 / -1;
+}
+@media (width >= 40rem) {
+  .patient-form-grid > .patient-form-cell[data-span='5'] {
+    grid-column: 1 / -1;
+  }
+}
+@media (width >= 64rem) {
+  .patient-form-grid > .patient-form-cell[data-span='5'] {
+    grid-column: span 2;
+  }
+}
+/* the hint under a field takes one reserved line, so a hint never makes its row taller than the next row expects */
+.patient-form-cell .field-hint {
+  min-height: 1lh;
+  text-wrap: balance;
+}
+/* the crumbs of the top bar stay on one line (the last one is cut with dots when there is no room) */
+.shell-topbar-crumbs {
+  overflow: hidden;
+}
+.shell-topbar-crumbs .kit-breadcrumb ol {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.shell-topbar-crumbs .kit-breadcrumb li {
+  white-space: nowrap;
+}
+.shell-topbar-crumbs .kit-breadcrumb li:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a link that stands alone (a name in a table row, a row action) is a 40 px target on a tablet and a phone */
+@media (width <= 48rem), (pointer: coarse) {
+  :where(td, th, li, div, span, h3, h4) > a:only-child:not(.ui-btn),
+  .patient-action-button {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+/* a fieldset never grows wider than the screen because of what is inside it */
+fieldset {
+  min-width: 0;
+}
+/* links that stand alone in a text line or a legend are 40 px targets on a tablet and a phone */
+@media (width <= 48rem), (pointer: coarse) {
+  .touch-link,
+  .chart-slice-link {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+.chart-legend a {
+  display: inline-flex;
+  align-items: center;
+}
+@media (width <= 48rem), (pointer: coarse) {
+  .chart-legend a {
+    min-height: var(--size-touch);
+  }
+}
+/* a file chooser fits inside its card */
+input[type='file'] {
+  max-width: 100%;
+}
+label.field-label {
+  min-width: 0;
+  max-width: 100%;
+}
+.kit-filters {
+  min-width: 0;
+  max-width: 100%;
 }

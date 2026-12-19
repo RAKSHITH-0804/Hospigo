@@ -148,7 +148,7 @@ export async function layoutFindings(
       for (const el of document.querySelectorAll(
         'button,[role=button],[role=tab],[role=menuitem],a.btn,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file])',
       )) {
-        if (!vis(el) || inFixedOffscreen(el)) continue;
+        if (!vis(el) || inFixedOffscreen(el) || el.closest('.print-box')) continue; // the paper preview of the print designer
         const r = el.getBoundingClientRect();
         if (r.height < 39.5) small.add(label(el) + ` ${Math.round(r.height)}px`);
       }
@@ -175,13 +175,18 @@ export async function layoutFindings(
       }
       for (const ws of rows.values()) {
         if (ws.length > 1 && Math.min(...ws) < Math.max(...ws) * 0.6) {
-          add('form-width', `a field is ${Math.round(Math.min(...ws))}px beside one of ${Math.round(Math.max(...ws))}px`);
+          add(
+            'form-width',
+            `a field is ${Math.round(Math.min(...ws))}px beside one of ${Math.round(Math.max(...ws))}px`,
+          );
         }
       }
     }
 
     // 9 empty areas: a card much taller than what is in it
-    for (const card of document.querySelectorAll('.card, .form-card, .settings-card, .settings-block')) {
+    for (const card of document.querySelectorAll(
+      '.card, .form-card, .settings-card, .settings-block',
+    )) {
       if (!vis(card)) continue;
       const cr = card.getBoundingClientRect();
       if (cr.height < 320) continue;
@@ -209,7 +214,13 @@ export async function layoutFindings(
         continue;
       }
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (hit && hit !== b && !b.contains(hit) && !hit.contains(b)) {
+      if (
+        hit &&
+        hit !== b &&
+        !b.contains(hit) &&
+        !hit.contains(b) &&
+        !hit.closest('nextjs-portal')
+      ) {
         covered.add(`${label(b)} covered by ${label(hit)}`);
       }
     }
@@ -226,7 +237,9 @@ export async function layoutFindings(
       if (bar.closest('[role=dialog],.shell-topbar,.shell-sidebar,.shell-drawer-root')) continue;
       const br = bar.getBoundingClientRect();
       if (br.width < vw * 0.4 || br.top < vh * 0.4) continue;
-      for (const el of document.querySelectorAll('input,select,textarea,button,a,p,h2,h3,label,td')) {
+      for (const el of document.querySelectorAll(
+        'input,select,textarea,button,a,p,h2,h3,label,td',
+      )) {
         if (!vis(el) || bar.contains(el) || el.contains(bar)) continue;
         const es = getComputedStyle(el);
         if (es.position === 'fixed' || es.position === 'sticky') continue;

@@ -67,9 +67,7 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? (
-        <div className="flex shrink-0 flex-wrap gap-[var(--space-2)]">{actions}</div>
-      ) : null}
+      {actions ? <div className="page-header-actions">{actions}</div> : null}
     </header>
   );
 }

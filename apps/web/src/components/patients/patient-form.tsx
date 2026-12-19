@@ -796,7 +796,6 @@ export function PatientForm(props: Props) {
           required={field.required}
           value={values.phone}
           maxLength={cfg.phoneNationalLength}
-          narrow
           startAdornment={
             <span aria-label={formCopy.phonePrefixAria}>{cfg.phoneCountryCodePrefix}</span>
           }
@@ -895,7 +894,6 @@ export function PatientForm(props: Props) {
           value={values[addr.key]}
           inputMode={isPin ? 'numeric' : undefined}
           maxLength={isPin ? cfg.pincodeLength : undefined}
-          narrow={isPin}
           onChange={(e) =>
             setText(
               addr.key,
@@ -955,7 +953,6 @@ export function PatientForm(props: Props) {
         value={values.custom[code] ?? ''}
         onChange={(e) => setCustom(code, e.target.value)}
         error={error}
-        narrow={field.dataType === 'NUMBER'}
         autoComplete="off"
       />,
     );
@@ -1070,7 +1067,7 @@ export function PatientForm(props: Props) {
             ) : null}
 
             {mode === 'edit' ? (
-              <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly narrow />
+              <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly />
             ) : null}
 
             {FORM_BLOCKS.map((block) => {

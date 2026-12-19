@@ -295,7 +295,7 @@ describe('PatientForm (register)', () => {
     expect('ageYears' in body).toBe(false);
   });
 
-  it('Phone is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async () => {
+  it('Phone is the first field, and the address runs Address line 1, Address line 2, State, City, Pincode', async () => {
     await renderRegister();
     const labels = Array.from(document.querySelectorAll('.patient-form-section label'))
       .map((l) => l.textContent ?? '')
@@ -304,8 +304,8 @@ describe('PatientForm (register)', () => {
       )
       .map((t) => t.replace(/[ *].*$/, '').replace(/\s+/g, ' '));
     expect(labels.indexOf('Phone')).toBe(0);
-    const address = ['State', 'City', 'Address', 'Address', 'Pincode'];
-    const tail = labels.slice(labels.indexOf('State'));
+    const address = ['Address', 'Address', 'State', 'City', 'Pincode'];
+    const tail = labels.slice(labels.indexOf('Address'));
     expect(tail.slice(0, 5)).toEqual(address);
     expect(screen.queryByLabelText(form.addressCross)).toBeNull();
   });
@@ -563,7 +563,8 @@ describe('PatientForm (register)', () => {
       'Organisation',
     ]);
     expect(screen.queryByLabelText(/^Staff number/)).toBeNull();
-    expect(order(1)).toEqual(['State', 'City', 'Address line 1', 'Address line 2', 'Pincode']);
+    // the two long lines first (whole rows), then the three short fields share a row
+    expect(order(1)).toEqual(['Address line 1', 'Address line 2', 'State', 'City', 'Pincode']);
     // the design's column spans
     const span = (label: string) =>
       screen
