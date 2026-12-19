@@ -174,11 +174,15 @@ describe('overlays', () => {
     const links = within(dialog).getAllByRole('link');
     links[1]!.focus();
     fireEvent.keyDown(links[1]!, { key: 'Tab' });
-    expect(document.activeElement).toBe(links[0]);
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: staffCopy.kit.closeMenu }),
+    ); // the visible close button is the first stop
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: staffCopy.kit.closeMenu, hidden: true }));
+    fireEvent.click(document.querySelector('.kit-drawer-backdrop')!);
     expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(within(dialog).getByRole('button', { name: staffCopy.kit.closeMenu }));
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });
 

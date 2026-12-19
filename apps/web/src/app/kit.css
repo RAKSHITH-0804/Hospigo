@@ -2101,3 +2101,57 @@ label.field-label {
   min-width: 0;
   max-width: 100%;
 }
+/* number tiles: two to a row on a phone (one tall tile per row wasted the screen) */
+@media (width < 40rem) {
+  .stat-grid,
+  .kit-card-grid:has(> .kit-stat),
+  .kit-card-grid:has(> a > .kit-stat) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: var(--sp-2);
+  }
+  .kit-stat {
+    padding: var(--sp-3);
+  }
+  .kit-stat-value {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+}
+/* the menu drawer has its own visible close button (top right of the panel) */
+.kit-drawer-close {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  z-index: 1;
+  display: inline-flex;
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  align-items: center;
+  justify-content: center;
+  border: var(--border-width) solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--sidebar-foreground);
+  cursor: pointer;
+}
+.kit-drawer-close:hover,
+.kit-drawer-close:focus-visible {
+  background: var(--sidebar-accent);
+}
+/* the top bar's pop-up panels (branch, account, notifications) are as wide as the phone screen, under the top bar */
+@media (width < 40rem) {
+  .shell-branch-switcher-panel,
+  .shell-user-menu-panel,
+  .notification-panel {
+    position: fixed;
+    top: calc(var(--size-header-height) + var(--sp-1));
+    right: var(--space-page-x);
+    left: var(--space-page-x);
+    width: auto;
+    min-inline-size: 0;
+    max-width: none;
+    max-inline-size: none;
+    max-height: calc(100dvh - var(--size-header-height) - var(--sp-4));
+    overflow-y: auto;
+  }
+}
