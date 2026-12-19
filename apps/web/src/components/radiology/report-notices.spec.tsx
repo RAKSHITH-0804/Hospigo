@@ -1,9 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import {
-  ReportNoticeChip,
-  ReportNoticesBadge,
-  ReportNoticesProvider,
-} from '@/components/radiology/report-notices';
+import { NotificationsProvider } from '@/components/notifications/notifications-provider';
+import { ReportNoticeChip, ReportNoticesBadge } from '@/components/radiology/report-notices';
 
 const respond = (body: unknown, ok = true) =>
   jest.fn().mockResolvedValue({ ok, json: async () => body });
@@ -23,11 +20,11 @@ describe("the doctor's New scan report indicator", () => {
     });
     global.fetch = fetchMock as unknown as typeof fetch;
     render(
-      <ReportNoticesProvider enabled>
+      <NotificationsProvider enabledIds={['scanReports']}>
         <ReportNoticesBadge />
         <ReportNoticeChip visitId="v1" />
         <ReportNoticeChip visitId="v3" />
-      </ReportNoticesProvider>,
+      </NotificationsProvider>,
     );
     expect(await screen.findByLabelText('3 new scan reports')).toBeTruthy();
     expect(screen.getAllByText('New scan report')).toHaveLength(1);
@@ -39,10 +36,10 @@ describe("the doctor's New scan report indicator", () => {
     const fetchMock = respond({ count: 0, visits: [] });
     global.fetch = fetchMock as unknown as typeof fetch;
     const { unmount } = render(
-      <ReportNoticesProvider enabled>
+      <NotificationsProvider enabledIds={['scanReports']}>
         <ReportNoticesBadge />
         <ReportNoticeChip visitId="v1" />
-      </ReportNoticesProvider>,
+      </NotificationsProvider>,
     );
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByText('New scan report')).toBeNull();
@@ -51,10 +48,10 @@ describe("the doctor's New scan report indicator", () => {
     const off = respond({ count: 5, visits: [{ visitId: 'v1', reports: 5 }] });
     global.fetch = off as unknown as typeof fetch;
     render(
-      <ReportNoticesProvider enabled={false}>
+      <NotificationsProvider enabledIds={[]}>
         <ReportNoticesBadge />
         <ReportNoticeChip visitId="v1" />
-      </ReportNoticesProvider>,
+      </NotificationsProvider>,
     );
     await act(async () => {
       await Promise.resolve();
@@ -73,9 +70,9 @@ describe("the doctor's New scan report indicator", () => {
       .mockResolvedValue({ ok: true, json: async () => ({ nonsense: true }) });
     global.fetch = fetchMock as unknown as typeof fetch;
     render(
-      <ReportNoticesProvider enabled>
+      <NotificationsProvider enabledIds={['scanReports']}>
         <ReportNoticesBadge />
-      </ReportNoticesProvider>,
+      </NotificationsProvider>,
     );
     expect(await screen.findByLabelText('1 new scan reports')).toBeTruthy();
   });

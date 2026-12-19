@@ -1,13 +1,11 @@
-import { act, render, screen } from '@testing-library/react';
-import {
-  ApprovalsBell,
-  PendingApprovalsProvider,
-  PendingBadge,
-} from '@/components/opd/pending-approvals';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { NotificationBell } from '@/components/notifications/notification-bell';
+import { NotificationsProvider } from '@/components/notifications/notifications-provider';
+import { PendingBadge } from '@/components/opd/pending-approvals';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 
-const copy = staffCopy.opd.approvals;
+const copy = staffCopy.notifications.sources.refunds!;
 
 function respond(counts: number[]) {
   let i = 0;
@@ -30,10 +28,10 @@ describe('pending approvals', () => {
   it('shows the number next to a label, and nothing at zero', async () => {
     respond([3, 0]);
     render(
-      <PendingApprovalsProvider enabled>
+      <NotificationsProvider enabledIds={['refunds']}>
         <span>OPD queue</span>
         <PendingBadge />
-      </PendingApprovalsProvider>,
+      </NotificationsProvider>,
     );
     await act(async () => {});
     expect(screen.getByLabelText('3 waiting for approval').textContent).toBe('3');
@@ -46,16 +44,16 @@ describe('pending approvals', () => {
   it('asks again every few seconds and tells the person when a NEW request arrives', async () => {
     const fetchMock = respond([1, 1, 2]);
     render(
-      <PendingApprovalsProvider enabled>
+      <NotificationsProvider enabledIds={['refunds']}>
         <PendingBadge />
-      </PendingApprovalsProvider>,
+      </NotificationsProvider>,
     );
     await act(async () => {});
-    expect(screen.queryByText(copy.toast)).toBeNull(); // the first number is not "new"
+    expect(screen.queryByText(copy.toast!)).toBeNull(); // the first number is not "new"
     await act(async () => {
       jest.advanceTimersByTime(opdWebConfig.approvalsPollSeconds * 1000);
     });
-    expect(screen.queryByText(copy.toast)).toBeNull(); // unchanged
+    expect(screen.queryByText(copy.toast!)).toBeNull(); // unchanged
     await act(async () => {
       jest.advanceTimersByTime(opdWebConfig.approvalsPollSeconds * 1000);
     });
@@ -70,10 +68,10 @@ describe('pending approvals', () => {
   it('a person who cannot approve never asks and sees no bell or badge', async () => {
     const fetchMock = respond([5]);
     render(
-      <PendingApprovalsProvider enabled={false}>
-        <ApprovalsBell enabled={false} />
+      <NotificationsProvider enabledIds={[]}>
+        <NotificationBell />
         <PendingBadge />
-      </PendingApprovalsProvider>,
+      </NotificationsProvider>,
     );
     await act(async () => {
       jest.advanceTimersByTime(opdWebConfig.approvalsPollSeconds * 3000);
@@ -83,16 +81,19 @@ describe('pending approvals', () => {
     expect(screen.queryByLabelText(/waiting for approval/)).toBeNull();
   });
 
-  it('the bell links to the requests with the number', async () => {
+  it('the bell shows the number and opens a panel with a link to the requests', async () => {
     respond([4]);
     render(
-      <PendingApprovalsProvider enabled>
-        <ApprovalsBell enabled />
-      </PendingApprovalsProvider>,
+      <NotificationsProvider enabledIds={['refunds']}>
+        <NotificationBell />
+      </NotificationsProvider>,
     );
     await act(async () => {});
-    const link = screen.getByRole('link', { name: '4 waiting for approval' });
+    const bell = screen.getByRole('button', { name: '4 new notifications' });
+    fireEvent.click(bell);
+    const link = screen.getByRole('link', { name: /Refund requests/ });
     expect(link.getAttribute('href')).toBe('/app/opd/refunds');
+    expect(link.textContent).toContain('4 waiting for approval');
   });
 
   it('a failed poll keeps the last number', async () => {
@@ -102,9 +103,9 @@ describe('pending approvals', () => {
       .mockRejectedValue(new Error('offline'));
     global.fetch = fetchMock as unknown as typeof fetch;
     render(
-      <PendingApprovalsProvider enabled>
+      <NotificationsProvider enabledIds={['refunds']}>
         <PendingBadge />
-      </PendingApprovalsProvider>,
+      </NotificationsProvider>,
     );
     await act(async () => {});
     await act(async () => {

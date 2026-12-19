@@ -1,70 +1,35 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo } from 'react';
+import { useNotifications } from '@/components/notifications/notifications-provider';
 import { Badge } from '@/components/ui/badge';
-import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
-import { RADIOLOGY_ROUTES, type ReportNotices } from '@/lib/radiology/types';
+import type { ReportNotices } from '@/lib/radiology/types';
 
 const copy = staffCopy.radiology.notices;
 
 type Value = { count: number; reportsByVisit: ReadonlyMap<string, number> };
 const EMPTY: Value = { count: 0, reportsByVisit: new Map() };
-const Notices = createContext<Value>(EMPTY);
-
-/** The doctor's unseen "New scan report" notices: how many, and how many per visit. Empty for everyone else. */
-export const useReportNotices = (): Value => useContext(Notices);
 
 /**
- * For a doctor who may read scan reports: asks the API for the unseen "New scan report" notices now and every few seconds
- * (a light poll, like the refund requests). The numbers come from the API only; opening a report clears its notice there.
+ * The doctor's unseen "New scan report" notices: how many, and how many per visit. Empty for everyone else. The numbers
+ * come from the one poll of the notifications provider (the kind scanReports in config/notifications.ts); opening a
+ * report clears its notice in the API.
  */
-export function ReportNoticesProvider({
-  enabled,
-  children,
-}: {
-  enabled: boolean;
-  children: ReactNode;
-}) {
-  const [data, setData] = useState<ReportNotices | null>(null);
-  useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-    let stopped = false;
-    async function load() {
-      try {
-        const response = await fetch(RADIOLOGY_ROUTES.notices, { cache: 'no-store' });
-        if (!response.ok || stopped) {
-          return;
-        }
-        const json = (await response.json()) as Partial<ReportNotices>;
-        if (typeof json.count === 'number' && Array.isArray(json.visits)) {
-          setData({ count: json.count, visits: json.visits });
-        }
-      } catch {
-        // a failed poll just means the numbers stay as they were
-      }
-    }
-    void load();
-    const timer = window.setInterval(() => void load(), opdWebConfig.approvalsPollSeconds * 1000);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-  }, [enabled]);
-  const value = useMemo<Value>(
+export function useReportNotices(): Value {
+  const { answers } = useNotifications();
+  const answer = answers.scanReports as Partial<ReportNotices> | undefined;
+  return useMemo<Value>(
     () =>
-      enabled && data
+      answer && typeof answer.count === 'number' && Array.isArray(answer.visits)
         ? {
-            count: data.count,
-            reportsByVisit: new Map(data.visits.map((v) => [v.visitId, v.reports])),
+            count: answer.count,
+            reportsByVisit: new Map(answer.visits.map((v) => [v.visitId, v.reports])),
           }
         : EMPTY,
-    [enabled, data],
+    [answer],
   );
-  return <Notices.Provider value={value}>{children}</Notices.Provider>;
 }
 
 /** A number badge on the OPD menu item, not there at zero. */

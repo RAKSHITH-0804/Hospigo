@@ -80,9 +80,6 @@ export const opdCopy = {
   approvals: {
     badge: '{count} waiting for approval',
     leaveBadge: '{count} leave requests waiting for a decision',
-    toast: 'A request is waiting for your approval.',
-    bell: 'Requests waiting for approval',
-    bellNone: 'No requests waiting for approval',
   },
   symptoms: {
     label: 'Symptoms',

@@ -17,7 +17,8 @@ import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/setti
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { RadiologyModeNav, type RadiologyNavEntry } from '@/components/shell/radiology-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
-import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
+import { NotificationBell } from '@/components/notifications/notification-bell';
+import { PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
 import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
@@ -237,7 +238,6 @@ export function AppShell({
   userId,
   photoVersion,
   photoKind,
-  canApprove = false,
   extra,
   pharmacyGroups,
   radiologyItems,
@@ -267,7 +267,6 @@ export function AppShell({
   photoVersion?: string | null;
   photoKind?: 'HOSPITAL' | 'HQ';
   /** The person may approve refunds and cancellations: the bell and the badges are shown. */
-  canApprove?: boolean;
   /** Something for the top bar (for example the Indigo hospital switch). */
   extra?: ReactNode;
   /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
@@ -522,7 +521,7 @@ export function AppShell({
                   )
                 ) : null}
 
-                <ApprovalsBell enabled={canApprove} />
+                <NotificationBell />
                 {userDisplayName && userEmail ? (
                   <UserMenu
                     displayName={userDisplayName}

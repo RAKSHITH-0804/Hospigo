@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
-import { PendingLeaveProvider } from '@/components/opd/pending-leave';
-import { ReportNoticesProvider } from '@/components/radiology/report-notices';
+import { notificationIdsFor } from '@/config/notifications';
+import { NotificationsProvider } from '@/components/notifications/notifications-provider';
 import { AppShell } from '@/components/shell/app-shell';
 import {
   hasInvestigations,
@@ -174,51 +173,43 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
   const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
 
-  const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
-  const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
-  // a doctor who may read scan reports sees "New scan report" on the OPD menu and queue (the API gives only their own)
-  const showReportNotices =
-    (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY') &&
-    [RADIOLOGY_PERMISSION.reportRead, 'opd.notes.write'].every((p) =>
-      session.permissions?.includes(p),
-    );
+  // the kinds the bell asks about (config/notifications.ts): refund requests, leave requests, new scan reports
+  const notificationIds = notificationIdsFor(
+    session.permissions,
+    (session.enabledModules ?? []).map((m) => m.code),
+  );
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
   return (
     <TermsProvider terms={terms}>
-      <PendingApprovalsProvider enabled={canApprove}>
-        <PendingLeaveProvider enabled={canDecideLeave}>
-          <ReportNoticesProvider enabled={showReportNotices}>
-            <div className="viewport-fill">
-              <AppShell
-                pharmacyGroups={pharmacyGroups}
-                radiologyItems={radiologyFlat ? [] : radiologyItems}
-                settingsGroups={settingsGroups}
-                pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
-                brandLabel={staffCopy.brand}
-                title={hospitalTitle}
-                workspaceHint={branchName}
-                groups={[{ label: '', items: navItems }]}
-                branchName={branchName}
-                activeBranchId={session.activeBranchId}
-                canSwitchBranch={session.canSwitchBranch === true}
-                userDisplayName={session.displayName}
-                userEmail={session.email}
-                roleCodes={session.roleCodes ?? []}
-                hospitalName={hospitalTitle}
-                profileHref="/app/profile"
-                userId={session.id}
-                photoVersion={session.photoVersion ?? null}
-                photoKind="HOSPITAL"
-                canApprove={canApprove}
-              >
-                {children}
-              </AppShell>
-            </div>
-          </ReportNoticesProvider>
-        </PendingLeaveProvider>
-      </PendingApprovalsProvider>
+      <NotificationsProvider enabledIds={notificationIds}>
+        <div className="viewport-fill">
+          <AppShell
+            pharmacyGroups={pharmacyGroups}
+            radiologyItems={radiologyFlat ? [] : radiologyItems}
+            settingsGroups={settingsGroups}
+            pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
+            brandLabel={staffCopy.brand}
+            title={hospitalTitle}
+            workspaceHint={branchName}
+            groups={[{ label: '', items: navItems }]}
+            branchName={branchName}
+            activeBranchId={session.activeBranchId}
+            canSwitchBranch={session.canSwitchBranch === true}
+            userDisplayName={session.displayName}
+            userEmail={session.email}
+            roleCodes={session.roleCodes ?? []}
+            hospitalName={hospitalTitle}
+            profileHref="/app/profile"
+            userId={session.id}
+            photoVersion={session.photoVersion ?? null}
+            photoKind="HOSPITAL"
+          >
+            {children}
+          </AppShell>
+        </div>
+      </NotificationsProvider>
     </TermsProvider>
   );
 }

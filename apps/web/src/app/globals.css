@@ -500,6 +500,63 @@
     margin: 0;
   }
 
+  /* The bell's panel: opens under the bell, on the right, on the card colour. */
+  .notification-bell {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .notification-panel {
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-2));
+    inset-inline-end: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: 18rem;
+    max-inline-size: calc(100vw - var(--space-6));
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 0.25rem 1rem oklch(0 0 0 / 0.15);
+  }
+
+  .notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notification-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2);
+    border-radius: var(--radius-control);
+    color: inherit;
+  }
+
+  .notification-row:hover,
+  .notification-row:focus-visible {
+    background: var(--accent);
+  }
+
+  .notification-row[data-empty] {
+    color: var(--muted-foreground);
+  }
+
+  .notification-row-icon {
+    inline-size: var(--size-icon-menu);
+    block-size: var(--size-icon-menu);
+  }
+
   .approvals-toast {
     position: fixed;
     inset-block-end: var(--space-4);
