@@ -381,7 +381,9 @@ describe('shell frame', () => {
     );
     const page = await SettingsSectionPage(sectionParams);
     render(page);
-    expect(screen.getByRole('heading', { name: staffCopy.settings.title })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: staffCopy.settings.sections.patientNumbers }),
+    ).toBeTruthy();
     expect(screen.getByText('TESTA0001')).toBeTruthy();
     expect(screen.queryByLabelText(staffCopy.settings.uhid.newNumberLabel)).toBeNull();
   });

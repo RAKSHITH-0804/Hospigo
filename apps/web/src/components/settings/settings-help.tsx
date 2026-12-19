@@ -49,7 +49,7 @@ export function SettingsHelp({
     return (
       <>
         <header className="page-header settings-page-head">
-          <WorkspaceEyebrow />
+          <WorkspaceEyebrow title={heading} />
           <div className="settings-title-row">
             <h1 className="type-title font-semibold text-foreground">{heading}</h1>
             {toggle}

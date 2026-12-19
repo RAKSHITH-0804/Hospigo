@@ -37,7 +37,10 @@ export async function layoutFindings(
     const norm = (s: string | null) => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
     for (let i = 0; i < heads.length; i++) {
       for (let j = i + 1; j < Math.min(heads.length, i + 3); j++) {
-        if (norm(heads[i]!.textContent) && norm(heads[i]!.textContent) === norm(heads[j]!.textContent)) {
+        if (
+          norm(heads[i]!.textContent) &&
+          norm(heads[i]!.textContent) === norm(heads[j]!.textContent)
+        ) {
           add('repeated-heading', `"${norm(heads[i]!.textContent)}" twice in a row`);
         }
       }
@@ -54,7 +57,9 @@ export async function layoutFindings(
       const cells = [...grid.children].filter(vis);
       const rows = new Map<number, HTMLElement[]>();
       for (const c of cells) {
-        const ctl = c.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea');
+        const ctl = c.querySelector(
+          'input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea',
+        );
         if (!ctl || !vis(ctl) || ctl.tagName === 'TEXTAREA') continue;
         const top = Math.round((c as HTMLElement).getBoundingClientRect().top / 4);
         rows.set(top, [...(rows.get(top) || []), ctl as HTMLElement]);
@@ -65,19 +70,29 @@ export async function layoutFindings(
         for (const c of ctls.slice(1)) {
           const r = c.getBoundingClientRect();
           if (Math.abs(r.top - r0.top) > 2 || Math.abs(r.height - r0.height) > 2) {
-            add('form-row', `${label(ctls[0]!)} and ${label(c)} differ (top ${Math.round(r.top - r0.top)}, height ${Math.round(r.height - r0.height)})`);
+            add(
+              'form-row',
+              `${label(ctls[0]!)} and ${label(c)} differ (top ${Math.round(r.top - r0.top)}, height ${Math.round(r.height - r0.height)})`,
+            );
           }
         }
       }
     }
 
     // 4 buttons and text outside their card
-    for (const card of document.querySelectorAll('.form-card, .settings-card, .card, .settings-block')) {
+    for (const card of document.querySelectorAll(
+      '.form-card, .settings-card, .card, .settings-block',
+    )) {
       if (!vis(card)) continue;
       const cr = card.getBoundingClientRect();
       for (const b of card.querySelectorAll('button, a.btn, [role=button]')) {
         if (!vis(b)) continue;
-        if (b.closest('[role=dialog],[hidden],.sr-only,table,.overflow-x-auto,[data-scroll],.menu,[role=menu]')) continue;
+        if (
+          b.closest(
+            '[role=dialog],[hidden],.sr-only,table,.overflow-x-auto,[data-scroll],.menu,[role=menu]',
+          )
+        )
+          continue;
         const r = b.getBoundingClientRect();
         if (r.right > cr.right + 1 || r.left < cr.left - 1) add('outside-card', label(b));
       }

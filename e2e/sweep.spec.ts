@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { closeSessions, sharedSession, type DemoRole } from './helpers';
 import { closeHqSessions, hqSession } from './hq-helpers';
 import { layoutFindings } from './sweep';
+import { personNameFor, runTail } from './realistic';
 import { SETTINGS_SECTIONS } from '../apps/web/src/config/settings-sections';
 
 /**
@@ -21,12 +22,35 @@ const SIZES = [
 
 type Entry = { as: DemoRole | 'hq'; route: string; print?: boolean };
 
+/** Ids found on the real pages by the first test (a patient, a visit, a hospital, a template). */
+const FOUND_FILE = path.resolve(__dirname, '.output', 'sweep-found.json');
+// kept in a file: after a failed test Playwright starts a new worker and the variables are gone
+const found: Record<string, string> = fs.existsSync(FOUND_FILE)
+  ? (JSON.parse(fs.readFileSync(FOUND_FILE, 'utf8')) as Record<string, string>)
+  : {};
+
 const settingsRoutes = SETTINGS_SECTIONS.map((s) => ({
-  as: (s.id.startsWith('radiology-') ? 'radioadmin' : s.id.startsWith('pharmacy-') ? 'pharmacyadmin' : 'superadmin') as DemoRole,
+  as: (s.id.startsWith('radiology-')
+    ? 'radioadmin'
+    : s.id.startsWith('pharmacy-')
+      ? 'pharmacyadmin'
+      : 'superadmin') as DemoRole,
   route: s.route,
 }));
 
 const ENTRIES: Entry[] = [
+  { as: 'reception', route: '/app/patients/{patient}' },
+  { as: 'reception', route: '/app/patients/{patient}/edit' },
+  { as: 'reception', route: '/app/patients/{patient}/visits/new' },
+  { as: 'nurse', route: '/app/opd/visits/{visit}/vitals' },
+  { as: 'reception', route: '/app/opd/visits/{visit}/tests' },
+  { as: 'doctor', route: '/app/opd/visits/{visit}/consult' },
+  { as: 'reception', route: '/print/opd/visits/{visit}/receipt', print: true },
+  { as: 'reception', route: '/print/opd/visits/{visit}/prescription', print: true },
+  { as: 'reception', route: '/print/opd/visits/{visit}/report', print: true },
+  { as: 'reception', route: '/print/patients/{patient}/card', print: true },
+  { as: 'hq', route: '/admin/hospitals/{hospital}' },
+  { as: 'hq', route: '/admin/library/{template}' },
   ...settingsRoutes,
   { as: 'reception', route: '/app' },
   { as: 'reception', route: '/app/patients' },
@@ -71,28 +95,126 @@ test.afterAll(async () => {
   await closeHqSessions();
 });
 
-async function pageFor(browser: import('@playwright/test').Browser, who: Entry['as']): Promise<Page> {
+async function pageFor(
+  browser: import('@playwright/test').Browser,
+  who: Entry['as'],
+): Promise<Page> {
   return who === 'hq' ? hqSession(browser, 'admin') : sharedSession(browser, who);
 }
+
+/** A patient with a paid visit, so the visit pages have something to show (made once; it stays on the test database). */
+test('prepare: a patient with a paid visit', async ({ browser }) => {
+  const rec = await sharedSession(browser, 'reception');
+  const tail = runTail();
+  await rec.goto('/app/patients/new');
+  await rec.getByLabel('Full name *').fill(personNameFor(`sweep${tail}`));
+  await rec.getByTestId('patient-age').fill('44');
+  await rec.getByLabel('Phone *').fill(`9${String(Date.now()).slice(-9)}`);
+  await rec.getByRole('button', { name: 'Register', exact: true }).click();
+  await rec.waitForURL(/\/app\/patients\/(?!new)[a-z0-9]+$/);
+  await rec.getByRole('link', { name: 'New visit' }).click();
+  await rec.getByRole('radio', { name: /Sunita Deshpande/ }).check();
+  await rec
+    .getByRole('button', { name: /Take cash/ })
+    .first()
+    .click();
+  await rec.getByText(/Visit created/).waitFor({ timeout: 60_000 });
+});
+
+test('find the ids of a patient, a visit, a hospital and a template', async ({ browser }) => {
+  const rec = await sharedSession(browser, 'reception');
+  await rec.goto('/app/opd', { waitUntil: 'domcontentloaded' });
+  // the newest visit of the queue (the one made above)
+  const queue = await rec.evaluate(async () => {
+    const res = await fetch('/api/staff/opd/queue');
+    return res.ok ? ((await res.json()) as { items?: { visitId?: string; id?: string }[] }) : null;
+  });
+  const first = queue?.items?.[0];
+  if (first) found.visit = first.visitId ?? first.id ?? '';
+  await rec.goto('/app/patients', { waitUntil: 'domcontentloaded' });
+  const patient = await rec
+    .locator('a[href^="/app/patients/"]')
+    .evaluateAll((as) =>
+      as
+        .map((a) => a.getAttribute('href') ?? '')
+        .find((h) => /^\/app\/patients\/[a-z0-9]+$/i.test(h) && !h.endsWith('/new')),
+    );
+  if (patient) found.patient = patient.split('/').pop()!;
+  if (found.patient) {
+    await rec.goto(`/app/patients/${found.patient}`, { waitUntil: 'domcontentloaded' });
+    await rec.waitForTimeout(1500);
+    const visit = found.visit
+      ? found.visit
+      : await rec.locator('a[href*="/visits/"]').evaluateAll((as) =>
+          as
+            .map((a) => a.getAttribute('href') ?? '')
+            .map((h) => /\/visits\/([a-z0-9]+)/i.exec(h)?.[1])
+            .find((v) => v && v !== 'new'),
+        );
+    if (visit) {
+      found.visit = visit;
+      const doctor = await sharedSession(browser, 'doctor');
+      await doctor.goto(`/app/opd/visits/${visit}/consult`);
+      const start = doctor.getByRole('button', { name: 'Start consultation' });
+      if (await start.isVisible({ timeout: 20_000 }).catch(() => false)) await start.click();
+      await doctor
+        .getByRole('button', { name: 'Save draft' })
+        .waitFor({ timeout: 30_000 })
+        .catch(() => undefined);
+    }
+  }
+  const hq = await hqSession(browser, 'admin');
+  await hq.goto('/admin', { waitUntil: 'domcontentloaded' });
+  await hq.waitForTimeout(1500);
+  const hospital = await hq.locator('a[href^="/admin/hospitals/"]').evaluateAll((as) =>
+    as
+      .map((a) => a.getAttribute('href') ?? '')
+      .map((h) => /hospitals\/([a-z0-9]+)/i.exec(h)?.[1])
+      .find(Boolean),
+  );
+  if (hospital) found.hospital = hospital;
+  await hq.goto('/admin/library', { waitUntil: 'domcontentloaded' });
+  await hq.waitForTimeout(1500);
+  const template = await hq.locator('a[href^="/admin/library/"]').evaluateAll((as) =>
+    as
+      .map((a) => a.getAttribute('href') ?? '')
+      .map((h) => /library\/([a-z0-9]+)/i.exec(h)?.[1])
+      .find(Boolean),
+  );
+  if (template) found.template = template;
+  fs.mkdirSync(path.dirname(FOUND_FILE), { recursive: true });
+  fs.writeFileSync(FOUND_FILE, JSON.stringify(found));
+});
 
 const report: string[] = [];
 for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
   test(`${entry.as} ${entry.route}`, async ({ browser }) => {
+    const route = entry.route.replace(/\{(\w+)\}/g, (_, k: string) => found[k] ?? '');
+    test.skip(
+      route.includes('//') || (route.endsWith('/') && entry.route.includes('{')),
+      'no such record on this database',
+    );
     const page = await pageFor(browser, entry.as);
     const errors: string[] = [];
     const onConsole = (m: import('@playwright/test').ConsoleMessage) => {
-      if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text());
+      if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()))
+        errors.push(m.text());
     };
     page.on('console', onConsole);
     const problems: string[] = [];
     for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto(entry.route, { waitUntil: 'domcontentloaded' });
-      if (!entry.print) await page.locator('h1').first().waitFor({ timeout: 60_000 }).catch(() => undefined);
+      await page.goto(route, { waitUntil: 'domcontentloaded' });
+      if (!entry.print)
+        await page
+          .locator('h1')
+          .first()
+          .waitFor({ timeout: 60_000 })
+          .catch(() => undefined);
       await page.waitForTimeout(900); // the bell polls all the time, so the network is never idle
       if (SHOTS) {
         fs.mkdirSync(SHOTS, { recursive: true });
-        const name = `${entry.as}${entry.route.replace(/[^a-z0-9]+/gi, '_')}-${size.name}.png`;
+        const name = `${entry.as}${route.replace(/[^a-z0-9]+/gi, '_')}-${size.name}.png`;
         await page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
       }
       for (const f of await layoutFindings(page, { print: entry.print })) {

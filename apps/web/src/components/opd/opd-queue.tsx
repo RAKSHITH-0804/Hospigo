@@ -334,15 +334,10 @@ export function OpdQueue({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <p className="type-small text-muted-foreground" role="status">
-          {fill(copy.summary, { waiting, inConsultation, completed })} ·{' '}
-          {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
-        </p>
-      </div>
-      {data.scope === 'BRANCH' && (data.doctors.length > 0 || doctorId) ? (
-        <div className="cluster">
+        {data.scope === 'BRANCH' && (data.doctors.length > 0 || doctorId) ? (
           <SelectField
             label={copy.doctorFilter}
+            hideLabel
             value={doctorId}
             narrow
             onChange={(event) => chooseDoctor(event.target.value)}
@@ -354,8 +349,12 @@ export function OpdQueue({
               </option>
             ))}
           </SelectField>
-        </div>
-      ) : null}
+        ) : null}
+        <p className="type-small text-muted-foreground" role="status">
+          {fill(copy.summary, { waiting, inConsultation, completed })} ·{' '}
+          {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
+        </p>
+      </div>
       {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
       {reviewStrip.length > 0 ? (
         <section

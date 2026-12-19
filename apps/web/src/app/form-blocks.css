@@ -469,3 +469,23 @@
 .staff-cards > li > .settings-doctor {
   height: 100%;
 }
+
+/* a chart with many days: every second label is shown, so no label is cut off */
+.chart-bars[data-dense='true'] > :nth-child(even) .chart-bar-label,
+.chart-line-hits[data-dense='true'] > :nth-child(even) .chart-bar-label {
+  visibility: hidden;
+}
+
+.chart-bars[data-dense='true'] .chart-bar-label,
+.chart-line-hits[data-dense='true'] .chart-bar-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* one branch of the onboarding form: code, name and the main-branch choice on one row when there is room */
+.branch-fieldset {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}

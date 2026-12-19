@@ -48,6 +48,7 @@ export function BarChart({
   return (
     <div
       className="chart-bars"
+      data-dense={values.length > 10 ? 'true' : undefined}
       role="img"
       aria-label={label}
       style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
@@ -100,6 +101,7 @@ export function LineChart({
       </svg>
       <div
         className="chart-line-hits"
+        data-dense={values.length > 10 ? 'true' : undefined}
         style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
       >
         {values.map((v, i) => (
