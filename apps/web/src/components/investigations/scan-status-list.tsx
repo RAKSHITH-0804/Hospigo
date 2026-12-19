@@ -129,6 +129,29 @@ export function ScanStatusList({
     if (outcome === 'failed') setError(copy.printFailed);
   }
 
+  /** Started, Done and Reported as highlighted labels, each with its time, one line each. */
+  function times(r: ScanStatusRow) {
+    const steps = [
+      { key: 'started', at: r.startedAt, variant: 'info' },
+      { key: 'done', at: r.doneAt, variant: 'success' },
+      { key: 'reported', at: r.reportedAt, variant: 'success' },
+    ] as const;
+    return (
+      <div className="scan-times">
+        {steps.map((step) =>
+          step.at ? (
+            <span key={step.key} className="scan-times-line">
+              <Badge variant={step.variant}>{copy.times[step.key]}</Badge>
+              <span className="scan-times-time type-small text-muted-foreground">
+                {formatDateAndTime(step.at)}
+              </span>
+            </span>
+          ) : null,
+        )}
+      </div>
+    );
+  }
+
   const columns: DataTableColumn<ScanStatusRow>[] = [
     {
       id: 'date',
@@ -169,6 +192,7 @@ export function ScanStatusList({
       id: 'doctor',
       header: copy.columns.doctor,
       hideOnPhone: true,
+      hideOnNarrow: true,
       nowrap: true,
       cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
     },
@@ -189,9 +213,13 @@ export function ScanStatusList({
       header: copy.columns.status,
       nowrap: true,
       cell: (r) => (
-        <Badge variant={STEP_VARIANT[r.status as keyof typeof STEP_VARIANT] ?? 'neutral'}>
-          {copy.steps[r.status] ?? r.status}
-        </Badge>
+        <div className="flex flex-col items-start gap-[var(--space-1)]">
+          <Badge variant={STEP_VARIANT[r.status as keyof typeof STEP_VARIANT] ?? 'neutral'}>
+            {copy.steps[r.status] ?? r.status}
+          </Badge>
+          {/* below a wide laptop screen the Times column is gone and its lines sit here */}
+          <div className="scan-status-times">{times(r)}</div>
+        </div>
       ),
     },
     {
@@ -202,11 +230,11 @@ export function ScanStatusList({
           return <span className="type-small text-muted-foreground">{copy.noReport}</span>;
         }
         return r.delivery.sent ? (
-          <span className="type-label">
+          <span className="scan-sent type-label">
             {fill(copy.sent, { time: r.delivery.at ? formatDateAndTime(r.delivery.at) : '' })}
           </span>
         ) : (
-          <span className="type-label">
+          <span className="scan-sent type-label">
             {copy.notSent}
             {r.delivery.reason ? (
               <span className="type-small text-muted-foreground">
@@ -222,19 +250,8 @@ export function ScanStatusList({
       id: 'times',
       header: copy.columns.times,
       hideOnPhone: true,
-      cell: (r) => (
-        <div className="flex flex-col type-small text-muted-foreground">
-          {r.startedAt ? (
-            <span>{fill(copy.times.started, { time: formatDateAndTime(r.startedAt) })}</span>
-          ) : null}
-          {r.doneAt ? (
-            <span>{fill(copy.times.done, { time: formatDateAndTime(r.doneAt) })}</span>
-          ) : null}
-          {r.reportedAt ? (
-            <span>{fill(copy.times.reported, { time: formatDateAndTime(r.reportedAt) })}</span>
-          ) : null}
-        </div>
-      ),
+      hideOnNarrow: true,
+      cell: times,
     },
     {
       id: 'actions',

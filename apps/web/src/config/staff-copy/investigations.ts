@@ -141,9 +141,9 @@ export const investigationsCopy = {
       REPORTED: 'Reported',
     } as Record<string, string>,
     times: {
-      started: 'Started {time}',
-      done: 'Done {time}',
-      reported: 'Reported {time}',
+      started: 'Started',
+      done: 'Done',
+      reported: 'Reported',
     },
     noReport: 'No report yet',
     sent: 'Sent {time}',

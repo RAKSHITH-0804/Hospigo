@@ -4266,10 +4266,42 @@
   color: var(--destructive);
 }
 
-/* Scan status: one aligned Actions box per row, three fixed slots in the same order. On a narrower screen the slots stack. */
+/* Scan status: the Times cell is one compact block of fixed width (a highlighted label, then its time, one line each),
+   the Report sent text is kept narrow, and the Actions are one small group: two buttons on the first line and the third
+   below, always in the same slots, so the buttons stand in the same place on every row. On a narrower screen the slots stack. */
+.scan-times {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: var(--scan-times-w, 12.5rem);
+}
+.scan-times-line {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.scan-times-time {
+  white-space: nowrap;
+}
+.scan-status-times {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .data-table-hide-narrow {
+    display: none;
+  }
+  .scan-status-times {
+    display: block;
+  }
+}
+.scan-sent {
+  display: inline-block;
+  max-inline-size: var(--scan-sent-w, 9rem);
+}
 .scan-actions {
   display: grid;
-  grid-template-columns: repeat(3, var(--scan-action-slot-w, 6.5rem));
+  grid-template-columns: repeat(2, var(--scan-action-slot-w, 6.5rem));
   align-items: center;
   gap: var(--space-2);
 }

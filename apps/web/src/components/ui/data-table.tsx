@@ -15,6 +15,8 @@ export type DataTableColumn<T> = {
   onSort?: () => void;
   /** Not shown on a phone (small screens keep only the columns that matter). */
   hideOnPhone?: boolean;
+  /** Not shown below a wide laptop screen (the cell of another column carries what matters). */
+  hideOnNarrow?: boolean;
   /** Never wraps (a phone number, a number with a prefix). */
   nowrap?: boolean;
   /** Numbers and money sit at the right edge, heading and cells alike. */
@@ -65,6 +67,7 @@ export function DataTable<T extends { id: string }>({
                   className={cn(
                     'border-b border-[var(--row-divider)] px-[var(--space-table-x)] py-[var(--space-table-y)] type-label font-semibold text-foreground',
                     col.hideOnPhone ? 'data-table-hide-phone' : undefined,
+                    col.hideOnNarrow ? 'data-table-hide-narrow' : undefined,
                     col.align === 'end' ? 'data-table-end' : undefined,
                   )}
                 >
@@ -113,6 +116,7 @@ export function DataTable<T extends { id: string }>({
                     className={cn(
                       'px-[var(--space-table-x)] py-[var(--space-table-y)] type-label text-foreground',
                       col.hideOnPhone ? 'data-table-hide-phone' : undefined,
+                      col.hideOnNarrow ? 'data-table-hide-narrow' : undefined,
                       col.nowrap ? 'data-table-nowrap' : undefined,
                       col.align === 'end' ? 'data-table-end' : undefined,
                     )}

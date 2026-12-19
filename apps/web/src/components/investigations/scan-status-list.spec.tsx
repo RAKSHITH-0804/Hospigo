@@ -83,6 +83,32 @@ describe('Investigations, Scan status (read-only)', () => {
     expect(screen.queryByRole('button', { name: reviewCopy.open })).toBeNull();
   });
 
+  it('Started, Done and Reported are highlighted labels, each on its own line with its time; the Token column is gone when no scan has a token', () => {
+    const { container } = render(
+      <ScanStatusList
+        initial={page([
+          row({
+            token: null,
+            status: 'REPORTED',
+            startedAt: '2026-12-16T05:40:00.000Z',
+            doneAt: '2026-12-16T06:10:00.000Z',
+            reportedAt: '2026-12-16T08:00:00.000Z',
+          }),
+        ])}
+        initialErrorCode={null}
+        canOpenReport
+      />,
+    );
+    const lines = container.querySelectorAll('.scan-times .scan-times-line');
+    // the Times column and the copy under Status both show the three lines
+    expect(lines.length).toBe(6);
+    const first = [...lines].slice(0, 3);
+    expect(
+      first.map((l) => l.querySelector('.ui-badge, [class*=badge], span')?.textContent),
+    ).toEqual([copy.times.started, copy.times.done, copy.times.reported]);
+    expect(screen.queryByRole('columnheader', { name: copy.columns.token })).toBeNull();
+  });
+
   it('shows the step, the doctor and why a report did not reach the patient, with no scan action', () => {
     render(
       <ScanStatusList initial={page([row(), reported])} initialErrorCode={null} canOpenReport />,
