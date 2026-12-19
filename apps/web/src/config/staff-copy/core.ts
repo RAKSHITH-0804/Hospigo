@@ -556,8 +556,6 @@ export const coreCopy = {
     navLabel: 'Administration',
   },
   settings: {
-    chooseSection: 'Choose a section',
-    chooseHint: 'Choose a configuration section.',
     title: 'Settings',
     description:
       'Set up how the hospital and its pharmacy work. These are changed rarely, so they are kept away from the daily work screens.',

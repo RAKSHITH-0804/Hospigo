@@ -41,6 +41,8 @@ export type ShellSubItem = {
 
 export type ShellNavItem = {
   href: string;
+  /** The address the item owns when that is not its own link (Administration and Settings open their first page). */
+  match?: string;
   label: string;
   icon?: string;
 };

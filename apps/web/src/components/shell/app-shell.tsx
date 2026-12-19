@@ -37,8 +37,11 @@ export type ShellNavGroup = {
 
 function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | undefined {
   return items
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+    .filter((item) => {
+      const own = item.match ?? item.href;
+      return pathname === own || pathname.startsWith(`${own}/`);
+    })
+    .sort((a, b) => (b.match ?? b.href).length - (a.match ?? a.href).length)[0];
 }
 
 /** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
@@ -129,7 +132,7 @@ function NavLinks({
     !radiologyMode &&
     settingsGroups &&
     settingsGroups.length > 0 &&
-    (pathname === '/app/settings' || pathname.startsWith('/app/settings/'))
+    pathname.startsWith('/app/settings/')
   ) {
     return (
       <SettingsModeNav
@@ -198,7 +201,7 @@ function NavLinks({
                   </span>
                   {item.href === '/app/opd' ? <PendingBadge /> : null}
                   {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
-                  {item.href === '/app/administration' ? <PendingLeaveBadge /> : null}
+                  {item.icon === 'administration' ? <PendingLeaveBadge /> : null}
                 </Link>
               );
               if (!collapsed) {

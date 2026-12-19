@@ -14,7 +14,13 @@ import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { isRadiologyOnly, RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
-import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
+import {
+  ADMINISTRATION_BASE_ROUTE,
+  firstSectionRoute,
+  groupSettingsSections,
+  SETTINGS_BASE_ROUTE,
+  visibleSettingsSections,
+} from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { hospitalTerms, termOr } from '@/lib/terminology/server';
@@ -93,7 +99,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
     navItems.push({
-      href: '/app/administration',
+      // Administration has no landing page: the entry opens the first page this person may use
+      href:
+        firstSectionRoute(session.permissions, {
+          area: 'administration',
+          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+        }) ?? ADMINISTRATION_BASE_ROUTE,
+      match: ADMINISTRATION_BASE_ROUTE,
       label: staffCopy.nav.administration,
       icon: 'administration',
     });
@@ -121,7 +133,14 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       ].some((p) => session.permissions?.includes(p)))
   ) {
     navItems.push({
-      href: '/app/settings',
+      // Settings has no landing page either: the entry opens the first section this person may use
+      href:
+        firstSectionRoute(session.permissions, {
+          area: 'settings',
+          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+          enabledModules: (session.enabledModules ?? []).map((m) => m.code),
+        }) ?? SETTINGS_BASE_ROUTE,
+      match: SETTINGS_BASE_ROUTE,
       label: staffCopy.nav.settings,
       icon: 'settings',
     });

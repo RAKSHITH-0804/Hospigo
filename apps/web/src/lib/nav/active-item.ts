@@ -3,7 +3,7 @@
  * address belongs to no item). Tested by a table of addresses (active-item.spec.ts).
  */
 
-export type MainNavTarget = { href: string };
+export type MainNavTarget = { href: string; match?: string };
 
 /** The main menu: the item with the longest address that is the page itself or a parent of it ("/app" only as itself). */
 export function activeMainHref(
@@ -12,9 +12,14 @@ export function activeMainHref(
 ): string | undefined {
   const path = pathname.replace(/\/+$/, '') || '/app';
   let best: string | undefined;
-  for (const { href } of items) {
-    const hit = href === '/app' ? path === '/app' : path === href || path.startsWith(`${href}/`);
-    if (hit && (best === undefined || href.length > best.length)) best = href;
+  let bestLength = -1;
+  for (const { href, match } of items) {
+    const own = match ?? href;
+    const hit = own === '/app' ? path === '/app' : path === own || path.startsWith(`${own}/`);
+    if (hit && own.length > bestLength) {
+      best = href;
+      bestLength = own.length;
+    }
   }
   return best;
 }

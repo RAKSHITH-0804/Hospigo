@@ -28,8 +28,9 @@ export const BACK_RULES: ReadonlyArray<readonly [RegExp, string | null]> = [
   [/^\/app\/patients\/[^/]+\/[^/]+$/, '/app/patients'],
   [/^\/app\/patients\/[^/]+$/, '/app/patients'],
   [/^\/app\/patients$/, '/app'],
-  [/^\/app\/administration\/[^/]+$/, '/app/administration'],
-  [/^\/app\/settings\/[^/]+$/, '/app/settings'],
+  // Administration and Settings have no landing page: Back from one of their pages goes to the dashboard
+  [/^\/app\/administration\/[^/]+$/, '/app'],
+  [/^\/app\/settings\/[^/]+$/, '/app'],
   [/^\/app\/[^/]+(\/[^/]+)?$/, '/app'],
 ];
 

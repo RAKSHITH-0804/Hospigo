@@ -298,6 +298,27 @@ export const SETTINGS_SECTION_REDIRECTS: Readonly<Record<string, string>> = {
   'radiology-upload': 'upload-lists',
 };
 
+/**
+ * The page a menu entry opens: the first section this person may use (Administration and Settings have no landing page
+ * of their own). Settings follows the same rule as the section page: hospital.settings.read opens every section, and a
+ * Pharmacy, Radiology or Upload lists right opens its own.
+ */
+export function firstSectionRoute(
+  permissions: readonly string[] | undefined,
+  opts: { area: SettingsArea; canSwitchBranch?: boolean; enabledModules?: readonly string[] },
+): string | null {
+  const mayReadHospital = permissions?.includes('hospital.settings.read') ?? false;
+  const sections = visibleSettingsSections(permissions, opts).filter(
+    (s) =>
+      opts.area === 'administration' ||
+      mayReadHospital ||
+      s.group === 'pharmacy' ||
+      s.group === 'radiology' ||
+      Boolean(s.anyPermission),
+  );
+  return sections[0]?.route ?? null;
+}
+
 /** Sections the user may see, in list order. */
 export function visibleSettingsSections(
   permissions: readonly string[] | undefined,

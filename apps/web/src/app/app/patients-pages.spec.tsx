@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import PatientsPage from '@/app/app/patients/page';
 import NewPatientPage from '@/app/app/patients/new/page';
@@ -637,16 +637,14 @@ describe('patients pages', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('/app/settings lists every section the user may see (the section chooser)', async () => {
+    it('/app/settings has no page of its own: it opens the first section the person may use', async () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
-      render(await SettingsIndexPage());
-      const grid = screen.getByTestId('settings-choose');
-      const first = SETTINGS_SECTIONS[0]!;
-      expect(
-        within(grid)
-          .getByRole('link', { name: staffCopy.settings.sections[first.copyKey] })
-          .getAttribute('href'),
-      ).toBe(first.route);
+      await expect(SettingsIndexPage()).rejects.toThrow(`REDIRECT:${SETTINGS_SECTIONS[0]!.route}`);
+      // a Pharmacy Admin without the hospital settings right lands on a Pharmacy section
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['pharmacy.settings.write'], { enabledModules: [{ code: 'PHARMACY' }] }),
+      );
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
     });
 
     it('/app/settings sends a person with no settings right to the staff home', async () => {
