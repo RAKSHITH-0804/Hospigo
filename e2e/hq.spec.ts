@@ -440,9 +440,12 @@ test('Terminology: HQ saves the words of the new hospital; markup is refused', a
   const page = await hqSession(browser, 'admin');
   await page.goto('/admin/terminology', { waitUntil: 'networkidle' });
   // the page fills the boxes when the words of the chosen hospital arrive: wait for that answer
-  const loaded = page.waitForResponse(
-    (r) => /terminology/.test(r.url()) && r.request().method() === 'GET',
-  );
+  // (when the hospital is already the chosen one nothing is loaded again, so the wait gives up after a few seconds)
+  const loaded = page
+    .waitForResponse((r) => /terminology/.test(r.url()) && r.request().method() === 'GET', {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
   await page
     .getByLabel(copy.terms.chooseHospital, { exact: true })
     .selectOption({ label: hospital.name });
@@ -492,9 +495,9 @@ test('HQ Staff page: add, tick permissions, assign hospitals, switch off', async
 test('Activity log: the HQ changes of this run are listed, names only', async ({ browser }) => {
   const page = await hqSession(browser, 'admin');
   await page.goto('/admin/activity', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: hq.activityTitle })).toBeVisible();
+  await expect(page.getByRole('heading', { name: copy.activity.title })).toBeVisible();
   await expect(page.getByText(hq.activityEmpty)).toHaveCount(0);
-  await expect(page.getByText(hospital.name).first()).toBeVisible();
+  await expect(page.locator('main table').getByText(hospital.name).first()).toBeVisible();
   const text = await page.locator('main').innerText();
   // no password, no one-time password and no e-mail address in the log
   expect(text).not.toContain(tempPassword);

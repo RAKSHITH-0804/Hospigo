@@ -153,8 +153,11 @@ test('the Patients list has an Actions column (no Registered on) with three labe
   await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
   await expect(page.getByTestId('print-item-feeReceipt')).toBeDisabled();
   await expect(page.getByTestId('print-item-feeReceipt')).toContainText(pm.noVisit);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  // Escape is pressed again until the menu has taken the key (right after opening it may not be listening yet)
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1_500 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test('after Take cash ONE screen holds the fee receipt and the file label, each with its own Print, plus Print all', async ({
