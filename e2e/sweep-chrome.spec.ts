@@ -117,3 +117,31 @@ for (const size of [{ w: 768, h: 1024 }, ...PHONES]) {
     await inside('notification panel');
   });
 }
+
+for (const size of PHONES) {
+  test(`the Print menu of a patient opens inside the screen at ${size.w}`, async ({ browser }) => {
+    const page = await sharedSession(browser, 'reception');
+    await page.setViewportSize({ width: size.w, height: size.h });
+    await page.goto('/app/patients', { waitUntil: 'domcontentloaded' });
+    await page.locator('h1').first().waitFor();
+    const link = page.locator('a[href^="/app/patients/"]').filter({ hasNotText: /register/i });
+    await expect
+      .poll(async () =>
+        (await link.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))).find((h) =>
+          /^\/app\/patients\/[a-z0-9]{12,}$/i.test(h),
+        ),
+      )
+      .toBeTruthy();
+    const href = (await link.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))).find(
+      (h) => /^\/app\/patients\/[a-z0-9]{12,}$/i.test(h),
+    )!;
+    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    await page.locator('h1').first().waitFor();
+    await page.getByRole('button', { name: /Print/ }).first().click();
+    const box = await page.getByRole('menu').first().boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(size.w + 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(size.h + 1);
+  });
+}

@@ -2269,3 +2269,31 @@ label.field-label {
     max-width: none;
   }
 }
+/* an action menu (Print, ...) opens as a sheet at the bottom of a phone screen, so it is always inside it */
+@media (width < 40rem) {
+  .action-menu-popup {
+    position: fixed;
+    inset-inline: var(--space-page-x);
+    bottom: var(--space-page-x);
+    margin: 0;
+    min-width: 0;
+    max-height: 70dvh;
+    overflow-y: auto;
+    z-index: var(--z-modal);
+  }
+  .action-menu-item {
+    min-height: var(--size-touch);
+  }
+}
+/* the Print menu of a patient: as wide as the phone screen (its place is set inline, from the button, so the right edge is forced) */
+@media (width < 40rem) {
+  .print-menu-panel {
+    left: var(--space-page-x);
+    right: var(--space-page-x) !important;
+    width: auto;
+    max-width: none;
+  }
+  .print-menu-item {
+    min-height: var(--size-touch);
+  }
+}
