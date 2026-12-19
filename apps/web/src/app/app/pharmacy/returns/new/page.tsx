@@ -17,6 +17,16 @@ export const metadata: Metadata = { title: copy.title };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** The page title stays when there is no bill to return items of. */
+function NotReady() {
+  return (
+    <div className="flex flex-col gap-[var(--space-3)]">
+      <PageHeader title={copy.title} />
+      <EmptyState title={copy.notReady} description="" />
+    </div>
+  );
+}
+
 /** Return items of one bill (`?sale=<id>`). Needs pharmacy.returns.create; the API checks it and the bill again. */
 export default async function NewReturnPage({
   searchParams,
@@ -29,14 +39,14 @@ export default async function NewReturnPage({
   }
   const sale = ((await searchParams) ?? {}).sale;
   if (typeof sale !== 'string' || !ID.test(sale)) {
-    return <EmptyState title={copy.notReady} description="" />;
+    return <NotReady />;
   }
   const [bill, earlier] = await Promise.all([
     fetchStaffOnServer<SaleView>(`/pharmacy/sales/${encodeURIComponent(sale)}`),
     fetchStaffOnServer<SaleReturnsAnswer>(`/pharmacy/sales/${encodeURIComponent(sale)}/returns`),
   ]);
   if (bill.status !== 'ok') {
-    return <EmptyState title={copy.notReady} description="" />;
+    return <NotReady />;
   }
   return (
     <div className="section-stack content-container-inner">

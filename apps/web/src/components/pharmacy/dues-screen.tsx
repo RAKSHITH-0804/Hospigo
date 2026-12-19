@@ -124,7 +124,7 @@ export function DuesScreen({
     <section className="section-stack" aria-labelledby="pb-dues-title" data-testid="pb-dues">
       <div className="flex flex-wrap items-start justify-between gap-[var(--sp-3)]">
         <div>
-          <h2 id="pb-dues-title" className="type-section-title">
+          <h2 id="pb-dues-title" className="type-section-title visually-hidden">
             {copy.title}
           </h2>
           <p className="type-small text-muted-foreground">{copy.hint}</p>

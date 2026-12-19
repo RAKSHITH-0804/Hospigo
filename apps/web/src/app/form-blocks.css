@@ -489,3 +489,19 @@
   gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
+
+/* a row of number tiles that shares the width evenly (six tiles in one row, three in one row) */
+.stat-grid-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+
+/* a tile whose value is a sentence (no data yet) is not set in the big number size */
+.kit-stat-note .kit-stat-value {
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+/* the last card of a two-column set that stands alone takes the whole row */
+.settings-columns > .settings-card-wide:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}

@@ -20,7 +20,13 @@ const SIZES = [
   { name: '1024', width: 1024, height: 768 },
 ];
 
-type Entry = { as: DemoRole | 'hq'; route: string; print?: boolean };
+type Entry = {
+  as: DemoRole | 'hq';
+  route: string;
+  print?: boolean;
+  /** A tab to open on the page before it is checked. */
+  tab?: string;
+};
 
 /** Ids found on the real pages by the first test (a patient, a visit, a hospital, a template). */
 const FOUND_FILE = path.resolve(__dirname, '.output', 'sweep-found.json');
@@ -38,7 +44,42 @@ const settingsRoutes = SETTINGS_SECTIONS.map((s) => ({
   route: s.route,
 }));
 
+const PHARMACY_TABS = [
+  'medicines',
+  'suppliers',
+  'stock',
+  'opening',
+  'orders',
+  'transfers',
+  'changes',
+  'bills',
+  'returns',
+  'customers',
+  'offers',
+  'dues',
+];
+const HQ_TABS = [
+  'Branches',
+  'Modules',
+  'Print design and logo',
+  'Terminology',
+  'Data upload',
+  'Users',
+];
+
 const ENTRIES: Entry[] = [
+  ...PHARMACY_TABS.map((t): Entry => ({ as: 'pharmacyadmin', route: `/app/pharmacy?tab=${t}` })),
+  ...HQ_TABS.map((t): Entry => ({ as: 'hq', route: '/admin/hospitals/{hospital}', tab: t })),
+  { as: 'reception', route: '/app/investigations?tab=receipts' },
+  { as: 'radioadmin', route: '/app/investigations?tab=receipts' },
+  { as: 'radioadmin', route: '/app/radiology/reports?tab=reported' },
+  { as: 'nurse', route: '/app/opd' },
+  { as: 'branchadmin', route: '/app' },
+  { as: 'branchadmin', route: '/app/administration/staff' },
+  { as: 'branchadmin', route: '/app/radiology' },
+  { as: 'pharmacist', route: '/app/pharmacy' },
+  { as: 'radiologist', route: '/app/radiology/reports' },
+  { as: 'radiotech', route: '/app/radiology/worklist' },
   { as: 'reception', route: '/app/patients/{patient}' },
   { as: 'reception', route: '/app/patients/{patient}/edit' },
   { as: 'reception', route: '/app/patients/{patient}/visits/new' },
@@ -188,7 +229,7 @@ test('find the ids of a patient, a visit, a hospital and a template', async ({ b
 
 const report: string[] = [];
 for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
-  test(`${entry.as} ${entry.route}`, async ({ browser }) => {
+  test(`${entry.as} ${entry.route}${entry.tab ? ` [${entry.tab}]` : ''}`, async ({ browser }) => {
     const route = entry.route.replace(/\{(\w+)\}/g, (_, k: string) => found[k] ?? '');
     test.skip(
       route.includes('//') || (route.endsWith('/') && entry.route.includes('{')),
@@ -211,6 +252,10 @@ for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
           .first()
           .waitFor({ timeout: 60_000 })
           .catch(() => undefined);
+      if (entry.tab) {
+        await page.getByRole('tab', { name: entry.tab }).click();
+        await page.waitForTimeout(500);
+      }
       await page.waitForTimeout(900); // the bell polls all the time, so the network is never idle
       if (SHOTS) {
         fs.mkdirSync(SHOTS, { recursive: true });

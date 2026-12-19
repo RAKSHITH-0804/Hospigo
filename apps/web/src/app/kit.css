@@ -536,8 +536,8 @@ button.kit-stat:hover {
   gap: var(--sp-3);
 }
 .kit-toolbar .kit-search {
-  flex: 1 1 14rem;
-  max-width: 24rem;
+  flex: 1 1 20rem;
+  max-width: 28rem;
 }
 .kit-card-grid {
   display: grid;

@@ -10,9 +10,9 @@ How to resume: read this file, run the sweep spec (`e2e/sweep.spec.ts`, see its 
 | 2 | Settings, every section | done | see git log |
 | 3 | OPD and Patients | done | see git log |
 | 4 | Billing and Investigations | done | see git log |
-| 5 | Pharmacy | todo | |
-| 6 | Radiology | todo | |
+| 5 | Pharmacy | done | see git log |
+| 6 | Radiology | done | see git log |
 | 7 | Administration, Staff, Roles, Doctors, Account, Activity, Reports, other | todo | |
-| 8 | HQ console | todo | |
+| 8 | HQ console | done | see git log |
 | 9 | Popups, dialogs, menus, toasts, notification panel, print layouts | todo | |
 | 10 | Final checks and dev:reset | todo | |

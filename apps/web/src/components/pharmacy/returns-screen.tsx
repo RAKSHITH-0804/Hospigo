@@ -97,7 +97,7 @@ export function ReturnsScreen({ initial }: { initial: Paged<ReturnRow> | null })
   return (
     <section className="section-stack" aria-labelledby="pb-returns-title" data-testid="pb-returns">
       <div>
-        <h2 id="pb-returns-title" className="type-section-title">
+        <h2 id="pb-returns-title" className="type-section-title visually-hidden">
           {copy.title}
         </h2>
         <p className="type-small text-muted-foreground">{copy.hint}</p>

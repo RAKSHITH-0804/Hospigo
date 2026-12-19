@@ -67,9 +67,14 @@ function Overview({ counts }: { counts: HqCounts | null }) {
   ];
   return (
     <div className="flex flex-col gap-[var(--sp-3)]">
-      <div className="kit-card-grid">
+      <div className="stat-grid stat-grid-row">
         {cells.map(([label, value]) => (
-          <StatCard key={label} label={label} value={value} />
+          <StatCard
+            key={label}
+            label={label}
+            value={value}
+            className={typeof value === 'string' ? 'kit-stat-note' : undefined}
+          />
         ))}
       </div>
       <p className="type-small text-muted-foreground">{copy.countsHint}</p>

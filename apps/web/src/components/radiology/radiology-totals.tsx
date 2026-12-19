@@ -122,7 +122,7 @@ export function RadiologyTotals({
       </form>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div aria-busy={loading || undefined} className="section-stack">
-        <div className="stat-grid">
+        <div className="stat-grid stat-grid-row">
           <StatCard label={copy.cards.scans} value={data.totals.scans} />
           <StatCard label={copy.cards.billed} value={formatPaise(data.totals.billedPaise)} />
           <StatCard label={copy.cards.refunded} value={formatPaise(data.totals.refundedPaise)} />
@@ -171,10 +171,16 @@ export function RadiologyTotals({
                 <StatCard
                   label={copy.billedToDone}
                   value={duration(data.turnaround.billedToDoneMinutes)}
+                  className={
+                    data.turnaround.billedToDoneMinutes === null ? 'kit-stat-note' : undefined
+                  }
                 />
                 <StatCard
                   label={copy.doneToReported}
                   value={duration(data.turnaround.doneToReportedMinutes)}
+                  className={
+                    data.turnaround.doneToReportedMinutes === null ? 'kit-stat-note' : undefined
+                  }
                 />
               </div>
             </CardContent>
@@ -184,14 +190,14 @@ export function RadiologyTotals({
               <CardTitle>{copy.waitingTitle}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="stat-grid">
+              <div className="stat-grid stat-grid-row">
                 <StatCard label={copy.toScan} value={data.waiting.toScan} />
                 <StatCard label={copy.inProgress} value={data.waiting.inProgress} />
                 <StatCard label={copy.toReport} value={data.waiting.toReport} />
               </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="settings-card-wide">
             <CardHeader>
               <CardTitle>{copy.stockTitle}</CardTitle>
             </CardHeader>
