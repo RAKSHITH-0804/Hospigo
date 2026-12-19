@@ -1,5 +1,6 @@
 'use client';
 
+import { PageTitleProvider } from '@/components/settings/page-title';
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { overlayKeyDown, useOverlayLifecycle } from '@/components/ui/dialog-behavior';
 import { Button } from '@/components/ui/button';
@@ -67,7 +68,9 @@ export function Modal({
             {staffCopy.modal.close}
           </Button>
         </div>
-        <div className={cn('modal-body', form && 'modal-body-form')}>{children}</div>
+        <div className={cn('modal-body', form && 'modal-body-form')}>
+          <PageTitleProvider title={title}>{children}</PageTitleProvider>
+        </div>
         {footer ? <div className="modal-foot">{footer}</div> : null}
       </div>
     </div>

@@ -505,3 +505,8 @@
 .settings-columns > .settings-card-wide:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+
+/* the body of a window has the same side space as its title row, so fields never touch the edge */
+.modal-body {
+  padding: 1.25rem;
+}
