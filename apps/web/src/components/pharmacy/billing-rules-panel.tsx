@@ -1,5 +1,6 @@
 'use client';
 
+import { CardHeading } from '@/components/settings/page-title';
 import { useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -82,9 +83,9 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
 
   return (
     <section className="form-card" aria-labelledby="pb-rules-title">
-      <h2 id="pb-rules-title" className="type-section-title">
+      <CardHeading id="pb-rules-title" className="type-section-title">
         {copy.title}
-      </h2>
+      </CardHeading>
       <p className="type-small text-muted-foreground">{copy.hint}</p>
       <form onSubmit={submit} className="form-grid">
         <SelectField

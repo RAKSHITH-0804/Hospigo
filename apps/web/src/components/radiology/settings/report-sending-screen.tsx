@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { SettingsHelp } from '@/components/settings/settings-help';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -104,7 +103,6 @@ export function ReportSendingScreen({
           </Button>
         </Alert>
       ) : null}
-      <SettingsHelp pageId="radiology-options" />
     </div>
   );
 }

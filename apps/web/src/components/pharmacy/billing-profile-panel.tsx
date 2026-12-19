@@ -1,10 +1,12 @@
 'use client';
 
+import { CardHeading } from '@/components/settings/page-title';
 import { useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { staffCopy } from '@/config/staff-copy';
 import { billingSend } from '@/lib/pharmacy/billing-api';
@@ -179,9 +181,9 @@ export function BillingProfilePanel({
   return (
     <section className="form-card" aria-labelledby="pb-profile-title">
       <div className="flex flex-wrap items-center justify-between gap-[var(--sp-3)]">
-        <h2 id="pb-profile-title" className="type-section-title">
+        <CardHeading id="pb-profile-title" className="type-section-title">
           {part === 'numbering' ? copy.profile.numberingTitle : copy.profile.title}
-        </h2>
+        </CardHeading>
         <FilterTabs
           label={copy.profile.scopeLabel}
           value={scope}
@@ -301,16 +303,16 @@ export function BillingProfilePanel({
             />
           </>
         ) : null}
-        <div className="flex flex-wrap items-end gap-[var(--sp-3)]">
-          <Button type="submit" disabled={busy}>
-            {busy ? copy.saving : copy.profile.saveProfile}
-          </Button>
+        <FormActions className="form-span">
           {part !== 'profile' ? (
             <Button type="button" variant="outline" onClick={showExamples}>
               {copy.profile.preview}
             </Button>
           ) : null}
-        </div>
+          <Button type="submit" disabled={busy}>
+            {busy ? copy.saving : copy.profile.saveProfile}
+          </Button>
+        </FormActions>
       </form>
       {preview ? (
         <Alert tone="info" title={copy.profile.previewTitle}>

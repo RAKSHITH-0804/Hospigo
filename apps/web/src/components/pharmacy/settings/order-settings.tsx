@@ -1,5 +1,6 @@
 'use client';
 
+import { CardHeading } from '@/components/settings/page-title';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ export function OrderSettings() {
   if (!settings) return null;
   return (
     <section className="form-card" aria-label={s.title}>
-      <h2 className="type-section-title">{s.title}</h2>
+      <CardHeading className="type-section-title">{s.title}</CardHeading>
       <CheckField label={s.approval} help={s.approvalHint}>
         <input
           type="checkbox"

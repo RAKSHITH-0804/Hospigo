@@ -1,5 +1,6 @@
 'use client';
 
+import { CardHeading } from '@/components/settings/page-title';
 import { useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -41,9 +42,9 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
 
   return (
     <section className="form-card" aria-labelledby="ps-rx-title">
-      <h2 id="ps-rx-title" className="type-section-title">
+      <CardHeading id="ps-rx-title" className="type-section-title">
         {staffCopy.settings.sections.pharmacyPrescriptions}
-      </h2>
+      </CardHeading>
       <form
         className="settings-day-form"
         noValidate
@@ -101,9 +102,9 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
 
   return (
     <section className="form-card" aria-labelledby="ps-stock-title">
-      <h2 id="ps-stock-title" className="type-section-title">
+      <CardHeading id="ps-stock-title" className="type-section-title">
         {staffCopy.settings.sections.pharmacyStock}
-      </h2>
+      </CardHeading>
       <form
         className="settings-day-form"
         noValidate

@@ -4,7 +4,9 @@ import { Alert } from '@/components/ui/alert';
 import { useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions, FormGrid } from '@/components/ui/form-blocks';
 import { staffCopy } from '@/config/staff-copy';
 import { saveOpdRules } from '@/lib/settings/client';
 import { settingsErrorMessage } from '@/lib/settings/errors';
@@ -90,9 +92,9 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
         <p className="type-small text-muted-foreground">{copy.notSavedYet}</p>
       ) : null}
       {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
-      <form onSubmit={(event) => void onSubmit(event)} noValidate className="settings-inline-form">
-        <fieldset disabled={!canWrite || saving} className="settings-inline-form">
-          <div className="settings-field-medium">
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
+        <fieldset disabled={!canWrite || saving} className="settings-fieldset">
+          <FormGrid minColumn="18rem">
             <InputField
               label={copy.followUpLabel}
               hint={copy.followUpHint}
@@ -109,8 +111,6 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
               }}
               error={followUpError}
             />
-          </div>
-          <div className="settings-field-medium">
             <InputField
               label={copy.repeatLabel}
               hint={copy.repeatHint}
@@ -127,8 +127,6 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
               }}
               error={repeatError}
             />
-          </div>
-          <div className="settings-field-medium">
             <SelectField
               label={copy.paperLabel}
               hint={copy.paperHint}
@@ -144,57 +142,42 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
                 </option>
               ))}
             </SelectField>
-          </div>
-          <div className="field-label">
-            <label className="flex items-center gap-[var(--space-2)]">
-              <input
-                type="checkbox"
-                checked={cardOn}
-                onChange={(event) => {
-                  setCardOn(event.target.checked);
-                  setSaved(false);
-                }}
-              />
-              {copy.cardLabel}
-            </label>
-            <span className="type-small text-muted-foreground">{copy.cardHint}</span>
-          </div>
-          <div className="field-label">
-            <label className="flex items-center gap-[var(--space-2)]">
-              <input
-                type="checkbox"
-                checked={engineOn && handwriting}
-                disabled={!engineOn}
-                onChange={(event) => {
-                  setHandwriting(event.target.checked);
-                  setSaved(false);
-                }}
-              />
-              {copy.handwritingLabel}
-            </label>
-            <span className="type-small text-muted-foreground">
-              {engineOn ? copy.handwritingHint : copy.handwritingMissing}
-            </span>
-          </div>
-          <div className="field-label">
-            <label className="flex items-center gap-[var(--space-2)]">
-              <input
-                type="checkbox"
-                checked={mouse}
-                onChange={(event) => {
-                  setMouse(event.target.checked);
-                  setSaved(false);
-                }}
-              />
-              {copy.mouseLabel}
-            </label>
-            <span className="type-small text-muted-foreground">{copy.mouseHint}</span>
-          </div>
-          {canWrite ? (
-            <Button type="submit" disabled={saving} className="touch-target">
-              {saving ? copy.saving : copy.save}
-            </Button>
-          ) : null}
+            <Checkbox
+              label={copy.cardLabel}
+              hint={copy.cardHint}
+              checked={cardOn}
+              onChange={(event) => {
+                setCardOn(event.target.checked);
+                setSaved(false);
+              }}
+            />
+            <Checkbox
+              label={copy.handwritingLabel}
+              hint={engineOn ? copy.handwritingHint : copy.handwritingMissing}
+              checked={engineOn && handwriting}
+              disabled={!engineOn}
+              onChange={(event) => {
+                setHandwriting(event.target.checked);
+                setSaved(false);
+              }}
+            />
+            <Checkbox
+              label={copy.mouseLabel}
+              hint={copy.mouseHint}
+              checked={mouse}
+              onChange={(event) => {
+                setMouse(event.target.checked);
+                setSaved(false);
+              }}
+            />
+            {canWrite ? (
+              <FormActions className="form-span">
+                <Button type="submit" disabled={saving} className="touch-target">
+                  {saving ? copy.saving : copy.save}
+                </Button>
+              </FormActions>
+            ) : null}
+          </FormGrid>
         </fieldset>
       </form>
       {saved ? (

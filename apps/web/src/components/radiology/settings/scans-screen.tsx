@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { SettingsHelp } from '@/components/settings/settings-help';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -388,8 +387,6 @@ export function ScansScreen({
         onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
         onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
       />
-
-      <SettingsHelp pageId="radiology-scans" />
 
       {editing ? (
         <Modal
