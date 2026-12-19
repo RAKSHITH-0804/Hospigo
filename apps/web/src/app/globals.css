@@ -2403,8 +2403,13 @@
 
   @media (width < 30rem) {
     .settings-row {
-      grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem 4rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       padding-inline: var(--space-2);
+    }
+
+    /* the name takes a whole line, the two tick boxes and the button share the next one */
+    .settings-row > :first-child {
+      grid-column: 1 / -1;
     }
   }
 
