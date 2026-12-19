@@ -478,7 +478,7 @@ button.kit-stat:hover {
   display: none;
   min-width: 0;
 }
-@media (width >= 48rem) {
+@media (width >= 64rem) {
   .shell-topbar-crumbs {
     display: block;
   }
@@ -2227,5 +2227,12 @@ label.field-label {
   :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
     > :nth-child(5):last-child {
     grid-column: 1 / -1;
+  }
+}
+/* on a tablet the branch panel opens towards the left of its button (the button sits near the right edge) */
+@media (40rem <= width < 64rem) {
+  .shell-branch-switcher-panel {
+    right: 0;
+    left: auto;
   }
 }

@@ -1885,7 +1885,9 @@
     .shell-collapse-button {
       display: inline-flex;
     }
+  }
 
+  @media (width >= 64rem) {
     .shell-user-name {
       display: inline;
     }
