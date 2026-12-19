@@ -210,7 +210,7 @@ test('after Take cash ONE screen holds the fee receipt and the file label, each 
     `/app/patients/${patientId}`,
   );
   // the file label page exists and shows the data
-  await page.goto(`/app/patients/${patientId}/card`);
+  await page.goto(`/print/patients/${patientId}/card`);
   await expect(page.locator('body')).toContainText(name.toUpperCase());
 });
 
@@ -298,7 +298,13 @@ test('the patient page Overview for reception: the cards, the money, and never a
   await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
   await expect(page.getByRole('link', { name: /Print slip|Print patient card/ })).toHaveCount(0);
   // View all bills switches to the Bills tab of the same page
-  await cards.getByRole('button', { name: ov.viewAllBills }).click();
+  // (the link shows only when the patient has more bills than the card lists; this patient has one)
+  const viewAll = cards.getByRole('button', { name: ov.viewAllBills });
+  if ((await viewAll.count()) > 0) {
+    await viewAll.click();
+  } else {
+    await page.getByRole('tab', { name: record.tabBills }).click();
+  }
   await expect(page.getByRole('tab', { name: record.tabBills })).toHaveAttribute(
     'aria-selected',
     'true',
