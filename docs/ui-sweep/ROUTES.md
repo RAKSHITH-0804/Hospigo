@@ -5,19 +5,19 @@ Run: `E2E_BASE_URL=http://127.0.0.1:3101 SWEEP_SHOTS_DIR=<temp folder> npx playw
 
 ## Routes (page.tsx under `app/`)
 
-| Area | Routes | Role used by the sweep |
-| ---- | ------ | ---------------------- |
-| Public | `/login`, `/forgot-password`, `/reset-password`, `/change-password`, `/activate`, `/patient`, `/patient/login`, `/` | none (not in the sweep, checked by eye in stage 9) |
-| Hospital home | `/app`, `/app/landing`, `/app/profile`, `/app/activity` | reception, doctor, superadmin |
-| Patients | `/app/patients`, `/new`, `/[id]`, `/[id]/edit`, `/[id]/visits/new` | reception |
-| OPD | `/app/opd`, `/opd/reports`, `/opd/refunds`, `/opd/tests`, `/opd/visits/[id]/{consult,tests,vitals}` | reception, doctor |
-| Billing and Investigations | `/app/billing`, `/app/investigations` (tabs), `/app/lab`, `/app/ipd` | reception, radioadmin |
-| Pharmacy | `/app/pharmacy` (tabs), `/counter`, `/returns/new`, `/upload` (redirect), prints: `bills/[id]/print`, `dues/receipts/[id]/print`, `prescriptions/[id]/print`, `purchase-orders/[id]/print`, `returns/[id]/print` | pharmacyadmin |
-| Radiology | `/app/radiology`, `/worklist`, `/reports`, `/totals` | radioadmin |
-| Settings | `/app/settings/[section]` (every section of `SETTINGS_SECTIONS`) | superadmin, pharmacyadmin, radioadmin |
-| Administration | `/app/administration/{staff,roles,doctors}` | superadmin |
-| Prints | `/print/opd/visits/[id]/{prescription,receipt,report,tests/[billId]/receipt}`, `/print/patients/[id]/card`, `/print/investigations/bills/[id]/receipt`, `/print/radiology/reports/[id]`, `/app/print/card-test` | stage 9 |
-| HQ console | `/admin`, `/admin/hospitals/[id]` (tabs), `/admin/onboard`, `/admin/library`, `/admin/library/[id]`, `/admin/terminology`, `/admin/staff`, `/admin/employees`, `/admin/modules`, `/admin/imports`, `/admin/health`, `/admin/activity`, `/admin/profile` | hq admin |
+| Area                       | Routes                                                                                                                                                                                                                                                  | Role used by the sweep                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Public                     | `/login`, `/forgot-password`, `/reset-password`, `/change-password`, `/activate`, `/patient`, `/patient/login`, `/`                                                                                                                                     | none (not in the sweep, checked by eye in stage 9) |
+| Hospital home              | `/app`, `/app/landing`, `/app/profile`, `/app/activity`                                                                                                                                                                                                 | reception, doctor, superadmin                      |
+| Patients                   | `/app/patients`, `/new`, `/[id]`, `/[id]/edit`, `/[id]/visits/new`                                                                                                                                                                                      | reception                                          |
+| OPD                        | `/app/opd`, `/opd/reports`, `/opd/refunds`, `/opd/tests`, `/opd/visits/[id]/{consult,tests,vitals}`                                                                                                                                                     | reception, doctor                                  |
+| Billing and Investigations | `/app/billing`, `/app/investigations` (tabs), `/app/lab`, `/app/ipd`                                                                                                                                                                                    | reception, radioadmin                              |
+| Pharmacy                   | `/app/pharmacy` (tabs), `/counter`, `/returns/new`, `/upload` (redirect), prints: `bills/[id]/print`, `dues/receipts/[id]/print`, `prescriptions/[id]/print`, `purchase-orders/[id]/print`, `returns/[id]/print`                                        | pharmacyadmin                                      |
+| Radiology                  | `/app/radiology`, `/worklist`, `/reports`, `/totals`                                                                                                                                                                                                    | radioadmin                                         |
+| Settings                   | `/app/settings/[section]` (every section of `SETTINGS_SECTIONS`)                                                                                                                                                                                        | superadmin, pharmacyadmin, radioadmin              |
+| Administration             | `/app/administration/{staff,roles,doctors}`                                                                                                                                                                                                             | superadmin                                         |
+| Prints                     | `/print/opd/visits/[id]/{prescription,receipt,report,tests/[billId]/receipt}`, `/print/patients/[id]/card`, `/print/investigations/bills/[id]/receipt`, `/print/radiology/reports/[id]`, `/app/print/card-test`                                         | stage 9                                            |
+| HQ console                 | `/admin`, `/admin/hospitals/[id]` (tabs), `/admin/onboard`, `/admin/library`, `/admin/library/[id]`, `/admin/terminology`, `/admin/staff`, `/admin/employees`, `/admin/modules`, `/admin/imports`, `/admin/health`, `/admin/activity`, `/admin/profile` | hq admin                                           |
 
 `Screen-inventory.csv` (untracked, in `docs/ui-redesign`) was used as a starting list only.
 
