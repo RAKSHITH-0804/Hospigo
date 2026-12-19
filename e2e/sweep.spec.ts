@@ -9,7 +9,7 @@ import { personNameFor, runTail } from './realistic';
 import { SETTINGS_SECTIONS } from '../apps/web/src/config/settings-sections';
 
 /**
- * The UI sweep: visits every route as a role that can open it at 1440x900 and 1024x768 and fails on
+ * The UI sweep: visits every route as a role that can open it at 1440x900, 1024x768, 768x1024, 390x844 and 320x640 and fails on
  * layout problems (see e2e/sweep.ts). Set SWEEP_SHOTS_DIR to also keep a screenshot of each page
  * (keep that folder out of git). Set SWEEP_ONLY to a text to run only the routes that contain it.
  * Runs on the isolated stack: E2E_BASE_URL=http://127.0.0.1:3101 npx playwright test e2e/sweep.spec.ts
@@ -19,6 +19,9 @@ const ONLY = process.env.SWEEP_ONLY || '';
 const SIZES = [
   { name: '1440', width: 1440, height: 900 },
   { name: '1024', width: 1024, height: 768 },
+  { name: '768', width: 768, height: 1024 },
+  { name: '390', width: 390, height: 844 },
+  { name: '320', width: 320, height: 640 },
 ];
 
 type Entry = {

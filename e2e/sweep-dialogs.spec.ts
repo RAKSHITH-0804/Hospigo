@@ -91,6 +91,9 @@ for (const c of CASES) {
     for (const size of [
       { w: 1440, h: 900 },
       { w: 1024, h: 768 },
+      { w: 768, h: 1024 },
+      { w: 390, h: 844 },
+      { w: 320, h: 640 },
     ]) {
       await page.setViewportSize({ width: size.w, height: size.h });
       await page.goto(c.route, { waitUntil: 'domcontentloaded' });
@@ -162,8 +165,21 @@ for (const c of CASES) {
           .map((b) => b.textContent?.trim().slice(0, 30) || b.tagName);
       });
       if (outside.length) problems.push(`controls outside the dialog: ${outside.join(', ')}`);
+      // a visible close or Cancel inside the screen (the dialog scrolls inside itself on a phone)
+      const closeBox = await closers.first().boundingBox();
+      if (!closeBox) problems.push('the Cancel or Close button is not visible');
+      else if (closeBox.x < 0 || closeBox.x + closeBox.width > size.w + 1)
+        problems.push('the Cancel or Close button is outside the window');
+      if (size.w <= 768) {
+        const small = await dialog.evaluate((el) =>
+          [...el.querySelectorAll('button')]
+            .filter((b) => b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 39.5)
+            .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 24)),
+        );
+        if (small.length) problems.push(`tap targets under 40px: ${small.join(', ')}`);
+      }
       for (const f of await layoutFindings(page)) {
-        if (f.rule === 'form-row' || f.rule === 'clipped-text')
+        if (['form-row', 'clipped-text', 'wider-than-window'].includes(f.rule))
           problems.push(`${f.rule}: ${f.detail}`);
       }
       await page.keyboard.press('Escape');
