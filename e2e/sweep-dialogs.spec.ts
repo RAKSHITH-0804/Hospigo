@@ -173,7 +173,10 @@ for (const c of CASES) {
       if (size.w <= 768) {
         const small = await dialog.evaluate((el) =>
           [...el.querySelectorAll('button')]
-            .filter((b) => b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 39.5)
+            .filter(
+              (b) =>
+                b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 39.5,
+            )
             .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 24)),
         );
         if (small.length) problems.push(`tap targets under 40px: ${small.join(', ')}`);
