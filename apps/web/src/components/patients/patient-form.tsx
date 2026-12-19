@@ -1067,7 +1067,9 @@ export function PatientForm(props: Props) {
             ) : null}
 
             {mode === 'edit' ? (
-              <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly />
+              <div className="settings-field-narrow">
+                <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly />
+              </div>
             ) : null}
 
             {FORM_BLOCKS.map((block) => {
