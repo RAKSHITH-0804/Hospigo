@@ -48,4 +48,12 @@ Decisions taken without asking (the user asked for none):
 12. The print designer's paper boxes (`.print-box`) are not counted as tap targets (they are a preview of paper, not buttons).
 13. Address order of the patient form changed (Address line 1, 2, then State, City, Pincode) so short fields share a row; the two specs that held the old order were updated.
 
-Stage status: A done (spec at five sizes, plus `e2e/sweep-chrome.spec.ts` for drawer, rail tooltips and pop-ups), B done (shell, header, grid, tap targets, tables, tiles, pop-ups), C to G checked page by page by eye with fixes as they were found, H in progress.
+14. Action menus and the patient Print menu open as a sheet across the phone width (they used to run off the left edge at 320); the top bar crumbs and the user name show from 1024 only.
+15. Registration-fields table (Settings) stacks the name over its tick boxes below 480 px.
+
+Stage status: all done. A (spec at five sizes, plus `e2e/sweep-chrome.spec.ts` for drawer, rail tooltips, pop-ups and the Print menu), B (shell, header, grid, tap targets, tables, tiles, pop-ups), C to G checked page by page by eye with fixes as they were found, H final checks green.
+
+Final results: sweep + dialog sweep + chrome spec 121/122 at five sizes (1 skipped: no such record), whole Playwright suite 352 passed, 11 skipped, 0 failed (fresh `hospigo_test`), web suite 277 suites / 2798 tests, tsc both apps clean, lint clean, prettier clean on a `git archive HEAD` export, `npm run dev:reset` exit 0.
+
+Known, not changed (data or design, not layout): the patient report print of a visit with no completed consultation still says "Something went wrong. Try again." (data state; the prescription print has a plain message since Part 3); the Visits/Money chart bars on the dashboard are scaled by the data; Pharmacy New sale: blank bands above and below the search box while the result list is open at 320 (looked at, cause not found); Vitals fields rows in Settings put unit, type and range in uneven places on a phone.
+
