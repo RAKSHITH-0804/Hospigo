@@ -165,7 +165,13 @@ describe('HQ staff upload: create-only, no administrator roles, one-time passwor
       return r;
     };
     await makeRole('RECEPTIONIST', 'Receptionist', ['patients.registry.read']);
-    await makeRole('DOCTOR', 'Consultant', ['opd.doctors.own', 'patients.registry.read']);
+    await makeRole('DOCTOR', 'Doctor', ['opd.doctors.own', 'patients.registry.read']);
+    // a role the hospital made with a refund approval power, and an allowed role that was given the same power
+    await makeRole('CUSTOM_REFUND_LEAD', 'Refund lead', [
+      'patients.registry.read',
+      'opd.refunds.approve',
+    ]);
+    await makeRole('NURSE', 'Nurse', ['opd.vitals.read', 'opd.refunds.approve']);
     await makeRole('PEOPLE_MAKER', 'People maker', ['user.write']);
 
     const mkHq = async (label: string, role: 'OWNER' | 'EMPLOYEE') => {
@@ -241,6 +247,8 @@ describe('HQ staff upload: create-only, no administrator roles, one-time passwor
       ['Branch Boss', mail('bboss'), '', 'Admin', 'MAIN'],
       ['Branch Boss 2', mail('bboss2'), '', 'BRANCH_ADMIN', 'MAIN'],
       ['People Maker', mail('maker'), '', 'People maker', 'MAIN'],
+      ['Refund Lead', mail('refund'), '', 'Refund lead', 'MAIN'],
+      ['Strong Nurse', mail('nurse'), '', 'Nurse', 'MAIN'],
       ['Nobody Role', mail('norole'), '', 'Surgeon', 'MAIN'],
       ['No Branch', mail('nobranch'), '', 'Receptionist', 'NORTH'],
       ['Bad Mail', 'not-an-email', '', 'Receptionist', 'MAIN'],
@@ -257,9 +265,9 @@ describe('HQ staff upload: create-only, no administrator roles, one-time passwor
     ).body;
     expect(batch).toMatchObject({
       status: 'PREVIEWED',
-      totalRows: 12,
+      totalRows: 14,
       validRows: 3,
-      exceptionRows: 9,
+      exceptionRows: 11,
     });
     const rows = await rowsOf(hqAdmin.token, batch.id);
     const by = Object.fromEntries(rows.map((r) => [r.matchKey, r]));
@@ -271,6 +279,8 @@ describe('HQ staff upload: create-only, no administrator roles, one-time passwor
       [mail('bboss'), 'ROLE_NOT_ALLOWED', 'role'],
       [mail('bboss2'), 'ROLE_NOT_ALLOWED', 'role'],
       [mail('maker'), 'ROLE_NOT_ALLOWED', 'role'],
+      [mail('refund'), 'ROLE_NOT_ALLOWED', 'role'],
+      [mail('nurse'), 'ROLE_NOT_ALLOWED', 'role'],
       [mail('norole'), 'ROLE_UNKNOWN', 'role'],
       [mail('nobranch'), 'BRANCH_UNKNOWN', 'branches'],
       ['row-10', 'EMAIL_INVALID', 'email'],
@@ -291,6 +301,29 @@ describe('HQ staff upload: create-only, no administrator roles, one-time passwor
       .post(url(`/${batch.id}/cancel`))
       .set(auth(hqAdmin.token))
       .expect(200);
+  });
+
+  it("the template's How to fill sheet lists the roles an upload can give and says the rest are refused", async () => {
+    const res = await http()
+      .get(url('/templates/STAFF'))
+      .set(auth(hqAdmin.token))
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.body as Buffer);
+    const lines: string[] = [];
+    wb.getWorksheet('How to fill')!.eachRow((row) => lines.push(String(row.getCell(1).text)));
+    for (const name of ['Receptionist', 'Nurse', 'Doctor', 'Pharmacist', 'Radiologist']) {
+      expect(lines).toContain(name);
+    }
+    expect(lines).not.toContain('Super Admin');
+    expect(lines).not.toContain('Pharmacy Admin');
+    expect(lines.some((l) => /cannot be given by an HQ upload/.test(l))).toBe(true);
   });
 
   it('posts: people exist with hashed one-time passwords, roles on their branches, a doctor profile; the passwords are shown once and kept nowhere', async () => {

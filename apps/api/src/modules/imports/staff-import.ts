@@ -3,7 +3,16 @@ import { temporaryPassword } from '../../common/temporary-password';
 import type { PasswordService } from '../auth/password.service';
 import { ensureDoctorProfile } from '../staff/doctor-profile';
 import type { StaffCodeService } from '../staff/staff-code.service';
-import { DOCTOR_PERMISSION_CODE } from '../staff/staff.config';
+import {
+  DOCTOR_PERMISSION_CODE,
+  FLOOR_PERMISSION_CODES,
+  ROLE_TEMPLATES,
+} from '../staff/staff.config';
+import {
+  STAFF_IMPORT_ALLOWED_ROLE_KEYS,
+  STAFF_IMPORT_REFUSED_PERMISSIONS,
+  STAFF_IMPORT_REFUSED_ROLE_CODES,
+} from './staff-import.config';
 import type { StaffCredential } from './staff-credentials.vault';
 
 /** One row of the staff list, checked. */
@@ -19,28 +28,32 @@ export type StaffData = {
   branchIds: string[];
 };
 
-/**
- * The roles an upload may NEVER give: the Super Admin and the Admin, the hidden Indigo roles, and any role that can
- * create people or roles (it would be an administrator under another name). Everything else can be given.
- */
-export const STAFF_IMPORT_REFUSED_ROLE_CODES: readonly string[] = [
-  'SUPER_ADMIN',
-  'BRANCH_ADMIN',
-  'TENANT_ADMIN',
-  'INDIGO_EMPLOYEE',
-];
-export const STAFF_IMPORT_REFUSED_PERMISSIONS: readonly string[] = ['user.write', 'role.write'];
-/** Passwords are hashed inside the one transaction of the post: a short list keeps it short. */
-export const STAFF_IMPORT_MAX_ROWS = 200;
-
 export type StaffRoleInfo = {
   id: string;
   code: string;
   name: string;
   isDoctor: boolean;
-  /** Why the role cannot be given by an upload, or null when it can. */
+  /** True when an upload may not give this role (it is not on the allowed list, or it holds more than its set). */
   refused: boolean;
 };
+
+const ALLOWED_TEMPLATES = ROLE_TEMPLATES.filter((t) =>
+  STAFF_IMPORT_ALLOWED_ROLE_KEYS.includes(t.key),
+);
+
+/**
+ * A role is plain staff when it is one of the allowed ready-made roles (by name; names are unique in a hospital) AND
+ * holds nothing beyond that role's own starting set (plus the floor permissions every role may hold). A role made by
+ * the hospital with another name, or an allowed role that was given more power, is not.
+ */
+function isPlainStaffRole(name: string, codes: readonly string[]): boolean {
+  const template = ALLOWED_TEMPLATES.find((t) => t.name.toLowerCase() === name.toLowerCase());
+  if (!template) {
+    return false;
+  }
+  const allowed = new Set<string>([...template.permissions, ...FLOOR_PERMISSION_CODES]);
+  return codes.every((c) => allowed.has(c));
+}
 
 /** What the staff rows are checked against: the people who exist (by email) and the roles (by code and by name). */
 export async function loadStaffContext(
@@ -76,7 +89,8 @@ export async function loadStaffContext(
         isDoctor: codes.includes(DOCTOR_PERMISSION_CODE),
         refused:
           STAFF_IMPORT_REFUSED_ROLE_CODES.includes(role.code) ||
-          codes.some((c) => STAFF_IMPORT_REFUSED_PERMISSIONS.includes(c)),
+          codes.some((c) => STAFF_IMPORT_REFUSED_PERMISSIONS.includes(c)) ||
+          !isPlainStaffRole(role.name, codes),
       },
     ];
   });

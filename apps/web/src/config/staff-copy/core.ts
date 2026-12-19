@@ -2256,7 +2256,7 @@ export const coreCopy = {
         "Upload the hospital's master lists from Excel for them. It is the same upload as the hospital's own screen: sample file, check, problems list, approve and save. Master data only; never patients or clinical data.",
       uploadNoAccess: 'Your HQ permissions do not include Data upload.',
       uploadLoadError:
-        'The upload page could not be loaded. Check that the hospital has a Super Admin.',
+        'The upload page could not be loaded. Check that the hospital has an active branch.',
       uploadOrderTitle: 'Upload in this order',
       uploadOrderHint:
         'Staff and doctors first, then doctor fees, then tests, scans and medicines. A later list needs the earlier one.',
@@ -3118,7 +3118,7 @@ export const coreCopy = {
       SUPPLIERS:
         'Columns: Code, Name. Contact person, Phone, Email, Address, GSTIN, Drug licence no and Active are optional. For a supplier that already exists, an empty optional cell leaves that detail as it is.',
       STAFF:
-        'Columns: Name, Email, Role and Branch codes (several codes with a comma, for example MAIN, EAST). Phone is optional. Each person is made once: an email that already exists is left as it is. The Super Admin and Admin roles, and any role that can make people or roles, cannot be given by an upload. Each new person gets a one-time password, shown once after saving.',
+        'Columns: Name, Email, Role and Branch codes (several codes with a comma, for example MAIN, EAST). Phone is optional. Each person is made once: an email that already exists is left as it is. Only ordinary staff roles can be given by an upload (the sample file lists them on its How to fill sheet). Any other role is refused: the hospital Super Admin decides what each person can do. Each new person gets a one-time password, shown once after saving.',
       RADIOLOGY_SCANS:
         'Columns: Code, Name, Modality (XRAY, USG, CT, MRI, MAMMOGRAPHY, DEXA, FLUOROSCOPY or OTHER) and Price. Start date, Contrast possible, Preparation note and Active are optional. Only the kinds of scan Indigo switched on for your hospital are accepted.',
     } as Record<string, string>,
@@ -3193,7 +3193,7 @@ export const coreCopy = {
       ROLE_REQUIRED: 'The role is missing.',
       ROLE_UNKNOWN: 'The hospital has no role with that code or name.',
       ROLE_NOT_ALLOWED:
-        'That role cannot be given by an upload (Super Admin, Admin, or a role that can make people or roles).',
+        "This role cannot be given by an HQ upload. Ask the hospital's Super Admin to create this user.",
       BRANCH_REQUIRED: 'The branch code is missing.',
       BRANCH_UNKNOWN: 'A branch code is not a branch of this hospital.',
       TOO_MANY_BRANCHES: 'Too many branches for one person.',

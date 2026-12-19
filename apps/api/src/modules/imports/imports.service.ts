@@ -14,6 +14,8 @@ import { StaffCodeService } from '../staff/staff-code.service';
 import { STORAGE_SERVICE, StorageService } from '../storage/storage.service';
 import { StaffCredentialVault, type StaffCredential } from './staff-credentials.vault';
 import { saveStaffRow } from './staff-import';
+import { STAFF_IMPORT_ALLOWED_ROLE_KEYS, STAFF_IMPORT_HELP_LINES } from './staff-import.config';
+import { ROLE_TEMPLATES } from '../staff/staff.config';
 import { ImportBatchService } from './import-batch.service';
 import {
   IMPORT_AUDIT,
@@ -249,6 +251,16 @@ export class ImportsService {
               : text(String(example)),
         aliases: text(c.aliases.join(', ')),
       });
+    }
+    if (typeCode === 'STAFF') {
+      help.addRow({});
+      help.addRow({ column: text(STAFF_IMPORT_HELP_LINES.rolesIntro) });
+      for (const template of ROLE_TEMPLATES) {
+        if (STAFF_IMPORT_ALLOWED_ROLE_KEYS.includes(template.key)) {
+          help.addRow({ column: text(template.name) });
+        }
+      }
+      help.addRow({ column: text(STAFF_IMPORT_HELP_LINES.refused) });
     }
     help.addRow({});
     help.addRow({

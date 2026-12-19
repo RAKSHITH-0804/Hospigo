@@ -16,12 +16,8 @@ import { categoryProblem } from '../masters-admin/test-categories.rules';
 import { EMAIL_PATTERN, PHONE_PATTERN } from '../staff/staff.rules';
 import { STAFF_LIMITS } from '../staff/staff.config';
 import { IMPORT_LIMITS, type ImportTypeCode } from './import.config';
-import {
-  STAFF_IMPORT_MAX_ROWS,
-  loadStaffContext,
-  type StaffData,
-  type StaffRoleInfo,
-} from './staff-import';
+import { STAFF_IMPORT_MAX_ROWS } from './staff-import.config';
+import { loadStaffContext, type StaffData, type StaffRoleInfo } from './staff-import';
 import type { ParsedSheet, RawCell } from './xlsx-file';
 
 /** Step 8b, part C: what each Excel row means, checked against the hospital's data. */
@@ -808,7 +804,7 @@ function branchCodesOf(cell: RawCell): Read<string[]> {
 
 /**
  * One row of the staff list (Indigo uploads it for a hospital). Create-only: a person whose email already exists is
- * left alone (unchanged). The Super Admin, the Admin and any role that can create people or roles are refused.
+ * left alone (unchanged). Only the ordinary staff roles of staff-import.config.ts are given; any other role is refused (ROLE_NOT_ALLOWED).
  */
 function prepareStaff(row: ParsedSheet['rows'][number], ctx: ImportContext): PreparedRow {
   const c = row.cells;
