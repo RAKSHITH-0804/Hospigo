@@ -23,7 +23,7 @@ describe('Radiology dashboard', () => {
         permissions={['radiology.orders.read', 'radiology.bills.collect']}
       />,
     );
-    expect(screen.getByText(home.pending.title)).toBeTruthy();
+    expect(screen.getByText(home.pending.scans)).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
     // the billing desk of a big hospital reaches the scans to bill on the Investigations page
@@ -64,6 +64,45 @@ describe('Radiology dashboard', () => {
   it('says so when a person gets no block at all, and shows no placeholder numbers', () => {
     render(<RadiologyDashboard data={{}} permissions={[]} />);
     expect(screen.getByText(home.nothing)).toBeTruthy();
-    expect(screen.queryByText(home.pending.title)).toBeNull();
+    expect(screen.queryByText(home.pending.scans)).toBeNull();
+  });
+
+  it('a compact row of tiles tells scans ordered-not-billed apart from paid scans, counts Reported today, and links to Scan status', () => {
+    const { container } = render(
+      <RadiologyDashboard
+        data={{
+          pendingOrders: { scans: 5, visits: 3 },
+          work: { toScan: 7, inProgress: 2, toReport: 4, reportedToday: 6 },
+        }}
+        permissions={['radiology.status.read', 'radiology.worklist.read']}
+      />,
+    );
+    const tiles = container.querySelector('[data-testid="radiology-tiles"]')!;
+    for (const label of [
+      home.pending.scans,
+      home.pending.visits,
+      home.work.toScan,
+      home.work.inProgress,
+      home.work.toReport,
+      home.work.reportedToday,
+    ]) {
+      expect(tiles.textContent).toContain(label);
+    }
+    expect(home.pending.scans).not.toBe(home.work.toScan);
+    expect(screen.getByRole('link', { name: home.work.openStatus }).getAttribute('href')).toBe(
+      '/app/investigations?tab=status',
+    );
+    // no Scan status link without the permission
+    expect(screen.getByRole('link', { name: home.work.openWorklist })).toBeTruthy();
+  });
+
+  it('shows no Scan status link to a person without radiology.status.read', () => {
+    render(
+      <RadiologyDashboard
+        data={{ work: { toScan: 1, inProgress: 0, toReport: 0, reportedToday: 0 } }}
+        permissions={['radiology.worklist.read']}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: home.work.openStatus })).toBeNull();
   });
 });

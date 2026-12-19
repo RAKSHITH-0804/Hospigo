@@ -31,7 +31,7 @@ test('a Radiologist lands on the Radiology home; the menu shows the work list an
   // billing is on the Investigations page, not in the Radiology menu
   await expect(page.getByRole('link', { name: copy.investigations.nav.title })).toHaveCount(0);
   // the dashboard shows the work block and no money
-  await expect(page.getByText(home.work.title, { exact: true })).toBeVisible();
+  await expect(page.getByText(home.work.reportedToday, { exact: true })).toBeVisible();
   await expect(page.getByText(home.totals.title, { exact: true })).toHaveCount(0);
   // the totals address sends a person without the permission back with a notice
   await page.goto('/app/radiology/totals');
@@ -46,7 +46,7 @@ test('the Radiology Admin opens the totals page with real numbers and the Excel 
   await expect(page).toHaveURL(/\/app\/radiology\/worklist$/);
   await page.goto('/app/radiology');
   await expect(menuLink(page, nav.totals!)).toBeVisible();
-  await expect(page.getByText(home.totals.title)).toBeVisible();
+  await expect(page.getByText(home.totals.title, { exact: true })).toBeVisible();
   await menuLink(page, nav.totals!).click();
   await expect(page).toHaveURL(/\/app\/radiology\/totals$/);
   await expect(page.getByRole('heading', { name: totals.title, level: 1 })).toBeVisible();

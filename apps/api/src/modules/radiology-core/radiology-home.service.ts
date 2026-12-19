@@ -79,15 +79,20 @@ export class RadiologyHomeService {
 
   /** Paid scans waiting for the technician and for the radiologist's report, in the active branch. */
   private waiting(actor: RadiologyActor) {
-    return this.tenantDb.withTenant(async (tx) => {
-      const rows = await tx.radiologyStudy.groupBy({
-        by: ['status'],
-        where: { tenantId: actor.tenantId, branchId: actor.branchId },
-        _count: { _all: true },
-      });
-      const n = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
-      return { toScan: n('BILLED'), inProgress: n('IN_PROGRESS'), toReport: n('DONE') };
-    });
+    return this.tenantDb
+      .withTenant(async (tx) => {
+        const rows = await tx.radiologyStudy.groupBy({
+          by: ['status'],
+          where: { tenantId: actor.tenantId, branchId: actor.branchId },
+          _count: { _all: true },
+        });
+        const n = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
+        return { toScan: n('BILLED'), inProgress: n('IN_PROGRESS'), toReport: n('DONE') };
+      })
+      .then(async (counts) => ({
+        ...counts,
+        reportedToday: await this.totals.reportedToday(actor),
+      }));
   }
 
   private catalogue(actor: RadiologyActor) {

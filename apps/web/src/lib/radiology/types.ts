@@ -64,7 +64,7 @@ export type RadiologyHome = {
   lowStock?: { items: ConsumableRow[] };
   catalogue?: { activeScans: number; modalitiesOn: number };
   /** Paid scans waiting for the technician and for the radiologist (people who work on scans only). */
-  work?: { toScan: number; inProgress: number; toReport: number };
+  work?: { toScan: number; inProgress: number; toReport: number; reportedToday: number };
   /** Today's scans and money: only for the admin (radiology.reports.read). */
   totals?: { range: SummaryRange; totals: SummaryTotals };
 };

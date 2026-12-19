@@ -105,7 +105,8 @@ describe('Radiology: admin totals (HTTP)', () => {
     expect(admin.status).toBe(200);
     expect(admin.body.totals.totals.scans).toBe(4);
     expect(admin.body.totals.totals.billedPaise).toBe(210_000);
-    expect(admin.body.work).toEqual({ toScan: 2, inProgress: 0, toReport: 1 });
+    // reportedToday counts the report made today (one scan was reported in the set-up above), a count and no money
+    expect(admin.body.work).toEqual({ toScan: 2, inProgress: 0, toReport: 1, reportedToday: 1 });
     for (const who of ['radiologist', 'tech', 'radCounter']) {
       const res = await k.get(k.A, who, '/radiology/home');
       expect(res.status).toBe(200);
@@ -118,6 +119,7 @@ describe('Radiology: admin totals (HTTP)', () => {
       toScan: 2,
       inProgress: 0,
       toReport: 1,
+      reportedToday: 1,
     });
   });
 

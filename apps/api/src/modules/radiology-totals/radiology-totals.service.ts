@@ -161,6 +161,29 @@ export class RadiologyTotalsService {
     });
   }
 
+  /**
+   * How many scans of the active branch got their report today (the hospital's day): counted by the moment the report
+   * was made, not by the day the scan was billed. A count only, no money.
+   */
+  async reportedToday(actor: RadiologyActor): Promise<number> {
+    return this.tenantDb.withTenant(async (tx) => {
+      const settings = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
+      const timezone = settings?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
+      const today = localDateOf(this.clock.now(), timezone);
+      return tx.radiologyStudy.count({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          status: 'REPORTED',
+          reportedAt: {
+            gte: startOfLocalDay(today, timezone),
+            lt: startOfLocalDay(addDays(today, 1), timezone),
+          },
+        },
+      });
+    });
+  }
+
   /** Today's figures for the dashboard (the same numbers as the summary for one day). */
   async today(actor: RadiologyActor) {
     const s = await this.summary(actor, { days: 1, skipStock: true });

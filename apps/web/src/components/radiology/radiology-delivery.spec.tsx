@@ -181,7 +181,7 @@ describe('the Radiology dashboard blocks of R6/R7', () => {
     const { rerender } = render(
       <RadiologyDashboard
         data={{
-          work: { toScan: 2, inProgress: 1, toReport: 4 },
+          work: { toScan: 2, inProgress: 1, toReport: 4, reportedToday: 3 },
           totals: {
             range: { from: '2026-12-16', to: '2026-12-16', timezone: 'Asia/Kolkata' },
             totals: {
@@ -199,13 +199,13 @@ describe('the Radiology dashboard blocks of R6/R7', () => {
     );
     expect(screen.getByText(home.totals.title)).toBeTruthy();
     expect(screen.getAllByText(formatPaise(350_000)).length).toBeGreaterThan(0);
-    expect(screen.getByText(home.work.title)).toBeTruthy();
+    expect(screen.getByText(home.work.reportedToday)).toBeTruthy();
     expect(screen.getByRole('link', { name: home.totals.open }).getAttribute('href')).toBe(
       '/app/radiology/totals',
     );
     rerender(
       <RadiologyDashboard
-        data={{ work: { toScan: 2, inProgress: 1, toReport: 4 } }}
+        data={{ work: { toScan: 2, inProgress: 1, toReport: 4, reportedToday: 3 } }}
         permissions={['radiology.worklist.read']}
       />,
     );
