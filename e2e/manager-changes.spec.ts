@@ -42,7 +42,7 @@ test('the sidebar order is Dashboard, Patients, OPD queue, and there is no Onlin
   }
 });
 
-test('registering: the phone number is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async ({
+test('registering: the phone number is the first field, and the address runs Address line 1, Address line 2, State, City, Pincode', async ({
   browser,
 }) => {
   const page = await sharedSession(browser, 'reception');
@@ -55,10 +55,10 @@ test('registering: the phone number is the first field, and the address runs Sta
     /^(State|City|Address line 1|Address line 2|Pincode)/.test(t),
   );
   expect(address.map((t) => t.replace(/ \*$/, ''))).toEqual([
-    'State',
-    'City',
     'Address line 1',
     'Address line 2',
+    'State',
+    'City',
     'Pincode',
   ]);
 });
