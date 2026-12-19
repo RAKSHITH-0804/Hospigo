@@ -271,7 +271,7 @@ test('Bill this fills the basket with every sellable medicine and says exactly w
   await page.goto(`/app/pharmacy/counter?rx=${made.consultationId}`, { waitUntil: 'networkidle' });
   const pcm = page.getByTestId('pb-line').filter({ hasText: meds[PCM]!.name });
   await expect(pcm.getByTestId('pb-qty')).toHaveValue('15');
-  await expect(pcm.getByTestId('pb-line-prescribed')).toContainText('15 tablets');
+  await expect(pcm.getByTestId('pb-line-prescribed')).toContainText(/1 tablet.*15 days/);
   const ctz = page.getByTestId('pb-line').filter({ hasText: meds[CTZ]!.name });
   await expect(ctz.getByTestId('pb-qty')).toHaveValue('30');
   await expect(page.getByTestId('pb-line')).toHaveCount(2);

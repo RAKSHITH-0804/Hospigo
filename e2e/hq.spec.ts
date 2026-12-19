@@ -419,7 +419,7 @@ test('Print design and logo: Receipt and Tests receipt design, the logo, and the
     expect(options.length).toBeGreaterThan(1);
     await select.selectOption({ index: 1 });
     await select
-      .locator('xpath=ancestor::div[contains(@class,"consult-card")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"hq-card")][1]')
       .getByRole('button', { name: hq.printApply })
       .click();
     await expect(page.getByText(hq.printApplied)).toBeVisible({ timeout: 30_000 });

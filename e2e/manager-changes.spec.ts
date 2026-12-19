@@ -145,7 +145,7 @@ test('the Patients list has an Actions column (no Registered on) with three labe
   await page.getByRole('menuitem', { name: new RegExp(pm.fileLabel) }).click();
   await expect(page.locator('iframe.print-frame')).toHaveAttribute(
     'src',
-    `/app/patients/${patientId}/card`,
+    `/print/patients/${patientId}/card`,
   );
   await expect(page).toHaveURL(/\/app\/patients(\?|$)/);
   expect(popups).toHaveLength(0);

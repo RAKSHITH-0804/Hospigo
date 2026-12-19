@@ -50,12 +50,12 @@ test('reception registers a patient and takes a visit with cash payment', async 
   visitId = await takeVisitWithCash(page, /Sunita Deshpande/);
   const receipt = page.locator('main');
   await expect(receipt).toContainText(patientName);
-  // since 10 Dec 2026 Take cash opens ONE screen with every print (token, fee receipt, file label)
-  await expect(receipt).toContainText('Payment done');
+  // since 10 Dec 2026 Take cash opens ONE screen with the fee receipt and the file label
+  await expect(receipt).toContainText('Cash taken');
   await expect(receipt).toContainText(/Token\s*T\d+/);
   await expect(receipt).toContainText('Paid');
   await expect(receipt).toContainText('Cash');
-  await expect(receipt.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
+  await expect(receipt.getByRole('button', { name: 'Print all (2)' })).toBeVisible();
 });
 
 test('the nurse records vitals', async ({ browser }) => {
