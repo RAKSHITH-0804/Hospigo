@@ -1,0 +1,18 @@
+# UI screen sweep: progress
+
+Branch `feature/ui-screen-sweep` (from `feature/hq-console-batch`). Look and layout only: no behaviour, permission, API, data or wording-meaning changes. One commit per stage, never pushed.
+How to resume: read this file, run the sweep spec (`e2e/sweep.spec.ts`, see its header) on the isolated stack, continue with the first `todo` stage.
+
+| Stage | Scope | Status | Commit |
+| ----- | ----- | ------ | ------ |
+| 0 | Inventory and sweep spec (`e2e/sweep.ts`, `e2e/sweep.spec.ts`, `docs/ui-sweep/ROUTES.md`) | done | see git log |
+| 1 | Shared components; Settings repeated "Settings" block (item 12) | todo | |
+| 2 | Settings, every section | todo | |
+| 3 | OPD and Patients | todo | |
+| 4 | Billing and Investigations | todo | |
+| 5 | Pharmacy | todo | |
+| 6 | Radiology | todo | |
+| 7 | Administration, Staff, Roles, Doctors, Account, Activity, Reports, other | todo | |
+| 8 | HQ console | todo | |
+| 9 | Popups, dialogs, menus, toasts, notification panel, print layouts | todo | |
+| 10 | Final checks and dev:reset | todo | |
