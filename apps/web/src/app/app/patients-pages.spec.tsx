@@ -666,8 +666,14 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok(info));
       const { unmount } = render(await SettingsSectionPage(section('patient-registration')));
-      expect(screen.getByRole('heading', { name: staffCopy.settings.title })).toBeTruthy();
-      expect(screen.getByText(staffCopy.settings.description)).toBeTruthy();
+      // one title only: the section name (the "Settings" title and its intro sentence are not repeated)
+      expect(
+        screen.getByRole('heading', {
+          level: 1,
+          name: staffCopy.settings.sections.patientRegistration,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText(staffCopy.settings.description)).toBeNull();
       expect(fetchMock).toHaveBeenCalledWith('/settings/patient-fields');
       // only this section's data is fetched: the number screens have their own page
       expect(fetchMock).not.toHaveBeenCalledWith('/patients/uhid/start-number');

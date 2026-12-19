@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SettingsHelp } from '@/components/settings/settings-help';
+import { PageTitleProvider } from '@/components/settings/page-title';
 import { SettingsNav } from '@/components/settings/settings-nav';
 import { PageHeader } from '@/components/ui/page-header';
 import type { SettingsSection } from '@/config/settings-sections';
@@ -27,16 +28,18 @@ export function SettingsShell({
   const activeSection = sections.find((section) => section.id === activeId);
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <PageHeader
-        title={
-          area === 'administration' ? staffCopy.administration.title : staffCopy.settings.title
-        }
-        description={
-          area === 'administration'
-            ? staffCopy.administration.description
-            : staffCopy.settings.description
-        }
-      />
+      {activeId && activeSection ? (
+        <SettingsHelp
+          pageId={activeId}
+          heading={staffCopy.settings.sections[activeSection.copyKey]}
+        />
+      ) : (
+        <PageHeader
+          title={
+            area === 'administration' ? staffCopy.administration.title : staffCopy.settings.title
+          }
+        />
+      )}
       <div
         className={
           area === 'settings' ? 'settings-layout settings-layout-single' : 'settings-layout'
@@ -45,13 +48,11 @@ export function SettingsShell({
         {area === 'settings' ? null : <SettingsNav sections={sections} activeId={activeId} />}
         <div className={wide ? 'settings-content settings-content-wide' : 'settings-content'}>
           <section className="form-card settings-card" data-testid="settings-card">
-            {activeId && activeSection ? (
-              <SettingsHelp
-                pageId={activeId}
-                heading={staffCopy.settings.sections[activeSection.copyKey]}
-              />
-            ) : null}
-            {children}
+            <PageTitleProvider
+              title={activeSection ? staffCopy.settings.sections[activeSection.copyKey] : ''}
+            >
+              {children}
+            </PageTitleProvider>
           </section>
         </div>
       </div>

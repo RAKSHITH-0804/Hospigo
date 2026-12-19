@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 
@@ -42,9 +43,9 @@ export function FormCard({
         <div className="form-card-head">
           <div>
             {title ? (
-              <h2 id={titleId} className="type-section-title">
+              <CardHeading id={titleId} className="type-section-title">
                 {title}
-              </h2>
+              </CardHeading>
             ) : null}
             {description ? <p className="type-small text-muted-foreground">{description}</p> : null}
           </div>

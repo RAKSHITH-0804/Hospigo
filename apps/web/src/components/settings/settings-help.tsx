@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 import { staffCopy } from '@/config/staff-copy';
 
 const copy = staffCopy.settings.help;
@@ -26,7 +27,7 @@ export function SettingsHelp({
 }: {
   pageId: string;
   page?: HelpPage;
-  /** Inside a settings card: the page title on the left of the card header, the help button at the right. */
+  /** The page title (the one h1 of a Settings page) with the help button beside it. */
   heading?: string;
 }) {
   const page = own ?? copy.pages[pageId];
@@ -47,10 +48,13 @@ export function SettingsHelp({
   if (heading) {
     return (
       <>
-        <div className="form-card-head">
-          <h2 className="type-section-title">{heading}</h2>
-          {toggle}
-        </div>
+        <header className="page-header settings-page-head">
+          <WorkspaceEyebrow />
+          <div className="settings-title-row">
+            <h1 className="type-title font-semibold text-foreground">{heading}</h1>
+            {toggle}
+          </div>
+        </header>
         {page && open ? <HelpBody page={page} /> : null}
       </>
     );
