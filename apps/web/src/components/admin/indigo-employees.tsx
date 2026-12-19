@@ -8,7 +8,9 @@ import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import {
+  changeEmployeeEmail,
   createEmployee,
+  resetEmployeePassword,
   saveEmployeeHospitals,
   saveEmployeePermissions,
   setEmployeeActive,
@@ -32,6 +34,45 @@ function EmployeeCard({
   const [saved, setSaved] = useState(false);
   const [perms, setPerms] = useState<string[]>(employee.permissions ?? []);
   const [permsSaved, setPermsSaved] = useState(false);
+  const [email, setEmail] = useState(employee.email);
+  const [newEmail, setNewEmail] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
+
+  async function newPassword() {
+    setBusy(true);
+    setMessage(null);
+    setSecret(null);
+    const result = await resetEmployeePassword(employee.id);
+    setBusy(false);
+    if (result.ok) {
+      setSecret({ email, password: result.data.temporaryPassword });
+    } else {
+      setMessage({ ok: false, text: copy.employeeAccountFailed });
+    }
+  }
+
+  async function changeEmail(event: FormEvent) {
+    event.preventDefault();
+    if (!newEmail.trim()) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    setSecret(null);
+    const result = await changeEmployeeEmail(employee.id, newEmail.trim());
+    setBusy(false);
+    if (result.ok) {
+      setEmail(result.data.email);
+      setNewEmail('');
+      setMessage({ ok: true, text: copy.employeeEmailChanged });
+    } else {
+      setMessage({
+        ok: false,
+        text: result.status === 409 ? copy.employeeEmailTaken : copy.employeeAccountFailed,
+      });
+    }
+  }
 
   async function savePerms() {
     setBusy(true);
@@ -58,9 +99,37 @@ function EmployeeCard({
   return (
     <li className="hq-form-card hq-employee">
       <p className="type-label font-medium">
-        {employee.displayName} · {employee.email}
+        {employee.displayName} · {email}
         {active ? '' : ` · ${copy.employeeInactive}`}
       </p>
+      <p className="type-small font-medium">
+        {fill(copy.employeeAccount, { name: employee.displayName })}
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-[var(--space-3)]"
+        onSubmit={(event) => void changeEmail(event)}
+        noValidate
+      >
+        <InputField
+          label={copy.employeeNewEmail}
+          type="email"
+          value={newEmail}
+          disabled={busy}
+          onChange={(e) => setNewEmail(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={busy || !newEmail.trim()}>
+          {copy.employeeChangeEmail}
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void newPassword()}>
+          {copy.employeeNewPassword}
+        </Button>
+      </form>
+      {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
+      {message ? (
+        <p role={message.ok ? 'status' : 'alert'} className="type-small">
+          {message.text}
+        </p>
+      ) : null}
       <p className="type-small font-medium">
         {fill(copy.employeeHospitals, { name: employee.displayName })}
       </p>

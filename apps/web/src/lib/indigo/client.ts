@@ -81,6 +81,23 @@ export const setEmployeeActive = (
     },
   );
 
+export const resetEmployeePassword = (
+  id: string,
+): Promise<PatientsApiResult<{ id: string; temporaryPassword: string }>> =>
+  patientsApi(`${BASE}/employees/${encodeURIComponent(id)}/reset-password`, {
+    method: 'POST',
+    body: {},
+  });
+
+export const changeEmployeeEmail = (
+  id: string,
+  email: string,
+): Promise<PatientsApiResult<{ id: string; email: string }>> =>
+  patientsApi(`${BASE}/employees/${encodeURIComponent(id)}/email`, {
+    method: 'PUT',
+    body: { email },
+  });
+
 export const saveEmployeePermissions = (
   id: string,
   permissions: string[],

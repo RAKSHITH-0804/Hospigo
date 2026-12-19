@@ -43,13 +43,14 @@ describe('the Batch 3 Postman collection (profile photo, activity log, HQ data u
     }
   });
 
-  it('has the four folders of the batch, in order', () => {
+  it('has the five folders of the batch, in order', () => {
     expect(collection.item.map((f) => f.name)).toEqual([
       '0 Setup',
       '1 Profile photo',
       '2 Activity log (hospital)',
       '3 Activity log (HQ)',
       '4 HQ data upload',
+      '5 HQ users and HQ staff',
     ]);
   });
 });

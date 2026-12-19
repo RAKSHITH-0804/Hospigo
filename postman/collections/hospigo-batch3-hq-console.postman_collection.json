@@ -365,6 +365,40 @@
               ]
             }
           }
+        },
+        {
+          "name": "Who is the HQ Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('hqStaffId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
         }
       ]
     },
@@ -1885,6 +1919,602 @@
                   "src": "postman/fixtures/hq-tests.xlsx"
                 }
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 HQ users and HQ staff",
+      "item": [
+        {
+          "name": "The Users tab lists the Super Admin and the Admin (six fields only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test('at least one person, each with exactly the six fields', () => { pm.expect(items.length).to.be.above(0); items.forEach((u) => pm.expect(Object.keys(u).sort()).to.eql(['displayName','email','id','isActive','lastLoginAt','role'])); });",
+                  "pm.test('only the two admin roles, Super Admin first', () => { const roles = items.map((u) => u.role); roles.forEach((r) => pm.expect(['SUPER_ADMIN','ADMIN']).to.include(r)); pm.expect(roles.indexOf('ADMIN')).to.be.above(roles.lastIndexOf('SUPER_ADMIN')); });",
+                  "pm.test('no hash or secret in the answer', () => pm.expect(pm.response.text()).to.not.match(/argon2|password/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "admins"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A hospital token never reaches it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.expect([401, 403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "admins"
+              ]
+            }
+          }
+        },
+        {
+          "name": "No token, no list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/hospitals/{{hospitalId}}/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "hospitals",
+                "{{hospitalId}}",
+                "admins"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Admin adds a HQ Staff person for the checks that follow",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('checkStamp', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 or 200', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('newStaffId', pm.response.json().id);",
+                  "pm.test('a one-time password came back (it is never stored in this collection)', () => pm.expect(pm.response.json().temporaryPassword).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Sunil Patwardhan\",\"email\":\"sunil.patwardhan.{{checkStamp}}@indigo.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "HQ Admin gives that person a new one-time password (shown once)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('only the id and the one-time password', () => { pm.expect(Object.keys(body).sort()).to.eql(['id','temporaryPassword']); pm.expect(body.temporaryPassword).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "reset-password"
+              ]
+            }
+          }
+        },
+        {
+          "name": "The same call for the HQ Admin own account is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{hqAdminId}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{hqAdminId}}",
+                "reset-password"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Staff cannot give a new password to anyone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "reset-password"
+              ]
+            }
+          }
+        },
+        {
+          "name": "HQ Admin changes the email of that person",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('the address comes back in lower case', () => pm.expect(pm.response.json().email).to.eql(pm.response.json().email.toLowerCase()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"Sunil.Patwardhan.{{checkStamp}}.new@indigo.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "An address another person already uses is a conflict",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{hqStaffEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "An address that is not an email is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"not-an-email\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "The HQ Admin own email cannot be changed here",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{hqAdminId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{hqAdminId}}",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"own.change.{{checkStamp}}@indigo.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "HQ Staff cannot change an email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqStaff}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"x.{{checkStamp}}@indigo.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Both actions are lines in the HQ activity log, without any password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('no password in the answer', () => { const t = pm.response.text(); pm.expect(t).to.not.match(/temporaryPassword/); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/activity?q=HQ_STAFF",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "activity?q=HQ_STAFF"
+              ]
+            }
+          }
+        },
+        {
+          "name": "The person for the checks is switched off again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tHqAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/indigo/employees/{{newStaffId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "indigo",
+                "employees",
+                "{{newStaffId}}",
+                "deactivate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }

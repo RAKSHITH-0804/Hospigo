@@ -234,6 +234,8 @@ function SuperAdminTab({
   canReset: boolean;
 }) {
   const [list] = useState(admins ?? []);
+  // the form that makes the first Super Admin shows only while the hospital has none (an Admin alone does not count)
+  const hasSuperAdmin = list.some((user) => user.role === 'SUPER_ADMIN');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -269,7 +271,7 @@ function SuperAdminTab({
 
   return (
     <HqSection title={copy.tabSuperAdmin} description={copy.superAdminHint}>
-      {list.length === 0 ? (
+      {!hasSuperAdmin ? (
         <>
           <p className="type-label">{copy.superAdminNone}</p>
           {canReset ? (
@@ -299,7 +301,8 @@ function SuperAdminTab({
             </form>
           ) : null}
         </>
-      ) : (
+      ) : null}
+      {list.length > 0 ? (
         <DataTable<HqSuperAdmin>
           caption={staffCopy.hqUi.users.caption}
           rows={list}
@@ -313,7 +316,13 @@ function SuperAdminTab({
             {
               id: 'role',
               header: staffCopy.hqUi.users.colRole,
-              cell: () => <Badge variant="info">{staffCopy.hqUi.users.roleSuperAdmin}</Badge>,
+              cell: (user) => (
+                <Badge variant={user.role === 'SUPER_ADMIN' ? 'info' : 'neutral'}>
+                  {user.role === 'SUPER_ADMIN'
+                    ? staffCopy.hqUi.users.roleSuperAdmin
+                    : staffCopy.hqUi.users.roleAdmin}
+                </Badge>
+              ),
             },
             {
               id: 'status',
@@ -335,7 +344,7 @@ function SuperAdminTab({
               id: 'action',
               header: '',
               cell: (user) =>
-                canReset ? (
+                canReset && user.role === 'SUPER_ADMIN' ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -349,7 +358,7 @@ function SuperAdminTab({
             },
           ]}
         />
-      )}
+      ) : null}
       {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
       {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
     </HqSection>

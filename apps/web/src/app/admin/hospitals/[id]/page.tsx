@@ -33,7 +33,7 @@ export default async function HospitalPage({
     fetchStaffOnServer<{ items: HqCounts[] }>('/indigo/monitoring'),
     fetchStaffOnServer<LibraryOverview>('/indigo/library'),
     fetchStaffOnServer<HqActivePrint>(`/indigo/hospitals/${enc}/print`),
-    fetchStaffOnServer<{ items: HqSuperAdmin[] }>(`/indigo/hospitals/${enc}/super-admins`),
+    fetchStaffOnServer<{ items: HqSuperAdmin[] }>(`/indigo/hospitals/${enc}/admins`),
   ]);
   return (
     <HqHospital

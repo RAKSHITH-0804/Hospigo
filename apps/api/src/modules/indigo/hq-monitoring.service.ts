@@ -114,6 +114,40 @@ export class HqMonitoringService {
     };
   }
 
+  /**
+   * The Super Admin and the Admin accounts of a hospital (name, email, role, status, last sign-in): no way into the hospital,
+   * no patient data. One read-only database function; the hospital must be one this HQ person may see.
+   */
+  async hospitalAdmins(hqUserId: string, hospitalId: string) {
+    await this.perms.require(hqUserId, 'hq.hospitals.view');
+    const visible = (await this.access.hospitals(hqUserId)).map((h) => h.id);
+    if (!visible.includes(hospitalId)) {
+      throw new ForbiddenException();
+    }
+    const rows = await this.hq.$queryRaw<
+      Array<{
+        id: string;
+        email: string;
+        display_name: string;
+        role_code: string;
+        is_active: boolean;
+        last_login_at: Date | null;
+      }>
+    >`SELECT * FROM hq_list_hospital_admins(${hospitalId}, ${visible}::text[])`;
+    // a person who holds both roles is one line, as Super Admin (the rows come with the Super Admins first)
+    const once = rows.filter((r, i) => rows.findIndex((x) => x.id === r.id) === i);
+    return {
+      items: once.map((r) => ({
+        id: r.id,
+        email: r.email,
+        displayName: r.display_name,
+        role: r.role_code === 'SUPER_ADMIN' ? ('SUPER_ADMIN' as const) : ('ADMIN' as const),
+        isActive: r.is_active,
+        lastLoginAt: r.last_login_at ? r.last_login_at.toISOString() : null,
+      })),
+    };
+  }
+
   /** The first Super Admin of a hospital that has none (the database refuses a second one). */
   async createSuperAdmin(hqUserId: string, hospitalId: string, body: unknown) {
     await this.perms.require(hqUserId, 'hq.superadmin.reset');

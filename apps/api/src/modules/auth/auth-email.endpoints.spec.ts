@@ -467,6 +467,18 @@ describe('Auth email flows (HTTP)', () => {
       userId: hqUserId,
     });
     expect(JSON.stringify(mailJobs[0])).not.toContain(hqEmail);
+    // the request writes ONE line in the HQ activity log (who asked, no address, no link); an unknown address writes none
+    const lines = await owner.hqActivityLog.findMany({
+      where: { action: 'AUTH_PASSWORD_RESET_REQUESTED', hqUserId },
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ module: 'AUTH', actionType: 'SECURITY' });
+    expect(JSON.stringify(lines[0])).not.toContain(hqEmail);
+    expect(
+      await owner.hqActivityLog.count({
+        where: { hqUserId: null, action: 'AUTH_PASSWORD_RESET_REQUESTED' },
+      }),
+    ).toBe(0);
   });
 
   it('mail templates use APP_URL hash fragment and no password', async () => {

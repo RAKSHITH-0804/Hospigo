@@ -162,6 +162,7 @@ describe('HqHospital', () => {
         id: 'u1',
         email: 'sa@example.test',
         displayName: 'Ramesh',
+        role: 'SUPER_ADMIN' as const,
         isActive: true,
         lastLoginAt: null,
       },
@@ -199,6 +200,33 @@ describe('HqHospital', () => {
       />,
     );
     fireEvent.click(screen.getByRole('tab', { name: copy.tabSuperAdmin }));
+    expect(screen.queryByRole('button', { name: copy.superAdminReset })).toBeNull();
+  });
+
+  it('a hospital with an Admin but no Super Admin lists the Admin and still offers to create the first Super Admin', () => {
+    render(
+      <HqHospital
+        hospital={hospital}
+        overview={overview(['hq.hospitals.view', 'hq.superadmin.reset'])}
+        counts={null}
+        library={null}
+        active={null}
+        superAdmins={[
+          {
+            id: 'u9',
+            email: 'only.admin@example.test',
+            displayName: 'Meena',
+            role: 'ADMIN',
+            isActive: true,
+            lastLoginAt: null,
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: copy.tabSuperAdmin }));
+    expect(screen.getByText('only.admin@example.test')).toBeTruthy();
+    expect(screen.getByText(copy.superAdminNone)).toBeTruthy();
+    expect(screen.getByRole('button', { name: copy.superAdminCreate })).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.superAdminReset })).toBeNull();
   });
 

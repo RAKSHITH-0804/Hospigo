@@ -95,6 +95,22 @@ export class AuthEmailService {
           tenantId: null,
           userId: user.id,
         });
+        // the HQ activity log shows who asked for a reset link (no address, no link); a failed line never breaks the answer
+        await this.hqPrisma.hqActivityLog
+          .create({
+            data: {
+              hqUserId: user.id,
+              action: 'AUTH_PASSWORD_RESET_REQUESTED',
+              entityType: 'auth',
+              entityId: user.id,
+              module: 'AUTH',
+              actionType: 'SECURITY',
+              source: 'AUTH',
+            },
+          })
+          .catch((error: unknown) =>
+            this.logger.warn(`HQ reset request line not written: ${String(error)}`),
+          );
       }
       return { accepted: true as const };
     });

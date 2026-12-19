@@ -118,6 +118,28 @@ export class IndigoController {
     return this.console.setEmployeeHospitals(hqId(req), id, body);
   }
 
+  @Post('employees/:id/reset-password')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'A new one-time password for another HQ Staff person (HQ Admin only; shown once; their sessions end)',
+  })
+  resetEmployeePassword(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.console.resetEmployeePassword(hqId(req), id);
+  }
+
+  @Put('employees/:id/email')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Change the sign-in email of another HQ Staff person (HQ Admin only; their sessions end)',
+  })
+  changeEmployeeEmail(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.console.changeEmployeeEmail(hqId(req), id, body);
+  }
+
   @Post('employees/:id/deactivate')
   @HttpCode(200)
   @AuthenticatedOnly()
@@ -187,6 +209,17 @@ export class IndigoController {
   @ApiOperation({ summary: 'The Super Admin accounts of a hospital' })
   superAdmins(@Req() req: HttpReq, @Param('id') id: string) {
     return this.monitoring.superAdmins(hqId(req), id);
+  }
+
+  @Get('hospitals/:id/admins')
+  @NotSensitive()
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'The Super Admin and Admin accounts of a hospital (name, email, role, status, last sign-in)',
+  })
+  admins(@Req() req: HttpReq, @Param('id') id: string) {
+    return this.monitoring.hospitalAdmins(hqId(req), id);
   }
 
   @Post('hospitals/:id/super-admins')
