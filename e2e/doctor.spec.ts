@@ -98,7 +98,7 @@ for (const size of [
 
 test('keyboard: Tab reaches Save draft and Enter saves', async ({ browser }) => {
   const page = await sharedSession(browser, 'doctor');
-  await page.goto(`/app/opd/visits/${visitId}/consult`, { waitUntil: 'networkidle' });
+  await page.goto(`/app/opd/visits/${visitId}/consult`, { waitUntil: 'domcontentloaded' });
   const save = page.getByRole('button', { name: c.saveDraft });
   await save.focus();
   await expect(save).toBeFocused();
@@ -113,7 +113,7 @@ test('Complete consultation asks first; Cancel keeps the draft; Complete locks t
 }) => {
   const page = await sharedSession(browser, 'doctor');
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/app/opd/visits/${visitId}/consult`, { waitUntil: 'networkidle' });
+  await page.goto(`/app/opd/visits/${visitId}/consult`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel(c.diagnosis).fill('Seasonal cold');
   await page.getByRole('button', { name: c.complete }).click();
   const dialog = page.getByRole('dialog', { name: c.completeConfirmTitle });
@@ -131,13 +131,13 @@ test('the doctor sees only their own queue and opens a patient read-only (no edi
   browser,
 }) => {
   const page = await sharedSession(browser, 'doctor');
-  await page.goto('/app/opd', { waitUntil: 'networkidle' });
+  await page.goto('/app/opd', { waitUntil: 'domcontentloaded' });
   const doctorCells = page.getByRole('cell', { name: /Doctor North/ });
   const total = await doctorCells.count();
   for (let i = 0; i < total; i += 1) {
     await expect(doctorCells.nth(i)).toHaveText(/Sunita Deshpande/);
   }
-  await page.goto(patientUrl, { waitUntil: 'networkidle' });
+  await page.goto(patientUrl, { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(`Doctor Probe ${stamp}`).first()).toBeVisible();
   await expect(page.locator('a[href$="/edit"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /New visit/ })).toHaveCount(0);

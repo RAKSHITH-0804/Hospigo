@@ -721,6 +721,7 @@ ul.kit-facts > li {
 .consult-page {
   padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
 }
+html:has(.consult-page),
 .shell-main:has(.consult-page) {
   scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
 }
@@ -1896,4 +1897,22 @@ h1.type-heading {
   background: var(--muted);
   font-size: var(--font-size-small);
   font-weight: 600;
+}
+
+/* The registration reminder is one row, and the note boxes shrink on a short screen, so the first box
+   (where the caret starts) ends above the pinned save bar. */
+.consult-page .settings-reminder {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-2);
+}
+.consult-page .note-box textarea {
+  min-height: clamp(6rem, 16vh, var(--size-textarea-min));
+}
+@media (width < 40rem) {
+  .consult-page .note-box textarea {
+    min-height: 4rem;
+    height: 4rem;
+  }
 }

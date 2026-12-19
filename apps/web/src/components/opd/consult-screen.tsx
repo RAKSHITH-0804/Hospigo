@@ -517,6 +517,15 @@ export function ConsultScreen({
           </div>
         ) : null}
 
+        {editable && !initial.doctorDetails.registrationNo ? (
+          <p role="note" className="settings-reminder type-label">
+            {staffCopy.doctorProfile.consultReminder}{' '}
+            <Link href="/app/profile" className="underline">
+              {staffCopy.doctorProfile.consultReminderLink}
+            </Link>
+          </p>
+        ) : null}
+
         <div className="consult-grid">
           <section className="consult-card consult-area-vitals" aria-label={copy.vitalsHeading}>
             <VitalsSummary
@@ -702,15 +711,6 @@ export function ConsultScreen({
 
           <div ref={barRef} className="consult-area-actions consult-actions-block">
             {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
-
-            {editable && !initial.doctorDetails.registrationNo ? (
-              <p role="note" className="settings-reminder type-label">
-                {staffCopy.doctorProfile.consultReminder}{' '}
-                <Link href="/app/profile" className="underline">
-                  {staffCopy.doctorProfile.consultReminderLink}
-                </Link>
-              </p>
-            ) : null}
 
             {editable ? (
               <div className="consult-actions">
