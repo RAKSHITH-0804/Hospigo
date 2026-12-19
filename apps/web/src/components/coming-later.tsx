@@ -8,7 +8,7 @@ import { staffCopy } from '@/config/staff-copy';
 export function ComingLater({ title }: { title: string }) {
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={title} description={staffCopy.comingLaterNote} />
+      <PageHeader title={title} />
       <div className="coming-later-card">
         <EmptyState
           title={staffCopy.comingLater}
