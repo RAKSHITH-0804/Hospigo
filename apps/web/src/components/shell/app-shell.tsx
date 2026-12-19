@@ -356,6 +356,15 @@ export function AppShell({
   }, []);
 
   const flatItems = flattenGroups(resolvedGroups);
+  // Settings has about twenty sections that all share one icon, so an icon rail cannot tell them apart: the
+  // full sidebar stays on a tablet there.
+  const settingsMode =
+    !!settingsGroups &&
+    settingsGroups.length > 0 &&
+    pathname.startsWith('/app/settings/') &&
+    !isPharmacyPath(pathname) &&
+    !isRadiologyPath(pathname);
+  const railActive = rail && !settingsMode;
   const currentItem = matchNavItem(flatItems, pathname);
   const homeHref = flatItems[0]?.href;
   const crumbs: Crumb[] = [];
@@ -381,7 +390,7 @@ export function AppShell({
 
   function renderSidebar(onNavigate?: () => void, options?: { allowCollapse?: boolean }) {
     const allowCollapse = options?.allowCollapse !== false;
-    const showRail = allowCollapse && rail;
+    const showRail = allowCollapse && railActive;
     const collapsedHere = showRail || (allowCollapse && collapseReady && collapsed);
     const actionLabel = collapsedHere
       ? staffCopy.shell.expandSidebar
@@ -485,7 +494,7 @@ export function AppShell({
           <aside
             className={cn(
               'shell-sidebar',
-              (rail || (collapseReady && collapsed)) && 'is-collapsed',
+              (railActive || (collapseReady && collapsed)) && 'is-collapsed',
             )}
             data-testid="shell-sidebar"
           >

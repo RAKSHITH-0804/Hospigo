@@ -2210,3 +2210,22 @@ label.field-label {
     overflow-x: auto;
   }
 }
+/* tiles never leave one alone on a row: four tiles are 2 and 2, five tiles end with a wide one (tablet and small laptop widths) */
+@media (40rem <= width < 80rem) {
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(4):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(4):last-child > .kit-stat),
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(5):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(5):last-child > .kit-stat) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
+    > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (width < 40rem) {
+  :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
+    > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
