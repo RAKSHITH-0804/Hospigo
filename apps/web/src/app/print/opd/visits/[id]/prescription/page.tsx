@@ -41,6 +41,10 @@ export default async function PrescriptionPrintPage({
   if (consult.status === 'notFound') {
     return <PrintBareMessage>{copy.notFoundTitle}</PrintBareMessage>;
   }
+  // the print route answers 409 for a visit whose consultation is not completed: say so in plain words
+  if (consult.status === 'error' && consult.apiCode === 'VISIT_NOT_COMPLETED') {
+    return <PrintBareMessage withBack>{copy.notReadyTitle}</PrintBareMessage>;
+  }
   if (consult.status !== 'ok') {
     return <PrintBareMessage>{errorMessageFor(serverErrorCode(consult))}</PrintBareMessage>;
   }
@@ -48,7 +52,7 @@ export default async function PrescriptionPrintPage({
     consult.data.visit.status !== 'COMPLETED' ||
     consult.data.consultation?.status !== 'COMPLETED'
   ) {
-    return <PrintBareMessage>{copy.notReadyTitle}</PrintBareMessage>;
+    return <PrintBareMessage withBack>{copy.notReadyTitle}</PrintBareMessage>;
   }
   // The hospital can switch the prescription off; its template also gives the paper (A5 by default).
   const template = readTemplate(templateResult);

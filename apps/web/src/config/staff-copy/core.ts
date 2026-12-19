@@ -1957,7 +1957,8 @@ export const coreCopy = {
       pageTitle: 'Prescription',
       notFoundTitle: 'Prescription not found',
       notFoundDescription: 'This visit does not exist or you cannot open it.',
-      notReadyTitle: 'The prescription is not ready',
+      notReadyTitle:
+        'This visit has no completed consultation yet, so there is no prescription to print.',
       notReadyDescription: 'It can be printed once the doctor has completed the consultation.',
       switchedOffTitle: 'Printing prescriptions is switched off',
       switchedOffDescription: 'An Admin can switch it on in Settings, under Printing.',

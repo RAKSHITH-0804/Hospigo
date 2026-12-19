@@ -314,6 +314,21 @@ describe('prescription print page (direct printing)', () => {
     expect(container.querySelector('[data-print-error]')).toBeTruthy();
   });
 
+  it('a person who may only print gets the plain not-completed message and a Back button when the API refuses with 409', async () => {
+    sessionMock.mockResolvedValue(session(['opd.prints.clinical']));
+    routes.set('/opd/visits/p1/print-data', {
+      status: 'error',
+      code: 'UNKNOWN',
+      apiCode: 'VISIT_NOT_COMPLETED',
+    });
+    const { container } = render(await PrescriptionPrintPage(idParams));
+    expect(screen.getByText(copy.notReadyTitle)).toBeTruthy();
+    expect(copy.notReadyTitle).toMatch(/no completed consultation yet/);
+    expect(container.querySelector('[data-print-error]')).toBeTruthy();
+    // the Back button shows once the page is known to be open on its own (not in the print frame)
+    expect(await screen.findByRole('button', { name: staffCopy.back })).toBeTruthy();
+  });
+
   it('says so when printing prescriptions is switched off', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));

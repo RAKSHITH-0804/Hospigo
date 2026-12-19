@@ -18,7 +18,7 @@ export type ServerFetch<T> =
   | { status: 'forbidden' }
   | { status: 'notFound' }
   | { status: 'invalid'; fieldErrors?: Record<string, string> }
-  | { status: 'error'; code: 'UNAVAILABLE' | 'UNKNOWN' };
+  | { status: 'error'; code: 'UNAVAILABLE' | 'UNKNOWN'; apiCode?: string };
 
 function fieldErrorsOf(
   body: Record<string, unknown> | undefined,
@@ -60,6 +60,8 @@ export async function fetchStaffOnServer<T>(
   return {
     status: 'error',
     code: result.status === 502 || result.status === 503 ? 'UNAVAILABLE' : 'UNKNOWN',
+    // the API's own error code, for the few pages that say something specific (a visit not completed)
+    apiCode: typeof result.body?.code === 'string' ? result.body.code : undefined,
   };
 }
 
