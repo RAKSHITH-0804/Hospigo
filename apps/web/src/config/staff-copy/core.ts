@@ -2320,7 +2320,7 @@ export const coreCopy = {
       printNeedsAdmin: 'This hospital has no active Super Admin yet. Create one first.',
       designerLink: 'Open the designer',
       superAdminHint:
-        'HQ creates the first Super Admin and can give a Super Admin a new one-time password. The Admins of the hospital are listed too: their password is reset by the hospital\'s own Super Admin. Nobody from HQ can sign in as any of them.',
+        "HQ creates the first Super Admin and can give a Super Admin a new one-time password. The Admins of the hospital are listed too: their password is reset by the hospital's own Super Admin. Nobody from HQ can sign in as any of them.",
       superAdminNone: 'This hospital has no Super Admin yet.',
       superAdminCreate: 'Create the first Super Admin',
       superAdminName: 'Name',
@@ -3117,7 +3117,8 @@ export const coreCopy = {
       STAFF: 'Staff and doctors',
     } as Record<string, string>,
     typeHints: {
-      TESTS: 'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests.',
+      TESTS:
+        'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests.',
       DOCTOR_FEES:
         'Columns: Doctor code, Visit type (NEW or FOLLOW_UP), Fee. Start date and Branch code are optional. Leave Branch code empty for the hospital-wide fee of the doctor, or type a branch code for the fee of that branch only (an Admin may use only the code of their own branch). Every doctor needs a NEW row (or one already saved). A FOLLOW_UP row is optional: without it a follow-up costs the new-visit fee.',
       MEDICINES:
