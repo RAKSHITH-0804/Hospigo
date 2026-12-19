@@ -28,3 +28,24 @@ Not fixed (cause known):
 - Consultation save bar (`e2e/doctor.spec.ts`, 1280x720): the registration-number reminder sits inside the pinned bar and makes it about 125 px tall, so the Symptoms box (already partly visible when the page opens) ends under the bar; focus does not scroll it. Fix needs the reminder moved out of the sticky bar (a new grid area in `.consult-grid`).
 - Print data (not changed): the built-in OPD receipt places "Receptionist" at the right of the Token line, away from the other labelled lines. The prescription print of a visit with no completed consultation shows a bare "Something went wrong. Try again."
 - `e2e/batch3.spec.ts` "Technician: add, refuse a GIF, remove" failed once in the full run (cropper dialog did not open) and passes alone: flaky, not investigated further.
+
+## Part 4 (19-20 Dec 2026): all pages on all devices (unattended run)
+
+Decisions taken without asking (the user asked for none):
+
+1. Breakpoints: full sidebar from 64rem (1024), icon rail from 48rem (768) to 63.99rem, drawer below 48rem. The rail is forced between 768 and 1023 (the person's own collapse choice applies from 1024). Implemented in `app-shell.tsx` (`RAIL_SCREEN_QUERY`) and `config/layout.ts` (`WIDE_SCREEN_QUERY` 48rem); CSS sidebar block, crumbs and Back label use 48rem. Other `43.75rem` layout rules (settings two-column, search side panel) were left as they are.
+2. Tap targets: 40 px (the existing `--size-touch`, 44 px) for buttons, tabs, selects, inputs and stand-alone links at 768 and below, and on touch screens at any width (`(pointer: coarse)`).
+3. Register/Edit patient grid: 1 column below 40rem, 2 from 40rem, 4 from 64rem; every field one cell, address lines whole rows, the relative's name two cells. The `narrow` prop is no longer passed in the patient form (Phone, Pincode, numeric custom fields were narrower than their neighbours). The address order in `config/patients.ts` is now Address line 1, Address line 2, State, City, Pincode so the short fields share a row.
+4. The Next.js dev overlay button ("N") is ignored by the sweep (it is a development tool, not the product).
+5. Sweep rules enforced: page never wider than the window (`wider-than-window`), tap targets (`tap-target`, at 768 and below), buttons covered or outside the screen, a pinned bar covering the last content, a field much narrower than its row neighbours, a card with a large empty area.
+
+6. Settings pages keep the full sidebar on a tablet (768 to 1023): its twenty sections share one icon, so a rail cannot tell them apart. Pharmacy and Radiology menus have their own icons and use the rail.
+7. The menu drawer got its own visible close button (the dimmed backdrop used to be the only way besides Escape); the backdrop is now hidden from screen readers (the close button carries the name). The kit drawer spec was updated for the new first Tab stop.
+8. On phones the top bar pop-ups (branch switcher, account menu, notification panel) are fixed-position panels as wide as the screen under the top bar (the branch panel used to run off the right edge).
+9. Number tiles: two per row on phones, never one alone on a row on tablets; money amounts use `clamp()` sizes and never break across lines.
+10. Receipts and refund lists show as cards on phones (`stackOnPhone`): the amount was hidden to the right of the table. Other tables scroll inside their box with the first column kept in view below 768.
+11. Print pages opened on a screen (`/print/...`) scroll inside their own box when the paper sheet is wider than the screen. The sheet itself is not scaled (layout of the paper is unchanged).
+12. The print designer's paper boxes (`.print-box`) are not counted as tap targets (they are a preview of paper, not buttons).
+13. Address order of the patient form changed (Address line 1, 2, then State, City, Pincode) so short fields share a row; the two specs that held the old order were updated.
+
+Stage status: A done (spec at five sizes, plus `e2e/sweep-chrome.spec.ts` for drawer, rail tooltips and pop-ups), B done (shell, header, grid, tap targets, tables, tiles, pop-ups), C to G checked page by page by eye with fixes as they were found, H in progress.
