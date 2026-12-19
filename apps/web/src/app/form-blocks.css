@@ -492,7 +492,13 @@
 
 /* a row of number tiles that shares the width evenly (six tiles in one row, three in one row) */
 .stat-grid-row {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+/* a money amount (Rs 10,300.00) must fit its tile whole */
+.stat-grid-row .kit-stat-value {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
 }
 
 /* a tile whose value is a sentence (no data yet) is not set in the big number size */

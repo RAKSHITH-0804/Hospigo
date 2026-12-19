@@ -281,7 +281,7 @@ describe('Investigations: receipts', () => {
       />,
     );
     expect(screen.getByText('26-27/00012')).toBeTruthy();
-    expect(screen.getAllByText('R-26-27/00008').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/R-26-27\/00008/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: copy.receipts.print })).toHaveLength(3);
     expect(screen.getAllByText(staffCopy.radiology.refundBlocked)).toHaveLength(1);
     // a refund can be asked for the two bills where it is still allowed

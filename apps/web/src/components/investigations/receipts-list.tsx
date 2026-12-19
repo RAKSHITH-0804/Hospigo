@@ -89,8 +89,24 @@ export function ReceiptsList({
       header: copy.columns.date,
       cell: (r) => <span className="type-label">{formatDateAndTime(r.createdAt)}</span>,
     },
-    { id: 'bill', header: copy.columns.bill, cell: (r) => r.billNumber },
-    { id: 'receipt', header: copy.columns.receipt, cell: (r) => r.receiptNumbers.join(', ') },
+    {
+      // one column for both numbers: the receipt number shows under the bill number only when it differs
+      id: 'bill',
+      header: copy.columns.bill,
+      cell: (r) => {
+        const receipts = r.receiptNumbers.join(', ');
+        return (
+          <div className="flex flex-col">
+            <span>{r.billNumber}</span>
+            {receipts && receipts !== r.billNumber ? (
+              <span className="type-small text-muted-foreground">
+                {copy.columns.receipt} {receipts}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
+    },
     {
       id: 'patient',
       header: copy.columns.patient,

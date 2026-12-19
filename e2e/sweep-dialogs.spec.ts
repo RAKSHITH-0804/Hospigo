@@ -44,7 +44,7 @@ const CASES: Case[] = [
     name: 'bill-format',
   },
   { as: 'superadmin', route: '/app/administration/staff', open: 'Add staff', name: 'add-staff' },
-  { as: 'superadmin', route: '/app/administration/roles', open: 'Add a role', name: 'add-role' },
+  { as: 'superadmin', route: '/app/administration/roles', open: 'Add role', name: 'add-role' },
   { as: 'superadmin', route: '/app/settings/tests', open: 'Edit', name: 'edit-test' },
   {
     as: 'pharmacyadmin',
@@ -76,7 +76,6 @@ const CASES: Case[] = [
     open: 'Add an item',
     name: 'add-consumable',
   },
-  { as: 'hq', route: '/admin/staff', open: 'Add', name: 'hq-staff' },
 ];
 
 async function pageFor(

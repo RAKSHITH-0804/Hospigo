@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { closeSessions, sharedSession, type DemoRole } from './helpers';
 import { closeHqSessions, hqSession } from './hq-helpers';
 import { layoutFindings } from './sweep';
+import { makeScansInAllStatuses } from './sweep-seed';
 import { personNameFor, runTail } from './realistic';
 import { SETTINGS_SECTIONS } from '../apps/web/src/config/settings-sections';
 
@@ -162,6 +163,10 @@ test('prepare: a patient with a paid visit', async ({ browser }) => {
   await rec.getByText(/Visit created/).waitFor({ timeout: 60_000 });
 });
 
+test('prepare: scans in every status', async () => {
+  await makeScansInAllStatuses();
+});
+
 test('find the ids of a patient, a visit, a hospital and a template', async ({ browser }) => {
   const rec = await sharedSession(browser, 'reception');
   await rec.goto('/app/opd', { waitUntil: 'domcontentloaded' });
@@ -259,7 +264,8 @@ for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
       await page.waitForTimeout(900); // the bell polls all the time, so the network is never idle
       if (SHOTS) {
         fs.mkdirSync(SHOTS, { recursive: true });
-        const name = `${entry.as}${route.replace(/[^a-z0-9]+/gi, '_')}-${size.name}.png`;
+        const tabPart = entry.tab ? `_tab_${entry.tab.replace(/[^a-z0-9]+/gi, '_')}` : '';
+        const name = `${entry.as}${route.replace(/[^a-z0-9]+/gi, '_')}${tabPart}-${size.name}.png`;
         await page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
       }
       for (const f of await layoutFindings(page, { print: entry.print })) {
