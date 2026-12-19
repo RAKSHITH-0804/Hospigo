@@ -53,6 +53,17 @@ Run after `npm run dev:reset` (it applies the new migrations). Start `npm run de
 1. Without the tick **Data upload** (HQ Staff, edit the permissions as HQ Admin): the Data upload tab says the permission is missing. With the tick, for a hospital assigned to them, it works; for another hospital the page cannot be opened.
 2. The **Activity log** is not in their menu and `/admin/activity` refuses them.
 
+## 6b. Fix round 2 (19 Dec 2026)
+
+1. **Upload lists** (Settings): one page, a List dropdown with only the lists you may use, the sample link on the same row, the file chooser level with Upload and check. Open the old `/app/settings/radiology-upload`: it lands here. Download the Tests sample: the Data sheet has headings only; How to fill shows the example, the date format and the Modality and Active rules.
+2. **Blank Active:** upload a test as Active No, then again with the Active cell empty: it stays inactive.
+3. **HQ Data upload:** each step has Download sample and Upload; choose a file on a row, the check appears once below.
+4. **Scan status** at 1440 and 1024 px: Started, Done, Reported as labels; no sideways scrolling.
+5. Open `/app/settings` and `/app/administration`: they open the first page you may use.
+6. **Radiology dashboard** (Super Admin, Admin): tiles in one row, Reported today, a Scan status link.
+7. **Bell:** click it, the panel lists the kinds with numbers; Escape closes it.
+8. **HQ hospital, Users tab:** Super Admins and Admins; the one-time password button only on a Super Admin. **HQ Staff** page: New one-time password and Change email on a staff person (shown once); the HQ Admin cannot do it to their own account. The Activity log shows the lines.
+
 ## 7. After the manual test
 
 Report what did not match. Known limits: the one-time passwords live in the server's memory for 15 minutes (a restart forgets them); the patient app's own events are not logged yet; the cost of the extra line per write is not measured under load.

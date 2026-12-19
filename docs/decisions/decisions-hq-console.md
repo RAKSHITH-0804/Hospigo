@@ -35,6 +35,17 @@ Manual test: `docs/modules/hq/manual-test.md`. Postman: `postman/collections/hos
 - **Q16 Log retention.** How long must activity lines be kept? Nothing is deleted today; the tables are append-only. Paging and indexes keep the page fast.
 - **Q17 Sign-in IP address.** Should the IP address be logged for sign-ins? Not logged now.
 
+## Fix round 2 (19 Dec 2026)
+
+- **18. One upload page.** Every list is uploaded from Settings, Upload lists. The dropdown shows the lists the person's permissions allow (`importTypesFor`; the API decides again per list); the Settings entry opens for ANY of `opd.masters.write`, `pharmacy.masters.write`, `radiology.import`. API permissions did not change. Opening stock is a different engine (batches, expiry, the stock ledger, its own permissions) and stays in Pharmacy.
+- **19. Templates.** The Data sheet has the headings only, so a forgotten example row can never be saved. The rules (date format, Modality only for Radiology, blank Active) are written on How to fill.
+- **20. Blank Active.** A blank Active cell leaves an existing row as it is; a new row with a blank Active cell is active. It never reactivates a deactivated row.
+- **21. No landing pages** for Administration and Settings: the left list already names every section.
+- **22. Bell registry.** Who is asked about what is decided in `config/notifications.ts` from permissions and modules; the API checks again on every route. One poll for all kinds.
+- **23. HQ Users tab** lists the Super Admin and the Admin through ONE read-only SECURITY DEFINER function (`hq_list_hospital_admins`, six columns, the hospital must be in the list the API passes). The only grant is EXECUTE for hospigo_hq; no table grant, role or policy changed. A DB test proves the HQ login still reads no table and the function returns only its columns. "New one-time password" stays for the Super Admin only; an Admin's password is reset by the hospital's Super Admin.
+- **24. HQ Staff account actions.** An HQ Admin may give another HQ Staff person (EMPLOYEE) a one-time password or a new email; never their own account and never another HQ Admin. `hospigo_hq` already holds UPDATE on `hq_users` and the HQ sessions table, so no grant or role changed. Both are logged with the actor (`HQ_STAFF_PASSWORD_RESET`, `HQ_STAFF_EMAIL_CHANGE`, no password or address in the line), and the person's sessions end.
+- **25. HQ forgot-password.** The reset request (public route) used to write no line; it now writes `AUTH_PASSWORD_RESET_REQUESTED` for an active account (nothing for an unknown address, so the answer reveals nothing). Completing the reset already wrote `AUTH_PASSWORD_RESET`.
+
 ## Follow-ups (noticed, not fixed)
 
 - **Patient-app events are not logged** (patient OTP, refresh, logout and `/patient/me` have no staff actor and are in the known public list). Needed before the patient app goes live.

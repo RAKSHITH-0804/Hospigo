@@ -1,5 +1,17 @@
 # Changelog
 
+## 19 Dec 2026 (Batch 3 fix round 2: uploads in one place, Scan status, landing pages, Radiology dashboard, bell, HQ users; branch feature/hq-console-batch, not pushed)
+
+- **Uploads:** ONE Upload lists page in Settings (dropdown of the lists the person may use: Tests, Doctor fees, Medicines, Suppliers, Scans); the old Scan and Pharmacy upload addresses lead there. Opening stock stays in Pharmacy (a one-line pointer). Flat layout with one heading. HQ Data upload: each of the six steps has its own Download sample and Upload buttons, one preview below.
+- **Templates and import:** the Data sheet holds the headings only (the example row is on How to fill, with the date and Modality rules); a start date may be day first (25/12/2026); a blank Active cell never changes an existing test, medicine, supplier or scan (a new row is active).
+- **Scan status:** Started, Done and Reported are highlighted labels in one compact Times cell; below a wide laptop screen they sit under Status and the Doctor column is hidden, so the table fits 1024 px.
+- **Landing pages:** `/app/administration` and `/app/settings` have no page of their own; the menu entries open the first page the person may use, the old addresses redirect, Back goes to the dashboard.
+- **Radiology dashboard:** a row of tiles, two balanced columns, Reported today (new count in the work block, by the moment of the report, no money) and a Scan status link.
+- **Bell:** one typed registry (`config/notifications.ts`): refund requests, leave requests, new scan reports; one poll, one badge, a panel with each kind, its number and link. A new kind is one entry.
+- **HQ:** the Users tab lists the Super Admin and the Admin (migration `20261225090000_hq_list_hospital_admins`: one read-only function, EXECUTE for hospigo_hq only). An HQ Admin gives another HQ Staff person a one-time password or a new email (hashed, sessions end, logged with the actor; never for their own account). A reset request from the HQ forgot-password page now writes an activity line.
+- **Words:** shorter age hint; per-list upload hints; the activity kinds read "Added or recorded", "Removed, cancelled or rejected", "Other actions".
+- Run `npm run dev:reset` to apply the migration. Detail: `docs/decisions/decisions-hq-console.md`.
+
 ## 18 Dec 2026 (HQ console batch: Batch 3; branch feature/hq-console-batch, from feature/radiology-r8-ux-review, not pushed)
 
 - **Small fixes:** Scan status has an Actions column (aligned, stacked on a narrower screen, empty Token column hidden); Register and Edit patient order is Patient details, Address, Relation details; HQ hospital page sections are boxes; the HQ Terminology tab shows the hospital's terms; the hospital list has name links and Modules and Users shortcuts.
