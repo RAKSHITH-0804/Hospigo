@@ -424,7 +424,7 @@ export function MedicinesScreen({
               </Button>
               <a
                 className="type-label text-primary underline-offset-4 hover:underline"
-                href="/app/pharmacy/upload"
+                href="/app/settings/upload-lists"
               >
                 {copy.upload}
               </a>

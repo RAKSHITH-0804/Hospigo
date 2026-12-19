@@ -2,6 +2,7 @@ import { staffCopy } from '@/config/staff-copy';
 import {
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
+  SETTINGS_SECTION_REDIRECTS,
   groupSettingsSections,
   visibleSettingsSections,
 } from './settings-sections';
@@ -39,10 +40,7 @@ describe('the settings menu', () => {
           'pharmacy-orders',
         ],
       ],
-      [
-        'radiology',
-        ['radiology-scans', 'radiology-consumables', 'radiology-upload', 'radiology-options'],
-      ],
+      ['radiology', ['radiology-scans', 'radiology-consumables', 'radiology-options']],
     ]);
   });
 
@@ -62,6 +60,11 @@ describe('the settings menu', () => {
       visibleSettingsSections(permissions).some((s) => s.id === 'upload-lists');
     expect(has(['hospital.settings.read'])).toBe(false);
     expect(has(['hospital.settings.read', 'opd.masters.write'])).toBe(true);
+    // ONE page for every list: any one of the three permissions opens it
+    expect(has(['pharmacy.masters.write'])).toBe(true);
+    expect(has(['radiology.import'])).toBe(true);
+    expect(SETTINGS_SECTIONS.some((s) => s.id === 'radiology-upload')).toBe(false);
+    expect(SETTINGS_SECTION_REDIRECTS['radiology-upload']).toBe('upload-lists');
   });
 
   it('Print values are for people who may change OPD settings only', () => {

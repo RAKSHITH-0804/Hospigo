@@ -83,6 +83,9 @@ export function ImportsScreen({
   allowPrices,
   onlyTypes,
   base,
+  hideForm = false,
+  external = null,
+  openingStockHref,
 }: {
   initial: ImportListResponse | null;
   initialErrorCode: string | null;
@@ -91,6 +94,12 @@ export function ImportsScreen({
   onlyTypes?: readonly ImportType[];
   /** Where the upload routes live (an Indigo person uploads for one hospital from its HQ page); the hospital's own by default. */
   base?: string;
+  /** The page has its own list rows with Download sample and Upload buttons (the HQ page): no form here. */
+  hideForm?: boolean;
+  /** A file chosen outside this screen (a row of the HQ checklist): uploaded at once as that list. */
+  external?: { type: ImportType; file: File; nonce: number } | null;
+  /** Where Opening stock is loaded (it is not an upload list): a one-line pointer under the form. */
+  openingStockHref?: string;
 }) {
   const types = IMPORT_TYPES.filter(
     (t) =>
@@ -226,18 +235,18 @@ export function ImportsScreen({
     setFlash(null);
   }
 
-  async function onUpload() {
+  async function doUpload(listType: ImportType, chosen: File | null) {
     if (busy.current) {
       return;
     }
-    if (!file) {
+    if (!chosen) {
       setFlash({ kind: 'error', text: copy.noFile });
       return;
     }
     busy.current = true;
     setUploading(true);
     setFlash(null);
-    const result = await calls.upload(type, file);
+    const result = await calls.upload(listType, chosen);
     busy.current = false;
     setUploading(false);
     if (!result.ok) {
@@ -250,6 +259,18 @@ export function ImportsScreen({
     setHistoryPage(1);
     void refreshHistory(1);
   }
+
+  function onUpload() {
+    return doUpload(type, file);
+  }
+
+  // A file chosen on a row of the HQ checklist is uploaded as that row's list.
+  useEffect(() => {
+    if (external) {
+      setType(external.type);
+      void doUpload(external.type, external.file);
+    }
+  }, [external?.nonce]);
 
   async function onAction(action: ImportAction) {
     if (busy.current || !current) {
@@ -374,55 +395,76 @@ export function ImportsScreen({
   const totalHistoryPages = history ? Math.max(Math.ceil(history.total / history.pageSize), 1) : 1;
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      <div className="surface-card section-stack">
-        <div className="cluster-end">
-          <SelectField
-            label={copy.typeLabel}
-            value={type}
-            onChange={(event) => setType(event.target.value as ImportType)}
-          >
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {copy.types[t]}
-              </option>
-            ))}
-          </SelectField>
-          <a
-            className="type-label text-primary underline-offset-4 hover:underline"
-            href={calls.template(type)}
-          >
-            {copy.sample}
-          </a>
+    <div className="section-stack">
+      {hideForm ? null : <p className="type-label text-muted-foreground">{copy.description}</p>}
+      {hideForm ? null : (
+        <div className="section-stack">
+          <div className="cluster-end">
+            <SelectField
+              label={copy.typeLabel}
+              value={type}
+              onChange={(event) => setType(event.target.value as ImportType)}
+            >
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {copy.types[t]}
+                </option>
+              ))}
+            </SelectField>
+            <a
+              className="upload-sample-link type-label text-primary underline-offset-4 hover:underline"
+              href={calls.template(type)}
+            >
+              {copy.sample}
+            </a>
+          </div>
+          <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
+          <div className="cluster-end">
+            <label className="field-label">
+              {copy.fileLabel}
+              <input
+                key={fileKey}
+                type="file"
+                className="field-input upload-file-input"
+                accept={importScreenConfig.accept}
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            </label>
+            <Button
+              type="button"
+              className="upload-go"
+              onClick={() => void onUpload()}
+              disabled={uploading}
+            >
+              {uploading ? copy.uploading : copy.upload}
+            </Button>
+          </div>
+          {openingStockHref ? (
+            <p className="type-small text-muted-foreground">
+              {copy.openingStockPointer}{' '}
+              <a
+                className="text-primary underline-offset-4 hover:underline"
+                href={openingStockHref}
+              >
+                {copy.openingStockLink}
+              </a>
+            </p>
+          ) : null}
         </div>
-        <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
-        <div className="cluster-end">
-          <label className="field-label">
-            {copy.fileLabel}
-            <input
-              key={fileKey}
-              type="file"
-              className="field-input"
-              accept={importScreenConfig.accept}
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-          </label>
-          <Button type="button" onClick={() => void onUpload()} disabled={uploading}>
-            {uploading ? copy.uploading : copy.upload}
-          </Button>
-        </div>
+      )}
+      {flash ? (
         <p
-          role={flash?.kind === 'error' ? 'alert' : 'status'}
-          className={`settings-flash settings-flash-lazy type-label ${flash?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+          role={flash.kind === 'error' ? 'alert' : 'status'}
+          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
         >
-          {flash?.text ?? ''}
+          {flash.text}
         </p>
-      </div>
+      ) : null}
 
       {current && state ? (
         <section
           ref={batchRef}
-          className="surface-card section-stack"
+          className="import-batch section-stack"
           aria-label={copy.batchTitle.replace('{name}', current.fileName)}
         >
           <div className="cluster-between">
@@ -579,6 +621,6 @@ export function ImportsScreen({
           </>
         )}
       </section>
-    </SettingBlock>
+    </div>
   );
 }

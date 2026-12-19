@@ -909,7 +909,6 @@ describe('patients pages', () => {
           // the Radiology set-up needs its own permission only
           'radiology-scans': 'radiology.catalogue.read',
           'radiology-consumables': 'radiology.stock.adjust',
-          'radiology-upload': 'radiology.import',
           'radiology-options': 'radiology.settings.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');

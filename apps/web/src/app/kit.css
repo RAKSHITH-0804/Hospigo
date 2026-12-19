@@ -1856,12 +1856,35 @@ h1.type-heading {
 }
 .hq-upload-step {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-card);
+}
+.hq-upload-step-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  min-width: 14rem;
+}
+.hq-upload-step-state {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 8.5rem;
+}
+@media (width < 40rem) {
+  .hq-upload-step {
+    grid-template-columns: auto 1fr;
+  }
+  .hq-upload-step-actions,
+  .hq-upload-step-state {
+    grid-column: 2;
+    justify-content: flex-start;
+    min-width: 0;
+  }
 }
 .hq-upload-step-no {
   display: inline-flex;

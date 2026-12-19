@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HqSection } from '@/components/admin/hq-section';
 import { ImportsScreen } from '@/components/settings/imports-screen';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { importScreenConfig } from '@/config/imports';
 import { staffCopy } from '@/config/staff-copy';
+import { templateHref } from '@/lib/imports/client';
 import { HQ_IMPORT_TYPES, type ImportType } from '@/lib/imports/types';
 import { patientsApi } from '@/lib/patients/client';
 
@@ -49,6 +52,11 @@ export function HqDataUpload({
   const base = `/api/staff/indigo/hospitals/${encodeURIComponent(hospitalId)}/imports`;
   const [ready, setReady] = useState<Readiness | null>(null);
   const [failed, setFailed] = useState(false);
+  const [chosen, setChosen] = useState<{ type: ImportType; file: File; nonce: number } | null>(
+    null,
+  );
+  const picker = useRef<HTMLInputElement>(null);
+  const pickFor = useRef<ImportType | null>(null);
 
   useEffect(() => {
     if (!canUpload) {
@@ -119,6 +127,21 @@ export function HqDataUpload({
   return (
     <div className="flex flex-col gap-[var(--sp-3)]">
       <HqSection title={copy.uploadOrderTitle} description={copy.uploadOrderHint}>
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          aria-label={copy.uploadFileInput}
+          accept={importScreenConfig.accept}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            const type = pickFor.current;
+            event.target.value = '';
+            if (file && type) {
+              setChosen({ type, file, nonce: Date.now() });
+            }
+          }}
+        />
         <ol className="hq-upload-order">
           {ORDER.map((step, index) => {
             const available = ready.types.includes(step.type);
@@ -137,6 +160,34 @@ export function HqDataUpload({
                     </span>
                   ) : null}
                 </div>
+                <span className="hq-upload-step-actions">
+                  {available ? (
+                    <a
+                      className="type-label text-primary underline-offset-4 hover:underline"
+                      href={templateHref(step.type, base)}
+                      aria-label={`${copy.uploadSample}: ${copy.uploadSteps[step.key]}`}
+                    >
+                      {copy.uploadSample}
+                    </a>
+                  ) : (
+                    <span className="type-label text-muted-foreground" aria-disabled="true">
+                      {copy.uploadSample}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!available}
+                    aria-label={`${copy.uploadChoose}: ${copy.uploadSteps[step.key]}`}
+                    onClick={() => {
+                      pickFor.current = step.type;
+                      picker.current?.click();
+                    }}
+                  >
+                    {copy.uploadChoose}
+                  </Button>
+                </span>
                 <span className="hq-upload-step-state">
                   {!available ? (
                     <Badge variant="neutral">{copy.uploadNotYet}</Badge>
@@ -159,6 +210,8 @@ export function HqDataUpload({
         allowPrices
         onlyTypes={offered}
         base={base}
+        hideForm
+        external={chosen}
       />
     </div>
   );

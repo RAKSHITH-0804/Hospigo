@@ -58,13 +58,14 @@ export type SettingsSection = {
     | 'pharmacyOrders'
     | 'radiologyScans'
     | 'radiologyConsumables'
-    | 'radiologyUpload'
     | 'radiologyOptions';
   route: string;
   /** Where it lives: Settings (configuration, the default) or Administration (people). */
   area?: 'administration';
   /** Permission needed to view the section (changing needs the matching write permission). */
   permission: string;
+  /** A section with several ways in (Upload lists): any ONE of these permissions opens it. */
+  anyPermission?: readonly string[];
   /**
    * When true, only hospital-wide Admins (session.canSwitchBranch) see the item. Branch Admins
    * share the permission code but the API refuses them; hiding avoids a dead 403 link.
@@ -197,6 +198,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     route: `${SETTINGS_BASE_ROUTE}/upload-lists`,
     // The price lists inside also need opd.prices.write (the API checks it for each list).
     permission: 'opd.masters.write',
+    // ONE page for every list: the person sees the lists their own permissions allow (the API decides each one).
+    anyPermission: ['opd.masters.write', 'pharmacy.masters.write', 'radiology.import'],
   },
   // Pharmacy: all set-up of the Pharmacy lives here, away from the daily work screens.
   {
@@ -273,14 +276,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     module: 'RADIOLOGY',
   },
   {
-    id: 'radiology-upload',
-    group: 'radiology',
-    copyKey: 'radiologyUpload',
-    route: `${SETTINGS_BASE_ROUTE}/radiology-upload`,
-    permission: 'radiology.import',
-    module: 'RADIOLOGY',
-  },
-  {
     id: 'radiology-options',
     group: 'radiology',
     copyKey: 'radiologyOptions',
@@ -289,6 +284,19 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     module: 'RADIOLOGY',
   },
 ];
+
+/** True when the person holds the section's permission (or any one of its several ways in). */
+export function mayOpenSection(
+  section: SettingsSection,
+  permissions: readonly string[] | undefined,
+): boolean {
+  return (section.anyPermission ?? [section.permission]).some((p) => permissions?.includes(p));
+}
+
+/** Old addresses that now open another section (bookmarks keep working). */
+export const SETTINGS_SECTION_REDIRECTS: Readonly<Record<string, string>> = {
+  'radiology-upload': 'upload-lists',
+};
 
 /** Sections the user may see, in list order. */
 export function visibleSettingsSections(
@@ -306,7 +314,7 @@ export function visibleSettingsSections(
     if ((section.area ?? 'settings') !== area) {
       return false;
     }
-    if (!permissions?.includes(section.permission)) {
+    if (!mayOpenSection(section, permissions)) {
       return false;
     }
     if (section.hospitalWideOnly && !hospitalWide) {

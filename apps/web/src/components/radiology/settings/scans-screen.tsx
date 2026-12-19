@@ -294,7 +294,7 @@ export function ScansScreen({
         {canUpload ? (
           <a
             className="type-label text-primary underline-offset-4 hover:underline"
-            href="/app/settings/radiology-upload"
+            href="/app/settings/upload-lists"
           >
             {copy.upload}
           </a>

@@ -211,12 +211,19 @@ test.describe('HQ hospital page and Data upload', () => {
     ]) {
       sheet.addRow(row);
     }
-    await page.setInputFiles('input[type=file]', {
+    // the Tests row of the checklist has its own Download sample and Upload buttons
+    await expect(
+      page.getByRole('link', { name: 'Download sample: Tests and prices' }),
+    ).toBeVisible();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Upload: Tests and prices' }).click(),
+    ]);
+    await chooser.setFiles({
       name: 'tests.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: Buffer.from(await wb.xlsx.writeBuffer()),
     });
-    await page.getByRole('button', { name: 'Upload and check' }).click();
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.getByRole('button', { name: 'Save to hospital' }).click();
     await expect(page.getByText(/Saved|saved/).first()).toBeVisible({ timeout: 30_000 });

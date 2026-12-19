@@ -57,10 +57,13 @@ test.describe('Pharmacy tabs', () => {
     });
   }
 
-  test('the upload page of the Pharmacy lists opens', async ({ browser }) => {
+  test('the one Upload lists page opens for the Pharmacy Admin, and the old Pharmacy address leads there', async ({
+    browser,
+  }) => {
     const { page, close } = await signedIn(browser, 'pharmacyadmin');
     const response = await page.goto('/app/pharmacy/upload');
     expect(response?.status()).toBeLessThan(400);
+    await expect(page).toHaveURL(/\/app\/settings\/upload-lists/);
     await expect(page.locator('main')).toBeVisible();
     await close();
   });

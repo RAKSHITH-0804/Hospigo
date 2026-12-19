@@ -28,6 +28,34 @@ export const IMPORT_RADIOLOGY_ONLY_TYPES: readonly ImportType[] = ['RADIOLOGY_SC
 /** The staff list is uploaded by Indigo only: the hospital's own screen never offers it. */
 export const IMPORT_HQ_ONLY_TYPES: readonly ImportType[] = ['STAFF'];
 
+/**
+ * The lists a person may upload, from their permissions (the API checks every list again): the OPD lists and medicines
+ * with opd.masters.write (the price lists also need opd.prices.write), medicines and suppliers with
+ * pharmacy.masters.write, the scan list with radiology.import.
+ */
+export function importTypesFor(permissions: readonly string[] | undefined): ImportType[] {
+  const has = (code: string) => permissions?.includes(code) ?? false;
+  const opd = has('opd.masters.write');
+  const price = opd && has('opd.prices.write');
+  const pharmacy = has('pharmacy.masters.write');
+  const radiology = has('radiology.import');
+  return IMPORT_TYPES.filter((type) => {
+    switch (type) {
+      case 'TESTS':
+      case 'DOCTOR_FEES':
+        return price;
+      case 'MEDICINES':
+        return opd || pharmacy;
+      case 'SUPPLIERS':
+        return pharmacy;
+      case 'RADIOLOGY_SCANS':
+        return radiology;
+      default:
+        return false;
+    }
+  });
+}
+
 export type ImportBatch = {
   id: string;
   type: ImportType;

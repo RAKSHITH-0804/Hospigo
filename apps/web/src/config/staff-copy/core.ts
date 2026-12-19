@@ -590,7 +590,6 @@ export const coreCopy = {
       pharmacyOrders: 'Purchase orders',
       radiologyScans: 'Scans and prices',
       radiologyConsumables: 'Contrast and film',
-      radiologyUpload: 'Upload scan list',
       radiologyOptions: 'Report sending',
     },
     groups: {
@@ -821,7 +820,6 @@ export const coreCopy = {
         // Radiology: the help texts live in the Radiology copy file, listed here so every settings page has one
         'radiology-scans': helpOf(radiologyCopy.scans.help),
         'radiology-consumables': helpOf(radiologyCopy.consumables.help),
-        'radiology-upload': helpOf(radiologyCopy.upload.help),
         'radiology-options': helpOf(radiologyCopy.options.help),
         'print-values': {
           what: 'These are short texts you define once, such as a helpline number, and then place on a printed slip, receipt or prescription.',
@@ -2271,6 +2269,9 @@ export const coreCopy = {
       uploadThere: '{n} already there',
       uploadNothing: 'Nothing yet',
       uploadNotYet: 'Not available yet',
+      uploadSample: 'Download sample',
+      uploadChoose: 'Upload',
+      uploadFileInput: 'Excel file to upload',
       uploadWarnDoctors:
         'This hospital has no doctors yet. Upload the staff (with a doctor role) first, or the fees have nobody to belong to.',
       uploadWarnModule:
@@ -3123,6 +3124,8 @@ export const coreCopy = {
         'Columns: Code, Name, Modality (XRAY, USG, CT, MRI, MAMMOGRAPHY, DEXA, FLUOROSCOPY or OTHER) and Price. Start date, Contrast possible, Preparation note and Active are optional. Only the kinds of scan Indigo switched on for your hospital are accepted.',
     } as Record<string, string>,
     sample: 'Download the sample file',
+    openingStockPointer: 'Opening stock is loaded in Pharmacy, not here.',
+    openingStockLink: 'Go to Pharmacy stock',
     fileLabel: 'Excel file (.xlsx)',
     upload: 'Upload and check',
     uploading: 'Uploading…',

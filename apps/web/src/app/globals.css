@@ -2573,6 +2573,30 @@
     display: none;
   }
 
+  /* The upload page: the sample link and the Upload button sit level with their neighbouring controls. */
+  .upload-sample-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-input-height);
+  }
+
+  .upload-file-input {
+    display: flex;
+    align-items: center;
+    block-size: var(--size-input-height);
+    padding-block: 0;
+    line-height: calc(var(--size-input-height) - 2px);
+  }
+
+  .upload-go {
+    block-size: var(--size-input-height);
+  }
+
+  .import-batch {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--space-3);
+  }
+
   .settings-sample {
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--font-size-input);

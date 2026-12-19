@@ -183,7 +183,7 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
     page.getByRole('region', { name: /^This upload/ }).getByText(copy.imports.states.saved),
   ).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
+  await page.goto('/app/pharmacy?tab=medicines');
   await openFromMenu(page, copy.pharmacy.nav.items.suppliers!);
   await search(page, good);
   const row = rowOf(page, supplierNameFor(good));

@@ -37,7 +37,16 @@ import {
   type ScansResponse,
 } from '@/lib/radiology/types';
 import { sessionConfig } from '@/config/session';
-import { findSettingsSection, visibleSettingsSections } from '@/config/settings-sections';
+import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
+import { importTypesFor } from '@/lib/imports/types';
+import {
+  findSettingsSection,
+  mayOpenSection,
+  SETTINGS_BASE_ROUTE,
+  SETTINGS_SECTION_REDIRECTS,
+  visibleSettingsSections,
+} from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -134,14 +143,20 @@ export default async function SettingsSectionPage({
       area === 'administration' ||
       mayReadHospital ||
       s.group === 'pharmacy' ||
-      s.group === 'radiology',
+      s.group === 'radiology' ||
+      Boolean(s.anyPermission),
   );
+  const moved = SETTINGS_SECTION_REDIRECTS[sectionId];
+  if (area === 'settings' && moved) {
+    redirect(`${SETTINGS_BASE_ROUTE}/${moved}`);
+  }
   const section = findSettingsSection(sectionId);
   if (
     area === 'settings' &&
     !mayReadHospital &&
     section?.group !== 'pharmacy' &&
-    section?.group !== 'radiology'
+    section?.group !== 'radiology' &&
+    !section?.anyPermission
   ) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
@@ -161,10 +176,7 @@ export default async function SettingsSectionPage({
     );
   }
   // Per-section permission (each section lists its own); a Pharmacy section also needs the module on.
-  if (
-    !session.permissions?.includes(section.permission) ||
-    !sections.some((s) => s.id === section.id)
-  ) {
+  if (!mayOpenSection(section, session.permissions) || !sections.some((s) => s.id === section.id)) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
 
@@ -201,20 +213,6 @@ export default async function SettingsSectionPage({
       <ReportSendingScreen
         initial={options.status === 'ok' ? options.data : null}
         initialErrorCode={options.status === 'ok' ? null : serverErrorCode(options)}
-      />
-    );
-  }
-  if (section.id === 'radiology-upload') {
-    const batches = await fetchStaffOnServer<ImportListResponse>(API_IMPORTS, {
-      page: 1,
-      pageSize: importScreenConfig.historyPageSize,
-    });
-    content = (
-      <ImportsScreen
-        initial={batches.status === 'ok' ? batches.data : null}
-        initialErrorCode={batches.status === 'ok' ? null : serverErrorCode(batches)}
-        allowPrices
-        onlyTypes={['RADIOLOGY_SCANS']}
       />
     );
   }
@@ -415,6 +413,12 @@ export default async function SettingsSectionPage({
         initial={batches.status === 'ok' ? batches.data : null}
         initialErrorCode={batches.status === 'ok' ? null : serverErrorCode(batches)}
         allowPrices={session.permissions?.includes('opd.prices.write') ?? false}
+        onlyTypes={importTypesFor(session.permissions)}
+        openingStockHref={
+          session.permissions?.includes(PHARMACY_PERMISSION.stockReceive)
+            ? pharmacyTabHref('stock')
+            : undefined
+        }
       />
     );
   }

@@ -82,7 +82,7 @@ describe('SuppliersScreen', () => {
     renderScreen();
     expect(screen.getByRole('button', { name: copy.add })).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.upload }).getAttribute('href')).toBe(
-      '/app/pharmacy/upload',
+      '/app/settings/upload-lists',
     );
     expect(screen.getByRole('link', { name: copy.download })).toBeTruthy();
   });

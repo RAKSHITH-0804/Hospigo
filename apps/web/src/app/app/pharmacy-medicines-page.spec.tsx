@@ -200,28 +200,8 @@ describe('Pharmacy page, Suppliers tab (P1-2)', () => {
   });
 });
 
-describe('Pharmacy upload page (P1-1)', () => {
-  it('sends a person without masters.write back to the dashboard', async () => {
-    permissions = ['pharmacy.masters.read'];
-    await expect(PharmacyUploadPage()).rejects.toThrow('REDIRECT:/app?notice=no-permission');
-    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/medicines|suppliers/));
-  });
-
-  it('offers the two Pharmacy lists and nothing else, with a way back', async () => {
-    permissions = ['pharmacy.masters.write'];
-    fetchMock.mockResolvedValue({
-      status: 'ok',
-      data: { items: [], total: 0, page: 1, pageSize: 10 },
-    });
-    render(await PharmacyUploadPage());
-    expect(screen.getByRole('link', { name: copy.upload.back }).getAttribute('href')).toBe(
-      '/app/pharmacy?tab=medicines',
-    );
-    const select = screen.getByLabelText(staffCopy.imports.typeLabel) as HTMLSelectElement;
-    // the two Pharmacy lists, and none of the OPD lists
-    expect([...select.options].map((o) => o.value)).toEqual(['MEDICINES', 'SUPPLIERS']);
-    expect(screen.getByRole('link', { name: staffCopy.imports.sample }).getAttribute('href')).toBe(
-      '/api/staff/imports/templates/MEDICINES',
-    );
+describe('Pharmacy upload page', () => {
+  it('moved: it sends everyone to the one Upload lists page in Settings', () => {
+    expect(() => PharmacyUploadPage()).toThrow('REDIRECT:/app/settings/upload-lists');
   });
 });

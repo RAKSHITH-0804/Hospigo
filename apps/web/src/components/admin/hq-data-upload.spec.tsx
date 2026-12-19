@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HqDataUpload } from '@/components/admin/hq-data-upload';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -64,6 +64,43 @@ describe('HQ Data upload', () => {
       allowPrices: true,
       onlyTypes: ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS', 'RADIOLOGY_SCANS', 'STAFF'],
     });
+  });
+
+  it('every step has its own Download sample and Upload buttons; the file chosen is handed to the one preview below', async () => {
+    api.mockResolvedValue({
+      ok: true,
+      data: { types: ['STAFF', 'TESTS'], counts, modules: ['OPD'] },
+    });
+    const { container } = render(<HqDataUpload hospitalId="h1" canUpload />);
+    expect(await screen.findByText(copy.uploadSteps.doctorFees!)).toBeTruthy();
+    // six rows with six Upload buttons; a list that is not offered has no sample link and its Upload button is off
+    expect(screen.getAllByRole('link', { name: new RegExp(copy.uploadSample) })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: new RegExp(copy.uploadChoose) })).toHaveLength(6);
+    expect(
+      screen
+        .getByRole('link', { name: `${copy.uploadSample}: ${copy.uploadSteps.tests}` })
+        .getAttribute('href'),
+    ).toBe('/api/staff/indigo/hospitals/h1/imports/templates/TESTS');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: `${copy.uploadChoose}: ${copy.uploadSteps.suppliers}`,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    // the form of the screen below is hidden: the rows are the only buttons
+    await waitFor(() => expect(screenProps).toHaveBeenCalled());
+    expect(screenProps.mock.calls.at(-1)![0]).toMatchObject({ hideForm: true, external: null });
+    // choosing a file on the Tests row hands that file to the screen as a Tests upload
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    const file = new File(['x'], 'tests.xlsx');
+    fireEvent.click(
+      screen.getByRole('button', { name: `${copy.uploadChoose}: ${copy.uploadSteps.tests}` }),
+    );
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() =>
+      expect(screenProps.mock.calls.at(-1)![0].external).toMatchObject({ type: 'TESTS', file }),
+    );
   });
 
   it('asks nothing without the permission, and says so', () => {
