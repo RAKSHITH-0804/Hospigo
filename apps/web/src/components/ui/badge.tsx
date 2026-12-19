@@ -21,7 +21,7 @@ export const Badge = forwardRef<
       ref={ref}
       data-slot="badge"
       className={cn(
-        'inline-flex items-center rounded-full px-[var(--space-3)] py-[var(--space-1)] type-small font-medium',
+        'inline-flex items-center whitespace-nowrap rounded-full px-[var(--space-3)] py-[var(--space-1)] type-small font-medium',
         VARIANT_CLASS[variant],
         className,
       )}

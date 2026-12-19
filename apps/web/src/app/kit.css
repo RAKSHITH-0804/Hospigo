@@ -247,7 +247,7 @@ button.kit-stat:hover {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 12rem;
+  min-width: min(100%, 18rem);
 }
 .kit-search-icon {
   position: absolute;

@@ -1789,9 +1789,7 @@
   }
 
   .shell-user-menu-email {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     font-size: var(--font-size-body);
     color: var(--muted-foreground);
   }

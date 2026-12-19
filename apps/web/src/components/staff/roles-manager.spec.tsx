@@ -86,9 +86,9 @@ describe('RolesManager', () => {
     expect(within(sys).getByText(copy.readyMade)).toBeTruthy();
     expect(within(sys).getByText(copy.fixedNote)).toBeTruthy();
     expect(within(sys).queryByRole('button')).toBeNull();
-    expect(within(sys).getByText(/2 powers · 1 people hold it/)).toBeTruthy();
+    expect(within(sys).getByText(/Powers: 2 · Held by 1/)).toBeTruthy();
     const mine = screen.getByText('Lab clerk').closest('li') as HTMLElement;
-    expect(within(mine).getByText(/1 powers · Nobody holds it/)).toBeTruthy();
+    expect(within(mine).getByText(/Powers: 1 · Held by nobody/)).toBeTruthy();
     expect(within(mine).getByRole('button', { name: `Lab clerk: ${copy.edit}` })).toBeTruthy();
   });
 

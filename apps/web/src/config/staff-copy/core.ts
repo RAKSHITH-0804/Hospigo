@@ -1712,9 +1712,9 @@ export const coreCopy = {
       empty: 'No roles yet.',
       readyMade: 'Ready-made',
       switchedOff: 'Deactivated',
-      heldBy: '{n} people hold it',
-      heldByNone: 'Nobody holds it',
-      powers: '{n} powers',
+      heldBy: 'Held by {n}',
+      heldByNone: 'Held by nobody',
+      powers: 'Powers: {n}',
       fixedNote: 'Ready-made roles cannot be changed here.',
       form: {
         addTitle: 'Add role',
