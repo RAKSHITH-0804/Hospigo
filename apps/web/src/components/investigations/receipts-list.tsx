@@ -198,7 +198,12 @@ export function ReceiptsList({
         <EmptyState title={q ? copy.empty : copy.emptyAll} />
       ) : (
         <div aria-busy={loading}>
-          <DataTable<ReceiptRow> columns={columns} rows={data.items} ariaLabel={copy.title} />
+          <DataTable<ReceiptRow>
+            columns={columns}
+            rows={data.items}
+            ariaLabel={copy.title}
+            stackOnPhone
+          />
           <Pagination
             className="pt-[var(--space-3)]"
             page={page}

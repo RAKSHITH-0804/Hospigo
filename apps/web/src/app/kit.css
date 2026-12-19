@@ -2155,3 +2155,58 @@ label.field-label {
     overflow-y: auto;
   }
 }
+/* a table wider than the screen scrolls inside its own box and keeps its first column in view */
+@media (width < 48rem) {
+  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--card);
+    box-shadow: 0.0625rem 0 0 var(--border);
+  }
+  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) thead th:first-child {
+    background: var(--table-header, var(--card));
+  }
+}
+@media (width <= 48rem), (pointer: coarse) {
+  td a:not(.ui-btn) {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+/* breadcrumbs: each part is centred on the line, also when its link is a 40 px target */
+.kit-breadcrumb ol {
+  align-items: center;
+}
+.kit-breadcrumb li {
+  display: flex;
+  align-items: center;
+}
+/* a whole money amount fits its tile on a phone: one tile per row on the narrowest screens, a smaller size on the others */
+@media (width < 40rem) {
+  .stat-grid,
+  .kit-card-grid:has(> .kit-stat),
+  .kit-card-grid:has(> a > .kit-stat) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+  .shell-main .kit-stat .kit-stat-value {
+    font-size: clamp(1.125rem, 5vw, 1.5rem);
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+}
+/* the buttons of a form, a Settings page or a dialog share the whole row on a phone (full-width buttons) */
+@media (width < 40rem) {
+  :is(.settings-actions, .form-actions, .modal-foot) > :is(button, a) {
+    flex: 1 1 8rem;
+    justify-content: center;
+  }
+}
+/* a print page opened on a screen: a sheet wider than the screen scrolls inside its own box instead of being cut off */
+@media screen {
+  .print-root {
+    max-width: 100vw;
+    overflow-x: auto;
+  }
+}

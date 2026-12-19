@@ -155,7 +155,6 @@ export function RadiologyTotals({
                   ariaLabel={copy.scansTitle}
                   columns={scanColumns}
                   rows={data.topScans.map((r) => ({ ...r, id: r.code }))}
-                  stackOnPhone
                 />
               </CardContent>
             </Card>
