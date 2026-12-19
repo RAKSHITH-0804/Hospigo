@@ -324,6 +324,8 @@ test('the patient page Overview for a doctor: the person cards, no bills card an
   await expect(cards.getByRole('region', { name: record.sectionDemographics })).toBeVisible();
   await expect(cards.getByRole('region', { name: ov.sectionRegistration })).toBeVisible();
   await expect(cards.getByRole('region', { name: ov.sectionRecentBills })).toHaveCount(0);
+  // the streamed page holds a hidden copy of the cards until it has finished loading
+  await expect(cards).toHaveCount(1);
   await expect(cards).not.toContainText('₹');
   await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
 });
