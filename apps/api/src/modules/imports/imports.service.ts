@@ -24,6 +24,7 @@ import {
   IMPORT_HQ_TYPES,
   IMPORT_LIMITS,
   IMPORT_PHARMACY_ONLY_TYPES,
+  IMPORT_HELP_LINES,
   IMPORT_PHARMACY_TYPES,
   IMPORT_PRICE_TYPES,
   IMPORT_RADIOLOGY_TYPES,
@@ -214,19 +215,7 @@ export class ImportsService {
     const columns = IMPORT_COLUMNS[typeCode];
     sheet.columns = columns.map((c) => ({ header: c.header, key: c.key, width: 24 }));
     sheet.getRow(1).font = { bold: true };
-    for (const sample of IMPORT_SAMPLE_ROWS[typeCode]) {
-      const row: Record<string, ExcelJS.CellValue> = {};
-      for (const c of columns) {
-        const v = sample[c.key] ?? '';
-        if (v === '') {
-          // An optional column stays a truly empty cell (an empty text run can upset Excel).
-          continue;
-        }
-        // Text is always written as TEXT (never as a formula); numbers stay numbers.
-        row[c.key] = typeof v === 'number' ? v : { richText: [{ text: String(v) }] };
-      }
-      sheet.addRow(row);
-    }
+    // The Data sheet holds the headings only: a forgotten example row can never be saved by mistake.
     // A second sheet in plain words: what each column is, whether it must be filled, an example, and other names
     // the importer also understands (so a file from the old software often needs no renaming).
     const help = workbook.addWorksheet('How to fill');
@@ -261,6 +250,29 @@ export class ImportsService {
         }
       }
       help.addRow({ column: text(STAFF_IMPORT_HELP_LINES.refused) });
+    }
+    help.addRow({});
+    help.addRow({ column: text(IMPORT_HELP_LINES.dataSheet) });
+    help.addRow({ column: text(IMPORT_HELP_LINES.example) });
+    for (const sample of IMPORT_SAMPLE_ROWS[typeCode]) {
+      help.addRow({
+        column: text(
+          columns
+            .map((c) => sample[c.key] ?? '')
+            .filter((v) => v !== '')
+            .join(' | '),
+        ),
+      });
+    }
+    help.addRow({});
+    if (columns.some((c) => c.key === 'startDate')) {
+      help.addRow({ column: text(IMPORT_HELP_LINES.startDate) });
+    }
+    if (typeCode === 'TESTS') {
+      help.addRow({ column: text(IMPORT_HELP_LINES.modality) });
+    }
+    if (columns.some((c) => c.key === 'active')) {
+      help.addRow({ column: text(IMPORT_HELP_LINES.active) });
     }
     help.addRow({});
     help.addRow({

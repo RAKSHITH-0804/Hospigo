@@ -187,6 +187,42 @@ describe('Radiology scans: Excel upload (HTTP)', () => {
     expect(xr.prices).toHaveLength(1);
   });
 
+  it('a blank Active cell never reactivates a deactivated scan; a new scan with a blank Active cell is active', async () => {
+    const off = await uploaded(
+      k.A,
+      'admin',
+      await xlsx([HEAD, ['UPL-BA1', 'Blank active scan', 'XRAY', 100, '', '', '', 'Yes']]),
+    );
+    await post(k.A, 'admin', off.id);
+    await post(
+      k.A,
+      'admin',
+      (
+        await uploaded(
+          k.A,
+          'admin',
+          await xlsx([HEAD, ['UPL-BA1', 'Blank active scan', 'XRAY', 100, '', '', '', 'No']]),
+        )
+      ).id,
+    );
+    const again = await uploaded(
+      k.A,
+      'admin',
+      await xlsx([
+        HEAD,
+        ['UPL-BA1', 'Blank active scan', 'XRAY', 100, '', '', '', ''],
+        ['UPL-BA2', 'New blank active scan', 'XRAY', 100, '', '', '', ''],
+      ]),
+    );
+    expect(again).toMatchObject({ validRows: 2, unchangedRows: 1 });
+    await post(k.A, 'admin', again.id);
+    const active = async (c: string) =>
+      (await k.owner.chargeItem.findFirstOrThrow({ where: { tenantId: k.A.tenant, code: c } }))
+        .active;
+    expect(await active('UPL-BA1')).toBe(false);
+    expect(await active('UPL-BA2')).toBe(true);
+  });
+
   it('the lab tests list upload still ignores the Radiology lists: the default upload screen offers no scan list', async () => {
     // a lab-masters person sees the lab lists only (the scan list is not among the types they may use)
     expect((await send(k.A, 'recvLab', 'TESTS', await xlsx([HEAD]))).status).toBe(403);

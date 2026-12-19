@@ -233,7 +233,19 @@ function dateOf(cell: RawCell): Read<string | null> {
   ) {
     return { ok: true, value: cell.trim() };
   }
+  // day first, as it is written in India: 25/12/2026 (a single-digit day or month is fine)
+  const dayFirst =
+    typeof cell === 'string' ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cell.trim()) : null;
+  if (dayFirst) {
+    const iso = `${dayFirst[3]}-${dayFirst[2]!.padStart(2, '0')}-${dayFirst[1]!.padStart(2, '0')}`;
+    if (isRealDate(iso)) return { ok: true, value: iso };
+  }
   return { ok: false, reason: 'DATE_INVALID' };
+}
+
+/** A cell with nothing in it (or only spaces): "not given". */
+function isBlankCell(cell: RawCell | undefined): boolean {
+  return cell === null || cell === undefined || (typeof cell === 'string' && cell.trim() === '');
 }
 
 function activeOf(cell: RawCell): Read<boolean> {
@@ -380,8 +392,14 @@ function prepareTest(row: ParsedSheet['rows'][number], ctx: ImportContext): Prep
   const name = textOf(c.name ?? null, IMPORT_LIMITS.nameMax);
   if (!name.ok) return fail('name', name.reason, code.value);
   if (name.value === '') return fail('name', 'NAME_REQUIRED', code.value);
-  const active = activeOf(c.active ?? null);
-  if (!active.ok) return fail('active', active.reason, code.value);
+  const givenActive = activeOf(c.active ?? null);
+  if (!givenActive.ok) return fail('active', givenActive.reason, code.value);
+  // A blank Active cell leaves an existing test as it is (a new test is active): it never reactivates.
+  const known = ctx.tests.get(code.value);
+  const active = {
+    ok: true as const,
+    value: isBlankCell(c.active) && known ? known.active : givenActive.value,
+  };
   const price = amountOf(c.price ?? null);
   if (!price.ok) return fail('price', price.reason, code.value);
   if (price.value === null && active.value) return fail('price', 'PRICE_REQUIRED', code.value);
@@ -573,8 +591,14 @@ function prepareMedicine(row: ParsedSheet['rows'][number], ctx: ImportContext): 
   if (!composition.ok) return fail('composition', composition.reason, code.value);
   const form = textOf(c.form ?? null, IMPORT_LIMITS.formMax);
   if (!form.ok) return fail('form', form.reason, code.value);
-  const active = activeOf(c.active ?? null);
-  if (!active.ok) return fail('active', active.reason, code.value);
+  const givenActive = activeOf(c.active ?? null);
+  if (!givenActive.ok) return fail('active', givenActive.reason, code.value);
+  // A blank Active cell leaves an existing medicine as it is (a new medicine is active): it never reactivates.
+  const knownMedicine = ctx.medicines.get(code.value);
+  const active = {
+    ok: true as const,
+    value: isBlankCell(c.active) && knownMedicine ? knownMedicine.active : givenActive.value,
+  };
   // Pharmacy P1-1 columns: blank = not given = unchanged (a new medicine gets the default).
   const strength = textOf(c.strength ?? null, MEDICINE_LIMITS.strengthMax);
   if (!strength.ok) return fail('strength', strength.reason, code.value);

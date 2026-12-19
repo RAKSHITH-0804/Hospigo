@@ -476,6 +476,18 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
   ],
 };
 
+/** Plain-words lines on the How to fill sheet of a template (the importer follows exactly these rules). */
+export const IMPORT_HELP_LINES = {
+  dataSheet: 'The Data sheet holds the headings only. Type your rows under them.',
+  example: 'An example row (do not copy it unless it is a real row of yours):',
+  startDate:
+    'Start date: an Excel date, or text as yyyy-mm-dd (2026-12-25), or as dd/mm/yyyy with the day first (25/12/2026). Leave it empty to start from today.',
+  modality:
+    'Modality applies only when Category is Radiology. For a lab test leave Modality empty.',
+  active:
+    'Active: Yes or No. A blank Active cell leaves an existing row as it is; a new row with a blank Active cell is active.',
+} as const;
+
 /** A second sample row, so the template shows both visit types of a doctor. */
 export const IMPORT_SAMPLE_ROWS: Record<
   ImportTypeCode,

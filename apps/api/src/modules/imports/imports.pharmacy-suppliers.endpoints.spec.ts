@@ -324,6 +324,36 @@ describe('Pharmacy suppliers: Excel upload (HTTP, hospigo_test)', () => {
       });
     });
 
+    it('a blank Active cell never reactivates a deactivated supplier', async () => {
+      const c = code('RA');
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([HEAD, [c, 'Was active', '', '', '', '', '', '', 'Yes']]),
+          )
+        ).id,
+      );
+      await post(
+        t.pharmacyAdmin,
+        (
+          await uploaded(
+            t.pharmacyAdmin,
+            await xlsx([HEAD, [c, 'Was active', '', '', '', '', '', '', 'No']]),
+          )
+        ).id,
+      );
+      expect((await row(c)).active).toBe(false);
+      const again = await uploaded(
+        t.pharmacyAdmin,
+        await xlsx([HEAD, [c, 'Was active', '', '', '', '', '', '', '']]),
+      );
+      expect((await rowsOf(t.pharmacyAdmin, again.id)).map((r) => r.action)).toEqual(['NONE']);
+      await http().post(`/imports/${again.id}/cancel`).set(auth(t.pharmacyAdmin)).expect(200);
+      expect((await row(c)).active).toBe(false);
+    });
+
     it('bad values become exceptions with the field and a reason, and are never saved', async () => {
       const mk = (patch: Record<number, unknown>) => {
         const base: unknown[] = [code(), 'Bad one', '', '', '', '', '', '', 'Yes'];
