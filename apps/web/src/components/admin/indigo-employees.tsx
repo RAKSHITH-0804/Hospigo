@@ -175,22 +175,20 @@ function EmployeeCard({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
+          {copy.employeeSaveHospitals}
+        </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => void savePerms()}>
           {hqCopy.permissionsSave}
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void toggle()}>
+          {active ? copy.employeeOff : copy.employeeOn}
         </Button>
         {permsSaved ? (
           <p role="status" className="type-small">
             {hqCopy.permissionsSaved}
           </p>
         ) : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
-          {copy.employeeSaveHospitals}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void toggle()}>
-          {active ? copy.employeeOff : copy.employeeOn}
-        </Button>
         {saved ? (
           <p role="status" className="type-small">
             {copy.employeeSaved}

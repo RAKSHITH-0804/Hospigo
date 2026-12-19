@@ -313,11 +313,16 @@ function SuperAdminTab({
           rows={list}
           columns={[
             {
+              // name and login share one column so the table (and the reset button) fits a tablet
               id: 'name',
-              header: staffCopy.hqUi.users.colName,
-              cell: (user) => <span className="font-semibold">{user.displayName}</span>,
+              header: `${staffCopy.hqUi.users.colName} / ${staffCopy.hqUi.users.colLogin}`,
+              cell: (user) => (
+                <div className="flex flex-col">
+                  <span className="font-semibold">{user.displayName}</span>
+                  <span className="type-small text-muted-foreground">{user.email}</span>
+                </div>
+              ),
             },
-            { id: 'login', header: staffCopy.hqUi.users.colLogin, cell: (user) => user.email },
             {
               id: 'role',
               header: staffCopy.hqUi.users.colRole,
@@ -344,6 +349,7 @@ function SuperAdminTab({
               cell: (user) =>
                 user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,
               hideOnPhone: true,
+              nowrap: true,
             },
             {
               id: 'action',
