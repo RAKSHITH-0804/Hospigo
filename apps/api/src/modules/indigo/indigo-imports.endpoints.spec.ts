@@ -277,8 +277,124 @@ describe('HQ data upload: Indigo uploads master data for a hospital through its 
       orderBy: { createdAt: 'asc' },
     });
     expect(prices.map((p) => p.amountPaise)).toEqual([35000, 40000]);
-    // the price rows need a hospital author: the technical owner; the batches, lines and HQ log name the real person
-    expect(prices.every((p) => p.createdBy === ownerUserA)).toBe(true);
+    // the price rows name the real HQ person as author, never a hospital user (not even the hospital's Super Admin)
+    expect(
+      prices.every(
+        (p) =>
+          p.createdBy === null &&
+          p.createdByHqUserId === hqAdmin.id &&
+          p.createdByHqName === 'Ravi admin',
+      ),
+    ).toBe(true);
+    expect(prices.some((p) => p.createdBy === ownerUserA)).toBe(false);
+  });
+
+  it('a doctor fee uploaded by HQ names the HQ person as author; the price history shows "HQ: <name>"; a row needs exactly one kind of author', async () => {
+    const doc = await owner.user.create({
+      data: {
+        tenantId: hospitalA,
+        code: `DR${stamp}`.slice(0, 40),
+        email: `hqu_dr_${stamp}@example.test`,
+        displayName: 'Dr Meera Rao',
+        passwordHash: 'x',
+      },
+    });
+    const branch = (await owner.branch.findFirst({ where: { tenantId: hospitalA } }))!;
+    await owner.userBranch.create({
+      data: { tenantId: hospitalA, userId: doc.id, branchId: branch.id },
+    });
+    const profile = await owner.doctorProfile.create({
+      data: { tenantId: hospitalA, userId: doc.id, code: `HQDR${stamp}`, availabilityOn: true },
+    });
+    const file = await xlsx([
+      ['Doctor code', 'Visit type', 'Fee', 'Start date'],
+      [profile.code, 'NEW', 600, '2027-02-01'],
+    ]);
+    const up = await upload(hqAdmin.token, hospitalA, 'DOCTOR_FEES', file);
+    expect(up.status).toBe(202);
+    const b = await batchOf(hqAdmin.token, hospitalA, up.body.id);
+    expect(b.validRows).toBe(1);
+    await http()
+      .post(`${base(hospitalA)}/${b.id}/approve`)
+      .set(auth(hqAdmin.token))
+      .expect(200);
+    await http()
+      .post(`${base(hospitalA)}/${b.id}/post`)
+      .set(auth(hqAdmin.token))
+      .expect(202);
+    await imports.idle();
+    const after = await owner.importBatch.findUnique({ where: { id: b.id } });
+    expect([after?.status, after?.errorMessage]).toEqual(['POSTED', null]);
+    const fees = await owner.doctorFee.findMany({
+      where: { tenantId: hospitalA, doctorProfileId: profile.id },
+    });
+    expect(fees).toHaveLength(1);
+    expect(fees[0]).toMatchObject({
+      createdBy: null,
+      createdByHqUserId: hqAdmin.id,
+      createdByHqName: 'Ravi admin',
+    });
+    // the hospital's price history names the HQ person, for fees and for test prices
+    const feeHistory = await http()
+      .get('/opd/prices/history')
+      .query({ doctorProfileId: profile.id, visitType: 'NEW' })
+      .set(auth(hospitalToken))
+      .expect(200);
+    expect(feeHistory.body.items.map((v: { createdByName: string }) => v.createdByName)).toEqual([
+      'HQ: Ravi admin',
+    ]);
+    const item = await owner.chargeItem.findFirst({
+      where: { tenantId: hospitalA, code: 'HQ-CBC' },
+    });
+    const itemHistory = await http()
+      .get('/opd/prices/history')
+      .query({ itemId: item!.id })
+      .set(auth(hospitalToken))
+      .expect(200);
+    expect(
+      itemHistory.body.items.every(
+        (v: { createdByName: string }) => v.createdByName === 'HQ: Ravi admin',
+      ),
+    ).toBe(true);
+
+    // the database refuses a row with no author, or with both kinds of author, on both tables
+    const base_ = {
+      tenantId: hospitalA,
+      amountPaise: 1,
+      effectiveFrom: new Date('2040-01-01'),
+    };
+    const feeRow = { ...base_, doctorProfileId: profile.id, visitType: 'NEW' as const };
+    const itemRow = { ...base_, chargeItemId: item!.id };
+    await expect(owner.doctorFee.create({ data: feeRow })).rejects.toThrow();
+    await expect(
+      owner.doctorFee.create({
+        data: {
+          ...feeRow,
+          createdBy: ownerUserA,
+          createdByHqUserId: hqAdmin.id,
+          createdByHqName: 'Ravi admin',
+        },
+      }),
+    ).rejects.toThrow();
+    await expect(owner.chargeItemPrice.create({ data: itemRow })).rejects.toThrow();
+    await expect(
+      owner.chargeItemPrice.create({
+        data: {
+          ...itemRow,
+          createdBy: ownerUserA,
+          createdByHqUserId: hqAdmin.id,
+          createdByHqName: 'Ravi admin',
+        },
+      }),
+    ).rejects.toThrow();
+    // an HQ author without its name snapshot is refused too
+    await expect(
+      owner.chargeItemPrice.create({ data: { ...itemRow, createdByHqUserId: hqAdmin.id } }),
+    ).rejects.toThrow();
+    // a hospital author still works (old rows and hospital screens are unchanged)
+    await expect(
+      owner.chargeItemPrice.create({ data: { ...itemRow, createdBy: ownerUserA } }),
+    ).resolves.toBeTruthy();
   });
 
   it('every batch and line names the HQ person, never a hospital person; the hospital sees it too', async () => {
@@ -399,10 +515,9 @@ describe('HQ data upload: Indigo uploads master data for a hospital through its 
           .set(auth(hqAdmin.token))
       ).status,
     ).toBe(404);
-    // a hospital that has no Super Admin has no technical owner: a clear conflict, not a half upload
+    // no hospital person is needed as an author any more: a hospital without a Super Admin takes an upload too
     const noAdmin = await upload(hqAdmin.token, noAdminHospital, 'TESTS', file);
-    expect(noAdmin.status).toBe(409);
-    expect(await owner.importBatch.count({ where: { tenantId: noAdminHospital } })).toBe(0);
+    expect(noAdmin.status).toBe(202);
   });
 
   it('files are checked like the hospital screen: bad bytes, odd ids and a missing file are refused', async () => {

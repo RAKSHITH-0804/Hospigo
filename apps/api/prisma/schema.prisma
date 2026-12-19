@@ -1368,17 +1368,20 @@ model ChargeItem {
 }
 
 model ChargeItemPrice {
-  id            String   @id @default(cuid())
-  tenantId      String   @map("tenant_id")
-  chargeItemId  String   @map("charge_item_id")
-  amountPaise   Int      @map("amount_paise")
-  effectiveFrom DateTime @map("effective_from") @db.Timestamptz(3)
-  createdBy     String   @map("created_by")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  chargeItemId      String   @map("charge_item_id")
+  amountPaise       Int      @map("amount_paise")
+  effectiveFrom     DateTime @map("effective_from") @db.Timestamptz(3)
+  /// Null when an Indigo (HQ) upload wrote the price: then createdByHqUserId and createdByHqName say who.
+  createdBy         String?  @map("created_by")
+  createdByHqUserId String?  @map("created_by_hq_user_id")
+  createdByHqName   String?  @map("created_by_hq_name")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital   Hospital   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   chargeItem ChargeItem @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
-  creator    User       @relation("ChargeItemPriceCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  creator    User?      @relation("ChargeItemPriceCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, chargeItemId, effectiveFrom])
@@ -1387,21 +1390,24 @@ model ChargeItemPrice {
 }
 
 model DoctorFee {
-  id              String    @id @default(cuid())
-  tenantId        String    @map("tenant_id")
-  doctorProfileId String    @map("doctor_profile_id")
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  doctorProfileId   String    @map("doctor_profile_id")
   /// Step 9: null = the doctor's hospital-wide fee; a branch id = the fee in that branch only.
-  branchId        String?   @map("branch_id")
-  visitType       VisitType @map("visit_type")
-  amountPaise     Int       @map("amount_paise")
-  effectiveFrom   DateTime  @map("effective_from") @db.Timestamptz(3)
-  createdBy       String    @map("created_by")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  branchId          String?   @map("branch_id")
+  visitType         VisitType @map("visit_type")
+  amountPaise       Int       @map("amount_paise")
+  effectiveFrom     DateTime  @map("effective_from") @db.Timestamptz(3)
+  /// Null when an Indigo (HQ) upload wrote the fee: then createdByHqUserId and createdByHqName say who.
+  createdBy         String?   @map("created_by")
+  createdByHqUserId String?   @map("created_by_hq_user_id")
+  createdByHqName   String?   @map("created_by_hq_name")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   doctor   DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   branch   Branch?       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  creator  User          @relation("DoctorFeeCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  creator  User?         @relation("DoctorFeeCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   billLines BillLine[]
 

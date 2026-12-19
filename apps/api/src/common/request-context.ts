@@ -24,8 +24,6 @@ export type RequestContext = {
     id: string;
     name: string;
     role: 'HQ_ADMIN' | 'HQ_STAFF';
-    /** The hospital's technical owner (an active Super Admin): only the author column of a price row needs a hospital user. */
-    ownerUserId?: string;
   };
   /** Request-scoped AccessService memo (keys are stable strings). */
   accessMemo?: Map<string, unknown>;

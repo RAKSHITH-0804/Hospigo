@@ -83,12 +83,11 @@ class ImportStaleError extends Error {
 }
 
 /**
- * A price row needs a hospital user as its author (a foreign key). For an Indigo upload that is the hospital's
- * technical owner; the batch, the log lines and HQ's log still name the real HQ person.
+ * A price row of an Indigo upload names the real HQ person (see PricesService): no hospital user is passed, so the
+ * row's author is the HQ person from the request context and never a hospital user.
  */
 function priceActor(actor: ImportActor): HospitalActor {
-  const owner = getContext()?.hqActor?.ownerUserId;
-  return { ...actor, userId: owner ?? actor.userId ?? '' };
+  return { ...actor, userId: actor.userId ?? '' };
 }
 
 /** An upload made by an Indigo person is shown with their name and the word HQ. */

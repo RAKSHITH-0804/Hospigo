@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { getContext } from '../../common/request-context';
 import { AccessService } from '../access/access.service';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
@@ -42,9 +43,36 @@ export type PriceVersionView = {
   amountPaise: number;
   effectiveFrom: string;
   createdAt: string;
+  /** A hospital person's name, or "HQ: <name>" when an Indigo upload wrote the row. */
   createdByName: string | null;
   inEffect: boolean;
 };
+
+/**
+ * Who wrote a price row. An Indigo (HQ) upload runs with no hospital user (userId is empty) and the real HQ person in
+ * the request context: the row then names that person and never a hospital user.
+ */
+function priceAuthor(actor: Actor): {
+  createdBy: string | null;
+  createdByHqUserId: string | null;
+  createdByHqName: string | null;
+} {
+  const hq = getContext()?.hqActor;
+  if (!actor.userId && hq) {
+    return { createdBy: null, createdByHqUserId: hq.id, createdByHqName: hq.name };
+  }
+  return { createdBy: actor.userId, createdByHqUserId: null, createdByHqName: null };
+}
+
+/**
+ * True while an Indigo (HQ) person works for a hospital through the tenant door: there is no hospital user, so no branch
+ * scope of a user to check. The HQ permission and the hospital in scope were checked at the door, and the branch is
+ * still looked up inside the hospital.
+ */
+function isHqDoor(): boolean {
+  const ctx = getContext();
+  return !ctx?.userId && !!ctx?.hqActor;
+}
 
 export type PriceChangeResult = {
   /** False when the amount was already the latest price: nothing was written. */
@@ -240,7 +268,10 @@ export class PricesService {
     if (!branch) {
       priceInvalid('branchId', 'BRANCH_NOT_FOUND');
     }
-    if ((await this.access.hospitalWideBranches('opd.prices.write', 'OPD')).length > 0) {
+    if (
+      isHqDoor() ||
+      (await this.access.hospitalWideBranches('opd.prices.write', 'OPD')).length > 0
+    ) {
       return;
     }
     if (!(await this.access.permittedBranches('opd.prices.write', 'OPD')).includes(branchId)) {
@@ -295,7 +326,8 @@ export class PricesService {
         amountPaise: number;
         effectiveFrom: Date;
         createdAt: Date;
-        createdBy: string;
+        createdBy: string | null;
+        createdByHqName: string | null;
       };
       let versions: Version[];
       if (target.kind === 'ITEM') {
@@ -316,6 +348,7 @@ export class PricesService {
             effectiveFrom: true,
             createdAt: true,
             createdBy: true,
+            createdByHqName: true,
           },
         });
       } else {
@@ -345,11 +378,15 @@ export class PricesService {
             effectiveFrom: true,
             createdAt: true,
             createdBy: true,
+            createdByHqName: true,
           },
         });
       }
       const users = await tx.user.findMany({
-        where: { tenantId, id: { in: [...new Set(versions.map((v) => v.createdBy))] } },
+        where: {
+          tenantId,
+          id: { in: [...new Set(versions.flatMap((v) => (v.createdBy ? [v.createdBy] : [])))] },
+        },
         select: { id: true, displayName: true },
       });
       const names = new Map(users.map((u) => [u.id, u.displayName]));
@@ -361,7 +398,9 @@ export class PricesService {
           amountPaise: v.amountPaise,
           effectiveFrom: v.effectiveFrom.toISOString(),
           createdAt: v.createdAt.toISOString(),
-          createdByName: names.get(v.createdBy) ?? null,
+          createdByName: v.createdByHqName
+            ? `${C.hqAuthorPrefix}${v.createdByHqName}`
+            : ((v.createdBy && names.get(v.createdBy)) ?? null),
           inEffect: v.id === inEffectId,
         })),
       };
@@ -443,13 +482,13 @@ export class PricesService {
         chargeItemId: itemId,
         amountPaise: input.amountPaise,
         effectiveFrom: start,
-        createdBy: actor.userId,
+        ...priceAuthor(actor),
       },
     });
     await tx.auditLog.create({
       data: {
         tenantId,
-        actorUserId: actor.userId,
+        actorUserId: actor.userId || null,
         branchId: actor.branchId,
         action: PRICE_AUDIT.chargeItemPriceChanged,
         entityType: 'charge_item_price',
@@ -486,6 +525,9 @@ export class PricesService {
     branchId: string | null,
   ): Promise<void> {
     if (branchId === null) {
+      if (isHqDoor()) {
+        return;
+      }
       if ((await this.access.hospitalWideBranches('opd.prices.write', 'OPD')).length === 0) {
         throw opdError(403, OpdErrorCode.PRICE_SCOPE_FORBIDDEN);
       }
@@ -594,13 +636,13 @@ export class PricesService {
         visitType: input.visitType,
         amountPaise: input.amountPaise,
         effectiveFrom: start,
-        createdBy: actor.userId,
+        ...priceAuthor(actor),
       },
     });
     await tx.auditLog.create({
       data: {
         tenantId,
-        actorUserId: actor.userId,
+        actorUserId: actor.userId || null,
         branchId: actor.branchId,
         action: PRICE_AUDIT.doctorFeeChanged,
         entityType: 'doctor_fee',

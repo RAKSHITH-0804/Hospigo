@@ -12,7 +12,6 @@ import { HqScopeService } from './hq-scope.service';
 type Door = {
   hospitalId: string;
   branchId: string;
-  ownerUserId: string;
   person: { id: string; name: string; role: 'HQ_ADMIN' | 'HQ_STAFF' };
 };
 
@@ -37,7 +36,7 @@ export class IndigoImportsService {
     private readonly vault: StaffCredentialVault,
   ) {}
 
-  /** Checks the HQ permission and the hospital in scope, then finds the technical owner and the main branch. */
+  /** Checks the HQ permission and the hospital in scope, then finds the main branch. */
   private async door(hqUserId: string, hospitalId: string): Promise<Door> {
     await this.perms.require(hqUserId, 'hq.upload');
     const visible = await this.scope.hospitals(hqUserId);
@@ -51,25 +50,20 @@ export class IndigoImportsService {
     if (!person?.isActive) {
       throw new ForbiddenException();
     }
-    const admins = await this.hq.$queryRaw<
-      Array<{ id: string; is_active: boolean }>
-    >`SELECT id, is_active FROM hq_list_superadmins(${hospitalId})`;
-    const admin = admins.find((a) => a.is_active);
     const main = await this.hq.branch.findFirst({
       where: { tenantId: hospitalId, isActive: true },
       orderBy: [{ isMain: 'desc' }, { name: 'asc' }],
       select: { id: true },
     });
-    if (!admin || !main) {
+    if (!main) {
       throw new HttpException(
-        { statusCode: 409, code: 'INDIGO_CONFLICT', field: 'superAdmin', reason: 'NONE' },
+        { statusCode: 409, code: 'INDIGO_CONFLICT', field: 'branch', reason: 'NONE' },
         409,
       );
     }
     return {
       hospitalId,
       branchId: main.id,
-      ownerUserId: admin.id,
       person: {
         id: person.id,
         name: person.displayName,
@@ -88,7 +82,7 @@ export class IndigoImportsService {
         activeBranchId: door.branchId,
         requestId: randomUUID(),
         activityModule: 'HQ',
-        hqActor: { ...door.person, ownerUserId: door.ownerUserId },
+        hqActor: door.person,
       },
       () => fn(actor),
     );
