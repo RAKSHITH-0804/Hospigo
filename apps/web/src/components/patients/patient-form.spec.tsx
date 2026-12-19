@@ -220,6 +220,13 @@ describe('PatientForm (register)', () => {
     expect(field('Notes')).toBeTruthy();
   });
 
+  it('the age hint tells staff to type the age only when the date of birth is not known', async () => {
+    await renderRegister();
+    const hint = document.getElementById(ageBox().getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('Type it only if the date of birth is not known.');
+    expect(form.ageHint).toBe('Type it only if the date of birth is not known.');
+  });
+
   it('renders required asterisks from form-config and +91 phone prefix', async () => {
     await renderRegister();
     expect(screen.getByLabelText(/^Full name/).getAttribute('aria-required')).toBe('true');

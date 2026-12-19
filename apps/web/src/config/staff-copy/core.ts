@@ -400,7 +400,7 @@ export const coreCopy = {
       dobPlaceholder: 'dd-mm-yyyy',
       dobTypedHint: 'Type dd-mm-yyyy or dd/mm/yyyy.',
       agePlaceholder: 'Age in years',
-      ageHint: 'Worked out from the date of birth. Type it only if the date of birth is not known.',
+      ageHint: 'Type it only if the date of birth is not known.',
       fieldErrorAgeOrDobRequired: 'Enter the date of birth or the age.',
       registrationDate: 'Registration date',
       nextUhidLabel: 'Next UHID',
@@ -680,7 +680,7 @@ export const coreCopy = {
           ],
         },
         'upload-lists': {
-          what: 'Load many tests with prices, doctor fees or medicines at once from an Excel file instead of typing them one by one.',
+          what: 'Load many tests with prices, doctor fees, medicines, suppliers or scans at once from an Excel file instead of typing them one by one. The lists you may use depend on your permissions.',
           steps: [
             'Choose the list and press Download the sample file. Fill it in and keep the headings in the first row. Each row is matched by its code.',
             'Choose your file and press Upload and check. It is read in the background and nothing is saved yet.',
@@ -3099,7 +3099,7 @@ export const coreCopy = {
     },
     title: 'Upload lists',
     description:
-      'Load tests with prices, doctor fees or medicines from an Excel file. You see a preview first; nothing is saved until you approve and save.',
+      'Choose a list, download its sample file, fill it in and upload it. You see a preview first; nothing is saved until you approve and save.',
     typeLabel: 'List',
     types: {
       TESTS: 'Tests and prices',
@@ -3110,7 +3110,7 @@ export const coreCopy = {
       STAFF: 'Staff and doctors',
     } as Record<string, string>,
     typeHints: {
-      TESTS: 'Columns: Code, Name, Price. Start date and Active are optional.',
+      TESTS: 'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests.',
       DOCTOR_FEES:
         'Columns: Doctor code, Visit type (NEW or FOLLOW_UP), Fee. Start date and Branch code are optional. Leave Branch code empty for the hospital-wide fee of the doctor, or type a branch code for the fee of that branch only (an Admin may use only the code of their own branch). Every doctor needs a NEW row (or one already saved). A FOLLOW_UP row is optional: without it a follow-up costs the new-visit fee.',
       MEDICINES:

@@ -90,9 +90,9 @@ export const activityCopy = {
   actionTypes: {
     LOGIN: 'Sign-in',
     LOGOUT: 'Sign-out',
-    CREATE: 'Create',
+    CREATE: 'Added or recorded',
     UPDATE: 'Change',
-    DELETE: 'Remove or cancel',
+    DELETE: 'Removed, cancelled or rejected',
     UPLOAD: 'Upload',
     VIEW: 'Opening',
     PRINT: 'Print',
@@ -100,6 +100,6 @@ export const activityCopy = {
     EXPORT: 'Export',
     SECURITY: 'Password and security',
     ACCESS: 'Roles and permissions',
-    OTHER: 'Other',
+    OTHER: 'Other actions',
   } as Record<string, string>,
 } as const;
