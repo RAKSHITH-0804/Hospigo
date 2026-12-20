@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { closeSessions, copy, sharedSession, waitForPaidVisit } from './helpers';
 
-/** A prescription print opened for a visit with no completed consultation says so in plain words (with a Back button). */
+/** A prescription print and a patient report print opened for a visit with no completed consultation say so in plain words (with a Back button). */
 test.afterAll(closeSessions);
 
-test('prescription print of a visit without a completed consultation: plain message and Back', async ({
+test('prescription and patient report prints of a visit without a completed consultation: plain message and Back', async ({
   browser,
 }) => {
   const stamp = Date.now();
@@ -32,6 +32,16 @@ test('prescription print of a visit without a completed consultation: plain mess
   await expect(back).toBeVisible();
   await page.goto(patientUrl);
   await page.goto(`/print/opd/visits/${visitId}/prescription`);
+  await page.getByRole('button', { name: copy.back }).click();
+  await expect(page).toHaveURL(patientUrl);
+
+  // the patient report says the same, in its own words, with the same Back button
+  await page.goto(`/print/opd/visits/${visitId}/report`);
+  await expect(page.locator('[data-print-error]')).toHaveText(
+    copy.print.patientReport.notReadyTitle,
+  );
+  await expect(page.locator('body')).not.toContainText('Something went wrong');
+  await expect(page.getByRole('button', { name: copy.back })).toBeVisible();
   await page.getByRole('button', { name: copy.back }).click();
   await expect(page).toHaveURL(patientUrl);
 });
