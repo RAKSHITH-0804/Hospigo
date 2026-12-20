@@ -1973,7 +1973,8 @@ export const coreCopy = {
       pageTitle: 'Patient report',
       notFoundTitle: 'Patient report not found',
       notFoundDescription: 'This visit does not exist or you cannot open it.',
-      notReadyTitle: 'The patient report is not ready',
+      notReadyTitle:
+        'This visit has no completed consultation yet, so there is no patient report to print.',
       notReadyDescription: 'It can be printed once the doctor has completed the consultation.',
       switchedOffTitle: 'Printing patient reports is switched off',
       switchedOffDescription: 'An Admin can switch it on in Settings, under Printing.',

@@ -48,6 +48,10 @@ export default async function PatientReportPrintPage({
   if (consult.status === 'notFound') {
     return <PrintBareMessage>{copy.notFoundTitle}</PrintBareMessage>;
   }
+  // the print route answers 409 for a visit whose consultation is not completed: say so in plain words
+  if (consult.status === 'error' && consult.apiCode === 'VISIT_NOT_COMPLETED') {
+    return <PrintBareMessage withBack>{copy.notReadyTitle}</PrintBareMessage>;
+  }
   if (consult.status !== 'ok') {
     return <PrintBareMessage>{errorMessageFor(serverErrorCode(consult))}</PrintBareMessage>;
   }
@@ -55,7 +59,7 @@ export default async function PatientReportPrintPage({
     consult.data.visit.status !== 'COMPLETED' ||
     consult.data.consultation?.status !== 'COMPLETED'
   ) {
-    return <PrintBareMessage>{copy.notReadyTitle}</PrintBareMessage>;
+    return <PrintBareMessage withBack>{copy.notReadyTitle}</PrintBareMessage>;
   }
   const template = readTemplate(templateResult);
   if (template && !template.enabled) {

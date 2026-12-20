@@ -444,6 +444,32 @@ describe('patient report print page (direct printing)', () => {
     expect(copy.pageTitle).toBeTruthy();
   });
 
+  it('does not print a consultation that is not completed: a plain message and a Back button', async () => {
+    sessionMock.mockResolvedValue(session(['opd.notes.read']));
+    routes.set('/opd/visits/p1/consultation', ok(completedConsult('IN_CONSULTATION')));
+    const { container } = render(await PatientReportPrintPage(idParams));
+    expect(screen.getByText(copy.notReadyTitle)).toBeTruthy();
+    expect(copy.notReadyTitle).toMatch(/no completed consultation yet/);
+    expect(screen.queryByText(staffCopy.errors.tryAgain)).toBeNull();
+    expect(container.querySelector('[data-print-ready]')).toBeNull();
+    expect(container.querySelector('[data-print-error]')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: staffCopy.back })).toBeTruthy();
+  });
+
+  it('a person who may only print gets the plain not-completed message and a Back button when the API refuses with 409', async () => {
+    sessionMock.mockResolvedValue(session(['opd.prints.clinical']));
+    routes.set('/opd/visits/p1/print-data', {
+      status: 'error',
+      code: 'UNKNOWN',
+      apiCode: 'VISIT_NOT_COMPLETED',
+    });
+    const { container } = render(await PatientReportPrintPage(idParams));
+    expect(screen.getByText(copy.notReadyTitle)).toBeTruthy();
+    expect(screen.queryByText(staffCopy.errors.tryAgain)).toBeNull();
+    expect(container.querySelector('[data-print-error]')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: staffCopy.back })).toBeTruthy();
+  });
+
   it('says so when it is switched off in the template', async () => {
     sessionMock.mockResolvedValue(session(['opd.notes.read']));
     routes.set('/opd/visits/p1/consultation', ok(completedConsult()));
