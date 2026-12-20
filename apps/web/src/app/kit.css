@@ -2157,7 +2157,9 @@ label.field-label {
 }
 /* a table wider than the screen scrolls inside its own box and keeps its first column in view */
 @media (width < 48rem) {
-  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) :is(th, td):first-child {
+  :is(.ui-table-wrap, .overflow-x-auto)
+    > table:not(.data-table-stack, .data-table-fields-table)
+    :is(th, td):first-child {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -2166,6 +2168,83 @@ label.field-label {
   }
   :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) thead th:first-child {
     background: var(--table-header, var(--card));
+  }
+}
+/* A table of short facts (Vitals fields). The box decides, not the screen: a tablet beside the Settings menu has a narrow box too.
+   Wide box: the normal table. Narrow box: a card per row, the facts in an aligned grid (four across), the buttons on their own line.
+   On a phone (screen under 40rem): one fact under another, each with its heading, so unit, type and range are in even places. */
+.data-table-fields {
+  container: data-table-fields / inline-size;
+}
+@container data-table-fields (width < 44rem) {
+  .data-table-fields-table,
+  .data-table-fields-table tbody {
+    display: block;
+    inline-size: 100%;
+  }
+  .data-table-fields-table thead {
+    position: absolute;
+    inline-size: 0.0625rem;
+    block-size: 0.0625rem;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .data-table-fields-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--sp-2) var(--sp-3);
+    padding: var(--sp-3);
+  }
+  .data-table-fields-table tbody tr + tr {
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+  .data-table-fields-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .data-table-fields-table tbody td:first-child,
+  .data-table-fields-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+  /* the buttons: a whole line, from the left, wrapping if need be (the table rule keeps them one line at the right, 1% wide) */
+  .data-table-fields-table tbody td:last-child {
+    width: auto;
+    white-space: normal;
+  }
+  .data-table-fields-table tbody td > .cluster {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  /* the heading of a fact sits above it; the name and the buttons need none */
+  .data-table-fields-table tbody td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+  }
+}
+@media (width < 40rem) {
+  .data-table-fields-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .data-table-fields-table tbody td[data-label]:not(:first-child) {
+    display: grid;
+    grid-template-columns: minmax(5rem, 35%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--sp-3);
+    min-height: var(--size-touch);
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+  .data-table-fields-table tbody td[data-label]:not(:first-child)::before {
+    display: inline;
+  }
+  /* a pill keeps its own size instead of filling the value column */
+  .data-table-fields-table tbody td[data-label]:not(:first-child) > * {
+    justify-self: start;
   }
 }
 @media (width <= 48rem), (pointer: coarse) {

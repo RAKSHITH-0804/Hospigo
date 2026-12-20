@@ -31,6 +31,7 @@ export function DataTable<T extends { id: string }>({
   selectedId,
   onRowSelect,
   stackOnPhone,
+  cardsWhenNarrow,
 }: {
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -40,11 +41,26 @@ export function DataTable<T extends { id: string }>({
   onRowSelect?: (id: string) => void;
   /** On a phone each row becomes a small card (for tables that are not sorted by header). */
   stackOnPhone?: boolean;
+  /**
+   * For a table of short facts and a row of buttons (Vitals fields): when the table's OWN box is narrow (a phone, or a
+   * tablet beside the Settings menu) every row becomes a card, with the facts in an aligned grid (four across, one
+   * under another below 40rem) and the buttons on a line of their own. Every column shows; none is dropped.
+   */
+  cardsWhenNarrow?: boolean;
 }) {
   return (
-    <div className="ui-table-wrap w-full overflow-x-auto">
+    <div
+      className={cn(
+        'ui-table-wrap w-full overflow-x-auto',
+        cardsWhenNarrow ? 'data-table-fields' : undefined,
+      )}
+    >
       <table
-        className={cn('ui-table w-full text-left', stackOnPhone ? 'data-table-stack' : undefined)}
+        className={cn(
+          'ui-table w-full text-left',
+          stackOnPhone ? 'data-table-stack' : undefined,
+          cardsWhenNarrow ? 'data-table-fields-table' : undefined,
+        )}
         aria-label={ariaLabel}
       >
         {caption ? <caption className="sr-only">{caption}</caption> : null}

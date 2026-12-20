@@ -66,6 +66,29 @@ describe('DataTable on a phone', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(3);
   });
 
+  it('cardsWhenNarrow only adds classes (box and table); the table is still a real table with all its columns', () => {
+    const { container, rerender } = render(
+      <DataTable ariaLabel="Demo" rows={rows} columns={columns} />,
+    );
+    expect(container.querySelector('.data-table-fields')).toBeNull();
+    rerender(<DataTable ariaLabel="Demo" rows={rows} columns={columns} cardsWhenNarrow />);
+    expect(container.querySelector('.ui-table-wrap')?.className).toContain('data-table-fields');
+    expect(screen.getByRole('table').className).toContain('data-table-fields-table');
+    expect(screen.getByRole('table').className).not.toContain('data-table-stack');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+  });
+
+  it('the card rules of cardsWhenNarrow exist: the box decides, one column on a phone, the buttons on their own line', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../../app/kit.css'), 'utf8');
+    expect(css).toMatch(/\.data-table-fields\s*\{\s*container: data-table-fields \/ inline-size/);
+    expect(css).toMatch(/@container data-table-fields \(width < 44rem\)/);
+    expect(css).toMatch(
+      /@media \(width < 40rem\)\s*\{\s*\.data-table-fields-table tbody tr\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/,
+    );
+    // the old "buttons cell is 1% wide, one line" table rule must not shrink the buttons of a card
+    expect(css).toMatch(/td:last-child\s*\{\s*width: auto/);
+  });
+
   it('the phone rules exist in the style sheet', () => {
     const css = fs.readFileSync(path.join(__dirname, '../../app/globals.css'), 'utf8');
     expect(css).toMatch(
