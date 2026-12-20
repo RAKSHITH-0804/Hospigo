@@ -198,6 +198,15 @@ export async function layoutFindings(
       if (bottom - cr.top < cr.height * 0.5) add('empty-area', label(card));
     }
 
+    // 9b a search box is as tall as its input: no blank bands above or below it (a flex-basis inside a column did this)
+    for (const box of document.querySelectorAll('.kit-search')) {
+      const input = box.querySelector('input');
+      if (!vis(box) || !input) continue;
+      if (box.getBoundingClientRect().height > input.getBoundingClientRect().height + 4) {
+        add('search-band', label(box));
+      }
+    }
+
     // 10 buttons covered by something else, or off the screen (scrolls each into view once)
     const covered = new Set<string>();
     let seen = 0;

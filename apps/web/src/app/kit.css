@@ -2261,11 +2261,12 @@ label.field-label {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-/* a search box takes the whole row on a phone (beside its own button, if it has one) */
+/* a search box takes the whole row on a phone (beside its own button, if it has one). The 12rem is a minimum WIDTH, never a
+ flex-basis: inside a column (the Pharmacy counter) a basis is a HEIGHT and left blank bands above and below the box. */
 @media (width < 40rem) {
   .kit-search {
-    min-width: 0;
-    flex: 1 1 12rem;
+    min-width: min(100%, 12rem);
+    flex: 1 1 auto;
     max-width: none;
   }
 }
