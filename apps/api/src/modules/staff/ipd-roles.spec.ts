@@ -33,6 +33,9 @@ const ALL_IPD_CODES = [
 /** Only the Super Admin and Admin roles start with these, and they must be held to be given. */
 const APPROVAL_AND_SETUP = ['ipd.refunds.approve', 'ipd.discounts.approve', 'ipd.setup.write'];
 
+/** Not on the floor: it can only be given by someone who holds it (OPD has nothing like it). */
+const NOT_ON_FLOOR = [...APPROVAL_AND_SETUP, 'ipd.discharge'];
+
 const BY_TEMPLATE: Record<string, readonly string[]> = {
   RECEPTIONIST: [
     'ipd.board.read',
@@ -106,16 +109,16 @@ describe('IPD permission catalog and starting sets', () => {
     }
   });
 
-  it('the daily-work codes are on the floor; the approval and set-up codes are not', () => {
+  it('the daily-work codes are on the floor; discharge, approval and set-up codes are not', () => {
     expect(sorted(FLOOR_PERMISSION_CODES.filter(isIpd))).toEqual(
-      sorted(ALL_IPD_CODES.filter((c) => !APPROVAL_AND_SETUP.includes(c))),
+      sorted(ALL_IPD_CODES.filter((c) => !NOT_ON_FLOOR.includes(c))),
     );
-    // whatever a ready-made role starts with can be given by whoever may give roles
-    for (const codes of Object.values(BY_TEMPLATE)) {
-      for (const code of codes) {
-        expect(FLOOR_PERMISSION_CODES).toContain(code);
-        expect(APPROVAL_AND_SETUP).not.toContain(code);
-      }
+    // no ready-made role starts with an approval or set-up code; the only one off the floor is the doctor's discharge
+    for (const [key, codes] of Object.entries(BY_TEMPLATE)) {
+      expect(codes.filter((c) => APPROVAL_AND_SETUP.includes(c))).toEqual([]);
+      expect(codes.filter((c) => !FLOOR_PERMISSION_CODES.includes(c))).toEqual(
+        key === 'DOCTOR' ? ['ipd.discharge'] : [],
+      );
     }
   });
 });

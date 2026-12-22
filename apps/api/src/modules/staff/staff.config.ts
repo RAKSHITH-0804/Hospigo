@@ -73,6 +73,7 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'pharmacy.stock.check',
   // Inpatient daily work (reception, ward nurse, consultant doctor). ipd.refunds.approve, ipd.discounts.approve and
   // ipd.setup.write are NOT here on purpose: only a person who holds them (Super Admin, Admin) may give them.
+  // ipd.discharge is not here either (OPD has no equivalent): giving it, or the Doctor set, needs a holder.
   'ipd.board.read',
   'ipd.admissions.read',
   'ipd.admissions.create',
@@ -82,7 +83,6 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'ipd.charges.read',
   'ipd.insurance.manage',
   'ipd.discharge.request',
-  'ipd.discharge',
   'ipd.sheets.read',
   'ipd.sheets.write',
   'ipd.sheets.sign',
