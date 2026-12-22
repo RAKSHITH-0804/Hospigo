@@ -1,0 +1,130 @@
+import { PERMISSIONS, MODULES } from '../../../prisma/seeds/modules';
+import {
+  ADMIN_EXCLUDED_PERMISSION_CODES,
+  SUPER_ADMIN_EXCLUDED_PERMISSION_CODES,
+} from '../../database/system-roles';
+import { moduleOfPath } from '../activity/activity.config';
+import { FLOOR_PERMISSION_CODES, ROLE_TEMPLATES } from './staff.config';
+
+/** IPD foundations: the permission codes, who starts with which, and the activity log module (no database). */
+const ALL_IPD_CODES = [
+  'ipd.board.read',
+  'ipd.admissions.read',
+  'ipd.admissions.create',
+  'ipd.beds.allot',
+  'ipd.deposits.collect',
+  'ipd.refunds.request',
+  'ipd.refunds.approve',
+  'ipd.discounts.approve',
+  'ipd.setup.write',
+  'ipd.charges.read',
+  'ipd.insurance.manage',
+  'ipd.discharge.request',
+  'ipd.discharge',
+  'ipd.sheets.read',
+  'ipd.sheets.write',
+  'ipd.sheets.sign',
+  'ipd.tally.write',
+  'ipd.tally.sign',
+  'ipd.orders.raise',
+  'ipd.indent.raise',
+];
+
+/** Only the Super Admin and Admin roles start with these, and they must be held to be given. */
+const APPROVAL_AND_SETUP = ['ipd.refunds.approve', 'ipd.discounts.approve', 'ipd.setup.write'];
+
+const BY_TEMPLATE: Record<string, readonly string[]> = {
+  RECEPTIONIST: [
+    'ipd.board.read',
+    'ipd.admissions.read',
+    'ipd.admissions.create',
+    'ipd.beds.allot',
+    'ipd.deposits.collect',
+    'ipd.refunds.request',
+    'ipd.charges.read',
+    'ipd.insurance.manage',
+    'ipd.discharge.request',
+  ],
+  NURSE: [
+    'ipd.board.read',
+    'ipd.admissions.read',
+    'ipd.sheets.read',
+    'ipd.sheets.write',
+    'ipd.tally.write',
+    'ipd.orders.raise',
+    'ipd.indent.raise',
+    'ipd.discharge.request',
+  ],
+  DOCTOR: [
+    'ipd.admissions.read',
+    'ipd.sheets.read',
+    'ipd.sheets.write',
+    'ipd.sheets.sign',
+    'ipd.tally.sign',
+    'ipd.discharge',
+  ],
+};
+
+const isIpd = (code: string) => code.startsWith('ipd.');
+const sorted = (list: readonly string[]) => [...list].sort();
+
+describe('IPD permission catalog and starting sets', () => {
+  it('has exactly the 20 codes, each once and with a plain description', () => {
+    const rows = PERMISSIONS.filter((p) => isIpd(p.code));
+    expect(sorted(rows.map((p) => p.code))).toEqual(sorted(ALL_IPD_CODES));
+    for (const p of rows) {
+      expect(p.description.trim().length).toBeGreaterThan(5);
+      expect(p.description).not.toMatch(/\b(demo|mock|test|seed|sample)\b/i);
+    }
+  });
+
+  it('the Inpatient module is in the catalog once, and no OT or Emergency module was added', () => {
+    const codes = MODULES.map((m) => m.code as string);
+    expect(codes.filter((c) => c === 'IPD')).toHaveLength(1);
+    expect(codes).not.toContain('OT');
+    expect(codes).not.toContain('EMERGENCY');
+  });
+
+  it('the Receptionist, Nurse and Doctor starting sets hold exactly their codes; no other role holds one', () => {
+    for (const t of ROLE_TEMPLATES) {
+      expect([t.key, sorted(t.permissions.filter(isIpd))]).toEqual([
+        t.key,
+        sorted(BY_TEMPLATE[t.key] ?? []),
+      ]);
+    }
+    for (const key of Object.keys(BY_TEMPLATE)) {
+      expect(ROLE_TEMPLATES.map((t) => t.key)).toContain(key);
+    }
+  });
+
+  it('Super Admin and Admin are held back from none of them: neither exclusion list has an IPD code', () => {
+    for (const code of [
+      ...ADMIN_EXCLUDED_PERMISSION_CODES,
+      ...SUPER_ADMIN_EXCLUDED_PERMISSION_CODES,
+    ]) {
+      expect(isIpd(code)).toBe(false);
+    }
+  });
+
+  it('the daily-work codes are on the floor; the approval and set-up codes are not', () => {
+    expect(sorted(FLOOR_PERMISSION_CODES.filter(isIpd))).toEqual(
+      sorted(ALL_IPD_CODES.filter((c) => !APPROVAL_AND_SETUP.includes(c))),
+    );
+    // whatever a ready-made role starts with can be given by whoever may give roles
+    for (const codes of Object.values(BY_TEMPLATE)) {
+      for (const code of codes) {
+        expect(FLOOR_PERMISSION_CODES).toContain(code);
+        expect(APPROVAL_AND_SETUP).not.toContain(code);
+      }
+    }
+  });
+});
+
+describe('Activity log module of the Inpatient routes', () => {
+  it('files /ipd under IPD the way /opd is filed under OPD, and only the whole path segment', () => {
+    expect(moduleOfPath('/ipd')).toBe('IPD');
+    expect(moduleOfPath('/ipd/admissions/abc')).toBe('IPD');
+    expect(moduleOfPath('/opd/visits')).toBe('OPD');
+    expect(moduleOfPath('/ipdx')).toBe('CORE');
+  });
+});

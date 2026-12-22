@@ -1746,6 +1746,7 @@ export const coreCopy = {
         audit: 'Audit',
         branch: 'Branches',
         hospital: 'Hospital settings',
+        ipd: 'Inpatient',
         module: 'Modules',
         opd: 'OPD',
         patients: 'Patients',

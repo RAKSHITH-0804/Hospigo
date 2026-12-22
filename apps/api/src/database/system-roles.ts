@@ -6,6 +6,12 @@ import type { PrismaClient } from '../generated/prisma';
  */
 
 /**
+ * Inpatient (ipd.*) codes are deliberately in NEITHER exclusion list below: the Super Admin and the Admin
+ * receive all of them. The approval and set-up codes (ipd.refunds.approve, ipd.discounts.approve,
+ * ipd.setup.write) belong to these two roles only: no ready-made role holds them and none is a floor code.
+ */
+
+/**
  * Permissions the BRANCH ADMIN role never receives automatically (the SuperAdmin has a shorter list
  * below). Branch Admins read visits and bills, but do not create visits, collect cash, or see clinical data
  * (queue, vitals, consultation notes). Hospitals can still grant them through their own roles.

@@ -71,6 +71,25 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   // the doctor's quantity hint under a medicine (a quantity only). A floor permission so that a hospital or
   // branch WITHOUT the Pharmacy can still give the Doctor role (nobody there holds a Pharmacy code).
   'pharmacy.stock.check',
+  // Inpatient daily work (reception, ward nurse, consultant doctor). ipd.refunds.approve, ipd.discounts.approve and
+  // ipd.setup.write are NOT here on purpose: only a person who holds them (Super Admin, Admin) may give them.
+  'ipd.board.read',
+  'ipd.admissions.read',
+  'ipd.admissions.create',
+  'ipd.beds.allot',
+  'ipd.deposits.collect',
+  'ipd.refunds.request',
+  'ipd.charges.read',
+  'ipd.insurance.manage',
+  'ipd.discharge.request',
+  'ipd.discharge',
+  'ipd.sheets.read',
+  'ipd.sheets.write',
+  'ipd.sheets.sign',
+  'ipd.tally.write',
+  'ipd.tally.sign',
+  'ipd.orders.raise',
+  'ipd.indent.raise',
 ];
 
 /** Ready-made roles a SuperAdmin can start from (the same lists the demo hospitals use). */
@@ -106,6 +125,16 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'radiology.bills.read',
       'radiology.report.read',
       'radiology.status.read',
+      // Inpatient: admission and bed, deposit, refund request, charges, insurance, asking for discharge
+      'ipd.board.read',
+      'ipd.admissions.read',
+      'ipd.admissions.create',
+      'ipd.beds.allot',
+      'ipd.deposits.collect',
+      'ipd.refunds.request',
+      'ipd.charges.read',
+      'ipd.insurance.manage',
+      'ipd.discharge.request',
     ],
   },
   {
@@ -122,6 +151,15 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.notes.read',
       'opd.prints.clinical',
       'opd.reportreview.create',
+      // Inpatient ward work: the board, the sheets, the tally, orders, indents, asking for discharge
+      'ipd.board.read',
+      'ipd.admissions.read',
+      'ipd.sheets.read',
+      'ipd.sheets.write',
+      'ipd.tally.write',
+      'ipd.orders.raise',
+      'ipd.indent.raise',
+      'ipd.discharge.request',
     ],
   },
   {
@@ -144,6 +182,13 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'pharmacy.stock.check',
       // the doctor reads the report of their own patient's scan (only their own visits; never the work list)
       'radiology.report.read',
+      // Inpatient: the consultant reads and signs the sheets and the tally, and discharges
+      'ipd.admissions.read',
+      'ipd.sheets.read',
+      'ipd.sheets.write',
+      'ipd.sheets.sign',
+      'ipd.tally.sign',
+      'ipd.discharge',
     ],
   },
   ...PHARMACY_ROLE_TEMPLATES,

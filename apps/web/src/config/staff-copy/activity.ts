@@ -78,6 +78,7 @@ export const activityCopy = {
   } as Record<string, string>,
   modules: {
     OPD: 'Outpatients',
+    IPD: 'Inpatients',
     PATIENTS: 'Patients',
     PHARMACY: 'Pharmacy',
     RADIOLOGY: 'Radiology',
