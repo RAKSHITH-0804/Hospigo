@@ -11,6 +11,11 @@ export type NumberSeriesBlock =
   | { type: 'FIXED'; text: string }
   | { type: 'SEPARATOR'; text: string }
   | { type: 'FINANCIAL_YEAR'; style: UhidFyStyle }
+  /**
+   * Four digits: the year the counting period started (1 January or 1 April, by the reset rule), or the
+   * calendar year when the series never restarts. Tied to the period, so a restarted count cannot repeat.
+   */
+  | { type: 'YEAR' }
   | { type: 'RUNNING'; width: number };
 
 export type NumberSeriesFormat = NumberSeriesBlock[];
@@ -39,6 +44,9 @@ export function validateNumberSeriesFormat(format: unknown): asserts format is N
         }
         fy += 1;
         break;
+      case 'YEAR':
+        fy += 1;
+        break;
       case 'RUNNING':
         if (typeof b.width !== 'number' || !Number.isInteger(b.width) || b.width < 1) {
           throw new Error('RUNNING block requires integer width >= 1');
@@ -53,13 +61,13 @@ export function validateNumberSeriesFormat(format: unknown): asserts format is N
     throw new Error(`number series format must have exactly one RUNNING block (found ${running})`);
   }
   if (fy < 1) {
-    throw new Error('number series format requires at least one FINANCIAL_YEAR block');
+    throw new Error('number series format requires a year block (FINANCIAL_YEAR or YEAR)');
   }
 }
 
 export function renderNumberSeriesFormat(
   format: NumberSeriesFormat,
-  args: { financialYear: number; running: bigint },
+  args: { financialYear: number; running: bigint; year?: number },
 ): string {
   validateNumberSeriesFormat(format);
   let out = '';
@@ -71,6 +79,12 @@ export function renderNumberSeriesFormat(
         break;
       case 'FINANCIAL_YEAR':
         out += formatFinancialYear(args.financialYear, block.style);
+        break;
+      case 'YEAR':
+        if (args.year === undefined) {
+          throw new Error('a YEAR block needs the year of the counting period');
+        }
+        out += String(args.year);
         break;
       case 'RUNNING':
         out += padRunningNumber(args.running, block.width);

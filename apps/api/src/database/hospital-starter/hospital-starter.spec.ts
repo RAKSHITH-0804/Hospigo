@@ -9,6 +9,7 @@ import {
   runHospitalStarter,
   type StarterOptions,
 } from './hospital-starter';
+import { IP_NUMBER_FORMAT } from '../../modules/numbering/ip-number';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -112,6 +113,16 @@ describe('hospital starter script (hospigo_test only)', () => {
     }
   });
 
+  it('the IP numbers start on the calendar year in their fixed format, whatever the bill numbers were given', async () => {
+    const h = await emptyHospital();
+    await runHospitalStarter(owner, options(h.code, { resetRule: 'NEVER', fyStartMonth: 7 }));
+    const row = await owner.numberSeriesSettings.findUniqueOrThrow({
+      where: { tenantId_series: { tenantId: h.tenantId, series: 'IP_ADMISSION' } },
+    });
+    expect(row).toMatchObject({ resetRule: 'FINANCIAL_YEAR', fyStartMonth: 1 });
+    expect(row.format).toEqual(IP_NUMBER_FORMAT);
+  });
+
   it('dry run prints what it would do and changes nothing', async () => {
     const h = await emptyHospital();
     const before = await counts(h.tenantId);
@@ -122,6 +133,7 @@ describe('hospital starter script (hospigo_test only)', () => {
         'Payment mode CASH',
         'Vitals field pulse',
         'Number series BILL',
+        'Number series IP_ADMISSION',
         'OPD rules',
         'Registration charge item (no price yet)',
         'Patient number (UHID) format',
@@ -268,7 +280,7 @@ describe('hospital starter script (hospigo_test only)', () => {
     expect(c).toMatchObject({
       paymentModes: 3,
       vitals: 7,
-      series: 3,
+      series: 4, // bill, receipt, refund and the IP numbers
       settings: 1,
       chargeItems: 1,
       fieldSettings: catalog,

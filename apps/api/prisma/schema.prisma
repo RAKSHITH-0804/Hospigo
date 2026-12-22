@@ -1212,6 +1212,8 @@ enum NumberSeriesKind {
   BILL
   RECEIPT
   REFUND
+  /// The inpatient (IP) number of an admission, such as 2026/0409. Separate from the UHID.
+  IP_ADMISSION
 
   @@map("number_series_kind")
 }

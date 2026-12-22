@@ -4,6 +4,7 @@ import {
   type PaymentModeRow,
   type PaymentModesResponse,
   type SeriesKind,
+  type SeriesReset,
   type SeriesResponse,
   type SeriesRow,
   type VitalsFieldRow,
@@ -85,7 +86,7 @@ export function changeNumberSeries(
     separator?: string;
     fyStyle?: 'SHORT' | 'LONG';
     width?: number;
-    resetRule?: 'NEVER' | 'FINANCIAL_YEAR';
+    resetRule?: SeriesReset;
     fyStartMonth?: number;
   },
 ): Promise<PatientsApiResult<SeriesRow>> {

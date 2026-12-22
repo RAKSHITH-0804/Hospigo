@@ -37,7 +37,10 @@ export const MASTERS_ROUTES = {
   numberSeries: '/api/staff/settings/number-series',
 } as const;
 
-export type SeriesKind = 'BILL' | 'RECEIPT' | 'REFUND';
+export type SeriesKind = 'BILL' | 'RECEIPT' | 'REFUND' | 'IP_ADMISSION';
+
+/** When a count starts again. CALENDAR_YEAR is offered by the IP numbers only. */
+export type SeriesReset = 'NEVER' | 'FINANCIAL_YEAR' | 'CALENDAR_YEAR';
 
 export type SeriesRow = {
   series: SeriesKind;
@@ -48,7 +51,7 @@ export type SeriesRow = {
   separator: string;
   fyStyle: 'SHORT' | 'LONG';
   width: number;
-  resetRule: 'NEVER' | 'FINANCIAL_YEAR';
+  resetRule: SeriesReset;
   fyStartMonth: number;
   /** A number of the series exists: the reset rule and the financial year start can no longer change. */
   locked: boolean;

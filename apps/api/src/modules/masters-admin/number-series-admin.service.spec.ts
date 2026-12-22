@@ -22,6 +22,7 @@ function setup(opts: { issued?: string[]; counters?: Counter[]; hospitalWide?: b
     audits: [] as unknown[],
   };
   const tx = {
+    $executeRaw: async () => 1, // the row lock on the series settings
     opdSettings: {
       updateMany: async () => ({ count: 1 }),
       findUnique: async () => ({ timezone: 'Asia/Kolkata' }),

@@ -2668,7 +2668,22 @@ export const coreCopy = {
         BILL: 'Bill numbers',
         RECEIPT: 'Receipt numbers',
         REFUND: 'Refund numbers',
+        // singular, so the hospital's own word for "IP number" applies to it
+        IP_ADMISSION: 'IP number',
       } as Record<string, string>,
+      ipHint:
+        'Each admission gets its own number, for example 2026/0409. The UHID of the patient does not change.',
+      ipResetCalendar: 'A new count starts every year on 1 January.',
+      ipResetFinancial: 'A new count starts every year on 1 April.',
+      ipOptionCalendar: 'Start again every 1 January',
+      ipOptionFinancial: 'Start again every 1 April',
+      ipLockedNote: 'The count rule is locked: a number was given or a start number was set.',
+      ipLockHint:
+        'This can be changed only until the first IP number is given or a start number is set. After that the count would start again and numbers could repeat.',
+      ipStartWarning: 'Choose the count rule first: setting a start number locks it.',
+      ipChange: 'Change count rule',
+      ipTitle: 'Count rule of {name}',
+      ipSaved: 'Saved. The count rule was changed.',
       notConfigured:
         'This series is not set up yet. It is set up when the hospital is started (the starter script).',
       nextLabel: 'The next number will be',

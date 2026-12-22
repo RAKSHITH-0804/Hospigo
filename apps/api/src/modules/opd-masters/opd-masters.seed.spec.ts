@@ -17,7 +17,7 @@ const EXPECTED = {
   medicines: 300,
   vitals: 7,
   paymentModes: 3,
-  series: 3,
+  series: 4, // bill, receipt, refund and the IP numbers
 } as const;
 
 describe('OPD masters mock seed (idempotent)', () => {
