@@ -1,6 +1,8 @@
 import { isValidElement, type ReactNode } from 'react';
 import IpdLayout from './ipd/layout';
 
+jest.mock('@/components/ipd/ipd-tabs', () => ({ IpdTabs: () => null }));
+
 let permissions: string[] = [];
 let modules = [{ code: 'IPD', name: 'Inpatient' }];
 const redirectMock = jest.fn((to: string) => {
@@ -17,9 +19,10 @@ jest.mock('@/lib/auth/module-guard', () => ({
   }),
 }));
 
+/** The layout answers the section tabs followed by the page itself. */
 const through = async (children: ReactNode) => {
   const out = await IpdLayout({ children });
-  return isValidElement(out) ? out : String(out);
+  return isValidElement<{ children: ReactNode[] }>(out) ? out.props.children[1] : String(out);
 };
 
 beforeEach(() => {

@@ -78,10 +78,10 @@ describe('the hospital own words in the central copy accessor', () => {
     expect(b).toBe('Symptoms');
   });
 
-  it('the 56 terms are all in the list Indigo sets, 32 of them for the Inpatient module', () => {
+  it('the 59 terms are all in the list Indigo sets, 35 of them for the Inpatient module', () => {
     const keys = Object.keys(staffCopy.terms.keys);
-    expect(keys).toHaveLength(56);
-    expect(Object.keys(ipdTermKeys)).toHaveLength(32);
+    expect(keys).toHaveLength(59);
+    expect(Object.keys(ipdTermKeys)).toHaveLength(35);
     for (const key of Object.keys(ipdTermKeys)) {
       expect(keys).toContain(key);
     }

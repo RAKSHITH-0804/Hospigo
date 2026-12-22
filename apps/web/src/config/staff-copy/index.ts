@@ -2,6 +2,7 @@ import { withTerms } from '@/lib/terminology/terms-core';
 import { activityCopy } from './activity';
 import { coreCopy } from './core';
 import { investigationsCopy } from './investigations';
+import { ipdCopy } from './ipd';
 import { notificationsCopy } from './notifications';
 import { opdCopy } from './opd';
 import { pharmacyCopy } from './pharmacy';
@@ -19,6 +20,7 @@ const baseCopy = {
   notifications: notificationsCopy,
   pharmacy: pharmacyCopy,
   radiology: radiologyCopy,
+  ipd: ipdCopy,
 } as const;
 
 /**

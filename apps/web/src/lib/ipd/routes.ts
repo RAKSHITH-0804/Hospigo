@@ -1,0 +1,37 @@
+/** The Inpatient API calls the browser may make through /api/staff/ipd. `:id` is one record id. */
+type Route = { method: 'GET' | 'POST' | 'PUT'; path: string; query?: readonly string[] };
+
+export const IPD_ROUTES: readonly Route[] = [
+  { method: 'GET', path: 'setup' },
+  { method: 'GET', path: 'bed-board' },
+  { method: 'POST', path: 'categories' },
+  { method: 'PUT', path: 'categories/:id' },
+  { method: 'POST', path: 'categories/:id/rates' },
+  { method: 'POST', path: 'categories/:id/remove' },
+  { method: 'POST', path: 'wards' },
+  { method: 'POST', path: 'wards/bulk' },
+  { method: 'PUT', path: 'wards/:id' },
+  { method: 'POST', path: 'wards/:id/remove' },
+  { method: 'POST', path: 'wards/:id/beds' },
+  { method: 'PUT', path: 'beds/:id' },
+  { method: 'POST', path: 'beds/:id/remove' },
+  { method: 'PUT', path: 'settings' },
+];
+
+const ID = /^[A-Za-z0-9_-]{5,60}$/;
+
+/** The API path and the query names for an allowed call, or null. Nothing else is forwarded. */
+export function isAllowedIpdCall(
+  method: Route['method'],
+  segments: readonly string[],
+): { path: string; query: readonly string[] } | null {
+  const route = IPD_ROUTES.find((r) => {
+    const parts = r.path.split('/');
+    return (
+      r.method === method &&
+      parts.length === segments.length &&
+      parts.every((p, i) => (p === ':id' ? ID.test(segments[i]!) : p === segments[i]))
+    );
+  });
+  return route ? { path: `/ipd/${segments.join('/')}`, query: route.query ?? [] } : null;
+}

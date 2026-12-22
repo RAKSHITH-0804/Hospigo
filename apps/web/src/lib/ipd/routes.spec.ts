@@ -1,0 +1,21 @@
+import { isAllowedIpdCall } from './routes';
+
+describe('the Inpatient calls a browser may make', () => {
+  it('passes the listed calls with their ids', () => {
+    expect(isAllowedIpdCall('GET', ['bed-board'])?.path).toBe('/ipd/bed-board');
+    expect(isAllowedIpdCall('POST', ['wards', 'bulk'])?.path).toBe('/ipd/wards/bulk');
+    expect(isAllowedIpdCall('PUT', ['beds', 'abc12345'])?.path).toBe('/ipd/beds/abc12345');
+  });
+
+  it.each([
+    ['GET', ['categories']],
+    ['POST', ['setup']],
+    ['PUT', ['beds', '..']],
+    ['PUT', ['beds', 'abc/../../settings']],
+    ['POST', ['wards', 'abc12345', 'delete']],
+    ['GET', ['..', 'patients']],
+    ['GET', []],
+  ] as const)('refuses %s %j', (method, segments) => {
+    expect(isAllowedIpdCall(method, segments)).toBeNull();
+  });
+});

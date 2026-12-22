@@ -50,6 +50,15 @@ export const activityCopy = {
   results: { SUCCESS: 'Done', FAILURE: 'Failed' } as Record<string, string>,
   /** The plain words of the actions people look for most; any other action is shown from its own name. */
   actions: {
+    IPD_CATEGORY_CREATE: 'Room category added',
+    IPD_CATEGORY_UPDATE: 'Room category changed',
+    IPD_RATE_CREATE: 'Room rate added',
+    IPD_WARD_CREATE: 'Ward or room added',
+    IPD_WARD_BULK_CREATE: 'Rooms added together',
+    IPD_WARD_UPDATE: 'Ward or room changed',
+    IPD_BED_CREATE: 'Beds added',
+    IPD_BED_UPDATE: 'Bed changed',
+    IPD_SETTINGS_UPDATE: 'Inpatient amounts changed',
     AUTH_LOGIN_SUCCESS: 'Signed in',
     AUTH_LOGIN_FAILED: 'Sign-in failed',
     AUTH_LOGIN_FAILED_UNKNOWN_HOSPITAL: 'Sign-in failed (hospital code not known)',

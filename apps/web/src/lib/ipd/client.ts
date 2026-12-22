@@ -1,0 +1,18 @@
+import { patientsApi, type PatientsApiResult } from '@/lib/patients/client';
+import { IPD_ROUTE_BASE, type BedBoard, type IpdSetup } from './types';
+
+/** Browser calls to the Next route handlers of the Inpatient screens. Tokens never reach the browser. */
+export function ipdGet<T>(path: string, signal?: AbortSignal): Promise<PatientsApiResult<T>> {
+  return patientsApi<T>(`${IPD_ROUTE_BASE}/${path}`, signal ? { signal } : {});
+}
+
+export function ipdSend<T = { id: string }>(
+  method: 'POST' | 'PUT',
+  path: string,
+  body: object = {},
+): Promise<PatientsApiResult<T>> {
+  return patientsApi<T>(`${IPD_ROUTE_BASE}/${path}`, { method, body });
+}
+
+export const loadSetup = (): Promise<PatientsApiResult<IpdSetup>> => ipdGet<IpdSetup>('setup');
+export const loadBoard = (): Promise<PatientsApiResult<BedBoard>> => ipdGet<BedBoard>('bed-board');
