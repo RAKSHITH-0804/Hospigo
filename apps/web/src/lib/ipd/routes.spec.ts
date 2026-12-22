@@ -5,6 +5,8 @@ describe('the Inpatient calls a browser may make', () => {
     expect(isAllowedIpdCall('GET', ['bed-board'])?.path).toBe('/ipd/bed-board');
     expect(isAllowedIpdCall('POST', ['wards', 'bulk'])?.path).toBe('/ipd/wards/bulk');
     expect(isAllowedIpdCall('PUT', ['beds', 'abc12345'])?.path).toBe('/ipd/beds/abc12345');
+    expect(isAllowedIpdCall('GET', ['admissions'])?.query).toContain('q');
+    expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'transfer'])).not.toBeNull();
   });
 
   it.each([

@@ -1,0 +1,288 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AdmissionsList } from '@/components/ipd/admissions-list';
+import { AdmissionSlip } from '@/components/ipd/admission-slip';
+import { BedBoardScreen } from '@/components/ipd/bed-board';
+import { NewAdmissionScreen } from '@/components/ipd/new-admission';
+import { PatientFile } from '@/components/ipd/patient-file';
+import { staffCopy } from '@/config/staff-copy';
+import { hospitalLocalToIso } from '@/lib/format-datetime';
+import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
+
+const get = jest.fn();
+const send = jest.fn();
+const board = jest.fn();
+jest.mock('@/lib/ipd/client', () => ({
+  loadBoard: () => board(),
+  loadRooms: () => board(),
+  ipdGet: (...a: unknown[]) => get(...a),
+  ipdSend: (...a: unknown[]) => send(...a),
+}));
+const patients = jest.fn();
+jest.mock('@/lib/patients/client', () => ({
+  ...jest.requireActual('@/lib/patients/client'),
+  patientsApi: (...a: unknown[]) => patients(...a),
+}));
+const push = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push, refresh: jest.fn(), back: jest.fn() }),
+  usePathname: () => '/app/ipd',
+}));
+
+const copy = staffCopy.ipd;
+
+const beds: BedBoard = {
+  categories: [{ id: 'c-gen', name: 'General' }],
+  wards: [
+    {
+      id: 'w-men',
+      name: 'Men ward',
+      categoryId: 'c-gen',
+      categoryName: 'General',
+      gender: 'MALE_ONLY',
+      beds: [
+        { id: 'b-1', bedNo: 1, status: 'AVAILABLE', occupant: null },
+        {
+          id: 'b-2',
+          bedNo: 2,
+          status: 'OCCUPIED',
+          occupant: { admissionId: 'adm-1', ipNumber: '2026/0001', name: 'Suresh Patil' },
+        },
+        { id: 'b-3', bedNo: 3, status: 'CLEANING', occupant: null },
+      ],
+    },
+    {
+      id: 'w-women',
+      name: 'Women ward',
+      categoryId: 'c-gen',
+      categoryName: 'General',
+      gender: 'FEMALE_ONLY',
+      beds: [{ id: 'b-4', bedNo: 1, status: 'AVAILABLE', occupant: null }],
+    },
+  ],
+  waiting: [
+    {
+      admissionId: 'adm-2',
+      ipNumber: '2026/0002',
+      name: 'Kavya Shetty',
+      uhid: 'UH2',
+      gender: 'F',
+      admittedAt: '2026-11-24T04:00:00.000Z',
+    },
+  ],
+};
+
+const file: AdmissionFile = {
+  id: 'adm-1',
+  ipNumber: '2026/0001',
+  status: 'ADMITTED',
+  admittedAt: '2026-11-22T06:00:00.000Z',
+  source: 'EMERGENCY',
+  reason: 'Fever',
+  referredBy: null,
+  mlc: true,
+  insured: false,
+  insurerName: null,
+  policyNumber: null,
+  attender: { name: 'Asha Patil', relation: 'Wife', phone: '9876543210', address: null },
+  patient: { id: 'p1', name: 'Suresh Patil', uhid: 'UH1', gender: 'M', ageYears: 58, phone: null },
+  consultantName: 'Dr. Prakash Rao',
+  bed: { bedId: 'b-2', wardName: 'Men ward', bedNo: 2, bedsInWard: 3, categoryName: 'General' },
+  history: [
+    {
+      id: 'h1',
+      bedId: 'b-2',
+      wardName: 'Men ward',
+      bedNo: 2,
+      bedsInWard: 3,
+      categoryName: 'General',
+      from: '2026-11-22T06:00:00.000Z',
+      to: null,
+      reason: null,
+    },
+  ],
+};
+
+beforeEach(() => {
+  for (const m of [get, send, board, patients, push]) m.mockReset();
+  board.mockResolvedValue({ ok: true, data: beds });
+  send.mockResolvedValue({ ok: true, data: { id: 'adm-9' } });
+});
+
+describe('Bed board with patients', () => {
+  it('shows who is in a bed and who waits; only an allotter gets the buttons', () => {
+    const { rerender } = render(
+      <BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} />,
+    );
+    expect(screen.getByText('Suresh Patil')).toBeTruthy();
+    expect(screen.getByText('Kavya Shetty')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Suresh Patil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: `Kavya Shetty: ${copy.waiting.give}` })).toBeNull();
+    rerender(
+      <BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot canRead />,
+    );
+    expect(screen.getByRole('link', { name: 'Suresh Patil' }).getAttribute('href')).toBe(
+      '/app/ipd/admissions/adm-1',
+    );
+    expect(screen.getByRole('button', { name: `Kavya Shetty: ${copy.waiting.give}` })).toBeTruthy();
+  });
+
+  it('marks a bed cleaned once', async () => {
+    render(<BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot />);
+    const button = screen.getByRole('button', {
+      name: `Men ward, bed 3: ${copy.waiting.cleaned}`,
+    });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(board).toHaveBeenCalled());
+    expect(send.mock.calls).toEqual([['POST', 'beds/b-3/cleaned']]);
+  });
+
+  it('gives a waiting patient a bed, offering only wards that take them', async () => {
+    render(<BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot />);
+    fireEvent.click(screen.getByRole('button', { name: `Kavya Shetty: ${copy.waiting.give}` }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: /General/ }));
+    expect(within(dialog).queryByRole('button', { name: 'Men ward, bed 1' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Women ward' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.waiting.give }));
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith('POST', 'admissions/adm-2/bed', { bedId: 'b-4' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('New admission', () => {
+  const patient = {
+    id: 'p-7',
+    uhid: 'UH7',
+    name: 'Mahesh Hegde',
+    gender: 'M',
+    ageYears: 40,
+    phone: '9000000001',
+  };
+
+  const show = (canAllot = true) =>
+    render(
+      <NewAdmissionScreen
+        doctors={[{ id: 'd-1', name: 'Dr. Prakash Rao', department: null }]}
+        canAllot={canAllot}
+        canRegister={false}
+      />,
+    );
+
+  async function choosePatient() {
+    jest.useFakeTimers();
+    patients.mockResolvedValue({ ok: true, data: { items: [patient] } });
+    fireEvent.change(screen.getByLabelText(copy.admit.search), { target: { value: 'Mahesh' } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    jest.useRealTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Mahesh Hegde/ }));
+  }
+
+  it('has no deposit field anywhere', async () => {
+    const { container } = show();
+    await screen.findByText(copy.picker.choosePatient);
+    expect(container.textContent).not.toMatch(/deposit/i);
+  });
+
+  it('asks for the patient and a bed, then admits once with the chosen bed', async () => {
+    show();
+    const admit = screen.getByRole('button', { name: copy.admit.confirm });
+    fireEvent.click(admit);
+    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needPatient);
+    await choosePatient();
+    fireEvent.click(admit);
+    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needDoctor);
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.click(admit);
+    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needReason);
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.click(admit);
+    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needBed);
+    fireEvent.click(await screen.findByRole('button', { name: /General/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    fireEvent.click(admit);
+    fireEvent.click(admit);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/ipd/admissions/adm-9'));
+    expect(send).toHaveBeenCalledTimes(1);
+    const [method, path, body] = send.mock.calls[0]!;
+    expect([method, path]).toEqual(['POST', 'admissions']);
+    expect(body).toMatchObject({ patientId: 'p-7', bedId: 'b-1', reason: 'Fever', mlc: false });
+    expect(body).not.toHaveProperty('admittedAt');
+    expect((body as { idempotencyKey: string }).idempotencyKey.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('saves without a bed, and shows a refusal in words', async () => {
+    send.mockResolvedValue({
+      ok: false,
+      status: 409,
+      code: 'IPD_CONFLICT',
+      reason: 'PATIENT_ALREADY_ADMITTED',
+    });
+    show(false);
+    expect(screen.queryByRole('button', { name: copy.admit.confirm })).toBeNull();
+    await choosePatient();
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      copy.errors.conflicts.PATIENT_ALREADY_ADMITTED,
+    );
+    expect(send.mock.calls[0]![2]).not.toHaveProperty('bedId');
+  });
+});
+
+describe('Admissions list and patient file', () => {
+  it('lists admissions and asks again when the filter changes', async () => {
+    get.mockResolvedValue({ ok: true, data: { items: [], total: 0, page: 1, pageSize: 25 } });
+    render(
+      <AdmissionsList
+        initial={{ items: [], total: 0, page: 1, pageSize: 25 }}
+        initialErrorCode={null}
+        doctors={[]}
+        categories={[]}
+      />,
+    );
+    expect(screen.getByText(copy.admissions.empty)).toBeTruthy();
+    expect(get).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: copy.admissions.filterAll }));
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(get.mock.calls[0]![0]).toBe('admissions?status=all&page=1');
+  });
+
+  it('shows the file; the transfer button only for an allotter', () => {
+    const { rerender } = render(
+      <PatientFile admissionId="adm-1" initial={file} initialErrorCode={null} canAllot={false} />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Suresh Patil' })).toBeTruthy();
+    expect(screen.getByText('Dr. Prakash Rao')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.file.transfer })).toBeNull();
+    rerender(<PatientFile admissionId="adm-1" initial={file} initialErrorCode={null} canAllot />);
+    expect(screen.getByRole('button', { name: copy.file.transfer })).toBeTruthy();
+  });
+
+  it('the slip carries the IP number and the bed, and no amounts', () => {
+    const { container } = render(
+      <AdmissionSlip
+        file={file}
+        hospitalName="Nandavana Hospital"
+        branchName="Hubballi Main"
+        address=""
+        contact=""
+      />,
+    );
+    expect(screen.getByText('2026/0001')).toBeTruthy();
+    expect(screen.getByText('Men ward, bed 2')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/₹|deposit/i);
+  });
+});
+
+describe('a date and time typed by the hospital', () => {
+  it('is read on the hospital clock, not the browser one', () => {
+    expect(hospitalLocalToIso('2026-11-24T10:00', 'Asia/Kolkata')).toBe('2026-11-24T04:30:00.000Z');
+    expect(hospitalLocalToIso('', 'Asia/Kolkata')).toBe('');
+  });
+});

@@ -4,6 +4,7 @@ type Route = { method: 'GET' | 'POST' | 'PUT'; path: string; query?: readonly st
 export const IPD_ROUTES: readonly Route[] = [
   { method: 'GET', path: 'setup' },
   { method: 'GET', path: 'bed-board' },
+  { method: 'GET', path: 'rooms' },
   { method: 'POST', path: 'categories' },
   { method: 'PUT', path: 'categories/:id' },
   { method: 'POST', path: 'categories/:id/rates' },
@@ -16,6 +17,12 @@ export const IPD_ROUTES: readonly Route[] = [
   { method: 'PUT', path: 'beds/:id' },
   { method: 'POST', path: 'beds/:id/remove' },
   { method: 'PUT', path: 'settings' },
+  { method: 'GET', path: 'admissions', query: ['status', 'doctorId', 'categoryId', 'q', 'page'] },
+  { method: 'GET', path: 'admissions/:id' },
+  { method: 'POST', path: 'admissions' },
+  { method: 'POST', path: 'admissions/:id/bed' },
+  { method: 'POST', path: 'admissions/:id/transfer' },
+  { method: 'POST', path: 'beds/:id/cleaned' },
 ];
 
 const ID = /^[A-Za-z0-9_-]{5,60}$/;

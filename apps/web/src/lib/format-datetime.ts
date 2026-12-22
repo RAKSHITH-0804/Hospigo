@@ -179,6 +179,20 @@ export function hospitalDayBoundary(
   return new Date(wall - offsetMinutes(guess, timeZone) * 60_000).toISOString();
 }
 
+/**
+ * The value of a date-and-time box ("2026-12-08T14:30") read as the hospital's own clock, as an ISO
+ * instant for the API; "" when the box is empty or not a date.
+ */
+export function hospitalLocalToIso(value: string, timeZone: string = hospitalTimeZone()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) {
+    return '';
+  }
+  const [y, m, d, h, min] = match.slice(1).map(Number) as [number, number, number, number, number];
+  const wall = Date.UTC(y, m - 1, d, h, min);
+  return new Date(wall - offsetMinutes(new Date(wall), timeZone) * 60_000).toISOString();
+}
+
 const UTC_NOON = (day: string) => new Date(`${day}T12:00:00.000Z`);
 
 /** "9 Dec" for a plain date (YYYY-MM-DD). */

@@ -19,7 +19,14 @@ export default async function IpdLayout({ children }: { children: ReactNode }) {
   const tabs = staffCopy.ipd.tabs;
   const items: IpdTabItem[] = [];
   if (permissions.includes('ipd.board.read')) {
+    items.push({ href: '/app/ipd', label: tabs.dashboard });
     items.push({ href: '/app/ipd/beds', label: tabs.board });
+  }
+  if (permissions.includes('ipd.admissions.read')) {
+    items.push({ href: '/app/ipd/admissions', label: tabs.admissions });
+  }
+  if (permissions.includes('ipd.admissions.create')) {
+    items.push({ href: '/app/ipd/admissions/new', label: tabs.newAdmission });
   }
   if (permissions.includes('ipd.setup.write')) {
     items.push({ href: '/app/ipd/setup', label: tabs.setup });

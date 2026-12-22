@@ -2,6 +2,10 @@
 export const IPD_API = {
   setup: '/ipd/setup',
   board: '/ipd/bed-board',
+  rooms: '/ipd/rooms',
+  dashboard: '/ipd/dashboard',
+  doctors: '/ipd/doctors',
+  admissions: '/ipd/admissions',
 } as const;
 
 export const IPD_ROUTE_BASE = '/api/staff/ipd';
@@ -47,7 +51,21 @@ export type IpdSetup = {
   settings: IpdAmounts;
 };
 
-export type BoardBed = { id: string; bedNo: number; status: BedStatus };
+export type BoardBed = {
+  id: string;
+  bedNo: number;
+  status: BedStatus;
+  occupant: { admissionId: string; ipNumber: string; name: string } | null;
+};
+
+export type WaitingPatient = {
+  admissionId: string;
+  ipNumber: string;
+  name: string;
+  uhid: string;
+  gender: string | null;
+  admittedAt: string;
+};
 
 export type BoardWard = {
   id: string;
@@ -58,7 +76,89 @@ export type BoardWard = {
   beds: BoardBed[];
 };
 
+/** Room categories and beds with no patient: for the bed picker and the category filter. */
+export type Rooms = {
+  categories: { id: string; name: string }[];
+  wards: {
+    id: string;
+    name: string;
+    categoryId: string;
+    gender: WardGender;
+    beds: { id: string; bedNo: number; status: BedStatus }[];
+  }[];
+};
+
 export type BedBoard = {
   categories: { id: string; name: string }[];
   wards: BoardWard[];
+  waiting: WaitingPatient[];
+};
+
+export type IpdCounts = {
+  bedsInUse: number;
+  free: number;
+  cleaning: number;
+  admittedToday: number;
+  waiting: number;
+};
+
+export type IpdDoctor = { id: string; name: string; department: string | null };
+
+export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED';
+
+export type BedPlace = {
+  bedId: string;
+  wardName: string;
+  bedNo: number;
+  bedsInWard: number;
+  categoryName: string;
+};
+
+export type AdmissionListItem = {
+  id: string;
+  ipNumber: string;
+  patientName: string;
+  uhid: string;
+  consultantName: string;
+  admittedAt: string;
+  status: AdmissionStatus;
+  bed: BedPlace | null;
+};
+
+export type AdmissionList = {
+  items: AdmissionListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type AdmissionFile = {
+  id: string;
+  ipNumber: string;
+  status: AdmissionStatus;
+  admittedAt: string;
+  source: string;
+  reason: string;
+  referredBy: string | null;
+  mlc: boolean;
+  insured: boolean;
+  insurerName: string | null;
+  policyNumber: string | null;
+  attender: {
+    name: string | null;
+    relation: string | null;
+    phone: string | null;
+    address: string | null;
+  };
+  patient: {
+    id: string;
+    name: string;
+    uhid: string;
+    gender: string | null;
+    ageYears: number | null;
+    phone: string | null;
+  };
+  consultantName: string;
+  bed: BedPlace | null;
+  history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];
 };

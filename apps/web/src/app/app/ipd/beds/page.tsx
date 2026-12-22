@@ -20,6 +20,8 @@ export default async function BedBoardPage() {
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
       canSetup={permissions.includes('ipd.setup.write')}
+      canAllot={permissions.includes('ipd.beds.allot')}
+      canRead={permissions.includes('ipd.admissions.read')}
     />
   );
 }

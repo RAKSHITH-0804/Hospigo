@@ -1,0 +1,165 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { BedPicker } from '@/components/ipd/bed-picker';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { InputField } from '@/components/ui/field';
+import { Modal } from '@/components/ui/modal';
+import { staffCopy } from '@/config/staff-copy';
+import { hospitalLocalToIso } from '@/lib/format-datetime';
+import { ipdSend } from '@/lib/ipd/client';
+import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { fill } from '@/lib/opd/clinical-format';
+
+/** One bed change sent once; a refusal stays in the window and the free beds are read again. */
+function useBedChange(onDone: () => void) {
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const busy = useRef(false);
+  const refused = useRef(false);
+
+  async function send(path: string, body: object) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError(null);
+    const result = await ipdSend('POST', path, body);
+    busy.current = false;
+    setSaving(false);
+    if (result.ok) {
+      onDone();
+      return;
+    }
+    refused.current = true;
+    setError(ipdErrorMessage(result));
+    setReloadKey((k) => k + 1);
+  }
+
+  /** Closing after a refusal reads the page again: what it showed was out of date. */
+  const close = (onClose: () => void) => {
+    if (!busy.current) (refused.current ? onDone : onClose)();
+  };
+
+  return { error, setError, saving, reloadKey, send, close };
+}
+
+type Props = {
+  admissionId: string;
+  patientName: string;
+  gender: string | null;
+  onClose: () => void;
+  onDone: () => void;
+};
+
+/** Give a bed to a patient on the waiting list. */
+export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDone }: Props) {
+  const [bedId, setBedId] = useState('');
+  const change = useBedChange(onDone);
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!bedId) {
+      change.setError(staffCopy.ipd.admit.needBed);
+      return;
+    }
+    void change.send(`admissions/${admissionId}/bed`, { bedId });
+  }
+
+  return (
+    <Modal
+      form
+      title={fill(staffCopy.ipd.waiting.giveTitle, { name: patientName })}
+      onClose={close}
+    >
+      <form className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <BedPicker gender={gender} value={bedId} onChange={setBedId} reloadKey={change.reloadKey} />
+        <div className="settings-actions">
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
+          </Button>
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Move a patient to another bed, with when and why. */
+export function TransferDialog({
+  admissionId,
+  patientName,
+  gender,
+  fromBedId,
+  onClose,
+  onDone,
+}: Props & { fromBedId: string }) {
+  const copy = staffCopy.ipd.file;
+  const [bedId, setBedId] = useState('');
+  const [at, setAt] = useState('');
+  const [reason, setReason] = useState('');
+  const half = useRef(false);
+  const change = useBedChange(onDone);
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!bedId) {
+      change.setError(staffCopy.ipd.picker.choose);
+      return;
+    }
+    if (!reason.trim()) {
+      change.setError(copy.needReason);
+      return;
+    }
+    if (half.current) {
+      change.setError(staffCopy.ipd.admit.halfTime);
+      return;
+    }
+    const when = hospitalLocalToIso(at);
+    void change.send(`admissions/${admissionId}/transfer`, {
+      bedId,
+      fromBedId,
+      reason,
+      ...(when ? { at: when } : {}),
+    });
+  }
+
+  return (
+    <Modal form title={fill(copy.transferTitle, { name: patientName })} onClose={close}>
+      <form className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <BedPicker gender={gender} value={bedId} onChange={setBedId} reloadKey={change.reloadKey} />
+        <InputField
+          label={copy.transferAt}
+          type="datetime-local"
+          value={at}
+          onChange={(e) => {
+            // a date without its time gives an empty value: never read that as "now"
+            half.current = e.target.validity.badInput;
+            setAt(e.target.value);
+          }}
+        />
+        <InputField
+          label={copy.transferReason}
+          value={reason}
+          maxLength={160}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <div className="settings-actions">
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.move}
+          </Button>
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

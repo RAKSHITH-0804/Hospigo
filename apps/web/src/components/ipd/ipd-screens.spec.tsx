@@ -27,8 +27,8 @@ const board: BedBoard = {
       categoryName: 'General',
       gender: 'MALE_ONLY',
       beds: [
-        { id: 'b-1', bedNo: 1, status: 'AVAILABLE' },
-        { id: 'b-2', bedNo: 2, status: 'AVAILABLE' },
+        { id: 'b-1', bedNo: 1, status: 'AVAILABLE', occupant: null },
+        { id: 'b-2', bedNo: 2, status: 'AVAILABLE', occupant: null },
       ],
     },
     {
@@ -37,9 +37,10 @@ const board: BedBoard = {
       categoryId: 'c-pri',
       categoryName: 'Private',
       gender: 'ANYONE',
-      beds: [{ id: 'b-3', bedNo: 1, status: 'AVAILABLE' }],
+      beds: [{ id: 'b-3', bedNo: 1, status: 'AVAILABLE', occupant: null }],
     },
   ],
+  waiting: [],
 };
 
 const setup: IpdSetup = {
@@ -97,7 +98,7 @@ describe('Bed board', () => {
   it('shows everything again when the chosen category is gone after a refresh', async () => {
     get.mockResolvedValue({
       ok: true,
-      data: { categories: [board.categories[0]], wards: [board.wards[0]] },
+      data: { categories: [board.categories[0]], wards: [board.wards[0]], waiting: [] },
     });
     render(<BedBoardScreen initial={board} initialErrorCode={null} canSetup={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Private' }));
@@ -106,7 +107,7 @@ describe('Bed board', () => {
   });
 
   it('with no beds, offers the setup only to someone who may open it', () => {
-    const none = { categories: [], wards: [] };
+    const none = { categories: [], wards: [], waiting: [] };
     const { rerender } = render(
       <BedBoardScreen initial={none} initialErrorCode={null} canSetup={false} />,
     );

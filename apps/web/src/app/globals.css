@@ -2384,6 +2384,48 @@
     border-radius: var(--radius-control);
   }
 
+  .ipd-choice {
+    background: none;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .ipd-choice[aria-pressed='true'] {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .ipd-facts {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    overflow-wrap: anywhere;
+  }
+
+  .ipd-facts dd {
+    margin: 0;
+  }
+
+  .ipd-slip {
+    border-collapse: collapse;
+    inline-size: 100%;
+  }
+
+  .ipd-slip th,
+  .ipd-slip td {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .ipd-slip-sign {
+    margin-block-start: var(--space-8);
+    text-align: end;
+  }
+
   .settings-columns {
     display: grid;
     align-items: start;
