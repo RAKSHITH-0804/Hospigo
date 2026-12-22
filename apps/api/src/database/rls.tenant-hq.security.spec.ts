@@ -1753,6 +1753,30 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       data: { tenantId: tenantB, templateId: libTemplate.id },
     });
     sampleB.print_library_assignments = assigned.id;
+
+    const inpatient = { tenantId: tenantB, branchId: branchB };
+    const roomCategory = await prisma.ipdRoomCategory.create({
+      data: { ...inpatient, name: 'General' },
+    });
+    sampleB.ipd_room_categories = roomCategory.id;
+    const roomRate = await prisma.ipdRoomRate.create({
+      data: {
+        ...inpatient,
+        categoryId: roomCategory.id,
+        ratePaise: 100000,
+        effectiveFrom: new Date('2026-12-01T00:00:00.000Z'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_room_rates = roomRate.id;
+    const ward = await prisma.ipdWard.create({
+      data: { ...inpatient, categoryId: roomCategory.id, name: 'First floor' },
+    });
+    sampleB.ipd_wards = ward.id;
+    const bed = await prisma.ipdBed.create({ data: { ...inpatient, wardId: ward.id, bedNo: 1 } });
+    sampleB.ipd_beds = bed.id;
+    const inpatientSettings = await prisma.ipdSettings.create({ data: inpatient });
+    sampleB.ipd_settings = inpatientSettings.id;
   });
 
   afterAll(async () => {
