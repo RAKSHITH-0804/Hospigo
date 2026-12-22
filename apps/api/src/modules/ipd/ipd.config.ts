@@ -1,0 +1,33 @@
+/** IPD: fixed codes and limits in one place. */
+export const IPD_MODULE = 'IPD';
+
+export const IPD_PERMISSIONS = {
+  boardRead: 'ipd.board.read',
+  admissionsRead: 'ipd.admissions.read',
+  admissionsCreate: 'ipd.admissions.create',
+  bedsAllot: 'ipd.beds.allot',
+  setupWrite: 'ipd.setup.write',
+} as const;
+
+export const IPD_LIMITS = {
+  nameMax: 60,
+  prefixMax: 20,
+  /** Paise; one crore rupees, well inside the integer column. */
+  amountMax: 1_000_000_000,
+  bedsPerWardMax: 100,
+  bulkWardsMax: 100,
+  bulkNumberMax: 9999,
+  idPattern: /^[A-Za-z0-9_-]{5,60}$/,
+} as const;
+
+export const IPD_AUDIT = {
+  categoryCreate: 'IPD_CATEGORY_CREATE',
+  categoryUpdate: 'IPD_CATEGORY_UPDATE',
+  rateCreate: 'IPD_RATE_CREATE',
+  wardCreate: 'IPD_WARD_CREATE',
+  wardBulkCreate: 'IPD_WARD_BULK_CREATE',
+  wardUpdate: 'IPD_WARD_UPDATE',
+  bedCreate: 'IPD_BED_CREATE',
+  bedUpdate: 'IPD_BED_UPDATE',
+  settingsUpdate: 'IPD_SETTINGS_UPDATE',
+} as const;
