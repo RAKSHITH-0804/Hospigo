@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD Phase 2: wards, rooms, beds, rates; branch feature/ipd-p2-wards-beds, not pushed)
+
+- IPD setup screen: room categories with rate history, wards and rooms, many rooms at once, daily fees and deposit amounts. Bed board (read only) with room category filters.
+- Migration `20261226100000_ipd_wards_beds`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
 ## 19 Dec 2026 (Batch 3 fix round 2: uploads in one place, Scan status, landing pages, Radiology dashboard, bell, HQ users; branch feature/hq-console-batch, not pushed)
 
 - **Uploads:** ONE Upload lists page in Settings (dropdown of the lists the person may use: Tests, Doctor fees, Medicines, Suppliers, Scans); the old Scan and Pharmacy upload addresses lead there. Opening stock stays in Pharmacy (a one-line pointer). Flat layout with one heading. HQ Data upload: each of the six steps has its own Download sample and Upload buttons, one preview below.
