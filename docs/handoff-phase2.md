@@ -4,7 +4,7 @@
 
 ### IPD (23 Dec 2026)
 
-Phase 1 (permissions, IP number series, words, menu) is on `feature/ipd-p1-foundations`; Phase 2 (wards, rooms, beds, rates, bed board) on `feature/ipd-p2-wards-beds`. Not pushed. Next: Phase 3 (admission, bed allotment, transfers), then Phase 4 (money). Decisions: `docs/decisions/decisions-ipd.md`.
+Phase 1 (permissions, IP number series, words, menu) is on `feature/ipd-p1-foundations`; Phase 2 (wards, rooms, beds, rates, bed board) on `feature/ipd-p2-wards-beds`. Phase 3 (admission, bed allotment, transfers) on `feature/ipd-p3-admissions`. Not pushed. Next: Phase 4 (money), only after Rakshith says. Decisions: `docs/decisions/decisions-ipd.md`.
 
 > **Batch 3 fix round 2 (19 Dec 2026, branch feature/hq-console-batch, NOT pushed):** nine commits: copy, template and import rules, one Upload lists page, Scan status, no landing pages, Radiology dashboard, bell registry, HQ users and HQ staff actions (migration `20261225090000_hq_list_hospital_admins`), the flaky `opd-test-category` spec. The 7 failing Playwright specs fail the same on origin/develop (old failures, not Radiology). See `docs/CHANGELOG.md` and `docs/decisions/decisions-hq-console.md` (18 to 25).
  (read this first; last updated 18 Dec 2026, HQ console batch)

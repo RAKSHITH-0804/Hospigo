@@ -22,3 +22,19 @@ All under `/ipd`, hospital token, module IPD on for the active branch. Money is 
 | PUT `/ipd/settings`               | `ipd.setup.write` | The five amounts                                            |
 
 Tables: `ipd_room_categories`, `ipd_room_rates`, `ipd_wards`, `ipd_beds`, `ipd_settings` (forced RLS; no DELETE grant; no grant for HQ or patient logins). Postman: `postman/collections/hospigo-ipd-setup.postman_collection.json` (environment: `baseUrl`, `superadminPassword`, `staffPassword`).
+
+## Admissions and beds
+
+| Method and path                     | Permission                                                   | What                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET `/ipd/dashboard`                | `ipd.board.read`                                             | Beds in use, free, being cleaned, admitted today, waiting                                                                                             |
+| GET `/ipd/doctors`                  | `ipd.admissions.read`                                        | Doctors of the branch                                                                                                                                 |
+| GET `/ipd/admissions`               | `ipd.admissions.read`                                        | `status=in                                                                                                                                            | discharged | all`, `doctorId`, `categoryId`, `q`(name, IP number, ward or room),`page` |
+| GET `/ipd/admissions/:id`           | `ipd.admissions.read`                                        | Patient file with bed history                                                                                                                         |
+| GET `/ipd/admissions/:id/slip`      | `ipd.admissions.read`                                        | Same data, logged as a print                                                                                                                          |
+| POST `/ipd/admissions`              | `ipd.admissions.create` (with `bedId` also `ipd.beds.allot`) | `{patientId, source, consultantId, reason, mlc, insured, idempotencyKey, bedId?, admittedAt?, referredBy?, insurerName?, policyNumber?, attender...}` |
+| POST `/ipd/admissions/:id/bed`      | `ipd.beds.allot`                                             | `{bedId, at?}` for a waiting patient                                                                                                                  |
+| POST `/ipd/admissions/:id/transfer` | `ipd.beds.allot`                                             | `{bedId, fromBedId, reason, at?}`; 409 `BED_CHANGED` when the patient is no longer in `fromBedId`                                                     |
+| POST `/ipd/beds/:id/cleaned`        | `ipd.beds.allot`                                             | The bed is available again                                                                                                                            |
+
+Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one open row per bed and per admission), `ipd_beds.cleaning_since`. Web: `/app/ipd` (dashboard), `/app/ipd/beds`, `/app/ipd/admissions`, `/app/ipd/admissions/new`, `/app/ipd/admissions/:id`, `/print/ipd/admissions/:id/slip`. Postman: `hospigo-ipd-admissions.postman_collection.json` (also needs `patients.registry.write` for the receptionist, which the role has).

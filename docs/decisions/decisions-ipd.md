@@ -19,3 +19,26 @@
 
 - No Excel export of wards or beds (none asked for).
 - The bed board does not show patients; they arrive with admissions.
+
+## Phase 3: admission, bed board, transfers (branch feature/ipd-p3-admissions)
+
+- A patient has at most one admission that has not ended, in the whole hospital (not only one branch).
+- The IP number is given inside the admission's transaction, after every check, so a refused admission uses no number. The year follows the moment of confirming, not a backdated admission time.
+- "Admitted at" and a transfer time may be up to 30 days back and never in the future. They are read on the hospital's clock.
+- A male only or female only ward also refuses a patient whose sex is "Other" or not recorded.
+- Attender fields, referred by, insurer and policy number are optional. The reason for admission and the reason for a transfer are required.
+- Transfer: the old bed becomes "Being cleaned". A bed being cleaned takes nobody until it is marked cleaned (`ipd.beds.allot`).
+- Bed history rows are closed once and never changed (database trigger). The room category of the time is kept on each row, for billing later.
+- Doctors read the admissions list and patient files; they have no bed board (they have no `ipd.board.read`), so they see no dashboard or board.
+- Patient search on New admission is the existing patient search, which needs the OPD module and `patients.registry.read`. A branch with Inpatient on and OPD off cannot search patients yet.
+- The admission slip is a fixed A5 page, not a designable print template (that would need a new print document type).
+
+- `ipd.board.read` alone shows which beds are free or taken, never who. Names and the waiting list need `ipd.admissions.read`.
+- The bed picker reads `/ipd/rooms` (no patient), so choosing a bed is not logged as opening the bed board.
+- A transfer says which bed the person saw the patient in; if that changed it is refused.
+
+### Not done
+
+- No deposit, billing, discharge or insurance workflow (later phases). The discharge field only says "Not discharged".
+- No way to cancel a wrong admission, and no way to edit admission details.
+- No Excel export of admissions (none asked for).

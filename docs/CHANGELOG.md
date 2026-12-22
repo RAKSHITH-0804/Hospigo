@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD Phase 3: admission, bed board, transfers; branch feature/ipd-p3-admissions, not pushed)
+
+- New admission (with or without a bed), waiting list, bed board with patients, transfers, "being cleaned", admissions list, patient file, IPD dashboard counts and an A5 admission slip. No money and no discharge yet.
+- Migration `20261226110000_ipd_admissions`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
 ## 23 Dec 2026 (IPD Phase 2: wards, rooms, beds, rates; branch feature/ipd-p2-wards-beds, not pushed)
 
 - IPD setup screen: room categories with rate history, wards and rooms, many rooms at once, daily fees and deposit amounts. Bed board (read only) with room category filters.
