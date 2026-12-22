@@ -18,7 +18,8 @@ function invalid(field: string, reason: string): never {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export const TERMINOLOGY_LIMITS = { textMax: 60, keysMax: 40 } as const;
+/** `keysMax` must stay above the number of terms: the console sends every term on save. */
+export const TERMINOLOGY_LIMITS = { textMax: 60, keysMax: 80 } as const;
 const TERM_KEY = /^[a-z][a-zA-Z0-9]{0,39}$/;
 // plain words only: no angle brackets (so never markup), no control or invisible direction characters
 // eslint-disable-next-line no-control-regex

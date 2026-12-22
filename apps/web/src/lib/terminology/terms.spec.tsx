@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { ConsultAmendPanel } from '@/components/opd/consult-amend-panel';
 import { staffCopy } from '@/config/staff-copy';
+import { ipdTermKeys } from '@/config/staff-copy/ipd';
 import { setClientTerms } from '@/lib/terminology/terms-core';
 import { runWithTerms } from '@/lib/terminology/terms-server';
 import type { NoteView } from '@/lib/opd/clinical-types';
@@ -75,11 +78,34 @@ describe('the hospital own words in the central copy accessor', () => {
     expect(b).toBe('Symptoms');
   });
 
-  it('the 24 terms are all in the list Indigo sets, and every one is a word the screens use', () => {
+  it('the 56 terms are all in the list Indigo sets, 32 of them for the Inpatient module', () => {
     const keys = Object.keys(staffCopy.terms.keys);
-    expect(keys).toHaveLength(24);
+    expect(keys).toHaveLength(56);
+    expect(Object.keys(ipdTermKeys)).toHaveLength(32);
+    for (const key of Object.keys(ipdTermKeys)) {
+      expect(keys).toContain(key);
+    }
     setClientTerms(Object.fromEntries(keys.map((k) => [k, `X${k}`])));
     expect(staffCopy.nav.patients).toBe('Xpatients');
     setClientTerms({});
+  });
+
+  it('no two terms start from the same word, and none is a banned word', () => {
+    const words = Object.values(staffCopy.terms.keys as Record<string, string>).map((w) =>
+      w.toLowerCase(),
+    );
+    expect(new Set(words).size).toBe(words.length);
+    for (const word of Object.values(ipdTermKeys)) {
+      expect(word).not.toMatch(/\b(demo|mock|test|seed|sample)\b/i);
+    }
+  });
+
+  it('Indigo sends every term at each save, so the API accepts at least as many keys as there are', () => {
+    const api = readFileSync(
+      join(__dirname, '../../../../api/src/modules/indigo/indigo-setup.service.ts'),
+      'utf8',
+    );
+    const keysMax = Number(/keysMax:\s*(\d+)/.exec(api)?.[1]);
+    expect(keysMax).toBeGreaterThanOrEqual(Object.keys(staffCopy.terms.keys).length);
   });
 });

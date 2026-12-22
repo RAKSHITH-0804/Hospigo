@@ -23,7 +23,7 @@ const baseCopy = {
 
 /**
  * The central copy accessor. Every screen and every print caption reads its words from here; the
- * hospital's own words for the 24 terms (Step 2.1g) are applied on the way out, the standard words
+ * hospital's own words for the terms (Step 2.1g) are applied on the way out, the standard words
  * stay as the fallback.
  */
 export const staffCopy: typeof baseCopy = withTerms(baseCopy, baseCopy.terms.keys);

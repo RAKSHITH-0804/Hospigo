@@ -3,6 +3,7 @@
  * Pages read from here; components take labels as props.
  */
 
+import { ipdTermKeys } from './ipd';
 import { radiologyCopy } from './radiology';
 
 type HelpText = {
@@ -2145,6 +2146,7 @@ export const coreCopy = {
       advice: 'Advice',
       followUp: 'Follow-up',
       branch: 'Branch',
+      ...ipdTermKeys,
     } as Record<string, string>,
   },
   /** Step 2.1f: one-branch module switches and the starter masters (Indigo console). */
