@@ -288,6 +288,8 @@ enum HospitalStatus {
 }
 
 model Hospital {
+  ipdAdmissions        IpdAdmission[]
+  ipdBedAssignments    IpdBedAssignment[]
   ipdRoomCategories    IpdRoomCategory[]
   ipdRoomRates         IpdRoomRate[]
   ipdWards             IpdWard[]
@@ -448,21 +450,23 @@ model HospitalSetting {
 }
 
 model Branch {
+  ipdAdmissions     IpdAdmission[]
+  ipdBedAssignments IpdBedAssignment[]
   ipdRoomCategories IpdRoomCategory[]
   ipdRoomRates      IpdRoomRate[]
   ipdWards          IpdWard[]
   ipdBeds           IpdBed[]
   ipdSettings       IpdSettings[]
   patientViewLogs   PatientViewLog[]
-  id                String            @id @default(cuid())
-  tenantId          String            @map("tenant_id")
+  id                String             @id @default(cuid())
+  tenantId          String             @map("tenant_id")
   code              String
   name              String
-  accessCode        String            @map("access_code")
-  isMain            Boolean           @default(false) @map("is_main")
-  isActive          Boolean           @default(true) @map("is_active")
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  accessCode        String             @map("access_code")
+  isMain            Boolean            @default(false) @map("is_main")
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital                Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branchModules           BranchModule[]
@@ -534,23 +538,26 @@ model BranchModule {
 }
 
 model User {
-  ipdRoomRates       IpdRoomRate[] @relation("IpdRoomRateCreatedBy")
-  id                 String        @id @default(cuid())
-  tenantId           String        @map("tenant_id")
-  code               String
-  email              String
-  displayName        String        @map("display_name")
-  passwordHash       String        @map("password_hash")
-  mustChangePassword Boolean       @default(true) @map("must_change_password")
-  passwordChangedAt  DateTime?     @map("password_changed_at") @db.Timestamptz(3)
-  lastLoginAt        DateTime?     @map("last_login_at") @db.Timestamptz(3)
-  isActive           Boolean       @default(true) @map("is_active")
+  ipdAdmissions       IpdAdmission[]     @relation("IpdAdmissionCreatedBy")
+  ipdAssignmentsMade  IpdBedAssignment[] @relation("IpdAssignmentCreatedBy")
+  ipdAssignmentsEnded IpdBedAssignment[] @relation("IpdAssignmentEndedBy")
+  ipdRoomRates        IpdRoomRate[]      @relation("IpdRoomRateCreatedBy")
+  id                  String             @id @default(cuid())
+  tenantId            String             @map("tenant_id")
+  code                String
+  email               String
+  displayName         String             @map("display_name")
+  passwordHash        String             @map("password_hash")
+  mustChangePassword  Boolean            @default(true) @map("must_change_password")
+  passwordChangedAt   DateTime?          @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt         DateTime?          @map("last_login_at") @db.Timestamptz(3)
+  isActive            Boolean            @default(true) @map("is_active")
   /// Optional phone number the person keeps in My profile.
-  phone              String?
+  phone               String?
   /// Set only by the Indigo entry: this user stands for one Indigo person and is hidden from the hospital (Step 2.1b).
-  indigoHqUserId     String?       @map("indigo_hq_user_id")
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  indigoHqUserId      String?            @map("indigo_hq_user_id")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   photo                        UserPhoto?
   hospital                     Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -809,6 +816,7 @@ model AuditLog {
 // --- Patients (Step 3b-1). Consultant belongs on visits later. ---
 
 model Patient {
+  ipdAdmissions      IpdAdmission[]
   viewLogs           PatientViewLog[]
   id                 String           @id @default(cuid())
   tenantId           String           @map("tenant_id")
@@ -1230,21 +1238,22 @@ enum NumberSeriesKind {
 }
 
 model DoctorProfile {
-  id             String   @id @default(cuid())
-  tenantId       String   @map("tenant_id")
-  userId         String   @map("user_id")
+  ipdAdmissions  IpdAdmission[]
+  id             String         @id @default(cuid())
+  tenantId       String         @map("tenant_id")
+  userId         String         @map("user_id")
   code           String
   department     String?
   /// How the name prints on a prescription (for example Dr. A. Rao); the login name when empty.
-  printedName    String?  @map("printed_name")
+  printedName    String?        @map("printed_name")
   qualifications String?
   speciality     String?
   /// Medical council registration number, typed by the doctor (not verified).
-  registrationNo String?  @map("registration_no")
-  availabilityOn Boolean  @default(true) @map("availability_on")
-  active         Boolean  @default(true)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  registrationNo String?        @map("registration_no")
+  availabilityOn Boolean        @default(true) @map("availability_on")
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user                User                 @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
@@ -3834,14 +3843,15 @@ enum IpdWardGender {
 
 /// IPD: a room category of a branch, named by the hospital. removedAt = removed before any patient.
 model IpdRoomCategory {
-  id        String    @id @default(cuid())
-  tenantId  String    @map("tenant_id")
-  branchId  String    @map("branch_id")
-  name      String
-  isActive  Boolean   @default(true) @map("is_active")
-  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  assignments IpdBedAssignment[]
+  id          String             @id @default(cuid())
+  tenantId    String             @map("tenant_id")
+  branchId    String             @map("branch_id")
+  name        String
+  isActive    Boolean            @default(true) @map("is_active")
+  removedAt   DateTime?          @map("removed_at") @db.Timestamptz(3)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -3900,15 +3910,17 @@ model IpdWard {
 
 /// IPD: a bed of a ward, numbered by the system.
 model IpdBed {
-  id        String    @id @default(cuid())
-  tenantId  String    @map("tenant_id")
-  branchId  String    @map("branch_id")
-  wardId    String    @map("ward_id")
-  bedNo     Int       @map("bed_no")
-  isActive  Boolean   @default(true) @map("is_active")
-  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  assignments   IpdBedAssignment[]
+  cleaningSince DateTime?          @map("cleaning_since") @db.Timestamptz(3)
+  id            String             @id @default(cuid())
+  tenantId      String             @map("tenant_id")
+  branchId      String             @map("branch_id")
+  wardId        String             @map("ward_id")
+  bedNo         Int                @map("bed_no")
+  isActive      Boolean            @default(true) @map("is_active")
+  removedAt     DateTime?          @map("removed_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -3939,4 +3951,93 @@ model IpdSettings {
   @@unique([tenantId, id])
   @@unique([tenantId, branchId], map: "ipd_settings_branch_key")
   @@map("ipd_settings")
+}
+
+enum IpdAdmissionSource {
+  OPD
+  EMERGENCY
+  ROUTINE
+  REFERRAL_HOSPITAL
+  OUTSIDE_DOCTOR
+
+  @@map("ipd_admission_source")
+}
+
+enum IpdAdmissionStatus {
+  ADMITTED
+  DISCHARGE_REQUESTED
+  DISCHARGED
+
+  @@map("ipd_admission_status")
+}
+
+/// IPD: one admission of a patient. A patient has at most one that has not ended.
+model IpdAdmission {
+  id               String             @id @default(cuid())
+  tenantId         String             @map("tenant_id")
+  branchId         String             @map("branch_id")
+  patientId        String             @map("patient_id")
+  ipNumber         String             @map("ip_number")
+  source           IpdAdmissionSource
+  consultantId     String             @map("consultant_id")
+  reason           String
+  referredBy       String?            @map("referred_by")
+  isMlc            Boolean            @default(false) @map("is_mlc")
+  isInsured        Boolean            @default(false) @map("is_insured")
+  insurerName      String?            @map("insurer_name")
+  policyNumber     String?            @map("policy_number")
+  attenderName     String?            @map("attender_name")
+  attenderRelation String?            @map("attender_relation")
+  attenderPhone    String?            @map("attender_phone")
+  attenderAddress  String?            @map("attender_address")
+  admittedAt       DateTime           @map("admitted_at") @db.Timestamptz(3)
+  status           IpdAdmissionStatus @default(ADMITTED)
+  idempotencyKey   String             @map("idempotency_key")
+  createdBy        String             @map("created_by")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital    Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch             @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  patient     Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  consultant  DoctorProfile      @relation(fields: [tenantId, consultantId], references: [tenantId, id], onDelete: Restrict)
+  creator     User               @relation("IpdAdmissionCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  assignments IpdBedAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId])
+  @@unique([tenantId, ipNumber], map: "ipd_admissions_ip_number_key")
+  @@unique([tenantId, idempotencyKey], map: "ipd_admissions_idempotency_key")
+  @@index([tenantId, branchId, status, admittedAt], map: "ipd_admissions_branch_idx")
+  @@map("ipd_admissions")
+}
+
+/// IPD: bed history. An open row (toAt null) can only be ended; a closed row never changes.
+model IpdBedAssignment {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  branchId    String    @map("branch_id")
+  admissionId String    @map("admission_id")
+  bedId       String    @map("bed_id")
+  categoryId  String    @map("category_id")
+  fromAt      DateTime  @map("from_at") @db.Timestamptz(3)
+  toAt        DateTime? @map("to_at") @db.Timestamptz(3)
+  reason      String?
+  createdBy   String    @map("created_by")
+  endedBy     String?   @map("ended_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital  Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission    @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  bed       IpdBed          @relation(fields: [tenantId, bedId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  category  IpdRoomCategory @relation(fields: [tenantId, categoryId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  creator   User            @relation("IpdAssignmentCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  ender     User?           @relation("IpdAssignmentEndedBy", fields: [tenantId, endedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bedId, toAt], map: "ipd_bed_assignments_bed_idx")
+  @@index([tenantId, admissionId, fromAt], map: "ipd_bed_assignments_admission_idx")
+  @@map("ipd_bed_assignments")
 }

@@ -1777,6 +1777,31 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     sampleB.ipd_beds = bed.id;
     const inpatientSettings = await prisma.ipdSettings.create({ data: inpatient });
     sampleB.ipd_settings = inpatientSettings.id;
+    const admission = await prisma.ipdAdmission.create({
+      data: {
+        ...inpatient,
+        patientId: sampleB.patients!,
+        ipNumber: `2026/${stamp}`,
+        source: 'ROUTINE',
+        consultantId: sampleB.doctor_profiles!,
+        reason: 'isolation',
+        admittedAt: new Date(),
+        idempotencyKey: `iso-${stamp}`,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_admissions = admission.id;
+    const bedAssignment = await prisma.ipdBedAssignment.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        bedId: bed.id,
+        categoryId: roomCategory.id,
+        fromAt: new Date(),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_bed_assignments = bedAssignment.id;
   });
 
   afterAll(async () => {
