@@ -373,7 +373,12 @@ describe('IPD setup and bed board (hospigo_test)', () => {
 
   it('writes an activity line for a setup change, without any typed text', async () => {
     const rows = await owner.auditLog.findMany({
-      where: { tenantId: A.h.tenant, action: { startsWith: 'IPD_' } },
+      // changes only: opening the bed board is logged as a read
+      where: {
+        tenantId: A.h.tenant,
+        action: { startsWith: 'IPD_' },
+        NOT: { action: { endsWith: '_VIEW' } },
+      },
     });
     expect(new Set(rows.map((r) => r.action))).toEqual(
       new Set([

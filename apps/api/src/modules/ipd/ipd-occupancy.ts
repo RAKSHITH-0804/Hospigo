@@ -1,25 +1,44 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma';
 import type { TenantTx } from '../../database/tenant-db';
 
 export type BedScope = { categoryId: string } | { wardId: string } | { bedId: string };
 
 /**
- * What patients have to do with beds, wards and categories. Phase 2 has no admissions yet, so the answers
- * are empty; the admissions step fills them in. Setup asks here before it removes, deactivates or changes.
+ * What patients have to do with beds, wards and categories. Setup asks here before it removes,
+ * deactivates or changes. Bed history is never deleted, so "ever" means any assignment row.
  */
 @Injectable()
 export class IpdOccupancy {
+  private where(tenantId: string, scope: BedScope): Prisma.IpdBedAssignmentWhereInput {
+    if ('bedId' in scope) return { tenantId, bedId: scope.bedId };
+    if ('wardId' in scope) return { tenantId, bed: { wardId: scope.wardId } };
+    // a patient was there under this category, or in a ward that is in it now
+    return {
+      tenantId,
+      OR: [{ categoryId: scope.categoryId }, { bed: { ward: { categoryId: scope.categoryId } } }],
+    };
+  }
+
   /** True when any patient was ever in a bed of this scope: it can then only be made inactive. */
-  async hasHadPatient(_tx: TenantTx, _tenantId: string, _scope: BedScope): Promise<boolean> {
-    return false;
+  async hasHadPatient(tx: TenantTx, tenantId: string, scope: BedScope): Promise<boolean> {
+    const found = await tx.ipdBedAssignment.findFirst({
+      where: this.where(tenantId, scope),
+      select: { id: true },
+    });
+    return found !== null;
   }
 
   /** The genders (patient codes) of the people in a bed of this scope right now. */
   async currentGenders(
-    _tx: TenantTx,
-    _tenantId: string,
-    _scope: BedScope,
+    tx: TenantTx,
+    tenantId: string,
+    scope: BedScope,
   ): Promise<Array<string | null>> {
-    return [];
+    const open = await tx.ipdBedAssignment.findMany({
+      where: { ...this.where(tenantId, scope), toAt: null },
+      select: { admission: { select: { patient: { select: { gender: true } } } } },
+    });
+    return open.map((a) => a.admission.patient.gender);
   }
 }

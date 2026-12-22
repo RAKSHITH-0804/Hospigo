@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequirePermission } from '../access/permission.decorators';
-import { NotSensitive } from '../activity/activity.decorators';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, idOf, type HttpReq } from './ipd-actor';
 import { IpdBoardService } from './ipd-board.service';
@@ -23,7 +23,7 @@ export class IpdSetupController {
   ) {}
 
   @Get('bed-board')
-  @NotSensitive()
+  @AuditRead('IPD_BED_BOARD_VIEW', 'IPD_ADMISSION')
   @RequirePermission(P.boardRead, { module: IPD_MODULE })
   @ApiOperation({ summary: 'Wards and rooms of the active branch with their beds' })
   board(@Req() req: HttpReq) {

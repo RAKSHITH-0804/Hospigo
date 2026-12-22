@@ -30,4 +30,8 @@ export const IPD_AUDIT = {
   bedCreate: 'IPD_BED_CREATE',
   bedUpdate: 'IPD_BED_UPDATE',
   settingsUpdate: 'IPD_SETTINGS_UPDATE',
+  admissionCreate: 'IPD_ADMISSION_CREATE',
+  bedAssignCreate: 'IPD_BED_ASSIGN_CREATE',
+  transferCreate: 'IPD_TRANSFER_CREATE',
+  bedCleanedUpdate: 'IPD_BED_CLEANED_UPDATE',
 } as const;
