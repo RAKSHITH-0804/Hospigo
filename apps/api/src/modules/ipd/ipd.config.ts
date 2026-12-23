@@ -13,6 +13,8 @@ export const IPD_PERMISSIONS = {
   depositsCollect: 'ipd.deposits.collect',
   refundsRequest: 'ipd.refunds.request',
   refundsApprove: 'ipd.refunds.approve',
+  tallyWrite: 'ipd.tally.write',
+  tallySign: 'ipd.tally.sign',
 } as const;
 
 export const IPD_LIMITS = {
@@ -53,4 +55,8 @@ export const IPD_AUDIT = {
   refundRequestCreate: 'IPD_REFUND_REQUEST_CREATE',
   refundApprove: 'IPD_REFUND_APPROVE',
   refundReject: 'IPD_REFUND_REJECT',
+  tallyCreate: 'IPD_TALLY_CREATE',
+  tallyReverse: 'IPD_TALLY_REVERSE',
+  tallySign: 'IPD_TALLY_SIGN_UPDATE',
+  visitFee: 'IPD_VISIT_FEE_UPDATE',
 } as const;

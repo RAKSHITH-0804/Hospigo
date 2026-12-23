@@ -30,6 +30,7 @@ import {
   totalsOf,
   depositTotals,
 } from './ipd-money.shared';
+import { signableOf } from './ipd-tally-state';
 import { IPD_AUDIT } from './ipd.config';
 
 /**
@@ -75,6 +76,16 @@ export class IpdAccountService {
       const admission = await readAdmission(tx, actor, id);
       this.activity.label(admission.ipNumber);
       const zone = await hospitalZone(tx, actor.tenantId);
+      const unsigned = await tx.ipdTallyEntry.findMany({
+        where: { tenantId: actor.tenantId, admissionId: id, signatures: { none: {} } },
+        include: {
+          chargeItem: { select: { name: true } },
+          doctor: { include: { user: { select: { displayName: true } } } },
+        },
+        orderBy: [{ tallyDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      });
+      // shown on the pending bill as "not signed, not counted"
+      const waiting = await signableOf(tx, actor.tenantId, unsigned);
       const [charges, discounts, due, payments, refunds, requests] = await Promise.all([
         chargesOf(tx, actor.tenantId, id),
         discountsOf(tx, actor.tenantId, id),
@@ -169,6 +180,15 @@ export class IpdAccountService {
           referenceNo: p.referenceNo,
           at: p.paidAt,
           by: p.receiver.displayName,
+        })),
+        unsigned: waiting.map((e) => ({
+          id: e.id,
+          date: e.tallyDate.toISOString().slice(0, 10),
+          kind: e.kind,
+          itemName: e.chargeItem?.name ?? null,
+          doctorName: e.doctor.printedName ?? e.doctor.user.displayName,
+          quantity: e.quantity,
+          reversal: e.reversesId !== null,
         })),
         // what a new refund request may still ask for
         refundablePaise: Math.max(heldPaise - asked, 0),
@@ -295,6 +315,8 @@ export class IpdAccountService {
         return this.replayedReversal(done, input);
       }
       if (found.source === 'DAILY') return conflict('DAILY_CHARGE');
+      // a tally charge goes back only through a reversal entry the doctor signs
+      if (found.source === 'TALLY') return conflict('TALLY_CHARGE');
       const totals = await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
       if (totals.charges - found.amountPaise < totals.discounts) {
         return conflict('DISCOUNT_ABOVE_CHARGES');

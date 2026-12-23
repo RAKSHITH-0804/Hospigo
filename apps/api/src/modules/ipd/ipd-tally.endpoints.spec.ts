@@ -1,0 +1,415 @@
+import type { INestApplication } from '@nestjs/common';
+import { FakeClock } from '../../common/clock';
+import { createOwnerPrisma } from '../../database/db-test.util';
+import { bootApp, createKit, prepareTestEnv } from '../../database/hospital-test-kit';
+import { ipdKit, type IpdCast } from '../../database/ipd-test-kit';
+
+prepareTestEnv();
+
+// 24 Nov 2026, 10:00 in Asia/Kolkata
+const NOW = new Date('2026-11-24T04:30:00Z');
+const VISIT_FEE = 30_000;
+const ECG = 20_000;
+
+describe('IPD billing tally and visit fees (hospigo_test)', () => {
+  jest.setTimeout(180_000);
+
+  const owner = createOwnerPrisma();
+  const clock = new FakeClock(NOW);
+  let app: INestApplication;
+  let kit: ReturnType<typeof createKit>;
+  const ipd = ipdKit(
+    () => app,
+    owner,
+    () => kit,
+    () => clock.now(),
+  );
+  const { get, post, put, key, admit, account, deposit } = ipd;
+
+  beforeAll(async () => {
+    const booted = await bootApp(clock);
+    app = booted.app;
+    kit = createKit(owner, booted.tokens);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await owner.$disconnect();
+  });
+
+  /** A priced test item, as a procedure. */
+  async function item(c: IpdCast, code: string, paise: number | null, extra: object = {}) {
+    const row = await owner.chargeItem.create({
+      data: { tenantId: c.h.tenant, code, name: code, kind: 'INVESTIGATION', ...extra },
+    });
+    if (paise !== null) {
+      await owner.chargeItemPrice.create({
+        data: {
+          tenantId: c.h.tenant,
+          chargeItemId: row.id,
+          amountPaise: paise,
+          effectiveFrom: new Date('2026-01-01'),
+          createdBy: c.receptionId,
+        },
+      });
+    }
+    return row.id;
+  }
+
+  async function hospital(label: string) {
+    const c = await ipd.hospital(label);
+    await put(`visit-fees/${c.doctorId}`, c.admin, {
+      feePaise: VISIT_FEE,
+      effectiveFrom: '2026-11-24',
+    }).expect(200);
+    return { ...c, ecg: await item(c, 'ECG', ECG) };
+  }
+  type Cast = Awaited<ReturnType<typeof hospital>>;
+
+  const entry = (c: Cast, extra: object = {}) => ({
+    date: '2026-11-23',
+    kind: 'VISIT',
+    doctorId: c.doctorId,
+    quantity: 1,
+    idempotencyKey: key(),
+    ...extra,
+  });
+  const add = async (c: Cast, admissionId: string, extra: object = {}, token = c.nurse) =>
+    (await post(`admissions/${admissionId}/tally`, token, entry(c, extra)).expect(201)).body
+      .id as string;
+  const procedure = (c: Cast, quantity = 1) => ({
+    kind: 'PROCEDURE',
+    chargeItemId: c.ecg,
+    quantity,
+  });
+  const sign = (c: Cast, entryIds: string[], token = c.doctor) =>
+    post('tally/sign', token, { entryIds });
+  const reverse = (c: Cast, id: string, token = c.nurse, reason = 'Written twice') =>
+    post(`tally/${id}/reverse`, token, { reason, idempotencyKey: key() });
+  const tally = async (c: Cast, admissionId: string, token = c.reception) =>
+    (await get(`admissions/${admissionId}/tally`, token).expect(200)).body;
+  const tallyCharges = (admissionId: string) =>
+    owner.ipdCharge.findMany({
+      where: { admissionId, source: 'TALLY' },
+      orderBy: [{ entryType: 'asc' }, { kind: 'asc' }, { amountPaise: 'asc' }],
+    });
+
+  it('keeps a dated visit fee for each doctor of the branch, set only by who sets up', async () => {
+    const c = await hospital('TA');
+    const setup = async () => (await get('setup', c.admin).expect(200)).body.visitFees;
+    expect(await setup()).toEqual([
+      expect.objectContaining({ doctorId: c.doctorId, feePaise: VISIT_FEE, next: null }),
+      expect.objectContaining({ doctorId: c.doctor2Id, feePaise: null, next: null }),
+    ]);
+    await put(`visit-fees/${c.doctorId}`, c.admin, {
+      feePaise: 40_000,
+      effectiveFrom: '2026-12-01',
+    }).expect(200);
+    expect((await setup())[0]).toMatchObject({
+      feePaise: VISIT_FEE,
+      next: { feePaise: 40_000, effectiveFrom: '2026-12-01' },
+    });
+    const body = { feePaise: 100, effectiveFrom: '2026-11-24' };
+    for (const token of [c.reception, c.nurse, c.doctor]) {
+      await put(`visit-fees/${c.doctorId}`, token, body).expect(403);
+    }
+    await put(`visit-fees/${c.doctorId}`, c.admin, { ...body, effectiveFrom: '2026-11-23' }).expect(
+      400,
+    );
+    for (const feePaise of [-1, 1.5, '100']) {
+      await put(`visit-fees/${c.doctorId}`, c.admin, { ...body, feePaise }).expect(400);
+    }
+    await put('visit-fees/not-a-doctor', c.admin, body).expect(404);
+    const line = await owner.auditLog.findFirstOrThrow({
+      where: { tenantId: c.h.tenant, action: 'IPD_VISIT_FEE_UPDATE', result: 'SUCCESS' },
+    });
+    expect(JSON.stringify(line.metadata)).toBe('{}');
+  });
+
+  it('takes entries from who writes the tally, and refuses what cannot be charged', async () => {
+    const c = await hospital('TB');
+    const a = await admit(c, 2);
+    const lab = await item(c, 'UNPRICED', null);
+    const path = `admissions/${a.id}/tally`;
+    for (const token of [c.reception, c.reader, c.doctor, c.nobody]) {
+      await post(path, token, entry(c)).expect(403);
+    }
+    const refused: [object, string, string][] = [
+      [{ date: '2026-11-25' }, 'date', 'DATE_IN_FUTURE'],
+      [{ date: '2026-11-21' }, 'date', 'BEFORE_ADMISSION'],
+      [{ doctorId: 'not-a-doctor' }, 'doctorId', 'DOCTOR_UNKNOWN'],
+      [{ chargeItemId: c.ecg }, 'chargeItemId', 'CHOICE_INVALID'],
+      [{ kind: 'PROCEDURE' }, 'chargeItemId', 'REQUIRED'],
+      [{ kind: 'PROCEDURE', chargeItemId: lab }, 'chargeItemId', 'PROCEDURE_UNKNOWN'],
+      [{ quantity: 0 }, 'quantity', 'OUT_OF_RANGE'],
+    ];
+    for (const [extra, field, reason] of refused) {
+      const res = await post(path, c.nurse, entry(c, extra)).expect(400);
+      expect(res.body).toMatchObject({ field, reason });
+    }
+    expect((await get('procedures', c.nurse).expect(200)).body.items).toEqual([
+      { id: c.ecg, name: 'ECG' },
+    ]);
+    expect((await get('procedures', c.admin).expect(200)).body.items[0]).toMatchObject({
+      pricePaise: ECG,
+    });
+    const body = entry(c);
+    const [first, again] = await Promise.all([
+      post(path, c.nurse, body),
+      post(path, c.nurse, body),
+    ]);
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(again.body).toEqual(first.body);
+    const changed = await post(path, c.nurse, { ...body, quantity: 2 }).expect(409);
+    expect(changed.body.reason).toBe('REQUEST_KEY_REUSED');
+    expect(await owner.ipdTallyEntry.count({ where: { admissionId: a.id } })).toBe(1);
+  });
+
+  it("charges only what the entry's own doctor signed, at the fee and price of the day", async () => {
+    const c = await hospital('TC');
+    const a = await admit(c, 2);
+    const visit = await add(c, a.id);
+    const ecg = await add(c, a.id, procedure(c, 2));
+
+    const before = await tally(c, a.id);
+    expect(before.entries).toEqual([
+      expect.objectContaining({
+        id: visit,
+        signed: null,
+        canSign: false,
+        amountPaise: VISIT_FEE,
+        doctorName: 'Dr. Prakash Rao',
+      }),
+      expect.objectContaining({ id: ecg, itemName: 'ECG', amountPaise: 2 * ECG }),
+    ]);
+    // no money for who may not see charges
+    const asNurse = await tally(c, a.id, c.nurse);
+    expect(asNurse.entries.every((e: object) => !('amountPaise' in e))).toBe(true);
+    expect(
+      (await tally(c, a.id, c.doctor)).entries.map((e: { canSign: boolean }) => e.canSign),
+    ).toEqual([true, true]);
+    expect((await account(c, a.id)).unsigned).toHaveLength(2);
+    expect(await tallyCharges(a.id)).toEqual([]);
+
+    const other = await sign(c, [visit], c.doctor2).expect(409);
+    expect(other.body.reason).toBe('NOT_YOUR_ENTRY');
+    const noProfile = await sign(c, [visit], c.admin).expect(409);
+    expect(noProfile.body.reason).toBe('NO_DOCTOR_PROFILE');
+    for (const token of [c.nurse, c.reception, c.reader]) {
+      await sign(c, [visit], token).expect(403);
+    }
+
+    expect((await sign(c, [visit, ecg]).expect(200)).body).toEqual({ signed: 2 });
+    expect(await tallyCharges(a.id)).toEqual([
+      expect.objectContaining({
+        kind: 'CONSULTANT_VISIT',
+        quantity: 1,
+        amountPaise: VISIT_FEE,
+        tallyEntryId: visit,
+        descriptionSnapshot: 'Dr. Prakash Rao',
+      }),
+      expect.objectContaining({
+        kind: 'PROCEDURE',
+        quantity: 2,
+        amountPaise: 2 * ECG,
+        descriptionSnapshot: 'ECG',
+      }),
+    ]);
+    const acc = await account(c, a.id);
+    expect(acc.unsigned).toEqual([]);
+    expect(acc.charges.filter((x: { source: string }) => x.source === 'TALLY')).toHaveLength(2);
+    // signing again does nothing more
+    expect((await sign(c, [visit, ecg]).expect(200)).body).toEqual({ signed: 0 });
+    expect(await tallyCharges(a.id)).toHaveLength(2);
+    const lines = await owner.auditLog.findMany({
+      where: { tenantId: c.h.tenant, action: 'IPD_TALLY_SIGN_UPDATE', result: 'SUCCESS' },
+    });
+    expect(lines[0]).toMatchObject({ entityLabel: a.ipNumber, metadata: { entries: 2 } });
+  });
+
+  it('signs all or nothing, and once when two clicks come together', async () => {
+    const c = await hospital('TD');
+    const a = await admit(c, 2);
+    const visit = await add(c, a.id);
+    const unpriced = await add(c, a.id, { doctorId: c.doctor2Id });
+    const none = await sign(c, [unpriced], c.doctor2).expect(409);
+    expect(none.body.reason).toBe('NO_VISIT_FEE');
+    await put(`visit-fees/${c.doctor2Id}`, c.admin, {
+      feePaise: 0,
+      effectiveFrom: '2026-11-24',
+    }).expect(200);
+    await sign(c, [unpriced], c.doctor2).expect(409);
+    // one of two entries of the same doctor cannot be charged: neither is signed
+    const free = await item(c, 'FREE', 0);
+    const nothing = await add(c, a.id, { kind: 'PROCEDURE', chargeItemId: free });
+    await sign(c, [visit, nothing]).expect(409);
+    expect(await owner.ipdTallySignature.count({ where: { admissionId: a.id } })).toBe(0);
+    expect(await tallyCharges(a.id)).toEqual([]);
+
+    const two = await Promise.all([sign(c, [visit]), sign(c, [visit])]);
+    expect(two.map((r) => r.status)).toEqual([200, 200]);
+    expect(two.map((r) => r.body.signed).sort()).toEqual([0, 1]);
+    expect(await tallyCharges(a.id)).toHaveLength(1);
+  });
+
+  it('withdraws an unsigned entry, and takes a signed one off only when the reversal is signed', async () => {
+    const c = await hospital('TE');
+    const a = await admit(c, 2);
+    const wrong = await add(c, a.id);
+    await reverse(c, wrong, c.doctor).expect(403);
+    await reverse(c, wrong).expect(201);
+    const gone = await sign(c, [wrong]).expect(409);
+    expect(gone.body.reason).toBe('ENTRY_WITHDRAWN');
+    expect((await account(c, a.id)).unsigned).toEqual([]);
+
+    const visit = await add(c, a.id);
+    await sign(c, [visit]).expect(200);
+    const back = (await reverse(c, visit).expect(201)).body.id as string;
+    // still charged until the doctor signs the reversal
+    expect(await tallyCharges(a.id)).toHaveLength(1);
+    expect((await account(c, a.id)).unsigned).toEqual([
+      expect.objectContaining({ id: back, reversal: true }),
+    ]);
+    const twice = await reverse(c, visit).expect(409);
+    expect(twice.body.reason).toBe('ALREADY_REVERSED');
+    const chain = await reverse(c, back).expect(409);
+    expect(chain.body.reason).toBe('NOT_REVERSIBLE');
+    await sign(c, [back]).expect(200);
+    const rows = await tallyCharges(a.id);
+    expect(rows.map((r) => [r.entryType, r.amountPaise, r.reason])).toEqual([
+      ['CHARGE', VISIT_FEE, null],
+      ['REVERSAL', VISIT_FEE, 'Written twice'],
+    ]);
+    const acc = await account(c, a.id);
+    expect(acc.unsigned).toEqual([]);
+    expect(
+      acc.charges.filter(
+        (x: { source: string; reversed: unknown }) => x.source === 'TALLY' && !x.reversed,
+      ),
+    ).toEqual([]);
+  });
+
+  it('never takes a tally charge back by hand, nor below the discounts', async () => {
+    const c = await hospital('TF');
+    const a = await admit(c, 0);
+    const visit = await add(c, a.id, { date: '2026-11-24' });
+    await sign(c, [visit]).expect(200);
+    const charge = (await tallyCharges(a.id))[0]!;
+    const byHand = await post(`charges/${charge.id}/reverse`, c.admin, {
+      reason: 'No',
+      idempotencyKey: key(),
+    }).expect(409);
+    expect(byHand.body.reason).toBe('TALLY_CHARGE');
+    await post(`admissions/${a.id}/discounts`, c.admin, {
+      amountPaise: VISIT_FEE,
+      reason: 'Waived',
+      idempotencyKey: key(),
+    }).expect(201);
+    const back = (await reverse(c, visit).expect(201)).body.id as string;
+    const refused = await sign(c, [back]).expect(409);
+    expect(refused.body.reason).toBe('DISCOUNT_ABOVE_CHARGES');
+    expect(await tallyCharges(a.id)).toHaveLength(1);
+  });
+
+  it('keeps the cancel and the admission time in line with the tally', async () => {
+    const c = await hospital('TG');
+    const a = await admit(c, 3);
+    await add(c, a.id, { date: '2026-11-21' });
+    const early = await post(`admissions/${a.id}/admitted-time`, c.admin, {
+      version: 0,
+      at: '2026-11-22T06:00:00.000Z',
+      reason: 'Came later',
+    }).expect(400);
+    expect(early.body.reason).toBe('TALLY_BEFORE_TIME');
+
+    // unsigned entries do not stop a cancel, and can never be signed after it
+    const b = await admit(c, 0, 1);
+    const waiting = await add(c, b.id, { date: '2026-11-24' });
+    await post(`admissions/${b.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
+    const late = await sign(c, [waiting]).expect(409);
+    expect(late.body.reason).toBe('ADMISSION_CANCELLED');
+
+    // a signed one is a charge, which stops it
+    const d = await admit(c, 0, 2);
+    await sign(c, [await add(c, d.id, { date: '2026-11-24' })]).expect(200);
+    const stopped = await post(`admissions/${d.id}/cancel`, c.admin, { reason: 'Error' }).expect(
+      409,
+    );
+    expect(stopped.body.reason).toBe('HAS_CHARGES');
+  });
+
+  it("lists the doctor's own unsigned entries by patient and day, in their branch and hospital", async () => {
+    const c = await hospital('TH');
+    const stranger = await hospital('TI');
+    const a = await admit(c, 2);
+    const first = await add(c, a.id);
+    const second = await add(c, a.id, procedure(c));
+    await add(c, a.id, { doctorId: c.doctor2Id, date: '2026-11-22' });
+    const mine = (await get('tally/unsigned', c.doctor).expect(200)).body;
+    expect(mine).toEqual({
+      doctor: true,
+      days: [
+        {
+          admissionId: a.id,
+          ipNumber: a.ipNumber,
+          patientName: expect.stringContaining('Ramesh'),
+          bed: expect.objectContaining({ wardName: 'G1', bedNo: 1 }),
+          date: '2026-11-23',
+          entries: [
+            { id: first, kind: 'VISIT', itemName: null, quantity: 1, reversal: false },
+            { id: second, kind: 'PROCEDURE', itemName: 'ECG', quantity: 1, reversal: false },
+          ],
+        },
+      ],
+    });
+    expect((await get('tally/unsigned', c.admin).expect(200)).body).toEqual({
+      doctor: false,
+      days: [],
+    });
+    expect((await get('tally/unsigned', stranger.doctor).expect(200)).body.days).toEqual([]);
+    for (const token of [c.nurse, c.reception]) {
+      await get('tally/unsigned', token).expect(403);
+    }
+    await sign(c, [first], stranger.doctor).expect(404);
+    await get(`admissions/${a.id}/tally`, stranger.reception).expect(404);
+    await get(`admissions/${a.id}/tally`, c.receptionEast).expect(404);
+    await reverse(c, first, stranger.nurse).expect(404);
+    await post(`admissions/${a.id}/tally`, stranger.nurse, entry(c)).expect(404);
+  });
+
+  it('holds the rules in the database: the signer, the signature before a charge, no edits', async () => {
+    const c = await hospital('TJ');
+    const a = await admit(c, 2);
+    const visit = await add(c, a.id);
+    const scope = { tenantId: c.h.tenant, branchId: c.h.main, admissionId: a.id };
+    await expect(
+      owner.ipdTallySignature.create({
+        data: { ...scope, tallyEntryId: visit, signedBy: c.adminId },
+      }),
+    ).rejects.toThrow(/own entries/);
+    const unsignedCharge = owner.ipdCharge.create({
+      data: {
+        ...scope,
+        entryType: 'CHARGE',
+        kind: 'CONSULTANT_VISIT',
+        source: 'TALLY',
+        chargeDate: new Date('2026-11-23'),
+        quantity: 1,
+        unitPricePaise: 1,
+        amountPaise: 1,
+        descriptionSnapshot: 'x',
+        tallyEntryId: visit,
+        createdBy: c.adminId,
+        createdAt: NOW,
+      },
+    });
+    await expect(unsignedCharge).rejects.toThrow(/signed tally entry/);
+    await expect(
+      owner.ipdTallyEntry.update({ where: { id: visit }, data: { quantity: 9 } }),
+    ).rejects.toThrow(/append-only/);
+    await expect(owner.ipdTallyEntry.delete({ where: { id: visit } })).rejects.toThrow();
+    // a deposit changes nothing here: the tally is charged only by signatures
+    await post(`admissions/${a.id}/deposits`, c.reception, deposit(100)).expect(201);
+    expect(await tallyCharges(a.id)).toEqual([]);
+  });
+});

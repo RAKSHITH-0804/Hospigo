@@ -890,6 +890,10 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       // cancel checks these: see assertCancellable
       'ipd_charges',
       'ipd_discounts',
+      // tally entries do not stop a cancel: a signed one has a tally charge, which does, and an unsigned one
+      // can no longer be signed on a cancelled admission
+      'ipd_tally_entries',
+      'ipd_tally_signatures',
       // the shared money tables: deposit money still held stops a cancel (the ledger, receipts, refund
       // requests and refunds follow from the payments)
       'ledger_entries',

@@ -129,4 +129,11 @@ export class IpdSetupController {
   saveSettings(@Req() req: HttpReq, @Body() body: unknown) {
     return this.setup.saveSettings(actorOf(req), body);
   }
+
+  @Put('visit-fees/:id')
+  @RequirePermission(...SETUP)
+  @ApiOperation({ summary: "A doctor's inpatient visit fee from a date" })
+  saveVisitFee(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.setup.saveVisitFee(actorOf(req), idOf(id), body);
+  }
 }

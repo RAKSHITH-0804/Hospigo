@@ -14,7 +14,7 @@ export const MONEY_LIMITS = {
 } as const;
 
 /** One key for one money request: a double click or a retry cannot post twice. */
-function keyOf(b: Record<string, unknown>): string {
+export function keyOf(b: Record<string, unknown>): string {
   const key = b.idempotencyKey;
   return typeof key === 'string' && ADMISSION_LIMITS.keyPattern.test(key)
     ? key

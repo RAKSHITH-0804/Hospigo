@@ -1851,6 +1851,42 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.ipd_discounts = ipdDiscount.id;
+    const visitFee = await prisma.ipdDoctorVisitFee.create({
+      data: {
+        ...inpatient,
+        doctorProfileId: sampleB.doctor_profiles!,
+        feePaise: 1,
+        effectiveFrom: new Date('2026-01-01'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_doctor_visit_fees = visitFee.id;
+    const tallyEntry = await prisma.ipdTallyEntry.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyDate: new Date('2026-01-01'),
+        kind: 'VISIT',
+        doctorProfileId: sampleB.doctor_profiles!,
+        quantity: 1,
+        idempotencyKey: `iso-tally-${stamp}`,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_tally_entries = tallyEntry.id;
+    // only the doctor of an entry signs it
+    const signer = await prisma.doctorProfile.findUniqueOrThrow({
+      where: { id: sampleB.doctor_profiles! },
+    });
+    const signature = await prisma.ipdTallySignature.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyEntryId: tallyEntry.id,
+        signedBy: signer.userId,
+      },
+    });
+    sampleB.ipd_tally_signatures = signature.id;
   });
 
   afterAll(async () => {

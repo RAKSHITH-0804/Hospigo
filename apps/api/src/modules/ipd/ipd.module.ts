@@ -15,6 +15,8 @@ import { IpdRefundsController } from './ipd-refunds.controller';
 import { IpdRefundsService } from './ipd-refunds.service';
 import { IpdSetupController } from './ipd-setup.controller';
 import { IpdSetupService } from './ipd-setup.service';
+import { IpdTallyController } from './ipd-tally.controller';
+import { IpdTallyService } from './ipd-tally.service';
 
 /** Inpatient: wards, rooms, beds, room rates and (later steps) admissions. */
 @Module({
@@ -25,6 +27,7 @@ import { IpdSetupService } from './ipd-setup.service';
     IpdAccountController,
     IpdDepositsController,
     IpdRefundsController,
+    IpdTallyController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -35,6 +38,7 @@ import { IpdSetupService } from './ipd-setup.service';
     IpdAccountService,
     IpdDepositsService,
     IpdRefundsService,
+    IpdTallyService,
   ],
 })
 export class IpdModule {}

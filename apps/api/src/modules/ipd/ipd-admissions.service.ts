@@ -24,7 +24,9 @@ import {
 import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
+import { BED_INCLUDE, bedView } from './ipd-bed-view';
 import { heldByAdmission } from './ipd-money.shared';
+import { signableOf } from './ipd-tally-state';
 import {
   asDate,
   bringUpToDate,
@@ -81,25 +83,6 @@ export type AdmissionFilter = {
 };
 
 /** The open bed of an admission, with what a screen needs to name it. */
-const BED_INCLUDE = {
-  category: { select: { name: true } },
-  bed: {
-    include: {
-      ward: { include: { beds: { where: { removedAt: null }, select: { id: true } } } },
-    },
-  },
-} satisfies Prisma.IpdBedAssignmentInclude;
-
-type AssignmentRow = Prisma.IpdBedAssignmentGetPayload<{ include: typeof BED_INCLUDE }>;
-
-const bedView = (a: AssignmentRow) => ({
-  bedId: a.bedId,
-  wardName: a.bed.ward.name,
-  bedNo: a.bed.bedNo,
-  bedsInWard: a.bed.ward.beds.length,
-  categoryName: a.category.name,
-});
-
 const PEOPLE = {
   patient: true,
   consultant: { include: { user: { select: { displayName: true } } } },
@@ -573,6 +556,19 @@ export class IpdAdmissionsService {
         charges.some((c) => c.source !== 'DAILY' && c.chargeDate.toISOString().slice(0, 10) < from)
       ) {
         return invalid('at', 'CHARGES_BEFORE_TIME');
+      }
+      // nor a tally entry still waiting for its signature, which would charge a day before the admission
+      const entries = await tx.ipdTallyEntry.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          admissionId: id,
+          tallyDate: { lt: asDate(from) },
+          signatures: { none: {} },
+        },
+        select: { id: true, reversesId: true },
+      });
+      if ((await signableOf(tx, actor.tenantId, entries)).length > 0) {
+        return invalid('at', 'TALLY_BEFORE_TIME');
       }
       await tx.ipdAdmission.update({
         where: { id },

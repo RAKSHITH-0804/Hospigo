@@ -18,6 +18,8 @@ import {
   parseWardCreate,
   parseWardUpdate,
 } from './ipd-setup.rules';
+import { branchDoctorWhere } from './ipd-doctors';
+import { parseVisitFee } from './ipd-tally.rules';
 import { IPD_AUDIT, IPD_LIMITS } from './ipd.config';
 
 const dayOf = (value: Date): string => value.toISOString().slice(0, 10);
@@ -89,7 +91,7 @@ export class IpdSetupService {
     const where = { tenantId: actor.tenantId, branchId: actor.branchId };
     return this.tenantDb.withTenant(async (tx) => {
       const today = await this.today(tx, actor.tenantId);
-      const [categories, wards, settings] = await Promise.all([
+      const [categories, wards, settings, doctors, fees] = await Promise.all([
         tx.ipdRoomCategory.findMany({
           where: { ...where, removedAt: null },
           include: { rates: { orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }] } },
@@ -100,6 +102,15 @@ export class IpdSetupService {
           include: { beds: { where: { removedAt: null }, orderBy: { bedNo: 'asc' } } },
         }),
         tx.ipdSettings.findUnique({ where: { tenantId_branchId: where } }),
+        tx.doctorProfile.findMany({
+          where: branchDoctorWhere(actor),
+          include: { user: { select: { displayName: true } } },
+          orderBy: { code: 'asc' },
+        }),
+        tx.ipdDoctorVisitFee.findMany({
+          where,
+          orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+        }),
       ]);
       // P2 before P10
       wards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -141,6 +152,21 @@ export class IpdSetupService {
               billAlertPaise: settings.billAlertPaise,
             }
           : NO_SETTINGS,
+        visitFees: doctors.map((d) => {
+          const own = fees
+            .filter((f) => f.doctorProfileId === d.id)
+            .map((f) => ({ feePaise: f.feePaise, effectiveFrom: dayOf(f.effectiveFrom) }));
+          const current = own.find((f) => f.effectiveFrom <= today) ?? null;
+          const future = own.filter((f) => f.effectiveFrom > today);
+          const next = future.find((f) => f.effectiveFrom === future.at(-1)!.effectiveFrom) ?? null;
+          return {
+            doctorId: d.id,
+            name: d.printedName ?? d.user.displayName,
+            department: d.department,
+            feePaise: current?.feePaise ?? null,
+            next,
+          };
+        }),
       };
     });
   }
@@ -446,6 +472,33 @@ export class IpdSetupService {
         effectiveFrom: asDate(await this.today(tx, actor.tenantId)),
         createdBy: actor.userId,
       },
+    });
+  }
+
+  /** A doctor's IPD visit fee from a date (today or later); the earlier ones stay as they were. */
+  async saveVisitFee(actor: IpdActor, doctorId: string, body: unknown) {
+    const input = parseVisitFee(body);
+    return this.write(async (tx) => {
+      const doctor = await tx.doctorProfile.findFirst({
+        where: { ...branchDoctorWhere(actor), id: doctorId },
+        select: { id: true },
+      });
+      if (!doctor) return notFound();
+      if (input.effectiveFrom < (await this.today(tx, actor.tenantId))) {
+        return invalid('effectiveFrom', 'DATE_IN_PAST');
+      }
+      await tx.ipdDoctorVisitFee.create({
+        data: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          doctorProfileId: doctorId,
+          feePaise: input.feePaise,
+          effectiveFrom: asDate(input.effectiveFrom),
+          createdBy: actor.userId,
+        },
+      });
+      await this.audit(tx, actor, IPD_AUDIT.visitFee, 'doctor_profile', doctorId);
+      return { id: doctorId };
     });
   }
 
