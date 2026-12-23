@@ -443,7 +443,9 @@ describe('Admissions list and patient file', () => {
       />,
     );
     expect(screen.getByText('2026/0001')).toBeTruthy();
-    expect(screen.getByText('Men ward, bed 2')).toBeTruthy();
+    expect(screen.getByText('General, Men ward, bed 2')).toBeTruthy();
+    expect(screen.getByText('Asha Patil, Wife · 9876543210')).toBeTruthy();
+    expect(screen.getByText(copy.sources.EMERGENCY!)).toBeTruthy();
     expect(container.textContent).not.toMatch(/₹|deposit/i);
   });
 });

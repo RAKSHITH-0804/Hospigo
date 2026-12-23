@@ -2483,9 +2483,30 @@
     overflow-wrap: anywhere;
   }
 
+  .ipd-slip-head {
+    border-block-end: 2px solid var(--foreground);
+    padding-block-end: var(--space-2);
+    text-align: center;
+  }
+
+  .ipd-slip-title {
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  /* the two signature lines */
   .ipd-slip-sign {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-8);
     margin-block-start: var(--space-8);
-    text-align: end;
+  }
+
+  .ipd-slip-sign > span {
+    flex: 1;
+    border-block-start: 1px solid var(--foreground);
+    padding-block-start: var(--space-1);
+    text-align: center;
   }
 
   .settings-columns {
