@@ -92,12 +92,15 @@ function textOf(e: TallyEntry): string {
   return amount ? fill(copy.priced, { name: what, price: amount }) : what;
 }
 
+/** Take an entry back with a reason; withoutDoctor is the Admin's way for a charged one. */
 function ReverseEntryDialog({
   entry,
+  withoutDoctor,
   onClose,
   onDone,
 }: {
   entry: TallyEntry;
+  withoutDoctor: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -106,7 +109,9 @@ function ReverseEntryDialog({
   const key = useRef(newIdempotencyKey());
   const change = useBedChange(onDone);
   const close = () => change.close(onClose);
-  const title = fill(copy.reverseTitle, { what: textOf(entry) });
+  const title = fill(withoutDoctor ? copy.takeOffTitle : copy.reverseTitle, {
+    what: textOf(entry),
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,14 +119,15 @@ function ReverseEntryDialog({
       change.setError(staffCopy.ipd.money.needReason);
       return;
     }
-    void change.send(`tally/${entry.id}/reverse`, { reason, idempotencyKey: key.current });
+    const action = withoutDoctor ? 'take-back' : 'reverse';
+    void change.send(`tally/${entry.id}/${action}`, { reason, idempotencyKey: key.current });
   }
 
   return (
     <Modal form title={title} onClose={close}>
       <form className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <p className="type-label">{copy.reverseText}</p>
+        <p className="type-label">{withoutDoctor ? copy.takeOffText : copy.reverseText}</p>
         <InputField
           label={copy.reason}
           value={reason}
@@ -130,7 +136,11 @@ function ReverseEntryDialog({
         />
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.reverse}
+            {change.saving
+              ? staffCopy.ipd.admit.saving
+              : withoutDoctor
+                ? copy.takeOff
+                : copy.reverse}
           </Button>
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
@@ -297,7 +307,7 @@ export function TallySection({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
-  const [dialog, setDialog] = useState<TallyEntry | null>(null);
+  const [dialog, setDialog] = useState<{ entry: TallyEntry; withoutDoctor: boolean } | null>(null);
   const busy = useRef(false);
 
   const load = useCallback(async () => {
@@ -372,7 +382,13 @@ export function TallySection({
       <span key={e.id} className="cluster">
         {state === 'takenBack' ? (
           <span className="type-small text-muted-foreground">
-            <s>{textOf(e)}</s> {fill(copy.takenBack, { reason: reversal?.reason ?? '' })}
+            <s>{textOf(e)}</s>{' '}
+            {reversal?.signed?.byAdmin
+              ? fill(copy.takenOff, {
+                  name: reversal.signed.by,
+                  reason: reversal.signed.reason ?? '',
+                })
+              : fill(copy.takenBack, { reason: reversal?.reason ?? '' })}
           </span>
         ) : (
           <span>{textOf(e)}</span>
@@ -386,9 +402,20 @@ export function TallySection({
             size="sm"
             variant="ghost"
             aria-label={fill(copy.reverseTitle, { what: textOf(e) })}
-            onClick={() => setDialog(e)}
+            onClick={() => setDialog({ entry: e, withoutDoctor: false })}
           >
             {copy.reverse}
+          </Button>
+        ) : null}
+        {e.canTakeBack ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={fill(copy.takeOffTitle, { what: textOf(e) })}
+            onClick={() => setDialog({ entry: e, withoutDoctor: true })}
+          >
+            {copy.takeOff}
           </Button>
         ) : null}
       </span>
@@ -542,7 +569,8 @@ export function TallySection({
       </div>
       {dialog ? (
         <ReverseEntryDialog
-          entry={dialog}
+          entry={dialog.entry}
+          withoutDoctor={dialog.withoutDoctor}
           onClose={() => setDialog(null)}
           onDone={() => void changed()}
         />

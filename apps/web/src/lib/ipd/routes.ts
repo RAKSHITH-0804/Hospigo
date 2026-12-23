@@ -51,6 +51,7 @@ export const IPD_ROUTES: readonly Route[] = [
   { method: 'POST', path: 'admissions/:id/tally' },
   { method: 'POST', path: 'tally/sign' },
   { method: 'POST', path: 'tally/:id/reverse' },
+  { method: 'POST', path: 'tally/:id/take-back' },
   { method: 'GET', path: 'tally/unsigned' },
   { method: 'POST', path: 'admissions' },
   { method: 'POST', path: 'admissions/:id/bed' },

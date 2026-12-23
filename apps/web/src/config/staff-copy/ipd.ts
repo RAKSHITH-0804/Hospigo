@@ -707,6 +707,11 @@ export const ipdCopy = {
     reverseTitle: 'Take back {what}?',
     reverseText:
       'An unsigned entry is withdrawn. A signed one comes off the bill when the doctor signs this.',
+    takeOff: 'Take off bill',
+    takeOffTitle: 'Take {what} off the bill?',
+    takeOffText:
+      'It comes off now, without the signature of the doctor. Use this only when the doctor cannot sign. The record keeps your name and reason.',
+    takenOff: 'Taken off the bill by {name} without the doctor: {reason}',
     reason: 'Reason',
     signTitle: 'Doctor signs the tally',
     signHint: 'Signing charges your visits and procedures.',
@@ -762,7 +767,7 @@ export const ipdCopy = {
       AFTER_FIRST_MOVE: 'That is after the first Bed move.',
       AFTER_BED_GIVEN: 'That is after the patient was given a Bed.',
       CHARGES_BEFORE_TIME:
-        'A charge is dated before that. Reverse it first. A tally charge is taken back on the Billing tally and signed by its doctor.',
+        'A charge is dated before that. Reverse it first. A tally charge is taken back on the Billing tally: its doctor signs that, or an Admin takes it off.',
       CORRECTION_TOO_EARLY: 'That is more than 30 days before the first recorded time.',
       PHONE_INVALID: 'Type a phone number with digits only.',
       CHOICE_INVALID: 'Choose from the list.',
@@ -793,7 +798,7 @@ export const ipdCopy = {
       ADMISSION_CLOSED: 'This Admission is closed.',
       HAS_DISCOUNT: 'It has a discount. Reverse the discount first.',
       HAS_CHARGES:
-        'It has other charges. Reverse them first. A tally charge is taken back on the Billing tally and signed by its doctor.',
+        'It has other charges. Reverse them first. A tally charge is taken back on the Billing tally: its doctor signs that, or an Admin takes it off.',
       HAS_DEPOSIT: 'A deposit is held. Refund it first.',
       REFUND_ABOVE_REFUNDABLE: 'That is more than can still be returned.',
       TALLY_CHARGE: 'A tally charge is taken back from the Billing tally.',
@@ -801,6 +806,7 @@ export const ipdCopy = {
       NO_DOCTOR_PROFILE: 'Only a doctor can sign the tally.',
       ENTRY_WITHDRAWN: 'An entry was taken back meanwhile. Look again.',
       NOTHING_TO_SIGN: 'There is nothing to sign. Look again.',
+      NOT_SIGNED: 'That entry is not signed, so it is not on the bill. Use Take back.',
       NO_VISIT_FEE: "Set the doctor's visit fee in IPD setup first.",
       TOO_MANY: 'Too many at once. Sign some first.',
       NO_PROCEDURE_PRICE: 'That procedure has no price yet.',

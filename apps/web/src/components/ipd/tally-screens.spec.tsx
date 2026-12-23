@@ -190,6 +190,72 @@ describe('the billing tally of a patient file', () => {
     expect(send).toHaveBeenLastCalledWith('POST', 'tally/sign', { entryIds: ['t-9'] });
   });
 
+  const charged = (extra: Partial<TallyView['entries'][number]> = {}) =>
+    entry('t-1', {
+      signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' },
+      canSign: false,
+      ...extra,
+    });
+
+  it('lets an Admin take a charged entry off without the doctor, only with a reason', async () => {
+    get.mockResolvedValue({
+      ok: true,
+      data: { ...view, entries: [charged({ canTakeBack: true }), entry('t-2')] },
+    });
+    const onChanged = await showTally(false, false);
+    // only the charged entry is offered
+    const offered = screen.getAllByRole('button', { name: /off the bill/ });
+    expect(offered).toHaveLength(1);
+    fireEvent.click(offered[0]!);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(copy.takeOffText);
+    const submit = () => within(dialog).getByRole('button', { name: copy.takeOff });
+    fireEvent.click(submit());
+    expect(within(dialog).getByRole('alert').textContent).toBe(staffCopy.ipd.money.needReason);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(copy.reason), {
+      target: { value: 'Doctor has left' },
+    });
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    expect(send).toHaveBeenCalledWith('POST', 'tally/t-1/take-back', {
+      reason: 'Doctor has left',
+      idempotencyKey: expect.any(String),
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it('says who took a charge off without the doctor, and why', async () => {
+    get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...view,
+        entries: [
+          charged({ reversedById: 't-9' }),
+          entry('t-9', {
+            reversesId: 't-1',
+            reason: 'Written twice',
+            amountPaise: undefined,
+            canSign: false,
+            signed: {
+              by: 'Anita Menon',
+              at: '2026-11-24T05:00:00.000Z',
+              byAdmin: true,
+              reason: 'Doctor has left',
+            },
+          }),
+        ],
+      },
+    });
+    await showTally(true, false);
+    const table = screen.getByRole('table', { name: copy.record });
+    expect(table.textContent).toContain(
+      fill(copy.takenOff, { name: 'Anita Menon', reason: 'Doctor has left' }),
+    );
+    expect(screen.queryByRole('button', { name: /off the bill|Take back/ })).toBeNull();
+  });
+
   it('takes an entry back only with a reason, and offers no signing without the right', async () => {
     await showTally(true, false);
     expect(screen.queryByRole('button', { name: copy.signAll })).toBeNull();

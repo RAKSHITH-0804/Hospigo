@@ -265,9 +265,12 @@ export type TallyEntry = {
   reversesId: string | null;
   reason: string | null;
   reversedById: string | null;
-  signed: { by: string; at: string } | null;
+  /** byAdmin: an Admin took a signed entry back without its doctor, for this reason. */
+  signed: { by: string; at: string; byAdmin?: true; reason?: string | null } | null;
   mine: boolean;
   canSign: boolean;
+  /** An Admin may take this charged entry back without the doctor. */
+  canTakeBack?: boolean;
   /** Only for who may see charges; null when no fee or price is set. */
   amountPaise?: number | null;
 };

@@ -84,6 +84,7 @@ export const activityCopy = {
     IPD_REFUND_REQUESTS_VIEW: 'Refund approvals opened',
     IPD_TALLY_CREATE: 'Tally entry added',
     IPD_TALLY_REVERSE: 'Tally entry taken back',
+    IPD_TALLY_ADMIN_REVERSE: 'Tally charge taken back without the doctor',
     IPD_TALLY_SIGN_UPDATE: 'Tally signed',
     IPD_TALLY_VIEW: 'Billing tally opened',
     IPD_TALLY_UNSIGNED_VIEW: 'Tally to sign opened',
