@@ -38,3 +38,13 @@ Tables: `ipd_room_categories`, `ipd_room_rates`, `ipd_wards`, `ipd_beds`, `ipd_s
 | POST `/ipd/beds/:id/cleaned`        | `ipd.beds.allot`                                             | The bed is available again                                                                                                                            |
 
 Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one open row per bed and per admission), `ipd_beds.cleaning_since`. Web: `/app/ipd` (dashboard), `/app/ipd/beds`, `/app/ipd/admissions`, `/app/ipd/admissions/new`, `/app/ipd/admissions/:id`, `/print/ipd/admissions/:id/slip`. Postman: `hospigo-ipd-admissions.postman_collection.json` (also needs `patients.registry.write` for the receptionist, which the role has).
+
+## Cancel and correct
+
+| Call                                     | Permission              | Body and result                                                                                     |
+| ---------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `PUT /ipd/admissions/:id/details`        | `ipd.admissions.create` | `version` and all the detail fields of an admission. 409 `DETAILS_CHANGED`, 400 `NOTHING_TO_CHANGE` |
+| `POST /ipd/admissions/:id/admitted-time` | `ipd.setup.write`       | `version`, `at`, `reason`. 400 `CORRECTION_TOO_EARLY`, `AFTER_FIRST_MOVE`, `AFTER_BED_GIVEN`        |
+| `POST /ipd/admissions/:id/cancel`        | `ipd.setup.write`       | `reason`. Frees the bed to cleaning                                                                 |
+
+Any change to a cancelled admission answers 409 `ADMISSION_CANCELLED`. The patient file also returns `recordedAdmittedAt`, `version`, `cancelled` and `changes`. `status=all` on the list includes cancelled admissions.

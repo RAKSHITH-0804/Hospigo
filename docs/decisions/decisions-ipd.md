@@ -42,3 +42,17 @@
 - No deposit, billing, discharge or insurance workflow (later phases). The discharge field only says "Not discharged".
 - No way to cancel a wrong admission, and no way to edit admission details.
 - No Excel export of admissions (none asked for).
+
+## Phase 3B: cancel, edit, corrected time (branch feature/ipd-p3b-admission-fixes)
+
+- **Cancel** ("admitted in error") and **correct the admission time** use `ipd.setup.write`: no new code, and only the Admin and Super Admin roles hold it. A hospital that ticks it on a custom role gives that role both actions.
+- **Edit details** uses `ipd.admissions.create` (the people who admit). This includes the MLC and insurance flags.
+- A cancelled admission never changes again (database trigger). Its bed history stays; it does not block dating a later admission of that bed.
+- Cancel is allowed while nothing but bed and change history points at the admission; a test lists those tables, so a money or sheet table forces the check to be added.
+- The recorded `admitted_at` never changes. The correction is its own column; lists, counts and the slip use it. Bed history keeps the recorded times.
+- A correction is refused if it is in the future, more than 30 days before the recorded time, after the first bed move, or (for someone who waited) after the bed was given.
+- An edit or correction carries the version it was made from; an old screen is refused.
+
+### Not done
+
+- Screens and the Postman collection not tried by hand. No undo of a cancel: admit again.

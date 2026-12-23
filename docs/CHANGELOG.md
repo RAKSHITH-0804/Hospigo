@@ -1,5 +1,11 @@
 # Changelog
 
+## 23 Dec 2026 (IPD Phase 3B: cancel, edit, corrected time; branch feature/ipd-p3b-admission-fixes, not pushed)
+
+- An admission made in error can be cancelled (Admin and Super Admin, with a reason): the bed goes to cleaning, the record stays, the IP number is not reused.
+- Admission details can be edited, with every old value kept. Admin and Super Admin can correct the admission time with a reason; the recorded time never changes.
+- Migrations `20261227100000_ipd_admission_cancelled_status` and `20261227100100_ipd_admission_corrections`.
+
 ## 23 Dec 2026 (IPD Phase 3: admission, bed board, transfers; branch feature/ipd-p3-admissions, not pushed)
 
 - New admission (with or without a bed), waiting list, bed board with patients, transfers, "being cleaned", admissions list, patient file, IPD dashboard counts and an A5 admission slip. No money and no discharge yet.
