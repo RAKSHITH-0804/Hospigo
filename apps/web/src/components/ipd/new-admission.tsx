@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdmissionFields, AttenderFields, EMPTY_DETAILS } from '@/components/ipd/admission-fields';
-import { BedPicker } from '@/components/ipd/bed-picker';
+import { BedPicker, type ChosenBed } from '@/components/ipd/bed-picker';
+import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -45,6 +46,7 @@ export function NewAdmissionScreen({
   const [searchError, setSearchError] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [bedId, setBedId] = useState('');
+  const [chosen, setChosen] = useState<ChosenBed | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -142,113 +144,146 @@ export function NewAdmissionScreen({
   }
 
   const patientLine = (p: PatientListItem) =>
-    [p.uhid, genderLabel(p.gender), ageDisplay(p), p.phone].filter(Boolean).join(' · ');
+    [ageDisplay(p), genderLabel(p.gender), p.phone, p.uhid].filter(Boolean).join(' · ');
+  const doctor = doctors.find((d) => d.id === form.consultantId);
 
   return (
     <div className="section-stack">
-      <PageHeader title={copy.title} description={copy.description} />
+      <PageHeader
+        title={copy.title}
+        breadcrumbs={[
+          { label: staffCopy.ipd.admissions.title, href: '/app/ipd/admissions' },
+          { label: copy.crumbNew },
+        ]}
+        actions={
+          <Link href="/app/ipd" className={buttonVariants({ variant: 'outline' })}>
+            {copy.cancel}
+          </Link>
+        }
+      />
 
-      <section className="form-card section-stack" aria-label={copy.patient}>
-        <h2 className="type-label-strong">{copy.patient}</h2>
-        {patient ? (
-          <div className="cluster">
-            <strong className="type-label">{patient.name}</strong>
-            <span className="type-label text-muted-foreground">{patientLine(patient)}</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => choose(null)}>
-              {copy.change}
-            </Button>
-          </div>
-        ) : (
-          <>
-            <SearchBox
-              label={copy.search}
-              placeholder={copy.search}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {searchError ? <Alert tone="danger">{copy.searchFailed}</Alert> : null}
-            {matches?.length === 0 ? <p className="type-label">{copy.noMatch}</p> : null}
-            {matches && matches.length > 0 ? (
-              <ul className="row-list">
-                {matches.map((m) => (
-                  <li key={m.id}>
-                    <button
-                      type="button"
-                      className="ipd-bed ipd-choice w-full"
-                      onClick={() => choose(m)}
-                    >
-                      <span className="type-label-strong">{m.name}</span>
-                      <span className="type-small text-muted-foreground">{patientLine(m)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {canRegister ? (
-              <div>
-                <Link href="/app/patients/new" className={buttonVariants({ variant: 'outline' })}>
-                  {copy.register}
-                </Link>
+      <div className="list-with-panel">
+        <div className="ipd-side">
+          <IpdCard title={copy.patientTitle}>
+            {patient ? (
+              <div className="ipd-bed ipd-picked">
+                <strong className="type-label-strong">{patient.name}</strong>
+                <span className="type-small text-muted-foreground">{patientLine(patient)}</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => choose(null)}>
+                  {copy.change}
+                </Button>
               </div>
+            ) : (
+              <>
+                <div className="kit-toolbar">
+                  <SearchBox
+                    label={copy.search}
+                    placeholder={copy.search}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {canRegister ? (
+                    <Link
+                      href="/app/patients/new"
+                      className={buttonVariants({ variant: 'outline' })}
+                    >
+                      {copy.register}
+                    </Link>
+                  ) : null}
+                </div>
+                {searchError ? <Alert tone="danger">{copy.searchFailed}</Alert> : null}
+                {matches?.length === 0 ? <p className="type-label">{copy.noMatch}</p> : null}
+                {matches && matches.length > 0 ? (
+                  <ul className="row-list">
+                    {matches.map((m) => (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          className="ipd-bed ipd-choice w-full"
+                          onClick={() => choose(m)}
+                        >
+                          <span className="type-label-strong">{m.name}</span>
+                          <span className="type-small text-muted-foreground">{patientLine(m)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            )}
+          </IpdCard>
+
+          <form className="ipd-side" noValidate onSubmit={submit}>
+            <IpdCard title={copy.detailsTitle}>
+              <AdmissionFields value={form} onChange={patch} disabled={saving} doctors={doctors}>
+                <InputField
+                  label={copy.admittedAt}
+                  type="datetime-local"
+                  value={form.admittedAt}
+                  onChange={(e) => {
+                    // a date without its time gives an empty value: never read that as "now"
+                    half.current = e.target.validity.badInput;
+                    patch({ admittedAt: e.target.value });
+                  }}
+                />
+              </AdmissionFields>
+            </IpdCard>
+
+            <IpdCard title={copy.attenderTitle}>
+              <AttenderFields value={form} onChange={patch} disabled={saving} />
+            </IpdCard>
+
+            {canAllot ? (
+              <IpdCard title={copy.bedTitle} hint={copy.bedHint}>
+                <BedPicker
+                  gender={patient ? (patient.gender ?? null) : undefined}
+                  value={bedId}
+                  onChange={setBedId}
+                  onChosen={setChosen}
+                  reloadKey={reloadKey}
+                />
+              </IpdCard>
             ) : null}
-          </>
-        )}
-      </section>
 
-      <form className="section-stack" noValidate onSubmit={submit}>
-        <div className="settings-columns">
-          <section className="form-card section-stack" aria-label={copy.details}>
-            <h2 className="type-label-strong">{copy.details}</h2>
-            <AdmissionFields value={form} onChange={patch} disabled={saving} doctors={doctors}>
-              <InputField
-                label={copy.admittedAt}
-                type="datetime-local"
-                value={form.admittedAt}
-                onChange={(e) => {
-                  // a date without its time gives an empty value: never read that as "now"
-                  half.current = e.target.validity.badInput;
-                  patch({ admittedAt: e.target.value });
-                }}
-              />
-            </AdmissionFields>
-          </section>
-
-          <section className="form-card section-stack" aria-label={copy.attender}>
-            <h2 className="type-label-strong">{copy.attender}</h2>
-            <AttenderFields value={form} onChange={patch} disabled={saving} />
-          </section>
+            {error ? <Alert tone="danger">{error}</Alert> : null}
+            <div className="form-actions form-actions-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                className="touch-target"
+                onClick={() => void save(false)}
+              >
+                {copy.withoutBed}
+              </Button>
+              {canAllot ? (
+                <Button type="submit" disabled={saving} className="touch-target">
+                  {saving ? copy.saving : copy.confirm}
+                </Button>
+              ) : null}
+            </div>
+          </form>
         </div>
 
-        {canAllot ? (
-          <section className="form-card section-stack" aria-label={copy.bed}>
-            <h2 className="type-label-strong">{copy.bed}</h2>
-            <BedPicker
-              gender={patient ? (patient.gender ?? null) : undefined}
-              value={bedId}
-              onChange={setBedId}
-              reloadKey={reloadKey}
+        <div className="ipd-side">
+          <IpdCard title={copy.summaryTitle}>
+            <KeyValues
+              rows={[
+                [copy.ipNumber, copy.ipPending],
+                [copy.summaryPatient, patient?.name],
+                [copy.summarySource, staffCopy.ipd.sources[form.source]],
+                [copy.summaryConsultant, doctor?.name],
+                [copy.summaryRoom, chosen && bedId ? `${chosen.category}, ${chosen.bed}` : null],
+                [copy.billing, form.insured ? copy.insurance : copy.selfPay],
+              ]}
             />
-          </section>
-        ) : null}
-
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-        <div className="settings-actions">
-          {canAllot ? (
-            <Button type="submit" disabled={saving} className="touch-target">
-              {saving ? copy.saving : copy.confirm}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            className="touch-target"
-            onClick={() => void save(false)}
-          >
-            {copy.withoutBed}
-          </Button>
+            <p className="type-small text-muted-foreground">{copy.ipNote}</p>
+          </IpdCard>
+          <IpdCard title={copy.printsTitle}>
+            <p className="type-small">{copy.printsText}</p>
+          </IpdCard>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

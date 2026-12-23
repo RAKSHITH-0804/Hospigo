@@ -2410,6 +2410,11 @@
     background: var(--badge-warning);
   }
 
+  .ipd-picked {
+    border-color: var(--primary);
+    background: var(--badge-info);
+  }
+
   .ipd-swatch {
     min-block-size: var(--space-4);
     min-inline-size: var(--space-6);

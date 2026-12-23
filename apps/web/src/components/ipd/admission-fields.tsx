@@ -1,6 +1,7 @@
 'use client';
 
 import type { ChangeEvent, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputField, SelectField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
@@ -51,14 +52,25 @@ export function AdmissionFields({
   const copy = staffCopy.ipd.admit;
   return (
     <>
-      <fieldset disabled={disabled} className="form-grid">
-        <SelectField label={copy.source} value={value.source} onChange={typed(onChange, 'source')}>
+      <div className="stack-tight">
+        <span className="type-small text-muted-foreground">{copy.source}</span>
+        <div role="group" aria-label={copy.source} className="chip-row">
           {SOURCES.map((s) => (
-            <option key={s} value={s}>
+            <Button
+              key={s}
+              type="button"
+              size="sm"
+              variant={value.source === s ? 'default' : 'outline'}
+              aria-pressed={value.source === s}
+              disabled={disabled}
+              onClick={() => onChange({ source: s })}
+            >
               {staffCopy.ipd.sources[s]}
-            </option>
+            </Button>
           ))}
-        </SelectField>
+        </div>
+      </div>
+      <fieldset disabled={disabled} className="form-grid">
         <SelectField
           label={copy.consultant}
           value={value.consultantId}
@@ -68,10 +80,11 @@ export function AdmissionFields({
           <option value="">{copy.chooseDoctor}</option>
           {doctors.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name}
+              {d.department ? `${d.name} · ${d.department}` : d.name}
             </option>
           ))}
         </SelectField>
+        {children}
         <InputField
           label={copy.reason}
           value={value.reason}
@@ -83,20 +96,21 @@ export function AdmissionFields({
           value={value.referredBy}
           onChange={typed(onChange, 'referredBy')}
         />
-        {children}
       </fieldset>
-      <Checkbox
-        label={copy.mlc}
-        checked={value.mlc}
-        disabled={disabled}
-        onChange={(e) => onChange({ mlc: e.target.checked })}
-      />
-      <Checkbox
-        label={copy.insured}
-        checked={value.insured}
-        disabled={disabled}
-        onChange={(e) => onChange({ insured: e.target.checked })}
-      />
+      <div className="cluster">
+        <Checkbox
+          label={copy.mlc}
+          checked={value.mlc}
+          disabled={disabled}
+          onChange={(e) => onChange({ mlc: e.target.checked })}
+        />
+        <Checkbox
+          label={copy.insured}
+          checked={value.insured}
+          disabled={disabled}
+          onChange={(e) => onChange({ insured: e.target.checked })}
+        />
+      </div>
       {value.insured ? (
         <fieldset disabled={disabled} className="form-grid">
           <InputField

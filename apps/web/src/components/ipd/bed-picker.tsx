@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
 import { loadRooms } from '@/lib/ipd/client';
@@ -17,19 +18,27 @@ function accepts(gender: WardGender, patient: string | null | undefined): boolea
   return patient === (gender === 'MALE_ONLY' ? form.genderMaleValue : form.genderFemaleValue);
 }
 
+export type ChosenBed = { category: string; bed: string };
+
 /** Room category cards with their free beds, then the free beds of the chosen category. */
 export function BedPicker({
   gender,
   value,
   onChange,
+  onChosen,
   reloadKey = 0,
+  variant = 'cards',
 }: {
   /** The patient's sex code (null: not recorded); undefined while no patient is chosen. */
   gender: string | null | undefined;
   value: string;
   onChange: (bedId: string) => void;
+  /** Told the names of the chosen bed (for a summary beside the form). */
+  onChosen?: (chosen: ChosenBed | null) => void;
   /** Change it to read the free beds again (after a refusal). */
   reloadKey?: number;
+  /** Two drop-downs instead of cards and chips (a small window). */
+  variant?: 'cards' | 'select';
 }) {
   const copy = staffCopy.ipd.picker;
   const [board, setBoard] = useState<Rooms | null>(null);
@@ -62,21 +71,79 @@ export function BedPicker({
     if (!still) onChange('');
   }, [board, value, gender, onChange]);
 
+  const free = (board?.wards ?? [])
+    .filter((w) => accepts(w.gender, gender))
+    .map((w) => ({ ward: w, beds: w.beds.filter((b) => b.status === 'AVAILABLE') }));
+  const chosen = free
+    .flatMap((f) => f.beds.map((b) => ({ ward: f.ward, bed: b })))
+    .find((x) => x.bed.id === value);
+  const chosenBed = chosen
+    ? bedName(chosen.ward.name, chosen.bed.bedNo, chosen.ward.beds.length)
+    : '';
+  const chosenCategory = chosen
+    ? (board?.categories.find((c) => c.id === chosen.ward.categoryId)?.name ?? '')
+    : '';
+
+  useEffect(() => {
+    onChosen?.(chosenBed ? { category: chosenCategory, bed: chosenBed } : null);
+  }, [chosenBed, chosenCategory, onChosen]);
+
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!board) return <p className="type-label">{staffCopy.kit.loading}</p>;
   if (board.wards.length === 0) return <p className="type-label">{copy.empty}</p>;
   if (gender === undefined) return <p className="type-label">{copy.choosePatient}</p>;
 
-  const free = board.wards
-    .filter((w) => accepts(w.gender, gender))
-    .map((w) => ({ ward: w, beds: w.beds.filter((b) => b.status === 'AVAILABLE') }));
   const countOf = (id: string) =>
     free.filter((f) => f.ward.categoryId === id).reduce((n, f) => n + f.beds.length, 0);
   const shown = free.filter((f) => f.ward.categoryId === category && f.beds.length > 0);
   const hidden = board.wards.some((w) => w.categoryId === category && !accepts(w.gender, gender));
-  const chosen = free
-    .flatMap((f) => f.beds.map((b) => ({ ward: f.ward, bed: b })))
-    .find((x) => x.bed.id === value);
+  const beds = shown.flatMap(({ ward, beds: list }) =>
+    list.map((b) => ({ id: b.id, label: bedName(ward.name, b.bedNo, ward.beds.length) })),
+  );
+  const sizeOf = (id: string) => {
+    const wards = board.wards.filter((w) => w.categoryId === id);
+    const single = wards.every((w) => w.beds.length === 1);
+    return fill(single ? copy.rooms : copy.wardCount, { n: String(wards.length) });
+  };
+
+  if (variant === 'select') {
+    return (
+      <>
+        <div className="form-grid">
+          <SelectField
+            label={copy.categories}
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              // what the list shows is what will be sent
+              onChange('');
+            }}
+          >
+            <option value="">{copy.categories}</option>
+            {board.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {`${c.name} · ${fill(copy.freeBeds, { n: String(countOf(c.id)) })}`}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label={copy.freeBed}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="">{copy.chooseBed}</option>
+            {beds.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        {category && beds.length === 0 ? <p className="type-label">{copy.none}</p> : null}
+        {hidden ? <p className="type-small text-muted-foreground">{copy.sexOnly}</p> : null}
+      </>
+    );
+  }
 
   return (
     <div className="section-stack">
@@ -90,19 +157,25 @@ export function BedPicker({
             onClick={() => setCategory(c.id)}
           >
             <span className="type-label-strong">{c.name}</span>
-            <span className="type-small text-muted-foreground">
+            <span className="type-small text-muted-foreground">{sizeOf(c.id)}</span>
+            <span className="type-small ipd-free">
               {fill(copy.freeBeds, { n: String(countOf(c.id)) })}
             </span>
           </button>
         ))}
       </div>
       {category ? (
-        shown.length === 0 ? (
+        beds.length === 0 ? (
           <p className="type-label">{copy.none}</p>
         ) : (
-          <div role="group" aria-label={copy.wards} className="cluster">
-            {shown.flatMap(({ ward, beds }) =>
-              beds.map((b) => (
+          <div className="stack-tight">
+            <p className="type-small text-muted-foreground">
+              {fill(copy.freeIn, {
+                name: board.categories.find((c) => c.id === category)?.name ?? '',
+              })}
+            </p>
+            <div role="group" aria-label={copy.wards} className="cluster">
+              {beds.map((b) => (
                 <Button
                   key={b.id}
                   type="button"
@@ -111,19 +184,17 @@ export function BedPicker({
                   aria-pressed={value === b.id}
                   onClick={() => onChange(b.id)}
                 >
-                  {bedName(ward.name, b.bedNo, ward.beds.length)}
+                  {b.label}
                 </Button>
-              )),
-            )}
+              ))}
+            </div>
           </div>
         )
       ) : null}
       {hidden ? <p className="type-small text-muted-foreground">{copy.sexOnly}</p> : null}
       {chosen ? (
         <p className="type-label" role="status">
-          {fill(copy.chosen, {
-            bed: bedName(chosen.ward.name, chosen.bed.bedNo, chosen.ward.beds.length),
-          })}
+          {fill(copy.chosen, { bed: chosenBed })}
         </p>
       ) : null}
     </div>

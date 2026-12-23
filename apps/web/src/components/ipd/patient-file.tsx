@@ -30,14 +30,14 @@ function fieldLabel(field: string): string {
   const admit = staffCopy.ipd.admit;
   const file = staffCopy.ipd.file;
   const labels: Record<string, string> = {
-    source: admit.source,
-    consultant: admit.consultant,
-    reason: admit.reason,
-    referredBy: admit.referredBy,
+    source: file.source,
+    consultant: file.consultant,
+    reason: file.reason,
+    referredBy: file.referredBy,
     mlc: file.mlc,
     insured: file.insurance,
-    insurerName: admit.insurer,
-    policyNumber: admit.policy,
+    insurerName: file.insurer,
+    policyNumber: file.policy,
     attenderName: `${admit.attender}: ${admit.attenderName}`,
     attenderRelation: admit.relation,
     attenderPhone: `${admit.attender}: ${admit.phone}`,
