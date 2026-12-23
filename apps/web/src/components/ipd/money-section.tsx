@@ -123,22 +123,33 @@ export function summaryOf(account: AccountView) {
 type LogRow = { id: string; date: string; what: string; amountPaise: number; state: string };
 
 /** The deposits of the account, newest first, each with its receipt. */
+/** "Room rent: General", "Consultant visit: the doctor"; a hand-entered charge is its own words. */
+export function chargeLabel(c: AccountCharge): string {
+  return c.source === 'MANUAL'
+    ? c.description
+    : [staffCopy.ipd.money.kinds[c.kind], c.description].filter(Boolean).join(': ');
+}
+
 function DepositList({ deposits, canCollect }: { deposits: Deposit[]; canCollect: boolean }) {
   const copy = staffCopy.ipd.money;
   if (deposits.length === 0)
     return <p className="type-small text-muted-foreground">{copy.noDeposit}</p>;
   return (
-    <ul className="row-list">
+    <ul className="row-list ipd-entries">
       {[...deposits].reverse().map((d) => (
         <li key={d.id} className="stack-tight">
           <span className="cluster-between">
             <span className="type-small">
-              {[formatDateAndTime(d.at), d.mode, d.referenceNo].filter(Boolean).join(' · ')}
+              {[d.mode, d.referenceNo].filter(Boolean).join(' · ')}
             </span>
             <strong className="type-label-strong">{formatPaise(d.amountPaise)}</strong>
           </span>
           <span className="type-small text-muted-foreground">
-            {[fill(copy.receiptLine, { number: d.receiptNumber }), d.by].join(' · ')}
+            {[
+              formatDateAndTime(d.at),
+              fill(copy.receiptLine, { number: d.receiptNumber }),
+              d.by,
+            ].join(' · ')}
           </span>
           {canCollect ? (
             <DirectPrintButton
@@ -167,7 +178,7 @@ function RefundList({ requests }: { requests: RefundRequest[] }) {
   return (
     <>
       <h3 className="type-label-strong">{copy.refunds}</h3>
-      <ul className="row-list">
+      <ul className="row-list ipd-entries">
         {requests.map((r) => (
           <li key={r.id} className="stack-tight">
             <span className="cluster-between">
@@ -288,15 +299,11 @@ export function MoneyCharges({
   const withVisits = days.some((d) => Object.keys(d.visits).length > 0);
   const billedDays = days.filter((d) => DAILY.some((kind) => d.amounts[kind])).length;
   const totals = summaryOf(account);
-  const what = (c: AccountCharge) =>
-    c.source === 'MANUAL'
-      ? c.description
-      : [copy.kinds[c.kind], c.description].filter(Boolean).join(': ');
   const log: LogRow[] = [
     ...[...account.charges].reverse().map((c) => ({
       id: c.id,
       date: c.date,
-      what: what(c),
+      what: chargeLabel(c),
       amountPaise: c.amountPaise,
       state: c.reversed ? reversedText(c.reversed) : copy.added,
     })),
@@ -305,14 +312,14 @@ export function MoneyCharges({
       date: dayInZone(new Date(d.at), hospitalTimeZone()),
       what: fill(copy.depositIn, { mode: d.mode }),
       amountPaise: d.amountPaise,
-      state: d.by,
+      state: fill(copy.logReceivedBy, { name: d.by }),
     })),
     ...account.refunds.map((r) => ({
       id: r.id,
       date: dayInZone(new Date(r.at), hospitalTimeZone()),
       what: fill(copy.refundIn, { mode: r.mode }),
       amountPaise: r.amountPaise,
-      state: r.by,
+      state: fill(copy.logRefundedBy, { name: r.by }),
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const held = account.depositHeldPaise;
@@ -348,6 +355,7 @@ export function MoneyCharges({
                     ...DAILY.map((kind) => ({
                       id: kind,
                       header: copy.kinds[kind]!,
+                      labelOnPhone: true,
                       align: 'end' as const,
                       cell: (d: Day) => (d.amounts[kind] ? formatPaise(d.amounts[kind]) : ''),
                     })),
@@ -356,6 +364,7 @@ export function MoneyCharges({
                           {
                             id: 'visits',
                             header: copy.consultantVisits,
+                            labelOnPhone: true,
                             align: 'end' as const,
                             cell: (d: Day) =>
                               Object.entries(d.visits)
@@ -367,6 +376,7 @@ export function MoneyCharges({
                     {
                       id: 'total',
                       header: copy.dayTotal,
+                      labelOnPhone: true,
                       align: 'end',
                       cell: (d) => formatPaise(d.total),
                     },
@@ -394,7 +404,7 @@ export function MoneyCharges({
                 rows={others}
                 columns={[
                   { id: 'date', header: copy.date, cell: (c) => formatDate(c.date), nowrap: true },
-                  { id: 'what', header: copy.description, cell: what },
+                  { id: 'what', header: copy.description, cell: chargeLabel },
                   {
                     id: 'count',
                     header: copy.quantity,
@@ -545,7 +555,7 @@ export function MoneyCharges({
               {account.discounts.length === 0 ? (
                 <p className="type-small text-muted-foreground">{copy.noDiscount}</p>
               ) : (
-                <ul className="row-list">
+                <ul className="row-list ipd-entries">
                   {account.discounts.map((d) => (
                     <li key={d.id} className="stack-tight">
                       <strong className="type-label-strong">{formatPaise(d.amountPaise)}</strong>

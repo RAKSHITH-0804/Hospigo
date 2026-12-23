@@ -1025,6 +1025,12 @@
       padding: 0;
     }
 
+    /* a value that says nothing on its own (an amount) keeps its column name; an empty cell shows neither */
+    .data-table-stack td.data-table-label:not(:empty)::before {
+      content: attr(data-label) ': ';
+      color: var(--muted-foreground);
+    }
+
     .data-table-stack td:first-child {
       min-width: 3rem;
     }
@@ -2479,6 +2485,24 @@
     flex-direction: column;
     gap: var(--space-4);
     min-inline-size: 0;
+  }
+
+  .ipd-side[hidden] {
+    display: none;
+  }
+
+  /* badges in a table cell: from the left, so they line up row by row */
+  .ipd-badges {
+    display: inline-flex;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+
+  /* entries of a narrow card (deposits, refunds, discounts): a line between each */
+  .ipd-entries > li + li {
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-width) solid var(--border);
   }
 
   /* four short boxes in one row */

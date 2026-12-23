@@ -205,6 +205,14 @@ export function ApprovalsScreen({
             <StatCard label={copy.declinedThisMonth} value={list.counts.rejectedThisMonth} />
           </div>
           <IpdCard title={copy.requests}>
+            {list.counts.waiting > list.waiting.length ? (
+              <p className="type-small text-muted-foreground">
+                {fill(copy.firstWaiting, {
+                  n: String(list.waiting.length),
+                  total: String(list.counts.waiting),
+                })}
+              </p>
+            ) : null}
             {list.waiting.length === 0 ? (
               <p className="type-label">{copy.none}</p>
             ) : (
@@ -218,16 +226,23 @@ export function ApprovalsScreen({
                     header: copy.patient,
                     cell: (r) => <Who request={r} link={canOpenFiles} />,
                   },
-                  { id: 'by', header: copy.askedBy, cell: (r) => r.requestedBy },
+                  {
+                    id: 'by',
+                    header: copy.askedBy,
+                    labelOnPhone: true,
+                    cell: (r) => r.requestedBy,
+                  },
                   {
                     id: 'deposit',
                     header: copy.deposit,
+                    labelOnPhone: true,
                     align: 'end',
                     cell: (r) => formatPaise(r.depositPaise),
                   },
                   {
                     id: 'refund',
                     header: copy.refund,
+                    labelOnPhone: true,
                     align: 'end',
                     cell: (r) => formatPaise(r.amountPaise),
                   },
@@ -264,6 +279,11 @@ export function ApprovalsScreen({
             )}
           </IpdCard>
           <IpdCard title={copy.decidedTitle}>
+            {list.moreDecided ? (
+              <p className="type-small text-muted-foreground">
+                {fill(copy.latestOnly, { n: String(list.decided.length) })}
+              </p>
+            ) : null}
             {list.decided.length === 0 ? (
               <p className="type-label">{copy.noneDecided}</p>
             ) : (
@@ -286,10 +306,16 @@ export function ApprovalsScreen({
                   {
                     id: 'amount',
                     header: copy.amount,
+                    labelOnPhone: true,
                     align: 'end',
                     cell: (r) => formatPaise(r.amountPaise),
                   },
-                  { id: 'by', header: copy.decidedBy, cell: (r) => r.decidedBy ?? '' },
+                  {
+                    id: 'by',
+                    header: copy.decidedBy,
+                    labelOnPhone: true,
+                    cell: (r) => r.decidedBy ?? '',
+                  },
                   {
                     id: 'result',
                     header: copy.result,

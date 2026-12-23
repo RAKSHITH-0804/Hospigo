@@ -78,9 +78,13 @@ export function NewAdmissionScreen({
   const [deposit, setDeposit] = useState(NO_DEPOSIT);
   const depositKey = useRef(newIdempotencyKey());
   /** Set when the patient was admitted but the deposit was refused: never admit a second time. */
-  const [unpaid, setUnpaid] = useState<{ id: string; body: DepositBody; reason: string } | null>(
-    null,
-  );
+  const [unpaid, setUnpaid] = useState<{
+    id: string;
+    body: DepositBody;
+    reason: string;
+    /** No clear answer came back: the deposit may be saved. */
+    unsure?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (patient || query.trim().length < 2) {
@@ -136,7 +140,16 @@ export function NewAdmissionScreen({
     }
     busy.current = false;
     setSaving(false);
-    setUnpaid({ id: admissionId, body, reason: ipdErrorMessage(paid) });
+    // no reply, a failure on the way back, or "this key was used": the deposit may be saved
+    const used = paid.reason === 'REQUEST_KEY_REUSED';
+    const unclear = used || paid.status === 0 || paid.status >= 500;
+    setUnpaid((before) => ({
+      id: admissionId,
+      body,
+      reason: used ? '' : ipdErrorMessage(paid),
+      // once in doubt, no later refusal can say that the first try was not saved
+      unsure: unclear || before?.unsure === true,
+    }));
   }
 
   async function retryDeposit() {
@@ -214,7 +227,13 @@ export function NewAdmissionScreen({
     return (
       <div className="section-stack">
         <PageHeader title={copy.title} />
-        <Alert tone="warning">{fill(copy.depositFailed, { reason: unpaid.reason })}</Alert>
+        <Alert tone="warning">
+          {unpaid.unsure
+            ? copy.depositUnknown
+            : fill(copy.depositFailed, { reason: unpaid.reason })}
+        </Alert>
+        {/* why the last press did nothing, when the line above does not say */}
+        {unpaid.unsure && unpaid.reason ? <Alert tone="danger">{unpaid.reason}</Alert> : null}
         {deposits.options ? (
           <IpdCard title={fill(copy.depositTitle, { n: canAllot ? '5' : '4' })}>
             <DepositFields

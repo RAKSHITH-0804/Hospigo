@@ -79,6 +79,20 @@ describe('the approvals screen', () => {
     expect(within(decided).getByText('Shobha Patil')).toBeTruthy();
   });
 
+  it('says when a list is longer than what is shown', () => {
+    const { unmount } = render(<ApprovalsScreen initial={list} initialErrorCode={null} />);
+    expect(screen.queryByText(fill(copy.latestOnly, { n: '1' }))).toBeNull();
+    unmount();
+    render(
+      <ApprovalsScreen
+        initial={{ ...list, counts: { ...list.counts, waiting: 150 }, moreDecided: true }}
+        initialErrorCode={null}
+      />,
+    );
+    expect(screen.getByText(fill(copy.latestOnly, { n: '1' }))).toBeTruthy();
+    expect(screen.getByText(fill(copy.firstWaiting, { n: '2', total: '150' }))).toBeTruthy();
+  });
+
   it('approves with the reference each mode needs, then reads the list again', async () => {
     render(<ApprovalsScreen initial={list} initialErrorCode={null} />);
     fireEvent.click(within(row('Suresh Patil')).getByRole('button', { name: copy.approve }));

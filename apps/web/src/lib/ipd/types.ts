@@ -298,7 +298,8 @@ export type UnsignedDay = {
   }[];
 };
 
-export type UnsignedTally = { doctor: boolean; days: UnsignedDay[] };
+/** `more`: only the first entries are here; the rest appear once these are signed. */
+export type UnsignedTally = { doctor: boolean; days: UnsignedDay[]; more?: boolean };
 
 export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED';
 
@@ -344,6 +345,8 @@ export type RefundList = {
   counts: { waiting: number; approvedThisMonth: number; rejectedThisMonth: number };
   waiting: WaitingRefund[];
   decided: DecidedRefund[];
+  /** Only the latest decisions are here. */
+  moreDecided?: boolean;
 };
 
 export type DepositMode = { code: string; name: string; requiresReference: boolean };

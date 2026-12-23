@@ -21,6 +21,8 @@ export type DataTableColumn<T> = {
   nowrap?: boolean;
   /** Numbers and money sit at the right edge, heading and cells alike. */
   align?: 'end';
+  /** In the card layout of a phone, say the column name before the value (a bare amount says nothing). */
+  labelOnPhone?: boolean;
 };
 
 export function DataTable<T extends { id: string }>({
@@ -134,6 +136,7 @@ export function DataTable<T extends { id: string }>({
                       col.hideOnPhone ? 'data-table-hide-phone' : undefined,
                       col.hideOnNarrow ? 'data-table-hide-narrow' : undefined,
                       col.nowrap ? 'data-table-nowrap' : undefined,
+                      col.labelOnPhone ? 'data-table-label' : undefined,
                       col.align === 'end' ? 'data-table-end' : undefined,
                     )}
                   >

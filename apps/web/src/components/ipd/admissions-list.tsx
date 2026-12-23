@@ -174,6 +174,7 @@ export function AdmissionsList({
           {
             id: 'deposit',
             header: copy.deposit,
+            labelOnPhone: true,
             align: 'end' as const,
             cell: (r: AdmissionListItem) => (r.depositPaise ? formatPaise(r.depositPaise) : ''),
           },
@@ -182,7 +183,7 @@ export function AdmissionsList({
       id: 'status',
       header: copy.status,
       cell: (r) => (
-        <span className="cluster">
+        <span className="ipd-badges">
           <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
           {r.billAlert ? <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge> : null}
         </span>

@@ -122,6 +122,32 @@ describe('the billing tally of a patient file', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('does not get stuck when a saved entry got no reply', async () => {
+    send
+      .mockResolvedValueOnce({ ok: false, status: 503, code: 'UNAVAILABLE' })
+      .mockResolvedValueOnce({ ok: false, status: 409, reason: 'REQUEST_KEY_REUSED' })
+      .mockResolvedValueOnce({ ok: true, data: { id: 'x' } });
+    await showTally();
+    await screen.findByRole('option', { name: /ECG/ });
+    const press = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: copy.add }));
+      });
+    const reads = () => get.mock.calls.filter((c) => c[0] === 'admissions/adm-1/tally').length;
+    const before = reads();
+    await press();
+    // read again: the entry may be there
+    expect(reads()).toBe(before + 1);
+    fireEvent.change(screen.getByLabelText(copy.what), { target: { value: 'item-ecg' } });
+    await press();
+    expect(screen.getByRole('alert').textContent).toBe(copy.earlierSaved);
+    await press();
+    const keys = send.mock.calls.map((c) => (c[2] as { idempotencyKey: string }).idempotencyKey);
+    // the same key after no reply, a new one once the server says the old one was used
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
   it('signs the oldest day shown, or everything shown, and nothing else', async () => {
     await showTally(false, true);
     expect(screen.queryByRole('button', { name: copy.add })).toBeNull();
@@ -217,6 +243,22 @@ describe('the tally a doctor has to sign', () => {
     });
     expect(send).toHaveBeenCalledWith('POST', 'tally/sign', { entryIds: ['t-2', 't-3'] });
     expect(await screen.findByText(copy.nothingToSign)).toBeTruthy();
+  });
+
+  it('says when not every unsigned entry is shown', () => {
+    const { rerender } = render(
+      <TallyToSign initial={unsigned} initialErrorCode={null} canOpenFiles />,
+    );
+    expect(screen.queryByText(copy.moreUnsigned)).toBeNull();
+    rerender(
+      <TallyToSign
+        key="more"
+        initial={{ ...unsigned, more: true }}
+        initialErrorCode={null}
+        canOpenFiles
+      />,
+    );
+    expect(screen.getByText(copy.moreUnsigned)).toBeTruthy();
   });
 
   it('says that only a doctor signs, and shows no link without the right to open files', () => {

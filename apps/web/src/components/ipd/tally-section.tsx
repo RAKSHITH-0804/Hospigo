@@ -213,7 +213,12 @@ function AddEntry({
       onAdded();
       return;
     }
-    setError(ipdErrorMessage(result));
+    // this key was saved with other values: the next send needs its own, and the record shows what is there
+    const saved = result.reason === 'REQUEST_KEY_REUSED';
+    if (saved) key.current = newIdempotencyKey();
+    setError(saved ? copy.earlierSaved : ipdErrorMessage(result));
+    // no reply may follow a saved entry: read the record (the key stays, so the same entry is not written twice)
+    if (saved || result.status === 0 || result.status >= 500) onAdded();
   }
 
   return (
@@ -354,6 +359,8 @@ export function TallySection({
   const total = (list: TallyEntry[]) =>
     list.reduce((sum, e) => sum + (typeof e.amountPaise === 'number' ? e.amountPaise : 0), 0);
   // taking a charge off is signed on its own, never by a "sign all"
+  // what goes beside the record: signing for the doctor, the sums for who sees money
+  const side = canSign || money;
   const signable = view.entries.filter((e) => e.canSign && !e.reversesId);
   const takeBacks = view.entries.filter((e) => e.canSign && e.reversesId);
   const oldest = signable.map((e) => e.date).sort()[0];
@@ -394,7 +401,7 @@ export function TallySection({
   return (
     <div className="section-stack">
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="ipd-with-column">
+      <div className={side ? 'ipd-with-column' : 'section-stack'}>
         <div className="ipd-side">
           {canWrite && view.open ? (
             <AddEntry
@@ -419,6 +426,7 @@ export function TallySection({
                   {
                     id: 'bed',
                     header: copy.bedChange,
+                    labelOnPhone: true,
                     cell: (r) => r.bedChange || copy.none,
                   },
                   {
@@ -443,6 +451,7 @@ export function TallySection({
                         {
                           id: 'total',
                           header: copy.dayTotal,
+                          labelOnPhone: true,
                           align: 'end' as const,
                           cell: (r: Row) =>
                             r.entries.length > 0 ? formatPaise(total(counted(r))) : '',
@@ -458,7 +467,7 @@ export function TallySection({
           </IpdCard>
         </div>
 
-        <div className="ipd-side">
+        <div className="ipd-side" hidden={!side}>
           {canSign ? (
             <IpdCard title={copy.signTitle} hint={copy.signHint}>
               {signable.length === 0 || !oldest ? (

@@ -95,6 +95,7 @@ export function TallyToSign({
       <PageHeader title={copy.toSignTitle} description={copy.toSignHint} />
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {list && !list.doctor ? <Alert tone="info">{copy.notDoctor}</Alert> : null}
+      {list?.more ? <Alert tone="info">{copy.moreUnsigned}</Alert> : null}
       {list?.doctor ? (
         <IpdCard title={copy.toSignTitle}>
           {days.length === 0 ? (

@@ -7,6 +7,7 @@ import { PatientFile } from '@/components/ipd/patient-file';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
+import { fill } from '@/lib/opd/clinical-format';
 
 const get = jest.fn();
 const send = jest.fn();
@@ -437,6 +438,70 @@ describe('Admissions list and patient file', () => {
     fireEvent.click(screen.getByRole('tab', { name: copy.file.tabCharges }));
     expect(screen.getByRole('region', { name: copy.money.billSoFar })).toBeTruthy();
     expect(button(copy.money.addCharge)).toBeNull();
+  });
+
+  it('names a visit that was taken back, and says who received a deposit', () => {
+    const at = '2026-11-23T06:00:00.000Z';
+    const account = {
+      open: true,
+      admittedOn: '2026-11-22',
+      today: '2026-11-24',
+      postedPaise: 0,
+      pendingPaise: 0,
+      chargesPaise: 0,
+      discountPaise: 0,
+      balancePaise: 0,
+      discountAboveCharges: false,
+      billAlertPaise: 0,
+      billAlert: false,
+      depositPaise: 50_000,
+      refundedPaise: 0,
+      depositHeldPaise: 50_000,
+      toPayPaise: -50_000,
+      deposits: [
+        {
+          id: 'r-1',
+          receiptNumber: 'R26/00001',
+          amountPaise: 50_000,
+          mode: 'Cash',
+          referenceNo: null,
+          at,
+          by: 'Anitha Gowda',
+        },
+      ],
+      refundablePaise: 50_000,
+      refunds: [],
+      refundRequests: [],
+      unsigned: [],
+      pending: [],
+      discounts: [],
+      charges: [
+        {
+          id: 'c-1',
+          kind: 'CONSULTANT_VISIT',
+          source: 'TALLY' as const,
+          date: '2026-11-22',
+          description: 'Dr. Prakash Rao',
+          quantity: 1,
+          unitPricePaise: 30_000,
+          amountPaise: 30_000,
+          reversed: { at, by: 'Dr. Prakash Rao', reason: 'Written twice', bySystem: false },
+        },
+      ],
+    };
+    render(
+      view({ money: { initial: account, errorCode: null, canWrite: false, canApprove: false } }),
+    );
+    expect(
+      screen.getByText(
+        fill(copy.file.eventChargeReversed, { what: 'Consultant visit: Dr. Prakash Rao' }),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: copy.file.tabCharges }));
+    const log = screen.getByRole('table', { name: copy.money.log });
+    expect(
+      within(log).getByText(fill(copy.money.logReceivedBy, { name: 'Anitha Gowda' })),
+    ).toBeTruthy();
   });
 
   it('says on Overview when the charges could not be read', () => {

@@ -58,6 +58,18 @@ describe('DataTable on a phone', () => {
     expect(screen.getByText('Main').getAttribute('data-label')).toBe('Branch');
   });
 
+  it('marks the cells that keep their column name on a phone', () => {
+    render(
+      <DataTable
+        ariaLabel="Demo"
+        rows={rows}
+        columns={columns.map((c) => (c.id === 'branch' ? { ...c, labelOnPhone: true } : c))}
+      />,
+    );
+    expect(screen.getByText('Main').className).toContain('data-table-label');
+    expect(screen.getByText('Ada').className).not.toContain('data-table-label');
+  });
+
   it('stackOnPhone only adds a class; the table is still a real table with its headers', () => {
     const { rerender } = render(<DataTable ariaLabel="Demo" rows={rows} columns={columns} />);
     expect(screen.getByRole('table').className).not.toContain('data-table-stack');

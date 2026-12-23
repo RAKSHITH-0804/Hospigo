@@ -11,6 +11,7 @@ import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { DepositDialog, RefundRequestDialog } from '@/components/ipd/money-dialogs';
 import {
   BedHistory,
+  chargeLabel,
   MoneyCharges,
   summaryOf,
   useAccount,
@@ -123,7 +124,7 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
         id: `${c.id}-back`,
         at: c.reversed.at,
         by: c.reversed.by,
-        what: fill(copy.eventChargeReversed, { what: c.description }),
+        what: fill(copy.eventChargeReversed, { what: chargeLabel(c) }),
       });
     }
   }

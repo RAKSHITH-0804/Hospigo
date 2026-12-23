@@ -263,6 +263,45 @@ describe('the deposit on New admission', () => {
     expect((screen.getByLabelText(copy.deposit.reference) as HTMLInputElement).value).toBe('');
   });
 
+  const retry = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.admit.depositRetry }));
+    });
+  const alerts = () => screen.getAllByRole('alert').map((a) => a.textContent);
+
+  it('keeps saying it does not know, once a try got no clear answer', async () => {
+    send
+      .mockResolvedValueOnce({ ok: true, data: { id: 'adm-9' } })
+      .mockResolvedValueOnce({ ok: false, status: 503, code: 'UNAVAILABLE' })
+      .mockResolvedValueOnce({ ok: false, status: 403, code: 'FORBIDDEN' })
+      .mockResolvedValueOnce({ ok: false, status: 409, reason: 'REQUEST_KEY_REUSED' });
+    await fillIn();
+    type(copy.deposit.amount, '5000');
+    await save();
+    expect(alerts()[0]).toBe(copy.admit.depositUnknown);
+    // a refusal before the deposit was looked at settles nothing
+    await retry();
+    expect(alerts()[0]).toBe(copy.admit.depositUnknown);
+    // what is wrong with the box is still said
+    type(copy.deposit.amount, '');
+    await retry();
+    expect(alerts()).toEqual([copy.admit.depositUnknown, copy.money.needAmount]);
+    type(copy.deposit.amount, '6000');
+    await retry();
+    expect(alerts()).toEqual([copy.admit.depositUnknown]);
+  });
+
+  it('says a plainly refused deposit was not saved', async () => {
+    send
+      .mockResolvedValueOnce({ ok: true, data: { id: 'adm-9' } })
+      .mockResolvedValueOnce({ ok: false, status: 409, reason: 'RULE_REFUSED' });
+    await fillIn();
+    type(copy.deposit.amount, '5000');
+    await save();
+    expect(alerts()).toHaveLength(1);
+    expect(alerts()[0]).toContain(copy.admit.depositFailed.replace('{reason}', '').trim());
+  });
+
   it('never admits twice when only the deposit failed', async () => {
     send
       .mockResolvedValueOnce({ ok: true, data: { id: 'adm-9' } })
