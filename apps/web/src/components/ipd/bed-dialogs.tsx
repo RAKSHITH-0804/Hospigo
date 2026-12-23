@@ -183,7 +183,7 @@ export function TransferDialog({
             </strong>
             <span className="type-small">
               {[
-                chosen && bedId && typeof chosen.ratePaise === 'number'
+                chosen && bedId && chosen.ratePaise !== undefined
                   ? todayRate(chosen.ratePaise)
                   : '',
                 fill(copy.fromDate, { date: day }),

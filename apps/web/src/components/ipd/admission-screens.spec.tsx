@@ -237,6 +237,7 @@ describe('New admission', () => {
     await choosePatient();
     const card = await screen.findByRole('button', { name: /General/ });
     await waitFor(() => expect(card.textContent).toContain('₹1,000.00 per day'));
+    expect(screen.getByText(copy.picker.ratesToday)).toBeTruthy();
     fireEvent.click(card);
     fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
     const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
@@ -468,6 +469,35 @@ describe('Admissions list and patient file', () => {
       fromBedId: 'b-2',
       reason: 'Quieter room',
     });
+  });
+
+  it.each([
+    [
+      'says on a transfer that the rates could not be loaded',
+      { ok: false, status: 500, code: 'INTERNAL' },
+      copy.picker.ratesFailed,
+    ],
+    [
+      'says on a transfer that the new room has no rate',
+      { ok: true, data: { items: [{ categoryId: 'c-gen', name: 'General', ratePaise: null }] } },
+      copy.picker.noRate,
+    ],
+  ])('%s', async (_name, answer, words) => {
+    board.mockResolvedValue({ ok: true, data: beds });
+    rates.mockResolvedValue(answer);
+    render(view({ canAllot: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.transfer)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(await within(dialog).findByLabelText(copy.picker.categories), {
+      target: { value: 'c-gen' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.freeBed), {
+      target: { value: 'b-1' },
+    });
+    expect(dialog.textContent).toContain(words);
+    expect(dialog.textContent).not.toContain('per day');
   });
 
   it('cancels only with a reason, then shows who and why and offers no more changes', async () => {

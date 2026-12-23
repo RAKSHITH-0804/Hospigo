@@ -262,6 +262,11 @@ export function NewAdmissionScreen({
                     {staffCopy.ipd.picker.ratesFailed}
                   </p>
                 ) : null}
+                {roomRates.byCategory ? (
+                  <p className="type-small text-muted-foreground">
+                    {staffCopy.ipd.picker.ratesToday}
+                  </p>
+                ) : null}
               </IpdCard>
             ) : roomRates.items.length > 0 || roomRates.failed ? (
               // someone who admits but gives no bed still explains the rooms to the family
