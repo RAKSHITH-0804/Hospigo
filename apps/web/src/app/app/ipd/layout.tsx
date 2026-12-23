@@ -25,7 +25,8 @@ export default async function IpdLayout({ children }: { children: ReactNode }) {
   if (permissions.includes('ipd.admissions.read')) {
     items.push({ href: '/app/ipd/admissions', label: tabs.admissions });
   }
-  if (permissions.includes('ipd.admissions.create')) {
+  // the dashboard, board and list carry their own "New admission" button; the tab is only for someone with none
+  if (permissions.includes('ipd.admissions.create') && items.length === 0) {
     items.push({ href: '/app/ipd/admissions/new', label: tabs.newAdmission });
   }
   return (
