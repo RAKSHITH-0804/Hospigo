@@ -140,3 +140,13 @@ Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` b
 - The ready-made Doctor role has `ipd.tally.sign` but not `ipd.tally.write`, unchanged: a doctor writes entries only if given that right.
 
 Limit to decide: a signed charge can be taken back only when **its own doctor** signs the reversal. If that doctor has left, an Admin can only give a discount of the same amount. Letting an Admin countersign would be a new money permission.
+
+## Phase 4g: bill alert and dashboard figures (branch feature/ipd-p4g-alerts)
+
+- The alert uses the same sum as the account screen (added charges, finished days not yet added, less discounts). The list and bed board work it out on each read; nothing is stored and no job runs.
+- The mark is shown to people who may see charges, also for patients still waiting for a bed. The amount itself is shown on the patient file (Money section).
+- "Money today" on the IPD dashboard is inpatient money only, since the hospital's midnight: deposits taken, refunds paid, and discounts given today that are not taken back.
+- "Tally days to sign" counts a signing doctor's own days and opens their list. Everyone else with a tally right sees the branch's days, with a link to Admissions when they may open it (the signing list shows only one's own).
+- Reports and exports: the plan lists only the daily collection (done in 4d). The pharmacy line is left out (question 11: the pharmacy's admission reference does not match).
+
+Known limits: no bell or count badge for refunds or tally days; the admissions page also asks for the dashboard figures it does not show (a few extra indexed reads); a patient who is discharged is not marked in the list (there is no discharge yet).

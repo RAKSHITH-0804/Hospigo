@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4g bill alert and dashboard figures; branch feature/ipd-p4g-alerts, not pushed)
+
+- A "Bill alert" mark on the patient file, admissions list and bed board once the charges reach the branch's alert amount, for people who may see charges.
+- The IPD dashboard shows today's deposits, refunds and discounts, and rows for refunds to approve and tally days to sign. No database change.
+
 ## 23 Dec 2026 (IPD 4f billing tally; branch feature/ipd-p4f-tally, not pushed)
 
 - Nurses write consultant visits and procedures; the doctor signs their own, which adds them to the bill. New "Billing tally" tab on the patient file and a list to sign for doctors.

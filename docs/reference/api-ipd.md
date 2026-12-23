@@ -129,3 +129,22 @@ Postman: `postman/collections/hospigo-ipd-refunds.postman_collection.json`.
 - The account also gives `unsigned` (not counted in the balance). A time correction is refused with 400 `TALLY_BEFORE_TIME`.
 
 Tables `ipd_doctor_visit_fees`, `ipd_tally_entries`, `ipd_tally_signatures` (append-only, forced RLS, SELECT and INSERT only). Migrations `20261229110000`, `20261229110100`, `20261229110200`. Postman: `postman/collections/hospigo-ipd-tally.postman_collection.json`.
+
+## Bill alert and dashboard figures (4g)
+
+No new call and no migration: four reads answer a few more fields.
+
+| Call                              | New fields                                                                          | Who receives them                     |
+| --------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
+| `GET /ipd/admissions/:id/account` | `billAlertPaise` (the branch's amount, 0 is off), `billAlert`                       | `ipd.charges.read` (the whole call)   |
+| `GET /ipd/admissions`             | `items[].billAlert` for patients in the hospital                                    | `ipd.charges.read`                    |
+| `GET /ipd/bed-board`              | `occupant.billAlert` and `waiting[].billAlert`                                      | `ipd.charges.read`                    |
+| `GET /ipd/dashboard`              | `money {depositsPaise, refundsPaise, discountsPaise}` since the hospital's midnight | `ipd.charges.read`                    |
+| `GET /ipd/dashboard`              | `refundsToApprove`                                                                  | `ipd.refunds.approve`                 |
+| `GET /ipd/dashboard`              | `tallyDaysToSign`, `tallyDaysMine`                                                  | `ipd.tally.write` or `ipd.tally.sign` |
+
+- The alert is reached when the net charges (charges added, plus finished days not yet added, less discounts; today is not counted) are at least the branch amount. It only marks; nothing is sent and no bill is made.
+- A field that is not for the caller is absent, not false or zero.
+- `tallyDaysToSign` counts patient and day pairs of each doctor. For a signing doctor (`ipd.tally.sign` and an active doctor profile) it counts their own days and `tallyDaysMine` is true; for others it is the branch's.
+
+Postman: `postman/collections/hospigo-ipd-alerts.postman_collection.json`.

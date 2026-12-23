@@ -589,6 +589,40 @@
           ]
         },
         {
+          "name": "The bed board marks the waiting patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/bed-board",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "bed-board"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"marked\", () => { const a = pm.response.json(); pm.expect(a.waiting.some((w) => w.admissionId === pm.collectionVariables.get(\"admissionA\") && w.billAlert === true)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "A nurse sees no mark",
           "request": {
             "method": "GET",
@@ -718,7 +752,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test(\"counts\", () => { const a = pm.response.json(); pm.expect(typeof a.refundsToApprove === \"number\" && typeof a.tallyDaysToSign === \"number\").to.eql(true); });"
+                  "pm.test(\"counts\", () => { const a = pm.response.json(); pm.expect(typeof a.refundsToApprove === \"number\" && typeof a.tallyDaysToSign === \"number\" && a.tallyDaysMine === false).to.eql(true); });"
                 ]
               }
             }
