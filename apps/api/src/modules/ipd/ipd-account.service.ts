@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
-import type { IpdCharge, IpdDiscount, Prisma } from '../../generated/prisma';
+import type { IpdCharge, IpdDiscount } from '../../generated/prisma';
 import { ActivityService } from '../activity/activity.service';
 import { localDate } from '../opd-prices/local-date';
 import type { IpdActor } from './ipd-actor';
@@ -14,54 +14,43 @@ import {
   hospitalZone,
   isOver,
   liveCharges,
-  lockAdmission,
   readAdmission,
   reversalOf,
-  type AdmissionStay,
 } from './ipd-bring-up-to-date';
-import { conflict, invalid, isUniqueViolation, notFound } from './ipd-errors';
+import { conflict, invalid, notFound } from './ipd-errors';
 import { parseCharge, parseDiscount, parseReversal } from './ipd-money.rules';
+import {
+  assertDiscountsCovered,
+  auditAdmission,
+  discountsOf,
+  liveDiscounts,
+  moneyWrite,
+  openAdmission,
+  sum,
+  totalsOf,
+  depositTotals,
+} from './ipd-money.shared';
 import { IPD_AUDIT } from './ipd.config';
 
-const discountsOf = (tx: TenantTx, tenantId: string, admissionId: string) =>
-  tx.ipdDiscount.findMany({
-    where: { tenantId, admissionId },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
-
-function liveDiscounts(rows: readonly IpdDiscount[]): IpdDiscount[] {
-  const reversed = new Set(rows.map((r) => r.reversesId).filter(Boolean));
-  return rows.filter((r) => r.entryType === 'DISCOUNT' && !reversed.has(r.id));
-}
-
-const sum = (rows: readonly { amountPaise: number }[]) =>
-  rows.reduce((total, r) => total + r.amountPaise, 0);
-
-/** What the standing charges and discounts come to, read inside the caller's transaction. */
-export async function totalsOf(tx: TenantTx, tenantId: string, admissionId: string) {
-  const [charges, discounts] = await Promise.all([
-    chargesOf(tx, tenantId, admissionId),
-    discountsOf(tx, tenantId, admissionId),
-  ]);
-  return { charges: sum(liveCharges(charges)), discounts: sum(liveDiscounts(discounts)) };
-}
-
 /**
- * Anything on the account that stops an admission being cancelled: a standing discount, or a standing charge
- * a person or the tally made. System daily charges do not: the cancel takes them back.
+ * Anything on the account that stops an admission being cancelled: deposit money still held, a standing
+ * discount, or a standing charge a person or the tally made. System daily charges do not: the cancel takes them
+ * back. A deposit that was refunded in full does not stop it. The caller holds the admission's lock, so a
+ * deposit taken at the same moment waits and then finds the admission cancelled.
  */
 export async function assertCancellable(
   tx: TenantTx,
   tenantId: string,
   admissionId: string,
 ): Promise<void> {
+  if ((await depositTotals(tx, tenantId, admissionId)).heldPaise > 0) conflict('HAS_DEPOSIT');
   const discounts = await discountsOf(tx, tenantId, admissionId);
   if (liveDiscounts(discounts).length > 0) conflict('HAS_DISCOUNT');
   const charges = await chargesOf(tx, tenantId, admissionId);
   if (liveCharges(charges).some((c) => c.source !== 'DAILY')) conflict('HAS_CHARGES');
 }
 
-/** The money account of an admission: charges and discounts. No deposit and no bill yet. */
+/** The money account of an admission: charges, discounts and deposits. No bill yet. */
 @Injectable()
 export class IpdAccountService {
   constructor(
@@ -69,52 +58,6 @@ export class IpdAccountService {
     private readonly activity: ActivityService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
-
-  private async audit(
-    tx: TenantTx,
-    actor: IpdActor,
-    action: string,
-    admission: AdmissionStay,
-    metadata: Prisma.InputJsonObject = {},
-  ): Promise<void> {
-    await tx.auditLog.create({
-      data: {
-        tenantId: actor.tenantId,
-        actorUserId: actor.userId,
-        branchId: actor.branchId,
-        action,
-        entityType: 'ipd_admission',
-        entityId: admission.id,
-        entityLabel: admission.ipNumber,
-        metadata,
-      },
-    });
-  }
-
-  private async write<T>(fn: (tx: TenantTx) => Promise<T>): Promise<T> {
-    try {
-      return await this.tenantDb.withTenant(fn, { timeoutMs: 15_000 });
-    } catch (error) {
-      // the admission is locked, so only a key used on another admission can collide
-      if (isUniqueViolation(error)) return conflict('REQUEST_KEY_REUSED');
-      throw error;
-    }
-  }
-
-  /** Lock the admission and refuse money on one that is over. */
-  private async openAdmission(tx: TenantTx, actor: IpdActor, id: string): Promise<AdmissionStay> {
-    const admission = await lockAdmission(tx, actor, id, this.clock.now());
-    if (admission.status === 'CANCELLED') return conflict('ADMISSION_CANCELLED');
-    if (isOver(admission)) return conflict('ADMISSION_CLOSED');
-    return admission;
-  }
-
-  /** While the discounts are above the charges nothing but taking a discount back is allowed. */
-  private async assertDiscountsCovered(tx: TenantTx, actor: IpdActor, admissionId: string) {
-    const totals = await totalsOf(tx, actor.tenantId, admissionId);
-    if (totals.discounts > totals.charges) conflict('DISCOUNT_ABOVE_CHARGES');
-    return totals;
-  }
 
   /** The same request again answers what it made; anything else finds it already reversed. */
   private replayedReversal(
@@ -132,10 +75,23 @@ export class IpdAccountService {
       const admission = await readAdmission(tx, actor, id);
       this.activity.label(admission.ipNumber);
       const zone = await hospitalZone(tx, actor.tenantId);
-      const [charges, discounts, due] = await Promise.all([
+      const [charges, discounts, due, payments, refunds] = await Promise.all([
         chargesOf(tx, actor.tenantId, id),
         discountsOf(tx, actor.tenantId, id),
         dueNow(tx, admission, now, zone),
+        tx.payment.findMany({
+          where: { tenantId: actor.tenantId, admissionId: id },
+          include: {
+            receipt: { select: { id: true, receiptNumber: true } },
+            paymentMode: { select: { name: true } },
+            receiver: { select: { displayName: true } },
+          },
+          orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+        }),
+        tx.refund.findMany({
+          where: { tenantId: actor.tenantId, admissionId: id },
+          select: { amountPaise: true },
+        }),
       ]);
       const people = await tx.user.findMany({
         where: {
@@ -166,6 +122,9 @@ export class IpdAccountService {
       const posted = sum(liveCharges(charges));
       const pendingPaise = sum(pending);
       const discount = sum(liveDiscounts(discounts));
+      const depositPaise = sum(payments);
+      const refundedPaise = sum(refunds);
+      const heldPaise = depositPaise - refundedPaise;
       const undone = (
         row: IpdCharge | IpdDiscount | undefined,
         by: string | undefined,
@@ -184,6 +143,20 @@ export class IpdAccountService {
         discountPaise: discount,
         balancePaise: posted + pendingPaise - discount,
         discountAboveCharges: discount > posted,
+        depositPaise,
+        refundedPaise,
+        depositHeldPaise: heldPaise,
+        // negative: the deposit held is more than the balance
+        toPayPaise: posted + pendingPaise - discount - heldPaise,
+        deposits: payments.map((p) => ({
+          id: p.receipt.id,
+          receiptNumber: p.receipt.receiptNumber,
+          amountPaise: p.amountPaise,
+          mode: p.paymentMode.name,
+          referenceNo: p.referenceNo,
+          at: p.paidAt,
+          by: p.receiver.displayName,
+        })),
         pending,
         charges: charges
           .filter((c) => c.entryType === 'CHARGE')
@@ -220,8 +193,8 @@ export class IpdAccountService {
 
   async refresh(actor: IpdActor, id: string) {
     const now = this.clock.now();
-    return this.write(async (tx) => {
-      await this.openAdmission(tx, actor, id);
+    return moneyWrite(this.tenantDb, async (tx) => {
+      await openAdmission(tx, actor, id, now);
       return bringUpToDate(tx, actor, id, now);
     });
   }
@@ -229,8 +202,8 @@ export class IpdAccountService {
   async addCharge(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const input = parseCharge(body);
-    return this.write(async (tx) => {
-      const admission = await this.openAdmission(tx, actor, id);
+    return moneyWrite(this.tenantDb, async (tx) => {
+      const admission = await openAdmission(tx, actor, id, now);
       const again = await tx.ipdCharge.findFirst({
         where: { tenantId: actor.tenantId, idempotencyKey: input.idempotencyKey },
       });
@@ -244,7 +217,7 @@ export class IpdAccountService {
           again.unitPricePaise === input.unitPricePaise;
         return same ? { id: again.id } : conflict('REQUEST_KEY_REUSED');
       }
-      await this.assertDiscountsCovered(tx, actor, id);
+      await assertDiscountsCovered(tx, actor.tenantId, id);
       const zone = await hospitalZone(tx, actor.tenantId);
       if (input.date > localDate(now, zone)) return invalid('date', 'DATE_IN_FUTURE');
       const admitted = localDate(admission.correctedAdmittedAt ?? admission.admittedAt, zone);
@@ -267,7 +240,7 @@ export class IpdAccountService {
           createdAt: now,
         },
       });
-      await this.audit(tx, actor, IPD_AUDIT.chargeCreate, admission);
+      await auditAdmission(tx, actor, IPD_AUDIT.chargeCreate, admission);
       return { id: row.id };
     });
   }
@@ -275,11 +248,11 @@ export class IpdAccountService {
   async reverseCharge(actor: IpdActor, chargeId: string, body: unknown) {
     const now = this.clock.now();
     const input = parseReversal(body);
-    return this.write(async (tx) => {
+    return moneyWrite(this.tenantDb, async (tx) => {
       const where = { id: chargeId, tenantId: actor.tenantId, branchId: actor.branchId };
       const found = await tx.ipdCharge.findFirst({ where: { ...where, entryType: 'CHARGE' } });
       if (!found) return notFound();
-      const admission = await this.openAdmission(tx, actor, found.admissionId);
+      const admission = await openAdmission(tx, actor, found.admissionId, now);
       this.activity.label(admission.ipNumber);
       const done = await tx.ipdCharge.findFirst({
         where: { tenantId: actor.tenantId, reversesId: chargeId },
@@ -288,7 +261,7 @@ export class IpdAccountService {
         return this.replayedReversal(done, input);
       }
       if (found.source === 'DAILY') return conflict('DAILY_CHARGE');
-      const totals = await this.assertDiscountsCovered(tx, actor, found.admissionId);
+      const totals = await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
       if (totals.charges - found.amountPaise < totals.discounts) {
         return conflict('DISCOUNT_ABOVE_CHARGES');
       }
@@ -299,7 +272,7 @@ export class IpdAccountService {
           idempotencyKey: input.idempotencyKey,
         },
       });
-      await this.audit(tx, actor, IPD_AUDIT.chargeReverse, admission);
+      await auditAdmission(tx, actor, IPD_AUDIT.chargeReverse, admission);
       return { id: row.id };
     });
   }
@@ -307,8 +280,8 @@ export class IpdAccountService {
   async addDiscount(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const input = parseDiscount(body);
-    return this.write(async (tx) => {
-      const admission = await this.openAdmission(tx, actor, id);
+    return moneyWrite(this.tenantDb, async (tx) => {
+      const admission = await openAdmission(tx, actor, id, now);
       const again = await tx.ipdDiscount.findFirst({
         where: { tenantId: actor.tenantId, idempotencyKey: input.idempotencyKey },
       });
@@ -339,7 +312,7 @@ export class IpdAccountService {
           createdAt: now,
         },
       });
-      await this.audit(tx, actor, IPD_AUDIT.discountCreate, admission);
+      await auditAdmission(tx, actor, IPD_AUDIT.discountCreate, admission);
       return { id: row.id };
     });
   }
@@ -347,7 +320,7 @@ export class IpdAccountService {
   async reverseDiscount(actor: IpdActor, discountId: string, body: unknown) {
     const now = this.clock.now();
     const input = parseReversal(body);
-    return this.write(async (tx) => {
+    return moneyWrite(this.tenantDb, async (tx) => {
       const found = await tx.ipdDiscount.findFirst({
         where: {
           id: discountId,
@@ -357,7 +330,7 @@ export class IpdAccountService {
         },
       });
       if (!found) return notFound();
-      const admission = await this.openAdmission(tx, actor, found.admissionId);
+      const admission = await openAdmission(tx, actor, found.admissionId, now);
       this.activity.label(admission.ipNumber);
       const done = await tx.ipdDiscount.findFirst({
         where: { tenantId: actor.tenantId, reversesId: discountId },
@@ -379,7 +352,7 @@ export class IpdAccountService {
           createdAt: now,
         },
       });
-      await this.audit(tx, actor, IPD_AUDIT.discountReverse, admission);
+      await auditAdmission(tx, actor, IPD_AUDIT.discountReverse, admission);
       return { id: row.id };
     });
   }

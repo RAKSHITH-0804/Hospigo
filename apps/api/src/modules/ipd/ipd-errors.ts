@@ -30,3 +30,19 @@ export function isUniqueViolation(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
   return code === 'P2002' || code === '23505';
 }
+
+/** A database rule (check violation, SQLSTATE 23514) refused the change. */
+export function isRuleViolation(error: unknown): boolean {
+  const e = error as {
+    code?: unknown;
+    cause?: { code?: unknown; originalCode?: unknown };
+    meta?: { code?: unknown; driverAdapterError?: { cause?: { originalCode?: unknown } } };
+  } | null;
+  return [
+    e?.code,
+    e?.cause?.code,
+    e?.cause?.originalCode,
+    e?.meta?.code,
+    e?.meta?.driverAdapterError?.cause?.originalCode,
+  ].includes('23514');
+}

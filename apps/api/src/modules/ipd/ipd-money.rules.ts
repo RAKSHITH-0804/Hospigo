@@ -1,9 +1,15 @@
 import { ADMISSION_LIMITS } from './ipd-admission.rules';
 import { invalid } from './ipd-errors';
-import { date, fields, text, whole } from './ipd-setup.rules';
+import { date, fields, optionalText, text, whole } from './ipd-setup.rules';
 import { IPD_LIMITS } from './ipd.config';
 
-export const MONEY_LIMITS = { descriptionMax: 120, reasonMax: 160, quantityMax: 1000 } as const;
+export const MONEY_LIMITS = {
+  descriptionMax: 120,
+  reasonMax: 160,
+  quantityMax: 1000,
+  modeCodeMax: 40,
+  referenceMax: 64,
+} as const;
 
 /** One key for one money request: a double click or a retry cannot post twice. */
 function keyOf(b: Record<string, unknown>): string {
@@ -38,6 +44,17 @@ export function parseDiscount(body: unknown) {
   return {
     amountPaise: whole(b, 'amountPaise', 1, IPD_LIMITS.amountMax),
     reason: text(b, 'reason', MONEY_LIMITS.reasonMax),
+    idempotencyKey: keyOf(b),
+  };
+}
+
+/** A deposit: one amount in one payment mode (the database checks the mode and its reference again). */
+export function parseDeposit(body: unknown) {
+  const b = fields(body, ['amountPaise', 'paymentModeCode', 'referenceNo', 'idempotencyKey']);
+  return {
+    amountPaise: whole(b, 'amountPaise', 1, IPD_LIMITS.amountMax),
+    paymentModeCode: text(b, 'paymentModeCode', MONEY_LIMITS.modeCodeMax),
+    referenceNo: optionalText(b, 'referenceNo', MONEY_LIMITS.referenceMax),
     idempotencyKey: keyOf(b),
   };
 }

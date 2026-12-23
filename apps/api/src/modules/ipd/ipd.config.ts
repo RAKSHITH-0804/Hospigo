@@ -10,6 +10,7 @@ export const IPD_PERMISSIONS = {
   chargesRead: 'ipd.charges.read',
   chargesWrite: 'ipd.charges.write',
   discountsApprove: 'ipd.discounts.approve',
+  depositsCollect: 'ipd.deposits.collect',
 } as const;
 
 export const IPD_LIMITS = {
@@ -45,4 +46,5 @@ export const IPD_AUDIT = {
   chargeReverse: 'IPD_CHARGE_REVERSE',
   discountCreate: 'IPD_DISCOUNT_CREATE',
   discountReverse: 'IPD_DISCOUNT_REVERSE',
+  depositCreate: 'IPD_DEPOSIT_CREATE',
 } as const;
