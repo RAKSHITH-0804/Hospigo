@@ -103,7 +103,7 @@ export class IpdAccountService {
 
   /** Lock the admission and refuse money on one that is over. */
   private async openAdmission(tx: TenantTx, actor: IpdActor, id: string): Promise<AdmissionStay> {
-    const admission = await lockAdmission(tx, actor, id);
+    const admission = await lockAdmission(tx, actor, id, this.clock.now());
     if (admission.status === 'CANCELLED') return conflict('ADMISSION_CANCELLED');
     if (isOver(admission)) return conflict('ADMISSION_CLOSED');
     return admission;
@@ -114,6 +114,15 @@ export class IpdAccountService {
     const totals = await totalsOf(tx, actor.tenantId, admissionId);
     if (totals.discounts > totals.charges) conflict('DISCOUNT_ABOVE_CHARGES');
     return totals;
+  }
+
+  /** The same request again answers what it made; anything else finds it already reversed. */
+  private replayedReversal(
+    done: { id: string; idempotencyKey: string | null; reason: string | null },
+    input: { idempotencyKey: string; reason: string },
+  ) {
+    if (done.idempotencyKey !== input.idempotencyKey) return conflict('ALREADY_REVERSED');
+    return done.reason === input.reason ? { id: done.id } : conflict('REQUEST_KEY_REUSED');
   }
 
   /** The account as it stands, plus what the finished days would still add. Writes nothing. */
@@ -137,7 +146,9 @@ export class IpdAccountService {
       });
       const names = new Map(people.map((p) => [p.id, p.displayName]));
       // a cancelled or discharged admission gets no more days
-      const next = isOver(admission) ? { reverse: [], post: [] } : differences(due, charges);
+      const next = isOver(admission)
+        ? { reverse: [], post: [] }
+        : differences(due, charges, admission.assignments);
       const pending = [
         ...next.reverse.map((c) => ({
           date: c.chargeDate.toISOString().slice(0, 10),
@@ -227,7 +238,10 @@ export class IpdAccountService {
         const same =
           again.admissionId === id &&
           again.entryType === 'CHARGE' &&
-          again.amountPaise === input.amountPaise;
+          again.chargeDate.toISOString().slice(0, 10) === input.date &&
+          again.descriptionSnapshot === input.description &&
+          again.quantity === input.quantity &&
+          again.unitPricePaise === input.unitPricePaise;
         return same ? { id: again.id } : conflict('REQUEST_KEY_REUSED');
       }
       await this.assertDiscountsCovered(tx, actor, id);
@@ -271,9 +285,7 @@ export class IpdAccountService {
         where: { tenantId: actor.tenantId, reversesId: chargeId },
       });
       if (done) {
-        return done.idempotencyKey === input.idempotencyKey
-          ? { id: done.id }
-          : conflict('ALREADY_REVERSED');
+        return this.replayedReversal(done, input);
       }
       if (found.source === 'DAILY') return conflict('DAILY_CHARGE');
       const totals = await this.assertDiscountsCovered(tx, actor, found.admissionId);
@@ -304,7 +316,8 @@ export class IpdAccountService {
         const same =
           again.admissionId === id &&
           again.entryType === 'DISCOUNT' &&
-          again.amountPaise === input.amountPaise;
+          again.amountPaise === input.amountPaise &&
+          again.reason === input.reason;
         return same ? { id: again.id } : conflict('REQUEST_KEY_REUSED');
       }
       // a discount is judged against the charges as they are now
@@ -350,9 +363,7 @@ export class IpdAccountService {
         where: { tenantId: actor.tenantId, reversesId: discountId },
       });
       if (done) {
-        return done.idempotencyKey === input.idempotencyKey
-          ? { id: done.id }
-          : conflict('ALREADY_REVERSED');
+        return this.replayedReversal(done, input);
       }
       const row = await tx.ipdDiscount.create({
         data: {

@@ -117,7 +117,7 @@ describe('IP numbers (hospigo_test)', () => {
 
   // ------------------------------------------------------------------ permissions
 
-  it('the Super Admin and Admin roles of a hospital receive all 20 IPD codes', async () => {
+  it('the Super Admin and Admin roles of a hospital receive all 21 IPD codes', async () => {
     const c = await hospital();
     for (const roleId of [c.h.superAdminRoleId, c.h.branchAdminRoleId]) {
       const held = await owner.rolePermission.count({
@@ -128,7 +128,7 @@ describe('IP numbers (hospigo_test)', () => {
           permission: { code: { startsWith: 'ipd.' } },
         },
       });
-      expect(held).toBe(20);
+      expect(held).toBe(21);
     }
   });
 

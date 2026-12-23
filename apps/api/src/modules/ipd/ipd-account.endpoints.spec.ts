@@ -307,6 +307,63 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     expect(fees).toHaveLength(2);
   });
 
+  it('renaming a category, or changing its first rate the same day, never reposts a past day', async () => {
+    const c = await hospital('MR');
+    const category = (
+      await post('categories', c.admin, { name: 'Private', ratePaise: 300_000 }).expect(201)
+    ).body.id as string;
+    await post('wards', c.admin, {
+      name: 'P1',
+      categoryId: category,
+      gender: 'ANYONE',
+      beds: 1,
+    }).expect(201);
+    const bed = await owner.ipdBed.findFirstOrThrow({
+      where: { tenantId: c.h.tenant, ward: { categoryId: category } },
+    });
+    c.beds.push(bed.id);
+    const a = await admit(c, 2, 3);
+    await refresh(c, a.id);
+    const total = 2 * (300_000 + NURSING + DUTY);
+    expect((await account(c, a.id)).postedPaise).toBe(total);
+    await post(`categories/${category}/rates`, c.admin, {
+      ratePaise: 900_000,
+      effectiveFrom: '2026-11-24',
+    }).expect(201);
+    await http()
+      .put(`/ipd/categories/${category}`)
+      .set(auth(c.admin))
+      .send({ name: 'Private room' })
+      .expect(200);
+    const after = await account(c, a.id);
+    expect(after).toMatchObject({ postedPaise: total, pendingPaise: 0, pending: [] });
+    expect(await refresh(c, a.id)).toEqual({ posted: 0, reversed: 0 });
+  });
+
+  it('the first fee a branch ever saves also covers the days not yet added', async () => {
+    const c = await hospital('MS');
+    const a = await admit(c, 2);
+    // a branch that has never saved its amounts
+    await owner.$executeRawUnsafe('ALTER TABLE ipd_daily_fee_rates DISABLE TRIGGER USER');
+    await owner.ipdDailyFeeRate.deleteMany({ where: { tenantId: c.h.tenant } });
+    await owner.$executeRawUnsafe('ALTER TABLE ipd_daily_fee_rates ENABLE TRIGGER USER');
+    await refresh(c, a.id);
+    expect((await account(c, a.id)).postedPaise).toBe(2 * GENERAL);
+    await http()
+      .put('/ipd/settings')
+      .set(auth(c.admin))
+      .send({
+        nursingChargePaise: NURSING,
+        dutyDoctorChargePaise: 0,
+        depositIpdPaise: 0,
+        depositSurgeryPaise: 0,
+        billAlertPaise: 0,
+      })
+      .expect(200);
+    expect(await refresh(c, a.id)).toEqual({ posted: 2, reversed: 0 });
+    expect((await account(c, a.id)).postedPaise).toBe(2 * (GENERAL + NURSING));
+  });
+
   it('a corrected admission time takes back the days now outside, but not past a dated charge', async () => {
     const c = await hospital('MF');
     const a = await admit(c, 3);
@@ -350,14 +407,26 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     const first = await post(path, c.reception, once).expect(201);
     const second = await post(path, c.reception, once).expect(201);
     expect(second.body.id).toBe(first.body.id);
-    const reused = await post(path, c.reception, { ...once, quantity: 3 }).expect(409);
-    expect(reused.body.reason).toBe('REQUEST_KEY_REUSED');
+    // a retry with anything edited is never taken for the one already saved
+    for (const edited of [
+      { quantity: 3 },
+      { quantity: 1, unitPricePaise: 25_100 },
+      { description: 'Oxygen' },
+      { date: '2026-11-22' },
+    ]) {
+      const reused = await post(path, c.reception, { ...once, ...edited }).expect(409);
+      expect(reused.body.reason).toBe('REQUEST_KEY_REUSED');
+    }
+    const flat = discount(100);
+    await post(`admissions/${a.id}/discounts`, c.admin, flat).expect(201);
+    await post(`admissions/${a.id}/discounts`, c.admin, { ...flat, reason: 'Other' }).expect(409);
     const other = await admit(c, 2, 1);
     await post(`admissions/${other.id}/charges`, c.reception, once).expect(409);
     const same = charge();
     const both = await Promise.all([post(path, c.reception, same), post(path, c.reception, same)]);
     expect(both.map((r) => r.status)).toEqual([201, 201]);
-    expect((await account(c, a.id)).postedPaise).toBe(2 * 25_100);
+    // the discount also added the two finished days
+    expect((await account(c, a.id)).postedPaise).toBe(2 * PER_DAY + 2 * 25_100);
   });
 
   it('only an approver takes a hand-entered charge back, once, and never a daily one', async () => {

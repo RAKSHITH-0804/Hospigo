@@ -32,16 +32,25 @@ export async function hospitalZone(tx: TenantTx, tenantId: string): Promise<stri
   return opd?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
 }
 
-/** Lock the admission of this branch until the transaction ends, and read it with its beds. */
+/**
+ * Lock the admission of this branch until the transaction ends, and read it with its beds. Touching the row
+ * takes the lock; a cancelled admission is left untouched (it never changes, and nothing can be added to it).
+ */
 export async function lockAdmission(
   tx: TenantTx,
   actor: IpdActor,
   admissionId: string,
+  now: Date,
 ): Promise<AdmissionStay> {
-  await tx.$queryRaw`
-    SELECT id FROM ipd_admissions
-     WHERE tenant_id = ${actor.tenantId} AND branch_id = ${actor.branchId} AND id = ${admissionId}
-       FOR UPDATE`;
+  await tx.ipdAdmission.updateMany({
+    where: {
+      id: admissionId,
+      tenantId: actor.tenantId,
+      branchId: actor.branchId,
+      status: { not: 'CANCELLED' },
+    },
+    data: { updatedAt: now },
+  });
   return readAdmission(tx, actor, admissionId);
 }
 
@@ -74,7 +83,7 @@ export const chargesOf = (tx: TenantTx, tenantId: string, admissionId: string) =
     orderBy: [{ chargeDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   });
 
-/** What the daily charges should be now, and what each room line is called. */
+/** What the daily charges should be now, and the name each new room line takes. */
 export async function dueNow(
   tx: TenantTx,
   admission: AdmissionStay,
@@ -126,22 +135,27 @@ export async function dueNow(
   };
 }
 
-/** What a run would reverse and post. A live line that already says what is due stays. */
+/**
+ * What a run would reverse and post. A posted day is wrong only when the day, the kind or the room category is
+ * no longer due: its amount is the one written then, so a later rate change (or renaming a category) never
+ * reposts it.
+ */
 export function differences(
-  due: { lines: DueLine[]; describe: (line: DueLine) => string },
+  due: { lines: DueLine[] },
   charges: readonly IpdCharge[],
+  beds: readonly { id: string; categoryId: string }[],
 ): { reverse: IpdCharge[]; post: DueLine[] } {
   const wanted = new Map(due.lines.map((l) => [`${l.date}|${l.kind}`, l]));
+  const categoryOf = new Map(beds.map((b) => [b.id, b.categoryId]));
   const reverse: IpdCharge[] = [];
   for (const charge of liveCharges(charges)) {
     if (charge.source !== 'DAILY') continue;
     const key = `${day(charge.chargeDate)}|${charge.kind}`;
     const line = wanted.get(key);
-    if (
-      line &&
-      line.paise === charge.unitPricePaise &&
-      due.describe(line) === charge.descriptionSnapshot
-    ) {
+    const category = charge.bedAssignmentId
+      ? (categoryOf.get(charge.bedAssignmentId) ?? null)
+      : null;
+    if (line && line.categoryId === category) {
       wanted.delete(key);
     } else {
       reverse.push(charge);
@@ -208,11 +222,11 @@ export async function bringUpToDate(
   admissionId: string,
   now: Date,
 ): Promise<{ posted: number; reversed: number }> {
-  const admission = await lockAdmission(tx, actor, admissionId);
+  const admission = await lockAdmission(tx, actor, admissionId, now);
   if (isOver(admission)) return { posted: 0, reversed: 0 };
   const due = await dueNow(tx, admission, now, await hospitalZone(tx, actor.tenantId));
   const charges = await chargesOf(tx, actor.tenantId, admissionId);
-  const { reverse, post } = differences(due, charges);
+  const { reverse, post } = differences(due, charges, admission.assignments);
   const revisions = new Map<string, number>();
   for (const c of charges) {
     if (c.source !== 'DAILY' || c.entryType !== 'CHARGE') continue;

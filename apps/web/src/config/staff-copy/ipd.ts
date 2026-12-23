@@ -152,7 +152,7 @@ export const ipdCopy = {
     },
     amounts: {
       title: '3. Daily fees, deposit and alerts',
-      hint: 'Nursing and duty doctor fees are charged for each day, from the day you save them.',
+      hint: 'A changed fee applies from the day you save it. The first fees ever saved also cover days not yet charged.',
       nursing: 'Nursing charge per day (rupees)',
       dutyDoctor: 'Duty doctor charge per day (rupees)',
       depositIpd: 'Suggested deposit for IPD (rupees)',
@@ -426,7 +426,7 @@ export const ipdCopy = {
       NOT_IN_A_BED: 'The patient has no Bed yet.',
       SAME_BED: 'The patient is already in that Bed.',
       NOT_BEING_CLEANED: 'That Bed is not waiting for cleaning.',
-      REQUEST_KEY_REUSED: 'Reload the page and try again.',
+      REQUEST_KEY_REUSED: 'This was already sent. Close this and look before trying again.',
       NAME_USED: 'That name is already used. Nothing was added.',
       HAS_HAD_PATIENT: 'A patient has been there, so it can only be switched off.',
       CATEGORY_HAS_WARDS: 'Remove or move its Wards and Rooms first.',
