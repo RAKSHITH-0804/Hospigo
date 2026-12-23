@@ -322,6 +322,37 @@ describe('Admissions list and patient file', () => {
     expect(button(copy.file.correctTime)).toBeTruthy();
   });
 
+  it('transfers from the two lists, saying where from, from when and what it changes', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-24T06:00:00.000Z'));
+    board.mockResolvedValue({ ok: true, data: beds });
+    render(view({ canAllot: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.transfer)!);
+    });
+    jest.useRealTimers();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Men ward, bed 2 goes to cleaning/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.categories), {
+      target: { value: 'c-gen' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.freeBed), {
+      target: { value: 'b-1' },
+    });
+    expect(within(dialog).getByRole('status').textContent).toContain('General, Men ward, bed 1');
+    fireEvent.change(within(dialog).getByLabelText(copy.file.transferReason), {
+      target: { value: 'Quieter room' },
+    });
+    get.mockResolvedValue({ ok: true, data: file });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.file.move }));
+    });
+    expect(send).toHaveBeenCalledWith('POST', 'admissions/adm-1/transfer', {
+      bedId: 'b-1',
+      fromBedId: 'b-2',
+      reason: 'Quieter room',
+    });
+  });
+
   it('cancels only with a reason, then shows who and why and offers no more changes', async () => {
     const cancelled: AdmissionFile = {
       ...file,

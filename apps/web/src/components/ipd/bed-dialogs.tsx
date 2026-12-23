@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { BedPicker } from '@/components/ipd/bed-picker';
+import { BedPicker, type ChosenBed } from '@/components/ipd/bed-picker';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { staffCopy } from '@/config/staff-copy';
-import { hospitalLocalToIso } from '@/lib/format-datetime';
+import { dayInZone, formatDate, hospitalLocalToIso, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { fill } from '@/lib/opd/clinical-format';
@@ -96,16 +96,28 @@ export function TransferDialog({
   patientName,
   gender,
   fromBedId,
+  ipNumber,
+  fromBed,
+  since,
   onClose,
   onDone,
-}: Props & { fromBedId: string }) {
+}: Props & {
+  fromBedId: string;
+  ipNumber: string;
+  /** The name of the bed the patient is in, and since when. */
+  fromBed: string;
+  since: string | null;
+}) {
   const copy = staffCopy.ipd.file;
   const [bedId, setBedId] = useState('');
+  const [chosen, setChosen] = useState<ChosenBed | null>(null);
   const [at, setAt] = useState('');
   const [reason, setReason] = useState('');
   const half = useRef(false);
   const change = useBedChange(onDone);
   const close = () => change.close(onClose);
+  // the day the new room counts from: the one typed, else today on the hospital clock
+  const day = formatDate(at ? at.slice(0, 10) : dayInZone(new Date(), hospitalTimeZone()));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,10 +143,38 @@ export function TransferDialog({
   }
 
   return (
-    <Modal form title={fill(copy.transferTitle, { name: patientName })} onClose={close}>
+    <Modal form title={copy.transferTitle} onClose={close}>
       <form className="section-stack" noValidate onSubmit={submit}>
+        <p className="type-small text-muted-foreground">
+          {fill(copy.transferWho, { name: patientName, ip: ipNumber })}
+        </p>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <BedPicker gender={gender} value={bedId} onChange={setBedId} reloadKey={change.reloadKey} />
+        <div className="form-grid">
+          <div className="ipd-bed">
+            <span className="type-small text-muted-foreground">{copy.nowIn}</span>
+            <strong className="type-label-strong">{fromBed}</strong>
+            {since ? (
+              <span className="type-small">{fill(copy.since, { date: formatDate(since) })}</span>
+            ) : null}
+          </div>
+          <div className="ipd-bed ipd-picked" role="status">
+            <span className="type-small text-muted-foreground">{copy.movingTo}</span>
+            <strong className="type-label-strong">
+              {chosen && bedId
+                ? `${chosen.category}, ${chosen.bed}`
+                : staffCopy.ipd.picker.chooseBed}
+            </strong>
+            <span className="type-small">{fill(copy.fromDate, { date: day })}</span>
+          </div>
+        </div>
+        <BedPicker
+          variant="select"
+          gender={gender}
+          value={bedId}
+          onChange={setBedId}
+          onChosen={setChosen}
+          reloadKey={change.reloadKey}
+        />
         <InputField
           label={copy.transferAt}
           type="datetime-local"
@@ -151,6 +191,7 @@ export function TransferDialog({
           maxLength={160}
           onChange={(e) => setReason(e.target.value)}
         />
+        <Alert tone="warning">{fill(copy.transferNote, { date: day, bed: fromBed })}</Alert>
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
             {change.saving ? staffCopy.ipd.admit.saving : copy.move}

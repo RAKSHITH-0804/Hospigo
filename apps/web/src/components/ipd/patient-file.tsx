@@ -335,6 +335,9 @@ export function PatientFile({
       {dialog === 'transfer' && file.bed ? (
         <TransferDialog
           fromBedId={file.bed.bedId}
+          ipNumber={file.ipNumber}
+          fromBed={bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)}
+          since={file.history.find((h) => h.to === null)?.from ?? null}
           admissionId={file.id}
           patientName={file.patient.name}
           gender={file.patient.gender}
