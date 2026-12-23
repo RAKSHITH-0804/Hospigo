@@ -91,6 +91,12 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
   );
 }
 
+/** The rate in force today, said so: a transfer typed for an earlier day is charged at that day's rate. */
+function todayRate(paise: number | null): string {
+  const text = rateText(paise);
+  return paise === null ? text : fill(staffCopy.ipd.picker.todayRate, { rate: text });
+}
+
 /** Move a patient to another bed, with when and why. */
 export function TransferDialog({
   admissionId,
@@ -161,7 +167,7 @@ export function TransferDialog({
             <strong className="type-label-strong">{fromBed}</strong>
             <span className="type-small">
               {[
-                nowRate === undefined ? '' : rateText(nowRate),
+                nowRate === undefined ? '' : todayRate(nowRate),
                 since ? fill(copy.since, { date: formatDate(since) }) : '',
               ]
                 .filter(Boolean)
@@ -177,7 +183,9 @@ export function TransferDialog({
             </strong>
             <span className="type-small">
               {[
-                chosen && bedId && chosen.ratePaise !== null ? rateText(chosen.ratePaise) : '',
+                chosen && bedId && typeof chosen.ratePaise === 'number'
+                  ? todayRate(chosen.ratePaise)
+                  : '',
                 fill(copy.fromDate, { date: day }),
               ]
                 .filter(Boolean)
@@ -194,6 +202,9 @@ export function TransferDialog({
           reloadKey={change.reloadKey}
           rates={roomRates.byCategory}
         />
+        {roomRates.failed ? (
+          <p className="type-small text-muted-foreground">{staffCopy.ipd.picker.ratesFailed}</p>
+        ) : null}
         <InputField
           label={copy.transferAt}
           type="datetime-local"

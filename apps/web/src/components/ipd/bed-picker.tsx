@@ -19,7 +19,8 @@ function accepts(gender: WardGender, patient: string | null | undefined): boolea
   return patient === (gender === 'MALE_ONLY' ? form.genderMaleValue : form.genderFemaleValue);
 }
 
-export type ChosenBed = { category: string; bed: string; ratePaise: number | null };
+/** `ratePaise`: null when the category has no rate, undefined when the rates are not known (yet). */
+export type ChosenBed = { category: string; bed: string; ratePaise: number | null | undefined };
 
 /** "₹2,000.00 per day", or that no rate is set. */
 export function rateText(paise: number | null | undefined): string {
@@ -96,7 +97,7 @@ export function BedPicker({
     ? (board?.categories.find((c) => c.id === chosen.ward.categoryId)?.name ?? '')
     : '';
 
-  const chosenRate = chosen ? (rates?.get(chosen.ward.categoryId) ?? null) : null;
+  const chosenRate = chosen && rates ? (rates.get(chosen.ward.categoryId) ?? null) : undefined;
   useEffect(() => {
     onChosen?.(
       chosenBed ? { category: chosenCategory, bed: chosenBed, ratePaise: chosenRate } : null,

@@ -236,31 +236,6 @@ describe('New admission', () => {
     const { unmount } = show();
     await choosePatient();
     const card = await screen.findByRole('button', { name: /General/ });
-    expect(card.textContent).toContain('₹1,000.00 per day');
-    fireEvent.click(card);
-    fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
-    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
-    expect(within(summary).getByText(copy.admit.summaryRate)).toBeTruthy();
-    expect(within(summary).getByText('₹1,000.00 per day')).toBeTruthy();
-    unmount();
-    show(false);
-    const list = await screen.findByRole('region', { name: copy.picker.ratesTitle });
-    expect(list.textContent).toContain('General₹1,000.00 per day');
-  });
-
-  it('shows no rate, and no error, to someone the API refuses', async () => {
-    rates.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
-    show();
-    await choosePatient();
-    await screen.findByRole('button', { name: /General/ });
-    expect(screen.queryByText(/per day/)).toBeNull();
-    expect(screen.queryByText(copy.picker.ratesFailed)).toBeNull();
-  });
-
-  it('shows the rate on the room card and in the summary; a clerk who gives no bed still sees them', async () => {
-    const { unmount } = show();
-    await choosePatient();
-    const card = await screen.findByRole('button', { name: /General/ });
     await waitFor(() => expect(card.textContent).toContain('₹1,000.00 per day'));
     fireEvent.click(card);
     fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
@@ -280,6 +255,22 @@ describe('New admission', () => {
     await screen.findByRole('button', { name: /General/ });
     expect(screen.queryByText(/per day/)).toBeNull();
     expect(screen.queryByText(copy.picker.ratesFailed)).toBeNull();
+  });
+
+  it('says the rates could not be loaded, and never that no rate is set', async () => {
+    rates.mockResolvedValue({ ok: false, status: 500, code: 'INTERNAL' });
+    const { unmount } = show();
+    await choosePatient();
+    await screen.findByText(copy.picker.ratesFailed);
+    fireEvent.click(await screen.findByRole('button', { name: /General/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
+    expect(within(summary).queryByText(copy.admit.summaryRate)).toBeNull();
+    expect(screen.queryByText(copy.picker.noRate)).toBeNull();
+    unmount();
+    show(false);
+    const list = await screen.findByRole('region', { name: copy.picker.ratesTitle });
+    await waitFor(() => expect(list.textContent).toContain(copy.picker.ratesFailed));
   });
 
   it('saves without a bed, and shows a refusal in words', async () => {
@@ -464,7 +455,7 @@ describe('Admissions list and patient file', () => {
     });
     expect(within(dialog).getByRole('status').textContent).toContain('General, Men ward, bed 1');
     // today's rate on both boxes
-    expect(within(dialog).getAllByText(/₹1,000.00 per day/)).toHaveLength(2);
+    expect(within(dialog).getAllByText(/Today's rate: ₹1,000.00 per day/)).toHaveLength(2);
     fireEvent.change(within(dialog).getByLabelText(copy.file.transferReason), {
       target: { value: 'Quieter room' },
     });

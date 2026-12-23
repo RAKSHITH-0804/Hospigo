@@ -263,10 +263,16 @@ export function NewAdmissionScreen({
                   </p>
                 ) : null}
               </IpdCard>
-            ) : roomRates.items.length > 0 ? (
+            ) : roomRates.items.length > 0 || roomRates.failed ? (
               // someone who admits but gives no bed still explains the rooms to the family
               <IpdCard title={staffCopy.ipd.picker.ratesTitle}>
-                <KeyValues rows={roomRates.items.map((r) => [r.name, rateText(r.ratePaise)])} />
+                {roomRates.failed ? (
+                  <p className="type-small text-muted-foreground">
+                    {staffCopy.ipd.picker.ratesFailed}
+                  </p>
+                ) : (
+                  <KeyValues rows={roomRates.items.map((r) => [r.name, rateText(r.ratePaise)])} />
+                )}
               </IpdCard>
             ) : null}
 
@@ -305,10 +311,15 @@ export function NewAdmissionScreen({
                         copy.summaryRoom,
                         chosen && bedId ? `${chosen.category}, ${chosen.bed}` : copy.notChosen,
                       ] as [string, string],
-                      [
-                        copy.summaryRate,
-                        chosen && bedId ? rateText(chosen.ratePaise) : copy.notChosen,
-                      ] as [string, string],
+                      // no row at all while the rates are not known: "no rate" would be untrue
+                      ...(roomRates.byCategory
+                        ? [
+                            [
+                              copy.summaryRate,
+                              chosen && bedId ? rateText(chosen.ratePaise) : copy.notChosen,
+                            ] as [string, string],
+                          ]
+                        : []),
                     ]
                   : []),
                 [copy.billing, form.insured ? copy.insurance : copy.selfPay],

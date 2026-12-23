@@ -30,7 +30,14 @@ export function AdmissionsChart({ days }: { days: { date: string; count: number 
               <span className="ipd-chart-track">
                 <span className="ipd-chart-bar" style={{ height: `${(d.count / top) * 100}%` }} />
               </span>
-              <span className="type-small text-muted-foreground">{dayMonth(d.date)}</span>
+              {/* day over month, so seven dates fit a narrow card */}
+              <span className="ipd-chart-date type-small text-muted-foreground">
+                {dayMonth(d.date)
+                  .split(' ')
+                  .map((part) => (
+                    <span key={part}>{part}</span>
+                  ))}
+              </span>
             </li>
           ))}
         </ol>

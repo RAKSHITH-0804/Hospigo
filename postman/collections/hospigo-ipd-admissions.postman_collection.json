@@ -1073,7 +1073,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('counts', () => pm.expect(pm.response.json()).to.have.keys('bedsInUse', 'free', 'cleaning', 'admittedToday', 'waiting'));"
+                  "pm.test('counts', () => pm.expect(pm.response.json()).to.have.keys('bedsInUse', 'free', 'cleaning', 'admittedToday', 'waiting', 'admissionsByDay'));"
                 ]
               }
             }

@@ -330,6 +330,7 @@ export const ipdCopy = {
     perDay: '{rate} per day',
     noRate: 'No rate set',
     ratesTitle: 'Room rates',
+    todayRate: "Today's rate: {rate}",
     ratesFailed: 'The room rates could not be loaded.',
     freeBeds: '{n} free',
     wards: 'Free Beds',

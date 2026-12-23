@@ -2508,7 +2508,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    white-space: nowrap;
   }
 
   .ipd-chart-plot > li {
@@ -2517,6 +2516,12 @@
     align-items: center;
     gap: var(--space-1);
     min-inline-size: 0;
+  }
+
+  .ipd-chart-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
   .ipd-chart-track {
