@@ -57,20 +57,18 @@ const view: TallyView = {
 const moves = [{ from: '2026-11-22T06:00:00.000Z', bed: 'General, G1' }];
 
 beforeEach(() => {
-  get
-    .mockReset()
-    .mockImplementation((path: string) =>
-      Promise.resolve(
-        path === 'doctors'
-          ? {
-              ok: true,
-              data: { items: [{ id: 'doc-1', name: 'Dr. Prakash Rao', department: null }] },
-            }
-          : path === 'procedures'
-            ? { ok: true, data: { items: [{ id: 'item-ecg', name: 'ECG', pricePaise: 20_000 }] } }
-            : { ok: true, data: view },
-      ),
-    );
+  get.mockReset().mockImplementation((path: string) =>
+    Promise.resolve(
+      path === 'doctors'
+        ? {
+            ok: true,
+            data: { items: [{ id: 'doc-1', name: 'Dr. Prakash Rao', department: null }] },
+          }
+        : path === 'procedures'
+          ? { ok: true, data: { items: [{ id: 'item-ecg', name: 'ECG', pricePaise: 20_000 }] } }
+          : { ok: true, data: view },
+    ),
+  );
   send.mockReset().mockResolvedValue({ ok: true, data: { id: 'x' } });
 });
 
