@@ -322,6 +322,43 @@ describe('Admissions list and patient file', () => {
     expect(button(copy.file.correctTime)).toBeTruthy();
   });
 
+  it('shows money on Overview and a Charges tab only with the right to see charges', async () => {
+    const account = {
+      open: true,
+      admittedOn: '2026-11-22',
+      today: '2026-11-24',
+      postedPaise: 100_000,
+      pendingPaise: 0,
+      chargesPaise: 100_000,
+      discountPaise: 0,
+      balancePaise: 100_000,
+      discountAboveCharges: false,
+      pending: [],
+      charges: [],
+      discounts: [],
+    };
+    const without = render(view());
+    expect(screen.queryByRole('tab')).toBeNull();
+    without.unmount();
+    // the page passes the account from the start, never later
+    const money = { initial: account, errorCode: null, canWrite: false, canApprove: false };
+    render(view({ money }));
+    expect(screen.getByRole('region', { name: copy.file.moneySoFar })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: copy.file.tabCharges }));
+    expect(screen.getByRole('region', { name: copy.money.billSoFar })).toBeTruthy();
+    expect(button(copy.money.addCharge)).toBeNull();
+  });
+
+  it('says on Overview when the charges could not be read', () => {
+    render(
+      view({
+        money: { initial: null, errorCode: 'UNAVAILABLE', canWrite: false, canApprove: false },
+      }),
+    );
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: copy.file.moneySoFar })).toBeNull();
+  });
+
   it('transfers from the two lists, saying where from, from when and what it changes', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-24T06:00:00.000Z'));
     board.mockResolvedValue({ ok: true, data: beds });

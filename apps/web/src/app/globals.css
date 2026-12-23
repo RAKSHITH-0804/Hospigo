@@ -2463,6 +2463,17 @@
     }
   }
 
+  /* stacked (no side column), this block comes first: who waits, what may be done */
+  @media (width < 80rem) {
+    .ipd-with-column > .ipd-first {
+      order: -1;
+    }
+  }
+
+  .ipd-search {
+    min-inline-size: min(100%, 22rem);
+  }
+
   .ipd-side {
     display: flex;
     flex-direction: column;

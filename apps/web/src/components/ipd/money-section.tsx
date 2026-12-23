@@ -183,7 +183,7 @@ export function MoneyCharges({
     <div className="section-stack">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {account.discountAboveCharges ? <Alert tone="warning">{copy.discountAbove}</Alert> : null}
-      <div className="list-with-panel">
+      <div className="ipd-with-column">
         <div className="ipd-side">
           <IpdCard title={copy.daily} hint={copy.dailyHint}>
             {days.length === 0 ? (
@@ -309,7 +309,7 @@ export function MoneyCharges({
           <IpdCard title={copy.billSoFar} hint={copy.noInterim}>
             <KeyValues
               rows={[
-                [copy.roomFees, formatPaise(totals.roomFees)],
+                [copy.roomFees, formatPaise(account.postedPaise - totals.other)],
                 [copy.other, formatPaise(totals.other)],
                 [
                   copy.pending,
@@ -401,24 +401,4 @@ export function MoneyCharges({
       ) : null}
     </div>
   );
-}
-
-/** The Charges tab with its own account (the patient file shares one account between its tabs). */
-export function MoneySection({
-  initial,
-  initialErrorCode,
-  changed,
-  ...props
-}: Omit<ChargesProps, 'state'> & {
-  initial: AccountView | null;
-  initialErrorCode: string | null;
-  changed: unknown;
-}) {
-  const state = useAccount({
-    admissionId: props.admissionId,
-    initial,
-    initialErrorCode,
-    changed,
-  });
-  return <MoneyCharges {...props} state={state} />;
 }

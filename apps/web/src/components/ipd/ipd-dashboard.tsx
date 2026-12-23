@@ -31,6 +31,7 @@ function occupancyOf(rooms: Rooms): Occupancy[] {
 export function IpdDashboard({
   counts,
   rooms,
+  roomsFailed = false,
   subtitle,
   canAdmit,
   canReadAdmissions,
@@ -38,6 +39,8 @@ export function IpdDashboard({
   counts: IpdCounts | null;
   /** Null when this person may not read the rooms: the occupancy table is then left out. */
   rooms: Rooms | null;
+  /** The rooms could not be read (not the same as not being allowed to). */
+  roomsFailed?: boolean;
   subtitle: string;
   canAdmit: boolean;
   canReadAdmissions: boolean;
@@ -65,6 +68,7 @@ export function IpdDashboard({
         }
       />
       {counts ? null : <Alert tone="danger">{copy.loadError}</Alert>}
+      {roomsFailed ? <Alert tone="danger">{copy.roomsError}</Alert> : null}
       {counts ? (
         <div className="stat-grid">
           <StatCard

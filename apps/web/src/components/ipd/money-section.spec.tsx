@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MoneySection } from '@/components/ipd/money-section';
+import { MoneyCharges, useAccount } from '@/components/ipd/money-section';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type { AccountCharge, AccountView } from '@/lib/ipd/types';
@@ -71,17 +71,27 @@ const account: AccountView = {
   ],
 };
 
-const view = (props: Partial<Parameters<typeof MoneySection>[0]> = {}) => (
-  <MoneySection
-    admissionId="adm-1"
-    initial={account}
-    initialErrorCode={null}
-    canWrite={false}
-    canApprove={false}
-    changed="one"
-    {...props}
-  />
-);
+type Props = {
+  initial?: AccountView;
+  canWrite?: boolean;
+  canApprove?: boolean;
+  changed?: string;
+};
+
+/** The Charges tab wired to its account, as the patient file wires it. */
+function Harness({
+  initial = account,
+  canWrite = false,
+  canApprove = false,
+  changed = 'one',
+}: Props) {
+  const state = useAccount({ admissionId: 'adm-1', initial, initialErrorCode: null, changed });
+  return (
+    <MoneyCharges admissionId="adm-1" state={state} canWrite={canWrite} canApprove={canApprove} />
+  );
+}
+
+const view = (props: Props = {}) => <Harness {...props} />;
 const button = (name: string) => screen.queryByRole('button', { name });
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -106,6 +116,15 @@ describe('the Money section of a patient file', () => {
     expect(within(log).getByText(formatPaise(99_900))).toBeTruthy();
     for (const name of [copy.addDays, copy.addCharge, copy.giveDiscount, copy.reverse]) {
       expect(button(name)).toBeNull();
+    }
+  });
+
+  it('lists room and fees without the days not yet added, so the bill rows add up', () => {
+    render(view());
+    const bill = screen.getByRole('region', { name: copy.billSoFar });
+    // posted 1751.00 = 1500.00 room and fees + 251.00 other; then 500.00 not yet added, less 100.00
+    for (const paise of [150_000, 25_100, 50_000, 10_000, 215_100]) {
+      expect(within(bill).getByText(formatPaise(paise))).toBeTruthy();
     }
   });
 

@@ -133,7 +133,18 @@ export function AdmissionsList({
       ),
     },
     { id: 'admitted', header: copy.admitted, cell: admittedOf, hideOnPhone: true },
-    { id: 'bed', header: copy.bed, cell: bedOf },
+    {
+      id: 'bed',
+      header: copy.bed,
+      cell: (r) => (
+        <>
+          {bedOf(r)}
+          {r.bed ? (
+            <span className="type-small text-muted-foreground"> {r.bed.categoryName}</span>
+          ) : null}
+        </>
+      ),
+    },
     {
       id: 'doctor',
       header: copy.consultant,
@@ -227,12 +238,14 @@ export function AdmissionsList({
       <IpdCard
         title={copy.title}
         actions={
-          <SearchBox
-            label={copy.search}
-            placeholder={copy.search}
-            value={filter.q}
-            onChange={(e) => change({ q: e.target.value })}
-          />
+          <div className="ipd-search">
+            <SearchBox
+              label={copy.search}
+              placeholder={copy.search}
+              value={filter.q}
+              onChange={(e) => change({ q: e.target.value })}
+            />
+          </div>
         }
       >
         {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}

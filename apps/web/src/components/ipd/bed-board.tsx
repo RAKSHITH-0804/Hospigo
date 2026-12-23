@@ -189,7 +189,7 @@ export function BedBoardScreen({
         </div>
       ) : null}
       {board && (board.wards.length > 0 || board.waiting.length > 0) ? (
-        <div className="list-with-panel">
+        <div className="ipd-with-column">
           <div className="ipd-side">
             <div className="kit-toolbar">
               {board.categories.length > 1 ? (
@@ -275,7 +275,7 @@ export function BedBoardScreen({
               ))}
             </div>
           </div>
-          <div className="ipd-side">
+          <div className="ipd-side ipd-first">
             {canRead || board.waiting.length > 0 ? (
               <IpdCard title={fill(copy.waitingTitle, { n: String(board.waiting.length) })}>
                 {board.waiting.length === 0 ? (

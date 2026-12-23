@@ -82,6 +82,8 @@ export function IpdSetupScreen({
   const busy = useRef(false);
   const [bulk, setBulk] = useState<Form>(EMPTY_BULK);
   const [bulkError, setBulkError] = useState<string | null>(null);
+  /** Which of the two cards' Save buttons was pressed: its errors show there. */
+  const [savedFrom, setSavedFrom] = useState<'fees' | 'deposits'>('deposits');
   const messages = useRef<HTMLDivElement>(null);
 
   // the answer of a button far down the page is brought into view
@@ -239,6 +241,10 @@ export function IpdSetupScreen({
   const bulkFrom = Number(bulk.from);
   const bulkTo = Number(bulk.to);
   const bulkRange = bulk.prefix && bulkFrom >= 1 && bulkTo >= bulkFrom;
+  // a category switched off meanwhile is no longer the chosen one
+  const bulkCategory = activeCategories.some((c) => c.id === bulk.categoryId)
+    ? bulk.categoryId!
+    : (activeCategories[0]?.id ?? '');
   const setBulkField = (key: string) => (event: { target: { value: string } }) =>
     setBulk((f) => ({ ...f, [key]: event.target.value }));
 
@@ -254,7 +260,7 @@ export function IpdSetupScreen({
           prefix: bulk.prefix ?? '',
           from: bulkFrom,
           to: bulkTo,
-          categoryId: bulk.categoryId || (activeCategories[0]?.id ?? ''),
+          categoryId: bulkCategory,
           gender: bulk.gender || 'ANYONE',
           beds: Number(bulk.beds),
         },
@@ -473,7 +479,7 @@ export function IpdSetupScreen({
                   },
                   {
                     id: 'beds',
-                    header: wardCopy.beds,
+                    header: wardCopy.colBeds,
                     cell: (w) => (
                       <div className="chip-row">
                         {w.beds.map((b) => (
@@ -583,7 +589,7 @@ export function IpdSetupScreen({
                   />
                   <SelectField
                     label={wardCopy.category}
-                    value={bulk.categoryId || (activeCategories[0]?.id ?? '')}
+                    value={bulkCategory}
                     onChange={setBulkField('categoryId')}
                   >
                     {activeCategories.map((c) => (
@@ -630,7 +636,21 @@ export function IpdSetupScreen({
           ) : null}
 
           <IpdCard title={copy.daily.title} hint={copy.daily.hint}>
+            {amountError && savedFrom === 'fees' ? (
+              <Alert tone="danger">{amountError}</Alert>
+            ) : null}
             <div className="form-grid">{AMOUNT_FIELDS.slice(0, 2).map(amountField)}</div>
+            <div>
+              <Button
+                type="submit"
+                form={AMOUNTS_FORM}
+                disabled={saving}
+                className="touch-target"
+                onClick={() => setSavedFrom('fees')}
+              >
+                {saving ? copy.saving : copy.daily.save}
+              </Button>
+            </div>
           </IpdCard>
 
           <IpdCard title={copy.counting.title}>
@@ -651,10 +671,17 @@ export function IpdSetupScreen({
           {numberSeriesHref ? <IpNumberCard initial={ipSeries} href={numberSeriesHref} /> : null}
           <IpdCard title={amountCopy.title} hint={amountCopy.hint}>
             <form id={AMOUNTS_FORM} className="section-stack" noValidate onSubmit={saveAmounts}>
-              {amountError ? <Alert tone="danger">{amountError}</Alert> : null}
+              {amountError && savedFrom === 'deposits' ? (
+                <Alert tone="danger">{amountError}</Alert>
+              ) : null}
               {AMOUNT_FIELDS.slice(2).map(amountField)}
               <div>
-                <Button type="submit" disabled={saving} className="touch-target">
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="touch-target"
+                  onClick={() => setSavedFrom('deposits')}
+                >
                   {saving ? copy.saving : copy.save}
                 </Button>
               </div>

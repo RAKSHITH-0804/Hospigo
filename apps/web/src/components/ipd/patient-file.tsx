@@ -33,7 +33,7 @@ import { stayDay } from '@/lib/ipd/stay';
 import type { AccountView, AdmissionChange, AdmissionFile, AdmissionStatus } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
-import { ageLabel, genderLabel } from '@/lib/patients/format';
+import { ageDisplay, genderLabel } from '@/lib/patients/format';
 import { initialsOf } from '@/lib/patients/overview';
 import { printPaths } from '@/lib/print/direct-print';
 
@@ -212,7 +212,7 @@ export function PatientFile({
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const account = money ? accountState.account : null;
   const totals = account ? summaryOf(account) : null;
-  const age = file.patient.ageYears === null ? '' : ageLabel(file.patient.ageYears);
+  const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
   const bedNow = file.bed
     ? bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)
     : open
@@ -249,7 +249,7 @@ export function PatientFile({
         description={[
           [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '),
           fill(copy.ipNumber, { n: file.ipNumber }),
-          bedNow,
+          [file.bed?.categoryName, bedNow].filter(Boolean).join(', '),
           fill(copy.headAdmitted, { time: formatDateAndTime(file.admittedAt) }),
           day ? fill(copy.headDay, { n: String(day) }) : '',
           fill(copy.headConsultant, { name: file.consultantName }),
@@ -295,6 +295,7 @@ export function PatientFile({
 
       <TabPanel when="overview" value={tab} idBase="ipd-file">
         <div className="section-stack">
+          {money && accountState.error ? <Alert tone="danger">{accountState.error}</Alert> : null}
           <div className="stat-grid">
             {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
             {totals && account ? (
@@ -305,7 +306,7 @@ export function PatientFile({
               </>
             ) : null}
           </div>
-          <div className="list-with-panel">
+          <div className="ipd-with-column">
             <div className="ipd-side">
               <IpdCard title={copy.details}>
                 <div className="settings-columns">
@@ -377,7 +378,7 @@ export function PatientFile({
                 </IpdCard>
               ) : null}
             </div>
-            <div className="ipd-side">
+            <div className="ipd-side ipd-first">
               {open && (canAllot || canEdit || canAdmin) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
@@ -473,7 +474,7 @@ export function PatientFile({
         <TransferDialog
           fromBedId={file.bed.bedId}
           ipNumber={file.ipNumber}
-          fromBed={bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)}
+          fromBed={`${file.bed.categoryName}, ${bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)}`}
           since={file.history.find((h) => h.to === null)?.from ?? null}
           admissionId={file.id}
           patientName={file.patient.name}

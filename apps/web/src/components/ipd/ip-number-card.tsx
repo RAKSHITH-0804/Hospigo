@@ -48,6 +48,7 @@ export function IpNumberCard({ initial, href }: { initial: SeriesRow | null; hre
       {row?.configured ? (
         <>
           <p className="type-small text-muted-foreground">{fill(copy.next, { next: row.next })}</p>
+          <p className="type-small text-muted-foreground">{copy.wholeHospital}</p>
           <div role="group" aria-label={copy.restart} className="stack-tight">
             <span className="type-small text-muted-foreground">{copy.restart}</span>
             {RESETS.map((rule) => (

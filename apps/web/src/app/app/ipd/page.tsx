@@ -32,6 +32,7 @@ export default async function IpdPage() {
     <IpdDashboard
       counts={counts.status === 'ok' ? counts.data : null}
       rooms={rooms?.status === 'ok' ? rooms.data : null}
+      roomsFailed={rooms !== null && rooms.status !== 'ok'}
       subtitle={[
         session.activeBranchName,
         formatDateOnly(dayInZone(new Date(), hospitalTimeZone())),

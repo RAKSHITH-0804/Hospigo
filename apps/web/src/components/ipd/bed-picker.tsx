@@ -93,6 +93,7 @@ export function BedPicker({
   if (board.wards.length === 0) return <p className="type-label">{copy.empty}</p>;
   if (gender === undefined) return <p className="type-label">{copy.choosePatient}</p>;
 
+  const categories = board.categories.filter((c) => board.wards.some((w) => w.categoryId === c.id));
   const countOf = (id: string) =>
     free.filter((f) => f.ward.categoryId === id).reduce((n, f) => n + f.beds.length, 0);
   const shown = free.filter((f) => f.ward.categoryId === category && f.beds.length > 0);
@@ -120,7 +121,7 @@ export function BedPicker({
             }}
           >
             <option value="">{copy.categories}</option>
-            {board.categories.map((c) => (
+            {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {`${c.name} · ${fill(copy.freeBeds, { n: String(countOf(c.id)) })}`}
               </option>
@@ -148,7 +149,7 @@ export function BedPicker({
   return (
     <div className="section-stack">
       <div role="group" aria-label={copy.categories} className="ipd-bed-grid">
-        {board.categories.map((c) => (
+        {categories.map((c) => (
           <button
             key={c.id}
             type="button"

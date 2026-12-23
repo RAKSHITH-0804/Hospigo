@@ -188,16 +188,16 @@ export default async function SettingsSectionPage({
     content = await pharmacySettingsContent(section.id, session.activeBranchId ?? '');
   }
   if (section.id === 'ipd-setup') {
-    const setup = await fetchStaffOnServer<IpdSetup>(IPD_API.setup);
     // the number series screen is for a hospital-wide Admin of a branch with OPD on: link only for them
     const mayOpenNumberSeries =
       (session.permissions?.includes('opd.settings.write') ?? false) &&
       (session.hospitalWide ?? session.canSwitchBranch) === true &&
       (session.enabledModules ?? []).some((m) => m.code === 'OPD');
-    // the same list the number series screen reads; the API gives the IP row only to who may change it
-    const series = mayOpenNumberSeries
-      ? await fetchStaffOnServer<SeriesResponse>(API_NUMBER_SERIES)
-      : null;
+    const [setup, series] = await Promise.all([
+      fetchStaffOnServer<IpdSetup>(IPD_API.setup),
+      // the same list the number series screen reads; the API gives the IP row only to who may change it
+      mayOpenNumberSeries ? fetchStaffOnServer<SeriesResponse>(API_NUMBER_SERIES) : null,
+    ]);
     const ipSeries =
       series?.status === 'ok'
         ? (series.data.items.find((r) => r.series === 'IP_ADMISSION') ?? null)

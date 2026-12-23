@@ -57,7 +57,7 @@ export function TilesSkeleton({ count }: { count: number }) {
 /** A table beside a narrow column, stacked on a small screen. */
 export function SideSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="list-with-panel">
+    <div className="ipd-with-column">
       <TableSkeleton rows={rows} />
       <TableSkeleton rows={3} />
     </div>

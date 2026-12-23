@@ -2,7 +2,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import type { AdmissionFile } from '@/lib/ipd/types';
-import { ageLabel, genderLabel } from '@/lib/patients/format';
+import { ageDisplay, genderLabel } from '@/lib/patients/format';
 
 /** The printed admission slip: who, IP number, where, under whom. No amounts. */
 export function AdmissionSlip({
@@ -19,7 +19,7 @@ export function AdmissionSlip({
   contact: string;
 }) {
   const copy = staffCopy.ipd.slip;
-  const age = file.patient.ageYears === null ? '' : ageLabel(file.patient.ageYears);
+  const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
   const rows: [string, string][] = [
     [copy.ipNumber, file.ipNumber],
     [

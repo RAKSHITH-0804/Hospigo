@@ -32,11 +32,16 @@ export function NewAdmissionScreen({
   doctors,
   canAllot,
   canRegister,
+  canReadAdmissions = true,
+  canReadBoard = true,
 }: {
   doctors: IpdDoctor[];
   /** ipd.beds.allot: without it the patient can only be put on the waiting list. */
   canAllot: boolean;
   canRegister: boolean;
+  /** ipd.admissions.read and ipd.board.read: without them there is nowhere to link back to. */
+  canReadAdmissions?: boolean;
+  canReadBoard?: boolean;
 }) {
   const copy = staffCopy.ipd.admit;
   const router = useRouter();
@@ -152,17 +157,22 @@ export function NewAdmissionScreen({
       <PageHeader
         title={copy.title}
         breadcrumbs={[
-          { label: staffCopy.ipd.admissions.title, href: '/app/ipd/admissions' },
+          {
+            label: staffCopy.ipd.admissions.title,
+            href: canReadAdmissions ? '/app/ipd/admissions' : undefined,
+          },
           { label: copy.crumbNew },
         ]}
         actions={
-          <Link href="/app/ipd" className={buttonVariants({ variant: 'outline' })}>
-            {copy.cancel}
-          </Link>
+          canReadBoard || canReadAdmissions ? (
+            <Link href="/app/ipd" className={buttonVariants({ variant: 'outline' })}>
+              {copy.cancel}
+            </Link>
+          ) : null
         }
       />
 
-      <div className="list-with-panel">
+      <div className="ipd-with-column">
         <div className="ipd-side">
           <IpdCard title={copy.patientTitle}>
             {patient ? (
@@ -275,10 +285,15 @@ export function NewAdmissionScreen({
                 [copy.summaryPatient, patient?.name ?? copy.notChosen],
                 [copy.summarySource, staffCopy.ipd.sources[form.source]],
                 [copy.summaryConsultant, doctor?.name ?? copy.notChosen],
-                [
-                  copy.summaryRoom,
-                  chosen && bedId ? `${chosen.category}, ${chosen.bed}` : copy.notChosen,
-                ],
+                // someone who cannot give a bed is not asked for a room
+                ...(canAllot
+                  ? [
+                      [
+                        copy.summaryRoom,
+                        chosen && bedId ? `${chosen.category}, ${chosen.bed}` : copy.notChosen,
+                      ] as [string, string],
+                    ]
+                  : []),
                 [copy.billing, form.insured ? copy.insurance : copy.selfPay],
               ]}
             />

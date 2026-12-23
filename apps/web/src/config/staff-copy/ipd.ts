@@ -104,7 +104,7 @@ export const ipdCopy = {
       ],
     },
     description:
-      'Rooms, Wards, rates, daily fees, deposits and IP numbers of this branch. Each hospital sets its own.',
+      'Rooms, Wards, rates, daily fees and deposits of this branch. Each hospital sets its own.',
     loadError: 'The setup could not be loaded.',
     retry: 'Try again',
     saved: 'Saved.',
@@ -143,6 +143,7 @@ export const ipdCopy = {
       title: '2. Wards and rooms',
       hint: 'Type your own Ward and Room names. Each belongs to a room category and has Beds.',
       colName: 'Ward or Room name',
+      colBeds: 'Beds',
       actions: 'Actions',
       foot: 'Beds are numbered by the system. A Ward with one Bed is a single Room. A Bed that has had a patient can only be switched off.',
       manyHint: 'Fill one line instead of one for each Room.',
@@ -173,6 +174,7 @@ export const ipdCopy = {
     },
     daily: {
       title: 'Daily fees',
+      save: 'Save fees',
       hint: 'A changed fee applies from the day you save it. The first fees ever saved also cover days not yet charged.',
     },
     counting: {
@@ -187,6 +189,7 @@ export const ipdCopy = {
     ipNumber: {
       title: 'IP number',
       next: 'Next number will look like {next}.',
+      wholeHospital: 'One count for the whole hospital, not only this branch.',
       restart: 'Restart the count every',
       options: {
         CALENDAR_YEAR: 'Calendar year (1 January)',
@@ -238,6 +241,7 @@ export const ipdCopy = {
     used: 'In use',
     share: 'Occupancy',
     noBeds: 'No Beds are set up yet.',
+    roomsError: 'The occupancy by room category could not be loaded.',
     todo: 'Waiting for action',
     what: 'What',
     where: 'Where',
@@ -271,7 +275,7 @@ export const ipdCopy = {
     referredBy: 'Referred by (if outside)',
     mlc: 'Medico-legal case (MLC)',
     insured: 'Insurance patient',
-    insurer: 'Insurance company',
+    insurer: 'Insurer',
     policy: 'Policy or card number',
     admittedAt: 'Admission date and time (empty means now)',
     attender: 'Attender',
@@ -292,7 +296,7 @@ export const ipdCopy = {
     ipNumber: 'IP number',
     ipPending: 'Given when you confirm',
     notChosen: 'Not chosen yet',
-    ipNote: 'One patient can have many IP numbers over the years.',
+    ipNote: 'A patient gets a new IP number for every Admission.',
     summaryPatient: 'Patient',
     summarySource: 'Source',
     summaryConsultant: 'Consultant',
@@ -459,7 +463,7 @@ export const ipdCopy = {
     addDays: 'Add daily charges',
     daily: 'Daily charges',
     dailyHint:
-      'A day is added after it ends. Insurance: the admission day to the discharge day, both counted. Self-pay: the discharge day is free.',
+      'A finished day is added with Add daily charges, or when the Bed changes. Insurance: the admission day to the discharge day, both counted. Self-pay: the discharge day is free.',
     roomFeesDays: 'Room and fees, days: {n}',
     noDaily: 'No daily charge yet.',
     noOther: 'No other charge.',
