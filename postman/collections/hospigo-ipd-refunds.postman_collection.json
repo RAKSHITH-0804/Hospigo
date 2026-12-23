@@ -770,6 +770,55 @@
           ]
         },
         {
+          "name": "Approving another split than shown is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/refund-requests/{{refundRequestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "refund-requests",
+                "{{refundRequestId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lines\": [{\"modeCode\": \"CASH\", \"amountPaise\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "pm.test(\"plan changed\", () => { const a = pm.response.json(); pm.expect(a.reason === \"REFUND_PLAN_CHANGED\").to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Admin approves",
           "request": {
             "method": "POST",
@@ -797,7 +846,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\"lines\": [{\"modeCode\": \"CASH\", \"amountPaise\": 300000}]}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -845,7 +894,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\"lines\": [{\"modeCode\": \"CASH\", \"amountPaise\": 300000}]}",
               "options": {
                 "raw": {
                   "language": "json"

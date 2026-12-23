@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: staffCopy.ipd.approvals.title };
 
 /** Deposit refunds to approve. The API decides again on every call. */
 export default async function IpdApprovalsPage() {
-  const session = await requireKind('HOSPITAL');
-  if (!(session.permissions ?? []).includes('ipd.refunds.approve')) {
+  const permissions = (await requireKind('HOSPITAL')).permissions ?? [];
+  if (!permissions.includes('ipd.refunds.approve')) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const list = await fetchStaffOnServer<RefundList>(IPD_API.refundRequests);
@@ -20,6 +20,7 @@ export default async function IpdApprovalsPage() {
     <ApprovalsScreen
       initial={list.status === 'ok' ? list.data : null}
       initialErrorCode={list.status === 'ok' ? null : serverErrorCode(list)}
+      canOpenFiles={permissions.includes('ipd.admissions.read')}
     />
   );
 }

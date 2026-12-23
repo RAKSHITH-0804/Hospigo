@@ -51,8 +51,20 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     });
   const asked = async (c: IpdCast, admissionId: string, amount: number, token = c.reception) =>
     (await ask(c, admissionId, amount, token).expect(201)).body.id as string;
-  const approve = (c: IpdCast, id: string, body: object = {}, token = c.approver) =>
+  /** The split the approvals screen shows for a waiting request, as the approval repeats it. */
+  const shown = async (c: IpdCast, id: string) => {
+    const body = (await get('refund-requests', c.approver).expect(200)).body;
+    return body.waiting
+      .find((r: { id: string }) => r.id === id)
+      ?.lines.map((l: { modeCode: string; amountPaise: number }) => ({
+        modeCode: l.modeCode,
+        amountPaise: l.amountPaise,
+      }));
+  };
+  const send = (c: IpdCast, id: string, body: object, token = c.approver) =>
     post(`refund-requests/${id}/approve`, token, body);
+  const approve = async (c: IpdCast, id: string, extra: object = {}, token = c.approver) =>
+    send(c, id, { lines: await shown(c, id), ...extra }, token);
   const decline = (c: IpdCast, id: string, token = c.approver, note = 'Not now') =>
     post(`refund-requests/${id}/reject`, token, { note });
   const list = async (c: IpdCast, token = c.approver) =>
@@ -83,7 +95,7 @@ describe('IPD deposit refunds (hospigo_test)', () => {
       }),
     ]);
 
-    await approve(c, id).expect(200);
+    expect((await approve(c, id)).status).toBe(200);
     const rows = await refundsOf(a.id);
     expect(rows).toEqual([
       expect.objectContaining({
@@ -169,15 +181,15 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const id = await asked(c, a.id, 100);
     for (const token of [c.reception, c.reader, c.nurse, c.doctor, c.nobody]) {
       await get('refund-requests', token).expect(403);
-      await approve(c, id, {}, token).expect(403);
+      expect((await approve(c, id, {}, token)).status).toBe(403);
       await decline(c, id, token).expect(403);
     }
     const eastApprover = await kit.person(c.h, 'appe', [c.h.east], {
       permissions: ['ipd.refunds.approve'],
       scope: 'BRANCH',
     });
-    await approve(c, id, {}, eastApprover.token(c.h.east)).expect(404);
-    await approve(c, id, {}, stranger.approver).expect(404);
+    expect((await approve(c, id, {}, eastApprover.token(c.h.east))).status).toBe(404);
+    expect((await approve(c, id, {}, stranger.approver)).status).toBe(404);
     expect((await list(c, stranger.approver)).waiting).toEqual([]);
     expect((await list(c, eastApprover.token(c.h.east))).waiting).toEqual([]);
     expect(await refundsOf(a.id)).toEqual([]);
@@ -235,11 +247,13 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const a = await admit(c);
     await take(c, a.id, 1_000);
     const id = await asked(c, a.id, 600);
-    const both = await Promise.all([approve(c, id), approve(c, id, {}, c.admin)]);
+    const split = { lines: await shown(c, id) };
+    const both = await Promise.all([send(c, id, split), send(c, id, split, c.admin)]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await refundsOf(a.id)).map((r) => r.amountPaise)).toEqual([600]);
     const next = await asked(c, a.id, 400);
-    const twice = await Promise.all([approve(c, next), approve(c, next)]);
+    const again = { lines: await shown(c, next) };
+    const twice = await Promise.all([send(c, next, again), send(c, next, again)]);
     expect(twice.map((r) => r.status)).toEqual([200, 200]);
     expect((await refundsOf(a.id)).map((r) => r.amountPaise)).toEqual([400, 600]);
     const late = await decline(c, next).expect(409);
@@ -256,21 +270,62 @@ describe('IPD deposit refunds (hospigo_test)', () => {
       { modeCode: 'UPI', modeName: 'UPI', requiresReference: true, amountPaise: 300 },
       { modeCode: 'CASH', modeName: 'Cash', requiresReference: false, amountPaise: 200 },
     ]);
-    const missing = await approve(c, id).expect(400);
+    const missing = await approve(c, id);
+    expect(missing.status).toBe(400);
     expect(missing.body).toMatchObject({ reason: 'REFERENCE_REQUIRED', paymentModeCode: 'UPI' });
-    await approve(c, id, { references: { UPI: '   ' } }).expect(400);
-    await approve(c, id, { references: 'UPI' }).expect(400);
-    await approve(c, id, { references: { UPI: 'OUT-9' }, amountPaise: 1 }).expect(400);
+    expect((await approve(c, id, { references: { UPI: '   ' } })).status).toBe(400);
+    expect((await approve(c, id, { references: 'UPI' })).status).toBe(400);
+    expect((await approve(c, id, { references: { UPI: 'OUT-9' }, amountPaise: 1 })).status).toBe(
+      400,
+    );
     expect(await refundsOf(a.id)).toEqual([]);
-    await approve(c, id, { references: { UPI: 'OUT-9' }, note: 'Paid at desk' }).expect(200);
+    expect(
+      (await approve(c, id, { references: { UPI: 'OUT-9' }, note: 'Paid at desk' })).status,
+    ).toBe(200);
     expect(await refundsOf(a.id)).toEqual([
       expect.objectContaining({ amountPaise: 200, paymentModeId: c.cash, referenceNo: null }),
       expect.objectContaining({ amountPaise: 300, paymentModeId: c.upi, referenceNo: 'OUT-9' }),
     ]);
     // what is left of the cash deposit can still go back, and no more
     await ask(c, a.id, 501).expect(409);
-    await approve(c, await asked(c, a.id, 500)).expect(200);
+    expect((await approve(c, await asked(c, a.id, 500))).status).toBe(200);
     expect((await account(c, a.id)).depositHeldPaise).toBe(0);
+  });
+
+  it('refuses an approval when the money would no longer go back the way it was shown', async () => {
+    const c = await ipd.hospital('RN');
+    const a = await admit(c);
+    await take(c, a.id, 500, { paymentModeCode: 'UPI', referenceNo: 'IN-1' });
+    const id = await asked(c, a.id, 500);
+    const seen = await shown(c, id);
+    expect(seen).toEqual([{ modeCode: 'UPI', amountPaise: 500 }]);
+    // a cash deposit meanwhile: the latest money is cash now
+    await take(c, a.id, 500);
+    const stale = await send(c, id, { lines: seen, references: { UPI: 'OUT-1' } });
+    expect([stale.status, stale.body.reason]).toEqual([409, 'REFUND_PLAN_CHANGED']);
+    expect((await send(c, id, {})).status).toBe(400);
+    expect((await send(c, id, { lines: [] })).status).toBe(400);
+    const extra = await send(c, id, {
+      lines: await shown(c, id),
+      references: { UPI: 'OUT-1' },
+    });
+    expect([extra.status, extra.body.reason]).toEqual([400, 'CHOICE_INVALID']);
+    expect(await refundsOf(a.id)).toEqual([]);
+    expect((await approve(c, id)).status).toBe(200);
+    expect(await refundsOf(a.id)).toEqual([
+      expect.objectContaining({ amountPaise: 500, paymentModeId: c.cash }),
+    ]);
+  });
+
+  it('shows two deposits of one mode as one line, and writes a refund for each', async () => {
+    const c = await ipd.hospital('RO');
+    const a = await admit(c);
+    await take(c, a.id, 200);
+    await take(c, a.id, 300);
+    const id = await asked(c, a.id, 450);
+    expect(await shown(c, id)).toEqual([{ modeCode: 'CASH', amountPaise: 450 }]);
+    expect((await approve(c, id)).status).toBe(200);
+    expect((await refundsOf(a.id)).map((r) => r.amountPaise)).toEqual([150, 300]);
   });
 
   it('declines with a note, returns nothing and lets it be asked again', async () => {
@@ -281,7 +336,7 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     await post(`refund-requests/${id}/reject`, c.approver, {}).expect(400);
     await decline(c, id).expect(200);
     await decline(c, id).expect(200);
-    await approve(c, id).expect(409);
+    await send(c, id, { lines: [{ modeCode: 'CASH', amountPaise: 900 }] }).expect(409);
     expect(await refundsOf(a.id)).toEqual([]);
     const after = await list(c);
     expect(after.counts.rejectedThisMonth).toBe(1);
@@ -324,7 +379,7 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const a = await admit(c, 0, null);
     await take(c, a.id, 800);
     await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Error' }).expect(409);
-    await approve(c, await asked(c, a.id, 800)).expect(200);
+    expect((await approve(c, await asked(c, a.id, 800))).status).toBe(200);
     await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
     const gone = await ask(c, a.id, 1).expect(409);
     expect(gone.body.reason).toBe('ADMISSION_CANCELLED');
@@ -332,7 +387,7 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const b = await admit(c, 0, 1);
     await take(c, b.id, 300);
     await owner.ipdAdmission.update({ where: { id: b.id }, data: { status: 'DISCHARGED' } });
-    await approve(c, await asked(c, b.id, 300)).expect(200);
+    expect((await approve(c, await asked(c, b.id, 300))).status).toBe(200);
   });
 
   it('stops while discounts are above the charges', async () => {
@@ -363,7 +418,7 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const c = await ipd.hospital('RM');
     const a = await admit(c);
     await take(c, a.id, 5_000);
-    await approve(c, await asked(c, a.id, 1_200)).expect(200);
+    expect((await approve(c, await asked(c, a.id, 1_200))).status).toBe(200);
     const reports = await kit.person(c.h, 'reports', [c.h.main], {
       scope: 'BRANCH',
       permissions: ['opd.reports.read'],

@@ -96,6 +96,10 @@ describe('the approvals screen', () => {
       fireEvent.click(submit());
     });
     expect(send).toHaveBeenCalledWith('POST', 'refund-requests/rr-1/approve', {
+      lines: [
+        { modeCode: 'UPI', amountPaise: 30_000 },
+        { modeCode: 'CASH', amountPaise: 20_000 },
+      ],
       references: { UPI: 'OUT-9' },
     });
     expect(get).toHaveBeenCalledWith('refund-requests');
@@ -123,6 +127,12 @@ describe('the approvals screen', () => {
     expect(within(dialog).getByRole('alert').textContent).toBe(
       staffCopy.ipd.errors.conflicts.ALREADY_DECIDED,
     );
+  });
+
+  it('gives no link to the patient file to someone who may not open it', () => {
+    render(<ApprovalsScreen initial={list} initialErrorCode={null} canOpenFiles={false} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(within(row('Suresh Patil')).getByText('2026/0001')).toBeTruthy();
   });
 
   it('says when nothing waits, and when the list could not be read', () => {

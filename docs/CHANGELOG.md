@@ -1,5 +1,9 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4e deposit refunds; branch feature/ipd-p4e-refunds, not pushed)
+
+- Ask for a deposit refund from the patient file; approve or decline it on the new Approvals page (never by the person who asked). Money goes back in the mode it came in. No database change.
+
 ## 23 Dec 2026 (IPD 4d deposits; branch feature/ipd-p4d-deposits, not pushed)
 
 - Deposits with receipts, a receipt print, the deposit on New admission, "Deposit held" on the patient file and admissions list, and an "IPD deposit" group in the daily collection.

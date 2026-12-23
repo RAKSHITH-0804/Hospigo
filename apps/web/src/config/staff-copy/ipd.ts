@@ -685,6 +685,8 @@ export const ipdCopy = {
       REFUND_ABOVE_REFUNDABLE: 'That is more than can still be returned.',
       OWN_REQUEST: 'The person who asked cannot decide it.',
       ALREADY_DECIDED: 'It was already decided. Close this and look again.',
+      REFUND_PLAN_CHANGED:
+        'The way the money goes back has changed. Close this and check it again.',
       RULE_REFUSED: 'The records changed meanwhile. Close this and look again.',
       DISCOUNT_ABOVE_CHARGES: 'The discounts would be more than the charges.',
       DAILY_CHARGE: 'A daily charge is corrected by the system. Give a discount to waive it.',

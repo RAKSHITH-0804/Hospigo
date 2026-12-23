@@ -120,3 +120,11 @@ Follows `docs/ipd/phase4-plan.md`. Decisions the plan did not state:
 - Times of IPD money are stamped by the database, so a payment and its ledger row are on the same day.
 
 Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` but without `ipd.charges.read` can take a deposit but not see or reprint the history.
+
+## Phase 4e: deposit refunds (branch feature/ipd-p4e-refunds)
+
+- The approvals list is for `ipd.refunds.approve` only; who asked sees the request's state on the patient file.
+- Approve sends the split that was shown and is refused if it changed (a review showed a deposit taken meanwhile would otherwise record cash for a UPI refund).
+- One reference number for each payment mode, written on every refund row of that mode.
+- The screen says "Decline" and "Declined" as the design does (OPD says "Reject"). No discount requests: discounts are given directly. No bill column: there is no final bill yet.
+- Known gaps: no printed refund voucher; no count badge or bell for waiting requests; a custom role with `ipd.refunds.request` but without `ipd.charges.read` has no button on screen to ask with.

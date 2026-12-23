@@ -21,14 +21,18 @@ import type { DecidedRefund, RefundList, WaitingRefund } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 
-/** The patient and the IP number, linked to the patient file. */
-function Who({ request }: { request: DecidedRefund }) {
+/** The patient and the IP number, linked to the patient file for who may open it. */
+function Who({ request, link }: { request: DecidedRefund; link: boolean }) {
   return (
     <>
       <strong className="type-label-strong">{request.patientName}</strong>{' '}
-      <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
-        {request.ipNumber}
-      </Link>
+      {link ? (
+        <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
+          {request.ipNumber}
+        </Link>
+      ) : (
+        <span>{request.ipNumber}</span>
+      )}
     </>
   );
 }
@@ -60,6 +64,8 @@ function ApproveDialog({
       return;
     }
     void change.send(`refund-requests/${request.id}/approve`, {
+      // what was shown: refused if the money would now go back another way
+      lines: request.lines.map((l) => ({ modeCode: l.modeCode, amountPaise: l.amountPaise })),
       references,
       ...(note.trim() ? { note: note.trim() } : {}),
     });
@@ -158,9 +164,12 @@ function DeclineDialog({
 export function ApprovalsScreen({
   initial,
   initialErrorCode,
+  canOpenFiles = true,
 }: {
   initial: RefundList | null;
   initialErrorCode: string | null;
+  /** ipd.admissions.read: without it the IP number is not a link. */
+  canOpenFiles?: boolean;
 }) {
   const copy = staffCopy.ipd.approvals;
   const [list, setList] = useState(initial);
@@ -204,7 +213,11 @@ export function ApprovalsScreen({
                 stackOnPhone
                 rows={list.waiting}
                 columns={[
-                  { id: 'patient', header: copy.patient, cell: (r) => <Who request={r} /> },
+                  {
+                    id: 'patient',
+                    header: copy.patient,
+                    cell: (r) => <Who request={r} link={canOpenFiles} />,
+                  },
                   { id: 'by', header: copy.askedBy, cell: (r) => r.requestedBy },
                   {
                     id: 'deposit',
@@ -265,7 +278,11 @@ export function ApprovalsScreen({
                     nowrap: true,
                     cell: (r) => (r.decidedAt ? formatDateAndTime(r.decidedAt) : ''),
                   },
-                  { id: 'patient', header: copy.patient, cell: (r) => <Who request={r} /> },
+                  {
+                    id: 'patient',
+                    header: copy.patient,
+                    cell: (r) => <Who request={r} link={canOpenFiles} />,
+                  },
                   {
                     id: 'amount',
                     header: copy.amount,

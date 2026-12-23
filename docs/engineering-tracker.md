@@ -291,5 +291,6 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 3C: IPD setup moved to Settings                              | Built, not pushed | `feature/ipd-p3c-setup-move`                                                     |
 | Phase 4a to 4c: day count, daily charges, other charges, discounts | Built, not pushed | `feature/ipd-p4a-charges`; migration `20261228100000_ipd_charges`                |
 | Phase 4d: deposits on the shared money tables                      | Built, not pushed | `feature/ipd-p4d-deposits`; migrations `20261229100000` to `20261229100400`      |
+| Phase 4e: deposit refunds and approvals                            | Built, not pushed | `feature/ipd-p4e-refunds`                                                        |
 | IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                   |
 | Phase 4 onward (money, sheets, discharge)                          | Not started       |                                                                                  |

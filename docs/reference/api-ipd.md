@@ -92,3 +92,20 @@ A deposit is a receipt and one payment in the shared money tables, with `admissi
 - OPD: the refund request list, count, detail, approve and reject, and the dashboard's approvals count, take bill requests only. The daily collection has an `IPD_DEPOSIT` group in "by bill type" (and that filter where deposits exist). The patient overview gives `ipdDeposits` to people with `ipd.charges.read`.
 
 Migrations: `20261229100000` (ledger entry type `DEPOSIT_APPLIED`), `20261229100100` (receipts, payments, ledger links), `20261229100200` (refund links), `20261229100300` and `20261229100400` (trigger rules). Postman: `postman/collections/hospigo-ipd-deposits.postman_collection.json`.
+
+## Deposit refunds (4e)
+
+| Call                                       | Permission            | Body and result                                                                                                                                      |
+| ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /ipd/admissions/:id/refund-requests` | `ipd.refunds.request` | `amountPaise`, `reason`, `idempotencyKey`; answers `{id}`                                                                                            |
+| `GET /ipd/refund-requests`                 | `ipd.refunds.approve` | `{counts, waiting, decided}`; each waiting row has `lines` (amount by payment mode it would go back in) and `mine`; `decided` covers the last 7 days |
+| `POST /ipd/refund-requests/:id/approve`    | `ipd.refunds.approve` | `lines` (`[{modeCode, amountPaise}]`, as shown), `references` (by mode code, where the mode needs one), `note`                                       |
+| `POST /ipd/refund-requests/:id/reject`     | `ipd.refunds.approve` | `note`                                                                                                                                               |
+
+- The limit is deposits less refunds less open requests (409 `REFUND_ABOVE_REFUNDABLE` with `refundablePaise`, `pendingPaise`).
+- The person who asked can never decide (409 `OWN_REQUEST`; the database refuses it too). A decided request answers 409 `ALREADY_DECIDED`, except the same person repeating the same decision.
+- Money goes back from the latest deposit first, each part in that payment's mode. If that split differs from the `lines` sent, nothing happens: 409 `REFUND_PLAN_CHANGED`.
+- Voucher numbers come from the REFUND series. A refund is allowed after discharge, never on a cancelled admission.
+- The account also gives `refundablePaise`, `refunds` and `refundRequests`.
+
+Postman: `postman/collections/hospigo-ipd-refunds.postman_collection.json`.

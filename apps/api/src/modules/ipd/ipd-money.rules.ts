@@ -9,6 +9,8 @@ export const MONEY_LIMITS = {
   quantityMax: 1000,
   modeCodeMax: 40,
   referenceMax: 64,
+  /** More payment modes than any hospital has. */
+  modesMax: 20,
 } as const;
 
 /** One key for one money request: a double click or a retry cannot post twice. */
@@ -68,9 +70,23 @@ export function parseRefundRequest(body: unknown) {
   };
 }
 
-/** An approval: a reference number for each payment mode that needs one, and an optional note. */
+/**
+ * An approval: the split the approver was shown (amount by payment mode), a reference number for each mode that
+ * needs one, and an optional note.
+ */
 export function parseApproval(body: unknown) {
-  const b = fields(body, ['references', 'note']);
+  const b = fields(body, ['lines', 'references', 'note']);
+  if (!Array.isArray(b.lines) || b.lines.length === 0 || b.lines.length > MONEY_LIMITS.modesMax) {
+    return invalid('lines', 'REQUIRED');
+  }
+  const lines = new Map<string, number>();
+  for (const entry of b.lines) {
+    const line = fields(entry, ['modeCode', 'amountPaise']);
+    lines.set(
+      text(line, 'modeCode', MONEY_LIMITS.modeCodeMax),
+      whole(line, 'amountPaise', 1, IPD_LIMITS.amountMax),
+    );
+  }
   const given = b.references ?? {};
   if (typeof given !== 'object' || Array.isArray(given)) return invalid('references', 'NOT_TEXT');
   const references = new Map<string, string>();
@@ -78,7 +94,7 @@ export function parseApproval(body: unknown) {
     const value = optionalText(given as Record<string, unknown>, code, MONEY_LIMITS.referenceMax);
     if (value) references.set(code, value);
   }
-  return { references, note: optionalText(b, 'note', MONEY_LIMITS.reasonMax) };
+  return { lines, references, note: optionalText(b, 'note', MONEY_LIMITS.reasonMax) };
 }
 
 export function parseRejection(body: unknown) {

@@ -75,6 +75,24 @@ export function refundLines(
   return left === 0 ? lines : null;
 }
 
+/** The refund by payment mode: what the screen shows, and what an approval repeats. */
+export function byMode(lines: readonly RefundLine[]) {
+  const modes = new Map<
+    string,
+    { modeCode: string; modeName: string; requiresReference: boolean; amountPaise: number }
+  >();
+  for (const l of lines) {
+    const seen = modes.get(l.modeCode);
+    if (seen) {
+      seen.amountPaise += l.amountPaise;
+    } else {
+      const { modeCode, modeName, requiresReference, amountPaise } = l;
+      modes.set(modeCode, { modeCode, modeName, requiresReference, amountPaise });
+    }
+  }
+  return [...modes.values()];
+}
+
 /** The deposit payments of admissions, latest first, and what each has already given back. */
 async function paidAndReturned(tx: TenantTx, tenantId: string, admissionIds: string[]) {
   const [payments, refunds] = await Promise.all([
@@ -228,12 +246,7 @@ export class IpdRefundsService {
             mine: r.requestedBy === actor.userId,
             depositPaise: own.reduce((total, p) => total + p.amountPaise, 0),
             // how it would go back if approved now; empty when the deposits no longer hold it
-            lines: (refundLines(own, returned, r.amountPaise) ?? []).map((l) => ({
-              modeCode: l.modeCode,
-              modeName: l.modeName,
-              requiresReference: l.requiresReference,
-              amountPaise: l.amountPaise,
-            })),
+            lines: byMode(refundLines(own, returned, r.amountPaise) ?? []),
           };
         }),
         decided: decided.map(row),
@@ -256,6 +269,23 @@ export class IpdRefundsService {
       const { payments, returned } = await paidAndReturned(tx, actor.tenantId, [admission.id]);
       const lines = refundLines(payments, returned, request.amountPaise);
       if (!lines) return conflict('REFUND_ABOVE_REFUNDABLE');
+      // The money is handed back the way the approver saw it: a deposit or another approval since then can
+      // change which payment it comes from, and the books must not say cash for a card refund.
+      const shown = byMode(lines);
+      if (
+        shown.length !== input.lines.size ||
+        shown.some((l) => input.lines.get(l.modeCode) !== l.amountPaise)
+      ) {
+        return conflict('REFUND_PLAN_CHANGED');
+      }
+      for (const code of input.references.keys()) {
+        if (!input.lines.has(code)) {
+          throw ipdError(400, IpdErrorCode.INVALID, {
+            field: 'references',
+            reason: 'CHOICE_INVALID',
+          });
+        }
+      }
       for (const line of lines) {
         if (line.requiresReference && !input.references.get(line.modeCode)) {
           throw ipdError(400, IpdErrorCode.INVALID, {
