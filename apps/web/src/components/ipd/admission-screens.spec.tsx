@@ -85,6 +85,11 @@ const file: AdmissionFile = {
   policyNumber: null,
   attender: { name: 'Asha Patil', relation: 'Wife', phone: '9876543210', address: null },
   patient: { id: 'p1', name: 'Suresh Patil', uhid: 'UH1', gender: 'M', ageYears: 58, phone: null },
+  recordedAdmittedAt: null,
+  version: 0,
+  cancelled: null,
+  changes: [],
+  consultantId: 'doc-1',
   consultantName: 'Dr. Prakash Rao',
   bed: { bedId: 'b-2', wardName: 'Men ward', bedNo: 2, bedsInWard: 3, categoryName: 'General' },
   history: [
@@ -253,15 +258,108 @@ describe('Admissions list and patient file', () => {
     expect(get.mock.calls[0]![0]).toBe('admissions?status=all&page=1');
   });
 
-  it('shows the file; the transfer button only for an allotter', () => {
-    const { rerender } = render(
-      <PatientFile admissionId="adm-1" initial={file} initialErrorCode={null} canAllot={false} />,
-    );
+  const view = (props: Partial<Parameters<typeof PatientFile>[0]> = {}) => (
+    <PatientFile
+      admissionId="adm-1"
+      initial={file}
+      initialErrorCode={null}
+      canAllot={false}
+      canEdit={false}
+      canAdmin={false}
+      {...props}
+    />
+  );
+  const button = (name: string) => screen.queryByRole('button', { name });
+
+  it('shows the file; each button only for who may', () => {
+    const { rerender } = render(view());
     expect(screen.getByRole('heading', { level: 1, name: 'Suresh Patil' })).toBeTruthy();
     expect(screen.getByText('Dr. Prakash Rao')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: copy.file.transfer })).toBeNull();
-    rerender(<PatientFile admissionId="adm-1" initial={file} initialErrorCode={null} canAllot />);
-    expect(screen.getByRole('button', { name: copy.file.transfer })).toBeTruthy();
+    for (const name of [copy.file.transfer, copy.file.edit, copy.file.cancel]) {
+      expect(button(name)).toBeNull();
+    }
+    rerender(view({ canAllot: true, canEdit: true }));
+    expect(button(copy.file.transfer)).toBeTruthy();
+    expect(button(copy.file.edit)).toBeTruthy();
+    expect(button(copy.file.cancel)).toBeNull();
+    expect(button(copy.file.correctTime)).toBeNull();
+    rerender(view({ canAdmin: true }));
+    expect(button(copy.file.cancel)).toBeTruthy();
+    expect(button(copy.file.correctTime)).toBeTruthy();
+  });
+
+  it('cancels only with a reason, then shows who and why and offers no more changes', async () => {
+    const cancelled: AdmissionFile = {
+      ...file,
+      status: 'CANCELLED',
+      bed: null,
+      cancelled: { at: '2026-11-24T05:00:00.000Z', by: 'Meera Nair', reason: 'Wrong patient' },
+    };
+    get.mockResolvedValue({ ok: true, data: cancelled });
+    render(view({ canAdmin: true, canEdit: true, canAllot: true }));
+    fireEvent.click(button(copy.file.cancel)!);
+    fireEvent.click(button(copy.file.cancelConfirm)!);
+    expect(screen.getByText(copy.file.needCancelReason)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(copy.file.cancelReason), {
+      target: { value: 'Wrong patient' },
+    });
+    await act(async () => {
+      fireEvent.click(button(copy.file.cancelConfirm)!);
+    });
+    expect(send).toHaveBeenCalledWith('POST', 'admissions/adm-1/cancel', {
+      reason: 'Wrong patient',
+    });
+    expect(screen.getByText(/Meera Nair/).textContent).toContain('Wrong patient');
+    for (const name of [copy.file.edit, copy.file.cancel, copy.file.transfer, copy.waiting.give]) {
+      expect(button(name)).toBeNull();
+    }
+  });
+
+  it('sends an edit with the version it showed, keeping a doctor who has left', async () => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve({ ok: true, data: path === 'doctors' ? { items: [] } : file }),
+    );
+    render(view({ canEdit: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.edit)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(copy.admit.reason), {
+      target: { value: 'Dengue' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.setup.save }));
+    });
+    expect(send).toHaveBeenCalledWith(
+      'PUT',
+      'admissions/adm-1/details',
+      expect.objectContaining({ version: 0, reason: 'Dengue', consultantId: 'doc-1', mlc: true }),
+    );
+  });
+
+  it('lists old and new values of each change in words', () => {
+    render(
+      view({
+        initial: {
+          ...file,
+          changes: [
+            {
+              id: 'ch-1',
+              at: '2026-11-23T04:00:00.000Z',
+              by: 'Meera Nair',
+              reason: null,
+              fields: [
+                { field: 'insured', old: false, new: true },
+                { field: 'referredBy', old: null, new: 'Dr. Kavya Shetty' },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText('Insurance: No to Yes')).toBeTruthy();
+    expect(screen.getByText('Referred by: nothing to Dr. Kavya Shetty')).toBeTruthy();
   });
 
   it('the slip carries the IP number and the bed, and no amounts', () => {

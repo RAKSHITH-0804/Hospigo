@@ -104,7 +104,7 @@ export type IpdCounts = {
 
 export type IpdDoctor = { id: string; name: string; department: string | null };
 
-export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED';
+export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED' | 'CANCELLED';
 
 export type BedPlace = {
   bedId: string;
@@ -132,11 +132,25 @@ export type AdmissionList = {
   pageSize: number;
 };
 
+export type AdmissionChange = {
+  id: string;
+  at: string;
+  by: string;
+  reason: string | null;
+  fields: { field: string; old: string | boolean | null; new: string | boolean | null }[];
+};
+
 export type AdmissionFile = {
   id: string;
   ipNumber: string;
   status: AdmissionStatus;
+  /** The corrected time when there is one. */
   admittedAt: string;
+  recordedAdmittedAt: string | null;
+  /** Sent back with an edit: one made from an old screen is refused. */
+  version: number;
+  cancelled: { at: string; by: string; reason: string } | null;
+  changes: AdmissionChange[];
   source: string;
   reason: string;
   referredBy: string | null;
@@ -158,6 +172,7 @@ export type AdmissionFile = {
     ageYears: number | null;
     phone: string | null;
   };
+  consultantId: string;
   consultantName: string;
   bed: BedPlace | null;
   history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];

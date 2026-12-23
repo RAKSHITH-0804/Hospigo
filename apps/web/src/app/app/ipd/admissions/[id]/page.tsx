@@ -24,6 +24,8 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
       canAllot={permissions.includes('ipd.beds.allot')}
+      canEdit={permissions.includes('ipd.admissions.create')}
+      canAdmin={permissions.includes('ipd.setup.write')}
     />
   );
 }

@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AdmissionFields, AttenderFields, EMPTY_DETAILS } from '@/components/ipd/admission-fields';
 import { BedPicker } from '@/components/ipd/bed-picker';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { InputField, SelectField } from '@/components/ui/field';
+import { InputField } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
@@ -24,21 +24,7 @@ import type { PatientListItem, PatientListResponse } from '@/lib/patients/types'
 const SEARCH_LIMIT = 8;
 const SEARCH_DELAY_MS = 250;
 
-const SOURCES = ['OPD', 'EMERGENCY', 'ROUTINE', 'REFERRAL_HOSPITAL', 'OUTSIDE_DOCTOR'] as const;
-
-const EMPTY = {
-  source: 'OPD',
-  consultantId: '',
-  reason: '',
-  referredBy: '',
-  insurerName: '',
-  policyNumber: '',
-  admittedAt: '',
-  attenderName: '',
-  attenderRelation: '',
-  attenderPhone: '',
-  attenderAddress: '',
-};
+const EMPTY = { ...EMPTY_DETAILS, admittedAt: '' };
 
 /** Admit a patient: find them, fill in the details and the attender, then choose a bed or wait for one. */
 export function NewAdmissionScreen({
@@ -58,8 +44,6 @@ export function NewAdmissionScreen({
   const [matches, setMatches] = useState<PatientListItem[] | null>(null);
   const [searchError, setSearchError] = useState(false);
   const [form, setForm] = useState(EMPTY);
-  const [mlc, setMlc] = useState(false);
-  const [insured, setInsured] = useState(false);
   const [bedId, setBedId] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -95,15 +79,12 @@ export function NewAdmissionScreen({
     };
   }, [query, patient]);
 
-  const set = (field: keyof typeof EMPTY) => (event: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [field]: event.target.value }));
+  const patch = (next: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...next }));
 
   function choose(next: PatientListItem | null) {
     // what was typed for one patient never goes to another
     if (next && typedFor.current && typedFor.current !== next.id) {
       setForm(EMPTY);
-      setMlc(false);
-      setInsured(false);
       half.current = false;
     }
     if (next) typedFor.current = next.id;
@@ -140,8 +121,6 @@ export function NewAdmissionScreen({
     const result = await ipdSend('POST', 'admissions', {
       ...details,
       patientId: patient.id,
-      mlc,
-      insured,
       idempotencyKey: key.current,
       ...(withBed ? { bedId } : {}),
       ...(when ? { admittedAt: when } : {}),
@@ -220,38 +199,7 @@ export function NewAdmissionScreen({
         <div className="settings-columns">
           <section className="form-card section-stack" aria-label={copy.details}>
             <h2 className="type-label-strong">{copy.details}</h2>
-            <fieldset disabled={saving} className="form-grid">
-              <SelectField label={copy.source} value={form.source} onChange={set('source')}>
-                {SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {staffCopy.ipd.sources[s]}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField
-                label={copy.consultant}
-                value={form.consultantId}
-                onChange={set('consultantId')}
-                hint={doctors.length === 0 ? copy.noDoctors : undefined}
-              >
-                <option value="">{copy.chooseDoctor}</option>
-                {doctors.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </SelectField>
-              <InputField
-                label={copy.reason}
-                value={form.reason}
-                maxLength={500}
-                onChange={set('reason')}
-              />
-              <InputField
-                label={copy.referredBy}
-                value={form.referredBy}
-                onChange={set('referredBy')}
-              />
+            <AdmissionFields value={form} onChange={patch} disabled={saving} doctors={doctors}>
               <InputField
                 label={copy.admittedAt}
                 type="datetime-local"
@@ -259,63 +207,15 @@ export function NewAdmissionScreen({
                 onChange={(e) => {
                   // a date without its time gives an empty value: never read that as "now"
                   half.current = e.target.validity.badInput;
-                  set('admittedAt')(e);
+                  patch({ admittedAt: e.target.value });
                 }}
               />
-            </fieldset>
-            <Checkbox
-              label={copy.mlc}
-              checked={mlc}
-              disabled={saving}
-              onChange={(e) => setMlc(e.target.checked)}
-            />
-            <Checkbox
-              label={copy.insured}
-              checked={insured}
-              disabled={saving}
-              onChange={(e) => setInsured(e.target.checked)}
-            />
-            {insured ? (
-              <fieldset disabled={saving} className="form-grid">
-                <InputField
-                  label={copy.insurer}
-                  value={form.insurerName}
-                  onChange={set('insurerName')}
-                />
-                <InputField
-                  label={copy.policy}
-                  value={form.policyNumber}
-                  onChange={set('policyNumber')}
-                />
-              </fieldset>
-            ) : null}
+            </AdmissionFields>
           </section>
 
           <section className="form-card section-stack" aria-label={copy.attender}>
             <h2 className="type-label-strong">{copy.attender}</h2>
-            <fieldset disabled={saving} className="form-grid">
-              <InputField
-                label={copy.attenderName}
-                value={form.attenderName}
-                onChange={set('attenderName')}
-              />
-              <InputField
-                label={copy.relation}
-                value={form.attenderRelation}
-                onChange={set('attenderRelation')}
-              />
-              <InputField
-                label={copy.phone}
-                inputMode="tel"
-                value={form.attenderPhone}
-                onChange={set('attenderPhone')}
-              />
-              <InputField
-                label={copy.address}
-                value={form.attenderAddress}
-                onChange={set('attenderAddress')}
-              />
-            </fieldset>
+            <AttenderFields value={form} onChange={patch} disabled={saving} />
           </section>
         </div>
 

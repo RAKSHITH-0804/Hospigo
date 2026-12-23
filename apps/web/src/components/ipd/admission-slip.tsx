@@ -37,6 +37,7 @@ export function AdmissionSlip({
         <h1 className="type-title">{hospitalName}</h1>
         <p className="type-small">{[branchName, address, contact].filter(Boolean).join(' · ')}</p>
         <h2 className="type-label-strong">{copy.title}</h2>
+        {file.cancelled ? <p className="type-label-strong">{copy.cancelled}</p> : null}
       </header>
       <table className="ipd-slip">
         <tbody>

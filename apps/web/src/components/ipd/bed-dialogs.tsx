@@ -12,20 +12,20 @@ import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { fill } from '@/lib/opd/clinical-format';
 
-/** One bed change sent once; a refusal stays in the window and the free beds are read again. */
-function useBedChange(onDone: () => void) {
+/** One change sent once; a refusal stays in the window (and the free beds are read again). */
+export function useBedChange(onDone: () => void) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const busy = useRef(false);
   const refused = useRef(false);
 
-  async function send(path: string, body: object) {
+  async function send(path: string, body: object, method: 'POST' | 'PUT' = 'POST') {
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
     setError(null);
-    const result = await ipdSend('POST', path, body);
+    const result = await ipdSend(method, path, body);
     busy.current = false;
     setSaving(false);
     if (result.ok) {

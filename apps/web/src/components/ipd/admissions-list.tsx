@@ -90,7 +90,7 @@ export function AdmissionsList({
       cell: (r) =>
         r.bed
           ? bedName(r.bed.wardName, r.bed.bedNo, r.bed.bedsInWard)
-          : r.status === 'DISCHARGED'
+          : r.status === 'DISCHARGED' || r.status === 'CANCELLED'
             ? ''
             : copy.waitingBed,
     },

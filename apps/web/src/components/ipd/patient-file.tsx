@@ -1,6 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import {
+  CancelAdmissionDialog,
+  CorrectTimeDialog,
+  EditAdmissionDialog,
+} from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
@@ -13,28 +18,74 @@ import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AdmissionFile } from '@/lib/ipd/types';
+import type { AdmissionChange, AdmissionFile } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import { ageLabel, genderLabel } from '@/lib/patients/format';
 import { printPaths } from '@/lib/print/direct-print';
 
-/** The patient file overview: header, bed history and admission details. */
+/** The label of each detail the history names. */
+function fieldLabel(field: string): string {
+  const admit = staffCopy.ipd.admit;
+  const file = staffCopy.ipd.file;
+  const labels: Record<string, string> = {
+    source: admit.source,
+    consultant: admit.consultant,
+    reason: admit.reason,
+    referredBy: admit.referredBy,
+    mlc: file.mlc,
+    insured: file.insurance,
+    insurerName: admit.insurer,
+    policyNumber: admit.policy,
+    attenderName: `${admit.attender}: ${admit.attenderName}`,
+    attenderRelation: admit.relation,
+    attenderPhone: `${admit.attender}: ${admit.phone}`,
+    attenderAddress: `${admit.attender}: ${admit.address}`,
+    admittedAt: file.admitted,
+  };
+  return labels[field] ?? field;
+}
+
+function changeLine(change: AdmissionChange['fields'][number]): string {
+  const copy = staffCopy.ipd.file;
+  const shown = (value: string | boolean | null) => {
+    if (value === null || value === '') return copy.blank;
+    if (typeof value === 'boolean') return value ? copy.yes : copy.no;
+    if (change.field === 'source') return staffCopy.ipd.sources[value] ?? value;
+    if (change.field === 'admittedAt') return formatDateAndTime(value);
+    return value;
+  };
+  return fill(copy.change, {
+    field: fieldLabel(change.field),
+    old: shown(change.old),
+    new: shown(change.new),
+  });
+}
+
+/** The patient file overview: header, bed history, admission details and their changes. */
 export function PatientFile({
   admissionId,
   initial,
   initialErrorCode,
   canAllot,
+  canEdit,
+  canAdmin,
 }: {
   admissionId: string;
   initial: AdmissionFile | null;
   initialErrorCode: string | null;
   canAllot: boolean;
+  /** ipd.admissions.create */
+  canEdit: boolean;
+  /** ipd.setup.write (Admin and Super Admin): correct the time, cancel. */
+  canAdmin: boolean;
 }) {
   const copy = staffCopy.ipd.file;
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
-  const [dialog, setDialog] = useState<'give' | 'transfer' | null>(null);
+  const [dialog, setDialog] = useState<'give' | 'transfer' | 'edit' | 'time' | 'cancel' | null>(
+    null,
+  );
 
   async function reload() {
     setDialog(null);
@@ -56,7 +107,7 @@ export function PatientFile({
     );
   }
 
-  const open = file.status !== 'DISCHARGED';
+  const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const fact = (label: string, value: string | null | undefined) =>
     value ? (
       <div>
@@ -83,15 +134,41 @@ export function PatientFile({
                 {copy.transfer}
               </Button>
             ) : null}
-            <DirectPrintButton
-              path={printPaths.admissionSlip(file.id)}
-              label={copy.printSlip}
-              variant="outline"
-            />
+            {canEdit && open ? (
+              <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
+                {copy.edit}
+              </Button>
+            ) : null}
+            {canAdmin && open ? (
+              <Button type="button" variant="outline" onClick={() => setDialog('time')}>
+                {copy.correctTime}
+              </Button>
+            ) : null}
+            {canAdmin && open ? (
+              <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
+                {copy.cancel}
+              </Button>
+            ) : null}
+            {file.cancelled ? null : (
+              <DirectPrintButton
+                path={printPaths.admissionSlip(file.id)}
+                label={copy.printSlip}
+                variant="outline"
+              />
+            )}
           </div>
         }
       />
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {file.cancelled ? (
+        <Alert tone="warning">
+          {fill(copy.cancelledBy, {
+            name: file.cancelled.by,
+            time: formatDateAndTime(file.cancelled.at),
+            reason: file.cancelled.reason,
+          })}
+        </Alert>
+      ) : null}
 
       <section className="form-card section-stack" aria-label={copy.title}>
         <div className="cluster">
@@ -104,6 +181,13 @@ export function PatientFile({
           {fact(copy.phone, file.patient.phone)}
           {fact(copy.consultant, file.consultantName)}
           {fact(copy.admitted, formatDateAndTime(file.admittedAt))}
+          {file.recordedAdmittedAt ? (
+            <div>
+              <dd className="type-small text-muted-foreground">
+                {fill(copy.recorded, { time: formatDateAndTime(file.recordedAdmittedAt) })}
+              </dd>
+            </div>
+          ) : null}
           {fact(
             copy.bed,
             file.bed
@@ -112,7 +196,9 @@ export function PatientFile({
                 ? copy.noBed
                 : '',
           )}
-          {fact(copy.discharge, open ? copy.notYet : staffCopy.ipd.statuses.DISCHARGED)}
+          {file.cancelled
+            ? null
+            : fact(copy.discharge, open ? copy.notYet : staffCopy.ipd.statuses.DISCHARGED)}
         </dl>
       </section>
 
@@ -169,6 +255,54 @@ export function PatientFile({
         </section>
       ) : null}
 
+      {file.changes.length > 0 ? (
+        <section className="form-card section-stack" aria-label={copy.changes}>
+          <h2 className="type-label-strong">{copy.changes}</h2>
+          <DataTable
+            ariaLabel={copy.changes}
+            stackOnPhone
+            rows={file.changes}
+            columns={[
+              { id: 'at', header: copy.changedAt, cell: (c) => formatDateAndTime(c.at) },
+              { id: 'by', header: copy.changedBy, cell: (c) => c.by },
+              {
+                id: 'what',
+                header: copy.changed,
+                cell: (c) => (
+                  <ul>
+                    {c.fields.map((f) => (
+                      <li key={f.field}>{changeLine(f)}</li>
+                    ))}
+                  </ul>
+                ),
+              },
+              { id: 'why', header: copy.why, cell: (c) => c.reason ?? '' },
+            ]}
+          />
+        </section>
+      ) : null}
+
+      {dialog === 'edit' ? (
+        <EditAdmissionDialog
+          file={file}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'time' ? (
+        <CorrectTimeDialog
+          file={file}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'cancel' ? (
+        <CancelAdmissionDialog
+          file={file}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
       {dialog === 'give' ? (
         <GiveBedDialog
           admissionId={file.id}
