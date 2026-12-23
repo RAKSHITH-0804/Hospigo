@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import type { IpdActor } from './ipd-actor';
+import { alertedAdmissions } from './ipd-alert';
+import { hospitalZone } from './ipd-bring-up-to-date';
 import { IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
 
@@ -16,12 +19,16 @@ export class IpdBoardService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async board(actor: IpdActor) {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
     const where = { ...branch, isActive: true, removedAt: null };
     const names = await this.access.can(IPD_PERMISSIONS.admissionsRead, actor.branchId, IPD_MODULE);
+    // the bill alert mark says something about money: only for who may see charges
+    const money =
+      names && (await this.access.can(IPD_PERMISSIONS.chargesRead, actor.branchId, IPD_MODULE));
     return this.tenantDb.withTenant(async (tx) => {
       const [wards, waiting] = await Promise.all([
         tx.ipdWard.findMany({
@@ -51,6 +58,15 @@ export class IpdBoardService {
         }),
       ]);
       wards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const alerted = money
+        ? await alertedAdmissions(
+            tx,
+            actor,
+            wards.flatMap((w) => w.beds.flatMap((b) => b.assignments.map((a) => a.admissionId))),
+            this.clock.now(),
+            await hospitalZone(tx, actor.tenantId),
+          )
+        : null;
       const categories = new Map(wards.map((w) => [w.category.id, w.category.name]));
       return {
         categories: [...categories]
@@ -81,6 +97,7 @@ export class IpdBoardService {
                       name: admission.patient.name,
                       // for "day N" on the bed; with the name, so only for who may read admissions
                       admittedAt: admission.correctedAdmittedAt ?? admission.admittedAt,
+                      ...(alerted ? { billAlert: alerted.has(admission.id) } : {}),
                     }
                   : null,
             };

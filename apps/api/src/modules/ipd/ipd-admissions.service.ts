@@ -25,6 +25,7 @@ import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
 import { BED_INCLUDE, bedView } from './ipd-bed-view';
+import { alertedAdmissions } from './ipd-alert';
 import { heldByAdmission } from './ipd-money.shared';
 import { signableOf } from './ipd-tally-state';
 import {
@@ -39,6 +40,52 @@ import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
 
 const active = () => ({ notIn: [...OVER_STATUSES] });
+
+const OVER: readonly string[] = OVER_STATUSES;
+
+type Branch = { tenantId: string; branchId: string };
+
+/** Deposits taken, deposits given back and discounts given since the hospital's midnight. */
+async function moneyToday(tx: TenantTx, branch: Branch, since: Date) {
+  const admissionId = { not: null };
+  const [taken, returned, discounts] = await Promise.all([
+    tx.payment.aggregate({
+      where: { ...branch, admissionId, paidAt: { gte: since } },
+      _sum: { amountPaise: true },
+    }),
+    tx.refund.aggregate({
+      where: { ...branch, admissionId, refundedAt: { gte: since } },
+      _sum: { amountPaise: true },
+    }),
+    tx.ipdDiscount.findMany({ where: { ...branch, createdAt: { gte: since } } }),
+  ]);
+  // a discount taken back the same day was not given
+  const reversed = new Set(discounts.map((d) => d.reversesId));
+  return {
+    depositsPaise: taken._sum.amountPaise ?? 0,
+    refundsPaise: returned._sum.amountPaise ?? 0,
+    discountsPaise: discounts
+      .filter((d) => d.entryType === 'DISCOUNT' && !reversed.has(d.id))
+      .reduce((total, d) => total + d.amountPaise, 0),
+  };
+}
+
+/** Days of a patient and doctor with something a doctor can still sign. */
+async function tallyDaysToSign(tx: TenantTx, branch: Branch): Promise<number> {
+  const days = await tx.ipdTallyEntry.groupBy({
+    by: ['admissionId', 'doctorProfileId', 'tallyDate'],
+    where: {
+      ...branch,
+      signatures: { none: {} },
+      admission: { status: active() },
+      OR: [
+        { reversesId: null, reversal: { is: null } },
+        { reverses: { is: { signatures: { some: {} } } } },
+      ],
+    },
+  });
+  return days.length;
+}
 
 /** Deposit money held for the patients in the hospital of this branch now. */
 async function depositsHeld(tx: TenantTx, tenantId: string, branchId: string): Promise<number> {
@@ -695,6 +742,15 @@ export class IpdAdmissionsService {
           take: ADMISSION_LIMITS.pageSize,
         }),
       ]);
+      const alerted = money
+        ? await alertedAdmissions(
+            tx,
+            actor,
+            rows.filter((r) => !OVER.includes(r.status)).map((r) => r.id),
+            this.clock.now(),
+            await this.zone(tx, actor.tenantId),
+          )
+        : null;
       const held = money
         ? await heldByAdmission(
             tx,
@@ -721,6 +777,7 @@ export class IpdAdmissionsService {
           insured: r.isInsured,
           bed: r.assignments[0] ? bedView(r.assignments[0]) : null,
           ...(held ? { depositPaise: held.get(r.id) ?? 0 } : {}),
+          ...(alerted ? { billAlert: alerted.has(r.id) } : {}),
         })),
       };
     });
@@ -832,6 +889,14 @@ export class IpdAdmissionsService {
   /** Simple counts of the branch for the Inpatient dashboard. */
   async dashboard(actor: IpdActor) {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
+    const may = (code: string) => this.access.can(code, actor.branchId, IPD_MODULE);
+    // each extra figure goes only to who may act on it
+    const [seesMoney, approves, writesTally, signsTally] = await Promise.all([
+      may(IPD_PERMISSIONS.chargesRead),
+      may(IPD_PERMISSIONS.refundsApprove),
+      may(IPD_PERMISSIONS.tallyWrite),
+      may(IPD_PERMISSIONS.tallySign),
+    ]);
     return this.tenantDb.withTenant(async (tx) => {
       const zone = await this.zone(tx, actor.tenantId);
       const today = localDate(this.clock.now(), zone);
@@ -875,6 +940,17 @@ export class IpdAdmissionsService {
         waiting,
         // counts only, no patient
         admissionsByDay: week.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
+        ...(seesMoney ? { money: await moneyToday(tx, branch, startOfDay) } : {}),
+        ...(approves
+          ? {
+              refundsToApprove: await tx.refundRequest.count({
+                where: { ...branch, admissionId: { not: null }, status: 'REQUESTED' },
+              }),
+            }
+          : {}),
+        ...(writesTally || signsTally
+          ? { tallyDaysToSign: await tallyDaysToSign(tx, branch) }
+          : {}),
       };
     });
   }

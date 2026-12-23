@@ -83,15 +83,9 @@ export const chargesOf = (tx: TenantTx, tenantId: string, admissionId: string) =
     orderBy: [{ chargeDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   });
 
-/** What the daily charges should be now, and the name each new room line takes. */
-export async function dueNow(
-  tx: TenantTx,
-  admission: AdmissionStay,
-  now: Date,
-  zone: string,
-): Promise<{ lines: DueLine[]; describe: (line: DueLine) => string }> {
-  if (isOver(admission)) return { lines: [], describe: () => '' };
-  const scope = { tenantId: admission.tenantId, branchId: admission.branchId };
+/** The dated room rates and daily fees of a branch, and the names of its room categories. */
+export async function loadBranchRates(tx: TenantTx, tenantId: string, branchId: string) {
+  const scope = { tenantId, branchId };
   const oldestFirst: Prisma.IpdRoomRateOrderByWithRelationInput[] = [
     { effectiveFrom: 'asc' },
     { createdAt: 'asc' },
@@ -115,6 +109,17 @@ export async function dueNow(
     rates.nursing.push({ effectiveFrom, paise: f.nursingPaise });
     rates.dutyDoctor.push({ effectiveFrom, paise: f.dutyDoctorPaise });
   }
+  return { rates, names: new Map(categories.map((c) => [c.id, c.name])) };
+}
+
+/** What the daily charges of a stay should be now, from rates already read. Pure. */
+export function dueFrom(
+  admission: AdmissionStay,
+  loaded: Awaited<ReturnType<typeof loadBranchRates>>,
+  now: Date,
+  zone: string,
+): { lines: DueLine[]; describe: (line: DueLine) => string } {
+  if (isOver(admission)) return { lines: [], describe: () => '' };
   const stay: Stay = {
     recordedAdmittedAt: admission.admittedAt,
     admittedAt: admission.correctedAdmittedAt ?? admission.admittedAt,
@@ -128,11 +133,22 @@ export async function dueNow(
       to: a.toAt,
     })),
   };
-  const names = new Map(categories.map((c) => [c.id, c.name]));
   return {
-    lines: dueLines(stay, rates, now, zone),
-    describe: (line) => (line.categoryId ? (names.get(line.categoryId) ?? '') : ''),
+    lines: dueLines(stay, loaded.rates, now, zone),
+    describe: (line) => (line.categoryId ? (loaded.names.get(line.categoryId) ?? '') : ''),
   };
+}
+
+/** What the daily charges should be now, and the name each new room line takes. */
+export async function dueNow(
+  tx: TenantTx,
+  admission: AdmissionStay,
+  now: Date,
+  zone: string,
+): Promise<{ lines: DueLine[]; describe: (line: DueLine) => string }> {
+  if (isOver(admission)) return { lines: [], describe: () => '' };
+  const loaded = await loadBranchRates(tx, admission.tenantId, admission.branchId);
+  return dueFrom(admission, loaded, now, zone);
 }
 
 /**

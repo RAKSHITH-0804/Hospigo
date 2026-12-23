@@ -31,6 +31,7 @@ import {
   depositTotals,
 } from './ipd-money.shared';
 import { signableOf } from './ipd-tally-state';
+import { alertAmount, reachesAlert } from './ipd-alert';
 import { IPD_AUDIT } from './ipd.config';
 
 /**
@@ -143,6 +144,7 @@ export class IpdAccountService {
       const chargeUndo = new Map(charges.map((c) => [c.reversesId, c]));
       const discountUndo = new Map(discounts.map((d) => [d.reversesId, d]));
       const posted = sum(liveCharges(charges));
+      const billAlertPaise = await alertAmount(tx, actor);
       const pendingPaise = sum(pending);
       const discount = sum(liveDiscounts(discounts));
       const depositPaise = sum(payments);
@@ -167,6 +169,9 @@ export class IpdAccountService {
         discountPaise: discount,
         balancePaise: posted + pendingPaise - discount,
         discountAboveCharges: discount > posted,
+        /** The amount the branch is alerted at (0: none), and whether this account has reached it. */
+        billAlertPaise,
+        billAlert: reachesAlert(posted + pendingPaise - discount, billAlertPaise),
         depositPaise,
         refundedPaise,
         depositHeldPaise: heldPaise,
