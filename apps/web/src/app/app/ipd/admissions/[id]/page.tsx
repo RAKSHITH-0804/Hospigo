@@ -4,7 +4,7 @@ import { PatientFile } from '@/components/ipd/patient-file';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
-import { IPD_API, type AdmissionFile } from '@/lib/ipd/types';
+import { IPD_API, type AccountView, type AdmissionFile } from '@/lib/ipd/types';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 
 export const metadata: Metadata = { title: staffCopy.ipd.file.title };
@@ -15,9 +15,13 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
   const { id } = await params;
-  const result = await fetchStaffOnServer<AdmissionFile>(
-    `${IPD_API.admissions}/${encodeURIComponent(id)}`,
-  );
+  const path = `${IPD_API.admissions}/${encodeURIComponent(id)}`;
+  const [result, account] = await Promise.all([
+    fetchStaffOnServer<AdmissionFile>(path),
+    permissions.includes('ipd.charges.read')
+      ? fetchStaffOnServer<AccountView>(`${path}/account`)
+      : null,
+  ]);
   return (
     <PatientFile
       admissionId={id}
@@ -26,6 +30,16 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
       canAllot={permissions.includes('ipd.beds.allot')}
       canEdit={permissions.includes('ipd.admissions.create')}
       canAdmin={permissions.includes('ipd.setup.write')}
+      money={
+        account
+          ? {
+              initial: account.status === 'ok' ? account.data : null,
+              errorCode: account.status === 'ok' ? null : serverErrorCode(account),
+              canWrite: permissions.includes('ipd.charges.write'),
+              canApprove: permissions.includes('ipd.discounts.approve'),
+            }
+          : null
+      }
     />
   );
 }

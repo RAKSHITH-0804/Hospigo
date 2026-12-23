@@ -132,6 +132,44 @@ export type AdmissionList = {
   pageSize: number;
 };
 
+export type Undone = { at: string; by: string; reason: string | null; bySystem: boolean };
+
+export type AccountCharge = {
+  id: string;
+  kind: string;
+  source: 'DAILY' | 'TALLY' | 'MANUAL';
+  date: string;
+  description: string;
+  quantity: number;
+  unitPricePaise: number;
+  amountPaise: number;
+  reversed: Undone | null;
+};
+
+/** The money account of an admission. All amounts are integer paise. */
+export type AccountView = {
+  open: boolean;
+  admittedOn: string;
+  today: string;
+  postedPaise: number;
+  /** What the finished days would still add (or take back) when brought up to date. */
+  pendingPaise: number;
+  chargesPaise: number;
+  discountPaise: number;
+  balancePaise: number;
+  discountAboveCharges: boolean;
+  pending: { date: string; kind: string; amountPaise: number }[];
+  charges: AccountCharge[];
+  discounts: {
+    id: string;
+    amountPaise: number;
+    reason: string;
+    at: string;
+    by: string;
+    reversed: Undone | null;
+  }[];
+};
+
 export type AdmissionChange = {
   id: string;
   at: string;

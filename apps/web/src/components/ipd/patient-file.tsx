@@ -7,6 +7,7 @@ import {
   EditAdmissionDialog,
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
+import { MoneySection } from '@/components/ipd/money-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +19,7 @@ import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AdmissionChange, AdmissionFile } from '@/lib/ipd/types';
+import type { AccountView, AdmissionChange, AdmissionFile } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import { ageLabel, genderLabel } from '@/lib/patients/format';
@@ -70,6 +71,7 @@ export function PatientFile({
   canAllot,
   canEdit,
   canAdmin,
+  money = null,
 }: {
   admissionId: string;
   initial: AdmissionFile | null;
@@ -79,6 +81,13 @@ export function PatientFile({
   canEdit: boolean;
   /** ipd.setup.write (Admin and Super Admin): correct the time, cancel. */
   canAdmin: boolean;
+  /** Present with ipd.charges.read. */
+  money?: {
+    initial: AccountView | null;
+    errorCode: string | null;
+    canWrite: boolean;
+    canApprove: boolean;
+  } | null;
 }) {
   const copy = staffCopy.ipd.file;
   const [file, setFile] = useState(initial);
@@ -224,6 +233,17 @@ export function PatientFile({
           </dl>
         </section>
       </div>
+
+      {money ? (
+        <MoneySection
+          admissionId={admissionId}
+          initial={money.initial}
+          initialErrorCode={money.errorCode}
+          canWrite={money.canWrite}
+          canApprove={money.canApprove}
+          changed={file}
+        />
+      ) : null}
 
       {file.history.length > 0 ? (
         <section className="form-card section-stack" aria-label={copy.history}>

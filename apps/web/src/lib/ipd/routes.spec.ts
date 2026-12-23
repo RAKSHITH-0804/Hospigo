@@ -9,6 +9,10 @@ describe('the Inpatient calls a browser may make', () => {
     expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'transfer'])).not.toBeNull();
     expect(isAllowedIpdCall('PUT', ['admissions', 'abc12345', 'details'])).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'cancel'])).not.toBeNull();
+    expect(isAllowedIpdCall('GET', ['admissions', 'abc12345', 'account'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['charges', 'abc12345', 'reverse'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['discounts', 'abc12345', 'reverse'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'deposits'])).toBeNull();
     expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'admitted-time'])).not.toBeNull();
   });
 
