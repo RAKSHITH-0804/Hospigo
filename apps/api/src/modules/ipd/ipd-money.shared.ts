@@ -100,6 +100,25 @@ export async function auditAdmission(
   });
 }
 
+/** The deposit money held for each of these admissions (taken less given back). */
+export async function heldByAdmission(
+  tx: TenantTx,
+  tenantId: string,
+  admissionIds: string[],
+): Promise<Map<string, number>> {
+  const where = { tenantId, admissionId: { in: admissionIds } };
+  const [paid, back] = await Promise.all([
+    tx.payment.groupBy({ by: ['admissionId'], where, _sum: { amountPaise: true } }),
+    tx.refund.groupBy({ by: ['admissionId'], where, _sum: { amountPaise: true } }),
+  ]);
+  const held = new Map(paid.map((r) => [r.admissionId ?? '', r._sum.amountPaise ?? 0]));
+  for (const r of back) {
+    const id = r.admissionId ?? '';
+    held.set(id, (held.get(id) ?? 0) - (r._sum.amountPaise ?? 0));
+  }
+  return held;
+}
+
 /** The deposit money of an admission: taken, given back, and still held. */
 export async function depositTotals(tx: TenantTx, tenantId: string, admissionId: string) {
   const where = { tenantId, admissionId };

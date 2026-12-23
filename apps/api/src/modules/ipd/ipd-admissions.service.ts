@@ -24,6 +24,7 @@ import {
 import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
+import { heldByAdmission } from './ipd-money.shared';
 import {
   asDate,
   bringUpToDate,
@@ -36,6 +37,16 @@ import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
 
 const active = () => ({ notIn: [...OVER_STATUSES] });
+
+/** Deposit money held for the patients in the hospital of this branch now. */
+async function depositsHeld(tx: TenantTx, tenantId: string, branchId: string): Promise<number> {
+  const where = { tenantId, branchId, admission: { status: active() } };
+  const [paid, back] = await Promise.all([
+    tx.payment.aggregate({ where, _sum: { amountPaise: true } }),
+    tx.refund.aggregate({ where, _sum: { amountPaise: true } }),
+  ]);
+  return (paid._sum.amountPaise ?? 0) - (back._sum.amountPaise ?? 0);
+}
 
 /** When the patient was admitted: the correction, else what was recorded. */
 const admittedTime = (a: { admittedAt: Date; correctedAdmittedAt: Date | null }) =>
@@ -645,6 +656,8 @@ export class IpdAdmissionsService {
 
   async list(actor: IpdActor, filter: AdmissionFilter) {
     const q = filter.q.trim().slice(0, ADMISSION_LIMITS.searchMax);
+    // money only for who may see charges: a nurse or doctor gets the list without it
+    const money = await this.access.can(IPD_PERMISSIONS.chargesRead, actor.branchId, IPD_MODULE);
     const open: Prisma.IpdBedAssignmentWhereInput = { toAt: null };
     const where: Prisma.IpdAdmissionWhereInput = {
       tenantId: actor.tenantId,
@@ -686,9 +699,19 @@ export class IpdAdmissionsService {
           take: ADMISSION_LIMITS.pageSize,
         }),
       ]);
+      const held = money
+        ? await heldByAdmission(
+            tx,
+            actor.tenantId,
+            rows.map((r) => r.id),
+          )
+        : null;
       return {
         total,
         insuredInHospital,
+        ...(money
+          ? { depositsHeldPaise: await depositsHeld(tx, actor.tenantId, actor.branchId) }
+          : {}),
         page: filter.page,
         pageSize: ADMISSION_LIMITS.pageSize,
         items: rows.map((r) => ({
@@ -701,6 +724,7 @@ export class IpdAdmissionsService {
           status: r.status,
           insured: r.isInsured,
           bed: r.assignments[0] ? bedView(r.assignments[0]) : null,
+          ...(held ? { depositPaise: held.get(r.id) ?? 0 } : {}),
         })),
       };
     });

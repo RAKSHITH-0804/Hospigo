@@ -403,4 +403,20 @@ describe('IPD deposits (hospigo_test)', () => {
     const res = await take(c, a.id, deposit(100)).expect(409);
     expect(res.body.reason).toBe('NUMBER_SERIES_NOT_CONFIGURED');
   });
+  it('gives the deposit column and tile of the list to who may see charges only', async () => {
+    const c = await ipd.hospital('DO');
+    const a = await admit(c);
+    await admit(c, 0, 1);
+    await take(c, a.id, deposit(40_000)).expect(201);
+    const seen = (await get('admissions?status=in', c.reception).expect(200)).body;
+    expect(seen.depositsHeldPaise).toBe(40_000);
+    expect(
+      seen.items.map((i: { id: string; depositPaise: number }) => i.depositPaise).sort(),
+    ).toEqual([0, 40_000]);
+    for (const token of [c.nurse, c.doctor]) {
+      const plain = (await get('admissions?status=in', token).expect(200)).body;
+      expect(plain.depositsHeldPaise).toBeUndefined();
+      expect(plain.items.every((i: object) => !('depositPaise' in i))).toBe(true);
+    }
+  });
 });
