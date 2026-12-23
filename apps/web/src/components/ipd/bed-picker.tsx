@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/field';
+import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
 import { loadRooms } from '@/lib/ipd/client';
@@ -18,7 +19,15 @@ function accepts(gender: WardGender, patient: string | null | undefined): boolea
   return patient === (gender === 'MALE_ONLY' ? form.genderMaleValue : form.genderFemaleValue);
 }
 
-export type ChosenBed = { category: string; bed: string };
+export type ChosenBed = { category: string; bed: string; ratePaise: number | null };
+
+/** "₹2,000.00 per day", or that no rate is set. */
+export function rateText(paise: number | null | undefined): string {
+  const copy = staffCopy.ipd.picker;
+  return paise === null || paise === undefined
+    ? copy.noRate
+    : fill(copy.perDay, { rate: formatPaise(paise) });
+}
 
 /** Room category cards with their free beds, then the free beds of the chosen category. */
 export function BedPicker({
@@ -28,6 +37,7 @@ export function BedPicker({
   onChosen,
   reloadKey = 0,
   variant = 'cards',
+  rates,
 }: {
   /** The patient's sex code (null: not recorded); undefined while no patient is chosen. */
   gender: string | null | undefined;
@@ -39,6 +49,8 @@ export function BedPicker({
   reloadKey?: number;
   /** Two drop-downs instead of cards and chips (a small window). */
   variant?: 'cards' | 'select';
+  /** Today's rate by category id, where rates are shown (New admission and Transfer). */
+  rates?: ReadonlyMap<string, number | null>;
 }) {
   const copy = staffCopy.ipd.picker;
   const [board, setBoard] = useState<Rooms | null>(null);
@@ -84,9 +96,12 @@ export function BedPicker({
     ? (board?.categories.find((c) => c.id === chosen.ward.categoryId)?.name ?? '')
     : '';
 
+  const chosenRate = chosen ? (rates?.get(chosen.ward.categoryId) ?? null) : null;
   useEffect(() => {
-    onChosen?.(chosenBed ? { category: chosenCategory, bed: chosenBed } : null);
-  }, [chosenBed, chosenCategory, onChosen]);
+    onChosen?.(
+      chosenBed ? { category: chosenCategory, bed: chosenBed, ratePaise: chosenRate } : null,
+    );
+  }, [chosenBed, chosenCategory, chosenRate, onChosen]);
 
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!board) return <p className="type-label">{staffCopy.kit.loading}</p>;
@@ -159,6 +174,7 @@ export function BedPicker({
           >
             <span className="type-label-strong">{c.name}</span>
             <span className="type-small text-muted-foreground">{sizeOf(c.id)}</span>
+            {rates ? <span className="type-small">{rateText(rates.get(c.id))}</span> : null}
             <span
               className={
                 countOf(c.id) > 0 ? 'type-small ipd-free' : 'type-small text-muted-foreground'

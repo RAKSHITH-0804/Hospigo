@@ -27,7 +27,14 @@ const rooms: Rooms = {
   ],
 };
 
-const counts = { bedsInUse: 2, free: 1, cleaning: 1, admittedToday: 3, waiting: 2 };
+const counts = {
+  bedsInUse: 2,
+  free: 1,
+  cleaning: 1,
+  admittedToday: 3,
+  waiting: 2,
+  admissionsByDay: [1, 0, 0, 1, 2, 0, 3].map((count, i) => ({ date: `2026-11-${18 + i}`, count })),
+};
 
 const view = (props: Partial<Parameters<typeof IpdDashboard>[0]> = {}) => (
   <IpdDashboard
@@ -50,6 +57,14 @@ describe('IPD dashboard', () => {
     expect(within(table).queryByText('Isolation')).toBeNull();
     expect(screen.getByText(fill(copy.waitingLine, { n: '2' }))).toBeTruthy();
     expect(screen.getByText(fill(copy.cleaningLine, { n: '1' }))).toBeTruthy();
+  });
+
+  it('charts the admissions of the last 7 days, with the same numbers for a screen reader', () => {
+    render(view());
+    const table = screen.getByRole('table', { name: copy.weekTitle });
+    expect(within(table).getAllByRole('row')).toHaveLength(8);
+    expect(within(table).getByRole('row', { name: '24 Nov 3' })).toBeTruthy();
+    expect(screen.getByTitle('22 Nov: 2')).toBeTruthy();
   });
 
   it('offers New admission only to who may admit, and leaves occupancy out without the rooms', () => {

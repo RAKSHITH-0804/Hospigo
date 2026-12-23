@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { BedPicker, type ChosenBed } from '@/components/ipd/bed-picker';
+import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
+import { useRoomRates } from '@/components/ipd/room-rates';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -98,6 +99,7 @@ export function TransferDialog({
   fromBedId,
   ipNumber,
   fromBed,
+  fromCategory,
   since,
   onClose,
   onDone,
@@ -106,11 +108,15 @@ export function TransferDialog({
   ipNumber: string;
   /** The name of the bed the patient is in, and since when. */
   fromBed: string;
+  fromCategory: string;
   since: string | null;
 }) {
   const copy = staffCopy.ipd.file;
   const [bedId, setBedId] = useState('');
   const [chosen, setChosen] = useState<ChosenBed | null>(null);
+  const roomRates = useRoomRates();
+  // the bed the patient is in belongs to the category of that name
+  const nowRate = roomRates.items.find((r) => r.name === fromCategory)?.ratePaise;
   const [at, setAt] = useState('');
   const [reason, setReason] = useState('');
   const half = useRef(false);
@@ -153,9 +159,14 @@ export function TransferDialog({
           <div className="ipd-bed">
             <span className="type-small text-muted-foreground">{copy.nowIn}</span>
             <strong className="type-label-strong">{fromBed}</strong>
-            {since ? (
-              <span className="type-small">{fill(copy.since, { date: formatDate(since) })}</span>
-            ) : null}
+            <span className="type-small">
+              {[
+                nowRate === undefined ? '' : rateText(nowRate),
+                since ? fill(copy.since, { date: formatDate(since) }) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </div>
           <div className="ipd-bed ipd-picked" role="status">
             <span className="type-small text-muted-foreground">{copy.movingTo}</span>
@@ -164,7 +175,14 @@ export function TransferDialog({
                 ? `${chosen.category}, ${chosen.bed}`
                 : staffCopy.ipd.picker.chooseBed}
             </strong>
-            <span className="type-small">{fill(copy.fromDate, { date: day })}</span>
+            <span className="type-small">
+              {[
+                chosen && bedId && chosen.ratePaise !== null ? rateText(chosen.ratePaise) : '',
+                fill(copy.fromDate, { date: day }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </div>
         </div>
         <BedPicker
@@ -174,6 +192,7 @@ export function TransferDialog({
           onChange={setBedId}
           onChosen={setChosen}
           reloadKey={change.reloadKey}
+          rates={roomRates.byCategory}
         />
         <InputField
           label={copy.transferAt}

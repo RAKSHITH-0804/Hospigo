@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdmissionFields, AttenderFields, EMPTY_DETAILS } from '@/components/ipd/admission-fields';
-import { BedPicker, type ChosenBed } from '@/components/ipd/bed-picker';
+import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
+import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -52,6 +53,7 @@ export function NewAdmissionScreen({
   const [form, setForm] = useState(EMPTY);
   const [bedId, setBedId] = useState('');
   const [chosen, setChosen] = useState<ChosenBed | null>(null);
+  const roomRates = useRoomRates();
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -253,7 +255,18 @@ export function NewAdmissionScreen({
                   onChange={setBedId}
                   onChosen={setChosen}
                   reloadKey={reloadKey}
+                  rates={roomRates.byCategory}
                 />
+                {roomRates.failed ? (
+                  <p className="type-small text-muted-foreground">
+                    {staffCopy.ipd.picker.ratesFailed}
+                  </p>
+                ) : null}
+              </IpdCard>
+            ) : roomRates.items.length > 0 ? (
+              // someone who admits but gives no bed still explains the rooms to the family
+              <IpdCard title={staffCopy.ipd.picker.ratesTitle}>
+                <KeyValues rows={roomRates.items.map((r) => [r.name, rateText(r.ratePaise)])} />
               </IpdCard>
             ) : null}
 
@@ -291,6 +304,10 @@ export function NewAdmissionScreen({
                       [
                         copy.summaryRoom,
                         chosen && bedId ? `${chosen.category}, ${chosen.bed}` : copy.notChosen,
+                      ] as [string, string],
+                      [
+                        copy.summaryRate,
+                        chosen && bedId ? rateText(chosen.ratePaise) : copy.notChosen,
                       ] as [string, string],
                     ]
                   : []),

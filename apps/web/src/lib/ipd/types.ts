@@ -5,6 +5,7 @@ export const IPD_API = {
   rooms: '/ipd/rooms',
   dashboard: '/ipd/dashboard',
   doctors: '/ipd/doctors',
+  roomRates: '/ipd/room-rates',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -55,7 +56,7 @@ export type BoardBed = {
   id: string;
   bedNo: number;
   status: BedStatus;
-  occupant: { admissionId: string; ipNumber: string; name: string } | null;
+  occupant: { admissionId: string; ipNumber: string; name: string; admittedAt: string } | null;
 };
 
 export type WaitingPatient = {
@@ -100,6 +101,13 @@ export type IpdCounts = {
   cleaning: number;
   admittedToday: number;
   waiting: number;
+  /** The last 7 days, oldest first; counts only. */
+  admissionsByDay: { date: string; count: number }[];
+};
+
+/** Today's rate per day of each room category (read with ipd.admissions.create or ipd.beds.allot). */
+export type RoomRates = {
+  items: { categoryId: string; name: string; ratePaise: number | null }[];
 };
 
 export type IpdDoctor = { id: string; name: string; department: string | null };
@@ -122,12 +130,15 @@ export type AdmissionListItem = {
   consultantName: string;
   admittedAt: string;
   status: AdmissionStatus;
+  insured: boolean;
   bed: BedPlace | null;
 };
 
 export type AdmissionList = {
   items: AdmissionListItem[];
   total: number;
+  /** Insured patients in hospital now, whatever the filters say. */
+  insuredInHospital: number;
   page: number;
   pageSize: number;
 };

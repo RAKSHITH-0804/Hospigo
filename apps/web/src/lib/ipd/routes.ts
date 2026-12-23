@@ -22,7 +22,12 @@ export const IPD_ROUTES: readonly Route[] = [
   { method: 'PUT', path: 'beds/:id' },
   { method: 'POST', path: 'beds/:id/remove' },
   { method: 'PUT', path: 'settings' },
-  { method: 'GET', path: 'admissions', query: ['status', 'doctorId', 'categoryId', 'q', 'page'] },
+  { method: 'GET', path: 'room-rates' },
+  {
+    method: 'GET',
+    path: 'admissions',
+    query: ['status', 'doctorId', 'categoryId', 'billing', 'q', 'page'],
+  },
   { method: 'GET', path: 'admissions/:id' },
   { method: 'GET', path: 'doctors' },
   { method: 'PUT', path: 'admissions/:id/details' },

@@ -64,7 +64,13 @@ export function AdmissionsList({
   const paging = staffCopy.pagination;
   const [data, setData] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
-  const [filter, setFilter] = useState({ status: 'in', doctorId: '', categoryId: '', q: '' });
+  const [filter, setFilter] = useState({
+    status: 'in',
+    doctorId: '',
+    categoryId: '',
+    billing: '',
+    q: '',
+  });
   const [page, setPage] = useState(1);
   const untouched = useRef(initial !== null);
 
@@ -77,7 +83,7 @@ export function AdmissionsList({
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ status: filter.status, page: String(page) });
-      for (const key of ['doctorId', 'categoryId', 'q'] as const) {
+      for (const key of ['doctorId', 'categoryId', 'billing', 'q'] as const) {
         if (filter[key]) params.set(key, filter[key]);
       }
       void ipdGet<AdmissionList>(`admissions?${params}`, controller.signal).then((result) => {
@@ -152,6 +158,15 @@ export function AdmissionsList({
       hideOnPhone: true,
     },
     {
+      id: 'billing',
+      header: copy.billing,
+      cell: (r) => (
+        <Badge variant={r.insured ? 'info' : 'neutral'}>
+          {r.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}
+        </Badge>
+      ),
+    },
+    {
       id: 'status',
       header: copy.status,
       cell: (r) => (
@@ -193,6 +208,7 @@ export function AdmissionsList({
         {initial ? <StatCard label={copy.inHospitalNow} value={initial.total} /> : null}
         {counts ? <StatCard label={copy.admittedToday} value={counts.admittedToday} /> : null}
         {counts ? <StatCard label={copy.waiting} value={counts.waiting} /> : null}
+        {initial ? <StatCard label={copy.insured} value={initial.insuredInHospital} /> : null}
       </div>
       <div className="kit-toolbar">
         <FilterTabs
@@ -233,6 +249,16 @@ export function AdmissionsList({
             ))}
           </SelectField>
         ) : null}
+        <SelectField
+          label={copy.billing}
+          value={filter.billing}
+          narrow
+          onChange={(e) => change({ billing: e.target.value })}
+        >
+          <option value="">{copy.allBilling}</option>
+          <option value="insurance">{staffCopy.ipd.admit.insurance}</option>
+          <option value="selfpay">{staffCopy.ipd.admit.selfPay}</option>
+        </SelectField>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <IpdCard

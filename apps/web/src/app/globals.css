@@ -2486,6 +2486,57 @@
     --form-col-min: 9rem;
   }
 
+  /* a small column chart: thin bars from one baseline, quiet grid lines */
+  .ipd-chart {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .ipd-chart-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    block-size: 10rem;
+    text-align: end;
+  }
+
+  .ipd-chart-plot {
+    display: grid;
+    flex: 1;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ipd-chart-plot > li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .ipd-chart-track {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: 10rem;
+    border-block: 1px solid var(--row-divider);
+    background: linear-gradient(var(--row-divider), var(--row-divider)) center / 100% 1px no-repeat;
+  }
+
+  .ipd-chart-bar {
+    inline-size: 60%;
+    max-inline-size: var(--space-6);
+    border-start-start-radius: var(--radius-control);
+    border-start-end-radius: var(--radius-control);
+    background: var(--primary);
+  }
+
   .ipd-free {
     color: var(--badge-success-foreground);
     font-weight: 600;

@@ -119,7 +119,12 @@ describe('Bed board', () => {
               id: 'b-1',
               bedNo: 1,
               status: 'OCCUPIED',
-              occupant: { admissionId: 'a1', ipNumber: '2026/0001', name: 'Suresh Patil' },
+              occupant: {
+                admissionId: 'a1',
+                ipNumber: '2026/0001',
+                name: 'Suresh Patil',
+                admittedAt: '2026-11-22T06:00:00.000Z',
+              },
             },
             { id: 'b-2', bedNo: 2, status: 'CLEANING', occupant: null },
           ],

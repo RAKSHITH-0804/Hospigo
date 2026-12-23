@@ -11,7 +11,9 @@ import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
 const get = jest.fn();
 const send = jest.fn();
 const board = jest.fn();
+const rates = jest.fn();
 jest.mock('@/lib/ipd/client', () => ({
+  loadRoomRates: () => rates(),
   loadBoard: () => board(),
   loadRooms: () => board(),
   ipdGet: (...a: unknown[]) => get(...a),
@@ -45,7 +47,12 @@ const beds: BedBoard = {
           id: 'b-2',
           bedNo: 2,
           status: 'OCCUPIED',
-          occupant: { admissionId: 'adm-1', ipNumber: '2026/0001', name: 'Suresh Patil' },
+          occupant: {
+            admissionId: 'adm-1',
+            ipNumber: '2026/0001',
+            name: 'Suresh Patil',
+            admittedAt: '2026-11-22T06:00:00.000Z',
+          },
         },
         { id: 'b-3', bedNo: 3, status: 'CLEANING', occupant: null },
       ],
@@ -110,6 +117,10 @@ const file: AdmissionFile = {
 beforeEach(() => {
   for (const m of [get, send, board, patients, push]) m.mockReset();
   board.mockResolvedValue({ ok: true, data: beds });
+  rates.mockReset().mockResolvedValue({
+    ok: true,
+    data: { items: [{ categoryId: 'c-gen', name: 'General', ratePaise: 100_000 }] },
+  });
   send.mockResolvedValue({ ok: true, data: { id: 'adm-9' } });
 });
 
@@ -125,6 +136,7 @@ describe('Bed board with patients', () => {
     rerender(
       <BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot canRead />,
     );
+    expect(screen.getByText(/2026\/0001 · Day \d+/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Suresh Patil' }).getAttribute('href')).toBe(
       '/app/ipd/admissions/adm-1',
     );
@@ -220,6 +232,56 @@ describe('New admission', () => {
     expect((body as { idempotencyKey: string }).idempotencyKey.length).toBeGreaterThanOrEqual(8);
   });
 
+  it('shows the rate on the room card and in the summary; a clerk who gives no bed still sees them', async () => {
+    const { unmount } = show();
+    await choosePatient();
+    const card = await screen.findByRole('button', { name: /General/ });
+    expect(card.textContent).toContain('₹1,000.00 per day');
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
+    expect(within(summary).getByText(copy.admit.summaryRate)).toBeTruthy();
+    expect(within(summary).getByText('₹1,000.00 per day')).toBeTruthy();
+    unmount();
+    show(false);
+    const list = await screen.findByRole('region', { name: copy.picker.ratesTitle });
+    expect(list.textContent).toContain('General₹1,000.00 per day');
+  });
+
+  it('shows no rate, and no error, to someone the API refuses', async () => {
+    rates.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
+    show();
+    await choosePatient();
+    await screen.findByRole('button', { name: /General/ });
+    expect(screen.queryByText(/per day/)).toBeNull();
+    expect(screen.queryByText(copy.picker.ratesFailed)).toBeNull();
+  });
+
+  it('shows the rate on the room card and in the summary; a clerk who gives no bed still sees them', async () => {
+    const { unmount } = show();
+    await choosePatient();
+    const card = await screen.findByRole('button', { name: /General/ });
+    await waitFor(() => expect(card.textContent).toContain('₹1,000.00 per day'));
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
+    expect(within(summary).getByText(copy.admit.summaryRate)).toBeTruthy();
+    expect(within(summary).getByText('₹1,000.00 per day')).toBeTruthy();
+    unmount();
+    show(false);
+    const list = await screen.findByRole('region', { name: copy.picker.ratesTitle });
+    expect(list.textContent).toContain('General₹1,000.00 per day');
+  });
+
+  it('shows no rate, and no error, to someone the API refuses', async () => {
+    rates.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
+    show();
+    await choosePatient();
+    await screen.findByRole('button', { name: /General/ });
+    expect(screen.queryByText(/per day/)).toBeNull();
+    expect(screen.queryByText(copy.picker.ratesFailed)).toBeNull();
+  });
+
   it('saves without a bed, and shows a refusal in words', async () => {
     send.mockResolvedValue({
       ok: false,
@@ -245,7 +307,7 @@ describe('Admissions list and patient file', () => {
     get.mockResolvedValue({ ok: true, data: { items: [], total: 0, page: 1, pageSize: 25 } });
     render(
       <AdmissionsList
-        initial={{ items: [], total: 0, page: 1, pageSize: 25 }}
+        initial={{ items: [], total: 0, insuredInHospital: 0, page: 1, pageSize: 25 }}
         initialErrorCode={null}
         doctors={[]}
         categories={[]}
@@ -258,6 +320,27 @@ describe('Admissions list and patient file', () => {
     expect(get.mock.calls[0]![0]).toBe('admissions?status=all&page=1');
   });
 
+  it('asks the list again for one billing type', async () => {
+    get.mockResolvedValue({
+      ok: true,
+      data: { items: [], total: 0, insuredInHospital: 0, page: 1, pageSize: 25 },
+    });
+    render(
+      <AdmissionsList
+        initial={{ items: [], total: 0, insuredInHospital: 0, page: 1, pageSize: 25 }}
+        initialErrorCode={null}
+        doctors={[]}
+        categories={[]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(copy.admissions.billing), {
+      target: { value: 'insurance' },
+    });
+    await waitFor(() =>
+      expect(get.mock.calls[0]![0]).toBe('admissions?status=in&page=1&billing=insurance'),
+    );
+  });
+
   it('shows the day of the stay, a status chip and a way to open each file', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-24T06:00:00.000Z'));
     const row = {
@@ -268,6 +351,7 @@ describe('Admissions list and patient file', () => {
       consultantName: 'Dr. Prakash Rao',
       admittedAt: '2026-11-22T06:00:00.000Z',
       status: 'ADMITTED' as const,
+      insured: false,
       bed: null,
     };
     render(
@@ -275,6 +359,7 @@ describe('Admissions list and patient file', () => {
         initial={{
           items: [row, { ...row, id: 'adm-2', ipNumber: '2026/0002', status: 'CANCELLED' }],
           total: 2,
+          insuredInHospital: 1,
           page: 1,
           pageSize: 25,
         }}
@@ -285,6 +370,8 @@ describe('Admissions list and patient file', () => {
     );
     jest.useRealTimers();
     expect(screen.getByText(/day 3/)).toBeTruthy();
+    expect(screen.getAllByText(copy.admit.selfPay).length).toBeGreaterThan(0);
+    expect(screen.getByText(copy.admissions.insured)).toBeTruthy();
     expect(screen.getByText(copy.statuses.CANCELLED!)).toBeTruthy();
     expect(
       screen.getByRole('link', { name: `${copy.admissions.open} 2026/0001` }).getAttribute('href'),
@@ -376,6 +463,8 @@ describe('Admissions list and patient file', () => {
       target: { value: 'b-1' },
     });
     expect(within(dialog).getByRole('status').textContent).toContain('General, Men ward, bed 1');
+    // today's rate on both boxes
+    expect(within(dialog).getAllByText(/₹1,000.00 per day/)).toHaveLength(2);
     fireEvent.change(within(dialog).getByLabelText(copy.file.transferReason), {
       target: { value: 'Quieter room' },
     });
@@ -483,6 +572,8 @@ describe('Admissions list and patient file', () => {
     expect(screen.getByText('General, Men ward, bed 2')).toBeTruthy();
     expect(screen.getByText('Asha Patil, Wife · 9876543210')).toBeTruthy();
     expect(screen.getByText(copy.sources.EMERGENCY!)).toBeTruthy();
+    // the reason for admission is never printed
+    expect(container.textContent).not.toContain(file.reason);
     expect(container.textContent).not.toMatch(/₹|deposit/i);
   });
 });

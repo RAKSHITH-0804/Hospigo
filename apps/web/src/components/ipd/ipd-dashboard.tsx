@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AdmissionsChart } from '@/components/ipd/admissions-chart';
 import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
@@ -90,6 +91,11 @@ export function IpdDashboard({
         </div>
       ) : null}
       <div className="kit-card-grid">
+        {counts ? (
+          <IpdCard title={copy.weekTitle}>
+            <AdmissionsChart days={counts.admissionsByDay} />
+          </IpdCard>
+        ) : null}
         {occupancy ? (
           <IpdCard title={copy.occupancy}>
             {occupancy.length === 0 ? (

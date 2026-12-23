@@ -17,6 +17,7 @@ import { ipdSend, loadBoard } from '@/lib/ipd/client';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
+import { stayDay } from '@/lib/ipd/stay';
 import type { BedBoard, BedStatus, BoardBed, BoardWard, WaitingPatient } from '@/lib/ipd/types';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
@@ -251,7 +252,8 @@ export function BedBoardScreen({
                               <span className="type-small">{bed.occupant.name}</span>
                             )}
                             <span className="type-small text-muted-foreground">
-                              {bed.occupant.ipNumber}
+                              {bed.occupant.ipNumber} ·{' '}
+                              {fill(copy.day, { n: String(stayDay(bed.occupant.admittedAt)) })}
                             </span>
                           </>
                         ) : (

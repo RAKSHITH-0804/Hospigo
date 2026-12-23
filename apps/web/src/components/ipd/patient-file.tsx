@@ -475,6 +475,7 @@ export function PatientFile({
           fromBedId={file.bed.bedId}
           ipNumber={file.ipNumber}
           fromBed={`${file.bed.categoryName}, ${bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)}`}
+          fromCategory={file.bed.categoryName}
           since={file.history.find((h) => h.to === null)?.from ?? null}
           admissionId={file.id}
           patientName={file.patient.name}
