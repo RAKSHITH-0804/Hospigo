@@ -8,7 +8,7 @@ import {
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
-import { DepositDialog } from '@/components/ipd/money-dialogs';
+import { DepositDialog, RefundRequestDialog } from '@/components/ipd/money-dialogs';
 import {
   BedHistory,
   MoneyCharges,
@@ -90,6 +90,20 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
     const amount = formatPaise(d.amountPaise);
     events.push({ id: d.id, at: d.at, by: d.by, what: fill(copy.eventDeposit, { amount }) });
   }
+  for (const r of account?.refundRequests ?? []) {
+    const amount = formatPaise(r.amountPaise);
+    events.push({ id: r.id, at: r.at, by: r.by, what: fill(copy.eventRefundAsked, { amount }) });
+    if (r.status !== 'REQUESTED' && r.decidedAt) {
+      events.push({
+        id: `${r.id}-decided`,
+        at: r.decidedAt,
+        by: r.decidedBy ?? '',
+        what: fill(r.status === 'APPROVED' ? copy.eventRefunded : copy.eventRefundDeclined, {
+          amount,
+        }),
+      });
+    }
+  }
   for (const d of account?.discounts ?? []) {
     const amount = formatPaise(d.amountPaise);
     events.push({ id: d.id, at: d.at, by: d.by, what: fill(copy.eventDiscount, { amount }) });
@@ -162,6 +176,7 @@ export function PatientFile({
   canEdit,
   canAdmin,
   canDeposit = false,
+  canAskRefund = false,
   money = null,
 }: {
   admissionId: string;
@@ -174,6 +189,8 @@ export function PatientFile({
   canAdmin: boolean;
   /** ipd.deposits.collect: taking a deposit does not need the right to see the charges. */
   canDeposit?: boolean;
+  /** ipd.refunds.request */
+  canAskRefund?: boolean;
   /** Present with ipd.charges.read. */
   money?: {
     initial: AccountView | null;
@@ -186,7 +203,7 @@ export function PatientFile({
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
   const [dialog, setDialog] = useState<
-    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | null
+    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | 'refund' | null
   >(null);
   const [tab, setTab] = useState('overview');
   const accountState = useAccount({
@@ -219,6 +236,8 @@ export function PatientFile({
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const canCollect = canDeposit && open;
+  // what can still go back comes from the account, so it needs the right to see the charges
+  const refundable = canAskRefund && money ? (accountState.account?.refundablePaise ?? 0) : 0;
   const account = money ? accountState.account : null;
   const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
@@ -394,7 +413,7 @@ export function PatientFile({
               ) : null}
             </div>
             <div className="ipd-side ipd-first">
-              {open && (canAllot || canEdit || canAdmin || canCollect) ? (
+              {refundable > 0 || (open && (canAllot || canEdit || canAdmin || canCollect)) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
                     {canCollect ? (
@@ -402,12 +421,12 @@ export function PatientFile({
                         {copy.addDeposit}
                       </Button>
                     ) : null}
-                    {canAllot && !file.bed ? (
+                    {open && canAllot && !file.bed ? (
                       <Button type="button" onClick={() => setDialog('give')}>
                         {staffCopy.ipd.waiting.give}
                       </Button>
                     ) : null}
-                    {canAllot && file.bed ? (
+                    {open && canAllot && file.bed ? (
                       <Button
                         type="button"
                         variant={canCollect ? 'outline' : 'default'}
@@ -416,17 +435,22 @@ export function PatientFile({
                         {copy.transfer}
                       </Button>
                     ) : null}
-                    {canEdit ? (
+                    {open && canEdit ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
                         {copy.edit}
                       </Button>
                     ) : null}
-                    {canAdmin ? (
+                    {refundable > 0 ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('refund')}>
+                        {staffCopy.ipd.money.requestRefund}
+                      </Button>
+                    ) : null}
+                    {open && canAdmin ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('time')}>
                         {copy.correctTime}
                       </Button>
                     ) : null}
-                    {canAdmin ? (
+                    {open && canAdmin ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
                         {copy.cancel}
                       </Button>
@@ -464,11 +488,20 @@ export function PatientFile({
             canWrite={money.canWrite}
             canApprove={money.canApprove}
             canCollect={canDeposit}
+            canRefund={canAskRefund}
             beds={beds}
           />
         </TabPanel>
       ) : null}
 
+      {dialog === 'refund' ? (
+        <RefundRequestDialog
+          admissionId={file.id}
+          refundablePaise={refundable}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
       {dialog === 'deposit' ? (
         <DepositDialog
           admissionId={file.id}

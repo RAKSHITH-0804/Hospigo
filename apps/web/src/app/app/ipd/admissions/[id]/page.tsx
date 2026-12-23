@@ -31,6 +31,7 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
       canEdit={permissions.includes('ipd.admissions.create')}
       canAdmin={permissions.includes('ipd.setup.write')}
       canDeposit={permissions.includes('ipd.deposits.collect')}
+      canAskRefund={permissions.includes('ipd.refunds.request')}
       money={
         account
           ? {

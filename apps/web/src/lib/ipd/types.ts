@@ -7,6 +7,7 @@ export const IPD_API = {
   doctors: '/ipd/doctors',
   roomRates: '/ipd/room-rates',
   receipts: '/ipd/receipts',
+  refundRequests: '/ipd/refund-requests',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -181,6 +182,10 @@ export type AccountView = {
   /** Balance less the deposit held; negative when more is held than is owed. */
   toPayPaise: number;
   deposits: Deposit[];
+  /** What a new refund request may still ask for. */
+  refundablePaise: number;
+  refunds: { id: string; amountPaise: number; mode: string; at: string; by: string }[];
+  refundRequests: RefundRequest[];
   pending: { date: string; kind: string; amountPaise: number }[];
   charges: AccountCharge[];
   discounts: {
@@ -202,6 +207,52 @@ export type Deposit = {
   referenceNo: string | null;
   at: string;
   by: string;
+};
+
+export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED';
+
+export type RefundRequest = {
+  id: string;
+  amountPaise: number;
+  reason: string;
+  status: RefundStatus;
+  at: string;
+  by: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  refundNumber: string | null;
+};
+
+/** A request on the approvals screen. */
+export type DecidedRefund = {
+  id: string;
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  amountPaise: number;
+  reason: string;
+  status: RefundStatus;
+  requestedAt: string;
+  requestedBy: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  refundNumber: string | null;
+};
+
+export type WaitingRefund = DecidedRefund & {
+  /** The caller asked for it, so someone else must decide. */
+  mine: boolean;
+  depositPaise: number;
+  /** Where the money would go back. */
+  lines: { modeCode: string; modeName: string; requiresReference: boolean; amountPaise: number }[];
+};
+
+export type RefundList = {
+  counts: { waiting: number; approvedThisMonth: number; rejectedThisMonth: number };
+  waiting: WaitingRefund[];
+  decided: DecidedRefund[];
 };
 
 export type DepositMode = { code: string; name: string; requiresReference: boolean };

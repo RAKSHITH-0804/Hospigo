@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/modal';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type { AccountView } from '@/lib/ipd/types';
+import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
 import { printDirect, printPaths } from '@/lib/print/direct-print';
 
@@ -219,6 +220,50 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
       ) : failed ? null : (
         <p className="type-label">{staffCopy.kit.loading}</p>
       )}
+    </MoneyDialog>
+  );
+}
+
+/** Ask for part of the deposit back; another person approves it. */
+export function RefundRequestDialog({
+  admissionId,
+  refundablePaise,
+  ...props
+}: Props & { admissionId: string; refundablePaise: number }) {
+  const copy = staffCopy.ipd.money;
+  // everything that can still go back, in rupees, ready to change
+  const [amount, setAmount] = useState((refundablePaise / 100).toFixed(2));
+  const [reason, setReason] = useState('');
+  return (
+    <MoneyDialog
+      {...props}
+      title={copy.requestRefund}
+      submitLabel={copy.requestRefund}
+      path={`admissions/${admissionId}/refund-requests`}
+      check={() => {
+        const paise = parseRupeesToPaise(amount);
+        if (!paise) return copy.needAmount;
+        if (paise > refundablePaise) {
+          return fill(copy.aboveRefundable, { amount: formatPaise(refundablePaise) });
+        }
+        if (!reason.trim()) return copy.needReason;
+        return { amountPaise: paise, reason };
+      }}
+    >
+      <p className="type-label">{fill(copy.canReturn, { amount: formatPaise(refundablePaise) })}</p>
+      <InputField
+        label={copy.refundAmount}
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+      <InputField
+        label={copy.refundReason}
+        value={reason}
+        maxLength={160}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <p className="type-small text-muted-foreground">{copy.askNote}</p>
     </MoneyDialog>
   );
 }

@@ -5,8 +5,10 @@ import {
   AddChargeDialog,
   DepositDialog,
   DiscountDialog,
+  RefundRequestDialog,
   ReverseDialog,
 } from '@/components/ipd/money-dialogs';
+import { Badge } from '@/components/ui/badge';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
@@ -17,7 +19,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, formatDate, formatDateAndTime, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AccountCharge, AccountView, Deposit, Undone } from '@/lib/ipd/types';
+import type { AccountCharge, AccountView, Deposit, RefundRequest, Undone } from '@/lib/ipd/types';
 import { printPaths } from '@/lib/print/direct-print';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -131,6 +133,49 @@ function DepositList({ deposits, canCollect }: { deposits: Deposit[]; canCollect
   );
 }
 
+const REFUND_TONE = { REQUESTED: 'warning', APPROVED: 'success', REJECTED: 'danger' } as const;
+
+/** Every refund asked for on this admission, newest first, with where it stands. */
+function RefundList({ requests }: { requests: RefundRequest[] }) {
+  const copy = staffCopy.ipd.money;
+  if (requests.length === 0) return null;
+  const status = {
+    REQUESTED: copy.refundWaiting,
+    APPROVED: copy.refundApproved,
+    REJECTED: copy.refundDeclined,
+  };
+  return (
+    <>
+      <h3 className="type-label-strong">{copy.refunds}</h3>
+      <ul className="row-list">
+        {requests.map((r) => (
+          <li key={r.id} className="stack-tight">
+            <span className="cluster-between">
+              <Badge variant={REFUND_TONE[r.status]}>{status[r.status]}</Badge>
+              <strong className="type-label-strong">{formatPaise(r.amountPaise)}</strong>
+            </span>
+            <span className="type-small">
+              {[r.reason, r.status === 'REJECTED' ? r.decisionNote : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <span className="type-small text-muted-foreground">
+              {[
+                r.by,
+                formatDateAndTime(r.at),
+                r.decidedBy,
+                r.refundNumber ? fill(copy.voucher, { number: r.refundNumber }) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export type BedRow = { id: string; bed: string; category: string; from: string; to: string | null };
 
 /** The beds of the stay, as both tabs list them. */
@@ -171,6 +216,8 @@ type ChargesProps = {
   canApprove: boolean;
   /** ipd.deposits.collect */
   canCollect?: boolean;
+  /** ipd.refunds.request */
+  canRefund?: boolean;
   beds?: BedRow[];
 };
 
@@ -181,12 +228,13 @@ export function MoneyCharges({
   canWrite,
   canApprove,
   canCollect = false,
+  canRefund = false,
   beds = [],
 }: ChargesProps) {
   const copy = staffCopy.ipd.money;
   const { account, error, setError } = state;
   const [dialog, setDialog] = useState<
-    'charge' | 'discount' | 'deposit' | { path: string; title: string } | null
+    'charge' | 'discount' | 'deposit' | 'refund' | { path: string; title: string } | null
   >(null);
   const [adding, setAdding] = useState(false);
   const busy = useRef(false);
@@ -236,6 +284,13 @@ export function MoneyCharges({
       what: fill(copy.depositIn, { mode: d.mode }),
       amountPaise: d.amountPaise,
       state: d.by,
+    })),
+    ...account.refunds.map((r) => ({
+      id: r.id,
+      date: dayInZone(new Date(r.at), hospitalTimeZone()),
+      what: fill(copy.refundIn, { mode: r.mode }),
+      amountPaise: r.amountPaise,
+      state: r.by,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const held = account.depositHeldPaise;
@@ -398,9 +453,16 @@ export function MoneyCharges({
           {account.deposits.length > 0 || (account.open && canCollect) ? (
             <IpdCard title={copy.depositHistory} hint={copy.depositNote}>
               <DepositList deposits={account.deposits} canCollect={canCollect} />
+              <RefundList requests={account.refundRequests} />
               {account.open && canCollect ? (
                 <Button type="button" onClick={() => setDialog('deposit')}>
                   {copy.takeDeposit}
+                </Button>
+              ) : null}
+              {/* money can go back after a discharge too, so this does not ask whether it is open */}
+              {canRefund && account.refundablePaise > 0 ? (
+                <Button type="button" variant="outline" onClick={() => setDialog('refund')}>
+                  {copy.requestRefund}
                 </Button>
               ) : null}
             </IpdCard>
@@ -454,6 +516,14 @@ export function MoneyCharges({
         <AddChargeDialog
           admissionId={admissionId}
           account={account}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'refund' ? (
+        <RefundRequestDialog
+          admissionId={admissionId}
+          refundablePaise={account.refundablePaise}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />

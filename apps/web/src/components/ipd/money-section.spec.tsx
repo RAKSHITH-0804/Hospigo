@@ -42,6 +42,9 @@ const account: AccountView = {
   depositHeldPaise: 0,
   toPayPaise: 215_100,
   deposits: [],
+  refundablePaise: 0,
+  refunds: [],
+  refundRequests: [],
   pending: [{ date: '2026-11-23', kind: 'NURSING', amountPaise: 50_000 }],
   charges: [
     line('c-room', {
