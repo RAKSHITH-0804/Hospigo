@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD screens matched to the design; branch feature/ipd-ui-match, not pushed)
+
+- Dashboard, bed board, new admission, admissions list, transfer window, patient file (Overview and Charges tabs), IPD setup and admission slip now follow the approved design. Look and layout only; no API, permission or database change.
+- The IP number restart choice is also on IPD setup, for the people who could already change it on the number series screen.
+
 ## 23 Dec 2026 (IPD Phase 4a to 4c: daily charges, other charges, discounts; branch feature/ipd-p4a-charges, not pushed)
 
 - A "Money" section on the patient file: room rent, nursing and duty doctor charges for each finished day (added on demand), other charges, flat discounts, and reversals of both. No deposit, refund, tally or bill yet.

@@ -83,3 +83,16 @@ Follows `docs/ipd/phase4-plan.md` with Rakshith's answers: new code `ipd.charges
 ### Follow-up (not IPD, not fixed)
 
 - `hq-activity.endpoints.spec.ts` fails when `activity-log-db.spec.ts` runs before it: that spec writes audit row ids that contain a bill number, and the HQ check searches every id. It depends on the order jest picks.
+
+## UI match with the approved design (branch feature/ipd-ui-match)
+
+- Look and layout only. Where the design describes something that is not built, the words follow the build (no nightly job, no discount request, no automatic printing after admission).
+- A design item with no data in the API is left out: the 7-day admissions chart, room rates for reception, billing type and charges in the list, day numbers on beds, who did each admission or bed event, the bill alert line.
+- The section tabs stay (the design uses sidebar entries; the sidebar is shared by every module). "New admission" is a header button instead of a tab.
+- The admission slip has the design's fields: the reason for admission is no longer printed.
+- IPD setup offers the IP restart choice through the number series call, under the same rights.
+
+### Follow-ups
+
+- A small read-only addition to the API would unblock the left-out items.
+- The layout sweep has the IPD routes but was not run.
