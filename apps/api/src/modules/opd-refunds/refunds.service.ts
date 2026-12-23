@@ -47,6 +47,29 @@ const REQUEST_INCLUDE = {
 
 type RequestRow = Prisma.RefundRequestGetPayload<{ include: typeof REQUEST_INCLUDE }>;
 
+/**
+ * Only requests of a bill. A deposit refund of an admission has no bill: it is asked for and decided on the
+ * inpatient screens, with its own permission. Every query here carries this.
+ */
+const BILL_ONLY = { billId: { not: null } } satisfies Prisma.RefundRequestWhereInput;
+
+/** Narrow a row read with BILL_ONLY: its bill and visit are there. */
+function ofBill<
+  B,
+  V,
+  T extends { billId: string | null; visitId: string | null; bill: B; visit: V },
+>(row: T) {
+  if (!row.billId || !row.visitId || !row.bill || !row.visit) {
+    throw opdError(404, OpdErrorCode.REFUND_REQUEST_NOT_FOUND);
+  }
+  return row as T & {
+    billId: string;
+    visitId: string;
+    bill: NonNullable<B>;
+    visit: NonNullable<V>;
+  };
+}
+
 export type RefundRequestView = {
   id: string;
   type: string;
@@ -301,7 +324,12 @@ export class RefundsService {
     }
     return this.tenantDb.withTenant(async (tx) => ({
       count: await tx.refundRequest.count({
-        where: { tenantId: actor.tenantId, status: 'REQUESTED', branchId: { in: branchIds } },
+        where: {
+          tenantId: actor.tenantId,
+          status: 'REQUESTED',
+          branchId: { in: branchIds },
+          ...BILL_ONLY,
+        },
       }),
     }));
   }
@@ -325,6 +353,7 @@ export class RefundsService {
       const where: Prisma.RefundRequestWhereInput = {
         tenantId: actor.tenantId,
         branchId: { in: scopeIds },
+        ...BILL_ONLY,
         ...(filter.status
           ? { status: filter.status as 'REQUESTED' | 'APPROVED' | 'REJECTED' }
           : {}),
@@ -365,7 +394,7 @@ export class RefundsService {
   async getOne(id: string, actor: Actor): Promise<RefundRequestView> {
     return this.tenantDb.withTenant(async (tx) => {
       const row = await tx.refundRequest.findFirst({
-        where: { id, tenantId: actor.tenantId, branchId: actor.branchId },
+        where: { id, tenantId: actor.tenantId, branchId: actor.branchId, ...BILL_ONLY },
         include: REQUEST_INCLUDE,
       });
       if (!row) {
@@ -392,7 +421,7 @@ export class RefundsService {
   private async actorFor(id: string, actor: Actor): Promise<Actor> {
     const row = await this.tenantDb.withTenant((tx) =>
       tx.refundRequest.findFirst({
-        where: { id, tenantId: actor.tenantId },
+        where: { id, tenantId: actor.tenantId, ...BILL_ONLY },
         select: { branchId: true },
       }),
     );
@@ -411,16 +440,17 @@ export class RefundsService {
   private async approveInTx(tx: TenantTx, id: string, body: ApproveRefundDto, actor: Actor) {
     const { tenantId, branchId, userId } = actor;
     const now = this.clock.now();
-    const req = await tx.refundRequest.findFirst({
-      where: { id, tenantId, branchId },
+    const found = await tx.refundRequest.findFirst({
+      where: { id, tenantId, branchId, ...BILL_ONLY },
       include: {
         bill: { select: { billType: true, paidPaise: true, refundedPaise: true } },
         visit: { select: { status: true, consultationStartedAt: true } },
       },
     });
-    if (!req) {
+    if (!found) {
       throw opdError(404, OpdErrorCode.REFUND_REQUEST_NOT_FOUND);
     }
+    const req = ofBill(found);
     if (req.status !== 'REQUESTED') {
       // A second click on "Approve" by the same person returns the same result.
       if (req.status === 'APPROVED' && req.decidedBy === userId) {
@@ -587,7 +617,7 @@ export class RefundsService {
       this.tenantDb.withTenant(async (tx) => {
         const { tenantId, branchId, userId } = actor;
         const req = await tx.refundRequest.findFirst({
-          where: { id, tenantId, branchId },
+          where: { id, tenantId, branchId, ...BILL_ONLY },
           select: { id: true, status: true, requestedBy: true, billId: true, requestType: true },
         });
         if (!req) {
@@ -647,7 +677,7 @@ export class RefundsService {
 
   private async getInTx(tx: TenantTx, id: string, actor: Actor): Promise<RefundRequestView> {
     const row = await tx.refundRequest.findFirstOrThrow({
-      where: { id, tenantId: actor.tenantId, branchId: actor.branchId },
+      where: { id, tenantId: actor.tenantId, branchId: actor.branchId, ...BILL_ONLY },
       include: REQUEST_INCLUDE,
     });
     return this.toView(tx, row);
@@ -662,7 +692,8 @@ export class RefundsService {
     return this.mapRow(row, await this.tokenPrefix(tx, row.tenantId));
   }
 
-  private mapRow(row: RequestRow, tokenPrefix: string): RefundRequestView {
+  private mapRow(found: RequestRow, tokenPrefix: string): RefundRequestView {
+    const row = ofBill(found);
     return {
       id: row.id,
       type: row.requestType,

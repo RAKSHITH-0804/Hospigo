@@ -890,6 +890,13 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       // cancel checks these: see assertCancellable
       'ipd_charges',
       'ipd_discounts',
+      // the shared money tables: deposit money still held stops a cancel (the ledger, receipts, refund
+      // requests and refunds follow from the payments)
+      'ledger_entries',
+      'payments',
+      'receipts',
+      'refund_requests',
+      'refunds',
     ]);
   });
 

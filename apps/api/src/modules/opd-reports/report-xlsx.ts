@@ -18,6 +18,7 @@ const NO_DEPARTMENT_LABEL = 'No department';
 const BILL_TYPE_LABEL: Record<string, string> = {
   CONSULTATION: 'Consultation',
   INVESTIGATION: 'Tests',
+  IPD_DEPOSIT: 'IPD deposit',
 };
 const MONEY_FORMAT = '#,##0.00';
 

@@ -1857,6 +1857,8 @@ enum LedgerEntryType {
   PAYMENT
   REFUND
   CHARGE_REVERSAL
+  /// A deposit used to pay a bill; written by the final bill, which does not exist yet.
+  DEPOSIT_APPLIED
 
   @@map("ledger_entry_type")
 }
@@ -1985,7 +1987,9 @@ model BillLine {
 model Payment {
   id             String   @id @default(cuid())
   tenantId       String   @map("tenant_id")
-  billId         String   @map("bill_id")
+  /// Null for a deposit, which belongs to an admission instead (a database check: exactly one of the two).
+  billId         String?  @map("bill_id")
+  admissionId    String?  @map("admission_id")
   branchId       String   @map("branch_id")
   receiptId      String   @map("receipt_id")
   paymentModeId  String   @map("payment_mode_id")
@@ -1997,8 +2001,10 @@ model Payment {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital      Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  bill          Bill          @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  receipt       Receipt       @relation(fields: [tenantId, receiptId, billId], references: [tenantId, id, billId], onDelete: Restrict)
+  bill          Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  // two columns here, so it loads for both kinds of money; the database also checks the bill or admission
+  receipt       Receipt       @relation(fields: [tenantId, receiptId], references: [tenantId, id], onDelete: Restrict)
+  admission     IpdAdmission? @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   paymentMode   PaymentMode   @relation(fields: [tenantId, paymentModeId], references: [tenantId, id], onDelete: Restrict)
   receiver      User          @relation("PaymentReceivedBy", fields: [tenantId, receivedBy], references: [tenantId, id], onDelete: Restrict)
   ledgerEntries LedgerEntry[]
@@ -2006,37 +2012,44 @@ model Payment {
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, billId])
+  @@unique([tenantId, id, admissionId])
   @@unique([tenantId, receiptId, paymentModeId], map: "payments_receipt_mode_key")
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, billId], map: "payments_bill_idx")
+  @@index([tenantId, admissionId], map: "payments_admission_idx")
   @@index([tenantId, branchId, paidAt], map: "payments_branch_paid_at_idx")
   @@index([tenantId, receiptId], map: "payments_receipt_idx")
   @@map("payments")
 }
 
-/// One receipt covers one or several payments of ONE bill (split payment). Append-only.
+/// One receipt covers one or several payments of ONE bill (split payment) or ONE deposit of an admission.
+/// Append-only.
 /// The database checks at commit that total_paise equals the sum of its payments.
 model Receipt {
   id             String   @id @default(cuid())
   tenantId       String   @map("tenant_id")
   branchId       String   @map("branch_id")
-  billId         String   @map("bill_id")
+  billId         String?  @map("bill_id")
+  admissionId    String?  @map("admission_id")
   receiptNumber  String   @map("receipt_number")
   totalPaise     Int      @map("total_paise")
   issuedBy       String   @map("issued_by")
   idempotencyKey String   @map("idempotency_key")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital Hospital  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  bill     Bill      @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  issuer   User      @relation("ReceiptIssuedBy", fields: [tenantId, issuedBy], references: [tenantId, id], onDelete: Restrict)
-  payments Payment[]
+  hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bill      Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  issuer    User          @relation("ReceiptIssuedBy", fields: [tenantId, issuedBy], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission? @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  payments  Payment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, billId])
+  @@unique([tenantId, id, admissionId])
   @@unique([tenantId, receiptNumber])
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, billId], map: "receipts_bill_idx")
+  @@index([tenantId, admissionId], map: "receipts_admission_idx")
   @@map("receipts")
 }
 
@@ -2166,19 +2179,22 @@ model PrescriptionItem {
 model LedgerEntry {
   id          String          @id @default(cuid())
   tenantId    String          @map("tenant_id")
-  billId      String          @map("bill_id")
+  billId      String?         @map("bill_id")
+  admissionId String?         @map("admission_id")
   branchId    String          @map("branch_id")
   entryType   LedgerEntryType @map("entry_type")
   amountPaise Int             @map("amount_paise")
   paymentId   String?         @map("payment_id")
   postedAt    DateTime        @default(now()) @map("posted_at") @db.Timestamptz(3)
 
-  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  bill     Bill     @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  payment  Payment? @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bill      Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  payment   Payment?      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission? @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, billId], map: "ledger_entries_bill_idx")
+  @@index([tenantId, admissionId], map: "ledger_entries_admission_idx")
   @@index([tenantId, branchId, postedAt], map: "ledger_entries_branch_posted_idx")
   @@map("ledger_entries")
 }
@@ -2269,8 +2285,10 @@ model RefundRequest {
   id             String              @id @default(cuid())
   tenantId       String              @map("tenant_id")
   branchId       String              @map("branch_id")
-  billId         String              @map("bill_id")
-  visitId        String              @map("visit_id")
+  /// Bill and visit for bill money; the admission for a deposit (a database check).
+  billId         String?             @map("bill_id")
+  visitId        String?             @map("visit_id")
+  admissionId    String?             @map("admission_id")
   requestType    RefundRequestType   @map("request_type")
   amountPaise    Int                 @map("amount_paise")
   reason         String
@@ -2284,19 +2302,22 @@ model RefundRequest {
   refundNumber   String?             @map("refund_number")
   idempotencyKey String              @map("idempotency_key")
 
-  hospital  Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  bill      Bill     @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  visit     OpdVisit @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  requester User     @relation("RefundRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
-  decider   User?    @relation("RefundDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
+  hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bill      Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visit     OpdVisit?     @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  requester User          @relation("RefundRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
+  decider   User?         @relation("RefundDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission? @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   refunds   Refund[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, billId])
+  @@unique([tenantId, id, admissionId])
   @@unique([tenantId, idempotencyKey], map: "refund_requests_idempotency_key")
   @@unique([tenantId, refundNumber], map: "refund_requests_refund_number_key")
   @@index([tenantId, branchId, status, requestedAt], map: "refund_requests_list_idx")
   @@index([tenantId, billId], map: "refund_requests_bill_idx")
+  @@index([tenantId, admissionId], map: "refund_requests_admission_idx")
   @@map("refund_requests")
 }
 
@@ -2306,7 +2327,8 @@ model Refund {
   id            String   @id @default(cuid())
   tenantId      String   @map("tenant_id")
   branchId      String   @map("branch_id")
-  billId        String   @map("bill_id")
+  billId        String?  @map("bill_id")
+  admissionId   String?  @map("admission_id")
   requestId     String   @map("request_id")
   paymentId     String   @map("payment_id")
   paymentModeId String   @map("payment_mode_id")
@@ -2316,15 +2338,17 @@ model Refund {
   refundedAt    DateTime @default(now()) @map("refunded_at") @db.Timestamptz(3)
 
   hospital    Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  bill        Bill          @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  request     RefundRequest @relation(fields: [tenantId, requestId, billId], references: [tenantId, id, billId], onDelete: Restrict)
-  payment     Payment       @relation(fields: [tenantId, paymentId, billId], references: [tenantId, id, billId], onDelete: Restrict)
+  bill        Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  request     RefundRequest @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  payment     Payment       @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  admission   IpdAdmission? @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   paymentMode PaymentMode   @relation(fields: [tenantId, paymentModeId], references: [tenantId, id], onDelete: Restrict)
   refunder    User          @relation("RefundRecordedBy", fields: [tenantId, refundedBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, requestId, paymentId], map: "refunds_request_payment_key")
   @@index([tenantId, billId], map: "refunds_bill_idx")
+  @@index([tenantId, admissionId], map: "refunds_admission_idx")
   @@index([tenantId, paymentId], map: "refunds_payment_idx")
   @@index([tenantId, branchId, refundedAt], map: "refunds_branch_refunded_at_idx")
   @@map("refunds")
@@ -4018,16 +4042,21 @@ model IpdAdmission {
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital    Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch      Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  patient     Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  consultant  DoctorProfile        @relation(fields: [tenantId, consultantId], references: [tenantId, id], onDelete: Restrict)
-  creator     User                 @relation("IpdAdmissionCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
-  canceller   User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
-  assignments IpdBedAssignment[]
-  changes     IpdAdmissionChange[]
-  charges     IpdCharge[]
-  discounts   IpdDiscount[]
+  hospital       Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  patient        Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  consultant     DoctorProfile        @relation(fields: [tenantId, consultantId], references: [tenantId, id], onDelete: Restrict)
+  creator        User                 @relation("IpdAdmissionCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  canceller      User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  assignments    IpdBedAssignment[]
+  changes        IpdAdmissionChange[]
+  charges        IpdCharge[]
+  discounts      IpdDiscount[]
+  receipts       Receipt[]
+  payments       Payment[]
+  ledgerEntries  LedgerEntry[]
+  refundRequests RefundRequest[]
+  refunds        Refund[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])

@@ -181,7 +181,13 @@ export class DashboardService {
 
       const pendingApprovals = approvals
         ? await tx.refundRequest.count({
-            where: { tenantId: actor.tenantId, branchId: inScope, status: 'REQUESTED' },
+            where: {
+              tenantId: actor.tenantId,
+              branchId: inScope,
+              status: 'REQUESTED',
+              // requests of bills only: deposit refunds are approved on the inpatient screens
+              billId: { not: null },
+            },
           })
         : null;
 

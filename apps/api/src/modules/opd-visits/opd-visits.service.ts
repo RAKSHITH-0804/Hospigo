@@ -1059,10 +1059,11 @@ export class OpdVisitsService {
    * A part the caller may not see is null, so the screen hides that card.
    */
   async getPatientOverview(patientId: string, actor: Actor): Promise<PatientOverview> {
-    const [canVisits, canBills, canClinical] = await Promise.all([
+    const [canVisits, canBills, canClinical, canIpdMoney] = await Promise.all([
       this.access.can('opd.visits.read', actor.branchId, 'OPD'),
       this.access.can('opd.billing.read', actor.branchId, 'OPD'),
       this.access.can('opd.notes.read', actor.branchId, 'OPD'),
+      this.access.can('ipd.charges.read', actor.branchId, 'IPD'),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
@@ -1227,7 +1228,24 @@ export class OpdVisitsService {
         };
       };
 
-      const [visits, bills, samePhone] = await Promise.all([
+      const loadIpdDeposits = async (): Promise<PatientOverview['ipdDeposits']> => {
+        const where = {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          admission: { patientId },
+        };
+        const [paid, back] = await Promise.all([
+          tx.payment.aggregate({ where, _sum: { amountPaise: true } }),
+          tx.refund.aggregate({ where, _sum: { amountPaise: true } }),
+        ]);
+        const depositPaise = paid._sum.amountPaise ?? 0;
+        return depositPaise > 0
+          ? { depositPaise, refundedPaise: back._sum.amountPaise ?? 0 }
+          : undefined;
+      };
+
+      const [ipdDeposits, visits, bills, samePhone] = await Promise.all([
+        canIpdMoney ? loadIpdDeposits() : Promise.resolve(undefined),
         canVisits ? loadVisits() : Promise.resolve(null),
         canBills ? loadBills() : Promise.resolve(null),
         patient.phone
@@ -1249,6 +1267,7 @@ export class OpdVisitsService {
         registeredBranchName: patient.registeredBranch.name,
         visits: visits ? { total: visits.total, items: visits.items } : null,
         bills,
+        ...(ipdDeposits ? { ipdDeposits } : {}),
         followUp: visits?.followUp ?? null,
         samePhone: samePhone.map((p) => ({
           id: p.id,
