@@ -1802,6 +1802,16 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.ipd_bed_assignments = bedAssignment.id;
+    const admissionChange = await prisma.ipdAdmissionChange.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        changes: [{ field: 'reason', old: 'isolation', new: 'isolation again' }],
+        changedBy: sampleB.users!,
+        changedAt: new Date(),
+      },
+    });
+    sampleB.ipd_admission_changes = admissionChange.id;
   });
 
   afterAll(async () => {
