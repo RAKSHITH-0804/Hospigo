@@ -68,7 +68,7 @@
 Follows `docs/ipd/phase4-plan.md` with Rakshith's answers: new code `ipd.charges.write` (not a floor code); reversing needs `ipd.discounts.approve`; a waiting day has no room rent; self-pay same day is one day; no tax; dated fees; no midnight job; cancel blocked only by discounts and hand-entered or tally charges; no final bill.
 
 - **A posted day is reposted only when the day, kind or room category is no longer due.** Its amount is the one written then, so a later rate change or a renamed category rewrites nothing (the plan compared amounts too; the review showed a same-day rate change or a rename would rewrite past days).
-- **The first nursing and duty doctor fees a branch ever saves also cover days not yet charged** (the plan's "earliest rate for a day before it"). The setup screen says so.
+- **The first nursing and duty doctor fees a branch ever saves also cover days not yet charged** (the plan's "earliest rate for a day before it"). The setup screen says so. Confirmed by Rakshith on 23 Dec: keep it.
 - Posting also runs when a bed is given with an earlier time (not only on transfer, correction, cancel, discount and the button).
 - The account refresh needs `ipd.charges.write`, because it writes rows.
 - Fee amounts saved on the setup screen apply from today; there is no "from date" box for them.
