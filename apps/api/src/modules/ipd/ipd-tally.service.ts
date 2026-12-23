@@ -49,7 +49,8 @@ const reversalsOf = <T extends { id: string; reversesId: string | null }>(rows: 
 
 /**
  * The billing tally: visits and procedures written by a nurse or doctor, signed by the doctor of each, and only
- * then charged. A wrong entry is taken back by a reversal entry, which is signed again if the entry was.
+ * then charged. A wrong entry is taken back by a reversal entry, which is signed again if the entry was: by the
+ * doctor, or, when the doctor cannot, by an Admin who gives their own reason.
  */
 @Injectable()
 export class IpdTallyService {
@@ -70,6 +71,11 @@ export class IpdTallyService {
 
   private seesMoney(actor: IpdActor) {
     return this.access.can(IPD_PERMISSIONS.chargesRead, actor.branchId, IPD_MODULE);
+  }
+
+  /** May take a signed charge back without its doctor. */
+  private approves(actor: IpdActor) {
+    return this.access.can(IPD_PERMISSIONS.discountsApprove, actor.branchId, IPD_MODULE);
   }
 
   /** The items a procedure can be: the hospital's priced test items. */
@@ -99,7 +105,7 @@ export class IpdTallyService {
 
   /** The tally of an admission, with what the caller may sign. Amounts only with ipd.charges.read. */
   async view(actor: IpdActor, id: string) {
-    const money = await this.seesMoney(actor);
+    const [money, approves] = await Promise.all([this.seesMoney(actor), this.approves(actor)]);
     const now = this.clock.now();
     return this.tenantDb.withTenant(async (tx) => {
       const admission = await readAdmission(tx, actor, id);
@@ -152,10 +158,23 @@ export class IpdTallyService {
             reversesId: e.reversesId,
             reason: e.reason,
             reversedById: reversal?.id ?? null,
-            signed: signature ? { by: signature.signer.displayName, at: signature.signedAt } : null,
+            signed: signature
+              ? {
+                  by: signature.signer.displayName,
+                  at: signature.signedAt,
+                  ...(signature.byAdmin ? { byAdmin: true, reason: signature.reason } : {}),
+                }
+              : null,
             mine,
             canSign:
               open && mine && !signature && (e.reversesId ? signed.has(e.reversesId) : !reversal),
+            // a charged entry whose take back no one has signed yet, whether or not it was written
+            canTakeBack:
+              approves &&
+              open &&
+              !e.reversesId &&
+              Boolean(signature) &&
+              !(reversal && reversal.signatures.length > 0),
             ...(money && amount !== undefined ? { amountPaise: amount } : {}),
           };
         }),
@@ -271,6 +290,82 @@ export class IpdTallyService {
   }
 
   /**
+   * An Admin takes a signed entry back when its doctor cannot: the charge comes off now. The take back is its
+   * own entry (the one already written, or a new one); the Admin signs it in the doctor's place with their own
+   * reason, and the signature is marked so.
+   */
+  async takeBackWithoutDoctor(actor: IpdActor, entryId: string, body: unknown) {
+    const now = this.clock.now();
+    const input = parseReversal(body);
+    return moneyWrite(this.tenantDb, async (tx) => {
+      const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
+      const found = await tx.ipdTallyEntry.findFirst({ where: { id: entryId, ...scope } });
+      if (!found) return notFound();
+      const admission = await lockAdmission(tx, actor, found.admissionId, now);
+      this.activity.label(admission.ipNumber);
+      if (found.reversesId) return conflict('NOT_REVERSIBLE');
+      // read under the lock: a doctor's signature may have come first
+      const [signature, written] = await Promise.all([
+        tx.ipdTallySignature.findFirst({
+          where: { tenantId: actor.tenantId, tallyEntryId: entryId },
+          select: { id: true },
+        }),
+        tx.ipdTallyEntry.findFirst({
+          where: { tenantId: actor.tenantId, reversesId: entryId },
+          include: { signatures: true },
+        }),
+      ]);
+      const done = written?.signatures[0];
+      if (written && done) {
+        if (!done.byAdmin || done.idempotencyKey !== input.idempotencyKey) {
+          return conflict('ALREADY_REVERSED');
+        }
+        return done.reason === input.reason && done.signedBy === actor.userId
+          ? { id: written.id }
+          : conflict('REQUEST_KEY_REUSED');
+      }
+      // an entry no one has signed is not on the bill: it is withdrawn like any other
+      if (!signature) return conflict('NOT_SIGNED');
+      assertOpen(admission);
+      await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
+      const reversal =
+        written ??
+        (await tx.ipdTallyEntry.create({
+          data: {
+            ...scope,
+            admissionId: found.admissionId,
+            tallyDate: found.tallyDate,
+            kind: found.kind,
+            doctorProfileId: found.doctorProfileId,
+            quantity: found.quantity,
+            chargeItemId: found.chargeItemId,
+            reversesId: found.id,
+            reason: input.reason,
+            idempotencyKey: input.idempotencyKey,
+            createdBy: actor.userId,
+            createdAt: now,
+          },
+        }));
+      await tx.ipdTallySignature.create({
+        data: {
+          ...scope,
+          admissionId: found.admissionId,
+          tallyEntryId: reversal.id,
+          signedBy: actor.userId,
+          byAdmin: true,
+          reason: input.reason,
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+      // the charge taken off carries the reason of the person who took it off
+      await this.takeBack(tx, actor, { ...reversal, reason: input.reason }, now);
+      await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
+      await auditAdmission(tx, actor, IPD_AUDIT.tallyAdminReverse, admission);
+      return { id: reversal.id };
+    });
+  }
+
+  /**
    * Sign the listed entries and charge them, all or none. Only the caller's own (they are the doctor of each);
    * an entry already signed is left as it is, so signing twice does nothing more.
    */
@@ -382,7 +477,12 @@ export class IpdTallyService {
   }
 
   /** A signed reversal takes its entry's charge off. */
-  private async takeBack(tx: TenantTx, actor: IpdActor, reversal: Entry, now: Date) {
+  private async takeBack(
+    tx: TenantTx,
+    actor: IpdActor,
+    reversal: Pick<Entry, 'id' | 'admissionId' | 'reversesId' | 'reason'>,
+    now: Date,
+  ) {
     const charges = await chargesOf(tx, actor.tenantId, reversal.admissionId);
     const charge = liveCharges(charges).find((c) => c.tallyEntryId === reversal.reversesId);
     if (!charge) return conflict('NOTHING_TO_SIGN');

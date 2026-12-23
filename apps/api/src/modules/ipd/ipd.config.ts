@@ -58,5 +58,6 @@ export const IPD_AUDIT = {
   tallyCreate: 'IPD_TALLY_CREATE',
   tallyReverse: 'IPD_TALLY_REVERSE',
   tallySign: 'IPD_TALLY_SIGN_UPDATE',
+  tallyAdminReverse: 'IPD_TALLY_ADMIN_REVERSE',
   visitFee: 'IPD_VISIT_FEE_UPDATE',
 } as const;

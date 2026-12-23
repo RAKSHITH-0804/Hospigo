@@ -4322,6 +4322,10 @@ model IpdTallySignature {
   tallyEntryId String   @map("tally_entry_id")
   signedBy     String   @map("signed_by")
   signedAt     DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
+  /// An Admin took a signed entry back without its doctor (only ever on a take back).
+  byAdmin        Boolean @default(false) @map("by_admin")
+  reason         String?
+  idempotencyKey String? @map("idempotency_key")
 
   hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -4331,6 +4335,7 @@ model IpdTallySignature {
 
   @@unique([tenantId, id])
   @@unique([tenantId, tallyEntryId], map: "ipd_tally_signatures_entry_key")
+  @@unique([tenantId, idempotencyKey], map: "ipd_tally_signatures_idempotency_key")
   @@index([tenantId, admissionId], map: "ipd_tally_signatures_admission_idx")
   @@map("ipd_tally_signatures")
 }

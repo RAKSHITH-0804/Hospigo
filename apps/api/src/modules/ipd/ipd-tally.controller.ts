@@ -9,6 +9,8 @@ import { IPD_MODULE, IPD_PERMISSIONS as P } from './ipd.config';
 
 const WRITE = [P.tallyWrite, { module: IPD_MODULE }] as const;
 const SIGN = [P.tallySign, { module: IPD_MODULE }] as const;
+/** The one money approval that also takes a signed charge back without its doctor. */
+const APPROVE = [P.discountsApprove, { module: IPD_MODULE }] as const;
 
 /** The billing tally: written by nurses or doctors, signed by the doctor, then charged. */
 @ApiTags('ipd')
@@ -61,6 +63,14 @@ export class IpdTallyController {
   @ApiOperation({ summary: 'Take an entry back with a reason; a signed one is signed again' })
   reverse(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
     return this.tally.reverse(actorOf(req), idOf(id), body);
+  }
+
+  @Post('tally/:id/take-back')
+  @HttpCode(200)
+  @RequirePermission(...APPROVE)
+  @ApiOperation({ summary: 'Take a signed entry back without its doctor, with a reason (Admin)' })
+  takeBack(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.tally.takeBackWithoutDoctor(actorOf(req), idOf(id), body);
   }
 
   @Get('tally/unsigned')

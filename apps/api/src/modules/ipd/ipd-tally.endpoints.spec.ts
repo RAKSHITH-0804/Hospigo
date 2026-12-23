@@ -545,4 +545,233 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     await post(`admissions/${a.id}/deposits`, c.reception, deposit(100)).expect(201);
     expect(await tallyCharges(a.id)).toHaveLength(2);
   });
+
+  const takeOff = (c: Cast, id: string, token = c.admin, body: object = {}) =>
+    post(`tally/${id}/take-back`, token, {
+      reason: 'Doctor has left',
+      idempotencyKey: key(),
+      ...body,
+    });
+  const signedVisit = async (c: Cast, admissionId: string, extra: object = {}) => {
+    const id = await add(c, admissionId, extra);
+    await sign(c, [id]).expect(200);
+    return id;
+  };
+
+  it('lets an Admin take a charged entry off without its doctor, as its own reversal entry', async () => {
+    const c = await hospital('TP');
+    const a = await admit(c, 2);
+    const visit = await signedVisit(c, a.id);
+    const before = (await account(c, a.id)).chargesPaise as number;
+    const asWritten = await owner.ipdTallyEntry.findUniqueOrThrow({ where: { id: visit } });
+    expect((await tally(c, a.id, c.admin)).entries[0].canTakeBack).toBe(true);
+    expect((await tally(c, a.id, c.nurse)).entries[0].canTakeBack).toBe(false);
+
+    const res = await takeOff(c, visit).expect(200);
+    const back = await owner.ipdTallyEntry.findUniqueOrThrow({
+      where: { id: res.body.id },
+      include: { signatures: true },
+    });
+    expect(back).toMatchObject({
+      reversesId: visit,
+      reason: 'Doctor has left',
+      createdBy: c.adminId,
+      signatures: [
+        expect.objectContaining({ byAdmin: true, signedBy: c.adminId, reason: 'Doctor has left' }),
+      ],
+    });
+    expect(await owner.ipdTallyEntry.findUniqueOrThrow({ where: { id: visit } })).toEqual(
+      asWritten,
+    );
+    const rows = await tallyCharges(a.id);
+    expect(rows.map((r) => [r.entryType, r.amountPaise, r.reason, r.createdBy])).toEqual([
+      ['CHARGE', VISIT_FEE, null, c.doctorUserId],
+      ['REVERSAL', VISIT_FEE, 'Doctor has left', c.adminId],
+    ]);
+    expect((await account(c, a.id)).chargesPaise).toBe(before - VISIT_FEE);
+
+    const view = await tally(c, a.id, c.admin);
+    expect(
+      view.entries.map((e: { canTakeBack: boolean; canSign: boolean }) => [
+        e.canTakeBack,
+        e.canSign,
+      ]),
+    ).toEqual([
+      [false, false],
+      [false, false],
+    ]);
+    expect(view.entries.find((e: { reversesId: string }) => e.reversesId).signed).toMatchObject({
+      byAdmin: true,
+      reason: 'Doctor has left',
+    });
+    expect((await get('tally/unsigned', c.doctor).expect(200)).body.days).toEqual([]);
+    // the log: who did it and the IP number, never the reason or an amount
+    const line = await owner.auditLog.findFirstOrThrow({
+      where: { tenantId: c.h.tenant, action: 'IPD_TALLY_ADMIN_REVERSE', result: 'SUCCESS' },
+    });
+    expect(line).toMatchObject({
+      actorUserId: c.adminId,
+      entityId: a.id,
+      entityLabel: a.ipNumber,
+    });
+    expect(JSON.stringify(line.metadata)).toBe('{}');
+  });
+
+  it('completes a take back already written, without editing it, when its doctor cannot sign', async () => {
+    const c = await hospital('TQ');
+    const a = await admit(c, 2);
+    const visit = await signedVisit(c, a.id);
+    const back = (await reverse(c, visit).expect(201)).body.id as string;
+    const written = await owner.ipdTallyEntry.findUniqueOrThrow({ where: { id: back } });
+    expect((await tally(c, a.id, c.admin)).entries[0].canTakeBack).toBe(true);
+    expect((await takeOff(c, visit).expect(200)).body).toEqual({ id: back });
+    expect(await owner.ipdTallyEntry.findUniqueOrThrow({ where: { id: back } })).toEqual(written);
+    expect(await owner.ipdTallyEntry.count({ where: { admissionId: a.id } })).toBe(2);
+    expect((await tallyCharges(a.id)).map((r) => [r.entryType, r.reason])).toEqual([
+      ['CHARGE', null],
+      ['REVERSAL', 'Doctor has left'],
+    ]);
+    // the doctor comes back to it: nothing is left to sign and nothing more comes off
+    expect((await sign(c, [back]).expect(200)).body).toEqual({ signed: 0 });
+    expect(await tallyCharges(a.id)).toHaveLength(2);
+  });
+
+  it('keeps the Admin take back to who approves money, and to a charged entry of their branch', async () => {
+    const c = await hospital('TR');
+    const stranger = await hospital('TS');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    expect((await takeOff(c, waiting).expect(409)).body.reason).toBe('NOT_SIGNED');
+    const visit = await signedVisit(c, a.id);
+    for (const token of [c.nurse, c.doctor, c.reception, c.reader, c.approver, c.nobody]) {
+      await takeOff(c, visit, token).expect(403);
+    }
+    const east = await kit.person(c.h, 'eastboss', [c.h.east], {
+      permissions: ['ipd.discounts.approve', 'ipd.charges.read'],
+      scope: 'BRANCH',
+    });
+    await takeOff(c, visit, east.token(c.h.east)).expect(404);
+    await takeOff(c, visit, stranger.admin).expect(404);
+    for (const reason of [undefined, '', '   ', 'x'.repeat(161)]) {
+      await takeOff(c, visit, c.admin, { reason }).expect(400);
+    }
+    await takeOff(c, visit, c.admin, { idempotencyKey: undefined }).expect(400);
+    await takeOff(c, visit, c.admin, { amountPaise: 1 }).expect(400);
+    expect(await tallyCharges(a.id)).toHaveLength(1);
+
+    // what the doctor already took off stays as the doctor left it
+    const other = await signedVisit(c, a.id);
+    const signedBack = (await reverse(c, other).expect(201)).body.id as string;
+    await sign(c, [signedBack]).expect(200);
+    expect((await takeOff(c, other).expect(409)).body.reason).toBe('ALREADY_REVERSED');
+    expect((await takeOff(c, signedBack).expect(409)).body.reason).toBe('NOT_REVERSIBLE');
+  });
+
+  it('writes nothing when the Admin take back would leave the discounts above the charges', async () => {
+    const c = await hospital('TW');
+    const a = await admit(c, 0);
+    const only = await signedVisit(c, a.id, { date: '2026-11-24' });
+    await post(`admissions/${a.id}/discounts`, c.admin, {
+      amountPaise: VISIT_FEE,
+      reason: 'Waived',
+      idempotencyKey: key(),
+    }).expect(201);
+    expect((await takeOff(c, only).expect(409)).body.reason).toBe('DISCOUNT_ABOVE_CHARGES');
+    expect(await owner.ipdTallyEntry.count({ where: { admissionId: a.id } })).toBe(1);
+    expect(await owner.ipdTallySignature.count({ where: { admissionId: a.id } })).toBe(1);
+    expect(await tallyCharges(a.id)).toHaveLength(1);
+    // nor on an admission that is over
+    const b = await admit(c, 0, 1);
+    const late = await signedVisit(c, b.id, { date: '2026-11-24' });
+    await owner.ipdAdmission.update({ where: { id: b.id }, data: { status: 'DISCHARGED' } });
+    expect((await takeOff(c, late).expect(409)).body.reason).toBe('ADMISSION_CLOSED');
+  });
+
+  it('takes a charge off once, whether the request repeats or two people act at once', async () => {
+    const c = await hospital('TU');
+    const a = await admit(c, 2);
+    const visit = await signedVisit(c, a.id);
+    const second = await signedVisit(c, a.id, { quantity: 2 });
+    const body = { reason: 'Doctor has left', idempotencyKey: key() };
+    const first = await takeOff(c, visit, c.admin, body).expect(200);
+    expect((await takeOff(c, visit, c.admin, body).expect(200)).body).toEqual(first.body);
+    const changed = await takeOff(c, visit, c.admin, { ...body, reason: 'Other' }).expect(409);
+    expect(changed.body.reason).toBe('REQUEST_KEY_REUSED');
+    expect((await takeOff(c, visit).expect(409)).body.reason).toBe('ALREADY_REVERSED');
+    // a key used once cannot take another entry off
+    const reused = await takeOff(c, second, c.admin, body).expect(409);
+    expect(reused.body.reason).toBe('REQUEST_KEY_REUSED');
+
+    const takenOff = (entryId: string) =>
+      owner.ipdCharge.count({
+        where: { admissionId: a.id, entryType: 'REVERSAL', tallyEntryId: entryId },
+      });
+    const reversalRows = (entryId: string) =>
+      owner.ipdTallyEntry.count({ where: { reversesId: entryId } });
+    for (let round = 0; round < 3; round += 1) {
+      // the Admin while the doctor signs the written take back
+      const one = await signedVisit(c, a.id);
+      const pending = (await reverse(c, one).expect(201)).body.id as string;
+      const [admin, doctor] = await Promise.all([takeOff(c, one), sign(c, [pending])]);
+      expect([doctor.status, admin.status, admin.status === 200 ? 0 : 1]).toEqual([
+        200,
+        doctor.body.signed === 0 ? 200 : 409,
+        doctor.body.signed,
+      ]);
+      expect(await takenOff(one)).toBe(1);
+      // two Admin requests
+      const two = await signedVisit(c, a.id);
+      const both = await Promise.all([takeOff(c, two), takeOff(c, two)]);
+      expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect([await reversalRows(two), await takenOff(two)]).toEqual([1, 1]);
+      // the Admin while a nurse writes the take back
+      const three = await signedVisit(c, a.id);
+      const [boss, nurse] = await Promise.all([takeOff(c, three), reverse(c, three)]);
+      expect(boss.status).toBe(200);
+      expect([201, 409]).toContain(nurse.status);
+      expect([await reversalRows(three), await takenOff(three)]).toEqual([1, 1]);
+    }
+  });
+
+  it('lets the database sign only a take back without its doctor, marked and with a reason', async () => {
+    const c = await hospital('TV');
+    const a = await admit(c, 2);
+    const scope = { tenantId: c.h.tenant, branchId: c.h.main, admissionId: a.id };
+    const marked = () => ({
+      ...scope,
+      signedBy: c.adminId,
+      byAdmin: true,
+      reason: 'Doctor has left',
+      idempotencyKey: key(),
+    });
+    const signAs = (data: Parameters<typeof owner.ipdTallySignature.create>[0]['data']) =>
+      owner.ipdTallySignature.create({ data });
+    const visit = await add(c, a.id);
+    await expect(signAs({ ...marked(), tallyEntryId: visit })).rejects.toThrow(/only a take back/);
+    // a take back of something never signed has nothing to take back
+    const spare = await add(c, a.id);
+    const spareBack = (await reverse(c, spare).expect(201)).body.id as string;
+    await expect(signAs({ ...marked(), tallyEntryId: spareBack })).rejects.toThrow(
+      /nothing signed/,
+    );
+    await sign(c, [visit]).expect(200);
+    const back = (await reverse(c, visit).expect(201)).body.id as string;
+    const own = { ...scope, tallyEntryId: back };
+    // without the mark, still only the doctor
+    await expect(signAs({ ...own, signedBy: c.adminId })).rejects.toThrow(/own entries/);
+    // the mark needs a reason and a key; a doctor's signature has neither
+    await expect(signAs({ ...own, signedBy: c.adminId, byAdmin: true })).rejects.toThrow(
+      /ipd_tally_signatures_admin_chk/,
+    );
+    await expect(signAs({ ...own, signedBy: c.doctorUserId, reason: 'x' })).rejects.toThrow(
+      /ipd_tally_signatures_admin_chk/,
+    );
+    await signAs({ ...marked(), tallyEntryId: back });
+    await expect(
+      owner.ipdTallySignature.updateMany({
+        where: { tallyEntryId: back },
+        data: { reason: 'Changed' },
+      }),
+    ).rejects.toThrow(/append-only/);
+  });
 });
