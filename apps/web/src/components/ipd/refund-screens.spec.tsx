@@ -186,6 +186,7 @@ const account: AccountView = {
       refundNumber: null,
     },
   ],
+  unsigned: [],
   pending: [],
   charges: [],
   discounts: [],

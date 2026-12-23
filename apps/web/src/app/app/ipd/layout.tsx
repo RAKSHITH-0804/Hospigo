@@ -25,6 +25,9 @@ export default async function IpdLayout({ children }: { children: ReactNode }) {
   if (permissions.includes('ipd.admissions.read')) {
     items.push({ href: '/app/ipd/admissions', label: tabs.admissions });
   }
+  if (permissions.includes('ipd.tally.sign')) {
+    items.push({ href: '/app/ipd/tally', label: tabs.tally });
+  }
   if (permissions.includes('ipd.refunds.approve')) {
     items.push({ href: '/app/ipd/refunds', label: tabs.approvals });
   }

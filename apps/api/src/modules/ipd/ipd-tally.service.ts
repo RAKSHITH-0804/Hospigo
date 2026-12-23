@@ -193,7 +193,7 @@ export class IpdTallyService {
         where: { ...branchDoctorWhere(actor), id: input.doctorId },
         select: { id: true },
       });
-      if (!doctor) return invalid('doctorId', 'DOCTOR_UNKNOWN');
+      if (!doctor) return invalid('doctorId', 'DOCTOR_NOT_HERE');
       if (input.chargeItemId) {
         const item = await tx.chargeItem.findFirst({
           where: {

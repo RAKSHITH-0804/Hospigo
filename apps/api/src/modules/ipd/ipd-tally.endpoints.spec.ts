@@ -137,7 +137,7 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     const refused: [object, string, string][] = [
       [{ date: '2026-11-25' }, 'date', 'DATE_IN_FUTURE'],
       [{ date: '2026-11-21' }, 'date', 'BEFORE_ADMISSION'],
-      [{ doctorId: 'not-a-doctor' }, 'doctorId', 'DOCTOR_UNKNOWN'],
+      [{ doctorId: 'not-a-doctor' }, 'doctorId', 'DOCTOR_NOT_HERE'],
       [{ chargeItemId: c.ecg }, 'chargeItemId', 'CHOICE_INVALID'],
       [{ kind: 'PROCEDURE' }, 'chargeItemId', 'REQUIRED'],
       [{ kind: 'PROCEDURE', chargeItemId: lab }, 'chargeItemId', 'PROCEDURE_UNKNOWN'],

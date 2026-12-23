@@ -16,6 +16,7 @@ import {
   useAccount,
   type BedRow,
 } from '@/components/ipd/money-section';
+import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -178,6 +179,7 @@ export function PatientFile({
   canDeposit = false,
   canAskRefund = false,
   money = null,
+  tally = null,
 }: {
   admissionId: string;
   initial: AdmissionFile | null;
@@ -191,6 +193,8 @@ export function PatientFile({
   canDeposit?: boolean;
   /** ipd.refunds.request */
   canAskRefund?: boolean;
+  /** Present with ipd.tally.write, ipd.tally.sign or ipd.charges.read. */
+  tally?: { canWrite: boolean; canSign: boolean } | null;
   /** Present with ipd.charges.read. */
   money?: {
     initial: AccountView | null;
@@ -268,6 +272,7 @@ export function PatientFile({
   const tabs = [
     { value: 'overview', label: copy.tabOverview },
     ...(money ? [{ value: 'charges', label: copy.tabCharges }] : []),
+    ...(tally ? [{ value: 'tally', label: staffCopy.ipd.tally.tab }] : []),
   ];
 
   return (
@@ -509,6 +514,20 @@ export function PatientFile({
           onDone={() => void reload()}
         />
       ) : null}
+      {/* read when it is opened, so it never slows the file down */}
+      {tally && tab === 'tally' ? (
+        <TabPanel when="tally" value={tab} idBase="ipd-file">
+          <TallySection
+            admissionId={file.id}
+            canWrite={tally.canWrite}
+            canSign={tally.canSign}
+            moves={beds.map((b) => ({ from: b.from, bed: b.bed }))}
+            defaultDoctorId={file.consultantId}
+            onChanged={() => void reload()}
+          />
+        </TabPanel>
+      ) : null}
+
       {dialog === 'edit' ? (
         <EditAdmissionDialog
           file={file}

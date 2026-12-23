@@ -420,6 +420,7 @@ describe('Admissions list and patient file', () => {
       refundablePaise: 0,
       refunds: [],
       refundRequests: [],
+      unsigned: [],
       pending: [],
       charges: [],
       discounts: [],

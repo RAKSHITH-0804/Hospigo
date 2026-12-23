@@ -14,7 +14,14 @@ import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdSend, loadSetup } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { IpdSetup, RoomCategory, SetupBed, SetupWard, WardGender } from '@/lib/ipd/types';
+import type {
+  IpdSetup,
+  RoomCategory,
+  SetupBed,
+  SetupWard,
+  VisitFee,
+  WardGender,
+} from '@/lib/ipd/types';
 import type { SeriesRow } from '@/lib/masters/types';
 import { errorMessageFor } from '@/lib/patients/client';
 import { formatDateOnly } from '@/lib/patients/format';
@@ -43,6 +50,7 @@ type Dialog =
   | { kind: 'bed'; ward: SetupWard; bed: SetupBed }
   | { kind: 'removeWard'; ward: SetupWard }
   | { kind: 'removeCategory'; category: RoomCategory }
+  | { kind: 'visitFee'; doctor: VisitFee }
   | null;
 
 type Form = Record<string, string>;
@@ -653,6 +661,69 @@ export function IpdSetupScreen({
             </div>
           </IpdCard>
 
+          <IpdCard title={copy.visitFees.title} hint={copy.visitFees.hint}>
+            {(setup.visitFees ?? []).length === 0 ? (
+              <p className="type-label">{copy.visitFees.noDoctors}</p>
+            ) : (
+              <DataTable
+                ariaLabel={copy.visitFees.title}
+                stackOnPhone
+                rows={(setup.visitFees ?? []).map((v) => ({ ...v, id: v.doctorId }))}
+                columns={[
+                  { id: 'doctor', header: copy.visitFees.doctor, cell: (v) => v.name },
+                  {
+                    id: 'department',
+                    header: copy.visitFees.department,
+                    cell: (v) => v.department ?? '',
+                  },
+                  {
+                    id: 'fee',
+                    header: copy.visitFees.fee,
+                    align: 'end',
+                    cell: (v) => (
+                      <>
+                        {v.feePaise === null ? copy.visitFees.notSet : formatPaise(v.feePaise)}
+                        {v.next ? (
+                          <span className="type-small text-muted-foreground">
+                            {' '}
+                            {fill(copy.visitFees.next, {
+                              fee: formatPaise(v.next.feePaise),
+                              date: formatDateOnly(v.next.effectiveFrom),
+                            })}
+                          </span>
+                        ) : null}
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'change',
+                    header: copy.visitFees.changeColumn,
+                    align: 'end',
+                    cell: (v) => (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={fill(copy.visitFees.changeTitle, { name: v.name })}
+                        onClick={() =>
+                          open(
+                            { kind: 'visitFee', doctor: v },
+                            {
+                              fee: v.feePaise === null ? '' : paiseToRupeesText(v.feePaise),
+                              effectiveFrom: setup.today,
+                            },
+                          )
+                        }
+                      >
+                        {copy.visitFees.change}
+                      </Button>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </IpdCard>
+
           <IpdCard title={copy.counting.title}>
             <div className="form-grid">
               <div className="ipd-bed">
@@ -791,6 +862,37 @@ export function IpdSetupScreen({
                   onChange={set('beds')}
                 />
               )}
+            </>,
+          )
+        : null}
+
+      {dialog?.kind === 'visitFee'
+        ? modal(
+            fill(copy.visitFees.changeTitle, { name: dialog.doctor.name }),
+            () => {
+              const feePaise = money('fee');
+              return feePaise === null
+                ? amountCopy.invalid
+                : {
+                    method: 'PUT',
+                    path: `visit-fees/${dialog.doctor.doctorId}`,
+                    body: { feePaise, effectiveFrom: form.effectiveFrom ?? '' },
+                  };
+            },
+            <>
+              <InputField
+                label={copy.visitFees.amount}
+                inputMode="decimal"
+                value={form.fee ?? ''}
+                onChange={set('fee')}
+              />
+              <InputField
+                label={copy.visitFees.from}
+                type="date"
+                min={setup.today}
+                value={form.effectiveFrom ?? ''}
+                onChange={set('effectiveFrom')}
+              />
             </>,
           )
         : null}

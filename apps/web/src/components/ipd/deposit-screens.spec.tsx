@@ -77,6 +77,7 @@ const account: AccountView = {
   refundablePaise: 1_000_000,
   refunds: [],
   refundRequests: [],
+  unsigned: [],
   pending: [],
   charges: [],
   discounts: [],

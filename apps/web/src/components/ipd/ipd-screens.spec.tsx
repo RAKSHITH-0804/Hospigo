@@ -77,6 +77,7 @@ const setup: IpdSetup = {
     depositSurgeryPaise: 2000000,
     billAlertPaise: 0,
   },
+  visitFees: [],
 };
 
 beforeEach(() => {

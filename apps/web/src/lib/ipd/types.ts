@@ -8,6 +8,7 @@ export const IPD_API = {
   roomRates: '/ipd/room-rates',
   receipts: '/ipd/receipts',
   refundRequests: '/ipd/refund-requests',
+  unsignedTally: '/ipd/tally/unsigned',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -52,6 +53,16 @@ export type IpdSetup = {
   categories: RoomCategory[];
   wards: SetupWard[];
   settings: IpdAmounts;
+  visitFees: VisitFee[];
+};
+
+/** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
+export type VisitFee = {
+  doctorId: string;
+  name: string;
+  department: string | null;
+  feePaise: number | null;
+  next: { feePaise: number; effectiveFrom: string } | null;
 };
 
 export type BoardBed = {
@@ -186,6 +197,16 @@ export type AccountView = {
   refundablePaise: number;
   refunds: { id: string; amountPaise: number; mode: string; at: string; by: string }[];
   refundRequests: RefundRequest[];
+  /** Tally entries waiting for a signature: not counted until signed. */
+  unsigned: {
+    id: string;
+    date: string;
+    kind: TallyKind;
+    itemName: string | null;
+    doctorName: string;
+    quantity: number;
+    reversal: boolean;
+  }[];
   pending: { date: string; kind: string; amountPaise: number }[];
   charges: AccountCharge[];
   discounts: {
@@ -208,6 +229,54 @@ export type Deposit = {
   at: string;
   by: string;
 };
+
+export type TallyKind = 'VISIT' | 'PROCEDURE';
+
+export type TallyEntry = {
+  id: string;
+  date: string;
+  kind: TallyKind;
+  itemName: string | null;
+  quantity: number;
+  doctorId: string;
+  doctorName: string;
+  enteredBy: string;
+  enteredAt: string;
+  reversesId: string | null;
+  reason: string | null;
+  reversedById: string | null;
+  signed: { by: string; at: string } | null;
+  mine: boolean;
+  canSign: boolean;
+  /** Only for who may see charges; null when no fee or price is set. */
+  amountPaise?: number | null;
+};
+
+export type TallyView = {
+  open: boolean;
+  admittedOn: string;
+  today: string;
+  entries: TallyEntry[];
+};
+
+export type Procedure = { id: string; name: string; pricePaise?: number };
+
+export type UnsignedDay = {
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  bed: BedPlace | null;
+  date: string;
+  entries: {
+    id: string;
+    kind: TallyKind;
+    itemName: string | null;
+    quantity: number;
+    reversal: boolean;
+  }[];
+};
+
+export type UnsignedTally = { doctor: boolean; days: UnsignedDay[] };
 
 export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED';
 

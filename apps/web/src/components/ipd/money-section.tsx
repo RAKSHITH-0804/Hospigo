@@ -26,15 +26,31 @@ import { errorMessageFor } from '@/lib/patients/client';
 
 const DAILY = ['ROOM_RENT', 'NURSING', 'DUTY_DOCTOR'] as const;
 
-type Day = { date: string; room: string; amounts: Record<string, number>; total: number };
+type Day = {
+  date: string;
+  room: string;
+  amounts: Record<string, number>;
+  visits: number;
+  total: number;
+};
 
-/** The standing daily charges, one row for each day. */
+/** Room and fees: the daily charges and the signed consultant visits. */
+const isRoomOrFee = (c: AccountCharge) => c.source === 'DAILY' || c.kind === 'CONSULTANT_VISIT';
+
+/** The standing room and fee charges, one row for each day. */
 function daysOf(charges: AccountCharge[]): Day[] {
   const days = new Map<string, Day>();
   for (const c of charges) {
-    if (c.source !== 'DAILY' || c.reversed) continue;
-    const day = days.get(c.date) ?? { date: c.date, room: '', amounts: {}, total: 0 };
-    day.amounts[c.kind] = c.amountPaise;
+    if (!isRoomOrFee(c) || c.reversed) continue;
+    const day = days.get(c.date) ?? {
+      date: c.date,
+      room: '',
+      amounts: {},
+      visits: 0,
+      total: 0,
+    };
+    day.amounts[c.kind] = (day.amounts[c.kind] ?? 0) + c.amountPaise;
+    if (c.kind === 'CONSULTANT_VISIT') day.visits += c.quantity;
     day.total += c.amountPaise;
     if (c.kind === 'ROOM_RENT') day.room = c.description;
     days.set(c.date, day);
@@ -90,10 +106,11 @@ export type AccountState = ReturnType<typeof useAccount>;
 /** Room and fees (posted and not yet added), other charges, and the number of days charged. */
 export function summaryOf(account: AccountView) {
   const other = account.charges
-    .filter((c) => c.source !== 'DAILY' && !c.reversed)
+    .filter((c) => !isRoomOrFee(c) && !c.reversed)
     .reduce((total, c) => total + c.amountPaise, 0);
   const days = new Set([
-    ...daysOf(account.charges).map((d) => d.date),
+    // a day is billed by its daily charges; a visit alone does not make one
+    ...daysOf(account.charges.filter((c) => c.source === 'DAILY')).map((d) => d.date),
     ...account.pending.filter((p) => p.amountPaise > 0).map((p) => p.date),
   ]);
   return { other, roomFees: account.chargesPaise - other, days: days.size };
@@ -264,12 +281,14 @@ export function MoneyCharges({
   }
 
   const days = daysOf(account.charges);
-  const others = account.charges.filter((c) => c.source !== 'DAILY');
+  const others = account.charges.filter((c) => !isRoomOrFee(c));
+  const withVisits = days.some((d) => d.visits > 0);
+  const billedDays = days.filter((d) => DAILY.some((kind) => d.amounts[kind])).length;
   const totals = summaryOf(account);
   const what = (c: AccountCharge) =>
-    c.source === 'DAILY'
-      ? [copy.kinds[c.kind], c.description].filter(Boolean).join(': ')
-      : c.description;
+    c.source === 'MANUAL'
+      ? c.description
+      : [copy.kinds[c.kind], c.description].filter(Boolean).join(': ');
   const log: LogRow[] = [
     ...[...account.charges].reverse().map((c) => ({
       id: c.id,
@@ -324,6 +343,19 @@ export function MoneyCharges({
                       align: 'end' as const,
                       cell: (d: Day) => (d.amounts[kind] ? formatPaise(d.amounts[kind]) : ''),
                     })),
+                    ...(withVisits
+                      ? [
+                          {
+                            id: 'visits',
+                            header: copy.consultantVisits,
+                            align: 'end' as const,
+                            cell: (d: Day) =>
+                              d.visits > 0
+                                ? `${d.visits} × ${formatPaise((d.amounts.CONSULTANT_VISIT ?? 0) / d.visits)}`
+                                : '',
+                          },
+                        ]
+                      : []),
                     {
                       id: 'total',
                       header: copy.dayTotal,
@@ -334,7 +366,7 @@ export function MoneyCharges({
                 />
                 <div className="cluster-between">
                   <strong className="type-label-strong">
-                    {fill(copy.roomFeesDays, { n: String(days.length) })}
+                    {fill(copy.roomFeesDays, { n: String(billedDays) })}
                   </strong>
                   <strong className="type-label-strong">
                     {formatPaise(days.reduce((total, d) => total + d.total, 0))}
@@ -354,7 +386,7 @@ export function MoneyCharges({
                 rows={others}
                 columns={[
                   { id: 'date', header: copy.date, cell: (c) => formatDate(c.date), nowrap: true },
-                  { id: 'what', header: copy.description, cell: (c) => c.description },
+                  { id: 'what', header: copy.description, cell: what },
                   {
                     id: 'count',
                     header: copy.quantity,
@@ -372,7 +404,7 @@ export function MoneyCharges({
                     cell: (c) =>
                       c.reversed ? (
                         reversedText(c.reversed)
-                      ) : canApprove && account.open ? (
+                      ) : c.source === 'MANUAL' && canApprove && account.open ? (
                         <Button
                           type="button"
                           size="sm"
@@ -392,6 +424,31 @@ export function MoneyCharges({
               />
             )}
           </IpdCard>
+
+          {account.unsigned.length > 0 ? (
+            <IpdCard title={copy.unsignedTitle} hint={copy.unsignedHint}>
+              <ul className="row-list">
+                {account.unsigned.map((u) => {
+                  const name =
+                    u.kind === 'VISIT'
+                      ? copy.kinds.CONSULTANT_VISIT!
+                      : [copy.kinds.PROCEDURE, u.itemName].filter(Boolean).join(': ');
+                  const counted = u.quantity > 1 ? `${name} × ${u.quantity}` : name;
+                  return (
+                    <li key={u.id} className="cluster-between">
+                      <span className="type-small">
+                        {[
+                          formatDate(u.date),
+                          u.reversal ? fill(copy.reversalOf, { what: counted }) : counted,
+                          u.doctorName,
+                        ].join(' · ')}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </IpdCard>
+          ) : null}
 
           {log.length > 0 ? (
             <IpdCard title={copy.log}>

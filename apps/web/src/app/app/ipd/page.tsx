@@ -19,6 +19,7 @@ export default async function IpdPage() {
   if (!permissions.includes('ipd.board.read')) {
     if (permissions.includes('ipd.admissions.read')) redirect('/app/ipd/admissions');
     if (permissions.includes('ipd.refunds.approve')) redirect('/app/ipd/refunds');
+    if (permissions.includes('ipd.tally.sign')) redirect('/app/ipd/tally');
     if (permissions.includes('ipd.setup.write')) redirect(IPD_SETUP_HREF);
     return <ComingLater title={staffCopy.pageTitles.ipd} />;
   }
