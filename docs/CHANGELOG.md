@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD screen fields; branch feature/ipd-ui-match, not pushed)
+
+- Read-only additions for the Inpatient screens: admissions of the last 7 days (dashboard), billing type with a filter and a tile (admissions list), the day number on occupied beds, and today's room rates on New admission and Transfer.
+- New read `GET /ipd/room-rates`, for `ipd.admissions.create` or `ipd.beds.allot`. No new permission code and no database change.
+
 ## 23 Dec 2026 (IPD screens matched to the design; branch feature/ipd-ui-match, not pushed)
 
 - Dashboard, bed board, new admission, admissions list, transfer window, patient file (Overview and Charges tabs), IPD setup and admission slip now follow the approved design. Look and layout only; no API, permission or database change.

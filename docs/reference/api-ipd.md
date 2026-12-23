@@ -39,6 +39,17 @@ Tables: `ipd_room_categories`, `ipd_room_rates`, `ipd_wards`, `ipd_beds`, `ipd_s
 
 Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one open row per bed and per admission), `ipd_beds.cleaning_since`. Web: `/app/ipd` (dashboard), `/app/ipd/beds`, `/app/ipd/admissions`, `/app/ipd/admissions/new`, `/app/ipd/admissions/:id`, `/print/ipd/admissions/:id/slip`. Postman: `hospigo-ipd-admissions.postman_collection.json` (also needs `patients.registry.write` for the receptionist, which the role has).
 
+## Read-only fields of the screens
+
+| Call                  | Permission                                  | What was added                                                                              |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `GET /ipd/dashboard`  | `ipd.board.read`                            | `admissionsByDay`: 7 `{date, count}`, oldest first; cancelled left out, corrected time used |
+| `GET /ipd/admissions` | `ipd.admissions.read`                       | `insured` on each row, `insuredInHospital`, query `billing=insurance` or `selfpay`          |
+| `GET /ipd/bed-board`  | `ipd.board.read`                            | `occupant.admittedAt` (the occupant is given only with `ipd.admissions.read`)               |
+| `GET /ipd/room-rates` | `ipd.admissions.create` or `ipd.beds.allot` | `{items: [{categoryId, name, ratePaise}]}`: the rate in force today, null when none         |
+
+Postman: `postman/collections/hospigo-ipd-screen-fields.postman_collection.json`.
+
 ## Cancel and correct
 
 | Call                                     | Permission              | Body and result                                                                                     |

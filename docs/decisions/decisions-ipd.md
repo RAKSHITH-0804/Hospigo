@@ -96,3 +96,11 @@ Follows `docs/ipd/phase4-plan.md` with Rakshith's answers: new code `ipd.charges
 
 - A small read-only addition to the API would unblock the left-out items.
 - The layout sweep has the IPD routes but was not run.
+
+### Read-only fields added after the match (approved by Rakshith, 23 Dec)
+
+- Room rates may now be read with `ipd.admissions.create` or `ipd.beds.allot` (reception explains the rates to the family). This is the only change to who can see something. Every other new field goes to the people who already see that screen.
+- The rate shown is today's, and is labelled so; a back-dated admission or transfer may be charged at an earlier rate.
+- Rates are shown on New admission and Transfer only (not on "Allot a Bed", the patient file or the slip).
+- The admission slip does not print the reason for admission.
+- Still not added: age and sex and charges in the list, details of waiting patients, earlier admissions, who did each event, the bill alert line, anything for deposits, discharge, bills or tally.
