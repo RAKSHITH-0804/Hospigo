@@ -423,8 +423,10 @@ export class IpdTallyService {
           },
         },
         orderBy: [{ tallyDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-        take: UNSIGNED_SHOWN,
+        // one more than is shown, to say that there are more
+        take: UNSIGNED_SHOWN + 1,
       });
+      const more = entries.length > UNSIGNED_SHOWN;
       const days = new Map<
         string,
         {
@@ -443,7 +445,7 @@ export class IpdTallyService {
           }[];
         }
       >();
-      for (const e of entries) {
+      for (const e of entries.slice(0, UNSIGNED_SHOWN)) {
         const date = dayOf(e.tallyDate);
         const key = `${e.admissionId}|${date}`;
         const row = days.get(key) ?? {
@@ -464,7 +466,7 @@ export class IpdTallyService {
         });
         days.set(key, row);
       }
-      return { doctor: true, days: [...days.values()] };
+      return { doctor: true, days: [...days.values()], ...(more ? { more: true } : {}) };
     });
   }
 }

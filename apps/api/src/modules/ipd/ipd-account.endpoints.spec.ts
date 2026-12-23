@@ -485,6 +485,28 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     expect((await account(c, a.id)).discountPaise).toBe(PER_DAY);
   });
 
+  it('a discount and a charge reversal at the same moment never leave discounts above charges', async () => {
+    const c = await hospital('MU');
+    const a = await admit(c, 1);
+    for (let round = 0; round < 3; round += 1) {
+      const manual = await post(`admissions/${a.id}/charges`, c.reception, charge()).expect(201);
+      // everything that could be discounted while the hand-entered charge stands
+      const [given, reversed] = await Promise.all([
+        post(`admissions/${a.id}/discounts`, c.admin, discount(PER_DAY + 25_100)),
+        post(`charges/${manual.body.id}/reverse`, c.admin, reason()),
+      ]);
+      expect([given, reversed].filter((r) => r.status < 300)).toHaveLength(1);
+      expect([given, reversed].find((r) => r.status === 409)?.body.reason).toBe(
+        'DISCOUNT_ABOVE_CHARGES',
+      );
+      expect((await account(c, a.id)).discountAboveCharges).toBe(false);
+      if (given.status === 201) {
+        await post(`discounts/${given.body.id}/reverse`, c.admin, reason()).expect(200);
+        await post(`charges/${manual.body.id}/reverse`, c.admin, reason()).expect(200);
+      }
+    }
+  });
+
   it('when a repost leaves the discounts too high, only taking a discount back is allowed', async () => {
     const c = await hospital('MK');
     const a = await admit(c, 2, 2);

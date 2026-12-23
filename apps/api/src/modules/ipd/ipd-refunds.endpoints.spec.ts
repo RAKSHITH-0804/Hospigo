@@ -390,6 +390,36 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     expect((await approve(c, await asked(c, b.id, 300))).status).toBe(200);
   });
 
+  it('shows only the latest 100 decisions and says there are more', async () => {
+    const c = await ipd.hospital('RP');
+    const a = await admit(c, 1);
+    await take(c, a.id, 100_000);
+    // one more decision than the screen holds, written straight into the table
+    await owner.refundRequest.createMany({
+      data: Array.from({ length: 101 }, (_, i) => ({
+        tenantId: c.h.tenant,
+        branchId: c.h.main,
+        admissionId: a.id,
+        requestType: 'REFUND' as const,
+        amountPaise: 1,
+        reason: 'Money back',
+        requestedBy: c.receptionId,
+        idempotencyKey: `bulk-${i}-${a.id}`,
+      })),
+    });
+    const before = await list(c);
+    expect(before.counts.waiting).toBe(101);
+    expect(before.waiting).toHaveLength(100);
+    expect(before).not.toHaveProperty('moreDecided');
+    await owner.refundRequest.updateMany({
+      where: { admissionId: a.id },
+      data: { status: 'REJECTED', decidedBy: c.approverId, decidedAt: NOW, decisionNote: 'No' },
+    });
+    const after = await list(c);
+    expect(after.decided).toHaveLength(100);
+    expect(after.moreDecided).toBe(true);
+  });
+
   it('stops while discounts are above the charges', async () => {
     const c = await ipd.hospital('RL');
     const a = await admit(c);

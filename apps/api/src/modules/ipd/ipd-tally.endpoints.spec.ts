@@ -428,6 +428,29 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     await post(`admissions/${a.id}/tally`, stranger.nurse, entry(c)).expect(404);
   });
 
+  it('says when a doctor has more unsigned entries than one list holds', async () => {
+    const c = await hospital('TL');
+    const a = await admit(c, 2);
+    // one more than the 500 a list holds, written straight into the table
+    await owner.ipdTallyEntry.createMany({
+      data: Array.from({ length: 501 }, (_, i) => ({
+        tenantId: c.h.tenant,
+        branchId: c.h.main,
+        admissionId: a.id,
+        tallyDate: new Date('2026-11-23T00:00:00.000Z'),
+        kind: 'VISIT' as const,
+        doctorProfileId: c.doctorId,
+        quantity: 1,
+        idempotencyKey: `bulk-${i}-${a.id}`,
+        createdBy: c.nurseId,
+      })),
+    });
+    const list = (await get('tally/unsigned', c.doctor).expect(200)).body;
+    expect(list.more).toBe(true);
+    expect(list.days).toHaveLength(1);
+    expect(list.days[0].entries).toHaveLength(500);
+  });
+
   it('holds the rules in the database: the signer, the signature before a charge, no edits', async () => {
     const c = await hospital('TJ');
     const a = await admit(c, 2);

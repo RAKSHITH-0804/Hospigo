@@ -209,7 +209,8 @@ export class IpdRefundsService {
           where: { ...scope, status: { not: 'REQUESTED' }, decidedAt: { gte: weekStart } },
           include: INCLUDE,
           orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
-          take: SHOWN,
+          // one more than is shown, to say that there are more
+          take: SHOWN + 1,
         }),
         tx.refundRequest.count({ where: { ...scope, status: 'REQUESTED' } }),
         tx.refundRequest.count({
@@ -249,7 +250,8 @@ export class IpdRefundsService {
             lines: byMode(refundLines(own, returned, r.amountPaise) ?? []),
           };
         }),
-        decided: decided.map(row),
+        decided: decided.slice(0, SHOWN).map(row),
+        ...(decided.length > SHOWN ? { moreDecided: true } : {}),
       };
     });
   }
