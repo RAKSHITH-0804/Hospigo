@@ -325,4 +325,114 @@ describe('IPD money rules of the database (hospigo_test)', () => {
     await expect(request(d.id, 601)).rejects.toThrow(/more than what was paid/);
     await request(d.id, 600);
   });
+
+  /** What the application writes to cancel, written by hand. */
+  const CANCEL = `UPDATE ipd_admissions SET status = 'CANCELLED', cancelled_at = now(), cancelled_by = $2,
+    cancel_reason = 'By hand', updated_at = now() WHERE id = $1`;
+  const cancelByHand = (admissionId: string) => db.query(CANCEL, [admissionId, c.receptionId]);
+  const statusOf = async (admissionId: string) =>
+    (await owner.ipdAdmission.findUniqueOrThrow({ where: { id: admissionId } })).status;
+
+  it('never cancels an admission that holds deposit money, whoever writes it', async () => {
+    const d = await ipd.admit(c, 0, null);
+    await money({ admissionId: d.id, amount: 500 });
+    await expect(cancelByHand(d.id)).rejects.toThrow(/holds deposit money/);
+    await expect(
+      withTenant(appDb, c.h.tenant, () => appDb.query(CANCEL, [d.id, c.receptionId])),
+    ).rejects.toThrow(/holds deposit money/);
+    await expect(
+      owner.ipdAdmission.update({
+        where: { id: d.id },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancelledBy: c.receptionId,
+          cancelReason: 'By hand',
+        },
+      }),
+    ).rejects.toThrow(/holds deposit money/);
+    // any other change of the admission is not the guard's business
+    await owner.ipdAdmission.update({ where: { id: d.id }, data: { updatedAt: new Date() } });
+
+    const giveBack = async (amountPaise: number) => {
+      const asked = await ipd
+        .post(`admissions/${d.id}/refund-requests`, c.reception, {
+          amountPaise,
+          reason: 'Back',
+          idempotencyKey: id(),
+        })
+        .expect(201);
+      await ipd
+        .post(`refund-requests/${asked.body.id}/approve`, c.approver, {
+          lines: [{ modeCode: 'CASH', amountPaise }],
+        })
+        .expect(200);
+    };
+    await giveBack(499);
+    // one paisa still held
+    await expect(cancelByHand(d.id)).rejects.toThrow(/holds deposit money/);
+    await giveBack(1);
+    await cancelByHand(d.id);
+    expect(await statusOf(d.id)).toBe('CANCELLED');
+  });
+
+  /** A deposit written by the application's login in a transaction that is left open. */
+  async function openDeposit(admissionId: string) {
+    const receiptId = id();
+    await appDb.query('BEGIN');
+    await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+    await appDb.query(
+      `INSERT INTO receipts (id, tenant_id, branch_id, admission_id, receipt_number, total_paise, issued_by,
+         idempotency_key) VALUES ($1, $2, $3, $4, $1, 500, $5, $1)`,
+      [receiptId, c.h.tenant, c.h.main, admissionId, c.receptionId],
+    );
+    await appDb.query(
+      `INSERT INTO payments (id, tenant_id, branch_id, admission_id, receipt_id, payment_mode_id, amount_paise,
+         received_by, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, 500, $7, $1)`,
+      [id(), c.h.tenant, c.h.main, admissionId, receiptId, c.cash, c.receptionId],
+    );
+  }
+  /** How a statement ends, as a word; 'waiting' while it is held up by a lock. */
+  const ending = (work: Promise<unknown>) =>
+    work.then(
+      () => 'done',
+      (error: Error) => error.message,
+    );
+  const soFar = (work: Promise<string>) =>
+    Promise.race([work, new Promise<string>((r) => setTimeout(() => r('waiting'), 700))]);
+
+  it('makes a cancel wait for a deposit being taken at the same moment, and then refuses it', async () => {
+    const d = await ipd.admit(c, 0, null);
+    await openDeposit(d.id);
+    const cancel = ending(cancelByHand(d.id));
+    expect(await soFar(cancel)).toBe('waiting');
+    await appDb.query('COMMIT');
+    expect(await cancel).toMatch(/holds deposit money/);
+    expect(await statusOf(d.id)).toBe('ADMITTED');
+  });
+
+  it('makes a deposit wait for a cancel at the same moment, and then refuses it', async () => {
+    const d = await ipd.admit(c, 0, null);
+    await db.query('BEGIN');
+    await cancelByHand(d.id);
+    const paid = ending(openDeposit(d.id));
+    expect(await soFar(paid)).toBe('waiting');
+    await db.query('COMMIT');
+    expect(await paid).toMatch(/admission is over/);
+    await appDb.query('ROLLBACK');
+    expect(await statusOf(d.id)).toBe('CANCELLED');
+    expect(await owner.payment.count({ where: { admissionId: d.id } })).toBe(0);
+  });
+
+  it('runs the cancel guard with the rights of the table owner and a pinned search path', async () => {
+    const [fn] = await owner.$queryRaw<{ definer: boolean; config: string[]; open: boolean }[]>`
+      SELECT prosecdef AS definer, proconfig AS config,
+             has_function_privilege('hospigo_app', oid, 'EXECUTE') AS open
+        FROM pg_proc WHERE proname = 'ipd_admissions_guard_cancel'`;
+    expect(fn).toEqual({
+      definer: true,
+      config: ['search_path=pg_catalog, public'],
+      open: false,
+    });
+  });
 });

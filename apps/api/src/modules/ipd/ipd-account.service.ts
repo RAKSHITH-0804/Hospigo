@@ -38,7 +38,8 @@ import { IPD_AUDIT } from './ipd.config';
  * Anything on the account that stops an admission being cancelled: deposit money still held, a standing
  * discount, or a standing charge a person or the tally made. System daily charges do not: the cancel takes them
  * back. A deposit that was refunded in full does not stop it. The caller holds the admission's lock, so a
- * deposit taken at the same moment waits and then finds the admission cancelled.
+ * deposit taken at the same moment waits and then finds the admission cancelled. The database holds the
+ * deposit rule too (ipd_admissions_guard_cancel), for a write that does not come through here.
  */
 export async function assertCancellable(
   tx: TenantTx,
