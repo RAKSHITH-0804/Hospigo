@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { BedBoardScreen } from '@/components/ipd/bed-board';
 import { IpdSetupScreen } from '@/components/ipd/ipd-setup';
 import { staffCopy } from '@/config/staff-copy';
+import { fill } from '@/lib/opd/clinical-format';
 import type { BedBoard, IpdSetup } from '@/lib/ipd/types';
 
 const get = jest.fn();
@@ -192,7 +193,7 @@ describe('IPD setup', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('adds many rooms at once and shows what will be made; a refusal stays in the window', async () => {
+  it('adds many rooms at once and shows what will be made; a refusal stays in the card', async () => {
     send.mockResolvedValue({
       ok: false,
       status: 409,
@@ -200,15 +201,16 @@ describe('IPD setup', () => {
       reason: 'NAME_USED',
     });
     show();
-    fireEvent.click(screen.getByRole('button', { name: copy.wards.addMany }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('region', { name: copy.wards.addMany });
     const type = (label: string, value: string) =>
       fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
     type(copy.wards.prefix, 'P');
     type(copy.wards.from, '1');
     type(copy.wards.to, '15');
     expect(within(dialog).getByRole('status').textContent).toBe('Will create P1 to P15');
-    fireEvent.click(within(dialog).getByRole('button', { name: copy.wards.create }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: fill(copy.wards.createMany, { n: '15' }) }),
+    );
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
       staffCopy.ipd.errors.conflicts.NAME_USED,
     );

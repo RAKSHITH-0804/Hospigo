@@ -194,11 +194,22 @@ export default async function SettingsSectionPage({
       (session.permissions?.includes('opd.settings.write') ?? false) &&
       (session.hospitalWide ?? session.canSwitchBranch) === true &&
       (session.enabledModules ?? []).some((m) => m.code === 'OPD');
+    // the same list the number series screen reads; the API gives the IP row only to who may change it
+    const series = mayOpenNumberSeries
+      ? await fetchStaffOnServer<SeriesResponse>(API_NUMBER_SERIES)
+      : null;
+    const ipSeries =
+      series?.status === 'ok'
+        ? (series.data.items.find((r) => r.series === 'IP_ADMISSION') ?? null)
+        : null;
     content = (
       <IpdSetupScreen
+        ipSeries={ipSeries}
         initial={setup.status === 'ok' ? setup.data : null}
         initialErrorCode={setup.status === 'ok' ? null : serverErrorCode(setup)}
-        numberSeriesHref={mayOpenNumberSeries ? `${SETTINGS_BASE_ROUTE}/bill-numbers` : null}
+        numberSeriesHref={
+          mayOpenNumberSeries && ipSeries ? `${SETTINGS_BASE_ROUTE}/bill-numbers` : null
+        }
       />
     );
   }
