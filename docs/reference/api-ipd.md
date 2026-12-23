@@ -104,6 +104,7 @@ Migrations: `20261229100000` (ledger entry type `DEPOSIT_APPLIED`), `20261229100
 
 - The limit is deposits less refunds less open requests (409 `REFUND_ABOVE_REFUNDABLE` with `refundablePaise`, `pendingPaise`).
 - The person who asked can never decide (409 `OWN_REQUEST`; the database refuses it too). A decided request answers 409 `ALREADY_DECIDED`, except the same person repeating the same decision.
+- The approvals list gives at most 100 waiting (`counts.waiting` is the true number) and the latest 100 decided (`moreDecided: true` when there are more).
 - Money goes back from the latest deposit first, each part in that payment's mode. If that split differs from the `lines` sent, nothing happens: 409 `REFUND_PLAN_CHANGED`.
 - Voucher numbers come from the REFUND series. A refund is allowed after discharge, never on a cancelled admission.
 - The account also gives `refundablePaise`, `refunds` and `refundRequests`.
@@ -121,12 +122,12 @@ Postman: `postman/collections/hospigo-ipd-refunds.postman_collection.json`.
 | `POST /ipd/admissions/:id/tally` | `ipd.tally.write`                                         | `date`, `kind` (`VISIT` or `PROCEDURE`), `doctorId`, `quantity`, `chargeItemId` (procedure), `idempotencyKey` |
 | `POST /ipd/tally/:id/reverse`    | `ipd.tally.write`                                         | `reason`, `idempotencyKey`                                                                                    |
 | `POST /ipd/tally/sign`           | `ipd.tally.sign`                                          | `entryIds` (1 to 500); all or none; answers `{signed}`                                                        |
-| `GET /ipd/tally/unsigned`        | `ipd.tally.sign`                                          | the caller's own entries that can be signed, by admission and day                                             |
+| `GET /ipd/tally/unsigned`        | `ipd.tally.sign`                                          | the caller's own entries that can be signed, by admission and day; at most 500 entries, then `more: true`     |
 
 - Only the doctor of an entry signs it (409 `NOT_YOUR_ENTRY`, `NO_DOCTOR_PROFILE`); the database refuses anything else. A signature creates the charge (`source = TALLY`); the database refuses a tally charge without one.
 - A visit is charged at the doctor's IPD visit fee of that day, a procedure at the item's price of that day. Without one: 409 `NO_VISIT_FEE`, `NO_PROCEDURE_PRICE`.
 - A take back is a reversal entry: an unsigned entry is then withdrawn; a signed one stays charged until the reversal is signed. A tally charge cannot be reversed by hand (409 `TALLY_CHARGE`).
-- The account also gives `unsigned` (not counted in the balance). A time correction is refused with 400 `TALLY_BEFORE_TIME`.
+- The account also gives `unsigned` (not counted in the balance). A time correction that would leave an unsigned entry, still signable, before the admission is refused with 400 `TALLY_BEFORE_TIME`.
 
 Tables `ipd_doctor_visit_fees`, `ipd_tally_entries`, `ipd_tally_signatures` (append-only, forced RLS, SELECT and INSERT only). Migrations `20261229110000`, `20261229110100`, `20261229110200`. Postman: `postman/collections/hospigo-ipd-tally.postman_collection.json`.
 
@@ -134,16 +135,16 @@ Tables `ipd_doctor_visit_fees`, `ipd_tally_entries`, `ipd_tally_signatures` (app
 
 No new call and no migration: four reads answer a few more fields.
 
-| Call                              | New fields                                                                          | Who receives them                     |
-| --------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
-| `GET /ipd/admissions/:id/account` | `billAlertPaise` (the branch's amount, 0 is off), `billAlert`                       | `ipd.charges.read` (the whole call)   |
-| `GET /ipd/admissions`             | `items[].billAlert` for patients in the hospital                                    | `ipd.charges.read`                    |
-| `GET /ipd/bed-board`              | `occupant.billAlert` and `waiting[].billAlert`                                      | `ipd.charges.read`                    |
-| `GET /ipd/dashboard`              | `money {depositsPaise, refundsPaise, discountsPaise}` since the hospital's midnight | `ipd.charges.read`                    |
-| `GET /ipd/dashboard`              | `refundsToApprove`                                                                  | `ipd.refunds.approve`                 |
-| `GET /ipd/dashboard`              | `tallyDaysToSign`, `tallyDaysMine`                                                  | `ipd.tally.write` or `ipd.tally.sign` |
+| Call                              | New fields                                                                          | Who receives them                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /ipd/admissions/:id/account` | `billAlertPaise` (the branch's amount, 0 is off), `billAlert`                       | `ipd.charges.read` (the whole call)                            |
+| `GET /ipd/admissions`             | `items[].billAlert` for patients in the hospital                                    | `ipd.charges.read`                                             |
+| `GET /ipd/bed-board`              | `occupant.billAlert` and `waiting[].billAlert`                                      | `ipd.charges.read` (and `ipd.admissions.read`, like the names) |
+| `GET /ipd/dashboard`              | `money {depositsPaise, refundsPaise, discountsPaise}` since the hospital's midnight | `ipd.charges.read`                                             |
+| `GET /ipd/dashboard`              | `refundsToApprove`                                                                  | `ipd.refunds.approve`                                          |
+| `GET /ipd/dashboard`              | `tallyDaysToSign`, `tallyDaysMine`                                                  | `ipd.tally.write` or `ipd.tally.sign`                          |
 
-- The alert is reached when the net charges (charges added, plus finished days not yet added, less discounts; today is not counted) are at least the branch amount. It only marks; nothing is sent and no bill is made.
+- The alert is reached when the net charges (charges added, plus finished days not yet added, less discounts) are at least the branch amount. Today's room rent and daily fees are not counted yet; other charges and signed visits dated today are. It only marks; nothing is sent and no bill is made.
 - A field that is not for the caller is absent, not false or zero.
 - `tallyDaysToSign` counts patient and day pairs of each doctor. For a signing doctor (`ipd.tally.sign` and an active doctor profile) it counts their own days and `tallyDaysMine` is true; for others it is the branch's.
 

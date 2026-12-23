@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD Phase 4, after the last review; branch feature/ipd-p4g-alerts, not pushed)
+
+- A deposit that may or may not have been saved is no longer called "not saved"; the tally form no longer gets stuck after a lost reply.
+- The approvals list and the list to sign say when they show only a part. Amounts keep their column name on a phone. Smaller layout and wording fixes. No database change. Fixes for 4d to 4f are on this branch too.
+
 ## 23 Dec 2026 (IPD 4g bill alert and dashboard figures; branch feature/ipd-p4g-alerts, not pushed)
 
 - A "Bill alert" mark on the patient file, admissions list and bed board once the charges reach the branch's alert amount, for people who may see charges.

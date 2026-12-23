@@ -117,7 +117,7 @@ Follows `docs/ipd/phase4-plan.md`. Decisions the plan did not state:
 - "Deposit held" on screens is deposits less refunds. The words say "To pay so far" (not "if discharged now": discharge is not built).
 - The receipt shows the attender (there is no payer field), has no "adjusted in the final bill" line (not built) and no duplicate mark.
 - The IPD deposit group shows in the daily collection, which needs the OPD module: a branch with IPD on and OPD off sees deposits only on the Inpatient screens.
-- Times of IPD money are stamped by the database, so a payment and its ledger row are on the same day.
+- Deposit receipts, payments, refunds and their ledger rows are stamped by the database, so a payment and its ledger row are on the same day. Other IPD rows (charges, discounts, requests, tally) carry the application's time.
 
 Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` but without `ipd.charges.read` can take a deposit but not see or reprint the history.
 
@@ -126,6 +126,7 @@ Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` b
 - The approvals list is for `ipd.refunds.approve` only; who asked sees the request's state on the patient file.
 - Approve sends the split that was shown and is refused if it changed (a review showed a deposit taken meanwhile would otherwise record cash for a UPI refund).
 - One reference number for each payment mode, written on every refund row of that mode.
+- A refund comes out of the latest deposit first, each part in that deposit's mode.
 - The screen says "Decline" and "Declined" as the design does (OPD says "Reject"). No discount requests: discounts are given directly. No bill column: there is no final bill yet.
 - Known gaps: no printed refund voucher; no count badge or bell for waiting requests; a custom role with `ipd.refunds.request` but without `ipd.charges.read` has no button on screen to ask with.
 
@@ -150,3 +151,9 @@ Limit to decide: a signed charge can be taken back only when **its own doctor** 
 - Reports and exports: the plan lists only the daily collection (done in 4d). The pharmacy line is left out (question 11: the pharmacy's admission reference does not match).
 
 Known limits: no bell or count badge for refunds or tally days; the admissions page also asks for the dashboard figures it does not show (a few extra indexed reads); a patient who is discharged is not marked in the list (there is no discharge yet).
+
+### After the last review of Phase 4
+
+- The approvals list and the doctor's list to sign say when they show only a part (100 and 500).
+- New admission: if no clear answer comes back for the deposit, the screen says it is not known whether it was saved, and keeps saying so however a later try is refused.
+- A table column can keep its name on a phone (`labelOnPhone`); used for the amounts of the IPD tables, so a bare figure never stands alone.
