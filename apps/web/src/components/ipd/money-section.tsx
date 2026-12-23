@@ -321,6 +321,11 @@ export function MoneyCharges({
     <div className="section-stack">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {account.discountAboveCharges ? <Alert tone="warning">{copy.discountAbove}</Alert> : null}
+      {account.billAlert ? (
+        <Alert tone="warning">
+          {fill(copy.alertReached, { amount: formatPaise(account.billAlertPaise) })}
+        </Alert>
+      ) : null}
       <div className="ipd-with-column">
         <div className="ipd-side">
           <IpdCard title={copy.daily} hint={copy.dailyHint}>
@@ -478,7 +483,14 @@ export function MoneyCharges({
         </div>
 
         <div className="ipd-side">
-          <IpdCard title={copy.billSoFar} hint={copy.noInterim}>
+          <IpdCard
+            title={copy.billSoFar}
+            hint={
+              account.billAlertPaise > 0
+                ? `${copy.noInterim} ${fill(copy.alertAt, { amount: formatPaise(account.billAlertPaise) })}.`
+                : copy.noInterim
+            }
+          >
             <KeyValues
               rows={[
                 [copy.roomFees, formatPaise(account.postedPaise - totals.other)],

@@ -412,6 +412,8 @@ describe('Admissions list and patient file', () => {
       discountPaise: 0,
       balancePaise: 100_000,
       discountAboveCharges: false,
+      billAlertPaise: 0,
+      billAlert: false,
       depositPaise: 0,
       refundedPaise: 0,
       depositHeldPaise: 0,

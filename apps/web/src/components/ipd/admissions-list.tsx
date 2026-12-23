@@ -182,7 +182,10 @@ export function AdmissionsList({
       id: 'status',
       header: copy.status,
       cell: (r) => (
-        <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
+        <span className="cluster">
+          <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
+          {r.billAlert ? <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge> : null}
+        </span>
       ),
     },
     {

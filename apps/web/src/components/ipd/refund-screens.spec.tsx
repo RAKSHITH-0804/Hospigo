@@ -157,6 +157,8 @@ const account: AccountView = {
   discountPaise: 0,
   balancePaise: 0,
   discountAboveCharges: false,
+  billAlertPaise: 0,
+  billAlert: false,
   depositPaise: 100_000,
   refundedPaise: 20_000,
   depositHeldPaise: 80_000,

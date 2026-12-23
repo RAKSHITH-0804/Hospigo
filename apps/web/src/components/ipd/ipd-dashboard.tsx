@@ -7,6 +7,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { Progress } from '@/components/ui/progress';
 import { StatCard } from '@/components/ui/stat-card';
+import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type { IpdCounts, Rooms } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
@@ -36,6 +37,7 @@ export function IpdDashboard({
   subtitle,
   canAdmit,
   canReadAdmissions,
+  canSignTally = false,
 }: {
   counts: IpdCounts | null;
   /** Null when this person may not read the rooms: the occupancy table is then left out. */
@@ -45,15 +47,40 @@ export function IpdDashboard({
   subtitle: string;
   canAdmit: boolean;
   canReadAdmissions: boolean;
+  /** ipd.tally.sign: the tally row then opens the list to sign. */
+  canSignTally?: boolean;
 }) {
   const copy = staffCopy.ipd.dashboard;
   const occupancy = rooms ? occupancyOf(rooms) : null;
+  const board = { href: '/app/ipd/beds', open: copy.openBoard };
   const todo = counts
     ? [
-        { id: 'waiting', n: counts.waiting, line: copy.waitingLine },
-        { id: 'cleaning', n: counts.cleaning, line: copy.cleaningLine },
+        { id: 'waiting', n: counts.waiting, line: copy.waitingLine, ...board },
+        { id: 'cleaning', n: counts.cleaning, line: copy.cleaningLine, ...board },
+        {
+          id: 'refunds',
+          n: counts.refundsToApprove ?? 0,
+          line: copy.refundsLine,
+          href: '/app/ipd/refunds',
+          open: copy.openApprovals,
+        },
+        {
+          id: 'tally',
+          n: counts.tallyDaysToSign ?? 0,
+          line: copy.tallyLine,
+          ...(canSignTally
+            ? { href: '/app/ipd/tally', open: copy.openTally }
+            : { href: '/app/ipd/admissions', open: copy.openAdmissions }),
+        },
       ].filter((t) => t.n > 0)
     : [];
+  const money = counts?.money
+    ? [
+        { id: 'deposits', what: copy.depositsTaken, paise: counts.money.depositsPaise },
+        { id: 'refunds', what: copy.refundsPaid, paise: counts.money.refundsPaise },
+        { id: 'discounts', what: copy.discountsGiven, paise: counts.money.discountsPaise },
+      ]
+    : null;
 
   return (
     <div className="section-stack">
@@ -125,6 +152,23 @@ export function IpdDashboard({
             )}
           </IpdCard>
         ) : null}
+        {money ? (
+          <IpdCard title={copy.moneyTitle}>
+            <DataTable
+              ariaLabel={copy.moneyTitle}
+              rows={money}
+              columns={[
+                { id: 'what', header: copy.moneyItem, cell: (m) => m.what },
+                {
+                  id: 'amount',
+                  header: copy.moneyAmount,
+                  align: 'end',
+                  cell: (m) => formatPaise(m.paise),
+                },
+              ]}
+            />
+          </IpdCard>
+        ) : null}
         {counts ? (
           <IpdCard title={copy.todo}>
             {todo.length === 0 ? (
@@ -143,9 +187,9 @@ export function IpdDashboard({
                     id: 'where',
                     header: copy.where,
                     align: 'end',
-                    cell: () => (
-                      <Link href="/app/ipd/beds" className="underline">
-                        {copy.openBoard}
+                    cell: (t) => (
+                      <Link href={t.href} className="underline">
+                        {t.open}
                       </Link>
                     ),
                   },

@@ -300,6 +300,9 @@ export function PatientFile({
               {file.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}
             </Badge>
             <Badge variant={STATUS_TONE[file.status]}>{staffCopy.ipd.statuses[file.status]}</Badge>
+            {account?.billAlert ? (
+              <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
+            ) : null}
             {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
             {file.cancelled ? null : (
               <DirectPrintButton
@@ -477,6 +480,13 @@ export function PatientFile({
                       ],
                     ]}
                   />
+                  {account.billAlertPaise > 0 ? (
+                    <p className="type-small text-muted-foreground">
+                      {fill(staffCopy.ipd.money.alertAt, {
+                        amount: formatPaise(account.billAlertPaise),
+                      })}
+                    </p>
+                  ) : null}
                 </IpdCard>
               ) : null}
               <BedHistory title={copy.history} rows={beds} />

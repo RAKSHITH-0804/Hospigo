@@ -69,7 +69,13 @@ export type BoardBed = {
   id: string;
   bedNo: number;
   status: BedStatus;
-  occupant: { admissionId: string; ipNumber: string; name: string; admittedAt: string } | null;
+  occupant: {
+    admissionId: string;
+    ipNumber: string;
+    name: string;
+    admittedAt: string;
+    billAlert?: boolean;
+  } | null;
 };
 
 export type WaitingPatient = {
@@ -116,6 +122,12 @@ export type IpdCounts = {
   waiting: number;
   /** The last 7 days, oldest first; counts only. */
   admissionsByDay: { date: string; count: number }[];
+  /** Only for who may see charges: since the hospital's midnight. */
+  money?: { depositsPaise: number; refundsPaise: number; discountsPaise: number };
+  /** Only for who may approve refunds. */
+  refundsToApprove?: number;
+  /** Only for who may write or sign the tally. */
+  tallyDaysToSign?: number;
 };
 
 /** Today's rate per day of each room category (read with ipd.admissions.create or ipd.beds.allot). */
@@ -147,6 +159,8 @@ export type AdmissionListItem = {
   bed: BedPlace | null;
   /** Deposit money held; only for who may see charges. */
   depositPaise?: number;
+  /** The charges reached the alert amount; only for who may see charges. */
+  billAlert?: boolean;
 };
 
 export type AdmissionList = {
@@ -186,6 +200,9 @@ export type AccountView = {
   discountPaise: number;
   balancePaise: number;
   discountAboveCharges: boolean;
+  /** The amount the branch is alerted at (0: none) and whether this account has reached it. */
+  billAlertPaise: number;
+  billAlert: boolean;
   depositPaise: number;
   refundedPaise: number;
   /** Deposits taken less what was refunded. */

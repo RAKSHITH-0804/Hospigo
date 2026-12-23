@@ -255,6 +255,9 @@ export function BedBoardScreen({
                               {bed.occupant.ipNumber} ·{' '}
                               {fill(copy.day, { n: String(stayDay(bed.occupant.admittedAt)) })}
                             </span>
+                            {bed.occupant.billAlert ? (
+                              <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
+                            ) : null}
                           </>
                         ) : (
                           <span className="type-small">{staffCopy.ipd.bedStatus[bed.status]}</span>
