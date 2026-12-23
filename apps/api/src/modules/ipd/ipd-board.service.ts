@@ -3,6 +3,7 @@ import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import type { IpdActor } from './ipd-actor';
 import { IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
+import { OVER_STATUSES } from './ipd-occupancy';
 
 export type BedStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING';
 
@@ -42,11 +43,11 @@ export class IpdBoardService {
         tx.ipdAdmission.findMany({
           where: {
             ...branch,
-            status: { not: 'DISCHARGED' },
+            status: { notIn: [...OVER_STATUSES] },
             assignments: { none: { toAt: null } },
           },
           include: { patient: true },
-          orderBy: { admittedAt: 'asc' },
+          orderBy: { effectiveAdmittedAt: 'asc' },
         }),
       ]);
       wards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -89,7 +90,7 @@ export class IpdBoardService {
           name: a.patient.name,
           uhid: a.patient.uhid,
           gender: a.patient.gender,
-          admittedAt: a.admittedAt,
+          admittedAt: a.correctedAdmittedAt ?? a.admittedAt,
         })),
       };
     });

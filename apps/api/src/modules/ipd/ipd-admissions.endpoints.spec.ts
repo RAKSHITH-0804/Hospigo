@@ -571,4 +571,318 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     expect(rows.find((r) => r.action === 'IPD_ADMISSION_CREATE')!.entityLabel).toBe(a.ipNumber);
     expect(JSON.stringify(rows.map((r) => [r.entityLabel, r.metadata]))).not.toContain('Anil');
   });
+
+  // ------------------------------------------------------------------ cancel and correct
+
+  const put = (path: string, token: string, body: object) =>
+    http().put(`/ipd/${path}`).set(auth(token)).send(body);
+
+  const fileOf = async (c: Cast, id: string) =>
+    (await get(`admissions/${id}`, c.reception).expect(200)).body;
+
+  const details = (c: Cast, version: number, extra: object = {}) => ({
+    version,
+    source: 'OPD',
+    consultantId: c.doctorId,
+    reason: 'Fever for observation',
+    mlc: false,
+    insured: false,
+    ...extra,
+  });
+
+  it('only an administrator cancels: the bed goes to cleaning and the record stays', async () => {
+    const c = await hospital('CA');
+    const patientId = await patient(c, 'M', 'Suresh Naik');
+    const a = await admit(c, patientId, c.beds.open[0]!);
+    for (const token of [c.reception, c.nurse, c.doctor, c.nobody]) {
+      await post(`admissions/${a.id}/cancel`, token, { reason: 'Wrong patient' }).expect(403);
+    }
+    await post(`admissions/${a.id}/cancel`, c.admin, {}).expect(400);
+    await post(`admissions/${a.id}/cancel`, c.admin, { reason: '   ' }).expect(400);
+    await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Wrong patient' }).expect(200);
+
+    expect((await boardBed(c, c.beds.open[0]!)).status).toBe('CLEANING');
+    const file = await fileOf(c, a.id);
+    expect(file).toMatchObject({
+      status: 'CANCELLED',
+      ipNumber: a.ipNumber,
+      bed: null,
+      cancelled: { reason: 'Wrong patient' },
+    });
+    expect(file.cancelled.by).toBeTruthy();
+    expect(file.history).toHaveLength(1);
+    expect(file.history[0].to).not.toBeNull();
+
+    const listed = async (status: string) =>
+      (await get(`admissions?status=${status}`, c.reception).expect(200)).body.items.map(
+        (r: { id: string }) => r.id,
+      );
+    expect(await listed('in')).toEqual([]);
+    expect(await listed('discharged')).toEqual([]);
+    expect(await listed('all')).toEqual([a.id]);
+    const counts = (await get('dashboard', c.reception).expect(200)).body;
+    expect(counts).toMatchObject({ bedsInUse: 0, admittedToday: 0, waiting: 0, cleaning: 1 });
+
+    // the patient can be admitted again, with a new IP number, even dated before the cancelled one
+    await post(`beds/${c.beds.open[0]}/cleaned`, c.reception).expect(200);
+    const again = await admit(c, patientId, c.beds.open[0]!, {
+      admittedAt: new Date(NOW.getTime() - 3_600_000).toISOString(),
+    });
+    expect(again.ipNumber).not.toBe(a.ipNumber);
+
+    const line = await owner.auditLog.findFirstOrThrow({
+      where: { tenantId: c.h.tenant, action: 'IPD_ADMISSION_CANCEL' },
+    });
+    expect(line.entityLabel).toBe(a.ipNumber);
+    expect(JSON.stringify(line.metadata)).not.toContain('Wrong');
+  });
+
+  it('a waiting admission can be cancelled; a cancelled or discharged one takes no change', async () => {
+    const c = await hospital('CB');
+    const a = await admit(c, await patient(c), null);
+    await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Entered twice' }).expect(200);
+    expect((await get('bed-board', c.reception).expect(200)).body.waiting).toEqual([]);
+
+    const refusals = [
+      await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Again' }),
+      await post(`admissions/${a.id}/bed`, c.reception, { bedId: c.beds.open[0] }),
+      await post(`admissions/${a.id}/transfer`, c.reception, {
+        bedId: c.beds.open[1],
+        fromBedId: c.beds.open[0],
+        reason: 'Move',
+      }),
+      await put(`admissions/${a.id}/details`, c.reception, details(c, 0)),
+      await post(`admissions/${a.id}/admitted-time`, c.admin, {
+        version: 0,
+        at: NOW.toISOString(),
+        reason: 'Late',
+      }),
+    ];
+    for (const r of refusals) {
+      expect([r.status, r.body.reason]).toEqual([409, 'ADMISSION_CANCELLED']);
+    }
+    // the database refuses too, even for the owner login
+    await expect(
+      owner.ipdAdmission.update({ where: { id: a.id }, data: { reason: 'x' } }),
+    ).rejects.toThrow(/cancelled admission/);
+
+    const gone = await admit(c, await patient(c), null);
+    await owner.ipdAdmission.update({ where: { id: gone.id }, data: { status: 'DISCHARGED' } });
+    await post(`admissions/${gone.id}/cancel`, c.admin, { reason: 'Late' }).expect(404);
+  });
+
+  it('keeps the old value of every edited detail, and refuses an edit from an old screen', async () => {
+    const c = await hospital('CC');
+    const a = await admit(c, await patient(c), c.beds.open[0]!);
+    for (const token of [c.nurse, c.doctor, c.nobody]) {
+      await put(`admissions/${a.id}/details`, token, details(c, 0)).expect(403);
+    }
+    await put(`admissions/${a.id}/details`, c.receptionEast, details(c, 0)).expect(404);
+    const same = await put(`admissions/${a.id}/details`, c.reception, details(c, 0)).expect(400);
+    expect(same.body.reason).toBe('NOTHING_TO_CHANGE');
+    for (const extra of [
+      { patientId: 'another' },
+      { ipNumber: '2026/0009' },
+      { admittedAt: NOW.toISOString() },
+      { status: 'CANCELLED' },
+      { bedId: c.beds.open[1] },
+      { consultantId: 'nosuchdoctor' },
+      { attenderPhone: 'abc' },
+    ]) {
+      await put(`admissions/${a.id}/details`, c.reception, details(c, 0, extra)).expect(400);
+    }
+
+    await put(
+      `admissions/${a.id}/details`,
+      c.reception,
+      details(c, 0, {
+        reason: 'Dengue suspected',
+        insured: true,
+        insurerName: 'National Insurance',
+        policyNumber: 'P-100',
+        attenderName: 'Meena',
+      }),
+    ).expect(200);
+    const stale = await put(
+      `admissions/${a.id}/details`,
+      c.reception,
+      details(c, 0, { reason: 'Something else' }),
+    ).expect(409);
+    expect(stale.body.reason).toBe('DETAILS_CHANGED');
+    await put(
+      `admissions/${a.id}/details`,
+      c.reception,
+      details(c, 1, { reason: 'Dengue', attenderName: 'Meena' }),
+    ).expect(200);
+
+    const file = await fileOf(c, a.id);
+    expect(file).toMatchObject({ reason: 'Dengue', insured: false, insurerName: null, version: 2 });
+    expect(file.changes).toHaveLength(2);
+    expect(file.changes[1].fields).toEqual(
+      expect.arrayContaining([
+        { field: 'reason', old: 'Fever for observation', new: 'Dengue suspected' },
+        { field: 'insured', old: false, new: true },
+        { field: 'attenderName', old: null, new: 'Meena' },
+      ]),
+    );
+    expect(file.changes[0].fields).toContainEqual({
+      field: 'insurerName',
+      old: 'National Insurance',
+      new: null,
+    });
+
+    const row = await owner.ipdAdmissionChange.findFirstOrThrow({ where: { admissionId: a.id } });
+    await expect(
+      owner.ipdAdmissionChange.update({ where: { id: row.id }, data: { reason: 'x' } }),
+    ).rejects.toThrow(/append-only/);
+    await expect(owner.ipdAdmissionChange.delete({ where: { id: row.id } })).rejects.toThrow(
+      /append-only/,
+    );
+    const lines = await owner.auditLog.findMany({
+      where: { tenantId: c.h.tenant, action: 'IPD_ADMISSION_UPDATE' },
+    });
+    expect(lines).toHaveLength(2);
+    expect(JSON.stringify(lines.map((l) => l.metadata))).not.toMatch(/Dengue|Meena|National/);
+  });
+
+  it('shows the names of the old and the new consultant in the history', async () => {
+    const c = await hospital('CD');
+    const a = await admit(c, await patient(c), null);
+    const person = await kit.person(c.h, 'doc2', [c.h.main], {
+      permissions: [],
+      scope: 'BRANCH',
+    });
+    const second = await owner.doctorProfile.create({
+      data: {
+        tenantId: c.h.tenant,
+        userId: person.id,
+        code: 'DR002',
+        printedName: 'Dr. Kavya Shetty',
+      },
+    });
+    await put(
+      `admissions/${a.id}/details`,
+      c.reception,
+      details(c, 0, { consultantId: second.id }),
+    ).expect(200);
+    expect((await fileOf(c, a.id)).changes[0].fields).toEqual([
+      { field: 'consultant', old: 'Dr. Prakash Rao', new: 'Dr. Kavya Shetty' },
+    ]);
+  });
+
+  it('only an administrator corrects the admission time, with a reason, within limits', async () => {
+    const c = await hospital('CE');
+    const a = await admit(c, await patient(c), c.beds.open[0]!);
+    const at = new Date(NOW.getTime() - 2 * 86_400_000).toISOString();
+    const path = `admissions/${a.id}/admitted-time`;
+    for (const token of [c.reception, c.nurse, c.nobody]) {
+      await post(path, token, { version: 0, at, reason: 'Came earlier' }).expect(403);
+    }
+    await post(path, c.admin, { version: 0, at }).expect(400);
+    await post(path, c.admin, {
+      version: 0,
+      at: new Date(NOW.getTime() + 3_600_000).toISOString(),
+      reason: 'x',
+    }).expect(400);
+    const old = await post(path, c.admin, {
+      version: 0,
+      at: new Date(NOW.getTime() - 40 * 86_400_000).toISOString(),
+      reason: 'x',
+    }).expect(400);
+    expect(old.body.reason).toBe('CORRECTION_TOO_EARLY');
+    await post(path, c.admin, { version: 0, at, reason: 'Came earlier' }).expect(200);
+
+    const file = await fileOf(c, a.id);
+    expect(file.admittedAt).toBe(at);
+    expect(file.recordedAdmittedAt).toBe(NOW.toISOString());
+    expect(file.history[0].from).toBe(NOW.toISOString());
+    expect(file.changes[0]).toMatchObject({
+      reason: 'Came earlier',
+      fields: [{ field: 'admittedAt', old: NOW.toISOString(), new: at }],
+    });
+    const row = await owner.ipdAdmission.findFirstOrThrow({ where: { id: a.id } });
+    expect(row.admittedAt.toISOString()).toBe(NOW.toISOString());
+    await expect(
+      owner.ipdAdmission.update({ where: { id: a.id }, data: { admittedAt: new Date() } }),
+    ).rejects.toThrow(/recorded time/);
+    // two days back: no longer admitted today
+    expect((await get('dashboard', c.reception).expect(200)).body.admittedToday).toBe(0);
+
+    await post(`admissions/${a.id}/transfer`, c.reception, {
+      bedId: c.beds.open[1],
+      fromBedId: c.beds.open[0],
+      reason: 'Move',
+    }).expect(200);
+    clock.set(new Date(NOW.getTime() + 7_200_000));
+    const late = await post(path, c.admin, {
+      version: 1,
+      at: new Date(NOW.getTime() + 3_600_000).toISOString(),
+      reason: 'x',
+    });
+    clock.set(NOW);
+    expect([late.status, late.body.reason]).toEqual([400, 'AFTER_FIRST_MOVE']);
+  });
+
+  it('sorts by the corrected time, and never moves a wait past the bed it ended in', async () => {
+    const c = await hospital('CG');
+    const first = await admit(c, await patient(c), null);
+    const second = await admit(c, await patient(c), null);
+    const day = 86_400_000;
+    const correct = (id: string, at: number, version = 0) =>
+      post(`admissions/${id}/admitted-time`, c.admin, {
+        version,
+        at: new Date(at).toISOString(),
+        reason: 'Came earlier',
+      });
+    await correct(second.id, NOW.getTime() - 3 * day).expect(200);
+    const list = (await get('admissions', c.reception).expect(200)).body.items;
+    expect(list.map((r: { id: string }) => r.id)).toEqual([first.id, second.id]);
+    const board = (await get('bed-board', c.reception).expect(200)).body;
+    expect(board.waiting.map((r: { admissionId: string }) => r.admissionId)).toEqual([
+      second.id,
+      first.id,
+    ]);
+
+    clock.set(new Date(NOW.getTime() + 7_200_000));
+    await post(`admissions/${first.id}/bed`, c.reception, { bedId: c.beds.open[0] }).expect(200);
+    clock.set(new Date(NOW.getTime() + 14_400_000));
+    const refused = await correct(first.id, NOW.getTime() + 10_800_000);
+    const allowed = await correct(first.id, NOW.getTime() + 3_600_000);
+    clock.set(NOW);
+    expect([refused.status, refused.body.reason]).toEqual([400, 'AFTER_BED_GIVEN']);
+    expect(allowed.status).toBe(200);
+  });
+
+  it('cancel and transfer at the same moment leave one consistent state', async () => {
+    const c = await hospital('CF');
+    for (let round = 0; round < 3; round += 1) {
+      const a = await admit(c, await patient(c), c.beds.open[0]!);
+      const [cancel, move] = await Promise.all([
+        post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Error' }),
+        post(`admissions/${a.id}/transfer`, c.reception, {
+          bedId: c.beds.open[1],
+          fromBedId: c.beds.open[0],
+          reason: 'Move',
+        }),
+      ]);
+      expect(cancel.status).toBe(200);
+      expect([200, 409]).toContain(move.status);
+      expect(await owner.ipdBedAssignment.count({ where: { admissionId: a.id, toAt: null } })).toBe(
+        0,
+      );
+      await owner.ipdBed.updateMany({
+        where: { tenantId: c.h.tenant },
+        data: { cleaningSince: null },
+      });
+    }
+  });
+
+  it('a new table that points at an admission must be added to what stops a cancel', async () => {
+    const rows = await owner.$queryRaw<{ name: string }[]>`
+      SELECT DISTINCT conrelid::regclass::text AS name FROM pg_constraint
+      WHERE contype = 'f' AND confrelid = 'ipd_admissions'::regclass ORDER BY 1`;
+    // bed history and the change history do not stop a cancel. Deposits, charges or sheets would:
+    // add their check to IpdAdmissionsService.cancel, then add the table here.
+    expect(rows.map((r) => r.name)).toEqual(['ipd_admission_changes', 'ipd_bed_assignments']);
+  });
 });

@@ -31,6 +31,15 @@ export const ADMISSION_LIMITS = {
 export function moment(body: Record<string, unknown>, field: string, now: Date): Date | null {
   const value = body[field];
   if (value === undefined || value === null || value === '') return null;
+  const at = instant(value, field, now);
+  if (at.getTime() < now.getTime() - ADMISSION_LIMITS.backDays * 86_400_000) {
+    return invalid(field, 'DATE_TOO_OLD');
+  }
+  return at;
+}
+
+/** An ISO instant with its zone that is not in the future. */
+function instant(value: unknown, field: string, now: Date): Date {
   if (
     typeof value !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value)
@@ -41,9 +50,6 @@ export function moment(body: Record<string, unknown>, field: string, now: Date):
   if (Number.isNaN(at.getTime())) return invalid(field, 'DATE_INVALID');
   if (at.getTime() > now.getTime() + ADMISSION_LIMITS.aheadMinutes * 60_000) {
     return invalid(field, 'DATE_IN_FUTURE');
-  }
-  if (at.getTime() < now.getTime() - ADMISSION_LIMITS.backDays * 86_400_000) {
-    return invalid(field, 'DATE_TOO_OLD');
   }
   // a device clock a few minutes fast means "now"
   return at > now ? now : at;
@@ -58,36 +64,29 @@ export function notBefore(at: Date, boundary: Date): Date {
   return at < boundary && minute(at) === minute(boundary) ? boundary : at;
 }
 
-export function parseAdmission(body: unknown, now: Date) {
-  const b = fields(body, [
-    'patientId',
-    'source',
-    'consultantId',
-    'reason',
-    'referredBy',
-    'mlc',
-    'insured',
-    'insurerName',
-    'policyNumber',
-    'attenderName',
-    'attenderRelation',
-    'attenderPhone',
-    'attenderAddress',
-    'admittedAt',
-    'bedId',
-    'idempotencyKey',
-  ]);
-  const key = b.idempotencyKey;
-  if (typeof key !== 'string' || !ADMISSION_LIMITS.keyPattern.test(key)) {
-    invalid('idempotencyKey', 'REQUIRED');
-  }
+const DETAIL_FIELDS = [
+  'source',
+  'consultantId',
+  'reason',
+  'referredBy',
+  'mlc',
+  'insured',
+  'insurerName',
+  'policyNumber',
+  'attenderName',
+  'attenderRelation',
+  'attenderPhone',
+  'attenderAddress',
+] as const;
+
+/** What can be typed at admission and corrected later. */
+function detailsOf(b: Record<string, unknown>) {
   const attenderPhone = optionalText(b, 'attenderPhone', 20);
   if (attenderPhone !== null && !ADMISSION_LIMITS.phonePattern.test(attenderPhone)) {
     invalid('attenderPhone', 'PHONE_INVALID');
   }
   const insured = flag(b, 'insured');
   return {
-    patientId: idField(b, 'patientId'),
     source: oneOf<IpdAdmissionSource>(b, 'source', ADMISSION_SOURCES),
     consultantId: idField(b, 'consultantId'),
     reason: text(b, 'reason', ADMISSION_LIMITS.reasonMax),
@@ -100,10 +99,52 @@ export function parseAdmission(body: unknown, now: Date) {
     attenderRelation: optionalText(b, 'attenderRelation', ADMISSION_LIMITS.relationMax),
     attenderPhone,
     attenderAddress: optionalText(b, 'attenderAddress', ADMISSION_LIMITS.addressMax),
+  };
+}
+
+export type AdmissionDetails = ReturnType<typeof detailsOf>;
+
+export function parseAdmission(body: unknown, now: Date) {
+  const b = fields(body, ['patientId', ...DETAIL_FIELDS, 'admittedAt', 'bedId', 'idempotencyKey']);
+  const key = b.idempotencyKey;
+  if (typeof key !== 'string' || !ADMISSION_LIMITS.keyPattern.test(key)) {
+    invalid('idempotencyKey', 'REQUIRED');
+  }
+  return {
+    patientId: idField(b, 'patientId'),
+    ...detailsOf(b),
     admittedAt: moment(b, 'admittedAt', now),
     bedId: b.bedId === undefined || b.bedId === null ? null : idField(b, 'bedId'),
     idempotencyKey: key as string,
   };
+}
+
+/** The version the person was looking at: an edit made from an old screen is refused. */
+function versionOf(b: Record<string, unknown>): number {
+  const value = b.version;
+  return Number.isInteger(value) && (value as number) >= 0
+    ? (value as number)
+    : invalid('version', 'REQUIRED');
+}
+
+export function parseDetails(body: unknown) {
+  const b = fields(body, ['version', ...DETAIL_FIELDS]);
+  return { version: versionOf(b), details: detailsOf(b) };
+}
+
+/** The corrected admission time. How far back it may go depends on the recorded time (service). */
+export function parseTimeCorrection(body: unknown, now: Date) {
+  const b = fields(body, ['version', 'at', 'reason']);
+  return {
+    version: versionOf(b),
+    at: instant(b.at, 'at', now),
+    reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2),
+  };
+}
+
+export function parseCancel(body: unknown) {
+  const b = fields(body, ['reason']);
+  return { reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2) };
 }
 
 export function parseAllot(body: unknown, now: Date) {

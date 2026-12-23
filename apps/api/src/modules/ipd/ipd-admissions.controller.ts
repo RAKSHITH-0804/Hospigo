@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { AuditRead, NotSensitive } from '../activity/activity.decorators';
@@ -10,6 +10,8 @@ import { IPD_MODULE, IPD_PERMISSIONS as P } from './ipd.config';
 
 const READ = [P.admissionsRead, { module: IPD_MODULE }] as const;
 const ALLOT = [P.bedsAllot, { module: IPD_MODULE }] as const;
+// held by the Admin and Super Admin roles only: for cancelling and for moving the admission time
+const ADMIN = [P.setupWrite, { module: IPD_MODULE }] as const;
 
 const STATUSES: readonly AdmissionFilter['status'][] = ['in', 'discharged', 'all'];
 
@@ -111,6 +113,29 @@ export class IpdAdmissionsController {
   @ApiOperation({ summary: 'Move to another bed; the old bed is then being cleaned' })
   transfer(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
     return this.admissions.transfer(actorOf(req), idOf(id), body);
+  }
+
+  @Put('admissions/:id/details')
+  @RequirePermission(P.admissionsCreate, { module: IPD_MODULE })
+  @ApiOperation({ summary: 'Correct the details typed at admission; old values are kept' })
+  edit(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.admissions.edit(actorOf(req), idOf(id), body);
+  }
+
+  @Post('admissions/:id/admitted-time')
+  @HttpCode(200)
+  @RequirePermission(...ADMIN)
+  @ApiOperation({ summary: 'Admin: say when the patient was really admitted, with a reason' })
+  correctTime(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.admissions.correctTime(actorOf(req), idOf(id), body);
+  }
+
+  @Post('admissions/:id/cancel')
+  @HttpCode(200)
+  @RequirePermission(...ADMIN)
+  @ApiOperation({ summary: 'Admin: cancel an admission made in error; the bed goes to cleaning' })
+  cancel(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.admissions.cancel(actorOf(req), idOf(id), body);
   }
 
   @Post('beds/:id/cleaned')

@@ -41,9 +41,15 @@ export async function takeBed(
     select: { id: true },
   });
   if (open) return conflict('BED_TAKEN');
-  // a date in the past must not overlap the person who was there before
+  // a date in the past must not overlap the person who was there before; a cancelled admission
+  // was entered in error, so nobody was there
   const last = await tx.ipdBedAssignment.findFirst({
-    where: { tenantId: actor.tenantId, bedId: bed.id, toAt: { not: null } },
+    where: {
+      tenantId: actor.tenantId,
+      bedId: bed.id,
+      toAt: { not: null },
+      admission: { status: { not: 'CANCELLED' } },
+    },
     orderBy: { toAt: 'desc' },
     select: { toAt: true },
   });

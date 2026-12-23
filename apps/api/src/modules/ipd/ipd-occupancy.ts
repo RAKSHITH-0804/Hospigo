@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma';
+import type { IpdAdmissionStatus, Prisma } from '../../generated/prisma';
 import type { TenantTx } from '../../database/tenant-db';
+
+/** An admission in one of these states is over: the patient is not in the hospital through it. */
+export const OVER_STATUSES = ['DISCHARGED', 'CANCELLED'] satisfies IpdAdmissionStatus[];
 
 export type BedScope = { categoryId: string } | { wardId: string } | { bedId: string };
 
