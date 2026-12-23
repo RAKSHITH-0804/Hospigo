@@ -316,6 +316,7 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       cleaning: 0,
       admittedToday: 1,
       waiting: 1,
+      admissionsByDay: expect.arrayContaining([{ date: '2026-11-24', count: 1 }]),
     });
     await post(`admissions/${waiting.id}/bed`, c.reception, { bedId: c.beds.open[0] }).expect(200);
     board = (await get('bed-board', c.nurse).expect(200)).body;
@@ -890,5 +891,135 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       'ipd_charges',
       'ipd_discounts',
     ]);
+  });
+
+  // ------------------------------------------------------------------ read-only fields of the screens
+
+  it('counts admissions of the last 7 days by the hospital calendar, without cancelled ones', async () => {
+    const c = await hospital('DA');
+    const day = 86_400_000;
+    const at = (days: number) => ({
+      admittedAt: new Date(NOW.getTime() - days * day).toISOString(),
+    });
+    await admit(c, await patient(c), null);
+    await admit(c, await patient(c), null, at(2));
+    await admit(c, await patient(c), null, at(2));
+    await admit(c, await patient(c), null, at(6));
+    await admit(c, await patient(c), null, at(7));
+    const wrong = await admit(c, await patient(c), null, at(1));
+    await post(`admissions/${wrong.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
+    const moved = await admit(c, await patient(c), null);
+    await post(`admissions/${moved.id}/admitted-time`, c.admin, {
+      version: 0,
+      at: at(3).admittedAt,
+      reason: 'Came earlier',
+    }).expect(200);
+
+    const counts = (await get('dashboard', c.reception).expect(200)).body;
+    expect(counts.admissionsByDay).toEqual([
+      { date: '2026-11-18', count: 1 },
+      { date: '2026-11-19', count: 0 },
+      { date: '2026-11-20', count: 0 },
+      { date: '2026-11-21', count: 1 },
+      { date: '2026-11-22', count: 2 },
+      { date: '2026-11-23', count: 0 },
+      { date: '2026-11-24', count: 1 },
+    ]);
+    expect(counts.admittedToday).toBe(1);
+    // the other branch counts its own
+    const east = (await get('dashboard', c.receptionEast).expect(200)).body;
+    expect(east.admissionsByDay.map((d: { count: number }) => d.count)).toEqual([
+      0, 0, 0, 0, 0, 0, 0,
+    ]);
+    await get('dashboard', c.doctor).expect(403);
+  });
+
+  it('gives the billing type on the list, filters by it and counts the insured in hospital', async () => {
+    const c = await hospital('DB');
+    const insured = await admit(c, await patient(c), null, {
+      insured: true,
+      insurerName: 'National Insurance',
+    });
+    const own = await admit(c, await patient(c), null);
+    const list = async (query: string) =>
+      (await get(`admissions${query}`, c.reception).expect(200)).body;
+    const ids = (body: { items: { id: string }[] }) => body.items.map((r) => r.id);
+    const all = await list('');
+    expect(all.insuredInHospital).toBe(1);
+    expect(all.items.map((r: { id: string; insured: boolean }) => [r.id, r.insured])).toEqual([
+      [own.id, false],
+      [insured.id, true],
+    ]);
+    expect(ids(await list('?billing=insurance'))).toEqual([insured.id]);
+    const selfPay = await list('?billing=selfpay');
+    expect(ids(selfPay)).toEqual([own.id]);
+    expect(selfPay.insuredInHospital).toBe(1);
+    await get('admissions?billing=cash', c.reception).expect(400);
+    // nothing about the insurer on the list
+    expect(JSON.stringify(all)).not.toContain('National');
+  });
+
+  it('gives the admission time of a bed only with the name, to who may read admissions', async () => {
+    const c = await hospital('DC');
+    await admit(c, await patient(c), c.beds.open[0]!, {
+      admittedAt: new Date(NOW.getTime() - 86_400_000).toISOString(),
+    });
+    const occupant = async (token: string) => {
+      const board = (await get('bed-board', token).expect(200)).body;
+      return board.wards
+        .flatMap((w: { beds: unknown[] }) => w.beds)
+        .find((b: { id: string }) => b.id === c.beds.open[0]).occupant;
+    };
+    expect((await occupant(c.reception)).admittedAt).toBe(
+      new Date(NOW.getTime() - 86_400_000).toISOString(),
+    );
+    const boardOnly = await kit.person(c.h, 'boardonly', [c.h.main], {
+      permissions: ['ipd.board.read'],
+      scope: 'BRANCH',
+    });
+    expect(await occupant(boardOnly.token(c.h.main))).toBeNull();
+  });
+
+  it('gives room rates to who admits or allots, and to nobody else', async () => {
+    const c = await hospital('DD');
+    await owner.ipdRoomRate.create({
+      data: {
+        tenantId: c.h.tenant,
+        branchId: c.h.main,
+        categoryId: c.categoryId,
+        ratePaise: 100_000,
+        effectiveFrom: new Date('2026-01-01'),
+        createdBy: c.userId,
+      },
+    });
+    await owner.ipdRoomRate.create({
+      data: {
+        tenantId: c.h.tenant,
+        branchId: c.h.main,
+        categoryId: c.categoryId,
+        ratePaise: 999_900,
+        effectiveFrom: new Date('2026-12-01'),
+        createdBy: c.userId,
+      },
+    });
+    const only = async (name: string, permissions: string[]) =>
+      (await kit.person(c.h, name, [c.h.main], { permissions, scope: 'BRANCH' })).token(c.h.main);
+    const creator = await only('creator', ['ipd.admissions.create']);
+    const allotter = await only('allotter', ['ipd.beds.allot']);
+    const reader = await only('billing', ['ipd.charges.read', 'ipd.board.read']);
+    for (const token of [creator, allotter, c.reception, c.admin]) {
+      const res = await get('room-rates', token).expect(200);
+      // the rate in force today, not the one to come
+      expect(res.body.items).toEqual([
+        { categoryId: c.categoryId, name: 'General', ratePaise: 100_000 },
+      ]);
+    }
+    for (const token of [c.nurse, c.doctor, reader, c.nobody]) {
+      await get('room-rates', token).expect(403);
+    }
+    await http().get('/ipd/room-rates').expect(401);
+    expect((await get('room-rates', c.receptionEast).expect(200)).body.items).toEqual([]);
+    // the rooms list a nurse may read still carries no rate
+    expect(JSON.stringify((await get('rooms', c.nurse).expect(200)).body)).not.toContain('100000');
   });
 });

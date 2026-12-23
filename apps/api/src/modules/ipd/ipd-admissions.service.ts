@@ -22,8 +22,15 @@ import {
   type AdmissionDetails,
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
+import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
-import { bringUpToDate, chargesOf, liveCharges, reverseDailyCharges } from './ipd-bring-up-to-date';
+import {
+  asDate,
+  bringUpToDate,
+  chargesOf,
+  liveCharges,
+  reverseDailyCharges,
+} from './ipd-bring-up-to-date';
 import { conflict, invalid, ipdError, isUniqueViolation, notFound } from './ipd-errors';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
@@ -56,6 +63,8 @@ export type AdmissionFilter = {
   status: 'in' | 'discharged' | 'all';
   consultantId: string | null;
   categoryId: string | null;
+  /** Null: insured and self-pay. */
+  insured: boolean | null;
   q: string;
   page: number;
 };
@@ -205,6 +214,38 @@ export class IpdAdmissionsService {
             bedNo: b.bedNo,
             status: b.assignments.length ? 'OCCUPIED' : b.cleaningSince ? 'CLEANING' : 'AVAILABLE',
           })),
+        })),
+      };
+    });
+  }
+
+  /**
+   * The rate per day in force today for each room category of the branch: reception explains the rooms to the
+   * family. Rates only, no patient and no bed.
+   */
+  async roomRates(actor: IpdActor) {
+    const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
+    return this.tenantDb.withTenant(async (tx) => {
+      const today = localDate(this.clock.now(), await this.zone(tx, actor.tenantId));
+      const categories = await tx.ipdRoomCategory.findMany({
+        where: { ...branch, removedAt: null },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          rates: {
+            where: { effectiveFrom: { lte: asDate(today) } },
+            orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+            take: 1,
+            select: { ratePaise: true },
+          },
+        },
+      });
+      return {
+        items: categories.map((c) => ({
+          categoryId: c.id,
+          name: c.name,
+          ratePaise: c.rates[0]?.ratePaise ?? null,
         })),
       };
     });
@@ -611,6 +652,7 @@ export class IpdAdmissionsService {
       ...(filter.status === 'in' ? { status: active() } : {}),
       ...(filter.status === 'discharged' ? { status: 'DISCHARGED' } : {}),
       ...(filter.consultantId ? { consultantId: filter.consultantId } : {}),
+      ...(filter.insured === null ? {} : { isInsured: filter.insured }),
       ...(filter.categoryId
         ? { assignments: { some: { ...open, categoryId: filter.categoryId } } }
         : {}),
@@ -625,8 +667,17 @@ export class IpdAdmissionsService {
         : {}),
     };
     return this.tenantDb.withTenant(async (tx) => {
-      const [total, rows] = await Promise.all([
+      const [total, insuredInHospital, rows] = await Promise.all([
         tx.ipdAdmission.count({ where }),
+        // the tile: insured patients in hospital now, whatever the list is filtered to
+        tx.ipdAdmission.count({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: actor.branchId,
+            status: active(),
+            isInsured: true,
+          },
+        }),
         tx.ipdAdmission.findMany({
           where,
           include: { ...PEOPLE, assignments: { where: open, include: BED_INCLUDE } },
@@ -637,6 +688,7 @@ export class IpdAdmissionsService {
       ]);
       return {
         total,
+        insuredInHospital,
         page: filter.page,
         pageSize: ADMISSION_LIMITS.pageSize,
         items: rows.map((r) => ({
@@ -647,6 +699,7 @@ export class IpdAdmissionsService {
           consultantName: consultantName(r.consultant),
           admittedAt: admittedTime(r),
           status: r.status,
+          insured: r.isInsured,
           bed: r.assignments[0] ? bedView(r.assignments[0]) : null,
         })),
       };
@@ -761,9 +814,12 @@ export class IpdAdmissionsService {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
     return this.tenantDb.withTenant(async (tx) => {
       const zone = await this.zone(tx, actor.tenantId);
-      const startOfDay = startOfLocalDay(localDate(this.clock.now(), zone), zone);
+      const today = localDate(this.clock.now(), zone);
+      const startOfDay = startOfLocalDay(today, zone);
+      // today and the six days before it, on the hospital's calendar
+      const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
       const usable = { ...branch, isActive: true, removedAt: null, ward: { isActive: true } };
-      const [beds, inUse, cleaning, admittedToday, waiting] = await Promise.all([
+      const [beds, inUse, cleaning, admittedToday, waiting, recent] = await Promise.all([
         tx.ipdBed.count({ where: usable }),
         tx.ipdBedAssignment.count({ where: { ...branch, toAt: null } }),
         tx.ipdBed.count({ where: { ...usable, cleaningSince: { not: null } } }),
@@ -777,8 +833,29 @@ export class IpdAdmissionsService {
         tx.ipdAdmission.count({
           where: { ...branch, status: active(), assignments: { none: { toAt: null } } },
         }),
+        tx.ipdAdmission.findMany({
+          where: {
+            ...branch,
+            status: { not: 'CANCELLED' },
+            effectiveAdmittedAt: { gte: startOfLocalDay(week[0]!, zone) },
+          },
+          select: { effectiveAdmittedAt: true },
+        }),
       ]);
-      return { bedsInUse: inUse, free: beds - inUse - cleaning, cleaning, admittedToday, waiting };
+      const perDay = new Map<string, number>();
+      for (const a of recent) {
+        const day = localDate(a.effectiveAdmittedAt!, zone);
+        perDay.set(day, (perDay.get(day) ?? 0) + 1);
+      }
+      return {
+        bedsInUse: inUse,
+        free: beds - inUse - cleaning,
+        cleaning,
+        admittedToday,
+        waiting,
+        // counts only, no patient
+        admissionsByDay: week.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
+      };
     });
   }
 }

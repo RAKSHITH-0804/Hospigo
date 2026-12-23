@@ -20,10 +20,15 @@ function filterOf(query: Record<string, unknown>): AdmissionFilter {
   const status = (one('status') || 'in') as AdmissionFilter['status'];
   if (!STATUSES.includes(status)) invalid('status', 'CHOICE_INVALID');
   const page = Number(one('page') || '1');
+  const billing = one('billing');
+  if (billing && billing !== 'insurance' && billing !== 'selfpay') {
+    invalid('billing', 'CHOICE_INVALID');
+  }
   return {
     status,
     consultantId: one('doctorId') ? idOf(one('doctorId'), 'doctorId') : null,
     categoryId: one('categoryId') ? idOf(one('categoryId'), 'categoryId') : null,
+    insured: billing ? billing === 'insurance' : null,
     q: one('q'),
     page: Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
   };
@@ -41,7 +46,9 @@ export class IpdAdmissionsController {
   @Get('dashboard')
   @NotSensitive()
   @RequirePermission(P.boardRead, { module: IPD_MODULE })
-  @ApiOperation({ summary: 'Beds in use and free, admitted today, waiting for a bed' })
+  @ApiOperation({
+    summary: 'Beds in use and free, admitted today, waiting, and admissions of the last 7 days',
+  })
   dashboard(@Req() req: HttpReq) {
     return this.admissions.dashboard(actorOf(req));
   }
@@ -65,10 +72,23 @@ export class IpdAdmissionsController {
     return this.admissions.rooms(actorOf(req));
   }
 
+  @Get('room-rates')
+  @NotSensitive()
+  @RequireAnyPermission([
+    { code: P.admissionsCreate, module: IPD_MODULE },
+    { code: P.bedsAllot, module: IPD_MODULE },
+  ])
+  @ApiOperation({ summary: 'Rate per day of each room category (to explain rooms to the family)' })
+  roomRates(@Req() req: HttpReq) {
+    return this.admissions.roomRates(actorOf(req));
+  }
+
   @Get('admissions')
   @AuditRead('IPD_ADMISSIONS_VIEW', 'IPD_ADMISSION')
   @RequirePermission(...READ)
-  @ApiOperation({ summary: 'Admissions of the branch: status, doctor, category, name/IP/bed' })
+  @ApiOperation({
+    summary: 'Admissions of the branch: status, doctor, category, billing, name/IP/bed',
+  })
   list(@Req() req: HttpReq, @Query() query: Record<string, unknown>) {
     return this.admissions.list(actorOf(req), filterOf(query));
   }

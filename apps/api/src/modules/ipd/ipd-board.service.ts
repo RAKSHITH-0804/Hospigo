@@ -79,6 +79,8 @@ export class IpdBoardService {
                       admissionId: admission.id,
                       ipNumber: admission.ipNumber,
                       name: admission.patient.name,
+                      // for "day N" on the bed; with the name, so only for who may read admissions
+                      admittedAt: admission.correctedAdmittedAt ?? admission.admittedAt,
                     }
                   : null,
             };
