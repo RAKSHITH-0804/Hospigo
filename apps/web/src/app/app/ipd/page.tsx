@@ -1,46 +1,45 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ComingLater } from '@/components/coming-later';
-import { Alert } from '@/components/ui/alert';
-import { PageHeader } from '@/components/ui/page-header';
-import { StatCard } from '@/components/ui/stat-card';
+import { IpdDashboard } from '@/components/ipd/ipd-dashboard';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
+import { dayInZone, hospitalTimeZone } from '@/lib/format-datetime';
+import { IPD_API, type IpdCounts, type Rooms } from '@/lib/ipd/types';
 import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
-import { IPD_API, type IpdCounts } from '@/lib/ipd/types';
+import { formatDateOnly } from '@/lib/patients/format';
 import { fetchStaffOnServer } from '@/lib/patients/server';
 
 export const metadata: Metadata = { title: staffCopy.ipd.dashboard.title };
 
-/** The IPD dashboard: simple counts for people who see the bed board; others go to their first page. */
+/** The IPD dashboard for people who see the bed board; others go to their first page. */
 export default async function IpdPage() {
-  const permissions = (await requireKind('HOSPITAL')).permissions ?? [];
+  const session = await requireKind('HOSPITAL');
+  const permissions = session.permissions ?? [];
   if (!permissions.includes('ipd.board.read')) {
     if (permissions.includes('ipd.admissions.read')) redirect('/app/ipd/admissions');
     if (permissions.includes('ipd.setup.write')) redirect(IPD_SETUP_HREF);
     return <ComingLater title={staffCopy.pageTitles.ipd} />;
   }
-  const copy = staffCopy.ipd.dashboard;
-  const result = await fetchStaffOnServer<IpdCounts>(IPD_API.dashboard);
-  const counts = result.status === 'ok' ? result.data : null;
+  // occupancy by category needs the rooms list, which the API gives to admissions readers and allotters only
+  const mayReadRooms =
+    permissions.includes('ipd.admissions.read') || permissions.includes('ipd.beds.allot');
+  const [counts, rooms] = await Promise.all([
+    fetchStaffOnServer<IpdCounts>(IPD_API.dashboard),
+    mayReadRooms ? fetchStaffOnServer<Rooms>(IPD_API.rooms) : null,
+  ]);
   return (
-    <div className="section-stack">
-      <PageHeader title={copy.title} description={copy.description} />
-      {counts ? (
-        <div className="stat-grid">
-          <StatCard label={copy.inUse} value={counts.bedsInUse} href="/app/ipd/beds" />
-          <StatCard label={copy.free} value={counts.free} href="/app/ipd/beds" />
-          <StatCard label={copy.cleaning} value={counts.cleaning} href="/app/ipd/beds" />
-          <StatCard
-            label={copy.today}
-            value={counts.admittedToday}
-            href={permissions.includes('ipd.admissions.read') ? '/app/ipd/admissions' : undefined}
-          />
-          <StatCard label={copy.waiting} value={counts.waiting} href="/app/ipd/beds" />
-        </div>
-      ) : (
-        <Alert tone="danger">{copy.loadError}</Alert>
-      )}
-    </div>
+    <IpdDashboard
+      counts={counts.status === 'ok' ? counts.data : null}
+      rooms={rooms?.status === 'ok' ? rooms.data : null}
+      subtitle={[
+        session.activeBranchName,
+        formatDateOnly(dayInZone(new Date(), hospitalTimeZone())),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      canAdmit={permissions.includes('ipd.admissions.create')}
+      canReadAdmissions={permissions.includes('ipd.admissions.read')}
+    />
   );
 }

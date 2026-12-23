@@ -1,0 +1,150 @@
+import Link from 'next/link';
+import { IpdCard } from '@/components/ipd/ipd-ui';
+import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
+import { DataTable } from '@/components/ui/data-table';
+import { PageHeader } from '@/components/ui/page-header';
+import { Progress } from '@/components/ui/progress';
+import { StatCard } from '@/components/ui/stat-card';
+import { staffCopy } from '@/config/staff-copy';
+import type { IpdCounts, Rooms } from '@/lib/ipd/types';
+import { fill } from '@/lib/opd/clinical-format';
+
+type Occupancy = { id: string; name: string; beds: number; used: number };
+
+/** Beds and beds in use of each room category that has a bed. */
+function occupancyOf(rooms: Rooms): Occupancy[] {
+  return rooms.categories
+    .map((c) => {
+      const beds = rooms.wards.filter((w) => w.categoryId === c.id).flatMap((w) => w.beds);
+      return {
+        id: c.id,
+        name: c.name,
+        beds: beds.length,
+        used: beds.filter((b) => b.status === 'OCCUPIED').length,
+      };
+    })
+    .filter((c) => c.beds > 0);
+}
+
+/** Counts of the branch today, occupancy by room category, and what waits for someone. */
+export function IpdDashboard({
+  counts,
+  rooms,
+  subtitle,
+  canAdmit,
+  canReadAdmissions,
+}: {
+  counts: IpdCounts | null;
+  /** Null when this person may not read the rooms: the occupancy table is then left out. */
+  rooms: Rooms | null;
+  subtitle: string;
+  canAdmit: boolean;
+  canReadAdmissions: boolean;
+}) {
+  const copy = staffCopy.ipd.dashboard;
+  const occupancy = rooms ? occupancyOf(rooms) : null;
+  const todo = counts
+    ? [
+        { id: 'waiting', n: counts.waiting, line: copy.waitingLine },
+        { id: 'cleaning', n: counts.cleaning, line: copy.cleaningLine },
+      ].filter((t) => t.n > 0)
+    : [];
+
+  return (
+    <div className="section-stack">
+      <PageHeader
+        title={copy.title}
+        description={subtitle}
+        actions={
+          canAdmit ? (
+            <Link href="/app/ipd/admissions/new" className={buttonVariants()}>
+              {copy.newAdmission}
+            </Link>
+          ) : null
+        }
+      />
+      {counts ? null : <Alert tone="danger">{copy.loadError}</Alert>}
+      {counts ? (
+        <div className="stat-grid">
+          <StatCard
+            label={copy.inUse}
+            value={fill(copy.inUseOf, {
+              n: String(counts.bedsInUse),
+              total: String(counts.bedsInUse + counts.free + counts.cleaning),
+            })}
+            href="/app/ipd/beds"
+          />
+          <StatCard label={copy.free} value={counts.free} href="/app/ipd/beds" />
+          <StatCard
+            label={copy.today}
+            value={counts.admittedToday}
+            href={canReadAdmissions ? '/app/ipd/admissions' : undefined}
+          />
+          <StatCard label={copy.waiting} value={counts.waiting} href="/app/ipd/beds" />
+          <StatCard label={copy.cleaning} value={counts.cleaning} href="/app/ipd/beds" />
+        </div>
+      ) : null}
+      <div className="settings-columns">
+        {occupancy ? (
+          <IpdCard title={copy.occupancy}>
+            {occupancy.length === 0 ? (
+              <p className="type-label">{copy.noBeds}</p>
+            ) : (
+              <DataTable
+                ariaLabel={copy.occupancy}
+                rows={occupancy}
+                columns={[
+                  { id: 'name', header: copy.category, cell: (c) => c.name },
+                  { id: 'beds', header: copy.beds, cell: (c) => c.beds, align: 'end' },
+                  { id: 'used', header: copy.used, cell: (c) => c.used, align: 'end' },
+                  {
+                    id: 'bar',
+                    header: copy.share,
+                    hideOnPhone: true,
+                    cell: (c) => <Progress value={c.used} max={c.beds} label={c.name} />,
+                  },
+                  {
+                    id: 'share',
+                    header: '%',
+                    align: 'end',
+                    cell: (c) => `${Math.round((c.used / c.beds) * 100)}%`,
+                  },
+                ]}
+              />
+            )}
+          </IpdCard>
+        ) : null}
+        {counts ? (
+          <IpdCard title={copy.todo}>
+            {todo.length === 0 ? (
+              <p className="type-label">{copy.nothing}</p>
+            ) : (
+              <DataTable
+                ariaLabel={copy.todo}
+                rows={todo}
+                columns={[
+                  {
+                    id: 'what',
+                    header: copy.what,
+                    cell: (t) => fill(t.line, { n: String(t.n) }),
+                  },
+                  {
+                    id: 'where',
+                    header: copy.where,
+                    align: 'end',
+                    cell: () => (
+                      <Link href="/app/ipd/beds" className="underline">
+                        {copy.openBoard}
+                      </Link>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </IpdCard>
+        ) : null}
+      </div>
+    </div>
+  );
+}
