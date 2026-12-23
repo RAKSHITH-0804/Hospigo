@@ -11,6 +11,8 @@ export const IPD_PERMISSIONS = {
   chargesWrite: 'ipd.charges.write',
   discountsApprove: 'ipd.discounts.approve',
   depositsCollect: 'ipd.deposits.collect',
+  refundsRequest: 'ipd.refunds.request',
+  refundsApprove: 'ipd.refunds.approve',
 } as const;
 
 export const IPD_LIMITS = {
@@ -48,4 +50,7 @@ export const IPD_AUDIT = {
   discountReverse: 'IPD_DISCOUNT_REVERSE',
   depositCreate: 'IPD_DEPOSIT_CREATE',
   receiptPrint: 'IPD_DEPOSIT_RECEIPT_PRINT',
+  refundRequestCreate: 'IPD_REFUND_REQUEST_CREATE',
+  refundApprove: 'IPD_REFUND_APPROVE',
+  refundReject: 'IPD_REFUND_REJECT',
 } as const;

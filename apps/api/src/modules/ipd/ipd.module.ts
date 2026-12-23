@@ -11,6 +11,8 @@ import { IpdBoardService } from './ipd-board.service';
 import { IpdDepositsController } from './ipd-deposits.controller';
 import { IpdDepositsService } from './ipd-deposits.service';
 import { IpdOccupancy } from './ipd-occupancy';
+import { IpdRefundsController } from './ipd-refunds.controller';
+import { IpdRefundsService } from './ipd-refunds.service';
 import { IpdSetupController } from './ipd-setup.controller';
 import { IpdSetupService } from './ipd-setup.service';
 
@@ -22,6 +24,7 @@ import { IpdSetupService } from './ipd-setup.service';
     IpdAdmissionsController,
     IpdAccountController,
     IpdDepositsController,
+    IpdRefundsController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -31,6 +34,7 @@ import { IpdSetupService } from './ipd-setup.service';
     IpdAdmissionsService,
     IpdAccountService,
     IpdDepositsService,
+    IpdRefundsService,
   ],
 })
 export class IpdModule {}

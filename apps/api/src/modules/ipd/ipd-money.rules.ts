@@ -58,3 +58,30 @@ export function parseDeposit(body: unknown) {
     idempotencyKey: keyOf(b),
   };
 }
+
+export function parseRefundRequest(body: unknown) {
+  const b = fields(body, ['amountPaise', 'reason', 'idempotencyKey']);
+  return {
+    amountPaise: whole(b, 'amountPaise', 1, IPD_LIMITS.amountMax),
+    reason: text(b, 'reason', MONEY_LIMITS.reasonMax),
+    idempotencyKey: keyOf(b),
+  };
+}
+
+/** An approval: a reference number for each payment mode that needs one, and an optional note. */
+export function parseApproval(body: unknown) {
+  const b = fields(body, ['references', 'note']);
+  const given = b.references ?? {};
+  if (typeof given !== 'object' || Array.isArray(given)) return invalid('references', 'NOT_TEXT');
+  const references = new Map<string, string>();
+  for (const code of Object.keys(given)) {
+    const value = optionalText(given as Record<string, unknown>, code, MONEY_LIMITS.referenceMax);
+    if (value) references.set(code, value);
+  }
+  return { references, note: optionalText(b, 'note', MONEY_LIMITS.reasonMax) };
+}
+
+export function parseRejection(body: unknown) {
+  const b = fields(body, ['note']);
+  return { note: text(b, 'note', MONEY_LIMITS.reasonMax) };
+}

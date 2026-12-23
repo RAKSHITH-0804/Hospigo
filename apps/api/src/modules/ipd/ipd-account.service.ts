@@ -75,7 +75,7 @@ export class IpdAccountService {
       const admission = await readAdmission(tx, actor, id);
       this.activity.label(admission.ipNumber);
       const zone = await hospitalZone(tx, actor.tenantId);
-      const [charges, discounts, due, payments, refunds] = await Promise.all([
+      const [charges, discounts, due, payments, refunds, requests] = await Promise.all([
         chargesOf(tx, actor.tenantId, id),
         discountsOf(tx, actor.tenantId, id),
         dueNow(tx, admission, now, zone),
@@ -90,7 +90,19 @@ export class IpdAccountService {
         }),
         tx.refund.findMany({
           where: { tenantId: actor.tenantId, admissionId: id },
-          select: { amountPaise: true },
+          include: {
+            paymentMode: { select: { name: true } },
+            refunder: { select: { displayName: true } },
+          },
+          orderBy: [{ refundedAt: 'asc' }, { id: 'asc' }],
+        }),
+        tx.refundRequest.findMany({
+          where: { tenantId: actor.tenantId, admissionId: id },
+          include: {
+            requester: { select: { displayName: true } },
+            decider: { select: { displayName: true } },
+          },
+          orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
         }),
       ]);
       const people = await tx.user.findMany({
@@ -125,6 +137,7 @@ export class IpdAccountService {
       const depositPaise = sum(payments);
       const refundedPaise = sum(refunds);
       const heldPaise = depositPaise - refundedPaise;
+      const asked = sum(requests.filter((r) => r.status === 'REQUESTED'));
       const undone = (
         row: IpdCharge | IpdDiscount | undefined,
         by: string | undefined,
@@ -156,6 +169,27 @@ export class IpdAccountService {
           referenceNo: p.referenceNo,
           at: p.paidAt,
           by: p.receiver.displayName,
+        })),
+        // what a new refund request may still ask for
+        refundablePaise: Math.max(heldPaise - asked, 0),
+        refunds: refunds.map((r) => ({
+          id: r.id,
+          amountPaise: r.amountPaise,
+          mode: r.paymentMode.name,
+          at: r.refundedAt,
+          by: r.refunder.displayName,
+        })),
+        refundRequests: requests.map((r) => ({
+          id: r.id,
+          amountPaise: r.amountPaise,
+          reason: r.reason,
+          status: r.status,
+          at: r.requestedAt,
+          by: r.requester.displayName,
+          decidedAt: r.decidedAt,
+          decidedBy: r.decider?.displayName ?? null,
+          decisionNote: r.decisionNote,
+          refundNumber: r.refundNumber,
         })),
         pending,
         charges: charges
