@@ -201,6 +201,8 @@ export type PatientOverviewData = {
   registeredBranchName: string;
   visits: { total: number; items: OverviewVisit[] } | null;
   bills: { total: number; netPaidPaise: number; items: OverviewBill[] } | null;
+  /** Inpatient deposits, which have no bill; only for who may see IPD charges, when there are any. */
+  ipdDeposits?: { depositPaise: number; refundedPaise: number };
   followUp: { until: string; days: number; doctorName: string } | null;
   samePhone: Array<{
     id: string;

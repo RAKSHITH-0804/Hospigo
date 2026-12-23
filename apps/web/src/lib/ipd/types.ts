@@ -6,6 +6,7 @@ export const IPD_API = {
   dashboard: '/ipd/dashboard',
   doctors: '/ipd/doctors',
   roomRates: '/ipd/room-rates',
+  receipts: '/ipd/receipts',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -132,6 +133,8 @@ export type AdmissionListItem = {
   status: AdmissionStatus;
   insured: boolean;
   bed: BedPlace | null;
+  /** Deposit money held; only for who may see charges. */
+  depositPaise?: number;
 };
 
 export type AdmissionList = {
@@ -139,6 +142,8 @@ export type AdmissionList = {
   total: number;
   /** Insured patients in hospital now, whatever the filters say. */
   insuredInHospital: number;
+  /** Deposit money held for the patients in hospital; only for who may see charges. */
+  depositsHeldPaise?: number;
   page: number;
   pageSize: number;
 };
@@ -169,6 +174,13 @@ export type AccountView = {
   discountPaise: number;
   balancePaise: number;
   discountAboveCharges: boolean;
+  depositPaise: number;
+  refundedPaise: number;
+  /** Deposits taken less what was refunded. */
+  depositHeldPaise: number;
+  /** Balance less the deposit held; negative when more is held than is owed. */
+  toPayPaise: number;
+  deposits: Deposit[];
   pending: { date: string; kind: string; amountPaise: number }[];
   charges: AccountCharge[];
   discounts: {
@@ -179,6 +191,39 @@ export type AccountView = {
     by: string;
     reversed: Undone | null;
   }[];
+};
+
+export type Deposit = {
+  /** The receipt. */
+  id: string;
+  receiptNumber: string;
+  amountPaise: number;
+  mode: string;
+  referenceNo: string | null;
+  at: string;
+  by: string;
+};
+
+export type DepositMode = { code: string; name: string; requiresReference: boolean };
+
+/** What the deposit box needs. A suggested amount of 0 means none is set. */
+export type DepositOptions = {
+  modes: DepositMode[];
+  suggestedPaise: number;
+  suggestedSurgeryPaise: number;
+};
+
+export type DepositReceipt = {
+  receiptNumber: string;
+  at: string;
+  amountPaise: number;
+  modes: { name: string; referenceNo: string | null }[];
+  receivedBy: string;
+  ipNumber: string;
+  patientName: string;
+  uhid: string;
+  attenderName: string | null;
+  attenderRelation: string | null;
 };
 
 export type AdmissionChange = {

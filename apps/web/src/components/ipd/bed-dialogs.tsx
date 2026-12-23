@@ -13,8 +13,11 @@ import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { fill } from '@/lib/opd/clinical-format';
 
-/** One change sent once; a refusal stays in the window (and the free beds are read again). */
-export function useBedChange(onDone: () => void) {
+/**
+ * One change sent once; a refusal stays in the window (and the free beds are read again). `onDone` gets what
+ * the change made when it succeeded, and nothing when the window is only closed.
+ */
+export function useBedChange(onDone: (made?: { id: string }) => void) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -30,7 +33,7 @@ export function useBedChange(onDone: () => void) {
     busy.current = false;
     setSaving(false);
     if (result.ok) {
-      onDone();
+      onDone(result.data);
       return;
     }
     refused.current = true;

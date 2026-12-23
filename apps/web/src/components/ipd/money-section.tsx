@@ -1,17 +1,24 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AddChargeDialog, DiscountDialog, ReverseDialog } from '@/components/ipd/money-dialogs';
+import {
+  AddChargeDialog,
+  DepositDialog,
+  DiscountDialog,
+  ReverseDialog,
+} from '@/components/ipd/money-dialogs';
+import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
-import { formatDate, formatDateAndTime } from '@/lib/format-datetime';
+import { dayInZone, formatDate, formatDateAndTime, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AccountCharge, AccountView, Undone } from '@/lib/ipd/types';
+import type { AccountCharge, AccountView, Deposit, Undone } from '@/lib/ipd/types';
+import { printPaths } from '@/lib/print/direct-print';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 
@@ -90,6 +97,40 @@ export function summaryOf(account: AccountView) {
   return { other, roomFees: account.chargesPaise - other, days: days.size };
 }
 
+/** One line of the posting log: a charge, or money received. */
+type LogRow = { id: string; date: string; what: string; amountPaise: number; state: string };
+
+/** The deposits of the account, newest first, each with its receipt. */
+function DepositList({ deposits, canCollect }: { deposits: Deposit[]; canCollect: boolean }) {
+  const copy = staffCopy.ipd.money;
+  if (deposits.length === 0)
+    return <p className="type-small text-muted-foreground">{copy.noDeposit}</p>;
+  return (
+    <ul className="row-list">
+      {[...deposits].reverse().map((d) => (
+        <li key={d.id} className="stack-tight">
+          <span className="cluster-between">
+            <span className="type-small">
+              {[formatDateAndTime(d.at), d.mode, d.referenceNo].filter(Boolean).join(' · ')}
+            </span>
+            <strong className="type-label-strong">{formatPaise(d.amountPaise)}</strong>
+          </span>
+          <span className="type-small text-muted-foreground">
+            {[fill(copy.receiptLine, { number: d.receiptNumber }), d.by].join(' · ')}
+          </span>
+          {canCollect ? (
+            <DirectPrintButton
+              path={printPaths.depositReceipt(d.id)}
+              label={copy.printReceipt}
+              variant="outline"
+            />
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type BedRow = { id: string; bed: string; category: string; from: string; to: string | null };
 
 /** The beds of the stay, as both tabs list them. */
@@ -128,6 +169,8 @@ type ChargesProps = {
   canWrite: boolean;
   /** ipd.discounts.approve */
   canApprove: boolean;
+  /** ipd.deposits.collect */
+  canCollect?: boolean;
   beds?: BedRow[];
 };
 
@@ -137,12 +180,13 @@ export function MoneyCharges({
   state,
   canWrite,
   canApprove,
+  canCollect = false,
   beds = [],
 }: ChargesProps) {
   const copy = staffCopy.ipd.money;
   const { account, error, setError } = state;
   const [dialog, setDialog] = useState<
-    'charge' | 'discount' | { path: string; title: string } | null
+    'charge' | 'discount' | 'deposit' | { path: string; title: string } | null
   >(null);
   const [adding, setAdding] = useState(false);
   const busy = useRef(false);
@@ -178,6 +222,23 @@ export function MoneyCharges({
     c.source === 'DAILY'
       ? [copy.kinds[c.kind], c.description].filter(Boolean).join(': ')
       : c.description;
+  const log: LogRow[] = [
+    ...[...account.charges].reverse().map((c) => ({
+      id: c.id,
+      date: c.date,
+      what: what(c),
+      amountPaise: c.amountPaise,
+      state: c.reversed ? reversedText(c.reversed) : copy.added,
+    })),
+    ...account.deposits.map((d) => ({
+      id: d.id,
+      date: dayInZone(new Date(d.at), hospitalTimeZone()),
+      what: fill(copy.depositIn, { mode: d.mode }),
+      amountPaise: d.amountPaise,
+      state: d.by,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const held = account.depositHeldPaise;
 
   return (
     <div className="section-stack">
@@ -277,26 +338,22 @@ export function MoneyCharges({
             )}
           </IpdCard>
 
-          {account.charges.length > 0 ? (
+          {log.length > 0 ? (
             <IpdCard title={copy.log}>
-              <DataTable
+              <DataTable<LogRow>
                 ariaLabel={copy.log}
                 stackOnPhone
-                rows={[...account.charges].reverse()}
+                rows={log}
                 columns={[
                   { id: 'day', header: copy.logDay, cell: (c) => formatDate(c.date), nowrap: true },
-                  { id: 'what', header: copy.description, cell: what },
+                  { id: 'what', header: copy.description, cell: (c) => c.what },
                   {
                     id: 'amount',
                     header: copy.amount,
                     align: 'end',
                     cell: (c) => formatPaise(c.amountPaise),
                   },
-                  {
-                    id: 'state',
-                    header: copy.logState,
-                    cell: (c) => (c.reversed ? reversedText(c.reversed) : copy.added),
-                  },
+                  { id: 'state', header: copy.logState, cell: (c) => c.state },
                 ]}
               />
             </IpdCard>
@@ -317,6 +374,11 @@ export function MoneyCharges({
                 ],
                 [copy.discounts, formatPaise(account.discountPaise)],
                 [copy.balance, formatPaise(account.balancePaise)],
+                [copy.depositHeld, held !== 0 ? formatPaise(held) : null],
+                [
+                  account.toPayPaise < 0 ? copy.leftOver : copy.toPay,
+                  held !== 0 ? formatPaise(Math.abs(account.toPayPaise)) : null,
+                ],
               ]}
             />
             {account.open && canWrite ? (
@@ -332,6 +394,17 @@ export function MoneyCharges({
               </div>
             ) : null}
           </IpdCard>
+
+          {account.deposits.length > 0 || (account.open && canCollect) ? (
+            <IpdCard title={copy.depositHistory} hint={copy.depositNote}>
+              <DepositList deposits={account.deposits} canCollect={canCollect} />
+              {account.open && canCollect ? (
+                <Button type="button" onClick={() => setDialog('deposit')}>
+                  {copy.takeDeposit}
+                </Button>
+              ) : null}
+            </IpdCard>
+          ) : null}
 
           {canApprove || account.discounts.length > 0 ? (
             <IpdCard title={copy.discountTitle} hint={copy.discountHint}>
@@ -381,6 +454,13 @@ export function MoneyCharges({
         <AddChargeDialog
           admissionId={admissionId}
           account={account}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'deposit' ? (
+        <DepositDialog
+          admissionId={admissionId}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />

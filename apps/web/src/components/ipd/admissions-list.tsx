@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
 import { StatCard } from '@/components/ui/stat-card';
+import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
@@ -166,6 +167,17 @@ export function AdmissionsList({
         </Badge>
       ),
     },
+    // the money column only comes with the right to see charges
+    ...(initial?.depositsHeldPaise === undefined
+      ? []
+      : [
+          {
+            id: 'deposit',
+            header: copy.deposit,
+            align: 'end' as const,
+            cell: (r: AdmissionListItem) => (r.depositPaise ? formatPaise(r.depositPaise) : ''),
+          },
+        ]),
     {
       id: 'status',
       header: copy.status,
@@ -209,6 +221,9 @@ export function AdmissionsList({
         {counts ? <StatCard label={copy.admittedToday} value={counts.admittedToday} /> : null}
         {counts ? <StatCard label={copy.waiting} value={counts.waiting} /> : null}
         {initial ? <StatCard label={copy.insured} value={initial.insuredInHospital} /> : null}
+        {initial?.depositsHeldPaise !== undefined ? (
+          <StatCard label={copy.depositsHeld} value={formatPaise(initial.depositsHeldPaise)} />
+        ) : null}
       </div>
       <div className="kit-toolbar">
         <FilterTabs

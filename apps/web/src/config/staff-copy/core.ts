@@ -515,6 +515,8 @@ export const coreCopy = {
         noVisits: 'No visits yet.',
         noBills: 'No bills yet.',
         totalPaid: 'Total paid',
+        ipdDeposits: 'IPD deposits',
+        ipdRefunds: 'IPD deposits refunded',
         viewAllVisits: 'View all visits',
         viewAllBills: 'View all bills',
         registeredOn: 'Registered on',

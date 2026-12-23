@@ -147,6 +147,7 @@ export function PatientOverview({
   const visits = data?.visits ?? null;
   const latest = visits?.items[0] ?? null;
   const bills = data?.bills ?? null;
+  const ipd = data?.ipdDeposits ?? null;
   const showFee = visits?.items.some((v) => v.feePaise !== undefined) ?? false;
   const showDiagnosis = Boolean(latest && latest.diagnosis);
 
@@ -224,6 +225,23 @@ export function PatientOverview({
           ) : (
             <p className="type-label text-muted-foreground">{o.noVisits}</p>
           )}
+        </Card>
+      ) : null}
+
+      {ipd ? (
+        <Card title={o.ipdDeposits} testId="overview-ipd-deposits">
+          <ul className="overview-list">
+            <li className="overview-list-row">
+              <span className="text-muted-foreground">{o.ipdDeposits}</span>
+              <b className="overview-total">{formatPaise(ipd.depositPaise)}</b>
+            </li>
+            {ipd.refundedPaise > 0 ? (
+              <li className="overview-list-row">
+                <span className="text-muted-foreground">{o.ipdRefunds}</span>
+                <b className="overview-total">{formatPaise(ipd.refundedPaise)}</b>
+              </li>
+            ) : null}
+          </ul>
         </Card>
       ) : null}
 

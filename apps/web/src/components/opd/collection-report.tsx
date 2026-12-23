@@ -10,18 +10,12 @@ import type {
   DailyCollectionReport,
   ReportFilterOptions,
 } from '@/lib/opd/reports-types';
+import { billTypeLabel } from '@/lib/opd/bill-type-label';
 
 const copy = staffCopy.opd.reports;
 
 function billTypeName(row: CollectionRow): string {
-  switch (row.key) {
-    case 'CONSULTATION':
-      return copy.billTypeConsultation;
-    case 'INVESTIGATION':
-      return copy.billTypeInvestigation;
-    default:
-      return row.name;
-  }
+  return billTypeLabel(row.key, row.name);
 }
 
 const NO_DEPARTMENT_KEY = '(none)';
@@ -283,9 +277,7 @@ function chosenLabels(query: ReportQuery, options: ReportFilterOptions): string[
     out.push(f.department === NO_DEPARTMENT_KEY ? copy.noDepartment : f.department);
   }
   if (f.billType) {
-    out.push(
-      f.billType === 'CONSULTATION' ? copy.billTypeConsultation : copy.billTypeInvestigation,
-    );
+    out.push(billTypeLabel(f.billType));
   }
   if (f.test) {
     out.push(options.tests.find((t) => t.code === f.test)?.name ?? f.test);

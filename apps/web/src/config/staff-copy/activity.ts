@@ -76,6 +76,8 @@ export const activityCopy = {
     IPD_ADMISSIONS_VIEW: 'Admissions list opened',
     IPD_ADMISSION_VIEW: 'Patient file opened',
     IPD_ADMISSION_SLIP_PRINT: 'Admission slip printed',
+    IPD_DEPOSIT_CREATE: 'Deposit taken',
+    IPD_DEPOSIT_RECEIPT_PRINT: 'Deposit receipt printed',
     AUTH_LOGIN_SUCCESS: 'Signed in',
     AUTH_LOGIN_FAILED: 'Sign-in failed',
     AUTH_LOGIN_FAILED_UNKNOWN_HOSPITAL: 'Sign-in failed (hospital code not known)',

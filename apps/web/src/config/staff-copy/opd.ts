@@ -70,6 +70,7 @@ export const opdCopy = {
     colVisits: 'Visits',
     billTypeConsultation: 'Consultation',
     billTypeInvestigation: 'Tests',
+    billTypeIpdDeposit: 'IPD deposit',
     emptyTitle: 'No money collected on this day',
     emptyDescription: 'No payments or refunds were recorded for this day.',
     loadErrorTitle: 'The report could not be loaded',

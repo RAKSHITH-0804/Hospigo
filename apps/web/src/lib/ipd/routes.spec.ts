@@ -15,7 +15,10 @@ describe('the Inpatient calls a browser may make', () => {
     expect(isAllowedIpdCall('GET', ['admissions', 'abc12345', 'account'])).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['charges', 'abc12345', 'reverse'])).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['discounts', 'abc12345', 'reverse'])).not.toBeNull();
-    expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'deposits'])).toBeNull();
+    expect(isAllowedIpdCall('GET', ['deposit-options'])?.path).toBe('/ipd/deposit-options');
+    expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'deposits'])).not.toBeNull();
+    // the receipt is read by the print page on the server, never by the browser
+    expect(isAllowedIpdCall('GET', ['receipts', 'abc12345', 'print'])).toBeNull();
     expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'admitted-time'])).not.toBeNull();
   });
 

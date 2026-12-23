@@ -8,6 +8,7 @@ import {
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
+import { DepositDialog } from '@/components/ipd/money-dialogs';
 import {
   BedHistory,
   MoneyCharges,
@@ -84,6 +85,10 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
       by: file.cancelled.by,
       what: fill(copy.eventCancelled, { reason: file.cancelled.reason }),
     });
+  }
+  for (const d of account?.deposits ?? []) {
+    const amount = formatPaise(d.amountPaise);
+    events.push({ id: d.id, at: d.at, by: d.by, what: fill(copy.eventDeposit, { amount }) });
   }
   for (const d of account?.discounts ?? []) {
     const amount = formatPaise(d.amountPaise);
@@ -172,14 +177,16 @@ export function PatientFile({
     errorCode: string | null;
     canWrite: boolean;
     canApprove: boolean;
+    /** ipd.deposits.collect */
+    canCollect?: boolean;
   } | null;
 }) {
   const copy = staffCopy.ipd.file;
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
-  const [dialog, setDialog] = useState<'give' | 'transfer' | 'edit' | 'time' | 'cancel' | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | null
+  >(null);
   const [tab, setTab] = useState('overview');
   const accountState = useAccount({
     admissionId,
@@ -210,6 +217,7 @@ export function PatientFile({
   }
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
+  const canCollect = Boolean(money?.canCollect) && open;
   const account = money ? accountState.account : null;
   const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
@@ -303,6 +311,12 @@ export function PatientFile({
                 <StatCard label={copy.billedDays} value={totals.days} />
                 <StatCard label={copy.chargesSoFar} value={formatPaise(account.chargesPaise)} />
                 <StatCard label={copy.balance} value={formatPaise(account.balancePaise)} />
+                {account.depositPaise > 0 ? (
+                  <StatCard
+                    label={staffCopy.ipd.money.depositHeld}
+                    value={formatPaise(account.depositHeldPaise)}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>
@@ -379,16 +393,25 @@ export function PatientFile({
               ) : null}
             </div>
             <div className="ipd-side ipd-first">
-              {open && (canAllot || canEdit || canAdmin) ? (
+              {open && (canAllot || canEdit || canAdmin || canCollect) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
+                    {canCollect ? (
+                      <Button type="button" onClick={() => setDialog('deposit')}>
+                        {copy.addDeposit}
+                      </Button>
+                    ) : null}
                     {canAllot && !file.bed ? (
                       <Button type="button" onClick={() => setDialog('give')}>
                         {staffCopy.ipd.waiting.give}
                       </Button>
                     ) : null}
                     {canAllot && file.bed ? (
-                      <Button type="button" onClick={() => setDialog('transfer')}>
+                      <Button
+                        type="button"
+                        variant={canCollect ? 'outline' : 'default'}
+                        onClick={() => setDialog('transfer')}
+                      >
                         {copy.transfer}
                       </Button>
                     ) : null}
@@ -418,6 +441,10 @@ export function PatientFile({
                       [staffCopy.ipd.money.other, formatPaise(totals.other)],
                       [staffCopy.ipd.money.discounts, formatPaise(account.discountPaise)],
                       [copy.balance, formatPaise(account.balancePaise)],
+                      [
+                        staffCopy.ipd.money.depositHeld,
+                        account.depositPaise > 0 ? formatPaise(account.depositHeldPaise) : null,
+                      ],
                     ]}
                   />
                 </IpdCard>
@@ -435,11 +462,19 @@ export function PatientFile({
             state={accountState}
             canWrite={money.canWrite}
             canApprove={money.canApprove}
+            canCollect={money.canCollect}
             beds={beds}
           />
         </TabPanel>
       ) : null}
 
+      {dialog === 'deposit' ? (
+        <DepositDialog
+          admissionId={file.id}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
       {dialog === 'edit' ? (
         <EditAdmissionDialog
           file={file}

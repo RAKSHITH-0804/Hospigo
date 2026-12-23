@@ -39,6 +39,8 @@ export const IPD_ROUTES: readonly Route[] = [
   { method: 'POST', path: 'charges/:id/reverse' },
   { method: 'POST', path: 'admissions/:id/discounts' },
   { method: 'POST', path: 'discounts/:id/reverse' },
+  { method: 'GET', path: 'deposit-options' },
+  { method: 'POST', path: 'admissions/:id/deposits' },
   { method: 'POST', path: 'admissions' },
   { method: 'POST', path: 'admissions/:id/bed' },
   { method: 'POST', path: 'admissions/:id/transfer' },

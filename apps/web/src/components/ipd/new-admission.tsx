@@ -5,11 +5,19 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdmissionFields, AttenderFields, EMPTY_DETAILS } from '@/components/ipd/admission-fields';
 import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
+import {
+  depositBody,
+  DepositFields,
+  NO_DEPOSIT,
+  useDepositOptions,
+  type DepositBody,
+} from '@/components/ipd/deposit-fields';
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
@@ -17,6 +25,7 @@ import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import type { IpdDoctor } from '@/lib/ipd/types';
+import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
 import { ABORTED_CODE, buildListPath, patientsApi } from '@/lib/patients/client';
 import { ageDisplay, genderLabel } from '@/lib/patients/format';
@@ -33,6 +42,7 @@ export function NewAdmissionScreen({
   doctors,
   canAllot,
   canRegister,
+  canCollect = false,
   canReadAdmissions = true,
   canReadBoard = true,
 }: {
@@ -40,6 +50,8 @@ export function NewAdmissionScreen({
   /** ipd.beds.allot: without it the patient can only be put on the waiting list. */
   canAllot: boolean;
   canRegister: boolean;
+  /** ipd.deposits.collect */
+  canCollect?: boolean;
   /** ipd.admissions.read and ipd.board.read: without them there is nowhere to link back to. */
   canReadAdmissions?: boolean;
   canReadBoard?: boolean;
@@ -62,6 +74,13 @@ export function NewAdmissionScreen({
   const key = useRef(newIdempotencyKey());
   const half = useRef(false);
   const typedFor = useRef<string | null>(null);
+  const deposits = useDepositOptions(canCollect);
+  const [deposit, setDeposit] = useState(NO_DEPOSIT);
+  const depositKey = useRef(newIdempotencyKey());
+  /** Set when the patient was admitted but the deposit was refused: never admit a second time. */
+  const [unpaid, setUnpaid] = useState<{ id: string; body: DepositBody; reason: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (patient || query.trim().length < 2) {
@@ -101,6 +120,34 @@ export function NewAdmissionScreen({
     setBedId('');
     setError(null);
     key.current = newIdempotencyKey();
+    depositKey.current = newIdempotencyKey();
+  }
+
+  /** The deposit of an admission that exists now; it opens the patient file when it is saved. */
+  async function takeDeposit(admissionId: string, body: DepositBody) {
+    const paid = await ipdSend('POST', `admissions/${admissionId}/deposits`, {
+      ...body,
+      idempotencyKey: depositKey.current,
+    });
+    if (paid.ok) {
+      router.push(`/app/ipd/admissions/${admissionId}`);
+      return;
+    }
+    busy.current = false;
+    setSaving(false);
+    setUnpaid({ id: admissionId, body, reason: ipdErrorMessage(paid) });
+  }
+
+  async function retryDeposit() {
+    if (busy.current || !unpaid || !deposits.options) return;
+    const body = depositBody(deposit, deposits.options);
+    if (typeof body === 'string' || body === null) {
+      setUnpaid({ ...unpaid, reason: body ?? staffCopy.ipd.money.needAmount });
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    await takeDeposit(unpaid.id, body);
   }
 
   async function save(withBed: boolean) {
@@ -122,6 +169,12 @@ export function NewAdmissionScreen({
       setError(missing);
       return;
     }
+    // the deposit is checked before anyone is admitted
+    const paying = canCollect && deposits.options ? depositBody(deposit, deposits.options) : null;
+    if (typeof paying === 'string') {
+      setError(paying);
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setError(null);
@@ -136,7 +189,8 @@ export function NewAdmissionScreen({
     });
     if (result.ok) {
       // stays busy: the page is left
-      router.push(`/app/ipd/admissions/${result.data.id}`);
+      if (paying) await takeDeposit(result.data.id, paying);
+      else router.push(`/app/ipd/admissions/${result.data.id}`);
       return;
     }
     busy.current = false;
@@ -153,6 +207,42 @@ export function NewAdmissionScreen({
   const patientLine = (p: PatientListItem) =>
     [ageDisplay(p), genderLabel(p.gender), p.phone, p.uhid].filter(Boolean).join(' · ');
   const doctor = doctors.find((d) => d.id === form.consultantId);
+  const depositPaise = canCollect ? parseRupeesToPaise(deposit.amount) : null;
+
+  if (unpaid) {
+    return (
+      <div className="section-stack">
+        <PageHeader title={copy.title} />
+        <Alert tone="warning">{fill(copy.depositFailed, { reason: unpaid.reason })}</Alert>
+        {deposits.options ? (
+          <IpdCard title={fill(copy.depositTitle, { n: canAllot ? '5' : '4' })}>
+            <DepositFields
+              options={deposits.options}
+              draft={deposit}
+              onChange={setDeposit}
+              disabled={saving}
+            />
+          </IpdCard>
+        ) : null}
+        <div className="form-actions form-actions-end">
+          <Link
+            href={`/app/ipd/admissions/${unpaid.id}`}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {copy.openFile}
+          </Link>
+          <Button
+            type="button"
+            disabled={saving}
+            className="touch-target"
+            onClick={() => void retryDeposit()}
+          >
+            {saving ? copy.saving : copy.depositRetry}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="section-stack">
@@ -281,6 +371,23 @@ export function NewAdmissionScreen({
               </IpdCard>
             ) : null}
 
+            {canCollect && deposits.options ? (
+              <IpdCard
+                title={fill(copy.depositTitle, { n: canAllot ? '5' : '4' })}
+                hint={copy.depositHint}
+              >
+                <DepositFields
+                  options={deposits.options}
+                  draft={deposit}
+                  onChange={setDeposit}
+                  disabled={saving}
+                />
+              </IpdCard>
+            ) : null}
+            {canCollect && deposits.failed ? (
+              <Alert tone="warning">{staffCopy.ipd.deposit.optionsFailed}</Alert>
+            ) : null}
+
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <div className="form-actions form-actions-end">
               <Button
@@ -327,13 +434,18 @@ export function NewAdmissionScreen({
                         : []),
                     ]
                   : []),
+                ...(depositPaise
+                  ? [[copy.summaryDeposit, formatPaise(depositPaise)] as [string, string]]
+                  : []),
                 [copy.billing, form.insured ? copy.insurance : copy.selfPay],
               ]}
             />
             <p className="type-small text-muted-foreground">{copy.ipNote}</p>
           </IpdCard>
           <IpdCard title={copy.printsTitle}>
-            <p className="type-small">{copy.printsText}</p>
+            <p className="type-small">
+              {depositPaise ? `${copy.printsText} ${copy.printsDeposit}` : copy.printsText}
+            </p>
           </IpdCard>
         </div>
       </div>

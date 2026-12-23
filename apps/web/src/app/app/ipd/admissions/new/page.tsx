@@ -20,6 +20,7 @@ export default async function NewAdmissionPage() {
       doctors={doctors.status === 'ok' ? doctors.data.items : []}
       canAllot={permissions.includes('ipd.beds.allot')}
       canRegister={permissions.includes('patients.registry.write')}
+      canCollect={permissions.includes('ipd.deposits.collect')}
       canReadAdmissions={permissions.includes('ipd.admissions.read')}
       canReadBoard={permissions.includes('ipd.board.read')}
     />

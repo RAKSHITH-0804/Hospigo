@@ -2,6 +2,12 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBedChange as useDialogSave } from '@/components/ipd/bed-dialogs';
+import {
+  depositBody,
+  DepositFields,
+  NO_DEPOSIT,
+  useDepositOptions,
+} from '@/components/ipd/deposit-fields';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -10,6 +16,7 @@ import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type { AccountView } from '@/lib/ipd/types';
 import { newIdempotencyKey } from '@/lib/opd/client';
+import { printDirect, printPaths } from '@/lib/print/direct-print';
 
 type Props = { onClose: () => void; onDone: () => void };
 
@@ -22,7 +29,8 @@ function MoneyDialog({
   onClose,
   onDone,
   children,
-}: Props & {
+}: Omit<Props, 'onDone'> & {
+  onDone: (made?: { id: string }) => void;
   title: string;
   submitLabel: string;
   path: string;
@@ -181,6 +189,36 @@ export function ReverseDialog({
         maxLength={160}
         onChange={(e) => setReason(e.target.value)}
       />
+    </MoneyDialog>
+  );
+}
+
+/** Take a deposit; its receipt goes to the print window as soon as it is saved. */
+export function DepositDialog({ admissionId, onClose, onDone }: Props & { admissionId: string }) {
+  const copy = staffCopy.ipd.deposit;
+  const { options, failed } = useDepositOptions(true);
+  const [draft, setDraft] = useState(NO_DEPOSIT);
+  return (
+    <MoneyDialog
+      title={staffCopy.ipd.money.takeDeposit}
+      submitLabel={copy.submit}
+      path={`admissions/${admissionId}/deposits`}
+      onClose={onClose}
+      onDone={(made) => {
+        if (made) void printDirect(printPaths.depositReceipt(made.id));
+        onDone();
+      }}
+      check={() => {
+        if (!options) return copy.optionsFailed;
+        return depositBody(draft, options) ?? staffCopy.ipd.money.needAmount;
+      }}
+    >
+      {failed ? <Alert tone="danger">{copy.optionsFailed}</Alert> : null}
+      {options ? (
+        <DepositFields options={options} draft={draft} onChange={setDraft} />
+      ) : failed ? null : (
+        <p className="type-label">{staffCopy.kit.loading}</p>
+      )}
     </MoneyDialog>
   );
 }
