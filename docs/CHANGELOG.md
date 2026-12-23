@@ -1,5 +1,11 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
+
+- An Admin or Super Admin can take a signed tally charge off the bill when its doctor cannot, with a reason; the log holds who and the IP number.
+- The database itself refuses to cancel an admission that holds deposit money, whichever login writes.
+- Migrations `20261230100000_ipd_tally_admin_take_back` and `20261230110000_ipd_cancel_deposit_guard`.
+
 ## 23 Dec 2026 (IPD Phase 4, after the last review; branch feature/ipd-p4g-alerts, not pushed)
 
 - A deposit that may or may not have been saved is no longer called "not saved"; the tally form no longer gets stuck after a lost reply.

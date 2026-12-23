@@ -140,7 +140,7 @@ Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` b
 - The doctor's list is on its own tab ("Billing tally"); "My IPD patients" is not built. No pen signature box (who and when are stored). No separate price list card (prices are in the drop-down).
 - The ready-made Doctor role has `ipd.tally.sign` but not `ipd.tally.write`, unchanged: a doctor writes entries only if given that right.
 
-Limit to decide: a signed charge can be taken back only when **its own doctor** signs the reversal. If that doctor has left, an Admin can only give a discount of the same amount. Letting an Admin countersign would be a new money permission.
+A signed charge could be taken back only when its own doctor signed the reversal. Changed in 4h (below).
 
 ## Phase 4g: bill alert and dashboard figures (branch feature/ipd-p4g-alerts)
 
@@ -168,7 +168,19 @@ Two things differ from what you might expect:
 Follow-ups, noticed and not fixed:
 
 - The final bill step must subtract applied deposits (`DEPOSIT_APPLIED`) from the held, refundable and refund-split sums, decide how a bill paid from a deposit is refunded, and test that it cannot be collected twice.
-- The database does not stop an admission that holds deposit money from being set to `CANCELLED`; only the API does. A guard would need a new migration.
 - The main dashboard's "all branches" view counts money over the visit branches for someone who reads bills on one branch only (it did before Phase 4; deposits are now in it).
 - The "By doctor" table of the collection report is cut off at the right on a 1440 px screen (it did before).
-- A signed tally charge can be taken back only with its own doctor's signature.
+
+## Phase 4h: two money fixes (branch feature/ipd-p4h-fixes)
+
+Rakshith's answers to the two open points of Phase 4.
+
+**Taking a signed tally charge back without its doctor.** A holder of `ipd.discounts.approve` (Super Admin and Admin; no new permission code) can, with a reason. The doctor's own path is unchanged.
+
+- The take back stays its own reversal entry, never an edit. If a nurse had already written it, that entry is completed, not replaced; the Admin's reason is kept on their signature and on the reversed charge.
+- What stands in for the doctor is a signature row marked `by_admin`. The database lets a marked signature only on a take back, needs its reason and request key, and still lets an unmarked one only from the doctor of the entry.
+- **The app does not try to tell whether the doctor "cannot" sign** (left, on leave, unreachable): there is no dependable sign of that. The person who takes it off says why, and the log holds who. The same person could already waive the amount with a discount, so no new money power is given. To limit it to doctors whose login or profile is off would be a small change.
+- It is on the Billing tally tab of the patient file only ("Take off bill"), not on the Approvals screen.
+- One case is detectable and refused (`OWN_ENTRY`): an approver who is the entry's doctor and can finish alone (may sign, and the take back is written or theirs to write) uses their own path, so the record does not say "without the doctor" about a doctor who could have signed. If they cannot (profile off, right removed, no one has written it and they may not) the Admin way is open to them.
+
+**The database keeps an admission with deposit money from being cancelled** (`ipd_admissions_guard_cancel`, "held" being `ipd_deposit_left`, so money applied to a final bill no longer counts). The API's own check stays and answers first. The trigger also refuses a cancel from a REPEATABLE READ or SERIALIZABLE transaction: its snapshot can miss a deposit committed while the update waited for the row (shown by a test). The application and a plain `psql` session use READ COMMITTED.

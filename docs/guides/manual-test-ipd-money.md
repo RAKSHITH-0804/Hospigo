@@ -38,3 +38,11 @@ npm run prisma:migrate -w @hospigo/api
 1. The patient shows **Bill alert** on the patient file, the admissions list and the bed board (the Nurse sees no mark).
 2. IPD **Dashboard**: **Money today** shows the deposits, the refund and any discount. **Waiting for action** lists refunds to approve and tally days to sign.
 3. Try **Cancel Admission** on this patient: refused while deposit money is held.
+
+## 6. Taking a charge off without the doctor (Nurse, then Super Admin)
+
+1. As Nurse: add one **Consultant visit** by Dr. Vinayak Hegde. As the doctor: **Sign** it.
+2. As Nurse: the entry offers **Take back** only, never **Take off bill**.
+3. As Super Admin: the patient file, **Billing tally**, **Take off bill** beside that visit. Press the button in the window with no reason: it asks for one. Type a reason and press **Take off bill**.
+4. The visit is struck through: "Taken off the bill by …, without the doctor's signature: …". On **Charges and deposits** the charge is reversed. The doctor has nothing to sign for it.
+5. Activity log: **Tally charge taken back without the doctor's signature**, with your name and the IP number.

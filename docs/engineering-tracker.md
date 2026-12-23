@@ -294,5 +294,6 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 4e: deposit refunds and approvals                            | Built, not pushed | `feature/ipd-p4e-refunds`                                                        |
 | Phase 4f: billing tally, signatures, visit fees                    | Built, not pushed | `feature/ipd-p4f-tally`; migrations `20261229110000` to `20261229110200`         |
 | Phase 4g: bill alert, IPD money and waiting work on dashboard      | Built, not pushed | `feature/ipd-p4g-alerts`                                                         |
+| Phase 4h: Admin take back of a tally charge, cancel guard          | Built, not pushed | `feature/ipd-p4h-fixes`; migrations `20261230100000`, `20261230110000`           |
 | IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                   |
 | Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                  |
