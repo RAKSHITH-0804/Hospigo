@@ -711,7 +711,7 @@ export const ipdCopy = {
     takeOffTitle: 'Take {what} off the bill?',
     takeOffText:
       'It comes off now, without the signature of the doctor. Use this only when the doctor cannot sign. The record keeps your name and reason.',
-    takenOff: 'Taken off the bill by {name} without the doctor: {reason}',
+    takenOff: "Taken off the bill by {name}, without the doctor's signature: {reason}",
     reason: 'Reason',
     signTitle: 'Doctor signs the tally',
     signHint: 'Signing charges your visits and procedures.',
@@ -807,6 +807,7 @@ export const ipdCopy = {
       ENTRY_WITHDRAWN: 'An entry was taken back meanwhile. Look again.',
       NOTHING_TO_SIGN: 'There is nothing to sign. Look again.',
       NOT_SIGNED: 'That entry is not signed, so it is not on the bill. Use Take back.',
+      OWN_ENTRY: 'This is your own entry. Use Take back, then sign the take back.',
       NO_VISIT_FEE: "Set the doctor's visit fee in IPD setup first.",
       TOO_MANY: 'Too many at once. Sign some first.',
       NO_PROCEDURE_PRICE: 'That procedure has no price yet.',

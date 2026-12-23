@@ -13,6 +13,10 @@ SET search_path = pg_catalog, public
 AS $$
 BEGIN
   PERFORM opd_assert_tenant(NEW.tenant_id);
+  -- an older snapshot could miss a deposit committed while this update waited for the row
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'an admission is cancelled only in a read committed transaction' USING ERRCODE = '23514';
+  END IF;
   IF ipd_deposit_left(NEW.tenant_id, NEW.id) > 0 THEN
     RAISE EXCEPTION 'an admission that holds deposit money cannot be cancelled' USING ERRCODE = '23514';
   END IF;

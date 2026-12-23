@@ -78,6 +78,11 @@ export class IpdTallyService {
     return this.access.can(IPD_PERMISSIONS.discountsApprove, actor.branchId, IPD_MODULE);
   }
 
+  /** May sign, which with a doctor profile of their own makes an entry theirs to take back. */
+  private signs(actor: IpdActor) {
+    return this.access.can(IPD_PERMISSIONS.tallySign, actor.branchId, IPD_MODULE);
+  }
+
   /** The items a procedure can be: the hospital's priced test items. */
   async procedures(actor: IpdActor) {
     const money = await this.seesMoney(actor);
@@ -105,7 +110,11 @@ export class IpdTallyService {
 
   /** The tally of an admission, with what the caller may sign. Amounts only with ipd.charges.read. */
   async view(actor: IpdActor, id: string) {
-    const [money, approves] = await Promise.all([this.seesMoney(actor), this.approves(actor)]);
+    const [money, approves, signs] = await Promise.all([
+      this.seesMoney(actor),
+      this.approves(actor),
+      this.signs(actor),
+    ]);
     const now = this.clock.now();
     return this.tenantDb.withTenant(async (tx) => {
       const admission = await readAdmission(tx, actor, id);
@@ -168,9 +177,11 @@ export class IpdTallyService {
             mine,
             canSign:
               open && mine && !signature && (e.reversesId ? signed.has(e.reversesId) : !reversal),
-            // a charged entry whose take back no one has signed yet, whether or not it was written
+            // a charged entry whose take back no one has signed yet, whether or not it was written; not
+            // for the doctor of the entry, who can sign it themselves
             canTakeBack:
               approves &&
+              !(mine && signs) &&
               open &&
               !e.reversesId &&
               Boolean(signature) &&
@@ -297,6 +308,7 @@ export class IpdTallyService {
   async takeBackWithoutDoctor(actor: IpdActor, entryId: string, body: unknown) {
     const now = this.clock.now();
     const input = parseReversal(body);
+    const signs = await this.signs(actor);
     return moneyWrite(this.tenantDb, async (tx) => {
       const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
       const found = await tx.ipdTallyEntry.findFirst({ where: { id: entryId, ...scope } });
@@ -326,6 +338,10 @@ export class IpdTallyService {
       }
       // an entry no one has signed is not on the bill: it is withdrawn like any other
       if (!signature) return conflict('NOT_SIGNED');
+      // the doctor of the entry can sign its take back, so this is not for them
+      if (signs && (await this.ownDoctor(tx, actor))?.id === found.doctorProfileId) {
+        return conflict('OWN_ENTRY');
+      }
       assertOpen(admission);
       await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
       const reversal =

@@ -424,6 +424,17 @@ describe('IPD money rules of the database (hospigo_test)', () => {
     expect(await owner.payment.count({ where: { admissionId: d.id } })).toBe(0);
   });
 
+  it('refuses a cancel from an older snapshot, which cannot see a deposit just taken', async () => {
+    const d = await ipd.admit(c, 0, null);
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await db.query('SELECT 1 FROM ipd_admissions WHERE id = $1', [d.id]);
+    await openDeposit(d.id);
+    await appDb.query('COMMIT');
+    await expect(cancelByHand(d.id)).rejects.toThrow(/read committed/);
+    await db.query('ROLLBACK');
+    expect(await statusOf(d.id)).toBe('ADMITTED');
+  });
+
   it('runs the cancel guard with the rights of the table owner and a pinned search path', async () => {
     const [fn] = await owner.$queryRaw<{ definer: boolean; config: string[]; open: boolean }[]>`
       SELECT prosecdef AS definer, proconfig AS config,

@@ -642,6 +642,7 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     const a = await admit(c, 2);
     const waiting = await add(c, a.id);
     expect((await takeOff(c, waiting).expect(409)).body.reason).toBe('NOT_SIGNED');
+    expect((await tally(c, a.id, c.admin)).entries[0].canTakeBack).toBe(false);
     const visit = await signedVisit(c, a.id);
     for (const token of [c.nurse, c.doctor, c.reception, c.reader, c.approver, c.nobody]) {
       await takeOff(c, visit, token).expect(403);
@@ -667,6 +668,35 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     expect((await takeOff(c, signedBack).expect(409)).body.reason).toBe('NOT_REVERSIBLE');
   });
 
+  it('leaves an approver who is the doctor of the entry to their own path, while they can sign', async () => {
+    const c = await hospital('TX');
+    const a = await admit(c, 2);
+    // the Super Admin is also a doctor of the hospital
+    const own = await owner.doctorProfile.create({
+      data: { tenantId: c.h.tenant, userId: c.adminId, code: 'DR003', printedName: 'Dr. Asha Rao' },
+    });
+    await put(`visit-fees/${own.id}`, c.admin, {
+      feePaise: VISIT_FEE,
+      effectiveFrom: '2026-11-24',
+    }).expect(200);
+    const visit = await add(c, a.id, { doctorId: own.id });
+    await sign(c, [visit], c.admin).expect(200);
+    expect((await tally(c, a.id, c.admin)).entries[0].canTakeBack).toBe(false);
+    expect((await takeOff(c, visit).expect(409)).body.reason).toBe('OWN_ENTRY');
+    expect(await owner.ipdTallyEntry.count({ where: { admissionId: a.id } })).toBe(1);
+    // another approver may, and so may they once they can no longer sign as that doctor
+    const boss = await kit.person(c.h, 'boss', [c.h.main], {
+      permissions: ['ipd.discounts.approve', 'ipd.charges.read'],
+      scope: 'BRANCH',
+    });
+    const other = await tally(c, a.id, boss.token(c.h.main));
+    expect(other.entries[0].canTakeBack).toBe(true);
+    await owner.doctorProfile.update({ where: { id: own.id }, data: { active: false } });
+    expect((await tally(c, a.id, c.admin)).entries[0].canTakeBack).toBe(true);
+    await takeOff(c, visit).expect(200);
+    expect(await tallyCharges(a.id)).toHaveLength(2);
+  });
+
   it('writes nothing when the Admin take back would leave the discounts above the charges', async () => {
     const c = await hospital('TW');
     const a = await admit(c, 0);
@@ -685,6 +715,7 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     const late = await signedVisit(c, b.id, { date: '2026-11-24' });
     await owner.ipdAdmission.update({ where: { id: b.id }, data: { status: 'DISCHARGED' } });
     expect((await takeOff(c, late).expect(409)).body.reason).toBe('ADMISSION_CLOSED');
+    expect((await tally(c, b.id, c.admin)).entries[0].canTakeBack).toBe(false);
   });
 
   it('takes a charge off once, whether the request repeats or two people act at once', async () => {
