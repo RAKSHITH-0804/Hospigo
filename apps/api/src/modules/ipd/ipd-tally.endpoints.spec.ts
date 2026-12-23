@@ -697,6 +697,47 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     expect(await tallyCharges(a.id)).toHaveLength(2);
   });
 
+  it('does not strand an approving doctor who may sign but not write the tally', async () => {
+    const c = await hospital('TY');
+    const a = await admit(c, 2);
+    const person = await kit.person(c.h, 'signer', [c.h.main], {
+      permissions: [
+        'ipd.discounts.approve',
+        'ipd.tally.sign',
+        'ipd.charges.read',
+        'ipd.admissions.read',
+      ],
+      scope: 'BRANCH',
+    });
+    const token = person.token(c.h.main);
+    const own = await owner.doctorProfile.create({
+      data: {
+        tenantId: c.h.tenant,
+        userId: person.id,
+        code: 'DR004',
+        printedName: 'Dr. Ravi Shet',
+      },
+    });
+    await put(`visit-fees/${own.id}`, c.admin, {
+      feePaise: VISIT_FEE,
+      effectiveFrom: '2026-11-24',
+    }).expect(200);
+    const first = await add(c, a.id, { doctorId: own.id });
+    const second = await add(c, a.id, { doctorId: own.id });
+    await sign(c, [first, second], token).expect(200);
+    const offered = async () =>
+      (await tally(c, a.id, token)).entries
+        .filter((e: { reversesId: string | null }) => !e.reversesId)
+        .map((e: { canTakeBack: boolean }) => e.canTakeBack);
+    // nothing written and no right to write it: they cannot finish on their own path
+    expect(await offered()).toEqual([true, true]);
+    await takeOff(c, first, token).expect(200);
+    // once someone has written the take back, signing it is theirs
+    await reverse(c, second).expect(201);
+    expect(await offered()).toEqual([false, false]);
+    expect((await takeOff(c, second, token).expect(409)).body.reason).toBe('OWN_ENTRY');
+  });
+
   it('writes nothing when the Admin take back would leave the discounts above the charges', async () => {
     const c = await hospital('TW');
     const a = await admit(c, 0);

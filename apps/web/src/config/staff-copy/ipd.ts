@@ -807,7 +807,7 @@ export const ipdCopy = {
       ENTRY_WITHDRAWN: 'An entry was taken back meanwhile. Look again.',
       NOTHING_TO_SIGN: 'There is nothing to sign. Look again.',
       NOT_SIGNED: 'That entry is not signed, so it is not on the bill. Use Take back.',
-      OWN_ENTRY: 'This is your own entry. Use Take back, then sign the take back.',
+      OWN_ENTRY: 'This is your own entry. Take it back and sign it yourself.',
       NO_VISIT_FEE: "Set the doctor's visit fee in IPD setup first.",
       TOO_MANY: 'Too many at once. Sign some first.',
       NO_PROCEDURE_PRICE: 'That procedure has no price yet.',
