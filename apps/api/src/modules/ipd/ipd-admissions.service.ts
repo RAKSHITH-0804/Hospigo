@@ -70,12 +70,13 @@ async function moneyToday(tx: TenantTx, branch: Branch, since: Date) {
   };
 }
 
-/** Days of a patient and doctor with something a doctor can still sign. */
-async function tallyDaysToSign(tx: TenantTx, branch: Branch): Promise<number> {
+/** Days of a patient and doctor with something a doctor can still sign; of one doctor when given. */
+async function tallyDaysToSign(tx: TenantTx, branch: Branch, doctorId?: string): Promise<number> {
   const days = await tx.ipdTallyEntry.groupBy({
     by: ['admissionId', 'doctorProfileId', 'tallyDate'],
     where: {
       ...branch,
+      ...(doctorId ? { doctorProfileId: doctorId } : {}),
       signatures: { none: {} },
       admission: { status: active() },
       OR: [
@@ -898,6 +899,13 @@ export class IpdAdmissionsService {
       may(IPD_PERMISSIONS.tallySign),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
+      // a doctor who signs is counted their own days, which the signing screen lists; others the branch's
+      const own = signsTally
+        ? await tx.doctorProfile.findFirst({
+            where: { tenantId: actor.tenantId, userId: actor.userId, active: true },
+            select: { id: true },
+          })
+        : null;
       const zone = await this.zone(tx, actor.tenantId);
       const today = localDate(this.clock.now(), zone);
       const startOfDay = startOfLocalDay(today, zone);
@@ -949,7 +957,10 @@ export class IpdAdmissionsService {
             }
           : {}),
         ...(writesTally || signsTally
-          ? { tallyDaysToSign: await tallyDaysToSign(tx, branch) }
+          ? {
+              tallyDaysToSign: await tallyDaysToSign(tx, branch, own?.id),
+              tallyDaysMine: own !== null,
+            }
           : {}),
       };
     });

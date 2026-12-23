@@ -280,6 +280,7 @@ export const ipdCopy = {
     refundsLine: 'Deposit refunds to approve: {n}',
     openApprovals: 'Approvals',
     tallyLine: 'Tally days to sign: {n}',
+    tallyWaitingLine: 'Tally days waiting for a doctor to sign: {n}',
     openTally: 'Billing tally',
     openAdmissions: 'Admissions',
   },

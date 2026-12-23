@@ -85,6 +85,7 @@ export type WaitingPatient = {
   uhid: string;
   gender: string | null;
   admittedAt: string;
+  billAlert?: boolean;
 };
 
 export type BoardWard = {
@@ -128,6 +129,8 @@ export type IpdCounts = {
   refundsToApprove?: number;
   /** Only for who may write or sign the tally. */
   tallyDaysToSign?: number;
+  /** True when those are the days of the signing doctor who asks, not of the whole branch. */
+  tallyDaysMine?: boolean;
 };
 
 /** Today's rate per day of each room category (read with ipd.admissions.create or ipd.beds.allot). */

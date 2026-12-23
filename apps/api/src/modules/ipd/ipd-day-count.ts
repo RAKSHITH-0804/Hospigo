@@ -45,6 +45,23 @@ export type DueLine = {
   categoryId: string | null;
 };
 
+/**
+ * The start of a local day, remembered: a bed board works through every day of every stay, and working out the
+ * same midnight again and again is what takes the time. The answer for a date and zone never changes.
+ */
+const starts = new Map<string, number>();
+const STARTS_KEPT = 5_000;
+function dayStart(day: string, zone: string): Date {
+  const key = `${zone}|${day}`;
+  let at = starts.get(key);
+  if (at === undefined) {
+    at = startOfLocalDay(day, zone).getTime();
+    if (starts.size >= STARTS_KEPT) starts.clear();
+    starts.set(key, at);
+  }
+  return new Date(at);
+}
+
 export function addDays(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
@@ -68,8 +85,8 @@ export function countedDays(stay: Stay, now: Date, zone: string): string[] {
 
 /** The bed whose room is charged for that day, or null (no bed: no room rent). */
 export function bedOfDay(stay: Stay, day: string, zone: string): StayBed | null {
-  const start = startOfLocalDay(day, zone);
-  const next = startOfLocalDay(addDays(day, 1), zone);
+  const start = dayStart(day, zone);
+  const next = dayStart(addDays(day, 1), zone);
   let found: StayBed | null = null;
   for (const bed of stay.beds) {
     const covers = bed.from < next && (bed.to === null || bed.to > start);

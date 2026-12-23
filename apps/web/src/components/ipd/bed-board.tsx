@@ -294,6 +294,9 @@ export function BedBoardScreen({
                           {p.gender ? (
                             <span className="type-small">{genderLabel(p.gender)}</span>
                           ) : null}
+                          {p.billAlert ? (
+                            <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
+                          ) : null}
                         </span>
                         <span className="type-small text-muted-foreground">
                           {p.ipNumber} · {p.uhid}

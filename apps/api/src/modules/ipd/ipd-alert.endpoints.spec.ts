@@ -85,6 +85,18 @@ describe('IPD bill alert and dashboard money (hospigo_test)', () => {
     expect(await account(c, a.id)).toMatchObject({ billAlert: false });
   });
 
+  it('marks a patient who waits for a bed too', async () => {
+    const c = await ipd.hospital('AE');
+    const a = await admit(c, 2, null);
+    await alertAt(c, 1);
+    const waiting = async (token: string) =>
+      (await get('bed-board', token).expect(200)).body.waiting.find(
+        (w: { admissionId: string }) => w.admissionId === a.id,
+      );
+    expect(await waiting(c.reception)).toHaveProperty('billAlert', true);
+    expect(await waiting(c.nurse)).not.toHaveProperty('billAlert');
+  });
+
   it('shows the mark only to who may see charges', async () => {
     const c = await ipd.hospital('AB');
     const a = await admit(c, 2);
@@ -145,6 +157,21 @@ describe('IPD bill alert and dashboard money (hospigo_test)', () => {
     await write(today, c.doctorId);
     await write(today, c.doctor2Id);
 
+    // a doctor who signs is given their own days, the ones the signing screen lists
+    const signer = await kit.person(c.h, 'signer', [c.h.main], {
+      permissions: ['ipd.board.read', 'ipd.tally.sign'],
+      scope: 'BRANCH',
+    });
+    expect(await dashboard(signer.token(c.h.main))).toMatchObject({
+      tallyDaysToSign: 2,
+      tallyDaysMine: false,
+    });
+    await owner.doctorProfile.update({ where: { id: c.doctor2Id }, data: { userId: signer.id } });
+    const mine = await dashboard(signer.token(c.h.main));
+    expect(mine).toMatchObject({ tallyDaysToSign: 1, tallyDaysMine: true });
+    const list = (await get('tally/unsigned', signer.token(c.h.main)).expect(200)).body;
+    expect(list.days).toHaveLength(mine.tallyDaysToSign);
+
     const desk = await dashboard(c.reception);
     expect(desk.money).toEqual({ depositsPaise: 5_700, refundsPaise: 1_000, discountsPaise: 300 });
     expect(desk).not.toHaveProperty('refundsToApprove');
@@ -154,6 +181,7 @@ describe('IPD bill alert and dashboard money (hospigo_test)', () => {
       refundsToApprove: 1,
       // two doctors, one day each
       tallyDaysToSign: 2,
+      tallyDaysMine: false,
     });
     const nurse = await dashboard(c.nurse);
     expect(nurse).not.toHaveProperty('money');

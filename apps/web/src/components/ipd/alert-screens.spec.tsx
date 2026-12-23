@@ -23,14 +23,13 @@ const counts: IpdCounts = {
   admissionsByDay: [],
 };
 
-const view = (extra: Partial<IpdCounts>, canSignTally = false) => (
+const view = (extra: Partial<IpdCounts>, canReadAdmissions = true) => (
   <IpdDashboard
     counts={{ ...counts, ...extra }}
     rooms={null}
     subtitle="Hubballi"
     canAdmit={false}
-    canReadAdmissions
-    canSignTally={canSignTally}
+    canReadAdmissions={canReadAdmissions}
   />
 );
 
@@ -44,14 +43,12 @@ describe('money today and what waits on the IPD dashboard', () => {
 
   it('shows the three money figures and links each waiting row to its screen', () => {
     render(
-      view(
-        {
-          money: { depositsPaise: 500_000, refundsPaise: 20_000, discountsPaise: 3_000 },
-          refundsToApprove: 2,
-          tallyDaysToSign: 4,
-        },
-        true,
-      ),
+      view({
+        money: { depositsPaise: 500_000, refundsPaise: 20_000, discountsPaise: 3_000 },
+        refundsToApprove: 2,
+        tallyDaysToSign: 4,
+        tallyDaysMine: true,
+      }),
     );
     const money = screen.getByRole('region', { name: copy.moneyTitle });
     for (const paise of [500_000, 20_000, 3_000]) {
@@ -66,12 +63,19 @@ describe('money today and what waits on the IPD dashboard', () => {
     );
   });
 
-  it('sends someone who cannot sign to the admissions instead of the list to sign', () => {
-    render(view({ tallyDaysToSign: 1 }));
+  it("sends the branch's waiting days to the admissions, not to someone's own list to sign", () => {
+    render(view({ tallyDaysToSign: 1, tallyDaysMine: false }));
+    expect(screen.getByText(fill(copy.tallyWaitingLine, { n: '1' }))).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.openAdmissions }).getAttribute('href')).toBe(
       '/app/ipd/admissions',
     );
     expect(screen.queryByRole('link', { name: copy.openTally })).toBeNull();
+  });
+
+  it('gives no link to a screen the person may not open', () => {
+    render(view({ tallyDaysToSign: 1, tallyDaysMine: false }, false));
+    expect(screen.getByText(fill(copy.tallyWaitingLine, { n: '1' }))).toBeTruthy();
+    expect(screen.queryByRole('link', { name: copy.openAdmissions })).toBeNull();
   });
 });
 

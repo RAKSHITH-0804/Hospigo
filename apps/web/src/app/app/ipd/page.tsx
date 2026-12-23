@@ -43,7 +43,6 @@ export default async function IpdPage() {
         .join(' · ')}
       canAdmit={permissions.includes('ipd.admissions.create')}
       canReadAdmissions={permissions.includes('ipd.admissions.read')}
-      canSignTally={permissions.includes('ipd.tally.sign')}
     />
   );
 }

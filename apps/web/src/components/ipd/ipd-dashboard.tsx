@@ -37,7 +37,6 @@ export function IpdDashboard({
   subtitle,
   canAdmit,
   canReadAdmissions,
-  canSignTally = false,
 }: {
   counts: IpdCounts | null;
   /** Null when this person may not read the rooms: the occupancy table is then left out. */
@@ -47,8 +46,6 @@ export function IpdDashboard({
   subtitle: string;
   canAdmit: boolean;
   canReadAdmissions: boolean;
-  /** ipd.tally.sign: the tally row then opens the list to sign. */
-  canSignTally?: boolean;
 }) {
   const copy = staffCopy.ipd.dashboard;
   const occupancy = rooms ? occupancyOf(rooms) : null;
@@ -67,10 +64,14 @@ export function IpdDashboard({
         {
           id: 'tally',
           n: counts.tallyDaysToSign ?? 0,
-          line: copy.tallyLine,
-          ...(canSignTally
-            ? { href: '/app/ipd/tally', open: copy.openTally }
-            : { href: '/app/ipd/admissions', open: copy.openAdmissions }),
+          // a signing doctor's own days open their list; the branch's days have no list to sign for others
+          ...(counts.tallyDaysMine
+            ? { line: copy.tallyLine, href: '/app/ipd/tally', open: copy.openTally }
+            : {
+                line: copy.tallyWaitingLine,
+                href: canReadAdmissions ? '/app/ipd/admissions' : null,
+                open: copy.openAdmissions,
+              }),
         },
       ].filter((t) => t.n > 0)
     : [];
@@ -187,11 +188,12 @@ export function IpdDashboard({
                     id: 'where',
                     header: copy.where,
                     align: 'end',
-                    cell: (t) => (
-                      <Link href={t.href} className="underline">
-                        {t.open}
-                      </Link>
-                    ),
+                    cell: (t) =>
+                      t.href ? (
+                        <Link href={t.href} className="underline">
+                          {t.open}
+                        </Link>
+                      ) : null,
                   },
                 ]}
               />

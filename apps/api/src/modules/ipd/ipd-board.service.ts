@@ -62,7 +62,12 @@ export class IpdBoardService {
         ? await alertedAdmissions(
             tx,
             actor,
-            wards.flatMap((w) => w.beds.flatMap((b) => b.assignments.map((a) => a.admissionId))),
+            [
+              ...wards.flatMap((w) =>
+                w.beds.flatMap((b) => b.assignments.map((a) => a.admissionId)),
+              ),
+              ...waiting.map((a) => a.id),
+            ],
             this.clock.now(),
             await hospitalZone(tx, actor.tenantId),
           )
@@ -110,6 +115,7 @@ export class IpdBoardService {
           uhid: a.patient.uhid,
           gender: a.patient.gender,
           admittedAt: a.correctedAdmittedAt ?? a.admittedAt,
+          ...(alerted ? { billAlert: alerted.has(a.id) } : {}),
         })),
       };
     });

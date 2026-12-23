@@ -18,6 +18,17 @@ export async function alertAmount(tx: TenantTx, actor: IpdActor): Promise<number
 export const reachesAlert = (netPaise: number, alertPaise: number): boolean =>
   alertPaise > 0 && netPaise >= alertPaise;
 
+/** Rows grouped once, so a full bed board does not search the whole list for each bed. */
+function byAdmission<T extends { admissionId: string }>(rows: readonly T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.admissionId);
+    if (group) group.push(row);
+    else groups.set(row.admissionId, [row]);
+  }
+  return groups;
+}
+
 /** Which of these admissions of the branch have reached the alert amount, read in a few queries. */
 export async function alertedAdmissions(
   tx: TenantTx,
@@ -43,13 +54,15 @@ export async function alertedAdmissions(
     tx.ipdDiscount.findMany({ where }),
   ]);
   const marked = new Set<string>();
+  const chargesBy = byAdmission(charges);
+  const discountsBy = byAdmission(discounts);
   for (const admission of admissions) {
-    const own = charges.filter((c) => c.admissionId === admission.id);
+    const own = chargesBy.get(admission.id) ?? [];
     const next = isOver(admission)
       ? { reverse: [], post: [] }
       : differences(dueFrom(admission, rates, now, zone), own, admission.assignments);
     const pending = next.post.reduce((total, l) => total + l.paise, 0) - sum(next.reverse);
-    const given = sum(liveDiscounts(discounts.filter((d) => d.admissionId === admission.id)));
+    const given = sum(liveDiscounts(discountsBy.get(admission.id) ?? []));
     if (reachesAlert(sum(liveCharges(own)) + pending - given, alert)) marked.add(admission.id);
   }
   return marked;
