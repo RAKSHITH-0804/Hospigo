@@ -1,9 +1,11 @@
-import { CardsSkeleton, PageSkeleton } from '@/components/states/skeletons';
+import { SideSkeleton, TilesSkeleton } from '@/components/ipd/ipd-ui';
+import { PageSkeleton } from '@/components/states/skeletons';
 
 export default function Loading() {
   return (
     <PageSkeleton>
-      <CardsSkeleton count={6} />
+      <TilesSkeleton count={4} />
+      <SideSkeleton rows={6} />
     </PageSkeleton>
   );
 }

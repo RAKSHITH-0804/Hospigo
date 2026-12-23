@@ -7,23 +7,108 @@ import {
   EditAdmissionDialog,
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
-import { MoneySection } from '@/components/ipd/money-section';
+import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
+import {
+  BedHistory,
+  MoneyCharges,
+  summaryOf,
+  useAccount,
+  type BedRow,
+} from '@/components/ipd/money-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { TabPanel, Tabs } from '@/components/ui/tabs';
+import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AccountView, AdmissionChange, AdmissionFile } from '@/lib/ipd/types';
+import { stayDay } from '@/lib/ipd/stay';
+import type { AccountView, AdmissionChange, AdmissionFile, AdmissionStatus } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import { ageLabel, genderLabel } from '@/lib/patients/format';
+import { initialsOf } from '@/lib/patients/overview';
 import { printPaths } from '@/lib/print/direct-print';
+
+const STATUS_TONE: Record<AdmissionStatus, BadgeVariant> = {
+  ADMITTED: 'success',
+  DISCHARGE_REQUESTED: 'warning',
+  DISCHARGED: 'neutral',
+  CANCELLED: 'danger',
+};
+
+type Event = { id: string; at: string; what: string; by: string };
+
+/** What happened on this admission, newest first, from what the file and the account already say. */
+function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
+  const copy = staffCopy.ipd.file;
+  const events: Event[] = [
+    {
+      id: 'admitted',
+      at: file.recordedAdmittedAt ?? file.admittedAt,
+      what: fill(copy.eventAdmitted, { ip: file.ipNumber }),
+      by: '',
+    },
+    ...file.history.map((h, i) => {
+      const bed = bedName(h.wardName, h.bedNo, h.bedsInWard);
+      return {
+        id: `bed-${h.id}`,
+        at: h.from,
+        what:
+          i === 0
+            ? fill(copy.eventBed, { bed })
+            : fill(copy.eventMoved, { bed, reason: h.reason ?? '' }),
+        by: '',
+      };
+    }),
+    ...file.changes.map((c) => ({
+      id: c.id,
+      at: c.at,
+      by: c.by,
+      what: c.fields.some((f) => f.field === 'admittedAt')
+        ? fill(copy.eventTime, { reason: c.reason ?? '' })
+        : fill(copy.eventChanged, { fields: c.fields.map((f) => fieldLabel(f.field)).join(', ') }),
+    })),
+  ];
+  if (file.cancelled) {
+    events.push({
+      id: 'cancelled',
+      at: file.cancelled.at,
+      by: file.cancelled.by,
+      what: fill(copy.eventCancelled, { reason: file.cancelled.reason }),
+    });
+  }
+  for (const d of account?.discounts ?? []) {
+    const amount = formatPaise(d.amountPaise);
+    events.push({ id: d.id, at: d.at, by: d.by, what: fill(copy.eventDiscount, { amount }) });
+    if (d.reversed) {
+      events.push({
+        id: `${d.id}-back`,
+        at: d.reversed.at,
+        by: d.reversed.by,
+        what: fill(copy.eventDiscountReversed, { amount }),
+      });
+    }
+  }
+  for (const c of account?.charges ?? []) {
+    if (c.reversed && !c.reversed.bySystem) {
+      events.push({
+        id: `${c.id}-back`,
+        at: c.reversed.at,
+        by: c.reversed.by,
+        what: fill(copy.eventChargeReversed, { what: c.description }),
+      });
+    }
+  }
+  return events.sort((a, b) => b.at.localeCompare(a.at));
+}
 
 /** The label of each detail the history names. */
 function fieldLabel(field: string): string {
@@ -63,7 +148,7 @@ function changeLine(change: AdmissionChange['fields'][number]): string {
   });
 }
 
-/** The patient file overview: header, bed history, admission details and their changes. */
+/** The patient file: header, the Overview and Charges tabs, and what may be done. */
 export function PatientFile({
   admissionId,
   initial,
@@ -95,6 +180,14 @@ export function PatientFile({
   const [dialog, setDialog] = useState<'give' | 'transfer' | 'edit' | 'time' | 'cancel' | null>(
     null,
   );
+  const [tab, setTab] = useState('overview');
+  const accountState = useAccount({
+    admissionId,
+    initial: money?.initial ?? null,
+    initialErrorCode: money?.errorCode ?? null,
+    // without the right there is no account to read again
+    changed: money ? file : null,
+  });
 
   async function reload() {
     setDialog(null);
@@ -117,47 +210,64 @@ export function PatientFile({
   }
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
-  const fact = (label: string, value: string | null | undefined) =>
-    value ? (
-      <div>
-        <dt className="type-small text-muted-foreground">{label}</dt>
-        <dd className="type-label">{value}</dd>
-      </div>
-    ) : null;
+  const account = money ? accountState.account : null;
+  const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageLabel(file.patient.ageYears);
+  const bedNow = file.bed
+    ? bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)
+    : open
+      ? copy.noBed
+      : '';
+  const day = open ? stayDay(file.admittedAt) : null;
+  const beds: BedRow[] = file.history.map((h) => ({
+    id: h.id,
+    bed: bedName(h.wardName, h.bedNo, h.bedsInWard),
+    category: h.categoryName,
+    from: h.from,
+    to: h.to,
+  }));
+  const attender = [
+    [file.attender.name, file.attender.relation].filter(Boolean).join(', '),
+    file.attender.phone,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const billing = file.insured
+    ? [staffCopy.ipd.admit.insurance, file.insurerName, file.policyNumber]
+        .filter(Boolean)
+        .join(' · ')
+    : staffCopy.ipd.admit.selfPay;
+  const tabs = [
+    { value: 'overview', label: copy.tabOverview },
+    ...(money ? [{ value: 'charges', label: copy.tabCharges }] : []),
+  ];
 
   return (
     <div className="section-stack">
       <PageHeader
         title={file.patient.name}
-        description={fill(copy.ipNumber, { n: file.ipNumber })}
+        description={[
+          [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '),
+          fill(copy.ipNumber, { n: file.ipNumber }),
+          bedNow,
+          fill(copy.headAdmitted, { time: formatDateAndTime(file.admittedAt) }),
+          day ? fill(copy.headDay, { n: String(day) }) : '',
+          fill(copy.headConsultant, { name: file.consultantName }),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        leading={
+          <span className="patient-avatar" aria-hidden="true">
+            {initialsOf(file.patient.name)}
+          </span>
+        }
         actions={
           <div className="cluster">
-            {canAllot && open && !file.bed ? (
-              <Button type="button" onClick={() => setDialog('give')}>
-                {staffCopy.ipd.waiting.give}
-              </Button>
-            ) : null}
-            {canAllot && open && file.bed ? (
-              <Button type="button" onClick={() => setDialog('transfer')}>
-                {copy.transfer}
-              </Button>
-            ) : null}
-            {canEdit && open ? (
-              <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
-                {copy.edit}
-              </Button>
-            ) : null}
-            {canAdmin && open ? (
-              <Button type="button" variant="outline" onClick={() => setDialog('time')}>
-                {copy.correctTime}
-              </Button>
-            ) : null}
-            {canAdmin && open ? (
-              <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
-                {copy.cancel}
-              </Button>
-            ) : null}
+            <Badge variant="info">
+              {file.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}
+            </Badge>
+            <Badge variant={STATUS_TONE[file.status]}>{staffCopy.ipd.statuses[file.status]}</Badge>
+            {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
             {file.cancelled ? null : (
               <DirectPrintButton
                 path={printPaths.admissionSlip(file.id)}
@@ -179,127 +289,154 @@ export function PatientFile({
         </Alert>
       ) : null}
 
-      <section className="form-card section-stack" aria-label={copy.title}>
-        <div className="cluster">
-          <Badge variant={open ? 'info' : 'neutral'}>{staffCopy.ipd.statuses[file.status]}</Badge>
-          {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
-        </div>
-        <dl className="ipd-facts">
-          {fact(copy.uhid, file.patient.uhid)}
-          {fact(copy.ageSex, [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '))}
-          {fact(copy.phone, file.patient.phone)}
-          {fact(copy.consultant, file.consultantName)}
-          {fact(copy.admitted, formatDateAndTime(file.admittedAt))}
-          {file.recordedAdmittedAt ? (
-            <div>
-              <dd className="type-small text-muted-foreground">
-                {fill(copy.recorded, { time: formatDateAndTime(file.recordedAdmittedAt) })}
-              </dd>
-            </div>
-          ) : null}
-          {fact(
-            copy.bed,
-            file.bed
-              ? bedName(file.bed.wardName, file.bed.bedNo, file.bed.bedsInWard)
-              : open
-                ? copy.noBed
-                : '',
-          )}
-          {file.cancelled
-            ? null
-            : fact(copy.discharge, open ? copy.notYet : staffCopy.ipd.statuses.DISCHARGED)}
-        </dl>
-      </section>
+      {tabs.length > 1 ? (
+        <Tabs idBase="ipd-file" items={tabs} value={tab} onChange={setTab} />
+      ) : null}
 
-      <div className="settings-columns">
-        <section className="form-card section-stack" aria-label={copy.details}>
-          <h2 className="type-label-strong">{copy.details}</h2>
-          <dl className="ipd-facts">
-            {fact(copy.source, staffCopy.ipd.sources[file.source])}
-            {fact(copy.reason, file.reason)}
-            {fact(copy.referredBy, file.referredBy)}
-            {fact(copy.insurance, file.insured ? copy.yes : copy.no)}
-            {fact(copy.insurer, file.insurerName)}
-            {fact(copy.policy, file.policyNumber)}
-          </dl>
-        </section>
-        <section className="form-card section-stack" aria-label={copy.attender}>
-          <h2 className="type-label-strong">{copy.attender}</h2>
-          <dl className="ipd-facts">
-            {fact(staffCopy.ipd.admit.attenderName, file.attender.name)}
-            {fact(staffCopy.ipd.admit.relation, file.attender.relation)}
-            {fact(staffCopy.ipd.admit.phone, file.attender.phone)}
-            {fact(staffCopy.ipd.admit.address, file.attender.address)}
-          </dl>
-        </section>
-      </div>
+      <TabPanel when="overview" value={tab} idBase="ipd-file">
+        <div className="section-stack">
+          <div className="stat-grid">
+            {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
+            {totals && account ? (
+              <>
+                <StatCard label={copy.billedDays} value={totals.days} />
+                <StatCard label={copy.chargesSoFar} value={formatPaise(account.chargesPaise)} />
+                <StatCard label={copy.balance} value={formatPaise(account.balancePaise)} />
+              </>
+            ) : null}
+          </div>
+          <div className="list-with-panel">
+            <div className="ipd-side">
+              <IpdCard title={copy.details}>
+                <div className="settings-columns">
+                  <KeyValues
+                    rows={[
+                      [copy.source, staffCopy.ipd.sources[file.source]],
+                      [copy.consultant, file.consultantName],
+                      [copy.reason, file.reason],
+                      [copy.referredBy, file.referredBy],
+                      [copy.mlcCase, file.mlc ? copy.yes : copy.no],
+                      [copy.billing, billing],
+                    ]}
+                  />
+                  <KeyValues
+                    rows={[
+                      [copy.uhid, file.patient.uhid],
+                      [copy.phone, file.patient.phone],
+                      [copy.attender, attender],
+                      [staffCopy.ipd.admit.address, file.attender.address],
+                      [
+                        copy.recordedLabel,
+                        file.recordedAdmittedAt ? formatDateAndTime(file.recordedAdmittedAt) : null,
+                      ],
+                      [copy.discharge, file.cancelled ? null : open ? copy.notYet : null],
+                    ]}
+                  />
+                </div>
+              </IpdCard>
+              <IpdCard title={copy.activity}>
+                <DataTable
+                  ariaLabel={copy.activity}
+                  stackOnPhone
+                  rows={activityOf(file, account)}
+                  columns={[
+                    {
+                      id: 'at',
+                      header: copy.when,
+                      nowrap: true,
+                      cell: (e) => formatDateAndTime(e.at),
+                    },
+                    { id: 'what', header: copy.what, cell: (e) => e.what },
+                    { id: 'by', header: copy.byWhom, cell: (e) => e.by },
+                  ]}
+                />
+              </IpdCard>
+              {file.changes.length > 0 ? (
+                <IpdCard title={copy.changes}>
+                  <DataTable
+                    ariaLabel={copy.changes}
+                    stackOnPhone
+                    rows={file.changes}
+                    columns={[
+                      { id: 'at', header: copy.changedAt, cell: (c) => formatDateAndTime(c.at) },
+                      { id: 'by', header: copy.changedBy, cell: (c) => c.by },
+                      {
+                        id: 'what',
+                        header: copy.changed,
+                        cell: (c) => (
+                          <ul>
+                            {c.fields.map((f) => (
+                              <li key={f.field}>{changeLine(f)}</li>
+                            ))}
+                          </ul>
+                        ),
+                      },
+                      { id: 'why', header: copy.why, cell: (c) => c.reason ?? '' },
+                    ]}
+                  />
+                </IpdCard>
+              ) : null}
+            </div>
+            <div className="ipd-side">
+              {open && (canAllot || canEdit || canAdmin) ? (
+                <IpdCard title={copy.actions}>
+                  <div className="stack-tight">
+                    {canAllot && !file.bed ? (
+                      <Button type="button" onClick={() => setDialog('give')}>
+                        {staffCopy.ipd.waiting.give}
+                      </Button>
+                    ) : null}
+                    {canAllot && file.bed ? (
+                      <Button type="button" onClick={() => setDialog('transfer')}>
+                        {copy.transfer}
+                      </Button>
+                    ) : null}
+                    {canEdit ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
+                        {copy.edit}
+                      </Button>
+                    ) : null}
+                    {canAdmin ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('time')}>
+                        {copy.correctTime}
+                      </Button>
+                    ) : null}
+                    {canAdmin ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
+                        {copy.cancel}
+                      </Button>
+                    ) : null}
+                  </div>
+                </IpdCard>
+              ) : null}
+              {totals && account ? (
+                <IpdCard title={copy.moneySoFar}>
+                  <KeyValues
+                    rows={[
+                      [staffCopy.ipd.money.roomFees, formatPaise(totals.roomFees)],
+                      [staffCopy.ipd.money.other, formatPaise(totals.other)],
+                      [staffCopy.ipd.money.discounts, formatPaise(account.discountPaise)],
+                      [copy.balance, formatPaise(account.balancePaise)],
+                    ]}
+                  />
+                </IpdCard>
+              ) : null}
+              <BedHistory title={copy.history} rows={beds} />
+            </div>
+          </div>
+        </div>
+      </TabPanel>
 
       {money ? (
-        <MoneySection
-          admissionId={admissionId}
-          initial={money.initial}
-          initialErrorCode={money.errorCode}
-          canWrite={money.canWrite}
-          canApprove={money.canApprove}
-          changed={file}
-        />
-      ) : null}
-
-      {file.history.length > 0 ? (
-        <section className="form-card section-stack" aria-label={copy.history}>
-          <h2 className="type-label-strong">{copy.history}</h2>
-          <DataTable
-            ariaLabel={copy.history}
-            stackOnPhone
-            rows={file.history}
-            columns={[
-              {
-                id: 'bed',
-                header: copy.bed,
-                cell: (h) => bedName(h.wardName, h.bedNo, h.bedsInWard),
-              },
-              {
-                id: 'category',
-                header: staffCopy.ipd.picker.categories,
-                cell: (h) => h.categoryName,
-              },
-              { id: 'from', header: copy.from, cell: (h) => formatDateAndTime(h.from) },
-              {
-                id: 'to',
-                header: copy.to,
-                cell: (h) => (h.to ? formatDateAndTime(h.to) : copy.now),
-              },
-              { id: 'why', header: copy.why, cell: (h) => h.reason ?? '' },
-            ]}
+        <TabPanel when="charges" value={tab} idBase="ipd-file">
+          <MoneyCharges
+            admissionId={admissionId}
+            state={accountState}
+            canWrite={money.canWrite}
+            canApprove={money.canApprove}
+            beds={beds}
           />
-        </section>
-      ) : null}
-
-      {file.changes.length > 0 ? (
-        <section className="form-card section-stack" aria-label={copy.changes}>
-          <h2 className="type-label-strong">{copy.changes}</h2>
-          <DataTable
-            ariaLabel={copy.changes}
-            stackOnPhone
-            rows={file.changes}
-            columns={[
-              { id: 'at', header: copy.changedAt, cell: (c) => formatDateAndTime(c.at) },
-              { id: 'by', header: copy.changedBy, cell: (c) => c.by },
-              {
-                id: 'what',
-                header: copy.changed,
-                cell: (c) => (
-                  <ul>
-                    {c.fields.map((f) => (
-                      <li key={f.field}>{changeLine(f)}</li>
-                    ))}
-                  </ul>
-                ),
-              },
-              { id: 'why', header: copy.why, cell: (c) => c.reason ?? '' },
-            ]}
-          />
-        </section>
+        </TabPanel>
       ) : null}
 
       {dialog === 'edit' ? (

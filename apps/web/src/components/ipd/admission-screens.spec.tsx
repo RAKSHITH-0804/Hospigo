@@ -375,7 +375,12 @@ describe('Admissions list and patient file', () => {
     expect(send).toHaveBeenCalledWith('POST', 'admissions/adm-1/cancel', {
       reason: 'Wrong patient',
     });
-    expect(screen.getByText(/Meera Nair/).textContent).toContain('Wrong patient');
+    const notice = screen
+      .getAllByRole('alert')
+      .map((a) => a.textContent)
+      .join(' ');
+    expect(notice).toContain('Meera Nair');
+    expect(notice).toContain('Wrong patient');
     for (const name of [copy.file.edit, copy.file.cancel, copy.file.transfer, copy.waiting.give]) {
       expect(button(name)).toBeNull();
     }

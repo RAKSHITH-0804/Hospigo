@@ -98,7 +98,12 @@ describe('the Money section of a patient file', () => {
     const days = screen.getByRole('table', { name: copy.daily });
     expect(within(days).getByText(formatPaise(150_000))).toBeTruthy();
     expect(within(days).queryByText(formatPaise(99_900))).toBeNull();
-    expect(screen.getByText('Dressing')).toBeTruthy();
+    expect(
+      within(screen.getByRole('table', { name: copy.other })).getByText('Dressing'),
+    ).toBeTruthy();
+    // the log keeps the taken-back line, saying who corrected it
+    const log = screen.getByRole('table', { name: copy.log });
+    expect(within(log).getByText(formatPaise(99_900))).toBeTruthy();
     for (const name of [copy.addDays, copy.addCharge, copy.giveDiscount, copy.reverse]) {
       expect(button(name)).toBeNull();
     }
