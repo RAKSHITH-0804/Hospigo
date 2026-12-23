@@ -4,7 +4,8 @@ import { keyOf, MONEY_LIMITS } from './ipd-money.rules';
 import { date, fields, idField, oneOf, whole } from './ipd-setup.rules';
 import { IPD_LIMITS } from './ipd.config';
 
-export const TALLY_LIMITS = { signAtOnce: 200 } as const;
+/** As many entries as the doctor's list shows. */
+export const TALLY_LIMITS = { signAtOnce: 500 } as const;
 
 export function parseTallyEntry(body: unknown) {
   const b = fields(body, [
@@ -33,9 +34,8 @@ export function parseTallyEntry(body: unknown) {
 export function parseSigning(body: unknown) {
   const b = fields(body, ['entryIds']);
   const ids = b.entryIds;
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > TALLY_LIMITS.signAtOnce) {
-    return invalid('entryIds', 'REQUIRED');
-  }
+  if (!Array.isArray(ids) || ids.length === 0) return invalid('entryIds', 'REQUIRED');
+  if (ids.length > TALLY_LIMITS.signAtOnce) return invalid('entryIds', 'TOO_MANY');
   if (!ids.every((id) => typeof id === 'string' && IPD_LIMITS.idPattern.test(id))) {
     return invalid('entryIds', 'CHOICE_INVALID');
   }
@@ -45,7 +45,8 @@ export function parseSigning(body: unknown) {
 export function parseVisitFee(body: unknown) {
   const b = fields(body, ['feePaise', 'effectiveFrom']);
   return {
-    feePaise: whole(b, 'feePaise', 0, IPD_LIMITS.amountMax),
+    // a doctor whose visits are not billed has no fee at all: a fee of zero could never be charged
+    feePaise: whole(b, 'feePaise', 1, IPD_LIMITS.amountMax),
     effectiveFrom: date(b, 'effectiveFrom'),
   };
 }

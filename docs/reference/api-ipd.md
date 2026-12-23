@@ -109,3 +109,23 @@ Migrations: `20261229100000` (ledger entry type `DEPOSIT_APPLIED`), `20261229100
 - The account also gives `refundablePaise`, `refunds` and `refundRequests`.
 
 Postman: `postman/collections/hospigo-ipd-refunds.postman_collection.json`.
+
+## Billing tally and visit fees (4f)
+
+| Call                             | Permission                                                | Body and result                                                                                               |
+| -------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /ipd/setup`                 | `ipd.setup.write`                                         | also `visitFees`: each doctor of the branch with the fee in force and the next one                            |
+| `PUT /ipd/visit-fees/:doctorId`  | `ipd.setup.write`                                         | `feePaise` (1 or more), `effectiveFrom` (today or later)                                                      |
+| `GET /ipd/procedures`            | `ipd.tally.write`                                         | priced test items; `pricePaise` only with `ipd.charges.read`                                                  |
+| `GET /ipd/admissions/:id/tally`  | `ipd.tally.write`, `ipd.tally.sign` or `ipd.charges.read` | entries with their state and `canSign`; `amountPaise` only with `ipd.charges.read`                            |
+| `POST /ipd/admissions/:id/tally` | `ipd.tally.write`                                         | `date`, `kind` (`VISIT` or `PROCEDURE`), `doctorId`, `quantity`, `chargeItemId` (procedure), `idempotencyKey` |
+| `POST /ipd/tally/:id/reverse`    | `ipd.tally.write`                                         | `reason`, `idempotencyKey`                                                                                    |
+| `POST /ipd/tally/sign`           | `ipd.tally.sign`                                          | `entryIds` (1 to 500); all or none; answers `{signed}`                                                        |
+| `GET /ipd/tally/unsigned`        | `ipd.tally.sign`                                          | the caller's own entries that can be signed, by admission and day                                             |
+
+- Only the doctor of an entry signs it (409 `NOT_YOUR_ENTRY`, `NO_DOCTOR_PROFILE`); the database refuses anything else. A signature creates the charge (`source = TALLY`); the database refuses a tally charge without one.
+- A visit is charged at the doctor's IPD visit fee of that day, a procedure at the item's price of that day. Without one: 409 `NO_VISIT_FEE`, `NO_PROCEDURE_PRICE`.
+- A take back is a reversal entry: an unsigned entry is then withdrawn; a signed one stays charged until the reversal is signed. A tally charge cannot be reversed by hand (409 `TALLY_CHARGE`).
+- The account also gives `unsigned` (not counted in the balance). A time correction is refused with 400 `TALLY_BEFORE_TIME`.
+
+Tables `ipd_doctor_visit_fees`, `ipd_tally_entries`, `ipd_tally_signatures` (append-only, forced RLS, SELECT and INSERT only). Migrations `20261229110000`, `20261229110100`, `20261229110200`. Postman: `postman/collections/hospigo-ipd-tally.postman_collection.json`.

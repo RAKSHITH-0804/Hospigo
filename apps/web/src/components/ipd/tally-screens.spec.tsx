@@ -135,6 +135,35 @@ describe('the billing tally of a patient file', () => {
     expect(send).toHaveBeenLastCalledWith('POST', 'tally/sign', { entryIds: ['t-2', 't-3'] });
   });
 
+  it('signs a take back only on its own button, never with the others', async () => {
+    get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...view,
+        entries: [
+          entry('t-1', {
+            signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' },
+            canSign: false,
+            reversedById: 't-9',
+          }),
+          entry('t-2'),
+          entry('t-9', { reversesId: 't-1', reason: 'Wrong patient', amountPaise: undefined }),
+        ],
+      },
+    });
+    await showTally(false, true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.signAll }));
+    });
+    expect(send).toHaveBeenLastCalledWith('POST', 'tally/sign', { entryIds: ['t-2'] });
+    const takeBacks = screen.getByRole('region', { name: copy.takeBacksTitle });
+    expect(takeBacks.textContent).toContain('Wrong patient');
+    await act(async () => {
+      fireEvent.click(within(takeBacks).getByRole('button', { name: copy.signTakeBack }));
+    });
+    expect(send).toHaveBeenLastCalledWith('POST', 'tally/sign', { entryIds: ['t-9'] });
+  });
+
   it('takes an entry back only with a reason, and offers no signing without the right', async () => {
     await showTally(true, false);
     expect(screen.queryByRole('button', { name: copy.signAll })).toBeNull();
@@ -162,8 +191,15 @@ const unsigned: UnsignedTally = {
       bed: { bedId: 'b', wardName: 'G1', bedNo: 1, bedsInWard: 1, categoryName: 'General' },
       date: '2026-11-23',
       entries: [
-        { id: 't-2', kind: 'VISIT', itemName: null, quantity: 1, reversal: false },
-        { id: 't-3', kind: 'PROCEDURE', itemName: 'ECG', quantity: 1, reversal: false },
+        { id: 't-2', kind: 'VISIT', itemName: null, quantity: 1, reversal: false, reason: null },
+        {
+          id: 't-3',
+          kind: 'PROCEDURE',
+          itemName: 'ECG',
+          quantity: 1,
+          reversal: false,
+          reason: null,
+        },
       ],
     },
   ],
@@ -273,6 +309,34 @@ function Money() {
 }
 
 describe('tally charges on the account', () => {
+  it('lists visits of one day by their fee, without dividing money', () => {
+    const second = {
+      id: 'c-4',
+      kind: 'CONSULTANT_VISIT',
+      source: 'TALLY' as const,
+      date: '2026-11-23',
+      description: 'Dr. Meena Iyer',
+      quantity: 1,
+      unitPricePaise: 50_000,
+      amountPaise: 50_000,
+      reversed: null,
+    };
+    function TwoFees() {
+      const state = useAccount({
+        admissionId: 'adm-1',
+        initial: { ...account, charges: [...account.charges, second] },
+        initialErrorCode: null,
+        changed: 'one',
+      });
+      return <MoneyCharges admissionId="adm-1" state={state} canWrite={false} canApprove={false} />;
+    }
+    render(<TwoFees />);
+    const days = screen.getByRole('table', { name: staffCopy.ipd.money.daily });
+    expect(
+      within(days).getByText(`2 × ${formatPaise(30_000)} + 1 × ${formatPaise(50_000)}`),
+    ).toBeTruthy();
+  });
+
   it('puts visits beside the daily charges, procedures with other charges, and unsigned apart', () => {
     render(<Money />);
     const days = screen.getByRole('table', { name: staffCopy.ipd.money.daily });

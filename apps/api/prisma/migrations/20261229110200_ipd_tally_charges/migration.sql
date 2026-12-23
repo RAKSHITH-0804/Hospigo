@@ -28,6 +28,10 @@ BEGIN
     SELECT 1 FROM ipd_tally_entries r
       JOIN ipd_tally_signatures s ON s.tenant_id = r.tenant_id AND s.tally_entry_id = r.id
      WHERE r.tenant_id = NEW.tenant_id AND r.reverses_id = NEW.tally_entry_id
+  ) OR NOT EXISTS (
+    -- the charge taken back is the one of that entry, so one signed reversal takes off only its own charge
+    SELECT 1 FROM ipd_charges c
+     WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.reverses_id AND c.tally_entry_id = NEW.tally_entry_id
   ) THEN
     RAISE EXCEPTION 'a tally charge is taken back only by a signed reversal' USING ERRCODE = '23514';
   END IF;

@@ -234,14 +234,35 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     const unpriced = await add(c, a.id, { doctorId: c.doctor2Id });
     const none = await sign(c, [unpriced], c.doctor2).expect(409);
     expect(none.body.reason).toBe('NO_VISIT_FEE');
+    // a fee of zero could never be charged, and a fee from a later day is not charged early
     await put(`visit-fees/${c.doctor2Id}`, c.admin, {
       feePaise: 0,
       effectiveFrom: '2026-11-24',
+    }).expect(400);
+    await put(`visit-fees/${c.doctor2Id}`, c.admin, {
+      feePaise: 90_000,
+      effectiveFrom: '2026-12-01',
     }).expect(200);
-    await sign(c, [unpriced], c.doctor2).expect(409);
+    const early = await sign(c, [unpriced], c.doctor2).expect(409);
+    expect(early.body.reason).toBe('NO_VISIT_FEE');
     // one of two entries of the same doctor cannot be charged: neither is signed
-    const free = await item(c, 'FREE', 0);
+    const free = await item(c, 'FREE', 100);
     const nothing = await add(c, a.id, { kind: 'PROCEDURE', chargeItemId: free });
+    await owner.chargeItemPrice.create({
+      data: {
+        tenantId: c.h.tenant,
+        chargeItemId: free,
+        amountPaise: 0,
+        effectiveFrom: new Date('2026-02-01'),
+        createdBy: c.receptionId,
+      },
+    });
+    const gone = await post(`admissions/${a.id}/tally`, c.nurse, {
+      ...entry(c),
+      kind: 'PROCEDURE',
+      chargeItemId: free,
+    }).expect(400);
+    expect(gone.body.reason).toBe('PROCEDURE_UNKNOWN');
     await sign(c, [visit, nothing]).expect(409);
     expect(await owner.ipdTallySignature.count({ where: { admissionId: a.id } })).toBe(0);
     expect(await tallyCharges(a.id)).toEqual([]);
@@ -311,6 +332,22 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     expect(await tallyCharges(a.id)).toHaveLength(1);
   });
 
+  it('signs a take back and its replacement together while a discount stands on the old one', async () => {
+    const c = await hospital('TK');
+    const a = await admit(c, 0);
+    const wrong = await add(c, a.id, { date: '2026-11-24' });
+    await sign(c, [wrong]).expect(200);
+    await post(`admissions/${a.id}/discounts`, c.admin, {
+      amountPaise: VISIT_FEE,
+      reason: 'Waived',
+      idempotencyKey: key(),
+    }).expect(201);
+    const back = (await reverse(c, wrong).expect(201)).body.id as string;
+    const right = await add(c, a.id, { date: '2026-11-24', quantity: 2 });
+    expect((await sign(c, [back, right]).expect(200)).body).toEqual({ signed: 2 });
+    expect((await account(c, a.id)).chargesPaise).toBeGreaterThanOrEqual(2 * VISIT_FEE);
+  });
+
   it('keeps the cancel and the admission time in line with the tally', async () => {
     const c = await hospital('TG');
     const a = await admit(c, 3);
@@ -356,8 +393,22 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
           bed: expect.objectContaining({ wardName: 'G1', bedNo: 1 }),
           date: '2026-11-23',
           entries: [
-            { id: first, kind: 'VISIT', itemName: null, quantity: 1, reversal: false },
-            { id: second, kind: 'PROCEDURE', itemName: 'ECG', quantity: 1, reversal: false },
+            {
+              id: first,
+              kind: 'VISIT',
+              itemName: null,
+              quantity: 1,
+              reversal: false,
+              reason: null,
+            },
+            {
+              id: second,
+              kind: 'PROCEDURE',
+              itemName: 'ECG',
+              quantity: 1,
+              reversal: false,
+              reason: null,
+            },
           ],
         },
       ],
@@ -404,12 +455,40 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
       },
     });
     await expect(unsignedCharge).rejects.toThrow(/signed tally entry/);
+    // a signed take back of one entry cannot take off the charge of another
+    const kept = await add(c, a.id);
+    const dropped = await add(c, a.id, { quantity: 2 });
+    await sign(c, [kept, dropped]).expect(200);
+    const back = (await reverse(c, dropped).expect(201)).body.id as string;
+    await owner.ipdTallySignature.create({
+      data: { ...scope, tallyEntryId: back, signedBy: c.doctorUserId },
+    });
+    const other = await owner.ipdCharge.findFirstOrThrow({ where: { tallyEntryId: kept } });
+    await expect(
+      owner.ipdCharge.create({
+        data: {
+          ...scope,
+          entryType: 'REVERSAL',
+          kind: other.kind,
+          source: 'TALLY',
+          chargeDate: other.chargeDate,
+          quantity: other.quantity,
+          unitPricePaise: other.unitPricePaise,
+          amountPaise: other.amountPaise,
+          descriptionSnapshot: 'x',
+          tallyEntryId: dropped,
+          reversesId: other.id,
+          createdBy: c.adminId,
+          createdAt: NOW,
+        },
+      }),
+    ).rejects.toThrow(/signed reversal/);
     await expect(
       owner.ipdTallyEntry.update({ where: { id: visit }, data: { quantity: 9 } }),
     ).rejects.toThrow(/append-only/);
     await expect(owner.ipdTallyEntry.delete({ where: { id: visit } })).rejects.toThrow();
     // a deposit changes nothing here: the tally is charged only by signatures
     await post(`admissions/${a.id}/deposits`, c.reception, deposit(100)).expect(201);
-    expect(await tallyCharges(a.id)).toEqual([]);
+    expect(await tallyCharges(a.id)).toHaveLength(2);
   });
 });

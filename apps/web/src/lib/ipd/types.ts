@@ -273,6 +273,8 @@ export type UnsignedDay = {
     itemName: string | null;
     quantity: number;
     reversal: boolean;
+    /** Why it is taken back. */
+    reason: string | null;
   }[];
 };
 

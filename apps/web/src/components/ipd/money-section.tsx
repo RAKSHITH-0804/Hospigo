@@ -30,7 +30,8 @@ type Day = {
   date: string;
   room: string;
   amounts: Record<string, number>;
-  visits: number;
+  /** Consultant visits of the day: how many at each fee. */
+  visits: Record<number, number>;
   total: number;
 };
 
@@ -46,11 +47,13 @@ function daysOf(charges: AccountCharge[]): Day[] {
       date: c.date,
       room: '',
       amounts: {},
-      visits: 0,
+      visits: {},
       total: 0,
     };
     day.amounts[c.kind] = (day.amounts[c.kind] ?? 0) + c.amountPaise;
-    if (c.kind === 'CONSULTANT_VISIT') day.visits += c.quantity;
+    if (c.kind === 'CONSULTANT_VISIT') {
+      day.visits[c.unitPricePaise] = (day.visits[c.unitPricePaise] ?? 0) + c.quantity;
+    }
     day.total += c.amountPaise;
     if (c.kind === 'ROOM_RENT') day.room = c.description;
     days.set(c.date, day);
@@ -282,7 +285,7 @@ export function MoneyCharges({
 
   const days = daysOf(account.charges);
   const others = account.charges.filter((c) => !isRoomOrFee(c));
-  const withVisits = days.some((d) => d.visits > 0);
+  const withVisits = days.some((d) => Object.keys(d.visits).length > 0);
   const billedDays = days.filter((d) => DAILY.some((kind) => d.amounts[kind])).length;
   const totals = summaryOf(account);
   const what = (c: AccountCharge) =>
@@ -350,9 +353,9 @@ export function MoneyCharges({
                             header: copy.consultantVisits,
                             align: 'end' as const,
                             cell: (d: Day) =>
-                              d.visits > 0
-                                ? `${d.visits} × ${formatPaise((d.amounts.CONSULTANT_VISIT ?? 0) / d.visits)}`
-                                : '',
+                              Object.entries(d.visits)
+                                .map(([fee, count]) => `${count} × ${formatPaise(Number(fee))}`)
+                                .join(' + '),
                           },
                         ]
                       : []),

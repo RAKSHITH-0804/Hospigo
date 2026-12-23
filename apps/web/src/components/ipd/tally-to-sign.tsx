@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { IpdCard } from '@/components/ipd/ipd-ui';
+import { SIGN_AT_ONCE } from '@/components/ipd/tally-section';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -16,7 +17,7 @@ import type { UnsignedDay, UnsignedTally } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 
-/** "1 visit, ECG", with "take back" where the signature takes something off. */
+/** "1 visit, ECG"; a take back says so and why. */
 function itemsOf(day: UnsignedDay): string {
   const copy = staffCopy.ipd.tally;
   return day.entries
@@ -25,9 +26,28 @@ function itemsOf(day: UnsignedDay): string {
         e.kind === 'VISIT'
           ? fill(e.quantity === 1 ? copy.visitOne : copy.visitMany, { n: String(e.quantity) })
           : `${e.itemName ?? ''}${e.quantity > 1 ? ` × ${e.quantity}` : ''}`;
-      return e.reversal ? fill(staffCopy.ipd.money.reversalOf, { what }) : what;
+      return e.reversal
+        ? fill(copy.takeBackLine, {
+            what: fill(staffCopy.ipd.money.reversalOf, { what }),
+            reason: e.reason ?? '',
+          })
+        : what;
     })
     .join(', ');
+}
+
+type SignRow = UnsignedDay & { id: string; takeBack: boolean };
+
+/** One row for what is to be charged and one for what is to be taken off, so neither hides the other. */
+function rowsOf(days: UnsignedDay[]): SignRow[] {
+  return days.flatMap((d) =>
+    [false, true].flatMap((takeBack) => {
+      const entries = d.entries.filter((e) => e.reversal === takeBack);
+      return entries.length > 0
+        ? [{ ...d, entries, takeBack, id: `${d.admissionId}|${d.date}|${takeBack}` }]
+        : [];
+    }),
+  );
 }
 
 /** The doctor's own entries waiting for a signature, one row for each patient and day. */
@@ -58,14 +78,17 @@ export function TallyToSign({
     busy.current = true;
     setSigning(true);
     setError(null);
-    const result = await ipdSend('POST', 'tally/sign', { entryIds });
+    const result = await ipdSend('POST', 'tally/sign', {
+      entryIds: entryIds.slice(0, SIGN_AT_ONCE),
+    });
     if (!result.ok) setError(ipdErrorMessage(result));
     await reload();
     busy.current = false;
     setSigning(false);
   }
 
-  const days = list?.days.map((d) => ({ ...d, id: `${d.admissionId}|${d.date}` })) ?? [];
+  const days = rowsOf(list?.days ?? []);
+  const charging = days.filter((d) => !d.takeBack);
 
   return (
     <div className="section-stack">
@@ -77,7 +100,7 @@ export function TallyToSign({
           {days.length === 0 ? (
             <p className="type-label">{copy.nothingToSign}</p>
           ) : (
-            <DataTable<UnsignedDay & { id: string }>
+            <DataTable<SignRow>
               ariaLabel={copy.toSignTitle}
               stackOnPhone
               rows={days}
@@ -115,24 +138,25 @@ export function TallyToSign({
                       type="button"
                       size="sm"
                       disabled={signing}
-                      aria-label={`${copy.sign} ${d.patientName} ${dayMonth(d.date)}`}
+                      variant={d.takeBack ? 'outline' : 'default'}
+                      aria-label={`${d.takeBack ? copy.signTakeBack : copy.sign} ${d.patientName} ${dayMonth(d.date)}`}
                       onClick={() => void sign(d.entries.map((e) => e.id))}
                     >
-                      {copy.sign}
+                      {d.takeBack ? copy.signTakeBack : copy.sign}
                     </Button>
                   ),
                 },
               ]}
             />
           )}
-          {days.length > 1 ? (
+          {charging.length > 1 ? (
             <div>
               <Button
                 type="button"
                 variant="outline"
                 disabled={signing}
                 className="touch-target"
-                onClick={() => void sign(days.flatMap((d) => d.entries.map((e) => e.id)))}
+                onClick={() => void sign(charging.flatMap((d) => d.entries.map((e) => e.id)))}
               >
                 {copy.signAll}
               </Button>

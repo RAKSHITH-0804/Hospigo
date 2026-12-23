@@ -4300,6 +4300,8 @@ model IpdTallyEntry {
   doctor     DoctorProfile       @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   chargeItem ChargeItem?         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
   author     User                @relation("IpdTallyEnteredBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  reverses   IpdTallyEntry?      @relation("IpdTallyReversal", fields: [tenantId, reversesId], references: [tenantId, id], onDelete: Restrict)
+  reversal   IpdTallyEntry?      @relation("IpdTallyReversal")
   signatures IpdTallySignature[]
 
   @@unique([tenantId, id])

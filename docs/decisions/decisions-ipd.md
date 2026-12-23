@@ -128,3 +128,15 @@ Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` b
 - One reference number for each payment mode, written on every refund row of that mode.
 - The screen says "Decline" and "Declined" as the design does (OPD says "Reject"). No discount requests: discounts are given directly. No bill column: there is no final bill yet.
 - Known gaps: no printed refund voucher; no count badge or bell for waiting requests; a custom role with `ipd.refunds.request` but without `ipd.charges.read` has no button on screen to ask with.
+
+## Phase 4f: billing tally, signatures and visit fees (branch feature/ipd-p4f-tally)
+
+- Procedures are the existing priced test items (kind INVESTIGATION), as answered to question 7. A wound dressing or nebulisation has to exist there as an item with a price.
+- Amounts in the tally are shown only with `ipd.charges.read`. So a nurse sees what was done and whether it is signed, not the money (the design shows it to the nurse).
+- Visit fees are set on IPD setup, per doctor and dated (the design says the Staff page). A fee of zero is refused; a future first fee is not charged early.
+- Signing names the entries shown, so nothing written after the doctor looked is signed unseen. It is all or nothing.
+- Take backs are signed by their own button, never by "Sign all". A take back cannot be declined: it waits until signed, and the charge stays meanwhile.
+- The doctor's list is on its own tab ("Billing tally"); "My IPD patients" is not built. No pen signature box (who and when are stored). No separate price list card (prices are in the drop-down).
+- The ready-made Doctor role has `ipd.tally.sign` but not `ipd.tally.write`, unchanged: a doctor writes entries only if given that right.
+
+Limit to decide: a signed charge can be taken back only when **its own doctor** signs the reversal. If that doctor has left, an Admin can only give a discount of the same amount. Letting an Admin countersign would be a new money permission.

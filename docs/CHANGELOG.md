@@ -1,5 +1,10 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4f billing tally; branch feature/ipd-p4f-tally, not pushed)
+
+- Nurses write consultant visits and procedures; the doctor signs their own, which adds them to the bill. New "Billing tally" tab on the patient file and a list to sign for doctors.
+- Dated visit fee for each doctor in IPD setup. Migrations `20261229110000` to `20261229110200`.
+
 ## 23 Dec 2026 (IPD 4e deposit refunds; branch feature/ipd-p4e-refunds, not pushed)
 
 - Ask for a deposit refund from the patient file; approve or decline it on the new Approvals page (never by the person who asked). Money goes back in the mode it came in. No database change.

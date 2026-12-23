@@ -19,6 +19,8 @@ import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
 
 const VISIT = 'VISIT';
+/** As many entries as one signing takes. */
+export const SIGN_AT_ONCE = 500;
 
 /** A bed move of the stay, as the record names it. */
 export type BedMove = { from: string; bed: string };
@@ -318,7 +320,9 @@ export function TallySection({
     busy.current = true;
     setSigning(true);
     setError(null);
-    const result = await ipdSend('POST', 'tally/sign', { entryIds });
+    const result = await ipdSend('POST', 'tally/sign', {
+      entryIds: entryIds.slice(0, SIGN_AT_ONCE),
+    });
     busy.current = false;
     setSigning(false);
     if (result.ok) await changed();
@@ -349,7 +353,9 @@ export function TallySection({
     originals.filter((e) => e.kind === kind && ['signed', 'takingBack'].includes(stateOf(e, byId)));
   const total = (list: TallyEntry[]) =>
     list.reduce((sum, e) => sum + (typeof e.amountPaise === 'number' ? e.amountPaise : 0), 0);
-  const signable = view.entries.filter((e) => e.canSign);
+  // taking a charge off is signed on its own, never by a "sign all"
+  const signable = view.entries.filter((e) => e.canSign && !e.reversesId);
+  const takeBacks = view.entries.filter((e) => e.canSign && e.reversesId);
   const oldest = signable.map((e) => e.date).sort()[0];
 
   const line = (e: TallyEntry) => {
@@ -456,7 +462,9 @@ export function TallySection({
           {canSign ? (
             <IpdCard title={copy.signTitle} hint={copy.signHint}>
               {signable.length === 0 || !oldest ? (
-                <p className="type-label">{copy.nothingToSign}</p>
+                takeBacks.length === 0 ? (
+                  <p className="type-label">{copy.nothingToSign}</p>
+                ) : null
               ) : (
                 <div className="stack-tight">
                   <Button
@@ -480,6 +488,31 @@ export function TallySection({
                   </Button>
                 </div>
               )}
+            </IpdCard>
+          ) : null}
+          {canSign && takeBacks.length > 0 ? (
+            <IpdCard title={copy.takeBacksTitle} hint={copy.takeBacksHint}>
+              <ul className="row-list">
+                {takeBacks.map((e) => (
+                  <li key={e.id} className="stack-tight">
+                    <span className="type-small">
+                      {fill(copy.takeBackLine, {
+                        what: `${dayMonth(e.date)} ${textOf(byId.get(e.reversesId!) ?? e)}`,
+                        reason: e.reason ?? '',
+                      })}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={signing}
+                      onClick={() => void sign([e.id])}
+                    >
+                      {copy.signTakeBack}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             </IpdCard>
           ) : null}
           {money ? (

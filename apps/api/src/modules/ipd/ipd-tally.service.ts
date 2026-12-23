@@ -22,7 +22,6 @@ import { parseReversal } from './ipd-money.rules';
 import { assertDiscountsCovered, assertOpen, auditAdmission, moneyWrite } from './ipd-money.shared';
 import { OVER_STATUSES } from './ipd-occupancy';
 import { priceBook } from './ipd-tally-prices';
-import { signableOf } from './ipd-tally-state';
 import { parseSigning, parseTallyEntry } from './ipd-tally.rules';
 import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
@@ -39,6 +38,9 @@ const INCLUDE = {
 type Entry = Prisma.IpdTallyEntryGetPayload<{ include: typeof INCLUDE }>;
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+/** The price in force now of prices oldest first; 0 when none has started. */
+const priceNow = (prices: readonly { amountPaise: number; effectiveFrom: Date }[], now: Date) =>
+  prices.filter((p) => p.effectiveFrom <= now).at(-1)?.amountPaise ?? 0;
 const doctorName = (d: Entry['doctor']) => d.printedName ?? d.user.displayName;
 
 /** The reversal of each entry that has one, by the entry it takes back. */
@@ -80,19 +82,16 @@ export class IpdTallyService {
           tenantId: actor.tenantId,
           kind: 'INVESTIGATION',
           active: true,
-          prices: { some: {} },
         },
         include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
       return {
-        items: rows.map((r) => {
-          const price = r.prices.filter((p) => p.effectiveFrom <= now).at(-1) ?? r.prices[0]!;
-          return {
-            id: r.id,
-            name: r.name,
-            ...(money ? { pricePaise: price.amountPaise } : {}),
-          };
+        // the price in force now; an item that is free now cannot be charged
+        items: rows.flatMap((r) => {
+          const price = priceNow(r.prices, now);
+          if (price <= 0) return [];
+          return [{ id: r.id, name: r.name, ...(money ? { pricePaise: price } : {}) }];
         }),
       };
     });
@@ -123,7 +122,7 @@ export class IpdTallyService {
           .filter((c) => c.entryType === 'CHARGE' && c.tallyEntryId)
           .map((c) => [c.tallyEntryId!, c.amountPaise]),
       );
-      const price = money ? await priceBook(tx, actor, entries, zone) : null;
+      const price = money ? await priceBook(tx, actor, entries, zone, now) : null;
       return {
         open,
         admittedOn: localDate(admission.correctedAdmittedAt ?? admission.admittedAt, zone),
@@ -201,11 +200,13 @@ export class IpdTallyService {
             tenantId: actor.tenantId,
             kind: 'INVESTIGATION',
             active: true,
-            prices: { some: {} },
           },
-          select: { id: true },
+          include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },
         });
-        if (!item) return invalid('chargeItemId', 'PROCEDURE_UNKNOWN');
+        // an item that is free now cannot be charged
+        if (!item || priceNow(item.prices, now) <= 0) {
+          return invalid('chargeItemId', 'PROCEDURE_UNKNOWN');
+        }
       }
       const row = await tx.ipdTallyEntry.create({
         data: {
@@ -312,7 +313,7 @@ export class IpdTallyService {
         [...entries, ...linked].filter((e) => e.signatures.length > 0).map((e) => e.id),
       );
       const zone = await hospitalZone(tx, actor.tenantId);
-      const price = await priceBook(tx, actor, entries, zone);
+      const price = await priceBook(tx, actor, entries, zone, now);
       let count = 0;
       for (const admissionId of admissionIds) {
         const todo = entries.filter((e) => e.admissionId === admissionId && !signed.has(e.id));
@@ -322,6 +323,8 @@ export class IpdTallyService {
         if (todo.length === 0) continue;
         assertOpen(admission);
         await assertDiscountsCovered(tx, actor.tenantId, admissionId);
+        // new charges first, then what is taken off: only the result must cover the discounts
+        todo.sort((a, b) => Number(a.reversesId !== null) - Number(b.reversesId !== null));
         for (const e of todo) {
           if (e.reversesId) {
             if (!signed.has(e.reversesId)) return conflict('NOTHING_TO_SIGN');
@@ -335,6 +338,7 @@ export class IpdTallyService {
           if (e.reversesId) await this.takeBack(tx, actor, e, now);
           else await this.charge(tx, actor, e, price(e), now);
         }
+        await assertDiscountsCovered(tx, actor.tenantId, admissionId);
         count += todo.length;
         await auditAdmission(tx, actor, IPD_AUDIT.tallySign, admission, { entries: todo.length });
       }
@@ -377,15 +381,11 @@ export class IpdTallyService {
     });
   }
 
-  /** A signed reversal takes its entry's charge off, never below the discounts given. */
+  /** A signed reversal takes its entry's charge off. */
   private async takeBack(tx: TenantTx, actor: IpdActor, reversal: Entry, now: Date) {
     const charges = await chargesOf(tx, actor.tenantId, reversal.admissionId);
     const charge = liveCharges(charges).find((c) => c.tallyEntryId === reversal.reversesId);
     if (!charge) return conflict('NOTHING_TO_SIGN');
-    const totals = await assertDiscountsCovered(tx, actor.tenantId, reversal.admissionId);
-    if (totals.charges - charge.amountPaise < totals.discounts) {
-      return conflict('DISCOUNT_ABOVE_CHARGES');
-    }
     await tx.ipdCharge.create({
       data: {
         ...reversalOf(charge, actor, now),
@@ -407,6 +407,11 @@ export class IpdTallyService {
           doctorProfileId: own.id,
           signatures: { none: {} },
           admission: { status: { notIn: [...OVER_STATUSES] } },
+          // never a withdrawn pair: they can never be signed and must not fill the list
+          OR: [
+            { reversesId: null, reversal: { is: null } },
+            { reverses: { is: { signatures: { some: {} } } } },
+          ],
         },
         include: {
           chargeItem: { select: { name: true } },
@@ -420,7 +425,6 @@ export class IpdTallyService {
         orderBy: [{ tallyDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         take: UNSIGNED_SHOWN,
       });
-      const signable = await signableOf(tx, actor.tenantId, entries);
       const days = new Map<
         string,
         {
@@ -435,10 +439,11 @@ export class IpdTallyService {
             itemName: string | null;
             quantity: number;
             reversal: boolean;
+            reason: string | null;
           }[];
         }
       >();
-      for (const e of signable) {
+      for (const e of entries) {
         const date = dayOf(e.tallyDate);
         const key = `${e.admissionId}|${date}`;
         const row = days.get(key) ?? {
@@ -455,6 +460,7 @@ export class IpdTallyService {
           itemName: e.chargeItem?.name ?? null,
           quantity: e.quantity,
           reversal: e.reversesId !== null,
+          reason: e.reason,
         });
         days.set(key, row);
       }
