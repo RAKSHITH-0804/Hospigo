@@ -144,6 +144,8 @@ BEGIN
     IF NEW.branch_id <> a.branch_id THEN
       RAISE EXCEPTION 'refund branch must be the admission branch' USING ERRCODE = '23514';
     END IF;
+    -- the same moment as its ledger row (see the payment rules)
+    NEW.refunded_at := now();
   ELSE
     -- Same lock order as the request rules: the bill first.
     SELECT branch_id, visit_id, bill_type::text AS bill_type, paid_paise, refunded_paise INTO b

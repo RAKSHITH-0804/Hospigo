@@ -47,4 +47,5 @@ export const IPD_AUDIT = {
   discountCreate: 'IPD_DISCOUNT_CREATE',
   discountReverse: 'IPD_DISCOUNT_REVERSE',
   depositCreate: 'IPD_DEPOSIT_CREATE',
+  receiptPrint: 'IPD_DEPOSIT_RECEIPT_PRINT',
 } as const;

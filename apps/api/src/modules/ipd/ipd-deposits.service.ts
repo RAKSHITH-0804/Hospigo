@@ -92,7 +92,7 @@ export class IpdDepositsService {
           idempotencyKey: input.idempotencyKey,
         },
       });
-      // paid_at is left to the database, so it is the same moment as the ledger row its trigger writes
+      // the database stamps the time of a deposit, the same moment as the ledger row its trigger writes
       await tx.payment.create({
         data: {
           ...money,
@@ -124,7 +124,11 @@ export class IpdDepositsService {
           issuer: {
             select: {
               displayName: true,
-              roleAssignments: { select: { role: { select: { name: true } } } },
+              // the roles held now, as OPD receipts print them
+              roleAssignments: {
+                where: { isActive: true },
+                select: { role: { select: { name: true } } },
+              },
             },
           },
           admission: { include: { patient: { select: { name: true, uhid: true } } } },
@@ -132,7 +136,8 @@ export class IpdDepositsService {
       });
       if (!receipt?.admission) return notFound();
       const { admission } = receipt;
-      this.activity.label(admission.ipNumber);
+      // the line belongs to the admission (the request names the receipt)
+      await auditAdmission(tx, actor, IPD_AUDIT.receiptPrint, admission);
       return {
         receiptNumber: receipt.receiptNumber,
         at: receipt.createdAt,

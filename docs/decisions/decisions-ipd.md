@@ -104,3 +104,19 @@ Follows `docs/ipd/phase4-plan.md` with Rakshith's answers: new code `ipd.charges
 - Rates are shown on New admission and Transfer only (not on "Allot a Bed", the patient file or the slip).
 - The admission slip does not print the reason for admission.
 - Still not added: age and sex and charges in the list, details of waiting patients, earlier admissions, who did each event, the bill alert line, anything for deposits, discharge, bills or tally.
+
+## Phase 4d: deposits on the shared money tables (branch feature/ipd-p4d-deposits)
+
+Follows `docs/ipd/phase4-plan.md`. Decisions the plan did not state:
+
+- All the shared table and trigger changes, the refund ones included, are in 4d; 4e adds only the API and screens.
+- `ledger_entries` had two rules the plan did not list that would have blocked `DEPOSIT_APPLIED`: "one row per payment" is now "one PAYMENT row per payment" (plus one applied row per payment and bill), and `DEPOSIT_APPLIED` may carry a payment. Nothing writes that type yet.
+- The child relations in Prisma now join on two columns, so a deposit payment loads its receipt; the three-column links stay in SQL.
+- A deposit is one amount in one payment mode. A deposit does not post daily charges.
+- A deposit on a discharged admission is refused; a refund is not.
+- "Deposit held" on screens is deposits less refunds. The words say "To pay so far" (not "if discharged now": discharge is not built).
+- The receipt shows the attender (there is no payer field), has no "adjusted in the final bill" line (not built) and no duplicate mark.
+- The IPD deposit group shows in the daily collection, which needs the OPD module: a branch with IPD on and OPD off sees deposits only on the Inpatient screens.
+- Times of IPD money are stamped by the database, so a payment and its ledger row are on the same day.
+
+Not done: no printed refund voucher; a custom role with `ipd.deposits.collect` but without `ipd.charges.read` can take a deposit but not see or reprint the history.

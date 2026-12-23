@@ -74,3 +74,21 @@ All amounts are integer paise. Every money POST carries `idempotencyKey`; the sa
 | `POST /ipd/discounts/:id/reverse`          | `ipd.discounts.approve` | `reason`                                                                             |
 
 Money on a cancelled admission answers 409 `ADMISSION_CANCELLED`, on a discharged one `ADMISSION_CLOSED`. A cancel answers 409 `HAS_DISCOUNT` or `HAS_CHARGES`; a time correction 400 `CHARGES_BEFORE_TIME`. Tables: `ipd_charges`, `ipd_discounts`, `ipd_daily_fee_rates` (append-only, forced RLS, SELECT and INSERT only). Code: `ipd-day-count.ts` (pure rules), `ipd-bring-up-to-date.ts` (posting). Postman: `postman/collections/hospigo-ipd-charges.postman_collection.json`.
+
+## Deposits (4d)
+
+A deposit is a receipt and one payment in the shared money tables, with `admission_id` instead of `bill_id`. Its ledger row, daily collection and receipt number series (RECEIPT) are the same as for OPD money.
+
+| Call                                | Permission             | Body and result                                                                                                           |
+| ----------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /ipd/deposit-options`          | `ipd.deposits.collect` | `{modes: [{code, name, requiresReference}], suggestedPaise, suggestedSurgeryPaise}` (0 = none set)                        |
+| `POST /ipd/admissions/:id/deposits` | `ipd.deposits.collect` | `amountPaise`, `paymentModeCode`, `referenceNo` (when the mode needs it), `idempotencyKey`; answers `{id, receiptNumber}` |
+| `GET /ipd/receipts/:id/print`       | `ipd.deposits.collect` | What the receipt prints. A deposit receipt of the branch only                                                             |
+
+- The account (`GET /ipd/admissions/:id/account`) also gives `depositPaise`, `refundedPaise`, `depositHeldPaise`, `toPayPaise` (balance less deposit held) and `deposits`.
+- `GET /ipd/admissions` gives `depositPaise` on each row and `depositsHeldPaise` only to people with `ipd.charges.read`.
+- Refused: 409 `ADMISSION_CANCELLED`, `ADMISSION_CLOSED`, `DISCOUNT_ABOVE_CHARGES`, `REQUEST_KEY_REUSED`, `NUMBER_SERIES_NOT_CONFIGURED`; 400 `PAYMENT_MODE_NOT_AVAILABLE`, `REFERENCE_REQUIRED`.
+- A cancel answers 409 `HAS_DEPOSIT` while any deposit money is held.
+- OPD: the refund request list, count, detail, approve and reject, and the dashboard's approvals count, take bill requests only. The daily collection has an `IPD_DEPOSIT` group in "by bill type" (and that filter where deposits exist). The patient overview gives `ipdDeposits` to people with `ipd.charges.read`.
+
+Migrations: `20261229100000` (ledger entry type `DEPOSIT_APPLIED`), `20261229100100` (receipts, payments, ledger links), `20261229100200` (refund links), `20261229100300` and `20261229100400` (trigger rules). Postman: `postman/collections/hospigo-ipd-deposits.postman_collection.json`.

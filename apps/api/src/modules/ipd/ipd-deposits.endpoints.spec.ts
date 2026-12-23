@@ -93,6 +93,10 @@ describe('IPD deposits (hospigo_test)', () => {
       }),
     ]);
 
+    // the database stamps the deposit and its ledger row with one moment
+    expect(receipt.payments[0]!.paidAt).toEqual(ledger[0]!.postedAt);
+    expect(receipt.createdAt).toEqual(ledger[0]!.postedAt);
+
     const acc = await account(c, a.id);
     expect(acc).toMatchObject({
       depositPaise: 1_000_000,
@@ -234,10 +238,13 @@ describe('IPD deposits (hospigo_test)', () => {
     await get(`receipts/${made.id}/print`, c.reader).expect(403);
     await get(`receipts/${made.id}/print`, c.receptionEast).expect(404);
     await get(`receipts/${made.id}/print`, stranger.reception).expect(404);
-    const printed = await owner.auditLog.findFirstOrThrow({
-      where: { tenantId: c.h.tenant, action: 'IPD_DEPOSIT_RECEIPT_PRINT' },
+    // one line for the one print that was allowed, on the admission
+    const printed = await owner.auditLog.findMany({
+      where: { tenantId: c.h.tenant, action: 'IPD_DEPOSIT_RECEIPT_PRINT', result: 'SUCCESS' },
     });
-    expect(printed.entityLabel).toBe(a.ipNumber);
+    expect(printed).toEqual([
+      expect.objectContaining({ entityId: a.id, entityLabel: a.ipNumber, actionType: 'PRINT' }),
+    ]);
   });
 
   it('does not cancel an admission with deposit money, and never lets both happen at once', async () => {

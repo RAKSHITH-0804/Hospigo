@@ -1,5 +1,11 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4d deposits; branch feature/ipd-p4d-deposits, not pushed)
+
+- Deposits with receipts, a receipt print, the deposit on New admission, "Deposit held" on the patient file and admissions list, and an "IPD deposit" group in the daily collection.
+- Receipts, payments, refunds and the ledger can now belong to an admission instead of a bill (migrations `20261229100000` to `20261229100400`). OPD refunds and approvals ignore inpatient money.
+- A cancel is refused while deposit money is held.
+
 ## 23 Dec 2026 (IPD screen fields; branch feature/ipd-ui-match, not pushed)
 
 - Read-only additions for the Inpatient screens: admissions of the last 7 days (dashboard), billing type with a filter and a tile (admissions list), the day number on occupied beds, and today's room rates on New admission and Transfer.

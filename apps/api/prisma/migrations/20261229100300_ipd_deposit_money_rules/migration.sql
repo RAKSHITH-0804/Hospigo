@@ -4,6 +4,10 @@
 --
 -- The admission is the lock of its deposit money, as the bill is for bill money (FOR NO KEY UPDATE: it
 -- conflicts with the application's own lock on the row, not with the key locks other child rows take).
+--
+-- The time of a deposit is stamped here (the start of its transaction, the same as its ledger row), whatever
+-- the application sent: Prisma fills a now() default itself, and a payment and its ledger row must be on the
+-- same day. Bill money is left as it was.
 
 -- A receipt: of a bill, or of an admission of the same branch that is not over.
 CREATE OR REPLACE FUNCTION receipts_before_insert()
@@ -28,6 +32,7 @@ BEGIN
     IF a.status IN ('CANCELLED', 'DISCHARGED') THEN
       RAISE EXCEPTION 'the admission is over' USING ERRCODE = '23514';
     END IF;
+    NEW.created_at := now();
     RETURN NEW;
   END IF;
   PERFORM 1 FROM bills WHERE tenant_id = NEW.tenant_id AND id = NEW.bill_id FOR UPDATE;
@@ -66,6 +71,8 @@ BEGIN
     IF a.status IN ('CANCELLED', 'DISCHARGED') THEN
       RAISE EXCEPTION 'the admission is over' USING ERRCODE = '23514';
     END IF;
+    NEW.paid_at := now();
+    NEW.created_at := now();
   ELSE
     -- The row lock serialises parallel payments on one bill: the second one sees the first's total.
     SELECT total_paise, paid_paise, branch_id, visit_id INTO b
