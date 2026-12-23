@@ -48,3 +48,18 @@ Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one ope
 | `POST /ipd/admissions/:id/cancel`        | `ipd.setup.write`       | `reason`. Frees the bed to cleaning                                                                 |
 
 Any change to a cancelled admission answers 409 `ADMISSION_CANCELLED`. The patient file also returns `recordedAdmittedAt`, `version`, `cancelled` and `changes`. `status=all` on the list includes cancelled admissions.
+
+## Charges and discounts
+
+All amounts are integer paise. Every money POST carries `idempotencyKey`; the same key with the same values answers what it made, with other values 409 `REQUEST_KEY_REUSED`.
+
+| Call                                       | Permission              | Body and result                                                                      |
+| ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------ |
+| `GET /ipd/admissions/:id/account`          | `ipd.charges.read`      | Charges, discounts, finished days not yet added (`pending`), balance. Writes nothing |
+| `POST /ipd/admissions/:id/account/refresh` | `ipd.charges.write`     | Adds or corrects the daily charges; answers `{posted, reversed}`. Safe to repeat     |
+| `POST /ipd/admissions/:id/charges`         | `ipd.charges.write`     | `description`, `quantity`, `unitPricePaise`, `date` (admission to today)             |
+| `POST /ipd/charges/:id/reverse`            | `ipd.discounts.approve` | `reason`. Hand-entered charges only (409 `DAILY_CHARGE`, `ALREADY_REVERSED`)         |
+| `POST /ipd/admissions/:id/discounts`       | `ipd.discounts.approve` | `amountPaise`, `reason`. 409 `DISCOUNT_ABOVE_CHARGES`                                |
+| `POST /ipd/discounts/:id/reverse`          | `ipd.discounts.approve` | `reason`                                                                             |
+
+Money on a cancelled admission answers 409 `ADMISSION_CANCELLED`, on a discharged one `ADMISSION_CLOSED`. A cancel answers 409 `HAS_DISCOUNT` or `HAS_CHARGES`; a time correction 400 `CHARGES_BEFORE_TIME`. Tables: `ipd_charges`, `ipd_discounts`, `ipd_daily_fee_rates` (append-only, forced RLS, SELECT and INSERT only). Code: `ipd-day-count.ts` (pure rules), `ipd-bring-up-to-date.ts` (posting). Postman: `postman/collections/hospigo-ipd-charges.postman_collection.json`.

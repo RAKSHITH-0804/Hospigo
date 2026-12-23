@@ -1,5 +1,12 @@
 # Changelog
 
+## 23 Dec 2026 (IPD Phase 4a to 4c: daily charges, other charges, discounts; branch feature/ipd-p4a-charges, not pushed)
+
+- A "Money" section on the patient file: room rent, nursing and duty doctor charges for each finished day (added on demand), other charges, flat discounts, and reversals of both. No deposit, refund, tally or bill yet.
+- New permission `ipd.charges.write` (Admin, Super Admin, Receptionist role template). **Existing hospitals:** run `roles:upgrade` and tick it on custom Receptionist roles.
+- Nursing and duty doctor fees are now dated, like room rates. A cancel takes the daily charges back; a discount or another charge stops it.
+- Migration `20261228100000_ipd_charges`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
 ## 23 Dec 2026 (IPD setup moved to Settings; branch feature/ipd-p3c-setup-move, not pushed)
 
 - IPD setup is now under Settings, Inpatient (`/app/settings/ipd-setup`), seen only with `ipd.setup.write` and the IPD module on. The old address redirects. Bed board and admissions stay under Inpatient.
