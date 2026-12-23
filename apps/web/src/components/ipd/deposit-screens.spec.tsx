@@ -236,6 +236,27 @@ describe('the deposit on New admission', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('clears a typed deposit when another patient is chosen', async () => {
+    await fillIn();
+    type(copy.deposit.amount, '5000');
+    type(copy.deposit.mode, 'UPI');
+    type(copy.deposit.reference, 'TXN 1');
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.change }));
+    jest.useFakeTimers();
+    patients.mockResolvedValue({
+      ok: true,
+      data: { items: [{ ...patient, id: 'p-8', name: 'Kavya Shetty' }] },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.search), { target: { value: 'Kavya' } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    jest.useRealTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Kavya Shetty/ }));
+    expect((screen.getByLabelText(copy.deposit.amount) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(copy.deposit.reference) as HTMLInputElement).value).toBe('');
+  });
+
   it('never admits twice when only the deposit failed', async () => {
     send
       .mockResolvedValueOnce({ ok: true, data: { id: 'adm-9' } })

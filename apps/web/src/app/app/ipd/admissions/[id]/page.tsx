@@ -30,6 +30,7 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
       canAllot={permissions.includes('ipd.beds.allot')}
       canEdit={permissions.includes('ipd.admissions.create')}
       canAdmin={permissions.includes('ipd.setup.write')}
+      canDeposit={permissions.includes('ipd.deposits.collect')}
       money={
         account
           ? {
@@ -37,7 +38,6 @@ export default async function PatientFilePage({ params }: { params: Promise<{ id
               errorCode: account.status === 'ok' ? null : serverErrorCode(account),
               canWrite: permissions.includes('ipd.charges.write'),
               canApprove: permissions.includes('ipd.discounts.approve'),
-              canCollect: permissions.includes('ipd.deposits.collect'),
             }
           : null
       }

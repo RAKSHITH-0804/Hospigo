@@ -161,6 +161,7 @@ export function PatientFile({
   canAllot,
   canEdit,
   canAdmin,
+  canDeposit = false,
   money = null,
 }: {
   admissionId: string;
@@ -171,14 +172,14 @@ export function PatientFile({
   canEdit: boolean;
   /** ipd.setup.write (Admin and Super Admin): correct the time, cancel. */
   canAdmin: boolean;
+  /** ipd.deposits.collect: taking a deposit does not need the right to see the charges. */
+  canDeposit?: boolean;
   /** Present with ipd.charges.read. */
   money?: {
     initial: AccountView | null;
     errorCode: string | null;
     canWrite: boolean;
     canApprove: boolean;
-    /** ipd.deposits.collect */
-    canCollect?: boolean;
   } | null;
 }) {
   const copy = staffCopy.ipd.file;
@@ -217,7 +218,7 @@ export function PatientFile({
   }
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
-  const canCollect = Boolean(money?.canCollect) && open;
+  const canCollect = canDeposit && open;
   const account = money ? accountState.account : null;
   const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
@@ -462,7 +463,7 @@ export function PatientFile({
             state={accountState}
             canWrite={money.canWrite}
             canApprove={money.canApprove}
-            canCollect={money.canCollect}
+            canCollect={canDeposit}
             beds={beds}
           />
         </TabPanel>

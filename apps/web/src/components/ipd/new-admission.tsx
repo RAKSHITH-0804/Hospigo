@@ -113,6 +113,7 @@ export function NewAdmissionScreen({
     // what was typed for one patient never goes to another
     if (next && typedFor.current && typedFor.current !== next.id) {
       setForm(EMPTY);
+      setDeposit(NO_DEPOSIT);
       half.current = false;
     }
     if (next) typedFor.current = next.id;
