@@ -258,6 +258,40 @@ describe('Admissions list and patient file', () => {
     expect(get.mock.calls[0]![0]).toBe('admissions?status=all&page=1');
   });
 
+  it('shows the day of the stay, a status chip and a way to open each file', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-24T06:00:00.000Z'));
+    const row = {
+      id: 'adm-1',
+      ipNumber: '2026/0001',
+      patientName: 'Suresh Patil',
+      uhid: 'UH1',
+      consultantName: 'Dr. Prakash Rao',
+      admittedAt: '2026-11-22T06:00:00.000Z',
+      status: 'ADMITTED' as const,
+      bed: null,
+    };
+    render(
+      <AdmissionsList
+        initial={{
+          items: [row, { ...row, id: 'adm-2', ipNumber: '2026/0002', status: 'CANCELLED' }],
+          total: 2,
+          page: 1,
+          pageSize: 25,
+        }}
+        initialErrorCode={null}
+        doctors={[]}
+        categories={[]}
+      />,
+    );
+    jest.useRealTimers();
+    expect(screen.getByText(/day 3/)).toBeTruthy();
+    expect(screen.getByText(copy.statuses.CANCELLED!)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: `${copy.admissions.open} 2026/0001` }).getAttribute('href'),
+    ).toBe('/app/ipd/admissions/adm-1');
+    expect(screen.queryByText(copy.admissions.admittedToday)).toBeNull();
+  });
+
   const view = (props: Partial<Parameters<typeof PatientFile>[0]> = {}) => (
     <PatientFile
       admissionId="adm-1"

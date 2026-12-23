@@ -2,20 +2,39 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
+import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
+import { StatCard } from '@/components/ui/stat-card';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { AdmissionList, AdmissionListItem, IpdDoctor } from '@/lib/ipd/types';
+import { stayDay } from '@/lib/ipd/stay';
+import { fill } from '@/lib/opd/clinical-format';
+import type {
+  AdmissionList,
+  AdmissionListItem,
+  AdmissionStatus,
+  IpdCounts,
+  IpdDoctor,
+} from '@/lib/ipd/types';
 import { ABORTED_CODE, errorMessageFor } from '@/lib/patients/client';
+
+const STATUS_TONE: Record<AdmissionStatus, BadgeVariant> = {
+  ADMITTED: 'info',
+  DISCHARGE_REQUESTED: 'warning',
+  DISCHARGED: 'neutral',
+  CANCELLED: 'danger',
+};
 
 /** How long the search waits after typing (milliseconds). */
 const SEARCH_DELAY_MS = 250;
@@ -26,11 +45,20 @@ export function AdmissionsList({
   initialErrorCode,
   doctors,
   categories,
+  counts = null,
+  subtitle,
+  canAdmit = false,
 }: {
   initial: AdmissionList | null;
   initialErrorCode: string | null;
   doctors: IpdDoctor[];
   categories: { id: string; name: string }[];
+  /** Null without ipd.board.read: those tiles are left out. */
+  counts?: IpdCounts | null;
+  /** The branch. */
+  subtitle?: string;
+  /** ipd.admissions.create */
+  canAdmit?: boolean;
 }) {
   const copy = staffCopy.ipd.admissions;
   const paging = staffCopy.pagination;
@@ -72,28 +100,40 @@ export function AdmissionsList({
     setPage(1);
   }
 
+  const bedOf = (r: AdmissionListItem) =>
+    r.bed
+      ? bedName(r.bed.wardName, r.bed.bedNo, r.bed.bedsInWard)
+      : r.status === 'DISCHARGED' || r.status === 'CANCELLED'
+        ? ''
+        : copy.waitingBed;
+  const admittedOf = (r: AdmissionListItem) =>
+    r.status === 'ADMITTED' || r.status === 'DISCHARGE_REQUESTED'
+      ? `${formatDateAndTime(r.admittedAt)} · ${fill(copy.day, { n: String(stayDay(r.admittedAt)) })}`
+      : formatDateAndTime(r.admittedAt);
+
   const columns: DataTableColumn<AdmissionListItem>[] = [
-    { id: 'ip', header: copy.ipNumber, cell: (r) => r.ipNumber, nowrap: true },
     {
-      id: 'patient',
-      header: copy.patient,
+      id: 'ip',
+      header: copy.ipNumber,
+      nowrap: true,
       cell: (r) => (
         <Link href={`/app/ipd/admissions/${r.id}`} className="underline">
-          {r.patientName}
-          <span className="type-small text-muted-foreground"> {r.uhid}</span>
+          {r.ipNumber}
         </Link>
       ),
     },
     {
-      id: 'bed',
-      header: copy.bed,
-      cell: (r) =>
-        r.bed
-          ? bedName(r.bed.wardName, r.bed.bedNo, r.bed.bedsInWard)
-          : r.status === 'DISCHARGED' || r.status === 'CANCELLED'
-            ? ''
-            : copy.waitingBed,
+      id: 'patient',
+      header: copy.patient,
+      cell: (r) => (
+        <>
+          <span className="type-label-strong">{r.patientName}</span>
+          <span className="type-small text-muted-foreground"> {r.uhid}</span>
+        </>
+      ),
     },
+    { id: 'admitted', header: copy.admitted, cell: admittedOf, hideOnPhone: true },
+    { id: 'bed', header: copy.bed, cell: bedOf },
     {
       id: 'doctor',
       header: copy.consultant,
@@ -101,39 +141,63 @@ export function AdmissionsList({
       hideOnPhone: true,
     },
     {
-      id: 'admitted',
-      header: copy.admitted,
-      cell: (r) => formatDateAndTime(r.admittedAt),
-      hideOnPhone: true,
+      id: 'status',
+      header: copy.status,
+      cell: (r) => (
+        <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
+      ),
     },
-    { id: 'status', header: copy.status, cell: (r) => staffCopy.ipd.statuses[r.status] },
+    {
+      id: 'open',
+      header: '',
+      align: 'end',
+      cell: (r) => (
+        <Link
+          href={`/app/ipd/admissions/${r.id}`}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          aria-label={`${copy.open} ${r.ipNumber}`}
+        >
+          {copy.open}
+        </Link>
+      ),
+    },
   ];
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
     <div className="section-stack">
-      <PageHeader title={copy.title} description={copy.description} />
-      <FilterTabs
-        label={copy.statusLabel}
-        value={filter.status}
-        onChange={(status) => change({ status })}
-        items={[
-          { value: 'in', label: copy.filterIn },
-          { value: 'discharged', label: copy.filterDischarged },
-          { value: 'all', label: copy.filterAll },
-        ]}
+      <PageHeader
+        title={copy.title}
+        description={subtitle ? `${subtitle} · ${copy.description}` : copy.description}
+        actions={
+          canAdmit ? (
+            <Link href="/app/ipd/admissions/new" className={buttonVariants()}>
+              {copy.newAdmission}
+            </Link>
+          ) : null
+        }
       />
-      <div className="form-grid">
-        <SearchBox
-          label={copy.search}
-          placeholder={copy.search}
-          value={filter.q}
-          onChange={(e) => change({ q: e.target.value })}
+      <div className="stat-grid">
+        {initial ? <StatCard label={copy.inHospitalNow} value={initial.total} /> : null}
+        {counts ? <StatCard label={copy.admittedToday} value={counts.admittedToday} /> : null}
+        {counts ? <StatCard label={copy.waiting} value={counts.waiting} /> : null}
+      </div>
+      <div className="kit-toolbar">
+        <FilterTabs
+          label={copy.statusLabel}
+          value={filter.status}
+          onChange={(status) => change({ status })}
+          items={[
+            { value: 'in', label: copy.filterIn },
+            { value: 'discharged', label: copy.filterDischarged },
+            { value: 'all', label: copy.filterAll },
+          ]}
         />
         <SelectField
           label={copy.doctor}
           value={filter.doctorId}
+          narrow
           onChange={(e) => change({ doctorId: e.target.value })}
         >
           <option value="">{copy.allDoctors}</option>
@@ -147,6 +211,7 @@ export function AdmissionsList({
           <SelectField
             label={copy.category}
             value={filter.categoryId}
+            narrow
             onChange={(e) => change({ categoryId: e.target.value })}
           >
             <option value="">{copy.allCategories}</option>
@@ -159,28 +224,40 @@ export function AdmissionsList({
         ) : null}
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}
-      {data && data.items.length > 0 ? (
-        <DataTable<AdmissionListItem>
-          ariaLabel={copy.title}
-          columns={columns}
-          rows={data.items}
-          stackOnPhone
-        />
-      ) : null}
-      {data && data.total > data.pageSize ? (
-        <Pagination
-          page={data.page}
-          totalPages={totalPages}
-          total={data.total}
-          previousLabel={paging.previous}
-          nextLabel={paging.next}
-          pageOfLabel={paging.pageOf}
-          totalLabel={paging.total}
-          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-        />
-      ) : null}
+      <IpdCard
+        title={copy.title}
+        actions={
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.search}
+            value={filter.q}
+            onChange={(e) => change({ q: e.target.value })}
+          />
+        }
+      >
+        {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}
+        {data && data.items.length > 0 ? (
+          <DataTable<AdmissionListItem>
+            ariaLabel={copy.title}
+            columns={columns}
+            rows={data.items}
+            stackOnPhone
+          />
+        ) : null}
+        {data && data.total > data.pageSize ? (
+          <Pagination
+            page={data.page}
+            totalPages={totalPages}
+            total={data.total}
+            previousLabel={paging.previous}
+            nextLabel={paging.next}
+            pageOfLabel={paging.pageOf}
+            totalLabel={paging.total}
+            onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+            onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+          />
+        ) : null}
+      </IpdCard>
     </div>
   );
 }
