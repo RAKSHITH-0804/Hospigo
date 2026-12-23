@@ -157,3 +157,18 @@ Known limits: no bell or count badge for refunds or tally days; the admissions p
 - The approvals list and the doctor's list to sign say when they show only a part (100 and 500).
 - New admission: if no clear answer comes back for the deposit, the screen says it is not known whether it was saved, and keeps saying so however a later try is refused.
 - A table column can keep its name on a phone (`labelOnPhone`); used for the amounts of the IPD tables, so a bare figure never stands alone.
+
+## Phase 4: open for Rakshith, and follow-ups
+
+Two things differ from what you might expect:
+
+- **The ready-made Doctor has no dashboard row for tally days.** The IPD dashboard needs `ipd.board.read`, which that role does not have, so a doctor finds the days on the Billing tally tab. No role was changed: giving the right to the Doctor, or showing a count elsewhere, is your choice.
+- The plan says every money POST carries an idempotency key. Approve, decline and sign do not: a repeat is made safe by state (the same decider gets the same answer, a signed entry is skipped).
+
+Follow-ups, noticed and not fixed:
+
+- The final bill step must subtract applied deposits (`DEPOSIT_APPLIED`) from the held, refundable and refund-split sums, decide how a bill paid from a deposit is refunded, and test that it cannot be collected twice.
+- The database does not stop an admission that holds deposit money from being set to `CANCELLED`; only the API does. A guard would need a new migration.
+- The main dashboard's "all branches" view counts money over the visit branches for someone who reads bills on one branch only (it did before Phase 4; deposits are now in it).
+- The "By doctor" table of the collection report is cut off at the right on a 1440 px screen (it did before).
+- A signed tally charge can be taken back only with its own doctor's signature.
