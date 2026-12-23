@@ -89,10 +89,11 @@ describe('Bed board', () => {
   it('shows each ward with its beds and filters by room category', () => {
     render(<BedBoardScreen initial={board} initialErrorCode={null} canSetup={false} />);
     expect(screen.getByRole('region', { name: 'First floor' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'P1' })).toBeTruthy();
+    // a single room sits in the card of its category, under its own name
+    expect(within(screen.getByRole('region', { name: 'Private' })).getByText('P1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Private' }));
     expect(screen.queryByRole('region', { name: 'First floor' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'P1' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Private' })).getByText('P1')).toBeTruthy();
   });
 
   it('shows everything again when the chosen category is gone after a refresh', async () => {
@@ -104,6 +105,36 @@ describe('Bed board', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Private' }));
     fireEvent.click(screen.getByRole('button', { name: staffCopy.ipd.board.refresh }));
     expect(await screen.findByRole('region', { name: 'First floor' })).toBeTruthy();
+  });
+
+  it('counts the beds and finds one by name, patient or IP number', () => {
+    const busy: BedBoard = {
+      ...board,
+      wards: [
+        {
+          ...board.wards[0]!,
+          beds: [
+            {
+              id: 'b-1',
+              bedNo: 1,
+              status: 'OCCUPIED',
+              occupant: { admissionId: 'a1', ipNumber: '2026/0001', name: 'Suresh Patil' },
+            },
+            { id: 'b-2', bedNo: 2, status: 'CLEANING', occupant: null },
+          ],
+        },
+        board.wards[1]!,
+      ],
+    };
+    render(<BedBoardScreen initial={busy} initialErrorCode={null} canSetup={false} />);
+    const ward = screen.getByRole('region', { name: 'First floor' });
+    expect(within(ward).getByText('1 of 2 in use')).toBeTruthy();
+    const search = screen.getByLabelText(staffCopy.ipd.board.search);
+    fireEvent.change(search, { target: { value: '2026/0001' } });
+    expect(screen.getByText('Suresh Patil')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Private' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'nobody' } });
+    expect(screen.getByText(staffCopy.ipd.board.noMatch)).toBeTruthy();
   });
 
   it('with no beds, offers the setup only to someone who may open it', () => {
