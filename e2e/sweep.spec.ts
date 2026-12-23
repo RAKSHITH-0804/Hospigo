@@ -97,6 +97,13 @@ const ENTRIES: Entry[] = [
   { as: 'hq', route: '/admin/hospitals/{hospital}' },
   { as: 'hq', route: '/admin/library/{template}' },
   ...settingsRoutes,
+  // Inpatient (IPD setup is one of the Settings routes above)
+  { as: 'superadmin', route: '/app/ipd' },
+  { as: 'superadmin', route: '/app/ipd/beds' },
+  { as: 'superadmin', route: '/app/ipd/admissions' },
+  { as: 'superadmin', route: '/app/ipd/admissions/new' },
+  { as: 'superadmin', route: '/app/ipd/admissions/{admission}' },
+  { as: 'superadmin', route: '/print/ipd/admissions/{admission}/slip', print: true },
   { as: 'reception', route: '/app' },
   { as: 'reception', route: '/app/patients' },
   { as: 'reception', route: '/app/patients/new' },
@@ -231,6 +238,33 @@ test('find the ids of a patient, a visit, a hospital and a template', async ({ b
       .find(Boolean),
   );
   if (template) found.template = template;
+  // an admission for the patient file and the slip: the first one there is, else one with no bed
+  const admin = await sharedSession(browser, 'superadmin');
+  await admin.goto('/app/ipd/admissions', { waitUntil: 'domcontentloaded' });
+  const admission = await admin.evaluate(async (patientId) => {
+    const read = async <T>(url: string): Promise<T | null> => {
+      const res = await fetch(url);
+      return res.ok ? ((await res.json()) as T) : null;
+    };
+    const list = await read<{ items: { id: string }[] }>('/api/staff/ipd/admissions?status=all');
+    if (list?.items[0]) return list.items[0].id;
+    const doctors = await read<{ items: { id: string }[] }>('/api/staff/ipd/doctors');
+    const res = await fetch('/api/staff/ipd/admissions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        patientId,
+        source: 'OPD',
+        consultantId: doctors?.items[0]?.id ?? '',
+        reason: 'Observation',
+        mlc: false,
+        insured: false,
+        idempotencyKey: `sweep-${patientId}`,
+      }),
+    });
+    return res.ok ? ((await res.json()) as { id: string }).id : '';
+  }, found.patient);
+  if (admission) found.admission = admission;
   fs.mkdirSync(path.dirname(FOUND_FILE), { recursive: true });
   fs.writeFileSync(FOUND_FILE, JSON.stringify(found));
 });
