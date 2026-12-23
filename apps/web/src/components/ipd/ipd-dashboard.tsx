@@ -85,7 +85,7 @@ export function IpdDashboard({
           <StatCard label={copy.cleaning} value={counts.cleaning} href="/app/ipd/beds" />
         </div>
       ) : null}
-      <div className="settings-columns">
+      <div className="kit-card-grid">
         {occupancy ? (
           <IpdCard title={copy.occupancy}>
             {occupancy.length === 0 ? (

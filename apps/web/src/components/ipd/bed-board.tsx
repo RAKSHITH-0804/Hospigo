@@ -155,14 +155,6 @@ export function BedBoardScreen({
         description={subtitle ?? copy.description}
         actions={
           <>
-            {board && board.wards.length > 0 ? (
-              <SearchBox
-                label={copy.search}
-                placeholder={copy.search}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            ) : null}
             <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>
               {copy.refresh}
             </Button>
@@ -199,17 +191,25 @@ export function BedBoardScreen({
       {board && (board.wards.length > 0 || board.waiting.length > 0) ? (
         <div className="list-with-panel">
           <div className="ipd-side">
-            {board.categories.length > 1 ? (
-              <FilterTabs
-                label={copy.filterLabel}
-                value={chosen}
-                onChange={setCategory}
-                items={[
-                  { value: '', label: copy.all },
-                  ...board.categories.map((c) => ({ value: c.id, label: c.name })),
-                ]}
+            <div className="kit-toolbar">
+              {board.categories.length > 1 ? (
+                <FilterTabs
+                  label={copy.filterLabel}
+                  value={chosen}
+                  onChange={setCategory}
+                  items={[
+                    { value: '', label: copy.all },
+                    ...board.categories.map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                />
+              ) : null}
+              <SearchBox
+                label={copy.search}
+                placeholder={copy.search}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
-            ) : null}
+            </div>
             {q && shown.length === 0 && waiting.length === 0 ? (
               <p className="type-label">{copy.noMatch}</p>
             ) : null}
@@ -284,10 +284,12 @@ export function BedBoardScreen({
                   <ul className="row-list">
                     {waiting.map((p) => (
                       <li key={p.admissionId} className="ipd-bed">
-                        <span className="type-label-strong">{p.name}</span>
-                        {p.gender ? (
-                          <span className="type-small">{genderLabel(p.gender)}</span>
-                        ) : null}
+                        <span className="cluster">
+                          <span className="type-label-strong">{p.name}</span>
+                          {p.gender ? (
+                            <span className="type-small">{genderLabel(p.gender)}</span>
+                          ) : null}
+                        </span>
                         <span className="type-small text-muted-foreground">
                           {p.ipNumber} · {p.uhid}
                         </span>

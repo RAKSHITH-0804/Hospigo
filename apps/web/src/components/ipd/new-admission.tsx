@@ -230,7 +230,9 @@ export function NewAdmissionScreen({
             </IpdCard>
 
             <IpdCard title={copy.attenderTitle}>
-              <AttenderFields value={form} onChange={patch} disabled={saving} />
+              <div className="ipd-narrow-fields">
+                <AttenderFields value={form} onChange={patch} disabled={saving} />
+              </div>
             </IpdCard>
 
             {canAllot ? (
@@ -270,10 +272,13 @@ export function NewAdmissionScreen({
             <KeyValues
               rows={[
                 [copy.ipNumber, copy.ipPending],
-                [copy.summaryPatient, patient?.name],
+                [copy.summaryPatient, patient?.name ?? copy.notChosen],
                 [copy.summarySource, staffCopy.ipd.sources[form.source]],
-                [copy.summaryConsultant, doctor?.name],
-                [copy.summaryRoom, chosen && bedId ? `${chosen.category}, ${chosen.bed}` : null],
+                [copy.summaryConsultant, doctor?.name ?? copy.notChosen],
+                [
+                  copy.summaryRoom,
+                  chosen && bedId ? `${chosen.category}, ${chosen.bed}` : copy.notChosen,
+                ],
                 [copy.billing, form.insured ? copy.insurance : copy.selfPay],
               ]}
             />

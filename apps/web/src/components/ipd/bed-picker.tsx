@@ -158,7 +158,11 @@ export function BedPicker({
           >
             <span className="type-label-strong">{c.name}</span>
             <span className="type-small text-muted-foreground">{sizeOf(c.id)}</span>
-            <span className="type-small ipd-free">
+            <span
+              className={
+                countOf(c.id) > 0 ? 'type-small ipd-free' : 'type-small text-muted-foreground'
+              }
+            >
               {fill(copy.freeBeds, { n: String(countOf(c.id)) })}
             </span>
           </button>

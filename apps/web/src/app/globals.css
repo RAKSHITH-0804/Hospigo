@@ -2356,11 +2356,15 @@
   }
 
   /* Inpatient: ward cards side by side, and small bed tiles inside each */
+  /* ward cards flow down columns, so a short card leaves no hole beside a tall one */
   .ipd-ward-grid {
-    display: grid;
-    align-items: start;
-    gap: var(--space-4);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    column-width: 20rem;
+    column-gap: var(--space-4);
+  }
+
+  .ipd-ward-grid > * {
+    break-inside: avoid;
+    margin-block-end: var(--space-4);
   }
 
   .ipd-bed-grid {
@@ -2369,7 +2373,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
   }
 
   .ipd-bed {
@@ -2397,6 +2401,7 @@
 
   /* Inpatient: bed tiles coloured by state (the badge colours), a swatch for the legend, label and value rows. */
   .ipd-bed[data-status='AVAILABLE'] {
+    border-color: var(--muted-foreground);
     border-style: dashed;
   }
 
@@ -2445,11 +2450,29 @@
     overflow-wrap: anywhere;
   }
 
+  .ipd-with-column {
+    display: grid;
+    align-items: start;
+    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (width >= 80rem) {
+    .ipd-with-column {
+      grid-template-columns: minmax(0, 1fr) var(--size-side-panel);
+    }
+  }
+
   .ipd-side {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
     min-inline-size: 0;
+  }
+
+  /* four short boxes in one row */
+  .ipd-narrow-fields {
+    --form-col-min: 9rem;
   }
 
   .ipd-free {
@@ -2498,8 +2521,8 @@
   .ipd-slip-sign {
     display: flex;
     justify-content: space-between;
-    gap: var(--space-8);
-    margin-block-start: var(--space-8);
+    gap: var(--space-6);
+    padding-block-start: var(--space-6);
   }
 
   .ipd-slip-sign > span {

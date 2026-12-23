@@ -294,7 +294,7 @@ export function MoneyCharges({
                   },
                   {
                     id: 'state',
-                    header: copy.state,
+                    header: copy.logState,
                     cell: (c) => (c.reversed ? reversedText(c.reversed) : copy.added),
                   },
                 ]}

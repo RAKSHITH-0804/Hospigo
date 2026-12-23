@@ -305,7 +305,7 @@ export function IpdSetupScreen({
         {dialog === null && error ? <Alert tone="danger">{error}</Alert> : null}
       </div>
 
-      <div className="list-with-panel">
+      <div className="ipd-with-column">
         <div className="ipd-side">
           <IpdCard
             title={cat.title}
@@ -325,17 +325,17 @@ export function IpdSetupScreen({
             ) : (
               <DataTable
                 ariaLabel={cat.title}
-                cardsWhenNarrow
+                stackOnPhone
                 rows={setup.categories}
                 columns={[
                   {
                     id: 'name',
                     header: cat.colName,
                     cell: (c) => (
-                      <div className="cluster">
-                        <strong className="type-label-strong">{c.name}</strong>
+                      <>
+                        <strong className="type-label-strong">{c.name}</strong>{' '}
                         {c.active ? null : <Badge variant="neutral">{copy.inactive}</Badge>}
-                      </div>
+                      </>
                     ),
                   },
                   {
@@ -370,7 +370,7 @@ export function IpdSetupScreen({
                     id: 'actions',
                     header: cat.actions,
                     cell: (c) => (
-                      <div className="chip-row">
+                      <div className="cluster">
                         <Button
                           type="button"
                           size="sm"
@@ -453,17 +453,17 @@ export function IpdSetupScreen({
             {setup.wards.length > 0 ? (
               <DataTable
                 ariaLabel={wardCopy.title}
-                cardsWhenNarrow
+                stackOnPhone
                 rows={setup.wards}
                 columns={[
                   {
                     id: 'name',
                     header: wardCopy.colName,
                     cell: (w) => (
-                      <div className="cluster">
-                        <strong className="type-label-strong">{w.name}</strong>
+                      <>
+                        <strong className="type-label-strong">{w.name}</strong>{' '}
                         {w.active ? null : <Badge variant="warning">{copy.inactive}</Badge>}
-                      </div>
+                      </>
                     ),
                   },
                   {
@@ -501,7 +501,7 @@ export function IpdSetupScreen({
                     id: 'actions',
                     header: wardCopy.actions,
                     cell: (w) => (
-                      <div className="chip-row">
+                      <div className="cluster">
                         <Button
                           type="button"
                           size="sm"
