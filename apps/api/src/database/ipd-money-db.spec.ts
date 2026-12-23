@@ -218,7 +218,7 @@ describe('IPD money rules of the database (hospigo_test)', () => {
     expect((await owner.refundRequest.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
       'REQUESTED',
     );
-    const refund = (admissionId: string) =>
+    const refund = (admissionId: string, wrong: { paymentId?: string; branchId?: string } = {}) =>
       owner.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SELECT set_config('app.tenant_id', '${c.h.tenant}', true)`);
         await tx.refundRequest.update({
@@ -233,10 +233,10 @@ describe('IPD money rules of the database (hospigo_test)', () => {
         await tx.refund.create({
           data: {
             tenantId: c.h.tenant,
-            branchId: c.h.main,
+            branchId: wrong.branchId ?? c.h.main,
             admissionId,
             requestId: first.id,
-            paymentId: dep.paymentId,
+            paymentId: wrong.paymentId ?? dep.paymentId,
             paymentModeId: c.cash,
             amountPaise: 70_000,
             refundedBy: c.approverId,
@@ -244,6 +244,16 @@ describe('IPD money rules of the database (hospigo_test)', () => {
         });
       });
     await expect(refund(b.id)).rejects.toThrow();
+    // another admission's payment, or the other branch
+    const e = await ipd.admit(c, 0, null);
+    await money({ admissionId: e.id, amount: 70_000 });
+    const foreign = await owner.payment.findFirstOrThrow({ where: { admissionId: e.id } });
+    await expect(refund(a.id, { paymentId: foreign.id })).rejects.toThrow(/original payment mode/);
+    await expect(refund(a.id, { branchId: c.h.east })).rejects.toThrow(/admission branch/);
+    // and the request cannot be moved to another admission
+    await expect(
+      db.query(`UPDATE refund_requests SET admission_id = $1 WHERE id = $2`, [b.id, first.id]),
+    ).rejects.toThrow(/cannot be edited/);
     await refund(a.id);
     const ledger = await owner.ledgerEntry.findMany({
       where: { tenantId: c.h.tenant, admissionId: a.id, entryType: 'REFUND' },
@@ -303,6 +313,14 @@ describe('IPD money rules of the database (hospigo_test)', () => {
     });
     // once per payment and bill
     await expect(apply(d.id, 100)).rejects.toThrow(/ledger_entries_applied_key/);
+    // what is applied counts as paid: the bill cannot be collected a second time
+    await expect(money({ billId: due, amount: 49_601 })).rejects.toThrow(/exceeds/);
+    await money({ billId: due, amount: 49_600 });
+    expect(await owner.bill.findUniqueOrThrow({ where: { id: due } })).toMatchObject({
+      paidPaise: 50_000,
+      paymentStatus: 'PAID',
+    });
+    await db.query(`SELECT set_config('app.tenant_id', $1, false)`, [c.h.tenant]);
     await db.query(`SELECT set_config('app.tenant_id', '', false)`);
     await expect(request(d.id, 601)).rejects.toThrow(/more than what was paid/);
     await request(d.id, 600);

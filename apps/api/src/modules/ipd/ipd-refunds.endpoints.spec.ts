@@ -449,6 +449,16 @@ describe('IPD deposit refunds (hospigo_test)', () => {
     const a = await admit(c);
     await take(c, a.id, 5_000);
     expect((await approve(c, await asked(c, a.id, 1_200))).status).toBe(200);
+    // the patient's own record shows both, to who may see IPD charges
+    const desk = await kit.person(c.h, 'overview', [c.h.main], {
+      scope: 'BRANCH',
+      permissions: ['patients.registry.read', 'ipd.charges.read'],
+    });
+    const overview = (
+      await other(`/patients/${a.patientId}/overview`, desk.token(c.h.main)).expect(200)
+    ).body;
+    expect(overview.ipdDeposits).toEqual({ depositPaise: 5_000, refundedPaise: 1_200 });
+    await ask(c, a.id, 1_000_000_001).expect(400);
     const reports = await kit.person(c.h, 'reports', [c.h.main], {
       scope: 'BRANCH',
       permissions: ['opd.reports.read'],

@@ -40,6 +40,20 @@ describe('IPD deposits (hospigo_test)', () => {
   const take = (c: IpdCast, admissionId: string, body: object, token = c.reception) =>
     post(`admissions/${admissionId}/deposits`, token, body);
 
+  it('adds up deposits past two thousand million paise without losing any', async () => {
+    const c = await ipd.hospital('DZ');
+    const a = await admit(c, 1);
+    // three times the largest single deposit: more than a 32 bit number holds
+    for (let i = 0; i < 3; i += 1) await take(c, a.id, deposit(1_000_000_000)).expect(201);
+    const all = 3_000_000_000;
+    expect(await account(c, a.id)).toMatchObject({ depositPaise: all, depositHeldPaise: all });
+    const list = (await get('admissions', c.reception).expect(200)).body;
+    expect(list.depositsHeldPaise).toBe(all);
+    expect(list.items[0].depositPaise).toBe(all);
+    const dashboard = (await get('dashboard', c.reception).expect(200)).body;
+    expect(dashboard.money.depositsPaise).toBe(all);
+  });
+
   it('gives the payment modes and the suggested amounts to who collects, and to nobody else', async () => {
     const c = await ipd.hospital('DA');
     await owner.ipdSettings.create({

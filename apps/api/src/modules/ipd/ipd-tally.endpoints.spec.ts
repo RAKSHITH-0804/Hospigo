@@ -451,6 +451,37 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     expect(list.days[0].entries).toHaveLength(500);
   });
 
+  it('keeps another branch and people without the right away from the tally', async () => {
+    const c = await hospital('TM');
+    const stranger = await hospital('TN');
+    const a = await admit(c, 2);
+    const id = await add(c, a.id, { doctorId: c.doctor2Id });
+    // someone who writes and signs, in the other branch, even as the doctor of the entry
+    const east = await kit.person(c.h, 'east', [c.h.east], {
+      permissions: ['ipd.tally.write', 'ipd.tally.sign', 'ipd.admissions.read'],
+      scope: 'BRANCH',
+    });
+    await owner.doctorProfile.update({ where: { id: c.doctor2Id }, data: { userId: east.id } });
+    const token = east.token(c.h.east);
+    await post(`admissions/${a.id}/tally`, token, entry(c)).expect(404);
+    await sign(c, [id], token).expect(404);
+    await reverse(c, id, token).expect(404);
+    await get(`admissions/${a.id}/tally`, token).expect(404);
+    await get('procedures', c.reception).expect(403);
+    await get(`admissions/${a.id}/tally`, c.nobody).expect(403);
+    // a visit fee only for a doctor of this hospital
+    await put(`visit-fees/${stranger.doctorId}`, c.admin, {
+      feePaise: 100,
+      effectiveFrom: '2026-11-24',
+    }).expect(404);
+    await put(`visit-fees/${c.doctorId}`, c.admin, {
+      feePaise: 1_000_000_001,
+      effectiveFrom: '2026-11-24',
+    }).expect(400);
+    await post(`admissions/${a.id}/tally`, c.nurse, entry(c, { quantity: 1001 })).expect(400);
+    expect(await owner.ipdTallySignature.count({ where: { tenantId: c.h.tenant } })).toBe(0);
+  });
+
   it('holds the rules in the database: the signer, the signature before a charge, no edits', async () => {
     const c = await hospital('TJ');
     const a = await admit(c, 2);
