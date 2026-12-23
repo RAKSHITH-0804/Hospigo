@@ -906,6 +906,10 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     await admit(c, await patient(c), null, at(2));
     await admit(c, await patient(c), null, at(6));
     await admit(c, await patient(c), null, at(7));
+    // just after and just before hospital midnight, where the UTC date differs from the hospital's
+    await admit(c, await patient(c), null, { admittedAt: '2026-11-23T19:00:00.000Z' });
+    await admit(c, await patient(c), null, { admittedAt: '2026-11-17T19:00:00.000Z' });
+    await admit(c, await patient(c), null, { admittedAt: '2026-11-17T18:00:00.000Z' });
     const wrong = await admit(c, await patient(c), null, at(1));
     await post(`admissions/${wrong.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
     const moved = await admit(c, await patient(c), null);
@@ -917,15 +921,15 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
 
     const counts = (await get('dashboard', c.reception).expect(200)).body;
     expect(counts.admissionsByDay).toEqual([
-      { date: '2026-11-18', count: 1 },
+      { date: '2026-11-18', count: 2 },
       { date: '2026-11-19', count: 0 },
       { date: '2026-11-20', count: 0 },
       { date: '2026-11-21', count: 1 },
       { date: '2026-11-22', count: 2 },
       { date: '2026-11-23', count: 0 },
-      { date: '2026-11-24', count: 1 },
+      { date: '2026-11-24', count: 2 },
     ]);
-    expect(counts.admittedToday).toBe(1);
+    expect(counts.admittedToday).toBe(2);
     // the other branch counts its own
     const east = (await get('dashboard', c.receptionEast).expect(200)).body;
     expect(east.admissionsByDay.map((d: { count: number }) => d.count)).toEqual([
