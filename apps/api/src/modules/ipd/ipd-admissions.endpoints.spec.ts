@@ -881,8 +881,14 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     const rows = await owner.$queryRaw<{ name: string }[]>`
       SELECT DISTINCT conrelid::regclass::text AS name FROM pg_constraint
       WHERE contype = 'f' AND confrelid = 'ipd_admissions'::regclass ORDER BY 1`;
-    // bed history and the change history do not stop a cancel. Deposits, charges or sheets would:
+    // bed history and the change history do not stop a cancel. Deposits or sheets would:
     // add their check to IpdAdmissionsService.cancel, then add the table here.
-    expect(rows.map((r) => r.name)).toEqual(['ipd_admission_changes', 'ipd_bed_assignments']);
+    expect(rows.map((r) => r.name)).toEqual([
+      'ipd_admission_changes',
+      'ipd_bed_assignments',
+      // cancel checks these: see assertCancellable
+      'ipd_charges',
+      'ipd_discounts',
+    ]);
   });
 });

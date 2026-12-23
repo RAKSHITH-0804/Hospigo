@@ -22,6 +22,8 @@ import {
   type AdmissionDetails,
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
+import { assertCancellable } from './ipd-account.service';
+import { bringUpToDate, chargesOf, liveCharges, reverseDailyCharges } from './ipd-bring-up-to-date';
 import { conflict, invalid, ipdError, isUniqueViolation, notFound } from './ipd-errors';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
@@ -387,6 +389,8 @@ export class IpdAdmissionsService {
         },
       });
       await this.audit(tx, actor, IPD_AUDIT.bedAssignCreate, admission);
+      // a bed given from an earlier time changes what past days should carry
+      await bringUpToDate(tx, actor, id, now);
       return { id };
     });
   }
@@ -432,6 +436,7 @@ export class IpdAdmissionsService {
         },
       });
       await this.audit(tx, actor, IPD_AUDIT.transferCreate, admission);
+      await bringUpToDate(tx, actor, id, now);
       return { id };
     });
   }
@@ -509,6 +514,14 @@ export class IpdAdmissionsService {
         return invalid('at', 'AFTER_BED_GIVEN');
       }
       if (first?.toAt && at > first.toAt) return invalid('at', 'AFTER_FIRST_MOVE');
+      // a charge a person or the tally dated cannot end up before the admission
+      const from = localDate(at, await this.zone(tx, actor.tenantId));
+      const charges = liveCharges(await chargesOf(tx, actor.tenantId, id));
+      if (
+        charges.some((c) => c.source !== 'DAILY' && c.chargeDate.toISOString().slice(0, 10) < from)
+      ) {
+        return invalid('at', 'CHARGES_BEFORE_TIME');
+      }
       await tx.ipdAdmission.update({
         where: { id },
         data: { correctedAdmittedAt: at, detailsVersion: { increment: 1 } },
@@ -516,6 +529,7 @@ export class IpdAdmissionsService {
       const change = { field: 'admittedAt', old: before.toISOString(), new: at.toISOString() };
       await this.record(tx, actor, id, [change], input.reason, now);
       await this.audit(tx, actor, IPD_AUDIT.admissionTimeUpdate, admission);
+      await bringUpToDate(tx, actor, id, now);
       return { id };
     });
   }
@@ -524,14 +538,18 @@ export class IpdAdmissionsService {
    * "Admitted in error": the admission stays, marked cancelled with who and why, its IP number is not
    * used again, and the bed goes to cleaning.
    *
-   * Allowed only while nothing else exists on the admission. Deposits, charges and sheet entries have no
-   * tables yet; whoever adds a table that points at an admission adds its check here (a test lists them).
+   * Allowed only while no discount and no hand-entered or tally charge stands on it (system daily charges
+   * are taken back here). Whoever adds a table that points at an admission (deposits, sheets) adds its
+   * check here (a test lists them).
    */
   async cancel(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const { reason } = parseCancel(body);
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
+      // only system daily charges may be on it; they are taken back before the admission closes
+      await assertCancellable(tx, actor.tenantId, id);
+      await reverseDailyCharges(tx, actor, id, now);
       const current = admission.assignments[0];
       if (current) {
         await tx.ipdBedAssignment.update({

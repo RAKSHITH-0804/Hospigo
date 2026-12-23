@@ -69,6 +69,15 @@ export async function seedShowcaseInpatient(
       })),
     });
   }
+  await prisma.ipdDailyFeeRate.create({
+    data: {
+      ...scope,
+      nursingPaise: 50_000,
+      dutyDoctorPaise: 30_000,
+      effectiveFrom: args.ratesFrom,
+      createdBy: args.createdBy,
+    },
+  });
   await prisma.ipdSettings.create({
     data: {
       ...scope,

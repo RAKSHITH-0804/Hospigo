@@ -418,6 +418,37 @@ export class IpdSetupService {
 
   // ---------------------------------------------------------------- amounts
 
+  /**
+   * The nursing and duty doctor fees are dated, like room rates: a change applies from today, so a day posted
+   * late still takes the fee of that day.
+   */
+  private async keepFeeRate(
+    tx: TenantTx,
+    actor: IpdActor,
+    input: { nursingChargePaise: number; dutyDoctorChargePaise: number },
+  ): Promise<void> {
+    const where = { tenantId: actor.tenantId, branchId: actor.branchId };
+    const latest = await tx.ipdDailyFeeRate.findFirst({
+      where,
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+    });
+    if (
+      latest?.nursingPaise === input.nursingChargePaise &&
+      latest.dutyDoctorPaise === input.dutyDoctorChargePaise
+    ) {
+      return;
+    }
+    await tx.ipdDailyFeeRate.create({
+      data: {
+        ...where,
+        nursingPaise: input.nursingChargePaise,
+        dutyDoctorPaise: input.dutyDoctorChargePaise,
+        effectiveFrom: asDate(await this.today(tx, actor.tenantId)),
+        createdBy: actor.userId,
+      },
+    });
+  }
+
   async saveSettings(actor: IpdActor, body: unknown) {
     const input = parseSettings(body);
     const where = { tenantId: actor.tenantId, branchId: actor.branchId };
@@ -427,6 +458,7 @@ export class IpdSetupService {
         create: { ...where, ...input },
         update: input,
       });
+      await this.keepFeeRate(tx, actor, input);
       await this.audit(tx, actor, IPD_AUDIT.settingsUpdate, 'ipd_settings', row.id);
       return input;
     });

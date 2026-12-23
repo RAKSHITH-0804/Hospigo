@@ -7,6 +7,9 @@ export const IPD_PERMISSIONS = {
   admissionsCreate: 'ipd.admissions.create',
   bedsAllot: 'ipd.beds.allot',
   setupWrite: 'ipd.setup.write',
+  chargesRead: 'ipd.charges.read',
+  chargesWrite: 'ipd.charges.write',
+  discountsApprove: 'ipd.discounts.approve',
 } as const;
 
 export const IPD_LIMITS = {
@@ -37,4 +40,9 @@ export const IPD_AUDIT = {
   bedAssignCreate: 'IPD_BED_ASSIGN_CREATE',
   transferCreate: 'IPD_TRANSFER_CREATE',
   bedCleanedUpdate: 'IPD_BED_CLEANED_UPDATE',
+  chargePost: 'IPD_CHARGE_POST',
+  chargeCreate: 'IPD_CHARGE_CREATE',
+  chargeReverse: 'IPD_CHARGE_REVERSE',
+  discountCreate: 'IPD_DISCOUNT_CREATE',
+  discountReverse: 'IPD_DISCOUNT_REVERSE',
 } as const;
