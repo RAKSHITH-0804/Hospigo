@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
+import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
 import { IPD_API, type IpdCounts } from '@/lib/ipd/types';
 import { fetchStaffOnServer } from '@/lib/patients/server';
 
@@ -16,7 +17,7 @@ export default async function IpdPage() {
   const permissions = (await requireKind('HOSPITAL')).permissions ?? [];
   if (!permissions.includes('ipd.board.read')) {
     if (permissions.includes('ipd.admissions.read')) redirect('/app/ipd/admissions');
-    if (permissions.includes('ipd.setup.write')) redirect('/app/ipd/setup');
+    if (permissions.includes('ipd.setup.write')) redirect(IPD_SETUP_HREF);
     return <ComingLater title={staffCopy.pageTitles.ipd} />;
   }
   const copy = staffCopy.ipd.dashboard;

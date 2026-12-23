@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
-import { PageHeader } from '@/components/ui/page-header';
 import { paiseToRupeesText, parseRupeesToPaise, formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
@@ -148,7 +147,7 @@ export function IpdSetupScreen({
   if (!setup) {
     return (
       <div className="section-stack">
-        <PageHeader title={copy.title} description={copy.description} />
+        <p className="type-label text-muted-foreground">{copy.description}</p>
         <Alert tone="danger">{loadError ?? copy.loadError}</Alert>
         <div>
           <Button type="button" onClick={() => void reload()}>
@@ -227,7 +226,7 @@ export function IpdSetupScreen({
 
   return (
     <div className="section-stack">
-      <PageHeader title={copy.title} description={copy.description} />
+      <p className="type-label text-muted-foreground">{copy.description}</p>
       <div ref={messages} className="section-stack">
         {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
         {dialog === null && flash ? <Alert tone="success">{flash}</Alert> : null}

@@ -13,6 +13,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { ipdSend, loadBoard } from '@/lib/ipd/client';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
 import type { BedBoard, BedStatus, WaitingPatient } from '@/lib/ipd/types';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
@@ -103,7 +104,7 @@ export function BedBoardScreen({
           description={canSetup ? copy.emptyHint : undefined}
           action={
             canSetup ? (
-              <Link href="/app/ipd/setup" className={buttonVariants({ variant: 'default' })}>
+              <Link href={IPD_SETUP_HREF} className={buttonVariants({ variant: 'default' })}>
                 {copy.openSetup}
               </Link>
             ) : undefined

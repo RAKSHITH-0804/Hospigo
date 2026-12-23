@@ -52,7 +52,6 @@ export const ipdCopy = {
     board: 'Bed board',
     admissions: 'Admissions',
     newAdmission: 'New admission',
-    setup: 'IPD setup',
   },
   genders: {
     ANYONE: 'Anyone',
@@ -79,6 +78,19 @@ export const ipdCopy = {
   },
   setup: {
     title: 'IPD setup',
+    help: {
+      what: 'The rooms of this branch: room categories with their rates, the Wards and Rooms with their Beds, and the daily amounts.',
+      steps: [
+        'Add a room category with its rate per day.',
+        'Add each Ward or Room, or many Rooms at once, and say how many Beds it has.',
+        'Type the daily fees, the suggested deposits and the bill alert amount, then press Save.',
+      ],
+      example: 'A category with a rate of 1500 rupees, then Rooms 101 to 110 with one Bed each.',
+      good: [
+        'A new rate applies from its date. Earlier days keep the earlier rate.',
+        'A Ward or Bed that has had a patient can only be switched off.',
+      ],
+    },
     description:
       'Room categories and rates, Wards and Rooms, and the Inpatient amounts of this branch.',
     loadError: 'The setup could not be loaded.',

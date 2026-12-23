@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SettingsShell } from '@/components/settings/settings-shell';
+import { IpdSetupScreen } from '@/components/ipd/ipd-setup';
+import { IPD_API, type IpdSetup } from '@/lib/ipd/types';
 import { PrintingSettings } from '@/components/print/printing-settings';
 import { UhidStartCard } from '@/components/patients/uhid-start-card';
 import { DoctorsList } from '@/components/settings/doctors-list';
@@ -42,6 +44,7 @@ import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import { importTypesFor } from '@/lib/imports/types';
 import {
   findSettingsSection,
+  isModuleGroup,
   mayOpenSection,
   SETTINGS_BASE_ROUTE,
   SETTINGS_SECTION_REDIRECTS,
@@ -115,6 +118,7 @@ const WIDE_SECTIONS = [
   'pharmacy-numbering',
   'pharmacy-rules',
   'radiology-scans',
+  'ipd-setup',
 ];
 
 export const metadata: Metadata = { title: staffCopy.pageTitles.settings };
@@ -142,8 +146,7 @@ export default async function SettingsSectionPage({
     (s) =>
       area === 'administration' ||
       mayReadHospital ||
-      s.group === 'pharmacy' ||
-      s.group === 'radiology' ||
+      isModuleGroup(s.group) ||
       Boolean(s.anyPermission),
   );
   const moved = SETTINGS_SECTION_REDIRECTS[sectionId];
@@ -154,8 +157,7 @@ export default async function SettingsSectionPage({
   if (
     area === 'settings' &&
     !mayReadHospital &&
-    section?.group !== 'pharmacy' &&
-    section?.group !== 'radiology' &&
+    !isModuleGroup(section?.group) &&
     !section?.anyPermission
   ) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
@@ -184,6 +186,21 @@ export default async function SettingsSectionPage({
   let content: ReactNode = null;
   if (section.group === 'pharmacy') {
     content = await pharmacySettingsContent(section.id, session.activeBranchId ?? '');
+  }
+  if (section.id === 'ipd-setup') {
+    const setup = await fetchStaffOnServer<IpdSetup>(IPD_API.setup);
+    // the number series screen is for a hospital-wide Admin of a branch with OPD on: link only for them
+    const mayOpenNumberSeries =
+      (session.permissions?.includes('opd.settings.write') ?? false) &&
+      (session.hospitalWide ?? session.canSwitchBranch) === true &&
+      (session.enabledModules ?? []).some((m) => m.code === 'OPD');
+    content = (
+      <IpdSetupScreen
+        initial={setup.status === 'ok' ? setup.data : null}
+        initialErrorCode={setup.status === 'ok' ? null : serverErrorCode(setup)}
+        numberSeriesHref={mayOpenNumberSeries ? `${SETTINGS_BASE_ROUTE}/bill-numbers` : null}
+      />
+    );
   }
   if (section.id === 'radiology-scans') {
     const scans = await fetchStaffOnServer<ScansResponse>(API_RADIOLOGY_SCANS);

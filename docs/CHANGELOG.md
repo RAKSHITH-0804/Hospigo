@@ -1,5 +1,9 @@
 # Changelog
 
+## 23 Dec 2026 (IPD setup moved to Settings; branch feature/ipd-p3c-setup-move, not pushed)
+
+- IPD setup is now under Settings, Inpatient (`/app/settings/ipd-setup`), seen only with `ipd.setup.write` and the IPD module on. The old address redirects. Bed board and admissions stay under Inpatient.
+
 ## 23 Dec 2026 (IPD Phase 3B: cancel, edit, corrected time; branch feature/ipd-p3b-admission-fixes, not pushed)
 
 - An admission made in error can be cancelled (Admin and Super Admin, with a reason): the bed goes to cleaning, the record stays, the IP number is not reused.

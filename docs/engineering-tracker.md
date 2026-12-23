@@ -288,4 +288,5 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 2: room categories and rates, wards, beds, bed board      | Built, not pushed | `feature/ipd-p2-wards-beds`; migration `20261226100000_ipd_wards_beds`           |
 | Phase 3: admission, waiting list, transfers, patient file, slip | Built, not pushed | `feature/ipd-p3-admissions`; migration `20261226110000_ipd_admissions`           |
 | Phase 3B: cancel, edit details, corrected admission time        | Built, not pushed | `feature/ipd-p3b-admission-fixes`; migrations `20261227100000`, `20261227100100` |
+| Phase 3C: IPD setup moved to Settings                           | Built, not pushed | `feature/ipd-p3c-setup-move`                                                     |
 | Phase 4 onward (money, sheets, discharge)                       | Not started       |                                                                                  |

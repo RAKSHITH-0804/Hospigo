@@ -21,7 +21,7 @@ const everything = SETTINGS_SECTIONS.map((s) => s.permission);
 const all = [
   ...visibleSettingsSections(everything, {
     canSwitchBranch: true,
-    enabledModules: ['PHARMACY', 'RADIOLOGY'],
+    enabledModules: ['IPD', 'PHARMACY', 'RADIOLOGY'],
   }),
   ...visibleSettingsSections(everything, { canSwitchBranch: true, area: 'administration' }),
 ];

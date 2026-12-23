@@ -3,7 +3,7 @@
  * Pages read from here; components take labels as props.
  */
 
-import { ipdTermKeys } from './ipd';
+import { ipdCopy, ipdTermKeys } from './ipd';
 import { radiologyCopy } from './radiology';
 
 type HelpText = {
@@ -581,6 +581,7 @@ export const coreCopy = {
       paymentModes: 'Payment modes',
       vitalsFields: 'Vitals fields',
       billNumbers: 'Bill numbers',
+      ipdSetup: 'IPD setup',
       pharmacyProfile: 'Business profile',
       pharmacyLicences: 'Drug licences',
       pharmacyNumbering: 'Bills and numbering',
@@ -598,6 +599,7 @@ export const coreCopy = {
       patients: 'Patients',
       opd: 'OPD',
       billing: 'Billing',
+      ipd: 'Inpatient',
       pharmacy: 'Pharmacy',
       radiology: 'Radiology',
     },
@@ -817,6 +819,7 @@ export const coreCopy = {
             'With approval on, a person who may approve decides before the order is sent.',
           ],
         },
+        'ipd-setup': helpOf(ipdCopy.setup.help),
         // Radiology: the help texts live in the Radiology copy file, listed here so every settings page has one
         'radiology-scans': helpOf(radiologyCopy.scans.help),
         'radiology-consumables': helpOf(radiologyCopy.consumables.help),

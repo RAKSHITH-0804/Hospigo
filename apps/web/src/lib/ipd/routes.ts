@@ -1,3 +1,8 @@
+import { SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
+
+/** Where IPD setup lives: in Settings, with the other module set-up. */
+export const IPD_SETUP_HREF = `${SETTINGS_BASE_ROUTE}/ipd-setup`;
+
 /** The Inpatient API calls the browser may make through /api/staff/ipd. `:id` is one record id. */
 type Route = { method: 'GET' | 'POST' | 'PUT'; path: string; query?: readonly string[] };
 

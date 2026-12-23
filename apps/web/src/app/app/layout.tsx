@@ -120,6 +120,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // Settings: the hospital settings, or only the Pharmacy set-up for a Pharmacy Admin (no hospital settings right)
   if (
     session.permissions?.includes('hospital.settings.read') ||
+    ((session.enabledModules ?? []).some((m) => m.code === 'IPD') &&
+      session.permissions?.includes('ipd.setup.write')) ||
     ((session.enabledModules ?? []).some((m) => m.code === 'PHARMACY') &&
       session.permissions?.includes('pharmacy.settings.write')) ||
     // a Radiology admin without hospital settings still reaches the Radiology set-up

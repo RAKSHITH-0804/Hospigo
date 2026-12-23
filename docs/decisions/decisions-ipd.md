@@ -56,3 +56,9 @@
 ### Not done
 
 - Screens and the Postman collection not tried by hand. No undo of a cancel: admit again.
+
+## Phase 3C: IPD setup in Settings (branch feature/ipd-p3c-setup-move)
+
+- Page: `/app/settings/ipd-setup`, under its own heading "Inpatient" beside Pharmacy and Radiology. `/app/ipd/setup` redirects there; the Inpatient tab is gone.
+- Like the other module set-up it needs only its own right (`ipd.setup.write`), not the hospital settings right. No API, permission or database change.
+- The Playwright sweep takes Settings routes from `SETTINGS_SECTIONS`, so it covers the new page with no extra entry. Not run.
