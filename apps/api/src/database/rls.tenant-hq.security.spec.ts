@@ -1812,6 +1812,45 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.ipd_admission_changes = admissionChange.id;
+    const feeRate = await prisma.ipdDailyFeeRate.create({
+      data: {
+        ...inpatient,
+        nursingPaise: 1,
+        dutyDoctorPaise: 1,
+        effectiveFrom: new Date('2026-01-01'),
+      },
+    });
+    sampleB.ipd_daily_fee_rates = feeRate.id;
+    const ipdCharge = await prisma.ipdCharge.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        entryType: 'CHARGE',
+        kind: 'NURSING',
+        source: 'DAILY',
+        chargeDate: new Date('2026-01-01'),
+        quantity: 1,
+        unitPricePaise: 1,
+        amountPaise: 1,
+        descriptionSnapshot: '',
+        createdBy: sampleB.users!,
+        createdAt: new Date(),
+      },
+    });
+    sampleB.ipd_charges = ipdCharge.id;
+    const ipdDiscount = await prisma.ipdDiscount.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        entryType: 'DISCOUNT',
+        amountPaise: 1,
+        reason: 'isolation',
+        idempotencyKey: `iso-discount-${stamp}`,
+        approvedBy: sampleB.users!,
+        createdAt: new Date(),
+      },
+    });
+    sampleB.ipd_discounts = ipdDiscount.id;
   });
 
   afterAll(async () => {

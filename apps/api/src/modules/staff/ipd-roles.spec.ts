@@ -18,6 +18,7 @@ const ALL_IPD_CODES = [
   'ipd.discounts.approve',
   'ipd.setup.write',
   'ipd.charges.read',
+  'ipd.charges.write',
   'ipd.insurance.manage',
   'ipd.discharge.request',
   'ipd.discharge',
@@ -34,7 +35,7 @@ const ALL_IPD_CODES = [
 const APPROVAL_AND_SETUP = ['ipd.refunds.approve', 'ipd.discounts.approve', 'ipd.setup.write'];
 
 /** Not on the floor: it can only be given by someone who holds it (OPD has nothing like it). */
-const NOT_ON_FLOOR = [...APPROVAL_AND_SETUP, 'ipd.discharge'];
+const NOT_ON_FLOOR = [...APPROVAL_AND_SETUP, 'ipd.discharge', 'ipd.charges.write'];
 
 const BY_TEMPLATE: Record<string, readonly string[]> = {
   RECEPTIONIST: [
@@ -45,6 +46,7 @@ const BY_TEMPLATE: Record<string, readonly string[]> = {
     'ipd.deposits.collect',
     'ipd.refunds.request',
     'ipd.charges.read',
+    'ipd.charges.write',
     'ipd.insurance.manage',
     'ipd.discharge.request',
   ],
@@ -72,7 +74,7 @@ const isIpd = (code: string) => code.startsWith('ipd.');
 const sorted = (list: readonly string[]) => [...list].sort();
 
 describe('IPD permission catalog and starting sets', () => {
-  it('has exactly the 20 codes, each once and with a plain description', () => {
+  it('has exactly the 21 codes, each once and with a plain description', () => {
     const rows = PERMISSIONS.filter((p) => isIpd(p.code));
     expect(sorted(rows.map((p) => p.code))).toEqual(sorted(ALL_IPD_CODES));
     for (const p of rows) {
@@ -113,11 +115,12 @@ describe('IPD permission catalog and starting sets', () => {
     expect(sorted(FLOOR_PERMISSION_CODES.filter(isIpd))).toEqual(
       sorted(ALL_IPD_CODES.filter((c) => !NOT_ON_FLOOR.includes(c))),
     );
-    // no ready-made role starts with an approval or set-up code; the only one off the floor is the doctor's discharge
+    // no ready-made role starts with an approval or set-up code. Off the floor in a ready-made role: the
+    // doctor's discharge and the receptionist's adding of charges
     for (const [key, codes] of Object.entries(BY_TEMPLATE)) {
       expect(codes.filter((c) => APPROVAL_AND_SETUP.includes(c))).toEqual([]);
       expect(codes.filter((c) => !FLOOR_PERMISSION_CODES.includes(c))).toEqual(
-        key === 'DOCTOR' ? ['ipd.discharge'] : [],
+        key === 'DOCTOR' ? ['ipd.discharge'] : key === 'RECEPTIONIST' ? ['ipd.charges.write'] : [],
       );
     }
   });

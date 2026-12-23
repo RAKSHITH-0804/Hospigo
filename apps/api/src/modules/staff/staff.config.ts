@@ -133,6 +133,8 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'ipd.deposits.collect',
       'ipd.refunds.request',
       'ipd.charges.read',
+      // not a floor code: only someone who holds it may give it
+      'ipd.charges.write',
       'ipd.insurance.manage',
       'ipd.discharge.request',
     ],

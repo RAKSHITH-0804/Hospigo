@@ -16,6 +16,7 @@ export const permissions: readonly { code: string; description: string }[] = [
     description: 'Change the Inpatient set-up (rooms, beds, rates, deposit alert, IP numbers)',
   },
   { code: 'ipd.charges.read', description: 'See the charges of an admission' },
+  { code: 'ipd.charges.write', description: 'Add a charge to an admission' },
   {
     code: 'ipd.insurance.manage',
     description: 'Record the insurer and the amounts of an admission, and follow insurer dues',

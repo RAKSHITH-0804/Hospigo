@@ -428,6 +428,9 @@ model Hospital {
   radiologySettings      RadiologySetting[]
   radiologyReportNotices RadiologyReportNotice[]
   ipdAdmissionChanges    IpdAdmissionChange[]
+  ipdDailyFeeRates       IpdDailyFeeRate[]
+  ipdCharges             IpdCharge[]
+  ipdDiscounts           IpdDiscount[]
 
   @@map("hospitals")
 }
@@ -492,6 +495,9 @@ model Branch {
   radiologyStudies         RadiologyStudy[]
   radiologyReceptionOrders RadiologyReceptionOrder[]
   ipdAdmissionChanges      IpdAdmissionChange[]
+  ipdDailyFeeRates         IpdDailyFeeRate[]
+  ipdCharges               IpdCharge[]
+  ipdDiscounts             IpdDiscount[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -613,6 +619,8 @@ model User {
   radiologySettingsUpdated  RadiologySetting[]     @relation("RadiologySettingUpdater")
   ipdAdmissionsCancelled    IpdAdmission[]         @relation("IpdAdmissionCancelledBy")
   ipdAdmissionChanges       IpdAdmissionChange[]   @relation("IpdAdmissionChangedBy")
+  ipdCharges                IpdCharge[]            @relation("IpdChargeCreatedBy")
+  ipdDiscounts              IpdDiscount[]          @relation("IpdDiscountApprovedBy")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -4018,6 +4026,8 @@ model IpdAdmission {
   canceller   User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
   assignments IpdBedAssignment[]
   changes     IpdAdmissionChange[]
+  charges     IpdCharge[]
+  discounts   IpdDiscount[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -4049,6 +4059,122 @@ model IpdAdmissionChange {
   @@map("ipd_admission_changes")
 }
 
+enum IpdChargeKind {
+  ROOM_RENT
+  NURSING
+  DUTY_DOCTOR
+  CONSULTANT_VISIT
+  PROCEDURE
+  OTHER
+
+  @@map("ipd_charge_kind")
+}
+
+enum IpdChargeSource {
+  DAILY
+  TALLY
+  MANUAL
+
+  @@map("ipd_charge_source")
+}
+
+enum IpdChargeEntry {
+  CHARGE
+  REVERSAL
+
+  @@map("ipd_charge_entry")
+}
+
+enum IpdDiscountEntry {
+  DISCOUNT
+  REVERSAL
+
+  @@map("ipd_discount_entry")
+}
+
+/// IPD: the nursing and duty doctor fee per day from a date. Append-only.
+model IpdDailyFeeRate {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  branchId        String   @map("branch_id")
+  nursingPaise    Int      @map("nursing_paise")
+  dutyDoctorPaise Int      @map("duty_doctor_paise")
+  effectiveFrom   DateTime @map("effective_from") @db.Date
+  createdBy       String?  @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId, effectiveFrom], map: "ipd_daily_fee_rates_branch_idx")
+  @@map("ipd_daily_fee_rates")
+}
+
+/// IPD: one charge of an admission, or the reversal of one. Append-only, integer paise.
+model IpdCharge {
+  id                  String          @id @default(cuid())
+  tenantId            String          @map("tenant_id")
+  branchId            String          @map("branch_id")
+  admissionId         String          @map("admission_id")
+  entryType           IpdChargeEntry  @map("entry_type")
+  kind                IpdChargeKind
+  source              IpdChargeSource
+  chargeDate          DateTime        @map("charge_date") @db.Date
+  quantity            Int
+  unitPricePaise      Int             @map("unit_price_paise")
+  amountPaise         Int             @map("amount_paise")
+  descriptionSnapshot String          @map("description_snapshot")
+  bedAssignmentId     String?         @map("bed_assignment_id")
+  tallyEntryId        String?         @map("tally_entry_id")
+  reversesId          String?         @map("reverses_id")
+  reversedBySystem    Boolean         @default(false) @map("reversed_by_system")
+  revision            Int             @default(1)
+  reason              String?
+  idempotencyKey      String?         @map("idempotency_key")
+  createdBy           String          @map("created_by")
+  createdAt           DateTime        @map("created_at") @db.Timestamptz(3)
+
+  hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  author    User         @relation("IpdChargeCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, admissionId])
+  @@unique([tenantId, reversesId], map: "ipd_charges_reverses_key")
+  @@unique([tenantId, idempotencyKey], map: "ipd_charges_idempotency_key")
+  @@index([tenantId, admissionId, chargeDate], map: "ipd_charges_admission_idx")
+  @@map("ipd_charges")
+}
+
+/// IPD: a flat discount of an admission, or the reversal of one. Append-only.
+model IpdDiscount {
+  id             String           @id @default(cuid())
+  tenantId       String           @map("tenant_id")
+  branchId       String           @map("branch_id")
+  admissionId    String           @map("admission_id")
+  entryType      IpdDiscountEntry @map("entry_type")
+  amountPaise    Int              @map("amount_paise")
+  reason         String
+  reversesId     String?          @map("reverses_id")
+  idempotencyKey String           @map("idempotency_key")
+  approvedBy     String           @map("approved_by")
+  createdAt      DateTime         @map("created_at") @db.Timestamptz(3)
+
+  hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  approver  User         @relation("IpdDiscountApprovedBy", fields: [tenantId, approvedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, admissionId])
+  @@unique([tenantId, reversesId], map: "ipd_discounts_reverses_key")
+  @@unique([tenantId, idempotencyKey], map: "ipd_discounts_idempotency_key")
+  @@index([tenantId, admissionId, createdAt], map: "ipd_discounts_admission_idx")
+  @@map("ipd_discounts")
+}
+
 /// IPD: bed history. An open row (toAt null) can only be ended; a closed row never changes.
 model IpdBedAssignment {
   id          String    @id @default(cuid())
@@ -4074,6 +4200,7 @@ model IpdBedAssignment {
   ender     User?           @relation("IpdAssignmentEndedBy", fields: [tenantId, endedBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@unique([tenantId, id, admissionId])
   @@index([tenantId, bedId, toAt], map: "ipd_bed_assignments_bed_idx")
   @@index([tenantId, admissionId, fromAt], map: "ipd_bed_assignments_admission_idx")
   @@map("ipd_bed_assignments")
