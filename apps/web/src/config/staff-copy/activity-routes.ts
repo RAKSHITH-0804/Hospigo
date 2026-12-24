@@ -433,6 +433,27 @@ export const refusalWords: Record<string, string> = {
   PRINT_SCOPE_FORBIDDEN: 'this print setting covers branches they do not manage',
   REPORT_SCOPE_FORBIDDEN: 'the report covers branches they do not manage',
 
+  // staff and roles
+  SUPER_ADMIN_PROTECTED: 'only the Super Admin may change a Super Admin',
+  ADMIN_PROTECTED: 'only the Super Admin may change an Admin',
+  ONLY_SUPER_ADMIN_MAKES_ADMIN: 'only the Super Admin may make someone an Admin',
+  OWN_EMAIL_IN_PROFILE: 'their own email is changed in My profile',
+  LAST_SUPER_ADMIN: 'the hospital must keep at least one Super Admin',
+  CONFIRM_ADDRESS: 'the email address was not confirmed',
+  SELF: 'nobody may do this to their own account',
+  INACTIVE: 'the person is switched off',
+  ALREADY_ACTIVE: 'the person had already activated the account',
+  EMAIL_JUST_CHANGED: 'the email address had been changed a moment before',
+  NOT_ALLOWED: 'it is not allowed for this person',
+  SYSTEM_ROLE: 'ready-made roles cannot be changed',
+  ROLE_IN_USE: 'people still hold the role',
+  DUPLICATE: 'it is already in use',
+  INVALID: 'something entered was not accepted',
+  UNKNOWN: 'something chosen does not exist',
+  SAME: 'it is the same as before',
+  MISMATCH: 'the two did not match',
+  TRY_AGAIN: 'something else changed at the same moment',
+
   // number series
   START_INVALID: 'the start number was not a whole number',
   NOT_RAISING: 'the count can only be raised',

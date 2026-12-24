@@ -21,6 +21,9 @@ export const STAFF_ROUTES = {
 
 export type StaffStatus = 'ACTIVE' | 'INVITED' | 'INACTIVE';
 
+/** What a person is by their roles. A change that raises it needs the address confirmed. */
+export type PersonLevel = 'STAFF' | 'ADMIN' | 'SUPER_ADMIN';
+
 export type StaffRole = {
   assignmentId: string;
   roleId: string;
@@ -42,6 +45,9 @@ export type StaffMember = {
   roles: StaffRole[];
   doctorCode: string | null;
   lastLoginAt: string | null;
+  level: PersonLevel;
+  /** Closed to you because of what the person is: only the Super Admin changes them. */
+  protected: boolean;
   editable: boolean;
   isYou: boolean;
 };
@@ -66,8 +72,9 @@ export type RoleOption = {
   name: string;
   description: string | null;
   isSystem: boolean;
+  level: PersonLevel;
   assignable: boolean;
-  reason: 'SYSTEM_ROLE' | 'NOT_GRANTABLE' | null;
+  reason: 'SUPER_ADMIN_ONLY' | 'SYSTEM_ROLE' | 'NOT_GRANTABLE' | null;
 };
 
 export type StaffOptions = {
@@ -124,4 +131,6 @@ export type StaffBody = {
   phone?: string;
   branchIds: string[];
   roles: Array<{ roleId: string; scope?: 'BRANCH' | 'HOSPITAL' }>;
+  /** The address typed back when the change makes the person an Admin or Super Admin. */
+  confirmEmail?: string;
 };

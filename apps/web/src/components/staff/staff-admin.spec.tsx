@@ -38,6 +38,8 @@ const member = (over: Partial<StaffMember> = {}): StaffMember => ({
   ],
   doctorCode: null,
   lastLoginAt: null,
+  level: 'STAFF',
+  protected: false,
   editable: true,
   isYou: false,
   ...over,
@@ -57,6 +59,7 @@ const options = (over: Partial<StaffOptions> = {}): StaffOptions => ({
       name: 'Nurse',
       description: 'Vitals',
       isSystem: false,
+      level: 'STAFF',
       assignable: true,
       reason: null,
     },
@@ -66,8 +69,9 @@ const options = (over: Partial<StaffOptions> = {}): StaffOptions => ({
       name: 'Super admin',
       description: null,
       isSystem: true,
+      level: 'SUPER_ADMIN',
       assignable: false,
-      reason: 'SYSTEM_ROLE',
+      reason: 'SUPER_ADMIN_ONLY',
     },
     {
       id: 'r-risky',
@@ -75,6 +79,7 @@ const options = (over: Partial<StaffOptions> = {}): StaffOptions => ({
       name: 'Risky',
       description: null,
       isSystem: false,
+      level: 'STAFF',
       assignable: false,
       reason: 'NOT_GRANTABLE',
     },
@@ -247,7 +252,7 @@ describe('StaffAdmin: add staff', () => {
     expect(screen.getByLabelText('Main Branch')).toBeTruthy();
     expect(screen.getByLabelText('East Branch')).toBeTruthy();
     expect((screen.getByLabelText('Super admin') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText(form.notAllowed.SYSTEM_ROLE!)).toBeTruthy();
+    expect(screen.getByText(form.notAllowed.SUPER_ADMIN_ONLY!)).toBeTruthy();
     expect((screen.getByLabelText('Risky') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(form.notAllowed.NOT_GRANTABLE!)).toBeTruthy();
     expect((screen.getByLabelText('Nurse') as HTMLInputElement).disabled).toBe(false);
@@ -390,20 +395,19 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
     expect(screen.getByRole('status').textContent).toBe(form.saved);
   });
 
-  it('for the signed-in person the branches and roles are locked and only name, email and phone are sent', async () => {
+  it('for the signed-in person the branches, roles and email are locked and only name and phone are sent', async () => {
     updateMock.mockResolvedValue({ ok: true, data: member({ isYou: true }) });
     renderAdmin([member({ isYou: true })]);
     fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
     expect(screen.getByText(form.ownRolesNote)).toBeTruthy();
     expect(screen.getByLabelText('Main Branch').matches(':disabled')).toBe(true);
     expect(screen.getByLabelText('Nurse').matches(':disabled')).toBe(true);
+    const email = screen.getByLabelText(new RegExp(form.email)) as HTMLInputElement;
+    expect(email.readOnly).toBe(true);
+    expect(screen.getByText(form.ownEmailHint)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: form.save }));
     await waitFor(() => expect(updateMock).toHaveBeenCalled());
-    expect(updateMock.mock.calls[0]![1]).toEqual({
-      name: 'Anita Rao',
-      email: 'anita@example.test',
-      phone: '98765',
-    });
+    expect(updateMock.mock.calls[0]![1]).toEqual({ name: 'Anita Rao', phone: '98765' });
   });
 
   it('nobody can switch themselves off from the list', () => {
@@ -520,5 +524,113 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain('A password reset link was sent'),
     );
+  });
+});
+
+describe('StaffAdmin: protecting the Super Admin and Admin accounts', () => {
+  const errors = staffCopy.staffAdmin.errors.conflicts;
+  const withAdminRole = () =>
+    options({
+      roles: [
+        ...options().roles,
+        {
+          id: 'r-admin',
+          code: 'BRANCH_ADMIN',
+          name: 'Admin',
+          description: null,
+          isSystem: true,
+          level: 'ADMIN',
+          assignable: true,
+          reason: null,
+        },
+      ],
+    });
+  const promote = () => {
+    fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
+    fireEvent.click(screen.getByLabelText('Admin'));
+    fireEvent.click(screen.getByRole('button', { name: form.save }));
+    return screen.getByRole('dialog', {
+      name: form.promoteTitle.replace('{email}', 'anita@example.test'),
+    });
+  };
+
+  it('a locked row has no buttons and says only the Super Admin can change the person', () => {
+    renderAdmin([member({ level: 'SUPER_ADMIN', protected: true, editable: false })]);
+    expect(screen.getByText(copy.protectedNote)).toBeTruthy();
+    expect(screen.queryByText(copy.notEditable)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Anita Rao:/ })).toBeNull();
+  });
+
+  it('a promotion asks to confirm the address first, and sends it back', async () => {
+    updateMock.mockResolvedValue({
+      ok: true,
+      data: { ...member({ level: 'ADMIN', status: 'INVITED' }), activationSent: true },
+    });
+    renderAdmin([member()], withAdminRole());
+    const dialog = promote();
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(form.promoteBody.replace('{name}', 'Anita Rao'))).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: form.promoteYes }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    expect(updateMock.mock.calls[0]![1]).toMatchObject({
+      email: 'anita@example.test',
+      confirmEmail: 'anita@example.test',
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        form.promoted.replace('{email}', 'anita@example.test'),
+      ),
+    );
+  });
+
+  it('going back from the confirmation sends nothing and keeps the form', () => {
+    renderAdmin([member()], withAdminRole());
+    fireEvent.click(within(promote()).getByRole('button', { name: form.promoteNo }));
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: form.save })).toBeTruthy();
+  });
+
+  it('asks nothing when the person is already at that level', async () => {
+    updateMock.mockResolvedValue({ ok: true, data: member({ level: 'ADMIN' }) });
+    renderAdmin([member({ level: 'ADMIN' })], withAdminRole());
+    fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
+    fireEvent.click(screen.getByLabelText('Admin'));
+    fireEvent.click(screen.getByRole('button', { name: form.save }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalled());
+    expect(updateMock.mock.calls[0]![1]).not.toHaveProperty('confirmEmail');
+  });
+
+  it('asks for the address when only the server knows it is a promotion', async () => {
+    updateMock
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        code: 'STAFF_CONFLICT',
+        reason: 'CONFIRM_ADDRESS',
+      })
+      .mockResolvedValue({
+        ok: true,
+        data: { ...member({ level: 'ADMIN' }), activationSent: true },
+      });
+    renderAdmin([member()]);
+    fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
+    fireEvent.click(screen.getByRole('button', { name: form.save }));
+    const yes = await screen.findByRole('button', { name: form.promoteYes });
+    fireEvent.click(yes);
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2));
+    expect(updateMock.mock.calls[1]![1]).toMatchObject({ confirmEmail: 'anita@example.test' });
+  });
+
+  it.each([
+    'SUPER_ADMIN_PROTECTED',
+    'ADMIN_PROTECTED',
+    'ONLY_SUPER_ADMIN_MAKES_ADMIN',
+    'OWN_EMAIL_IN_PROFILE',
+  ])('says %s in words', async (reason) => {
+    updateMock.mockResolvedValue({ ok: false, status: 409, code: 'STAFF_CONFLICT', reason });
+    renderAdmin([member()]);
+    fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
+    fireEvent.click(screen.getByRole('button', { name: form.save }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(errors[reason]));
   });
 });

@@ -32,11 +32,14 @@ export const createStaff = (
 export const updateStaff = (
   id: string,
   body: Partial<StaffBody>,
-): Promise<PatientsApiResult<StaffMember>> =>
-  patientsApi<StaffMember>(`${STAFF_ROUTES.people}/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body,
-  });
+): Promise<PatientsApiResult<StaffMember & { activationSent?: boolean }>> =>
+  patientsApi<StaffMember & { activationSent?: boolean }>(
+    `${STAFF_ROUTES.people}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      body,
+    },
+  );
 
 export type StaffAction = 'deactivate' | 'reactivate' | 'resend-invite' | 'reset-password';
 

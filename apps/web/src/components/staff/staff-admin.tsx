@@ -326,7 +326,9 @@ export function StaffAdmin({
                     ) : null}
                   </div>
                 ) : canWrite ? (
-                  <p className="type-small text-muted-foreground">{copy.notEditable}</p>
+                  <p className="type-small text-muted-foreground">
+                    {member.protected ? copy.protectedNote : copy.notEditable}
+                  </p>
                 ) : null}
                 {asking ? (
                   <ConfirmDialog

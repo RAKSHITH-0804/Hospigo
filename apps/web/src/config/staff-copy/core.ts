@@ -1649,6 +1649,7 @@ export const coreCopy = {
       searching: 'Searching…',
       youTag: 'You',
       notEditable: 'Outside your branches',
+      protectedNote: 'Only the Super Admin can change this person.',
       columnEmail: 'Email',
       columnPhone: 'Phone',
       columnBranches: 'Branches',
@@ -1675,6 +1676,7 @@ export const coreCopy = {
         scopeBranches: 'Only the branches ticked above',
         scopeAll: 'Every branch of the hospital',
         notAllowed: {
+          SUPER_ADMIN_ONLY: 'Only the Super Admin can give this role.',
           SYSTEM_ROLE: 'Only a hospital-wide Admin can give this role.',
           NOT_GRANTABLE: 'This role has powers you do not hold yourself.',
         } as Record<string, string>,
@@ -1687,7 +1689,18 @@ export const coreCopy = {
         addedNoMail:
           'Added, but the activation email could not be sent. Press Send activation email again.',
         saved: 'Saved.',
-        ownRolesNote: 'You cannot change your own roles or branches. Ask another Admin.',
+        ownRolesNote: 'You cannot change your own roles or branches. Ask a Super Admin.',
+        ownEmailHint: 'Change your email in My profile.',
+        promoteTitle: 'Send a new activation link to {email}?',
+        promoteBody:
+          '{name} will manage accounts. The present password and links stop working, and a new one is set from this email. Check that the address is theirs.',
+        promoteYes: 'Yes, this is their address',
+        promoteNo: 'Go back',
+        promoted: 'Saved. An activation email was sent to {email}.',
+        promotedNoMail:
+          'Saved, but the activation email could not be sent. Press Send activation email again.',
+        promotedInactive:
+          'Saved. This person is deactivated: activate them, then send the activation email.',
       },
       actions: {
         switchOff: 'Deactivate',
@@ -1776,7 +1789,12 @@ export const coreCopy = {
     },
     errors: {
       conflicts: {
-        SELF: 'You cannot do that to yourself. Ask another Admin.',
+        SELF: 'You cannot do that to yourself. Ask a Super Admin.',
+        SUPER_ADMIN_PROTECTED: 'Only the Super Admin can change a Super Admin.',
+        ADMIN_PROTECTED: 'Only the Super Admin can change an Admin.',
+        ONLY_SUPER_ADMIN_MAKES_ADMIN: 'Only the Super Admin can make someone an Admin.',
+        OWN_EMAIL_IN_PROFILE: 'Change your own email in My profile.',
+        CONFIRM_ADDRESS: 'Confirm the email address the activation link goes to.',
         LAST_SUPER_ADMIN: 'The hospital must keep at least one Super Admin.',
         ROLE_IN_USE: 'People still hold this role. Take it off them first.',
         SYSTEM_ROLE: 'Ready-made roles cannot be changed here.',
