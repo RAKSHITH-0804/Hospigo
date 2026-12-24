@@ -261,7 +261,6 @@ export const ipdCopy = {
     category: 'Room category',
     beds: 'Beds',
     used: 'In use',
-    share: 'Occupancy',
     noBeds: 'No Beds are set up yet.',
     roomsError: 'The occupancy by room category could not be loaded.',
     todo: 'Waiting for action',
