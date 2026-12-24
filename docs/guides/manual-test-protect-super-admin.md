@@ -1,4 +1,4 @@
-# Manual test: protect the Super Admin and Admin (step 1)
+# Manual test: protect the Super Admin and Admin (steps 1 to 5)
 
 On your development data (hospital Nandavana). The API and web must be running the new code. Open the web app at
 `http://127.0.0.1:3001`. Passwords: the variables named in [dev-accounts.md](dev-accounts.md).
@@ -80,6 +80,30 @@ not run it more than a few times in a quarter of an hour.
 
 Put a changed email back afterwards (or run `npm run dev:reset`).
 
-## 7. Not built yet
+## 7. Steps 4 and 5: the database rules
 
-Database rules (steps 4 and 5): see the [plan](../security/protect-super-admin-plan.md).
+Nothing new shows on screen: the same rules are now held by the database as well. First apply the two migrations to
+the dev database and restart the API:
+
+```bash
+npm run prisma:migrate -w @hospigo/api
+```
+
+Import `postman/collections/hospigo-protect-super-admin-4-5.postman_collection.json`, same environment
+(`superadminPassword`, `branchAdminPassword`). **Run collection**: all green. It leaves a switched-off role "Ward desk
+lead" and a switched-off person "Kavya Hegde", and can be run again.
+
+Then check by hand that the usual work still goes through with the rules on:
+
+| Who, where                        | Do                                                         | You should see                   |
+| --------------------------------- | ---------------------------------------------------------- | -------------------------------- |
+| A new person, the activation mail | Activate and sign in                                       | Works                            |
+| Anyone, **Forgot password**       | Set a new password from the mail and sign in               | Works                            |
+| Super Admin, Staff                | Make someone an Admin, then take Admin away                | "Saved." both times              |
+| Indigo console                    | Create a hospital with its first Super Admin               | Created, one-time password shown |
+| Indigo console                    | Reset a Super Admin's password; sign in with it, change it | Works                            |
+| Indigo console, data upload       | Upload a small staff list                                  | The people are made              |
+
+The last Super Admin rule cannot be reached from a screen (the person doing it is always a second one); it is proved by
+`apps/api/src/database/account-rules-db.spec.ts`. The owner database login is not judged: it stays the way to repair an
+account.

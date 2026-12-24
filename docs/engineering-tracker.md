@@ -12,7 +12,8 @@ Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b
 | 1b   | Old sign-ins end on a promotion and a new password    | Built, not pushed | same branch; migration `20261231100000_token_version`                       |
 | 2    | Roles and doctor screens                              | Built, not pushed | `feature/protect-super-admin-2-5`; no migration                             |
 | 3    | Links, sessions and own email                         | Built, not pushed | same branch; no migration                                                   |
-| 4, 5 | Database rules                                        | Not started       | one migration each                                                          |
+| 4    | Last Super Admin and ready-made roles in the database | Built, not pushed | same branch; migration `20261231110000_keep_one_super_admin`                |
+| 5    | Rules 1 and 2 in the database                         | Built, not pushed | same branch; migration `20261231120000_protected_account_rules`             |
 
 ## HQ console batch (Batch 3, 18 Dec 2026)
 

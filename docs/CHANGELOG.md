@@ -1,5 +1,12 @@
 # Changelog
 
+## 25 Dec 2026 (protect the Super Admin and Admin, steps 4 and 5; branch feature/protect-super-admin-2-5, not pushed)
+
+- The database now holds the same rules as the screens, so a route that forgot its check is still refused: only a Super Admin changes a Super Admin, an Admin or a role that manages staff or roles, and a hospital always keeps one Super Admin who can sign in.
+- The ready-made Super Admin and Admin roles cannot be renamed in code, unmarked or switched off.
+- Nothing changes on screen. No new permission, grant or database role.
+- **Run the migrations** `20261231110000_keep_one_super_admin` and `20261231120000_protected_account_rules` (`npm run prisma:migrate -w @hospigo/api`).
+
 ## 24 Dec 2026 (protect the Super Admin and Admin, steps 2 and 3; branch feature/protect-super-admin-2-5, not pushed)
 
 - Only a Super Admin makes or changes a role that can manage staff or roles. Adding that power to a role people hold signs them out.

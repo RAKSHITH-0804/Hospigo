@@ -92,6 +92,32 @@ ends old tokens too.
 - The notice to the old address goes straight to the mail server (an address never goes into the queue) and is not
   waited for. A failed notice is only in the server log.
 
+## Steps 4 and 5: the rules in the database (25 December 2026, same branch)
+
+Two migrations, no grant, role or policy change.
+
+- `20261231110000_keep_one_super_admin`: a deferred check, at COMMIT, on writes that take a Super Admin away
+  (switched off, password taken away, role off, moved or narrowed, branch membership off). It takes the same
+  per-hospital lock as the API, counts as the API does, and refuses repeatable read and serializable. The ready-made
+  roles keep their code, system flag and stay on; no other role can be turned into one.
+- `20261231120000_protected_account_rules`: before-write rules for rules 1 and 2 on `users`, `user_branches`, `roles`,
+  `role_permissions`, `role_assignments`, `role_assignment_branches`.
+- `TenantDb` sets `app.actor_user_id` (the id only, empty when nobody is signed in) and turns a database refusal
+  (SQLSTATE `HG001`, `HOSPIGO_RULE:<word>`) into the API's 409 `STAFF_CONFLICT` with that word
+  (`database/db-refusal.ts`). No new word, so no web change.
+- All logic is inside the trigger functions: create-roles revokes PUBLIC EXECUTE on new functions, so a helper
+  function would have needed a grant.
+- No rules for DELETE: the application has no DELETE right on these six tables; a test fails if one is given back.
+- A hospital with no Super Admin yet is being set up (onboarding writes the ready-made roles with nobody signed in),
+  so its roles are not judged.
+- Rules for new code: a write on these tables by the application must be by a Super Admin, or touch only ordinary
+  people and ordinary roles, or be the person's own name, phone, email or password. A job or public route writes
+  password fields only for a protected person.
+- Not covered by the database: links and sessions (step 3, API only), doctor details and signature (API only),
+  a branch being switched off (only Indigo does it, on its own login), and someone who holds the application's
+  database password (it names the acting user itself). A non-Super-Admin write with no staff lock that ran at the
+  very moment of a promotion could still see the person as ordinary; every API route takes the lock.
+
 ## Follow-ups
 
 Closed by steps 2 and 3: a role edit that makes Admins (1), emailed codes after a promotion (2), older links after a
@@ -106,3 +132,7 @@ Open:
 4. The Indigo upload gives ordinary roles without the staff lock: a role that gets an Admin code at that very moment
    could reach the new account without the sign-out (it has never signed in).
 5. An activation mail still waiting in the queue after the person has activated makes a fresh link to their address.
+6. The Indigo upload of follow-up 4 is now refused by the database if the role got an Admin code before the row was
+   written; the remaining window is only a role edit that commits after it.
+7. Database: a branch switched off by the application login would not be counted by the last Super Admin check (no
+   route does it).

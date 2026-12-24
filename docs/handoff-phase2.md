@@ -2,11 +2,17 @@
 
 ## CURRENT STATE
 
+### Protect the Super Admin and Admin, steps 4 and 5 (25 Dec 2026)
+
+On `feature/protect-super-admin-2-5` (built overnight, not committed or pushed). The account rules are now in the database too: two migrations (`20261231110000_keep_one_super_admin`, `20261231120000_protected_account_rules`), no grant change. `TenantDb` tells the database who is acting and turns its refusals into the same 409 and words. Rules for new code and what the database does not cover: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`.
+
+**Next:** Rakshith's review (migration, permissions and tenant isolation gate), applies the two migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the steps 4 and 5 Postman collection and the [manual test](guides/manual-test-protect-super-admin.md). This closes the five steps of the plan.
+
 ### Protect the Super Admin and Admin, steps 2 and 3 (24 Dec 2026)
 
 On `feature/protect-super-admin-2-5` (stacked on `fix/protect-super-admin`, built overnight, not pushed). Roles, doctor details and signature, links, sessions and own email are done; no migration. Decisions and follow-ups: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`. Rules for new code: a write about a protected person or an Admin role goes through `modules/staff/account-guard.ts`; anything that sets a password or changes an address calls `lockLinks` and `cancelUnusedLinks`; do not lock a person's row from a route their own saves also write to.
 
-**Next:** Rakshith's review and [manual test](guides/manual-test-protect-super-admin.md) with the two Postman collections, then steps 4 and 5 (database rules, one migration each).
+**Next:** Rakshith's review and [manual test](guides/manual-test-protect-super-admin.md) with the two Postman collections; steps 4 and 5 are built (above).
 
 ### Protect the Super Admin and Admin, step 1 and old sign-ins (24 Dec 2026)
 
