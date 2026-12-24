@@ -20,6 +20,14 @@ export function passwordResetEmail(link: string): {
   return { subject, text, html };
 }
 
+/** To the OLD address when an account's address was changed. It names nobody and no new address. */
+export function emailChangedNotice(): { subject: string; text: string; html: string } {
+  const subject = 'Your Hospigo email address was changed';
+  const body =
+    'The email address of your Hospigo account was changed, so this address is no longer used to sign in. If you did not expect this, tell your Super Admin at once.';
+  return { subject, text: body, html: `<p>${escapeHtml(body)}</p>` };
+}
+
 /** The one-time code of a signed-in person (password or email change). The code is the only secret. */
 export function otpEmail(
   code: string,

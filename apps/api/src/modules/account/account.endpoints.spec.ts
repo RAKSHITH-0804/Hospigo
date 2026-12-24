@@ -57,6 +57,9 @@ Object.assign(process.env, {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
 
+/** The password every person here starts with; an email change asks for it. */
+const CURRENT = { currentPassword: 'Original-Password-1' };
+
 describe('account: my profile, email and password (HTTP)', () => {
   jest.setTimeout(120_000);
   const owner = createOwnerPrisma();
@@ -85,7 +88,7 @@ describe('account: my profile, email and password (HTTP)', () => {
         code: `${key}${stamp}`.slice(0, 40),
         email: mail,
         displayName: `Person ${key}`,
-        passwordHash: await passwords.hashTrusted('Original-Password-1'),
+        passwordHash: await passwords.hashTrusted(CURRENT.currentPassword),
         mustChangePassword: false,
         passwordChangedAt: new Date(),
       },
@@ -360,6 +363,7 @@ describe('account: my profile, email and password (HTTP)', () => {
     it('a code goes to the NEW address; the old address stays until the code is confirmed', async () => {
       const mail = email('newaddr');
       const res = await call('post', 'alice', '/account/email/request', {
+        ...CURRENT,
         email: `  ${mail.toUpperCase()} `,
       });
       expect(res.status).toBe(200);
@@ -383,7 +387,8 @@ describe('account: my profile, email and password (HTTP)', () => {
     });
 
     it('refuses the same address, a bad one, one already used (any case), and sends nothing', async () => {
-      const send = (body: unknown) => call('post', 'alice', '/account/email/request', body);
+      const send = (body: object) =>
+        call('post', 'alice', '/account/email/request', { ...CURRENT, ...body });
       invalid(await send({}), 'email', 'REQUIRED');
       invalid(await send({ email: 'not-an-email' }), 'email', 'INVALID');
       invalid(await send({ email: people.alice!.email.toUpperCase() }), 'email', 'SAME');
@@ -394,7 +399,7 @@ describe('account: my profile, email and password (HTTP)', () => {
     });
 
     it('a wrong code is refused; too many wrong tries end the code, even for the right one after that', async () => {
-      await call('post', 'alice', '/account/email/request', { email: email('tries') });
+      await call('post', 'alice', '/account/email/request', { ...CURRENT, email: email('tries') });
       const right = lastCode();
       const wrong = right === '123456' ? '654321' : '123456';
       for (let i = 0; i < 5; i++) {
@@ -436,7 +441,7 @@ describe('account: my profile, email and password (HTTP)', () => {
     });
 
     it("somebody else's code does not work for me", async () => {
-      await call('post', 'bob', '/account/email/request', { email: email('bobnew') });
+      await call('post', 'bob', '/account/email/request', { ...CURRENT, email: email('bobnew') });
       const bobsCode = lastCode();
       otpInvalid(
         await call('post', 'alice', '/account/email/confirm', { code: bobsCode }),
@@ -453,7 +458,7 @@ describe('account: my profile, email and password (HTTP)', () => {
 
     it('an address taken by someone else between the request and the confirm is refused', async () => {
       const mail = email('race');
-      await call('post', 'alice', '/account/email/request', { email: mail });
+      await call('post', 'alice', '/account/email/request', { ...CURRENT, email: mail });
       const code = lastCode();
       await owner.user.update({ where: { id: people.bob!.id }, data: { email: mail } });
       invalid(
@@ -470,9 +475,13 @@ describe('account: my profile, email and password (HTTP)', () => {
 
     it('requests are spaced out: a second one at once is told to wait', async () => {
       expect(
-        (await call('post', 'alice', '/account/email/request', { email: email('one') })).status,
+        (await call('post', 'alice', '/account/email/request', { ...CURRENT, email: email('one') }))
+          .status,
       ).toBe(200);
-      const second = await call('post', 'alice', '/account/email/request', { email: email('two') });
+      const second = await call('post', 'alice', '/account/email/request', {
+        ...CURRENT,
+        email: email('two'),
+      });
       expect(second.status).toBe(429);
       expect(second.body).toMatchObject({ code: 'RATE_LIMITED' });
       expect(second.body.retryAfterSec).toBeGreaterThan(0);
@@ -481,7 +490,10 @@ describe('account: my profile, email and password (HTTP)', () => {
 
     it('when the email cannot be sent the person is told, and no code stays behind', async () => {
       failSend = true;
-      const res = await call('post', 'alice', '/account/email/request', { email: email('down') });
+      const res = await call('post', 'alice', '/account/email/request', {
+        ...CURRENT,
+        email: email('down'),
+      });
       expect(res.status).toBe(503);
       expect(res.body.code).toBe('UNAVAILABLE');
       failSend = false;

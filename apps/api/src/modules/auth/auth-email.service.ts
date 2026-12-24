@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { ApiEnv } from '../../config/env';
@@ -13,7 +13,10 @@ import { BranchAccessLookup } from '../../database/branch-access.lookup';
 import { HqPrismaService } from '../../database/hq-prisma.service';
 import { TenantDb } from '../../database/tenant-db';
 import { AuthActionPurpose } from '../../generated/prisma';
+import { MAIL_PROVIDER, type MailProvider } from '../mail/mail.provider';
 import { MailService } from '../mail/mail.service';
+import { emailChangedNotice } from '../mail/mail.templates';
+import { cancelUnusedLinks, endSessions, lockLinks } from '../staff/account-guard';
 import { ActionTokenService } from './action-token.service';
 import type { AuthConfig } from './auth.config';
 import { AuthRedisService } from './auth-redis.service';
@@ -36,6 +39,7 @@ export class AuthEmailService {
     private readonly hqPrisma: HqPrismaService,
     private readonly membership: MembershipHelper,
     private readonly passwords: PasswordService,
+    @Inject(MAIL_PROVIDER) private readonly mailbox: MailProvider,
     config: ConfigService<ApiEnv, true>,
   ) {
     this.auth = config.getOrThrow('auth', { infer: true });
@@ -56,6 +60,16 @@ export class AuthEmailService {
    */
   async sendPasswordReset(tenantId: string, userId: string): Promise<void> {
     await this.mail.enqueue({ kind: 'PASSWORD_RESET', tenantId, userId });
+  }
+
+  /**
+   * Tells the OLD address that the account's address was changed. Sent at once (an address never
+   * goes through the queue) and not waited for: the change is saved whatever the mail server does.
+   */
+  sendEmailChangedNotice(oldEmail: string): void {
+    void this.mailbox
+      .send({ to: oldEmail, ...emailChangedNotice() })
+      .catch((error: Error) => this.logger.warn(`Change notice not sent: ${error.message}`));
   }
 
   async forgotPassword(
@@ -194,36 +208,104 @@ export class AuthEmailService {
       throw new BadRequestException(INVALID_LINK);
     }
 
-    // Validate token exists / secret / purpose / expiry BEFORE password rules (token not consumed).
-    if (parsed.kind === 'hq') {
-      await this.assertHqTokenUsable(parsed.tokenId, parsed.secret);
-    } else {
-      await this.assertHospitalTokenUsable(
-        parsed.tenantId,
-        parsed.tokenId,
-        parsed.secret,
-        input.allowedPurposes,
+    try {
+      // Validate token exists / secret / purpose / expiry BEFORE password rules (token not consumed).
+      if (parsed.kind === 'hq') {
+        await this.assertHqTokenUsable(parsed.tokenId, parsed.secret);
+      } else {
+        await this.assertHospitalTokenUsable(
+          parsed.tenantId,
+          parsed.tokenId,
+          parsed.secret,
+          input.allowedPurposes,
+        );
+      }
+
+      const check = this.passwords.validatePlainPassword(input.newPassword);
+      if (!check.ok) {
+        throw new BadRequestException(`Password rejected: ${check.reason}`);
+      }
+
+      if (parsed.kind === 'hq') {
+        await this.consumeHqReset(parsed.tokenId, parsed.secret, input.newPassword);
+        return;
+      }
+
+      await this.consumeHospitalToken({
+        tenantId: parsed.tenantId,
+        tokenId: parsed.tokenId,
+        secret: parsed.secret,
+        newPassword: input.newPassword,
+        allowedPurposes: input.allowedPurposes,
+        auditAction: input.auditAction,
+      });
+    } catch (error) {
+      if (
+        parsed.kind === 'hospital' &&
+        error instanceof BadRequestException &&
+        error.message === INVALID_LINK
+      ) {
+        await this.noteRefusedLink(parsed);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A link of a known account that no longer opens it (cancelled, used, expired, or the person is
+   * switched off) is written to the hospital's activity log, only after its secret is checked. The
+   * answer to the person stays the same.
+   */
+  private async noteRefusedLink(link: {
+    tenantId: string;
+    tokenId: string;
+    secret: string;
+  }): Promise<void> {
+    const requestId = randomUUID();
+    try {
+      await runWithContext(
+        {
+          tenantId: link.tenantId,
+          userId: null,
+          kind: 'HOSPITAL',
+          activeBranchId: null,
+          requestId,
+        },
+        () =>
+          this.tenantDb.withTenant(async (tx) => {
+            const token = await tx.authActionToken.findFirst({ where: { id: link.tokenId } });
+            if (!token || !this.tokens.verifySecret(link.secret, token.tokenHash)) {
+              return;
+            }
+            const user = await tx.user.findFirst({
+              where: { id: token.userId },
+              select: {
+                code: true,
+                userBranches: { where: { isActive: true }, select: { branchId: true }, take: 1 },
+              },
+            });
+            await tx.auditLog.create({
+              data: {
+                tenantId: link.tenantId,
+                actorUserId: null,
+                branchId: user?.userBranches[0]?.branchId ?? null,
+                action: 'AUTH_LINK_REFUSED',
+                entityType: 'auth',
+                entityId: token.userId,
+                entityLabel: user?.code ?? null,
+                module: 'AUTH',
+                actionType: 'SECURITY',
+                result: 'FAILURE',
+                statusCode: 400,
+                source: 'AUTH',
+                requestId,
+              },
+            });
+          }),
       );
+    } catch (error) {
+      this.logger.warn(`Refused link line not written: ${(error as Error).message}`);
     }
-
-    const check = this.passwords.validatePlainPassword(input.newPassword);
-    if (!check.ok) {
-      throw new BadRequestException(`Password rejected: ${check.reason}`);
-    }
-
-    if (parsed.kind === 'hq') {
-      await this.consumeHqReset(parsed.tokenId, parsed.secret, input.newPassword);
-      return;
-    }
-
-    await this.consumeHospitalToken({
-      tenantId: parsed.tenantId,
-      tokenId: parsed.tokenId,
-      secret: parsed.secret,
-      newPassword: input.newPassword,
-      allowedPurposes: input.allowedPurposes,
-      auditAction: input.auditAction,
-    });
   }
 
   private async assertHospitalTokenUsable(
@@ -305,6 +387,9 @@ export class AuthEmailService {
             throw new BadRequestException(INVALID_LINK);
           }
 
+          // a link the mail job is writing right now is finished first, and cancelled below
+          await lockLinks(tx, input.tenantId, existing.userId);
+
           const row = await consumeHospitalActionTokenRow(tx, {
             tenantId: input.tenantId,
             tokenId: input.tokenId,
@@ -328,14 +413,8 @@ export class AuthEmailService {
               tokenVersion: { increment: 1 },
             },
           });
-          await tx.authSession.updateMany({
-            where: { userId: user.id, revokedAt: null },
-            data: { revokedAt: new Date() },
-          });
-          await tx.authActionToken.updateMany({
-            where: { userId: user.id, usedAt: null, id: { not: row.id } },
-            data: { usedAt: new Date() },
-          });
+          await endSessions(tx, input.tenantId, user.id);
+          await cancelUnusedLinks(tx, input.tenantId, user.id);
 
           const membership = await tx.userBranch.findFirst({
             where: { userId: user.id, isActive: true },

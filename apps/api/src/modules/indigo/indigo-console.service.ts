@@ -644,6 +644,10 @@ export class IndigoConsoleService {
       where: { userId: employeeId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.hq.hqAuthActionToken.updateMany({
+      where: { hqUserId: employeeId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
     await this.perms.activity(hqUserId, null, 'HQ_STAFF_PASSWORD_RESET', 'hq_user', employeeId, {});
     return { id: employeeId, temporaryPassword: password };
   }

@@ -674,7 +674,10 @@ describe('old tokens and sessions after a promotion or a new password (HTTP)', (
     it('a My profile email confirm does not move the address', async () => {
       const desk = await person(A, 'desk');
       const wanted = `moved.${stamp}@example.test`;
-      await post(desk.token, '/account/email/request', { email: wanted });
+      await post(desk.token, '/account/email/request', {
+        email: wanted,
+        currentPassword: PASSWORD,
+      });
       const code = /\b(\d{4,10})\b/.exec(outbox.at(-1)!.subject)![1]!;
       const { answer } = await duringPromotion<Loose>(desk.id, () =>
         post(desk.token, '/account/email/confirm', { code }),

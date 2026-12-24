@@ -11,6 +11,7 @@ import { createOwnerPrisma } from '../../database/db-test.util';
 import { ensureSystemRolesForTenant } from '../../../prisma/seeds/reference';
 import { MailProcessor } from '../mail/mail.processor';
 import { MailService } from '../mail/mail.service';
+import { MAIL_PROVIDER } from '../mail/mail.provider';
 import { AuthRedisService } from '../auth/auth-redis.service';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
@@ -220,6 +221,9 @@ describe('staff and roles (HTTP)', () => {
       })
       .overrideProvider(MailProcessor)
       .useValue({ onModuleInit: () => undefined, onModuleDestroy: async () => undefined })
+      // a changed address writes a notice straight to the old one: no real mail server here
+      .overrideProvider(MAIL_PROVIDER)
+      .useValue({ send: async () => undefined })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
     app.useGlobalPipes(

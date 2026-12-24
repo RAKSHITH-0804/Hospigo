@@ -7,6 +7,7 @@ import { HqPrismaService } from '../../database/hq-prisma.service';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { ActivityService } from '../activity/activity.service';
+import { cancelUnusedLinks, endSessions, lockLinks } from '../staff/account-guard';
 import type { AuthConfig } from './auth.config';
 import { AuthRedisService } from './auth-redis.service';
 import { authFailed } from './auth.errors';
@@ -417,6 +418,7 @@ export class AuthService {
           const passwordHash = await this.passwords.hash(input.newPassword);
           const tokenVersion = hospitalClaims.tokenVersion + 1;
           await this.tenantDb.withTenant(async (tx) => {
+            await lockLinks(tx, hospitalClaims.tenantId, user.id);
             // saved only if nothing happened to the account while the passwords were being checked
             const saved = await tx.user.updateMany({
               where: { id: user.id, tokenVersion: hospitalClaims.tokenVersion },
@@ -430,10 +432,9 @@ export class AuthService {
             if (saved.count !== 1) {
               authFailed();
             }
-            await tx.authSession.updateMany({
-              where: { userId: user.id, revokedAt: null },
-              data: { revokedAt: new Date() },
-            });
+            await endSessions(tx, hospitalClaims.tenantId, user.id);
+            // an older reset or activation link must not replace the password just set
+            await cancelUnusedLinks(tx, hospitalClaims.tenantId, user.id);
           });
           await this.auditHospital('AUTH_PASSWORD_CHANGE', {
             userId: user.id,
@@ -487,6 +488,10 @@ export class AuthService {
     await this.hqPrisma.hqAuthSession.updateMany({
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    await this.hqPrisma.hqAuthActionToken.updateMany({
+      where: { hqUserId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
     });
     await this.hqAuthLine(user.id, 'AUTH_PASSWORD_CHANGE', 'SUCCESS', 200);
     this.logger.log(`HQ password change userId=${user.id}`);

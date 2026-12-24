@@ -1,8 +1,11 @@
-import { randomBytes, randomInt } from 'node:crypto';
-import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { ForbiddenException, HttpException, Injectable, Logger } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { getContext, runWithContext } from '../../common/request-context';
 import { HqPrismaService } from '../../database/hq-prisma.service';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { HealthService } from '../health/health.service';
+import { cancelUnusedLinks, lockLinks, lockStaff } from '../staff/account-guard';
 import { HqPermissionsService } from './hq-permissions.service';
 import { HqScopeService } from './hq-scope.service';
 
@@ -30,11 +33,14 @@ function temporaryPassword(): string {
  */
 @Injectable()
 export class HqMonitoringService {
+  private readonly logger = new Logger(HqMonitoringService.name);
+
   constructor(
     private readonly hq: HqPrismaService,
     private readonly access: HqScopeService,
     private readonly perms: HqPermissionsService,
     private readonly health: HealthService,
+    private readonly tenantDb: TenantDb,
   ) {}
 
   private today(): string {
@@ -185,18 +191,54 @@ export class HqMonitoringService {
     return { email, temporaryPassword: password };
   }
 
-  /** A one-time password for one Super Admin of the hospital (the old sessions end); shown once. */
+  /**
+   * A one-time password for one Super Admin of the hospital (the old sessions and links end); shown
+   * once. The HQ login cannot touch links, so they are cancelled through the hospital's own door
+   * first: if that fails, nothing is reset. The mail job waits until the reset is done, and a
+   * refused reset (not a Super Admin) takes the cancellation back. If the reset is saved and that
+   * transaction then fails (timed out, not committed), the links are cancelled once more.
+   */
   async resetSuperAdmin(hqUserId: string, hospitalId: string, userId: string) {
     await this.perms.require(hqUserId, 'hq.superadmin.reset');
     await this.scoped(hqUserId, hospitalId);
     const password = temporaryPassword();
     const hash = await argon2.hash(password, { type: argon2.argon2id });
-    const rows = await this.hq.$queryRaw<
-      Array<{ ok: boolean }>
-    >`SELECT hq_reset_superadmin(${hospitalId}, ${userId}, ${hash}) AS ok`;
-    if (!rows[0]?.ok) {
-      throw new ForbiddenException();
-    }
+    const cancelLinks = async (tx: TenantTx) => {
+      await lockLinks(tx, hospitalId, userId);
+      await cancelUnusedLinks(tx, hospitalId, userId);
+    };
+    let saved = false;
+    await runWithContext(
+      {
+        tenantId: hospitalId,
+        userId: null,
+        kind: 'HOSPITAL',
+        activeBranchId: null,
+        requestId: getContext()?.requestId ?? randomUUID(),
+      },
+      async () => {
+        try {
+          await this.tenantDb.withTenant(async (tx) => {
+            // no staff write or mail job runs beside this: the reset is on another connection, so
+            // the database could not see a circle of two waits
+            await lockStaff(tx, hospitalId);
+            await cancelLinks(tx);
+            const rows = await this.hq.$queryRaw<
+              Array<{ ok: boolean }>
+            >`SELECT hq_reset_superadmin(${hospitalId}, ${userId}, ${hash}) AS ok`;
+            if (!rows[0]?.ok) {
+              throw new ForbiddenException();
+            }
+            saved = true;
+          });
+        } catch (error) {
+          if (!saved) throw error;
+          // the new password stands on its own connection, the cancelling was rolled back
+          this.logger.warn(`Links cancelled again after a reset: ${(error as Error).message}`);
+          await this.tenantDb.withTenant(cancelLinks);
+        }
+      },
+    );
     await this.perms.activity(hqUserId, hospitalId, 'HQ_SUPERADMIN_RESET', 'user', userId, {});
     return { temporaryPassword: password };
   }
