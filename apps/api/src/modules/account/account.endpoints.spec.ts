@@ -10,6 +10,7 @@ import { CLOCK, FakeClock } from '../../common/clock';
 import { createOwnerPrisma } from '../../database/db-test.util';
 import { AuthRedisService } from '../auth/auth-redis.service';
 import { PasswordService } from '../auth/password.service';
+import { StaffOtpService } from './staff-otp.service';
 import { MAIL_PROVIDER } from '../mail/mail.provider';
 import { MailProcessor } from '../mail/mail.processor';
 import { MailService } from '../mail/mail.service';
@@ -181,6 +182,17 @@ describe('account: my profile, email and password (HTTP)', () => {
     failSend = false;
     await redis.clearPrefixKeys();
   });
+
+  /** A password change ends the token that made it: the person's next sign-in, in short. */
+  async function signInAgain(key: 'alice' | 'bob') {
+    const row = await owner.user.findUniqueOrThrow({ where: { id: people[key]!.id } });
+    people[key]!.token = tokenService.signHospitalAccess({
+      tenantId: tenantA,
+      userId: row.id,
+      branchId: branchA,
+      tokenVersion: row.tokenVersion,
+    });
+  }
 
   const http = () => request(app.getHttpServer());
   type Method = 'get' | 'put' | 'post';
@@ -527,6 +539,9 @@ describe('account: my profile, email and password (HTTP)', () => {
       const trail = (await audits(tenantA, 'ACCOUNT_PASSWORD_CHANGE')).at(-1)!;
       expect(trail.metadata).toEqual({ changed: ['password'] });
       expect(JSON.stringify(trail)).not.toContain('My-New-Strong');
+      // the token that made the change is spent with every other one
+      expect((await call('get', 'alice', '/account/me')).status).toBe(401);
+      await signInAgain('alice');
       // the code works once
       await redis.clearPrefixKeys();
       otpInvalid(
@@ -574,6 +589,7 @@ describe('account: my profile, email and password (HTTP)', () => {
           })
         ).status,
       ).toBe(200);
+      await signInAgain('alice');
     });
 
     it('a wrong code changes nothing; five wrong tries end the code', async () => {
@@ -626,9 +642,24 @@ describe('account: my profile, email and password (HTTP)', () => {
       ]);
       expect(results.filter((r) => r.status === 200)).toHaveLength(1);
       for (const r of results.filter((x) => x.status !== 200)) {
-        expect(r.status).toBe(400);
-        expect(r.body.code).toBe('OTP_INVALID');
+        // the code is used up; or, for one that arrived after the change, its token is spent
+        expect([400, 401]).toContain(r.status);
+        if (r.status === 400) expect(r.body.code).toBe('OTP_INVALID');
       }
+      await signInAgain('bob');
+    });
+
+    it('the code itself can be claimed only once, also by two checks at the same moment', async () => {
+      const otp = app.get(StaffOtpService);
+      await call('post', 'alice', '/account/password/request', { email: people.alice!.email });
+      const args = {
+        tenantId: tenantA,
+        userId: people.alice!.id,
+        purpose: 'PASSWORD' as const,
+        code: lastCode(),
+      };
+      const results = await Promise.allSettled([otp.verify(args), otp.verify(args)]);
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     });
 
     it('requests are spaced out, and the code of another person or of another purpose never works', async () => {

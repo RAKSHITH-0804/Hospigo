@@ -132,6 +132,7 @@ export class BranchSwitchService {
         tenantId: claims.tenantId,
         userId: claims.userId,
         branchId: outcome.branchId,
+        tokenVersion: claims.tokenVersion,
       });
       return {
         accessToken,
@@ -153,6 +154,9 @@ export class BranchSwitchService {
     const user = await tx.user.findFirst({ where: { id: claims.userId } });
     const hospital = await tx.hospital.findFirst({ where: { id: claims.tenantId } });
     if (!user?.isActive || !hospital || !hospital.isActive || hospital.status !== 'ACTIVE') {
+      return { type: 'fail' };
+    }
+    if (user.tokenVersion !== claims.tokenVersion) {
       return { type: 'fail' };
     }
 
@@ -177,6 +181,14 @@ export class BranchSwitchService {
         data: { revokedAt: new Date() },
       });
       return { type: 'reuse', userId: user.id, branchId: session.branchId };
+    }
+    // a promotion or a new password since the session was made ends the whole family
+    if (session.userTokenVersion !== user.tokenVersion) {
+      await tx.authSession.updateMany({
+        where: { familyId: session.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return { type: 'fail' };
     }
     if (session.expiresAt.getTime() <= Date.now()) {
       await tx.authSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
@@ -225,6 +237,7 @@ export class BranchSwitchService {
         expiresAt: new Date(Date.now() + this.auth.refreshTokenTtlSec * 1000),
         ip: meta.ip,
         userAgent: meta.userAgent,
+        userTokenVersion: session.userTokenVersion,
       },
     });
     const issued = this.tokens.issueRefreshToken({

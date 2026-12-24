@@ -14,6 +14,7 @@
  */
 import { UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
+import { getContext } from '../../common/request-context';
 import type { TenantTx } from '../../database/tenant-db';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { BRANCH_ADMIN_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from './staff.config';
@@ -114,9 +115,12 @@ export async function openGuard(tx: TenantTx, actor: Actor): Promise<Gate> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`staff|${actor.tenantId}`}, 0))`;
   const me = await tx.user.findFirst({
     where: { id: actor.userId, tenantId: actor.tenantId },
-    select: { passwordChangedAt: true, mustChangePassword: true },
+    select: { passwordChangedAt: true, mustChangePassword: true, tokenVersion: true },
   });
   if (!me || hasNoPasswordOfTheirOwn(me)) throw new UnauthorizedException();
+  // read under the lock: a write that waited while the caller was promoted does not go on
+  const made = getContext()?.tokenVersion;
+  if (made !== undefined && made !== me.tokenVersion) throw new UnauthorizedException();
   return { actorIsSuperAdmin: await isSuperAdmin(tx, actor) };
 }
 

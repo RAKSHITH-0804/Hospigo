@@ -26,6 +26,8 @@ export type HospitalLoginSuccess = {
   email: string;
   displayName: string;
   mustChangePassword: boolean;
+  /** Read with the password hash that was checked: the token and session are made with this one. */
+  tokenVersion: number;
 };
 
 export type HospitalLoginResult = HospitalLoginSuccess | HospitalLoginFailure;
@@ -121,6 +123,7 @@ export class HospitalLoginHelper {
           email: user.email,
           displayName: user.displayName,
           mustChangePassword: user.mustChangePassword,
+          tokenVersion: user.tokenVersion,
         };
       },
     );

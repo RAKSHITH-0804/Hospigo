@@ -325,6 +325,7 @@ export class AuthEmailService {
               passwordHash,
               mustChangePassword: false,
               passwordChangedAt: new Date(),
+              tokenVersion: { increment: 1 },
             },
           });
           await tx.authSession.updateMany({

@@ -12,6 +12,8 @@ export type RequestContext = {
   kind: RequestKind;
   activeBranchId: string | null;
   requestId: string;
+  /** Hospital requests with an access token only: the token's version. AccessService compares it. */
+  tokenVersion?: number;
   /** The module of the route (set by the activity interceptor): the database stamps it on every audit line of the request. */
   activityModule?: string;
   /** The record the request opened or changed, as a code only (set by ActivityService.label). */

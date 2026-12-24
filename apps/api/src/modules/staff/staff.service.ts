@@ -612,7 +612,13 @@ export class StaffService {
   ): Promise<void> {
     await tx.user.update({
       where: { id: userId },
-      data: { passwordHash, mustChangePassword: true, passwordChangedAt: null },
+      data: {
+        passwordHash,
+        mustChangePassword: true,
+        passwordChangedAt: null,
+        // every token and session made before now is dead, also after the person activates
+        tokenVersion: { increment: 1 },
+      },
     });
     await tx.authActionToken.updateMany({
       where: { tenantId, userId, usedAt: null },

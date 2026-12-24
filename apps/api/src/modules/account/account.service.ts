@@ -1,6 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { sameEmail } from '../../common/email-match';
+import { requireContext } from '../../common/request-context';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import type { Prisma } from '../../generated/prisma';
 import { PasswordService } from '../auth/password.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { hasNoPasswordOfTheirOwn } from '../staff/account-guard';
@@ -119,7 +121,7 @@ export class AccountService {
     return this.tenantDb.withTenant(async (tx) => {
       await this.requireFreeEmail(tx, actor.tenantId, pendingEmail, actor.userId);
       try {
-        await tx.user.update({ where: { id: actor.userId }, data: { email: pendingEmail } });
+        await this.saveIfUnchanged(tx, actor, { email: pendingEmail });
       } catch (error) {
         if ((error as { code?: string }).code === 'P2002') {
           refuse('email', StaffReason.DUPLICATE);
@@ -183,9 +185,11 @@ export class AccountService {
     });
     const hash = await this.passwords.hash(password);
     await this.tenantDb.withTenant(async (tx) => {
-      await tx.user.update({
-        where: { id: actor.userId },
-        data: { passwordHash: hash, mustChangePassword: false, passwordChangedAt: new Date() },
+      await this.saveIfUnchanged(tx, actor, {
+        passwordHash: hash,
+        mustChangePassword: false,
+        passwordChangedAt: new Date(),
+        tokenVersion: { increment: 1 },
       });
       await tx.authSession.updateMany({
         where: { tenantId: actor.tenantId, userId: actor.userId, revokedAt: null },
@@ -210,6 +214,28 @@ export class AccountService {
       }),
     );
     if (!row?.isActive || hasNoPasswordOfTheirOwn(row)) {
+      throw new UnauthorizedException();
+    }
+  }
+
+  /**
+   * Saves only if the account still has the number this request's token was made with. A promotion that
+   * commits while the code was being checked must not have its address or password put back.
+   */
+  private async saveIfUnchanged(
+    tx: TenantTx,
+    actor: Actor,
+    data: Prisma.UserUncheckedUpdateManyInput,
+  ): Promise<void> {
+    const saved = await tx.user.updateMany({
+      where: {
+        id: actor.userId,
+        tenantId: actor.tenantId,
+        tokenVersion: requireContext().tokenVersion ?? 0,
+      },
+      data,
+    });
+    if (saved.count !== 1) {
       throw new UnauthorizedException();
     }
   }

@@ -79,6 +79,7 @@ function claimsToContext(claims: AccessClaims): RequestContext {
       userId: hospital.userId,
       kind: 'HOSPITAL',
       activeBranchId: hospital.branchId,
+      tokenVersion: hospital.tokenVersion,
       requestId: randomUUID(),
     };
   }
