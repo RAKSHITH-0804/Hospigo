@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### IPD screens tidy-up (24 Dec 2026)
+
+On `feature/ipd-ui-polish` (from `develop`, web only, not pushed): square bed boxes, bordered row buttons, per-field messages on inpatient forms and Bill numbers. No API, database, permission or role change. Rule for new forms: mark the bad box with the `error` prop of the shared fields and `useFieldErrors` (`components/ui/field-errors.ts`); the message at the top stays.
+
+Noticed and not done: the dashboard's occupancy table is cut off at desktop widths; links styled as outline buttons outside the inpatient screens have no border.
+
 ### IPD (23 Dec 2026)
 
 Phase 1 (permissions, IP number series, words, menu) is on `feature/ipd-p1-foundations`; Phase 2 (wards, rooms, beds, rates, bed board) on `feature/ipd-p2-wards-beds`. Phase 3 (admission, bed allotment, transfers) on `feature/ipd-p3-admissions`. Phase 3B (cancel "admitted in error", edit details, corrected admission time) on `feature/ipd-p3b-admission-fixes`. IPD setup moved to Settings (`/app/settings/ipd-setup`) on `feature/ipd-p3c-setup-move`. Phase 4a to 4c (daily charges, other charges, discounts) on `feature/ipd-p4a-charges`. The screens were then matched to the design on `feature/ipd-ui-match` (see `docs/ipd/ui-match-report.md`). The same branch then added the approved read-only fields (7-day chart, billing type, bed day numbers, room rates through the new `GET /ipd/room-rates`); no migration. Not pushed. Plan of the money phases: `docs/ipd/phase4-plan.md`. **Phase 4 is complete**: 4d deposits (`feature/ipd-p4d-deposits`), 4e deposit refunds (`feature/ipd-p4e-refunds`), 4f billing tally (`feature/ipd-p4f-tally`), 4g bill alert and dashboard (`feature/ipd-p4g-alerts`), stacked on the UI match branch, none pushed. **4h small money fixes** (`feature/ipd-p4h-fixes`, on 4g): an Admin takes a signed tally charge back when its doctor cannot, and the database refuses to cancel an admission holding deposit money. Open: Rakshith reviews `docs/ipd/phase4-money-review.md`; applies the new migrations (`20261229100000` to `20261230110000`) to the dev database (`npm run prisma:migrate -w @hospigo/api`); runs the IPD Postman collections on their own database (all nine passed against the test database on 23 Dec; none has been run on the dev database). Final bill, discharge, claims, sheets and orders are later phases. Decisions: `docs/decisions/decisions-ipd.md`.

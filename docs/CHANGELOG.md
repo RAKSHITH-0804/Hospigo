@@ -1,5 +1,11 @@
 # Changelog
 
+## 24 Dec 2026 (IPD screens tidy-up, web only; branch feature/ipd-ui-polish, not pushed)
+
+- Bed numbers are square boxes of one size, in IPD setup and in the bed picker (the picker now names each ward or room above its boxes).
+- Row buttons all have a border and are no longer cut off; the Admissions list stacks its rows when the window is too narrow for them.
+- A form that is refused marks the bad boxes, says why under each, and moves to the first one (inpatient forms and the Bill numbers windows). Typing "1.0" as a start number no longer breaks that page.
+
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 
 - An Admin or Super Admin can take a signed tally charge off the bill when its doctor cannot, with a reason; the log holds who and the IP number.
