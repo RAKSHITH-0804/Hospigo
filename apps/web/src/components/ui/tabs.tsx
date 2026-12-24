@@ -28,6 +28,7 @@ export function Tabs({
   const baseId = idBase ?? generated;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (typeof event.key !== 'string') return;
     const index = items.findIndex((item) => item.value === value);
     if (index < 0) {
       return;

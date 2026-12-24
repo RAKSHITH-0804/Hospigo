@@ -212,6 +212,7 @@ export function PrintCanvas({
   }
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
+    if (typeof event.key !== 'string') return;
     // Typing in a box is the editor's: its keys are not shortcuts of the page.
     if (editingId) {
       return;

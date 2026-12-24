@@ -78,6 +78,7 @@ export function overlayKeyDown(
   if (!panel) {
     return;
   }
+  if (typeof event.key !== 'string') return;
   if (event.key === 'Escape') {
     if (panel.querySelector('[role="dialog"]')) {
       return;

@@ -96,6 +96,7 @@ export function DatePicker({
       return;
     }
     const onKey = (event: KeyboardEvent) => {
+      if (typeof event.key !== 'string') return;
       if (event.key === 'Escape') {
         setOpen(false);
         triggerRef.current?.focus();
@@ -201,6 +202,7 @@ export function DatePicker({
             }}
             onBlur={() => commitTyped(typedText)}
             onKeyDown={(e) => {
+              if (typeof e.key !== 'string') return;
               if (e.key === 'Enter') {
                 e.preventDefault();
                 commitTyped(typedText);

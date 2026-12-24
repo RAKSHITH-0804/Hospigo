@@ -66,6 +66,7 @@ export function Tooltip({
       return;
     }
     function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (typeof event.key !== 'string') return;
       if (event.key === 'Escape') {
         setOpen(false);
       }
@@ -89,6 +90,7 @@ export function Tooltip({
   }
 
   function onKeyDownLocal(event: KeyboardEvent<HTMLSpanElement>) {
+    if (typeof event.key !== 'string') return;
     if (event.key === 'Escape') {
       setOpen(false);
     }
