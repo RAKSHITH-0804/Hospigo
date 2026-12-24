@@ -12,6 +12,7 @@ import {
 } from '@/components/ipd/deposit-fields';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField } from '@/components/ui/field';
 import { refusalOf, type FieldErrors, type Refusal } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
@@ -38,8 +39,10 @@ function MoneyDialog({
   fieldsOf,
   onClose,
   onDone,
+  size,
   children,
 }: Omit<Props, 'onDone'> & {
+  size?: 'small';
   onDone: (made?: { id: string }) => void;
   title: string;
   submitLabel: string;
@@ -65,7 +68,7 @@ function MoneyDialog({
   }
 
   return (
-    <Modal form title={title} onClose={close}>
+    <Modal form size={size} title={title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         {children(change.fields)}
@@ -98,6 +101,7 @@ export function AddChargeDialog({
 
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.addCharge}
       submitLabel={copy.addCharge}
@@ -157,16 +161,15 @@ export function AddChargeDialog({
                   : undefined
               }
             />
-            <InputField
+            <DateTimePicker
               label={copy.date}
-              type="date"
               value={date}
               min={account.admittedOn}
               max={account.today}
               error={errors.date}
-              onChange={(e) => {
+              onChange={(value) => {
                 clear('date');
-                setDate(e.target.value);
+                setDate(value);
               }}
             />
           </div>
@@ -183,6 +186,7 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.giveDiscount}
       submitLabel={copy.giveDiscount}
@@ -283,6 +287,7 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
   const [draft, setDraft] = useState(NO_DEPOSIT);
   return (
     <MoneyDialog
+      size="small"
       title={staffCopy.ipd.money.takeDeposit}
       submitLabel={copy.submit}
       path={`admissions/${admissionId}/deposits`}
@@ -339,6 +344,7 @@ export function RefundRequestDialog({
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.requestRefund}
       submitLabel={copy.requestRefund}

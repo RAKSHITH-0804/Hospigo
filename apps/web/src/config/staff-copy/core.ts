@@ -330,6 +330,18 @@ export const coreCopy = {
     typedHint: 'Type dd-mm-yyyy or dd/mm/yyyy, or open the calendar.',
     typedInvalid: 'Enter a real date as dd-mm-yyyy or dd/mm/yyyy.',
     typedFuture: 'A date of birth cannot be in the future.',
+    // the date and time picker
+    dateTimeTitle: 'Choose a date and time',
+    openFor: 'Open calendar: {label}',
+    typedDateTimePlaceholder: 'dd-mm-yyyy hh:mm',
+    typedDateTimeWrong: 'Enter the date and time as dd-mm-yyyy hh:mm.',
+    hour: 'Hour',
+    minute: 'Minute',
+    period: 'AM or PM',
+    am: 'AM',
+    pm: 'PM',
+    clearValue: 'Clear',
+    done: 'Done',
   },
   patients: {
     title: 'Patients',

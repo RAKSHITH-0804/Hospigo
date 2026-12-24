@@ -18,6 +18,7 @@ export function Modal({
   onClose,
   children,
   narrow,
+  size,
   footer,
   form,
 }: {
@@ -25,6 +26,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  /** "small" for a window of two or three boxes. */
+  size?: 'small';
   /** Save and Cancel, aligned right, under the body (a form window). */
   footer?: ReactNode;
   /** The body holds a form: taller controls and 14 point text, the same as a form card. */
@@ -47,7 +50,11 @@ export function Modal({
       ref={rootRef}
       className="modal-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        // a calendar open inside takes this click: it closes itself and the window stays, as with Escape
+        if (
+          event.target === event.currentTarget &&
+          !panelRef.current?.querySelector('[role="dialog"]')
+        ) {
           onClose();
         }
       }}
@@ -58,7 +65,11 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cn('modal-panel', narrow ? 'modal-panel-narrow' : undefined)}
+        className={cn(
+          'modal-panel',
+          narrow ? 'modal-panel-narrow' : undefined,
+          size === 'small' ? 'modal-panel-small' : undefined,
+        )}
       >
         <div className="modal-head">
           <h2 id={titleId} className="type-label-strong">

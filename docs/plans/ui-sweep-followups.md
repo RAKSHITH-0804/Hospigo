@@ -46,6 +46,21 @@ Suggested order: money forms first (counter, dues, receive goods, delivery), one
 - **Radiology and Investigations (5):** scan, item and count windows in settings; new scan order (2).
 - **Settings and HQ (20):** onboard hospital, branches (2), first Super Admin, WhatsApp sender, employees, print designer, staff, roles, staff code, payment modes, tests, vitals, registration fields (2), UHID, print values, doctor timetable and leave, upload lists.
 
+## Pages still using the browser's own date or time box
+
+The inpatient pages use the shared picker (`components/ui/date-time-picker.tsx`) since 24 Dec 2026. These do not; change
+them with it, one module per branch.
+
+- **Pharmacy:** Bills (from, to), Reports (from, to; day collection date), Offers (from, to), Receive goods (received
+  on), counter register window (prescription date), settings Licences (valid to).
+- **Radiology:** Totals (from, to), settings Scans (price applies from).
+- **Admin and settings:** Activity log (from, to), doctor timetable (from and to are time boxes; the picker has no
+  time-only mode yet).
+- **Patients:** custom fields of type date on Register and Edit patient.
+
+The older day picker (`components/ui/date-picker.tsx`: My leave, follow-up date, OPD reports, doctor leave, price date)
+is not the browser's box, but could move to the shared picker too.
+
 ## Small things left as they are
 
 - Settings, Print designs shows its title twice.

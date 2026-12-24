@@ -159,6 +159,15 @@ function offsetMinutes(at: Date, timeZone: string): number {
   return match[1] === '-' ? -minutes : minutes;
 }
 
+/** The hospital clock now, as a date-and-time box holds it: "2026-12-24T14:05". */
+export function hospitalNowLocal(
+  now: Date = new Date(),
+  timeZone: string = hospitalTimeZone(),
+): string {
+  const wall = now.getTime() + offsetMinutes(now, timeZone) * 60_000;
+  return new Date(wall).toISOString().slice(0, 16);
+}
+
 /**
  * The first or the last moment of a hospital day ("2026-12-08") as an ISO instant, for the API (an offer is valid from
  * the start of its first day to the end of its last day, in the hospital's own zone, never the browser's).

@@ -25,12 +25,14 @@ import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FieldError, InputField } from '@/components/ui/field';
+import { FieldError } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
+import { hospitalTodayIso } from '@/lib/dates/calendar';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
@@ -86,6 +88,7 @@ export function NewAdmissionScreen({
   // one key for one admission: a double click or a retry cannot admit twice
   const key = useRef(newIdempotencyKey());
   const half = useRef(false);
+  const [formCopy, setFormCopy] = useState(0);
   const typedFor = useRef<string | null>(null);
   const deposits = useDepositOptions(canCollect);
   const [deposit, setDeposit] = useState(NO_DEPOSIT);
@@ -135,6 +138,7 @@ export function NewAdmissionScreen({
       setForm(EMPTY);
       setDeposit(NO_DEPOSIT);
       half.current = false;
+      setFormCopy((n) => n + 1);
     }
     if (next) typedFor.current = next.id;
     setPatient(next);
@@ -403,15 +407,19 @@ export function NewAdmissionScreen({
                 doctors={doctors}
                 errors={fields.errors}
               >
-                <InputField
+                <DateTimePicker
+                  // half typed text must not stay behind when the form is emptied for another patient
+                  key={formCopy}
                   label={copy.admittedAt}
-                  type="datetime-local"
+                  withTime
+                  max={hospitalTodayIso()}
+                  disabled={saving}
                   value={form.admittedAt}
                   error={fields.errors.admittedAt}
-                  onChange={(e) => {
-                    // a date without its time gives an empty value: never read that as "now"
-                    half.current = e.target.validity.badInput;
-                    patch({ admittedAt: e.target.value });
+                  onChange={(value, invalid) => {
+                    // a half typed box gives an empty value: never read that as "now"
+                    half.current = invalid;
+                    patch({ admittedAt: value });
                   }}
                 />
               </AdmissionFields>

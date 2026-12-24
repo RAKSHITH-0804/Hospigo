@@ -144,10 +144,10 @@ function fieldLabel(field: string): string {
     insured: file.insurance,
     insurerName: file.insurer,
     policyNumber: file.policy,
-    attenderName: `${admit.attender}: ${admit.attenderName}`,
+    attenderName: staffCopy.ipd.file.attenderFields.name,
     attenderRelation: admit.relation,
-    attenderPhone: `${admit.attender}: ${admit.phone}`,
-    attenderAddress: `${admit.attender}: ${admit.address}`,
+    attenderPhone: staffCopy.ipd.file.attenderFields.phone,
+    attenderAddress: staffCopy.ipd.file.attenderFields.address,
     admittedAt: file.admitted,
   };
   return labels[field] ?? field;
@@ -337,7 +337,7 @@ export function PatientFile({
             {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
             {totals && account ? (
               <>
-                <StatCard label={copy.billedDays} value={totals.days} />
+                <StatCard label={copy.billedDays} value={totals.days} hint={copy.billedDaysHint} />
                 <StatCard label={copy.chargesSoFar} value={formatPaise(account.chargesPaise)} />
                 <StatCard label={copy.balance} value={formatPaise(account.balancePaise)} />
                 {account.depositPaise > 0 ? (
@@ -352,8 +352,9 @@ export function PatientFile({
           <div className="ipd-with-column">
             <div className="ipd-side">
               <IpdCard title={copy.details}>
-                <div className="settings-columns">
+                <div className="ipd-details">
                   <KeyValues
+                    paired
                     rows={[
                       [copy.source, staffCopy.ipd.sources[file.source]],
                       [copy.consultant, file.consultantName],
@@ -364,6 +365,7 @@ export function PatientFile({
                     ]}
                   />
                   <KeyValues
+                    paired
                     rows={[
                       [copy.uhid, file.patient.uhid],
                       [copy.phone, file.patient.phone],

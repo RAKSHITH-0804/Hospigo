@@ -599,6 +599,16 @@ a.kpi-link:focus-visible {
   min-height: 2.25rem;
 }
 
+/* Date and time picker: days a finger can hit, and never taller than what the phone really shows. */
+@media (pointer: coarse), (max-width: 40rem) {
+  .calendar-popover.dtp-popover .calendar-day {
+    min-height: var(--size-touch);
+  }
+}
+.calendar-popover.calendar-popover-fixed.dtp-popover {
+  max-height: calc(100dvh - 1rem);
+}
+
 /* Chart labels: the day number, centred, never wider than their bar. */
 .chart-bar-label {
   min-width: 0;

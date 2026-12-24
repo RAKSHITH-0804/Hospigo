@@ -192,6 +192,11 @@
   --size-modal-narrow: 32rem;
   --z-modal: 50;
   --size-calendar-day: 2.125rem;
+  --size-time-column: 3.5rem;
+  --size-time-list: 15rem;
+  --size-kv-label: 9rem;
+  --size-kv-column: 18rem;
+  --size-modal-small: 27.5rem;
   --size-vitals-card: 15rem;
   --size-rx-medicine: 13rem;
   --size-rx-field: 6.5rem;
@@ -2463,6 +2468,24 @@
     overflow-wrap: anywhere;
   }
 
+  /* A record to read: two columns of pairs when there is room, each value beside its label. */
+  .ipd-details {
+    display: grid;
+    align-items: start;
+    column-gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-kv-column)), 1fr));
+  }
+
+  .ipd-kv.ipd-kv-paired > div {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: var(--size-kv-label) minmax(0, 1fr);
+  }
+
+  .ipd-kv.ipd-kv-paired dd {
+    text-align: start;
+  }
+
   .ipd-with-column {
     display: grid;
     align-items: start;
@@ -3168,6 +3191,101 @@
     cursor: not-allowed;
   }
 
+  /* Date and time picker: the month beside the time lists, one under the other when narrow. */
+  .dtp-box {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .dtp-box > .dtp-open {
+    display: inline-flex;
+    width: auto;
+    min-width: var(--size-input-height);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .calendar-popover.dtp-popover {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-2));
+    margin-top: 0;
+    z-index: 60;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .dtp-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* a set width, not a share of the popup: the popup takes its width from what is inside it */
+  .dtp-month {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: calc(var(--size-calendar-width) - 2 * var(--space-3));
+    max-width: 100%;
+  }
+
+  .dtp-time {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: repeat(3, minmax(var(--size-time-column), 1fr));
+    gap: var(--space-1);
+  }
+
+  .dtp-list {
+    position: relative;
+    display: flex;
+    max-height: var(--size-time-list);
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .dtp-option {
+    flex: none;
+    min-height: var(--size-calendar-day);
+    font-size: var(--font-size-body);
+    color: var(--foreground);
+  }
+
+  .dtp-option:hover {
+    background: var(--accent);
+  }
+
+  .dtp-option:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .dtp-option[aria-selected='true'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+  }
+
+  .dtp-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .dtp-foot > .dtp-done {
+    margin-inline-start: auto;
+  }
+
+  @media (pointer: coarse), (max-width: 40rem) {
+    .dtp-option {
+      min-height: var(--size-touch);
+    }
+  }
+
   /* Record page: 1 column phone, 2 medium, 3 wide. */
   .dashboard-links {
     display: grid;
@@ -3277,6 +3395,10 @@
 
   .modal-panel-narrow {
     width: min(var(--size-modal-narrow), 100%);
+  }
+
+  .modal-panel-small {
+    width: min(var(--size-modal-small), 100%);
   }
 
   .modal-head {

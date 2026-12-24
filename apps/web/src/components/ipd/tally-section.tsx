@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField, SelectField } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
@@ -257,16 +258,15 @@ function AddEntry({
       <form ref={fields.box} className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="form-grid">
-          <InputField
+          <DateTimePicker
             label={copy.date}
-            type="date"
             value={date}
             min={view.admittedOn}
             max={view.today}
             error={fields.errors.date}
-            onChange={(e) => {
+            onChange={(value) => {
               fields.clear('date');
-              setDate(e.target.value);
+              setDate(value);
             }}
           />
           <SelectField

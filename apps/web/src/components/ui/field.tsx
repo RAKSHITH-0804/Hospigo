@@ -33,7 +33,8 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
   );
 }
 
-function FieldShell({
+/** Label, hint and error around one control; also for a control made of more than one input. */
+export function FieldShell({
   label,
   hint,
   error,

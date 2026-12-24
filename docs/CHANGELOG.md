@@ -7,6 +7,9 @@
 - A form that is refused marks the bad boxes, says why under each, and moves to the first one (inpatient forms and the Bill numbers windows). Typing "1.0" as a start number no longer breaks that page.
 - Whole app: tables that ran off their card now stack their rows; links and text buttons have a border; the page name in the top bar is not chopped; the dashboard's % column shows; bed boxes are larger on touch screens. Found and not done: [plans/ui-sweep-followups.md](plans/ui-sweep-followups.md).
 - New admission and Edit details: two buttons, Self-pay and Insurance, instead of the "Insurance patient" tick box. Browser autofill no longer throws a keyboard error.
+- Inpatient date and date-time boxes use one picker (month grid, hour, minute and AM or PM lists, Today and Clear); typing dd-mm-yyyy hh:mm still works. Other pages still have the old boxes (`docs/plans/ui-sweep-followups.md`).
+- Patient file: admission details as bold label and value side by side; "A day is billed after it ends" under Billed days. Six small windows are about 440px wide. Inpatient wording is in sentence case.
+- With a calendar open in a window, a click on the dimmed page closes the calendar only. A hospital's own word that starts with an abbreviation keeps its capitals.
 
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 

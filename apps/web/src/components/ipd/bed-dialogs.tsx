@@ -5,6 +5,7 @@ import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField } from '@/components/ui/field';
 import {
   refusalOf,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { staffCopy } from '@/config/staff-copy';
+import { hospitalTodayIso } from '@/lib/dates/calendar';
 import { dayInZone, formatDate, hospitalLocalToIso, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors, type ConflictMap } from '@/lib/ipd/errors';
@@ -264,16 +266,17 @@ export function TransferDialog({
         {roomRates.failed ? (
           <p className="type-small text-muted-foreground">{staffCopy.ipd.picker.ratesFailed}</p>
         ) : null}
-        <InputField
+        <DateTimePicker
           label={copy.transferAt}
-          type="datetime-local"
+          withTime
+          max={hospitalTodayIso()}
           value={at}
           error={change.fields.errors.at}
-          onChange={(e) => {
-            // a date without its time gives an empty value: never read that as "now"
-            half.current = e.target.validity.badInput;
+          onChange={(value, invalid) => {
+            // a half typed box gives an empty value: never read that as "now"
+            half.current = invalid;
             change.fields.clear('at');
-            setAt(e.target.value);
+            setAt(value);
           }}
         />
         <InputField

@@ -54,7 +54,10 @@ function inStyle(found: string, word: string): string {
     return word.toUpperCase();
   }
   if (found[0] === found[0]!.toLowerCase()) {
-    return word[0]!.toLowerCase() + word.slice(1);
+    // an abbreviation keeps its capitals in the middle of a sentence: "ICU bed", never "iCU bed"
+    const second = word[1] ?? '';
+    const abbreviation = second !== second.toLowerCase();
+    return abbreviation ? word : word[0]!.toLowerCase() + word.slice(1);
   }
   return word[0]!.toUpperCase() + word.slice(1);
 }

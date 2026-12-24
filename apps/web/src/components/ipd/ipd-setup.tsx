@@ -6,6 +6,7 @@ import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { DataTable } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { refusalOf, useFieldErrors, type Failed, type Refusal } from '@/components/ui/field-errors';
@@ -954,13 +955,12 @@ export function IpdSetupScreen({
                 error={windowFields.errors.rate}
                 onChange={set('rate')}
               />
-              <InputField
+              <DateTimePicker
                 label={cat.from}
-                type="date"
                 min={setup.today}
                 value={form.effectiveFrom ?? ''}
                 error={windowFields.errors.effectiveFrom}
-                onChange={set('effectiveFrom')}
+                onChange={(value) => set('effectiveFrom')({ target: { value } })}
               />
               <p className="type-label-strong">{cat.history}</p>
               <ul className="row-list">
@@ -1037,13 +1037,12 @@ export function IpdSetupScreen({
                 error={windowFields.errors.fee}
                 onChange={set('fee')}
               />
-              <InputField
+              <DateTimePicker
                 label={copy.visitFees.from}
-                type="date"
                 min={setup.today}
                 value={form.effectiveFrom ?? ''}
                 error={windowFields.errors.effectiveFrom}
-                onChange={set('effectiveFrom')}
+                onChange={(value) => set('effectiveFrom')({ target: { value } })}
               />
             </>,
           )

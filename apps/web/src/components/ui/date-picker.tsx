@@ -1,7 +1,14 @@
 'use client';
 
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/ui/field';
 import { patientsWebConfig } from '@/config/patients';
@@ -16,6 +23,7 @@ import {
   parseTypedDay,
   shiftMonth,
   weekdayOrder,
+  type CalendarCell,
 } from '@/lib/dates/calendar';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +33,90 @@ const SUNDAY_2026_11_01 = Date.UTC(2026, 10, 1);
 function format(iso: string, options: Intl.DateTimeFormatOptions, locale: string): string {
   const date = parseIsoDay(iso);
   return date ? new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date) : '';
+}
+
+/** "December 2026" above a month grid. */
+export function calendarTitle(view: { year: number; month0: number }, locale: string): string {
+  return format(
+    `${view.year}-${String(view.month0 + 1).padStart(2, '0')}-01`,
+    { month: 'long', year: 'numeric' },
+    locale,
+  );
+}
+
+/**
+ * The days of one month, shared with the date and time picker. With `focusDay` only that day is in
+ * the Tab order and `onDayKeyDown` moves between days (arrow keys).
+ */
+export function CalendarGrid({
+  cells,
+  weekStart,
+  today,
+  value,
+  min,
+  max,
+  locale,
+  onPick,
+  focusDay,
+  onDayKeyDown,
+}: {
+  cells: CalendarCell[];
+  weekStart: number;
+  today: string;
+  value: string;
+  min?: string;
+  max?: string;
+  locale: string;
+  onPick: (iso: string) => void;
+  focusDay?: string;
+  onDayKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>, iso: string) => void;
+}) {
+  return (
+    <table className="calendar-table">
+      <thead>
+        <tr>
+          {weekdayOrder(weekStart).map((w) => (
+            <th key={w} scope="col" className="calendar-weekday">
+              {new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
+                new Date(SUNDAY_2026_11_01 + w * 86_400_000),
+              )}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: cells.length / 7 }, (_, week) => (
+          <tr key={week}>
+            {cells.slice(week * 7, week * 7 + 7).map((cell) => (
+              <td key={cell.iso}>
+                <button
+                  type="button"
+                  data-day={cell.iso}
+                  className={cn(
+                    'calendar-day',
+                    cell.inMonth ? '' : 'calendar-day-outside',
+                    cell.iso === today ? 'calendar-day-today' : '',
+                  )}
+                  tabIndex={focusDay === undefined || cell.iso === focusDay ? undefined : -1}
+                  aria-label={format(
+                    cell.iso,
+                    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+                    locale,
+                  )}
+                  aria-pressed={cell.iso === value}
+                  disabled={!isWithin(cell.iso, min, max)}
+                  onClick={() => onPick(cell.iso)}
+                  onKeyDown={onDayKeyDown ? (e) => onDayKeyDown(e, cell.iso) : undefined}
+                >
+                  {cell.day}
+                </button>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 /**
@@ -168,12 +260,7 @@ export function DatePicker({
   }
 
   const cells = monthGrid(view.year, view.month0, weekStart);
-  const monthTitle = format(
-    `${view.year}-${String(view.month0 + 1).padStart(2, '0')}-01`,
-    { month: 'long', year: 'numeric' },
-    locale,
-  );
-  const weekdays = weekdayOrder(weekStart);
+  const monthTitle = calendarTitle(view, locale);
   const shown = value
     ? format(value, { day: '2-digit', month: 'short', year: 'numeric' }, locale)
     : copy.placeholder;
@@ -325,47 +412,16 @@ export function DatePicker({
               <ChevronRight aria-hidden="true" className="size-[var(--size-icon-menu)]" />
             </Button>
           </div>
-          <table className="calendar-table">
-            <thead>
-              <tr>
-                {weekdays.map((w) => (
-                  <th key={w} scope="col" className="calendar-weekday">
-                    {new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
-                      new Date(SUNDAY_2026_11_01 + w * 86_400_000),
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: cells.length / 7 }, (_, week) => (
-                <tr key={week}>
-                  {cells.slice(week * 7, week * 7 + 7).map((cell) => (
-                    <td key={cell.iso}>
-                      <button
-                        type="button"
-                        className={cn(
-                          'calendar-day',
-                          cell.inMonth ? '' : 'calendar-day-outside',
-                          cell.iso === today ? 'calendar-day-today' : '',
-                        )}
-                        aria-label={format(
-                          cell.iso,
-                          { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
-                          locale,
-                        )}
-                        aria-pressed={cell.iso === value}
-                        disabled={!isWithin(cell.iso, min, max)}
-                        onClick={() => pick(cell.iso)}
-                      >
-                        {cell.day}
-                      </button>
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CalendarGrid
+            cells={cells}
+            weekStart={weekStart}
+            today={today}
+            value={value}
+            min={min}
+            max={max}
+            locale={locale}
+            onPick={pick}
+          />
           <div
             role="group"
             aria-label={copy.quickHeading}

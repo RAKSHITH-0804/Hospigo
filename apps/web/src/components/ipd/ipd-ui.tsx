@@ -28,15 +28,24 @@ export function IpdCard({
 }
 
 /** Label on the left, value on the right; a row with no value is left out. */
-export function KeyValues({ rows }: { rows: [label: string, value: ReactNode][] }) {
+export function KeyValues({
+  rows,
+  paired = false,
+}: {
+  rows: [label: string, value: ReactNode][];
+  /** A record to read: each label bold, its value right beside it, not at the far edge. */
+  paired?: boolean;
+}) {
   return (
-    <dl className="ipd-kv">
+    <dl className={paired ? 'ipd-kv ipd-kv-paired' : 'ipd-kv'}>
       {rows
         .filter(([, value]) => value !== null && value !== undefined && value !== '')
         .map(([label, value]) => (
           <div key={label}>
-            <dt className="type-small text-muted-foreground">{label}</dt>
-            <dd className="type-label-strong">{value}</dd>
+            <dt className={paired ? 'type-label-strong' : 'type-small text-muted-foreground'}>
+              {label}
+            </dt>
+            <dd className={paired ? 'type-label' : 'type-label-strong'}>{value}</dd>
           </div>
         ))}
     </dl>

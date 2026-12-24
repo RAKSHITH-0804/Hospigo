@@ -207,6 +207,50 @@ describe('New admission', () => {
     expect(container.textContent).not.toMatch(/deposit/i);
   });
 
+  const fillIn = async () => {
+    await choosePatient();
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+  };
+
+  it('refuses a half typed admission time, and sends a whole one on the hospital clock', async () => {
+    send.mockResolvedValue({ ok: true, data: { id: 'adm-9' } });
+    show(false);
+    await fillIn();
+    const time = screen.getByLabelText(copy.admit.admittedAt);
+    const admit = screen.getByRole('button', { name: copy.admit.withoutBed });
+    fireEvent.change(time, { target: { value: '24-11-2026' } });
+    fireEvent.click(admit);
+    expect(banner()).toBe(copy.admit.halfTime);
+    expect(lineOf(time)).toBe(copy.fieldErrors.halfTime);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(time, { target: { value: '24-11-2026 10:00' } });
+    fireEvent.click(admit);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![2]).toMatchObject({ admittedAt: '2026-11-24T04:30:00.000Z' });
+  });
+
+  it('does not carry a half typed time over to another patient', async () => {
+    show(false);
+    await fillIn();
+    fireEvent.change(screen.getByLabelText(copy.admit.admittedAt), {
+      target: { value: '24-11' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.change }));
+    patients.mockResolvedValue({
+      ok: true,
+      data: { items: [{ ...patient, id: 'p-8', name: 'Suma Rao' }] },
+    });
+    jest.useFakeTimers();
+    fireEvent.change(screen.getByLabelText(copy.admit.search), { target: { value: 'Suma' } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    jest.useRealTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Suma Rao/ }));
+    expect((screen.getByLabelText(copy.admit.admittedAt) as HTMLInputElement).value).toBe('');
+  });
+
   it('asks for the patient and a bed, then admits once with the chosen bed', async () => {
     show();
     const admit = screen.getByRole('button', { name: copy.admit.confirm });
@@ -577,6 +621,34 @@ describe('Admissions list and patient file', () => {
     );
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryByRole('region', { name: copy.file.moneySoFar })).toBeNull();
+  });
+
+  it('refuses a half typed transfer time', async () => {
+    board.mockResolvedValue({ ok: true, data: beds });
+    render(view({ canAllot: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.transfer)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.categories), {
+      target: { value: 'c-gen' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.freeBed), {
+      target: { value: 'b-1' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.file.transferReason), {
+      target: { value: 'Quieter room' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.file.transferAt), {
+      target: { value: '24-11-2026' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.file.move }));
+    });
+    expect(lineOf(within(dialog).getByLabelText(copy.file.transferAt))).toBe(
+      copy.fieldErrors.halfTime,
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('transfers from the two lists, saying where from, from when and what it changes', async () => {

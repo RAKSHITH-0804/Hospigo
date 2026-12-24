@@ -50,6 +50,12 @@ describe('the hospital own words in the central copy accessor', () => {
     expect(staffCopy.opd.clinical.consult.needsText).toContain('complaints list');
   });
 
+  it('keeps an abbreviation capital when the standard word is in the middle of a sentence', () => {
+    setClientTerms({ admission: 'IP stay', bed: 'ICU cot' });
+    expect(staffCopy.ipd.errors.conflicts.ADMISSION_CANCELLED).toContain('This IP stay was');
+    expect(staffCopy.ipd.picker.freeBed).toBe('Free ICU cot');
+  });
+
   it('another hospital (no words) is unaffected, and clearing the words brings the standard ones back', () => {
     setClientTerms({ symptoms: 'Complaints list' });
     expect(staffCopy.opd.clinical.consult.complaints).toBe('Complaints list');
