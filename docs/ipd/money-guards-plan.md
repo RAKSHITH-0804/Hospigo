@@ -1,7 +1,8 @@
 # Plan: money guards for admission times, deposits and the Phase 4 migrations
 
-24 December 2026. **Plan only: nothing is built, no migration is written.** Everything here comes from reading the code;
-nothing was run against a database. Read "Answer these first", then say "approved" or what to change.
+24 December 2026. **Built 25 December 2026** with all six recommended answers: see
+[../decisions/decisions-money-guards.md](../decisions/decisions-money-guards.md). The text below is the plan as written,
+from reading the code.
 
 **Most urgent (finding 1 below):** someone who can already run SQL with the app's database login could make their own
 code run with the database owner's rights, which reach every hospital and can switch off the append-only rules. No route

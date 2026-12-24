@@ -1,5 +1,14 @@
 # Changelog
 
+## 25 Dec 2026 (money guards; branch feature/money-guards, not pushed)
+
+- Security: a database gap is closed. Someone able to run SQL as the application's login could have made their own code run with the database owner's rights. Every database function now ignores temporary tables first, and the application's logins may no longer create them.
+- "Correct admission time" is refused when the earlier time would charge a bed another patient had, or when the change would leave discounts above charges. A move recorded late to a cheaper room is refused for the same reason.
+- Bed history, room history and the tally's "Admitted to" line show the corrected admission time.
+- The database now refuses a tally signature without its charge, and any tally row on a discharged admission.
+- No new permission, grant or database role. One grant is removed: TEMPORARY on the database from PUBLIC.
+- **Run the migrations** `20261231130000_function_search_path`, `20261231130100_revoke_temporary` and `20261231130200_ipd_tally_tied` (`npm run prisma:migrate -w @hospigo/api`).
+
 ## 25 Dec 2026 (protect the Super Admin and Admin, steps 4 and 5; branch feature/protect-super-admin-2-5, not pushed)
 
 - The database now holds the same rules as the screens, so a route that forgot its check is still refused: only a Super Admin changes a Super Admin, an Admin or a role that manages staff or roles, and a hospital always keeps one Super Admin who can sign in.

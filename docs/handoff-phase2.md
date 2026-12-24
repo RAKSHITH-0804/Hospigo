@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Money guards, all five steps (25 Dec 2026)
+
+On `feature/money-guards` (stacked on `feature/protect-super-admin-2-5`, built overnight, not committed or pushed). Database functions end their `search_path` with `pg_temp` and no application login makes temporary tables; a time correction or late move that would charge a taken bed or strand a discount is refused; the screens show the corrected admission time; a tally signature needs its charge and a discharged admission takes no tally row. Three migrations (`20261231130000`, `20261231130100`, `20261231130200`); one grant removed, none added. Rules for new code and what is left: [decisions/decisions-money-guards.md](decisions/decisions-money-guards.md).
+
+**Next:** Rakshith's review (migration, money and grant gate), applies the migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-money-guards` Postman collection and the [manual test](guides/manual-test-money-guards.md). **Open:** the discharge step must have every tally entry signed or taken back before it sets `DISCHARGED`.
+
 ### Protect the Super Admin and Admin, steps 4 and 5 (25 Dec 2026)
 
 On `feature/protect-super-admin-2-5` (built overnight, not committed or pushed). The account rules are now in the database too: two migrations (`20261231110000_keep_one_super_admin`, `20261231120000_protected_account_rules`), no grant change. `TenantDb` tells the database who is acting and turns its refusals into the same 409 and words. Rules for new code and what the database does not cover: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`.

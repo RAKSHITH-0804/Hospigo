@@ -4,6 +4,16 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## Money guards (25 Dec 2026)
+
+| Step | Item                                                | Status            | Notes                                                                                              |
+| ---- | --------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------- |
+| 1    | `search_path` of every function, no temporary table | Built, not pushed | `feature/money-guards`; migrations `20261231130000`, `20261231130100`; `decisions-money-guards.md` |
+| 2    | Two refusals on corrections and late moves          | Built, not pushed | same branch; no migration                                                                          |
+| 3    | Screens show the corrected admission time           | Built, not pushed | same branch; web only                                                                              |
+| 4    | Missing database tests                              | Built, not pushed | same branch; tests only                                                                            |
+| 5    | Signature tied to charge; discharged refused        | Built, not pushed | same branch; migration `20261231130200_ipd_tally_tied`                                             |
+
 ## Protect the Super Admin and Admin (24 Dec 2026)
 
 | Step | Item                                                  | Status            | Notes                                                                       |

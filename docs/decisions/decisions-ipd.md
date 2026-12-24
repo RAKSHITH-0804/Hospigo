@@ -49,7 +49,7 @@
 - **Edit details** uses `ipd.admissions.create` (the people who admit). This includes the MLC and insurance flags.
 - A cancelled admission never changes again (database trigger). Its bed history stays; it does not block dating a later admission of that bed.
 - Cancel is allowed while nothing but bed and change history points at the admission; a test lists those tables, so a money or sheet table forces the check to be added.
-- The recorded `admitted_at` never changes. The correction is its own column; lists, counts and the slip use it. Bed history keeps the recorded times.
+- The recorded `admitted_at` never changes. The correction is its own column; lists, counts and the slip use it. Bed history rows keep the recorded times; since 25 December 2026 the screens show the corrected one for a bed given at admission ([money guards](decisions-money-guards.md)).
 - A correction is refused if it is in the future, more than 30 days before the recorded time, after the first bed move, or (for someone who waited) after the bed was given.
 - An edit or correction carries the version it was made from; an old screen is refused.
 
