@@ -1,8 +1,10 @@
 import type { UhidFyStyle } from '../../generated/prisma';
+import { IP_RESET_CHOICES, IP_SERIES, type IpResetChoice } from '../numbering/ip-number';
 import type { NumberSeriesFormat } from '../opd-masters/number-series-format';
 import { isObject, MasterRuleError, onlyKeys, plainText } from './masters.rules';
 
-export const SERIES_KINDS = ['BILL', 'RECEIPT', 'REFUND'] as const;
+/** The IP series is last: it is shown only to a person who may set up the Inpatient module. */
+export const SERIES_KINDS = ['BILL', 'RECEIPT', 'REFUND', IP_SERIES] as const;
 export type SeriesKind = (typeof SERIES_KINDS)[number];
 
 export const isSeriesKind = (value: string): value is SeriesKind =>
@@ -161,6 +163,22 @@ export function parseSeriesPatch(body: unknown): SeriesPatch {
     throw new MasterRuleError('prefix', 'NOTHING_TO_CHANGE');
   }
   return patch;
+}
+
+/** The IP number has a fixed format: only the reset choice can be changed. */
+export function parseIpSeriesPatch(body: unknown): { resetRule: IpResetChoice } {
+  if (!isObject(body)) {
+    throw new MasterRuleError('resetRule', 'NOTHING_TO_CHANGE');
+  }
+  onlyKeys(body, ['resetRule']);
+  const resetRule = body.resetRule;
+  if (resetRule === undefined) {
+    throw new MasterRuleError('resetRule', 'NOTHING_TO_CHANGE');
+  }
+  if (!(IP_RESET_CHOICES as readonly unknown[]).includes(resetRule)) {
+    throw new MasterRuleError('resetRule', 'RESET_INVALID');
+  }
+  return { resetRule: resetRule as IpResetChoice };
 }
 
 export function parseStartNumber(body: unknown): { startNumber: number; reason: string } {

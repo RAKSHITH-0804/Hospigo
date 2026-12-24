@@ -16,6 +16,7 @@ import { seedShowcaseStock } from './showcase-stock';
 import { chooseDesigns, seedLibrary, seedShowcaseIndigo } from './showcase-library';
 import { ensureSystemRolesForTenant, SYSTEM_ROLE_CODES } from '../system-roles';
 import { defaultStarterOptions, runHospitalStarter } from '../hospital-starter/hospital-starter';
+import { seedShowcaseInpatient } from './showcase-ipd';
 import { ROLE_TEMPLATES } from '../../modules/staff/staff.config';
 import {
   ADVICE,
@@ -349,6 +350,14 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     // the registration form's optional fields (Title, Relation, Consultant, Referred by, ...)
     registrationFields: true,
   });
+  if (hospital.moduleCodes.includes('IPD')) {
+    await seedShowcaseInpatient(prisma, {
+      tenantId,
+      branchId: mainBranchId,
+      createdBy: superAdmin.id,
+      ratesFrom: PRICE_FROM,
+    });
+  }
   // the hospital's free follow-up window (the starter sets its default)
   if (hospital.followUpFreeDays !== undefined) {
     await prisma.opdSettings.update({

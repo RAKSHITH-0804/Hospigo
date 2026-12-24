@@ -184,7 +184,7 @@ export class MastersAdminController {
   @RequirePermission('opd.settings.write', { module: 'OPD' })
   @ApiOperation({
     summary:
-      'The bill, receipt and refund number series: format, reset rule, whether they are locked and the next number (hospital-wide Admin only)',
+      'The bill, receipt and refund number series: format, reset rule, whether they are locked and the next number (hospital-wide Admin only). With ipd.setup.write also the IP numbers (IP_ADMISSION).',
   })
   async numberSeries(@Req() req: HttpReq) {
     return this.series.list(actorOf(req));
@@ -210,7 +210,7 @@ export class MastersAdminController {
   @RequirePermission('opd.settings.write', { module: 'OPD' })
   @ApiOperation({
     summary:
-      'Change the prefix, separator, financial year style and width of a series (only new numbers change); the reset rule and the financial year start only before the first number',
+      'Change the prefix, separator, financial year style and width of a series (only new numbers change); the reset rule and the financial year start only before the first number. IP_ADMISSION takes only resetRule (NEVER, FINANCIAL_YEAR, CALENDAR_YEAR), before the first number.',
   })
   async changeNumberSeries(
     @Req() req: HttpReq,

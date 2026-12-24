@@ -1,0 +1,421 @@
+/** Shapes of the Inpatient API (API paths under /ipd; browser paths under /api/staff/ipd). */
+export const IPD_API = {
+  setup: '/ipd/setup',
+  board: '/ipd/bed-board',
+  rooms: '/ipd/rooms',
+  dashboard: '/ipd/dashboard',
+  doctors: '/ipd/doctors',
+  roomRates: '/ipd/room-rates',
+  receipts: '/ipd/receipts',
+  refundRequests: '/ipd/refund-requests',
+  unsignedTally: '/ipd/tally/unsigned',
+  admissions: '/ipd/admissions',
+} as const;
+
+export const IPD_ROUTE_BASE = '/api/staff/ipd';
+
+export type WardGender = 'ANYONE' | 'MALE_ONLY' | 'FEMALE_ONLY';
+export type BedStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING';
+
+export type Rate = { ratePaise: number; effectiveFrom: string };
+
+export type RoomCategory = {
+  id: string;
+  name: string;
+  active: boolean;
+  ratePaise: number | null;
+  next: Rate | null;
+  rates: Rate[];
+  wardCount: number;
+};
+
+export type SetupBed = { id: string; bedNo: number; active: boolean };
+
+export type SetupWard = {
+  id: string;
+  name: string;
+  categoryId: string;
+  gender: WardGender;
+  active: boolean;
+  beds: SetupBed[];
+};
+
+export type IpdAmounts = {
+  nursingChargePaise: number;
+  dutyDoctorChargePaise: number;
+  depositIpdPaise: number;
+  depositSurgeryPaise: number;
+  billAlertPaise: number;
+};
+
+export type IpdSetup = {
+  today: string;
+  categories: RoomCategory[];
+  wards: SetupWard[];
+  settings: IpdAmounts;
+  visitFees: VisitFee[];
+};
+
+/** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
+export type VisitFee = {
+  doctorId: string;
+  name: string;
+  department: string | null;
+  feePaise: number | null;
+  next: { feePaise: number; effectiveFrom: string } | null;
+};
+
+export type BoardBed = {
+  id: string;
+  bedNo: number;
+  status: BedStatus;
+  occupant: {
+    admissionId: string;
+    ipNumber: string;
+    name: string;
+    admittedAt: string;
+    billAlert?: boolean;
+  } | null;
+};
+
+export type WaitingPatient = {
+  admissionId: string;
+  ipNumber: string;
+  name: string;
+  uhid: string;
+  gender: string | null;
+  admittedAt: string;
+  billAlert?: boolean;
+};
+
+export type BoardWard = {
+  id: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  gender: WardGender;
+  beds: BoardBed[];
+};
+
+/** Room categories and beds with no patient: for the bed picker and the category filter. */
+export type Rooms = {
+  categories: { id: string; name: string }[];
+  wards: {
+    id: string;
+    name: string;
+    categoryId: string;
+    gender: WardGender;
+    beds: { id: string; bedNo: number; status: BedStatus }[];
+  }[];
+};
+
+export type BedBoard = {
+  categories: { id: string; name: string }[];
+  wards: BoardWard[];
+  waiting: WaitingPatient[];
+};
+
+export type IpdCounts = {
+  bedsInUse: number;
+  free: number;
+  cleaning: number;
+  admittedToday: number;
+  waiting: number;
+  /** The last 7 days, oldest first; counts only. */
+  admissionsByDay: { date: string; count: number }[];
+  /** Only for who may see charges: since the hospital's midnight. */
+  money?: { depositsPaise: number; refundsPaise: number; discountsPaise: number };
+  /** Only for who may approve refunds. */
+  refundsToApprove?: number;
+  /** Only for who may write or sign the tally. */
+  tallyDaysToSign?: number;
+  /** True when those are the days of the signing doctor who asks, not of the whole branch. */
+  tallyDaysMine?: boolean;
+};
+
+/** Today's rate per day of each room category (read with ipd.admissions.create or ipd.beds.allot). */
+export type RoomRates = {
+  items: { categoryId: string; name: string; ratePaise: number | null }[];
+};
+
+export type IpdDoctor = { id: string; name: string; department: string | null };
+
+export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED' | 'CANCELLED';
+
+export type BedPlace = {
+  bedId: string;
+  wardName: string;
+  bedNo: number;
+  bedsInWard: number;
+  categoryName: string;
+};
+
+export type AdmissionListItem = {
+  id: string;
+  ipNumber: string;
+  patientName: string;
+  uhid: string;
+  consultantName: string;
+  admittedAt: string;
+  status: AdmissionStatus;
+  insured: boolean;
+  bed: BedPlace | null;
+  /** Deposit money held; only for who may see charges. */
+  depositPaise?: number;
+  /** The charges reached the alert amount; only for who may see charges. */
+  billAlert?: boolean;
+};
+
+export type AdmissionList = {
+  items: AdmissionListItem[];
+  total: number;
+  /** Insured patients in hospital now, whatever the filters say. */
+  insuredInHospital: number;
+  /** Deposit money held for the patients in hospital; only for who may see charges. */
+  depositsHeldPaise?: number;
+  page: number;
+  pageSize: number;
+};
+
+export type Undone = { at: string; by: string; reason: string | null; bySystem: boolean };
+
+export type AccountCharge = {
+  id: string;
+  kind: string;
+  source: 'DAILY' | 'TALLY' | 'MANUAL';
+  date: string;
+  description: string;
+  quantity: number;
+  unitPricePaise: number;
+  amountPaise: number;
+  reversed: Undone | null;
+};
+
+/** The money account of an admission. All amounts are integer paise. */
+export type AccountView = {
+  open: boolean;
+  admittedOn: string;
+  today: string;
+  postedPaise: number;
+  /** What the finished days would still add (or take back) when brought up to date. */
+  pendingPaise: number;
+  chargesPaise: number;
+  discountPaise: number;
+  balancePaise: number;
+  discountAboveCharges: boolean;
+  /** The amount the branch is alerted at (0: none) and whether this account has reached it. */
+  billAlertPaise: number;
+  billAlert: boolean;
+  depositPaise: number;
+  refundedPaise: number;
+  /** Deposits taken less what was refunded. */
+  depositHeldPaise: number;
+  /** Balance less the deposit held; negative when more is held than is owed. */
+  toPayPaise: number;
+  deposits: Deposit[];
+  /** What a new refund request may still ask for. */
+  refundablePaise: number;
+  refunds: { id: string; amountPaise: number; mode: string; at: string; by: string }[];
+  refundRequests: RefundRequest[];
+  /** Tally entries waiting for a signature: not counted until signed. */
+  unsigned: {
+    id: string;
+    date: string;
+    kind: TallyKind;
+    itemName: string | null;
+    doctorName: string;
+    quantity: number;
+    reversal: boolean;
+  }[];
+  pending: { date: string; kind: string; amountPaise: number }[];
+  charges: AccountCharge[];
+  discounts: {
+    id: string;
+    amountPaise: number;
+    reason: string;
+    at: string;
+    by: string;
+    reversed: Undone | null;
+  }[];
+};
+
+export type Deposit = {
+  /** The receipt. */
+  id: string;
+  receiptNumber: string;
+  amountPaise: number;
+  mode: string;
+  referenceNo: string | null;
+  at: string;
+  by: string;
+};
+
+export type TallyKind = 'VISIT' | 'PROCEDURE';
+
+export type TallyEntry = {
+  id: string;
+  date: string;
+  kind: TallyKind;
+  itemName: string | null;
+  quantity: number;
+  doctorId: string;
+  doctorName: string;
+  enteredBy: string;
+  enteredAt: string;
+  reversesId: string | null;
+  reason: string | null;
+  reversedById: string | null;
+  /** byAdmin: an Admin took a signed entry back without its doctor, for this reason. */
+  signed: { by: string; at: string; byAdmin?: true; reason?: string | null } | null;
+  mine: boolean;
+  canSign: boolean;
+  /** An Admin may take this charged entry back without the doctor. */
+  canTakeBack?: boolean;
+  /** Only for who may see charges; null when no fee or price is set. */
+  amountPaise?: number | null;
+};
+
+export type TallyView = {
+  open: boolean;
+  admittedOn: string;
+  today: string;
+  entries: TallyEntry[];
+};
+
+export type Procedure = { id: string; name: string; pricePaise?: number };
+
+export type UnsignedDay = {
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  bed: BedPlace | null;
+  date: string;
+  entries: {
+    id: string;
+    kind: TallyKind;
+    itemName: string | null;
+    quantity: number;
+    reversal: boolean;
+    /** Why it is taken back. */
+    reason: string | null;
+  }[];
+};
+
+/** `more`: only the first entries are here; the rest appear once these are signed. */
+export type UnsignedTally = { doctor: boolean; days: UnsignedDay[]; more?: boolean };
+
+export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED';
+
+export type RefundRequest = {
+  id: string;
+  amountPaise: number;
+  reason: string;
+  status: RefundStatus;
+  at: string;
+  by: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  refundNumber: string | null;
+};
+
+/** A request on the approvals screen. */
+export type DecidedRefund = {
+  id: string;
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  amountPaise: number;
+  reason: string;
+  status: RefundStatus;
+  requestedAt: string;
+  requestedBy: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  refundNumber: string | null;
+};
+
+export type WaitingRefund = DecidedRefund & {
+  /** The caller asked for it, so someone else must decide. */
+  mine: boolean;
+  depositPaise: number;
+  /** Where the money would go back. */
+  lines: { modeCode: string; modeName: string; requiresReference: boolean; amountPaise: number }[];
+};
+
+export type RefundList = {
+  counts: { waiting: number; approvedThisMonth: number; rejectedThisMonth: number };
+  waiting: WaitingRefund[];
+  decided: DecidedRefund[];
+  /** Only the latest decisions are here. */
+  moreDecided?: boolean;
+};
+
+export type DepositMode = { code: string; name: string; requiresReference: boolean };
+
+/** What the deposit box needs. A suggested amount of 0 means none is set. */
+export type DepositOptions = {
+  modes: DepositMode[];
+  suggestedPaise: number;
+  suggestedSurgeryPaise: number;
+};
+
+export type DepositReceipt = {
+  receiptNumber: string;
+  at: string;
+  amountPaise: number;
+  modes: { name: string; referenceNo: string | null }[];
+  receivedBy: string;
+  ipNumber: string;
+  patientName: string;
+  uhid: string;
+  attenderName: string | null;
+  attenderRelation: string | null;
+};
+
+export type AdmissionChange = {
+  id: string;
+  at: string;
+  by: string;
+  reason: string | null;
+  fields: { field: string; old: string | boolean | null; new: string | boolean | null }[];
+};
+
+export type AdmissionFile = {
+  id: string;
+  ipNumber: string;
+  status: AdmissionStatus;
+  /** The corrected time when there is one. */
+  admittedAt: string;
+  recordedAdmittedAt: string | null;
+  /** Sent back with an edit: one made from an old screen is refused. */
+  version: number;
+  cancelled: { at: string; by: string; reason: string } | null;
+  changes: AdmissionChange[];
+  source: string;
+  reason: string;
+  referredBy: string | null;
+  mlc: boolean;
+  insured: boolean;
+  insurerName: string | null;
+  policyNumber: string | null;
+  attender: {
+    name: string | null;
+    relation: string | null;
+    phone: string | null;
+    address: string | null;
+  };
+  patient: {
+    id: string;
+    name: string;
+    uhid: string;
+    gender: string | null;
+    ageYears: number | null;
+    phone: string | null;
+  };
+  consultantId: string;
+  consultantName: string;
+  bed: BedPlace | null;
+  history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];
+};

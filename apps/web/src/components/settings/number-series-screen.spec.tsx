@@ -38,6 +38,22 @@ const refund: SeriesRow = {
   next: '',
 };
 
+const ip = (over: Partial<SeriesRow> = {}): SeriesRow => ({
+  series: 'IP_ADMISSION',
+  configured: true,
+  editable: false,
+  prefix: '',
+  separator: '/',
+  fyStyle: 'SHORT',
+  width: 4,
+  resetRule: 'CALENDAR_YEAR',
+  fyStartMonth: 1,
+  locked: false,
+  lastNumber: '0',
+  next: '2026/0001',
+  ...over,
+});
+
 const data = (items: SeriesRow[] = [bill(), receipt, refund]): SeriesResponse => ({
   items,
   today: '2026-11-24',
@@ -211,5 +227,95 @@ describe('NumberSeriesScreen', () => {
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
       errors.conflicts.NOT_RAISING,
     );
+  });
+
+  describe('the IP numbers row', () => {
+    const card = () => screen.getByRole('listitem', { name: copy.names.IP_ADMISSION });
+    const changeName = `${copy.names.IP_ADMISSION}: ${copy.ipChange}`;
+
+    it('is shown only when the API sends it, with its count rule and no format change', () => {
+      renderScreen();
+      expect(screen.queryByRole('listitem', { name: copy.names.IP_ADMISSION })).toBeNull();
+    });
+
+    it('shows the next number, offers the count rule and the start number, never a format change', () => {
+      renderScreen([bill(), ip()]);
+      expect(within(card()).getByText('2026/0001')).toBeTruthy();
+      expect(within(card()).getByText(copy.ipResetCalendar)).toBeTruthy();
+      expect(within(card()).getByText(copy.ipHint)).toBeTruthy();
+      expect(within(card()).queryByText(copy.customNote)).toBeNull();
+      expect(
+        within(card()).queryByRole('button', {
+          name: `${copy.names.IP_ADMISSION}: ${copy.changeFormat}`,
+        }),
+      ).toBeNull();
+      expect(within(card()).getByRole('button', { name: changeName })).toBeTruthy();
+    });
+
+    it('sends the chosen count rule, and nothing when it is left as it was', async () => {
+      changeMock.mockResolvedValue({
+        ok: true,
+        data: ip({ resetRule: 'FINANCIAL_YEAR', fyStartMonth: 4 }),
+      });
+      renderScreen([bill(), ip()]);
+      fireEvent.click(screen.getByRole('button', { name: changeName }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.save }));
+      expect(changeMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: changeName }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText(copy.ipLockHint)).toBeTruthy();
+      fireEvent.change(within(dialog).getByLabelText(copy.resetLabel), {
+        target: { value: 'FINANCIAL_YEAR' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
+      await waitFor(() =>
+        expect(changeMock).toHaveBeenCalledWith('IP_ADMISSION', { resetRule: 'FINANCIAL_YEAR' }),
+      );
+      expect(await screen.findByText(copy.ipSaved)).toBeTruthy();
+      expect(within(card()).getByText(copy.ipResetFinancial)).toBeTruthy();
+    });
+
+    it('once a number exists the count rule cannot be changed', () => {
+      renderScreen([bill(), ip({ locked: true, lastNumber: '408', next: '2026/0409' })]);
+      expect(within(card()).getByText(copy.ipLockedNote)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: changeName })).toBeNull();
+    });
+
+    it('previews the start number as year, slash and at least four digits', () => {
+      renderScreen([bill(), ip()]);
+      fireEvent.click(
+        screen.getByRole('button', { name: `${copy.names.IP_ADMISSION}: ${copy.setStart}` }),
+      );
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText(copy.ipStartWarning)).toBeTruthy();
+      const preview = () => within(dialog).getByRole('status').textContent;
+      fireEvent.change(within(dialog).getByLabelText(copy.startLabel), {
+        target: { value: '409' },
+      });
+      expect(preview()).toContain('2026/0409');
+      fireEvent.change(within(dialog).getByLabelText(copy.startLabel), {
+        target: { value: '12000' },
+      });
+      expect(preview()).toContain('2026/12000');
+    });
+
+    it('the preview year follows a count that starts on 1 April', () => {
+      render(
+        <NumberSeriesScreen
+          initial={{
+            items: [ip({ resetRule: 'FINANCIAL_YEAR', fyStartMonth: 4 })],
+            today: '2027-02-10',
+          }}
+          initialErrorCode={null}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: `${copy.names.IP_ADMISSION}: ${copy.setStart}` }),
+      );
+      const dialog = screen.getByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: '7' } });
+      expect(within(dialog).getByRole('status').textContent).toContain('2026/0007');
+    });
   });
 });

@@ -1,0 +1,867 @@
+{
+  "info": {
+    "name": "Hospigo IPD bill alert and dashboard",
+    "description": "The bill alert mark and the money and waiting figures of the IPD dashboard. It changes the alert amount of the branch and puts it back at the end. Needs a hospital with IPD on. Environment: baseUrl, superadminPassword, staffPassword.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "kavitha.nayak@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "phoneA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "phoneB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "wardId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bed1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bed2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patientA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patientB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doctorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admissionA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admissionB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rSuper",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rRecv",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rNurse",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "today",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "twoDaysAgo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "chargeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "discountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "amounts",
+      "value": ""
+    },
+    {
+      "key": "body",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('runId', run);",
+                  "pm.collectionVariables.set('phoneA', '9' + String(Date.now()).slice(-9));",
+                  "pm.collectionVariables.set('phoneB', '8' + String(Date.now()).slice(-9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Login Receptionist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rRecv', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Login Nurse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{nurseEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rNurse', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A male patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"MT-{{runId}} Ramesh\", \"gender\": \"M\", \"dateOfBirth\": \"1970-04-12\", \"phone\": \"{{phoneA}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('patientA', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose a doctor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "doctors"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('doctorId', pm.response.json().items[0].id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Alert and dashboard",
+      "item": [
+        {
+          "name": "Keep the branch amounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "setup"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set('amounts', JSON.stringify(pm.response.json().settings));",
+                  "pm.test(\"has amounts\", () => { const a = pm.response.json(); pm.expect(!!a.settings).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alert at the smallest amount",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = JSON.parse(pm.collectionVariables.get('amounts'));",
+                  "s.billAlertPaise = 1;",
+                  "if (!s.nursingChargePaise) s.nursingChargePaise = 50000;",
+                  "pm.collectionVariables.set('body', JSON.stringify(s));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admit two days back, waiting for a bed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientA}}\", \"source\": \"OPD\", \"consultantId\": \"{{doctorId}}\", \"reason\": \"Observation\", \"mlc\": false, \"insured\": false, \"idempotencyKey\": \"al-{{runId}}\", \"admittedAt\": \"{{twoDaysAgo}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date(Date.now() + 330 * 60000);",
+                  "pm.collectionVariables.set('today', now.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('twoDaysAgo', new Date(Date.now() - 2 * 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.collectionVariables.set('admissionA', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The account has reached the alert",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions/{{admissionA}}/account",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions",
+                "{{admissionA}}",
+                "account"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"marked\", () => { const a = pm.response.json(); pm.expect(a.billAlert === true && a.billAlertPaise === 1).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The list marks it for who sees charges",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"marked\", () => { const a = pm.response.json(); pm.expect(a.items.some((i) => i.id === pm.collectionVariables.get(\"admissionA\") && i.billAlert === true)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The bed board marks the waiting patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/bed-board",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "bed-board"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"marked\", () => { const a = pm.response.json(); pm.expect(a.waiting.some((w) => w.admissionId === pm.collectionVariables.get(\"admissionA\") && w.billAlert === true)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A nurse sees no mark",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"no field\", () => { const a = pm.response.json(); pm.expect(a.items.every((i) => !(\"billAlert\" in i))).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Money today for who sees charges",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"three figures\", () => { const a = pm.response.json(); pm.expect(!!a.money && a.money.depositsPaise >= 0 && a.money.refundsPaise >= 0 && a.money.discountsPaise >= 0).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No money for a nurse",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"no money\", () => { const a = pm.response.json(); pm.expect(!(\"money\" in a) && !(\"refundsToApprove\" in a)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Admin sees what waits",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"counts\", () => { const a = pm.response.json(); pm.expect(typeof a.refundsToApprove === \"number\" && typeof a.tallyDaysToSign === \"number\" && a.tallyDaysMine === false).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clean up: cancel the admission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions/{{admissionA}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions",
+                "{{admissionA}}",
+                "cancel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Admitted by mistake\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Put the branch amounts back",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('body', pm.collectionVariables.get('amounts'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

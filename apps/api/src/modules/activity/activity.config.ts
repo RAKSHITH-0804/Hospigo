@@ -5,6 +5,7 @@ export const ACTIVITY_MODULE_PREFIXES: ReadonlyArray<readonly [string, string]> 
   ['/pharmacy', 'PHARMACY'],
   ['/radiology', 'RADIOLOGY'],
   ['/opd', 'OPD'],
+  ['/ipd', 'IPD'],
   ['/patients', 'PATIENTS'],
   ['/patient', 'PATIENT_APP'],
   ['/doctor-profiles', 'OPD'],
@@ -25,6 +26,7 @@ export const ACTIVITY_DEFAULT_MODULE = 'CORE';
 /** What the filter drop-downs offer. The database trigger and `actionTypeOf` use the same words. */
 export const ACTIVITY_MODULES = [
   'OPD',
+  'IPD',
   'PATIENTS',
   'PHARMACY',
   'RADIOLOGY',

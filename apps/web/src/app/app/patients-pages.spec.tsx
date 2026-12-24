@@ -924,6 +924,7 @@ describe('patients pages', () => {
           'radiology-scans': 'radiology.catalogue.read',
           'radiology-consumables': 'radiology.stock.adjust',
           'radiology-options': 'radiology.settings.write',
+          'ipd-setup': 'ipd.setup.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }

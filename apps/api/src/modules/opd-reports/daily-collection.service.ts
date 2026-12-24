@@ -88,6 +88,9 @@ type Dimension = 'MODE' | 'DOCTOR' | 'DEPARTMENT' | 'BILL_TYPE' | 'BRANCH';
 export const NO_DEPARTMENT_KEY = '(none)';
 /** The same word as an SQL literal (a constant, not user input), so SELECT and GROUP BY hold the identical expression. */
 const NO_DEPARTMENT_SQL = Prisma.raw(`'${NO_DEPARTMENT_KEY}'`);
+/** The deposit group as SQL literals (constants), for money that has no bill. */
+const DEPOSIT_KEY_SQL = Prisma.raw(`'${C.depositGroup.key}'`);
+const DEPOSIT_NAME_SQL = Prisma.raw(`'${C.depositGroup.name}'`);
 
 function isRealDate(text: string): boolean {
   const [y, m, d] = text.split('-').map(Number);
@@ -174,7 +177,7 @@ export class DailyCollectionService {
     const permitted = await this.access.permittedBranches('opd.reports.read', 'OPD');
     const wide = await this.access.hospitalWideBranches('opd.reports.read', 'OPD');
     return this.tenantDb.withTenant(async (tx) => {
-      const [branches, doctors, modes, tests] = await Promise.all([
+      const [branches, doctors, modes, tests, deposit] = await Promise.all([
         tx.branch.findMany({
           where: { tenantId: actor.tenantId, id: { in: permitted } },
           select: { id: true, code: true, name: true },
@@ -195,6 +198,14 @@ export class DailyCollectionService {
           orderBy: { name: 'asc' },
           take: C.maxTestOptions,
         }),
+        tx.receipt.findFirst({
+          where: {
+            tenantId: actor.tenantId,
+            branchId: { in: permitted },
+            admissionId: { not: null },
+          },
+          select: { id: true },
+        }),
       ]);
       const departments = new Set<string>();
       for (const d of doctors) {
@@ -209,7 +220,7 @@ export class DailyCollectionService {
           .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code)),
         paymentModes: modes,
         departments: [...departments].sort((a, b) => a.localeCompare(b)),
-        billTypes: [...C.billTypes],
+        billTypes: deposit ? [...C.billTypes, C.depositGroup.key] : [...C.billTypes],
         tests,
       };
     });
@@ -264,7 +275,8 @@ export class DailyCollectionService {
       asked.department = query.department;
     }
     if (query.billType) {
-      if (!(C.billTypes as readonly string[]).includes(query.billType)) refuse();
+      const known: readonly string[] = [...C.billTypes, C.depositGroup.key];
+      if (!known.includes(query.billType)) refuse();
       out.billType = query.billType;
       asked.billType = query.billType;
     }
@@ -325,9 +337,13 @@ export class DailyCollectionService {
     const forDepartment = filters.department
       ? Prisma.sql`AND ${dept} = ${filters.department} ${notScanOrder}`
       : Prisma.empty;
-    const forBillType = filters.billType
-      ? Prisma.sql`AND b.bill_type::text = ${filters.billType}`
-      : Prisma.empty;
+    // a deposit is the money that has no bill
+    const forBillType =
+      filters.billType === C.depositGroup.key
+        ? Prisma.sql`AND b.id IS NULL`
+        : filters.billType
+          ? Prisma.sql`AND b.bill_type::text = ${filters.billType}`
+          : Prisma.empty;
     const forTest = filters.test
       ? Prisma.sql`AND EXISTS (SELECT 1 FROM bill_lines ft
                                 WHERE ft.tenant_id = b.tenant_id AND ft.bill_id = b.id
@@ -359,7 +375,8 @@ export class DailyCollectionService {
             guard: Prisma.sql`AND d.id IS NOT NULL ${notScanOrder}`,
           },
           BILL_TYPE: {
-            select: Prisma.sql`b.bill_type::text AS key, b.bill_type::text AS name`,
+            select: Prisma.sql`coalesce(b.bill_type::text, ${DEPOSIT_KEY_SQL}) AS key,
+                               coalesce(b.bill_type::text, ${DEPOSIT_NAME_SQL}) AS name`,
             group: Prisma.sql`b.bill_type`,
             guard: Prisma.empty,
           },
@@ -374,7 +391,7 @@ export class DailyCollectionService {
         SELECT ${p.select}, count(*)::int AS n, coalesce(sum(x.amount_paise), 0)::bigint AS amt
           FROM ${source}
           JOIN payment_modes pm ON pm.tenant_id = x.tenant_id AND pm.id = x.payment_mode_id
-          JOIN bills b ON b.tenant_id = x.tenant_id AND b.id = x.bill_id
+          LEFT JOIN bills b ON b.tenant_id = x.tenant_id AND b.id = x.bill_id
           LEFT JOIN opd_visits v ON v.tenant_id = b.tenant_id AND v.id = b.visit_id
           LEFT JOIN doctor_profiles d ON d.tenant_id = v.tenant_id AND d.id = v.doctor_profile_id
           LEFT JOIN users u ON u.tenant_id = d.tenant_id AND u.id = d.user_id

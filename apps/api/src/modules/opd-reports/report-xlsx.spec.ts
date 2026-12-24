@@ -147,6 +147,17 @@ describe('buildReportXlsx', () => {
     expect([2, 3].map((r) => types.getRow(r).getCell(1).text)).toEqual(['Consultation', 'Tests']);
   });
 
+  it('has a row of its own for IPD deposits, in rupees from whole paise', async () => {
+    const report = makeReport({
+      byBillType: [row('IPD_DEPOSIT', 'IPD deposit', 350_000, 50_000)],
+    });
+    const types = (await open(await buildReportXlsx(report, ['BILL_TYPE']))).getWorksheet(
+      'By bill type',
+    )!;
+    expect(types.getRow(2).getCell(1).text).toBe('IPD deposit');
+    expect(types.getRow(2).values).toEqual(expect.arrayContaining([3500, 500, 3000]));
+  });
+
   it('tests billed has its own columns: count and billed amount', async () => {
     const book = await open(await buildReportXlsx(makeReport(), ['TEST']));
     const sheet = book.getWorksheet('Tests billed')!;

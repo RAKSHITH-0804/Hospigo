@@ -10,6 +10,11 @@ export const OPD_REPORTS_CONFIG = {
   csvFileNamePrefix: 'collection-',
   /** Bill types a report can be narrowed to. */
   billTypes: ['CONSULTATION', 'INVESTIGATION'] as const,
+  /**
+   * Inpatient deposits have no bill: they are their own group in "by bill type" and in that filter. The filter
+   * is offered only where deposits exist.
+   */
+  depositGroup: { key: 'IPD_DEPOSIT', name: 'IPD deposit' },
   /** Tests offered in the dropdown (a hospital rarely has more; the list is cut here). */
   maxTestOptions: 2000,
   xlsxContentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

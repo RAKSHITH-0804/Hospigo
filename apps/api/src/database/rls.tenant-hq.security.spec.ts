@@ -1753,6 +1753,140 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       data: { tenantId: tenantB, templateId: libTemplate.id },
     });
     sampleB.print_library_assignments = assigned.id;
+
+    const inpatient = { tenantId: tenantB, branchId: branchB };
+    const roomCategory = await prisma.ipdRoomCategory.create({
+      data: { ...inpatient, name: 'General' },
+    });
+    sampleB.ipd_room_categories = roomCategory.id;
+    const roomRate = await prisma.ipdRoomRate.create({
+      data: {
+        ...inpatient,
+        categoryId: roomCategory.id,
+        ratePaise: 100000,
+        effectiveFrom: new Date('2026-12-01T00:00:00.000Z'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_room_rates = roomRate.id;
+    const ward = await prisma.ipdWard.create({
+      data: { ...inpatient, categoryId: roomCategory.id, name: 'First floor' },
+    });
+    sampleB.ipd_wards = ward.id;
+    const bed = await prisma.ipdBed.create({ data: { ...inpatient, wardId: ward.id, bedNo: 1 } });
+    sampleB.ipd_beds = bed.id;
+    const inpatientSettings = await prisma.ipdSettings.create({ data: inpatient });
+    sampleB.ipd_settings = inpatientSettings.id;
+    const admission = await prisma.ipdAdmission.create({
+      data: {
+        ...inpatient,
+        patientId: sampleB.patients!,
+        ipNumber: `2026/${stamp}`,
+        source: 'ROUTINE',
+        consultantId: sampleB.doctor_profiles!,
+        reason: 'isolation',
+        admittedAt: new Date(),
+        idempotencyKey: `iso-${stamp}`,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_admissions = admission.id;
+    const bedAssignment = await prisma.ipdBedAssignment.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        bedId: bed.id,
+        categoryId: roomCategory.id,
+        fromAt: new Date(),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_bed_assignments = bedAssignment.id;
+    const admissionChange = await prisma.ipdAdmissionChange.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        changes: [{ field: 'reason', old: 'isolation', new: 'isolation again' }],
+        changedBy: sampleB.users!,
+        changedAt: new Date(),
+      },
+    });
+    sampleB.ipd_admission_changes = admissionChange.id;
+    const feeRate = await prisma.ipdDailyFeeRate.create({
+      data: {
+        ...inpatient,
+        nursingPaise: 1,
+        dutyDoctorPaise: 1,
+        effectiveFrom: new Date('2026-01-01'),
+      },
+    });
+    sampleB.ipd_daily_fee_rates = feeRate.id;
+    const ipdCharge = await prisma.ipdCharge.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        entryType: 'CHARGE',
+        kind: 'NURSING',
+        source: 'DAILY',
+        chargeDate: new Date('2026-01-01'),
+        quantity: 1,
+        unitPricePaise: 1,
+        amountPaise: 1,
+        descriptionSnapshot: '',
+        createdBy: sampleB.users!,
+        createdAt: new Date(),
+      },
+    });
+    sampleB.ipd_charges = ipdCharge.id;
+    const ipdDiscount = await prisma.ipdDiscount.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        entryType: 'DISCOUNT',
+        amountPaise: 1,
+        reason: 'isolation',
+        idempotencyKey: `iso-discount-${stamp}`,
+        approvedBy: sampleB.users!,
+        createdAt: new Date(),
+      },
+    });
+    sampleB.ipd_discounts = ipdDiscount.id;
+    const visitFee = await prisma.ipdDoctorVisitFee.create({
+      data: {
+        ...inpatient,
+        doctorProfileId: sampleB.doctor_profiles!,
+        feePaise: 1,
+        effectiveFrom: new Date('2026-01-01'),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_doctor_visit_fees = visitFee.id;
+    const tallyEntry = await prisma.ipdTallyEntry.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyDate: new Date('2026-01-01'),
+        kind: 'VISIT',
+        doctorProfileId: sampleB.doctor_profiles!,
+        quantity: 1,
+        idempotencyKey: `iso-tally-${stamp}`,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_tally_entries = tallyEntry.id;
+    // only the doctor of an entry signs it
+    const signer = await prisma.doctorProfile.findUniqueOrThrow({
+      where: { id: sampleB.doctor_profiles! },
+    });
+    const signature = await prisma.ipdTallySignature.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyEntryId: tallyEntry.id,
+        signedBy: signer.userId,
+      },
+    });
+    sampleB.ipd_tally_signatures = signature.id;
   });
 
   afterAll(async () => {

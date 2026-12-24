@@ -1,0 +1,350 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type FormEvent } from 'react';
+import { useBedChange } from '@/components/ipd/bed-dialogs';
+import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DataTable } from '@/components/ui/data-table';
+import { InputField } from '@/components/ui/field';
+import { Modal } from '@/components/ui/modal';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { formatPaise } from '@/config/money';
+import { staffCopy } from '@/config/staff-copy';
+import { formatDateAndTime } from '@/lib/format-datetime';
+import { ipdGet } from '@/lib/ipd/client';
+import { ipdErrorMessage } from '@/lib/ipd/errors';
+import type { DecidedRefund, RefundList, WaitingRefund } from '@/lib/ipd/types';
+import { fill } from '@/lib/opd/clinical-format';
+import { errorMessageFor } from '@/lib/patients/client';
+
+/** The patient and the IP number, linked to the patient file for who may open it. */
+function Who({ request, link }: { request: DecidedRefund; link: boolean }) {
+  return (
+    <>
+      <strong className="type-label-strong">{request.patientName}</strong>{' '}
+      {link ? (
+        <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
+          {request.ipNumber}
+        </Link>
+      ) : (
+        <span>{request.ipNumber}</span>
+      )}
+    </>
+  );
+}
+
+/** Approve: where the money goes back, with a reference number for each mode that needs one. */
+function ApproveDialog({
+  request,
+  onClose,
+  onDone,
+}: {
+  request: WaitingRefund;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const copy = staffCopy.ipd.approvals;
+  const [references, setReferences] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const change = useBedChange(onDone);
+  const close = () => change.close(onClose);
+  const title = fill(copy.approveTitle, { amount: formatPaise(request.amountPaise) });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const missing = request.lines.find(
+      (l) => l.requiresReference && !(references[l.modeCode] ?? '').trim(),
+    );
+    if (missing) {
+      change.setError(fill(copy.needReference, { mode: missing.modeName }));
+      return;
+    }
+    void change.send(`refund-requests/${request.id}/approve`, {
+      // what was shown: refused if the money would now go back another way
+      lines: request.lines.map((l) => ({ modeCode: l.modeCode, amountPaise: l.amountPaise })),
+      references,
+      ...(note.trim() ? { note: note.trim() } : {}),
+    });
+  }
+
+  return (
+    <Modal form title={title} onClose={close}>
+      <form className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">
+          {request.patientName} · {request.ipNumber}
+        </p>
+        <p className="type-small text-muted-foreground">{copy.goesBack}</p>
+        <KeyValues rows={request.lines.map((l) => [l.modeName, formatPaise(l.amountPaise)])} />
+        {request.lines
+          .filter((l) => l.requiresReference)
+          .map((l) => (
+            <InputField
+              key={l.modeCode}
+              label={fill(copy.reference, { mode: l.modeName })}
+              value={references[l.modeCode] ?? ''}
+              maxLength={64}
+              onChange={(e) => setReferences((r) => ({ ...r, [l.modeCode]: e.target.value }))}
+            />
+          ))}
+        <InputField
+          label={copy.noteOptional}
+          value={note}
+          maxLength={160}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <div className="settings-actions">
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.approve}
+          </Button>
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function DeclineDialog({
+  request,
+  onClose,
+  onDone,
+}: {
+  request: WaitingRefund;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const copy = staffCopy.ipd.approvals;
+  const [note, setNote] = useState('');
+  const change = useBedChange(onDone);
+  const close = () => change.close(onClose);
+  const title = fill(copy.declineTitle, { amount: formatPaise(request.amountPaise) });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!note.trim()) {
+      change.setError(copy.needNote);
+      return;
+    }
+    void change.send(`refund-requests/${request.id}/reject`, { note: note.trim() });
+  }
+
+  return (
+    <Modal form title={title} onClose={close}>
+      <form className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">
+          {request.patientName} · {request.ipNumber}
+        </p>
+        <InputField
+          label={copy.declineNote}
+          value={note}
+          maxLength={160}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <div className="settings-actions">
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.decline}
+          </Button>
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Deposit refunds that wait for a decision, and those decided in the last 7 days. */
+export function ApprovalsScreen({
+  initial,
+  initialErrorCode,
+  canOpenFiles = true,
+}: {
+  initial: RefundList | null;
+  initialErrorCode: string | null;
+  /** ipd.admissions.read: without it the IP number is not a link. */
+  canOpenFiles?: boolean;
+}) {
+  const copy = staffCopy.ipd.approvals;
+  const [list, setList] = useState(initial);
+  const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
+  const [dialog, setDialog] = useState<{ kind: 'approve' | 'decline'; id: string } | null>(null);
+
+  async function reload() {
+    setDialog(null);
+    const result = await ipdGet<RefundList>('refund-requests');
+    if (result.ok) {
+      setList(result.data);
+      setError(null);
+    } else {
+      setError(ipdErrorMessage(result));
+    }
+  }
+
+  const picked = dialog ? list?.waiting.find((r) => r.id === dialog.id) : undefined;
+
+  return (
+    <div className="section-stack">
+      <PageHeader title={copy.title} description={copy.description} />
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {!list ? (
+        error ? null : (
+          <Alert tone="danger">{copy.loadError}</Alert>
+        )
+      ) : (
+        <>
+          <div className="stat-grid">
+            <StatCard label={copy.waiting} value={list.counts.waiting} />
+            <StatCard label={copy.approvedThisMonth} value={list.counts.approvedThisMonth} />
+            <StatCard label={copy.declinedThisMonth} value={list.counts.rejectedThisMonth} />
+          </div>
+          <IpdCard title={copy.requests}>
+            {list.counts.waiting > list.waiting.length ? (
+              <p className="type-small text-muted-foreground">
+                {fill(copy.firstWaiting, {
+                  n: String(list.waiting.length),
+                  total: String(list.counts.waiting),
+                })}
+              </p>
+            ) : null}
+            {list.waiting.length === 0 ? (
+              <p className="type-label">{copy.none}</p>
+            ) : (
+              <DataTable<WaitingRefund>
+                ariaLabel={copy.requests}
+                stackOnPhone
+                rows={list.waiting}
+                columns={[
+                  {
+                    id: 'patient',
+                    header: copy.patient,
+                    cell: (r) => <Who request={r} link={canOpenFiles} />,
+                  },
+                  {
+                    id: 'by',
+                    header: copy.askedBy,
+                    labelOnPhone: true,
+                    cell: (r) => r.requestedBy,
+                  },
+                  {
+                    id: 'deposit',
+                    header: copy.deposit,
+                    labelOnPhone: true,
+                    align: 'end',
+                    cell: (r) => formatPaise(r.depositPaise),
+                  },
+                  {
+                    id: 'refund',
+                    header: copy.refund,
+                    labelOnPhone: true,
+                    align: 'end',
+                    cell: (r) => formatPaise(r.amountPaise),
+                  },
+                  { id: 'note', header: copy.note, cell: (r) => r.reason },
+                  {
+                    id: 'decide',
+                    header: copy.decide,
+                    align: 'end',
+                    cell: (r) =>
+                      r.mine ? (
+                        <span className="type-small text-muted-foreground">{copy.own}</span>
+                      ) : (
+                        <div className="cluster">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setDialog({ kind: 'approve', id: r.id })}
+                          >
+                            {copy.approve}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setDialog({ kind: 'decline', id: r.id })}
+                          >
+                            {copy.decline}
+                          </Button>
+                        </div>
+                      ),
+                  },
+                ]}
+              />
+            )}
+          </IpdCard>
+          <IpdCard title={copy.decidedTitle}>
+            {list.moreDecided ? (
+              <p className="type-small text-muted-foreground">
+                {fill(copy.latestOnly, { n: String(list.decided.length) })}
+              </p>
+            ) : null}
+            {list.decided.length === 0 ? (
+              <p className="type-label">{copy.noneDecided}</p>
+            ) : (
+              <DataTable<DecidedRefund>
+                ariaLabel={copy.decidedTitle}
+                stackOnPhone
+                rows={list.decided}
+                columns={[
+                  {
+                    id: 'when',
+                    header: copy.when,
+                    nowrap: true,
+                    cell: (r) => (r.decidedAt ? formatDateAndTime(r.decidedAt) : ''),
+                  },
+                  {
+                    id: 'patient',
+                    header: copy.patient,
+                    cell: (r) => <Who request={r} link={canOpenFiles} />,
+                  },
+                  {
+                    id: 'amount',
+                    header: copy.amount,
+                    labelOnPhone: true,
+                    align: 'end',
+                    cell: (r) => formatPaise(r.amountPaise),
+                  },
+                  {
+                    id: 'by',
+                    header: copy.decidedBy,
+                    labelOnPhone: true,
+                    cell: (r) => r.decidedBy ?? '',
+                  },
+                  {
+                    id: 'result',
+                    header: copy.result,
+                    cell: (r) => (
+                      <Badge variant={r.status === 'APPROVED' ? 'success' : 'danger'}>
+                        {r.status === 'APPROVED' ? copy.approvedResult : copy.declinedResult}
+                      </Badge>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </IpdCard>
+        </>
+      )}
+      {dialog?.kind === 'approve' && picked ? (
+        <ApproveDialog
+          request={picked}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog?.kind === 'decline' && picked ? (
+        <DeclineDialog
+          request={picked}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+    </div>
+  );
+}

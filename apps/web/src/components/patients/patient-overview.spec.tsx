@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { PatientOverview } from '@/components/patients/patient-overview';
 import { PatientRecord } from '@/components/patients/patient-record';
+import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type {
   OverviewBill,
@@ -264,6 +265,18 @@ describe('the Overview tab (reception)', () => {
 });
 
 describe('the Overview tab: what the role may not see is hidden', () => {
+  it('shows inpatient deposits and refunds only when the API sends them', () => {
+    show(receptionData);
+    expect(card(o.ipdDeposits)).toBeNull();
+    cleanup();
+    show({ ...receptionData, ipdDeposits: { depositPaise: 500_000, refundedPaise: 0 } });
+    expect(card(o.ipdDeposits)!.textContent).toContain(formatPaise(500_000));
+    expect(card(o.ipdDeposits)!.textContent).not.toContain(o.ipdRefunds);
+    cleanup();
+    show({ ...receptionData, ipdDeposits: { depositPaise: 500_000, refundedPaise: 20_000 } });
+    expect(card(o.ipdDeposits)!.textContent).toContain(`${o.ipdRefunds}${formatPaise(20_000)}`);
+  });
+
   it('a doctor: the diagnosis (clinical permission), no fee column and no bills card, no money anywhere', () => {
     const doctorData: PatientOverviewData = {
       ...receptionData,

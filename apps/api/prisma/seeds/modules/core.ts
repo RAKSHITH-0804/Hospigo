@@ -1,9 +1,6 @@
 /** Part of the reference catalog (see ./index.ts). One file per module, so two developers never edit the same list. */
 // Platform modules without their own file yet, and the permissions every hospital needs.
-export const modules = [
-  { code: 'IPD', name: 'Inpatient' },
-  { code: 'LAB', name: 'Laboratory' },
-] as const;
+export const modules = [{ code: 'LAB', name: 'Laboratory' }] as const;
 
 export const permissions = [
   { code: 'hospital.settings.read', description: 'Read hospital settings' },

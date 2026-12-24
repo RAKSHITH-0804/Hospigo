@@ -64,6 +64,11 @@ export type PatientOverview = {
   visits: { total: number; items: OverviewVisit[] } | null;
   /** null: the caller may not read bills. `netPaidPaise` is paid minus refunded over ALL the patient's bills here. */
   bills: { total: number; netPaidPaise: number; items: OverviewBill[] } | null;
+  /**
+   * Inpatient deposits of the patient in this branch. They have no bill, so `bills` leaves them out. Present
+   * only for a caller with ipd.charges.read, and only when a deposit was taken.
+   */
+  ipdDeposits?: { depositPaise: number; refundedPaise: number };
   followUp: { until: string; days: number; doctorName: string } | null;
   samePhone: Array<{
     id: string;

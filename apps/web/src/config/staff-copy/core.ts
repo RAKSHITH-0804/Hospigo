@@ -3,6 +3,7 @@
  * Pages read from here; components take labels as props.
  */
 
+import { ipdCopy, ipdTermKeys } from './ipd';
 import { radiologyCopy } from './radiology';
 
 type HelpText = {
@@ -514,6 +515,8 @@ export const coreCopy = {
         noVisits: 'No visits yet.',
         noBills: 'No bills yet.',
         totalPaid: 'Total paid',
+        ipdDeposits: 'IPD deposits',
+        ipdRefunds: 'IPD deposits refunded',
         viewAllVisits: 'View all visits',
         viewAllBills: 'View all bills',
         registeredOn: 'Registered on',
@@ -580,6 +583,7 @@ export const coreCopy = {
       paymentModes: 'Payment modes',
       vitalsFields: 'Vitals fields',
       billNumbers: 'Bill numbers',
+      ipdSetup: 'IPD setup',
       pharmacyProfile: 'Business profile',
       pharmacyLicences: 'Drug licences',
       pharmacyNumbering: 'Bills and numbering',
@@ -597,6 +601,7 @@ export const coreCopy = {
       patients: 'Patients',
       opd: 'OPD',
       billing: 'Billing',
+      ipd: 'Inpatient',
       pharmacy: 'Pharmacy',
       radiology: 'Radiology',
     },
@@ -816,6 +821,7 @@ export const coreCopy = {
             'With approval on, a person who may approve decides before the order is sent.',
           ],
         },
+        'ipd-setup': helpOf(ipdCopy.setup.help),
         // Radiology: the help texts live in the Radiology copy file, listed here so every settings page has one
         'radiology-scans': helpOf(radiologyCopy.scans.help),
         'radiology-consumables': helpOf(radiologyCopy.consumables.help),
@@ -1745,6 +1751,7 @@ export const coreCopy = {
         audit: 'Audit',
         branch: 'Branches',
         hospital: 'Hospital settings',
+        ipd: 'Inpatient',
         module: 'Modules',
         opd: 'OPD',
         patients: 'Patients',
@@ -2145,6 +2152,7 @@ export const coreCopy = {
       advice: 'Advice',
       followUp: 'Follow-up',
       branch: 'Branch',
+      ...ipdTermKeys,
     } as Record<string, string>,
   },
   /** Step 2.1f: one-branch module switches and the starter masters (Indigo console). */
@@ -2665,7 +2673,22 @@ export const coreCopy = {
         BILL: 'Bill numbers',
         RECEIPT: 'Receipt numbers',
         REFUND: 'Refund numbers',
+        // singular, so the hospital's own word for "IP number" applies to it
+        IP_ADMISSION: 'IP number',
       } as Record<string, string>,
+      ipHint:
+        'Each admission gets its own number, for example 2026/0409. The UHID of the patient does not change.',
+      ipResetCalendar: 'A new count starts every year on 1 January.',
+      ipResetFinancial: 'A new count starts every year on 1 April.',
+      ipOptionCalendar: 'Start again every 1 January',
+      ipOptionFinancial: 'Start again every 1 April',
+      ipLockedNote: 'The count rule is locked: a number was given or a start number was set.',
+      ipLockHint:
+        'This can be changed only until the first IP number is given or a start number is set. After that the count would start again and numbers could repeat.',
+      ipStartWarning: 'Choose the count rule first: setting a start number locks it.',
+      ipChange: 'Change count rule',
+      ipTitle: 'Count rule of {name}',
+      ipSaved: 'Saved. The count rule was changed.',
       notConfigured:
         'This series is not set up yet. It is set up when the hospital is started (the starter script).',
       nextLabel: 'The next number will be',

@@ -25,19 +25,21 @@ const SUPER_ADMIN = [
   'opd.queue.read',
   'opd.billing.read',
   'opd.reports.read',
+  'ipd.board.read',
   'pharmacy.stock.read',
   'radiology.dashboard.read',
 ];
 const ADMIN = [
   'opd.visits.read',
   'opd.refunds.approve',
+  'ipd.board.read',
   'user.read',
   'pharmacy.stock.read',
   'radiology.dashboard.read',
 ];
 
-const SHARED = ['/app', '/app/ipd'];
-const SHARED_WITH_OPD = ['/app', '/app/opd', '/app/ipd'];
+const SHARED = ['/app'];
+const WITH_OPD_AND_IPD = ['/app', '/app/opd', '/app/ipd'];
 
 describe('sidebar module entries need the module AND a permission of the module', () => {
   it('Super Admin and Admin see exactly what they saw before: every module entry', () => {
@@ -47,9 +49,9 @@ describe('sidebar module entries need the module AND a permission of the module'
   });
 
   it.each(['DOCTOR', 'NURSE', 'RECEPTIONIST'])(
-    '%s sees exactly what they saw before: OPD and the shared entries, no Pharmacy',
+    '%s sees exactly what they saw before: OPD and Inpatient, no Pharmacy',
     (key) => {
-      expect(hrefs(template(key))).toEqual(['/app', '/app/opd', '/app/ipd']);
+      expect(hrefs(template(key))).toEqual(WITH_OPD_AND_IPD);
     },
   );
 
@@ -59,7 +61,7 @@ describe('sidebar module entries need the module AND a permission of the module'
   });
 
   it('a Doctor who also holds the stock-check permission is not a Pharmacy-only person', () => {
-    expect(hrefs(template('DOCTOR'))).toEqual(SHARED_WITH_OPD);
+    expect(hrefs(template('DOCTOR'))).toEqual(WITH_OPD_AND_IPD);
     expect(template('DOCTOR')).toContain('pharmacy.stock.check');
   });
 
@@ -69,6 +71,14 @@ describe('sidebar module entries need the module AND a permission of the module'
     expect(hrefs(['opd.queue.read'])).not.toContain('/app/pharmacy');
     expect(hrefs(['pharmacy.stock.read'])).not.toContain('/app/opd');
     expect(hrefs(['pharmacy.stock.read'])).toEqual(['/app', '/app/pharmacy']);
+  });
+
+  it('Inpatient shows only with the module on AND an ipd.* permission', () => {
+    expect(hrefs(['ipd.sheets.read'])).toEqual(['/app', '/app/ipd']);
+    expect(hrefs(['opd.visits.read', 'patients.registry.read'])).not.toContain('/app/ipd');
+    expect(shellNavFromEnabledModules([], ['ipd.setup.write']).map((i) => i.href)).toEqual([
+      '/app',
+    ]);
   });
 
   it('a module that is off is never shown, whatever the person holds', () => {
@@ -83,6 +93,7 @@ describe('sidebar module entries need the module AND a permission of the module'
     for (const t of ROLE_TEMPLATES) {
       const shown = hrefs(t.permissions);
       expect(shown.includes('/app/opd')).toBe(t.permissions.some((p) => p.startsWith('opd.')));
+      expect(shown.includes('/app/ipd')).toBe(t.permissions.some((p) => p.startsWith('ipd.')));
       expect(shown.includes('/app/pharmacy')).toBe(
         // the doctor's stock-check permission is used from OPD and opens no Pharmacy section
         t.permissions.some((p) => p.startsWith('pharmacy.') && p !== 'pharmacy.stock.check'),
@@ -100,12 +111,13 @@ describe('a module without a permission prefix has no permission codes in the ca
     }
   }
 
-  it('OPD and Pharmacy declare their prefix', () => {
+  it('OPD, IPD and Pharmacy declare their prefix', () => {
     expect(MODULE_NAV_BY_CODE.OPD!.permissionPrefix).toBe('opd.');
+    expect(MODULE_NAV_BY_CODE.IPD!.permissionPrefix).toBe('ipd.');
     expect(MODULE_NAV_BY_CODE.PHARMACY!.permissionPrefix).toBe('pharmacy.');
   });
 
-  it('IPD, LAB and RADIOLOGY have no codes yet; when one gets its first code its prefix must be set', () => {
+  it('a module without a prefix has no codes; when one gets its first code its prefix must be set', () => {
     for (const [code, cfg] of Object.entries(MODULE_NAV_BY_CODE)) {
       if (!cfg.permissionPrefix) {
         expect(prefixesInCatalog.has(code.toLowerCase())).toBe(false);

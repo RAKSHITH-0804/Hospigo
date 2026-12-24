@@ -10,8 +10,8 @@ import { settingsScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { changeNumberSeries, listNumberSeries, raiseStartNumber } from '@/lib/masters/client';
 import { masterErrorMessage } from '@/lib/masters/errors';
-import { previewNumber } from '@/lib/masters/number-preview';
-import type { SeriesKind, SeriesResponse, SeriesRow } from '@/lib/masters/types';
+import { previewIpNumber, previewNumber } from '@/lib/masters/number-preview';
+import type { SeriesKind, SeriesReset, SeriesResponse, SeriesRow } from '@/lib/masters/types';
 import { errorMessageFor } from '@/lib/patients/client';
 
 const copy = staffCopy.masters.numberSeries;
@@ -25,12 +25,27 @@ type FormatDraft = {
   resetRule: 'NEVER' | 'FINANCIAL_YEAR';
   fyStartMonth: string;
 };
-type Dialog = { kind: 'format' | 'start'; row: SeriesRow } | null;
+type Dialog = { kind: 'format' | 'start' | 'ip'; row: SeriesRow } | null;
 
 const WIDTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 
+const isIp = (row: SeriesRow): boolean => row.series === 'IP_ADMISSION';
+
+/** The line that says when the count of a series starts again. */
+function resetLine(row: SeriesRow): string {
+  if (row.resetRule === 'NEVER') {
+    return copy.resetNever;
+  }
+  if (isIp(row)) {
+    return row.resetRule === 'CALENDAR_YEAR' ? copy.ipResetCalendar : copy.ipResetFinancial;
+  }
+  return copy.resetYear.replace('{month}', copy.months[row.fyStartMonth - 1] ?? '');
+}
+
 /**
- * Settings, Billing, Bill numbers: the format of the bill, receipt and refund numbers. A number once
+ * Settings, Billing, Bill numbers: the format of the bill, receipt and refund numbers, and (for a person
+ * who may set up the Inpatient module; the API leaves the row out otherwise) when the IP numbers start
+ * again. A number once
  * issued is never touched, so a change only affects new numbers. The reset rule and the financial
  * year start are locked once a number exists. The start number only raises the counter. Only a
  * hospital-wide Admin may use it (the API checks). The preview is worked out here with the same rules.
@@ -51,6 +66,7 @@ export function NumberSeriesScreen({
   const [dialog, setDialog] = useState<Dialog>(null);
   const [format, setFormat] = useState<FormatDraft | null>(null);
   const [startNumber, setStartNumber] = useState('');
+  const [ipReset, setIpReset] = useState<SeriesReset>('CALENDAR_YEAR');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -109,9 +125,15 @@ export function NumberSeriesScreen({
       separator: row.separator,
       fyStyle: row.fyStyle,
       width: String(row.width),
-      resetRule: row.resetRule,
+      resetRule: row.resetRule === 'NEVER' ? 'NEVER' : 'FINANCIAL_YEAR',
       fyStartMonth: String(row.fyStartMonth),
     });
+  }
+
+  function openIp(row: SeriesRow) {
+    setDialog({ kind: 'ip', row });
+    setDialogError(null);
+    setIpReset(row.resetRule);
   }
 
   function openStart(row: SeriesRow) {
@@ -160,6 +182,30 @@ export function NumberSeriesScreen({
     setFlash({ kind: 'ok', text: copy.saved });
   }
 
+  async function saveIp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current || !dialog) {
+      return;
+    }
+    if (ipReset === dialog.row.resetRule) {
+      close();
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    setDialogError(null);
+    const result = await changeNumberSeries(dialog.row.series, { resetRule: ipReset });
+    busy.current = false;
+    setSaving(false);
+    if (!result.ok) {
+      setDialogError(masterErrorMessage(result));
+      return;
+    }
+    put(result.data);
+    close();
+    setFlash({ kind: 'ok', text: copy.ipSaved });
+  }
+
   async function saveStart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current || !dialog) {
@@ -197,6 +243,29 @@ export function NumberSeriesScreen({
       running,
     });
 
+  const startPreview = (row: SeriesRow, running: bigint): string =>
+    isIp(row)
+      ? previewIpNumber({
+          resetRule: row.resetRule,
+          today: dateToday,
+          fyStartMonth: row.fyStartMonth,
+          separator: row.separator,
+          width: row.width,
+          running,
+        })
+      : preview(
+          row,
+          {
+            prefix: row.prefix,
+            separator: row.separator,
+            fyStyle: row.fyStyle,
+            width: String(row.width),
+            resetRule: row.resetRule === 'NEVER' ? 'NEVER' : 'FINANCIAL_YEAR',
+            fyStartMonth: String(row.fyStartMonth),
+          },
+          running,
+        );
+
   return (
     <SettingBlock title={copy.title} description={copy.description}>
       {dialog === null && flash ? (
@@ -222,18 +291,31 @@ export function NumberSeriesScreen({
                 <p className="type-small text-muted-foreground">
                   {copy.lastLine.replace('{n}', row.lastNumber)}
                 </p>
-                <p className="type-small text-muted-foreground">
-                  {row.resetRule === 'FINANCIAL_YEAR'
-                    ? copy.resetYear.replace('{month}', copy.months[row.fyStartMonth - 1] ?? '')
-                    : copy.resetNever}
-                </p>
-                {row.locked ? (
-                  <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
+                <p className="type-small text-muted-foreground">{resetLine(row)}</p>
+                {isIp(row) ? (
+                  <p className="type-small text-muted-foreground">{copy.ipHint}</p>
                 ) : null}
-                {!row.editable ? (
+                {row.locked ? (
+                  <p className="type-small text-muted-foreground">
+                    {isIp(row) ? copy.ipLockedNote : copy.lockedNote}
+                  </p>
+                ) : null}
+                {!row.editable && !isIp(row) ? (
                   <p className="type-small text-muted-foreground">{copy.customNote}</p>
                 ) : null}
                 <div className="cluster">
+                  {isIp(row) && !row.locked ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-haspopup="dialog"
+                      aria-label={`${copy.names[row.series]}: ${copy.ipChange}`}
+                      onClick={() => openIp(row)}
+                    >
+                      {copy.ipChange}
+                    </Button>
+                  ) : null}
                   {row.editable ? (
                     <Button
                       type="button"
@@ -371,6 +453,38 @@ export function NumberSeriesScreen({
         </Modal>
       ) : null}
 
+      {dialog?.kind === 'ip' ? (
+        <Modal
+          narrow
+          title={copy.ipTitle.replace('{name}', copy.names[dialog.row.series] ?? '')}
+          onClose={close}
+        >
+          <form className="section-stack" noValidate onSubmit={(event) => void saveIp(event)}>
+            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
+            <fieldset disabled={saving} className="section-stack">
+              <SelectField
+                label={copy.resetLabel}
+                value={ipReset}
+                onChange={(event) => setIpReset(event.target.value as SeriesReset)}
+              >
+                <option value="CALENDAR_YEAR">{copy.ipOptionCalendar}</option>
+                <option value="FINANCIAL_YEAR">{copy.ipOptionFinancial}</option>
+                <option value="NEVER">{copy.resetOptionNever}</option>
+              </SelectField>
+              <p className="type-small text-muted-foreground">{copy.ipLockHint}</p>
+            </fieldset>
+            <div className="settings-actions">
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
+                {copy.cancel}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
       {dialog?.kind === 'start' ? (
         <Modal
           narrow
@@ -382,23 +496,12 @@ export function NumberSeriesScreen({
             <p className="type-small text-muted-foreground">
               {copy.startIntro.replace('{next}', dialog.row.next)}
             </p>
+            {isIp(dialog.row) && !dialog.row.locked ? (
+              <p className="type-label">{copy.ipStartWarning}</p>
+            ) : null}
             {Number.isInteger(Number(startNumber)) && Number(startNumber) >= 1 ? (
               <p className="type-label" role="status">
-                {copy.previewLabel}{' '}
-                <strong>
-                  {preview(
-                    dialog.row,
-                    {
-                      prefix: dialog.row.prefix,
-                      separator: dialog.row.separator,
-                      fyStyle: dialog.row.fyStyle,
-                      width: String(dialog.row.width),
-                      resetRule: dialog.row.resetRule,
-                      fyStartMonth: String(dialog.row.fyStartMonth),
-                    },
-                    BigInt(startNumber),
-                  )}
-                </strong>
+                {copy.previewLabel} <strong>{startPreview(dialog.row, BigInt(startNumber))}</strong>
               </p>
             ) : null}
             <fieldset disabled={saving} className="section-stack">

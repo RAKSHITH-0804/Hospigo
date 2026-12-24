@@ -163,7 +163,7 @@ describe('activity log coverage: every write is logged and every read declares i
     tenant = hospital.id;
     const branchId = hospital.branches[0]!.id;
     // every module on, so the sweep reaches the handlers and not only the module guard
-    for (const code of ['OPD', 'PHARMACY', 'RADIOLOGY']) {
+    for (const code of ['OPD', 'IPD', 'PHARMACY', 'RADIOLOGY']) {
       const mod = await owner.module.upsert({
         where: { code },
         create: { code, name: code },

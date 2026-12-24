@@ -21,6 +21,7 @@ export const SETTINGS_GROUPS = [
   'patients',
   'opd',
   'billing',
+  'ipd',
   'pharmacy',
   'radiology',
 ] as const;
@@ -49,6 +50,7 @@ export type SettingsSection = {
     | 'paymentModes'
     | 'vitalsFields'
     | 'billNumbers'
+    | 'ipdSetup'
     | 'pharmacyProfile'
     | 'pharmacyLicences'
     | 'pharmacyNumbering'
@@ -201,6 +203,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     // ONE page for every list: the person sees the lists their own permissions allow (the API decides each one).
     anyPermission: ['opd.masters.write', 'pharmacy.masters.write', 'radiology.import'],
   },
+  // Inpatient: room categories and rates, wards and beds, and the daily amounts.
+  {
+    id: 'ipd-setup',
+    group: 'ipd',
+    copyKey: 'ipdSetup',
+    route: `${SETTINGS_BASE_ROUTE}/ipd-setup`,
+    permission: 'ipd.setup.write',
+    module: 'IPD',
+  },
   // Pharmacy: all set-up of the Pharmacy lives here, away from the daily work screens.
   {
     id: 'pharmacy-profile',
@@ -285,6 +296,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
 ];
 
+/** A module's set-up opens with that module's own permission, without the hospital settings right. */
+export function isModuleGroup(group: SettingsGroup | undefined): boolean {
+  return group === 'ipd' || group === 'pharmacy' || group === 'radiology';
+}
+
 /** True when the person holds the section's permission (or any one of its several ways in). */
 export function mayOpenSection(
   section: SettingsSection,
@@ -300,8 +316,8 @@ export const SETTINGS_SECTION_REDIRECTS: Readonly<Record<string, string>> = {
 
 /**
  * The page a menu entry opens: the first section this person may use (Administration and Settings have no landing page
- * of their own). Settings follows the same rule as the section page: hospital.settings.read opens every section, and a
- * Pharmacy, Radiology or Upload lists right opens its own.
+ * of their own). Settings follows the same rule as the section page: hospital.settings.read opens every section, and an
+ * Inpatient, Pharmacy, Radiology or Upload lists right opens its own.
  */
 export function firstSectionRoute(
   permissions: readonly string[] | undefined,
@@ -312,8 +328,7 @@ export function firstSectionRoute(
     (s) =>
       opts.area === 'administration' ||
       mayReadHospital ||
-      s.group === 'pharmacy' ||
-      s.group === 'radiology' ||
+      isModuleGroup(s.group) ||
       Boolean(s.anyPermission),
   );
   // a section with several ways in (Upload lists) is never the first choice when the person has a section of their own area

@@ -9,6 +9,33 @@ import {
 } from '../opd-masters/number-series-format';
 import { resolvePeriodYear } from '../patients/uhid.util';
 
+/**
+ * Holds the settings row of a series until the caller's transaction ends. Every allocation takes it SHARED
+ * (allocations do not wait for each other) and every change of the settings takes it for UPDATE, so a reset
+ * rule can never change while a first number is being given (the database trigger only sees a counter that
+ * is already committed).
+ */
+export async function lockSeriesSettings(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  series: NumberSeriesKind,
+  mode: 'SHARE' | 'UPDATE',
+): Promise<void> {
+  if (mode === 'SHARE') {
+    await tx.$executeRaw`
+      SELECT 1 FROM number_series_settings
+      WHERE tenant_id = ${tenantId} AND series = ${series}::number_series_kind
+      FOR SHARE
+    `;
+    return;
+  }
+  await tx.$executeRaw`
+    SELECT 1 FROM number_series_settings
+    WHERE tenant_id = ${tenantId} AND series = ${series}::number_series_kind
+    FOR UPDATE
+  `;
+}
+
 @Injectable()
 export class NumberSeriesService {
   constructor(@Inject(CLOCK) private readonly clock: Clock) {}
@@ -26,6 +53,7 @@ export class NumberSeriesService {
     const now = input.now ?? this.clock.now();
     const tx = input.tx;
 
+    await lockSeriesSettings(tx, input.tenantId, input.series, 'SHARE');
     const settings = await tx.numberSeriesSettings.findUnique({
       where: {
         tenantId_series: { tenantId: input.tenantId, series: input.series },
@@ -71,9 +99,15 @@ export class NumberSeriesService {
       settings.resetRule === 'FINANCIAL_YEAR'
         ? periodYear
         : resolvePeriodYear(now, 'FINANCIAL_YEAR', settings.fyStartMonth, timeZone);
+    // a YEAR block: the year of the period, or the calendar year when the series never restarts
+    const year =
+      settings.resetRule === 'NEVER'
+        ? resolvePeriodYear(now, 'FINANCIAL_YEAR', 1, timeZone)
+        : periodYear;
 
     const formatted = renderNumberSeriesFormat(format, {
       financialYear,
+      year,
       running: number,
     });
 

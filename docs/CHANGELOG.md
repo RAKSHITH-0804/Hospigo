@@ -1,5 +1,73 @@
 # Changelog
 
+## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
+
+- An Admin or Super Admin can take a signed tally charge off the bill when its doctor cannot, with a reason; the log holds who and the IP number.
+- The database itself refuses to cancel an admission that holds deposit money, whichever login writes.
+- Migrations `20261230100000_ipd_tally_admin_take_back` and `20261230110000_ipd_cancel_deposit_guard`.
+
+## 23 Dec 2026 (IPD Phase 4, after the last review; branch feature/ipd-p4g-alerts, not pushed)
+
+- A deposit that may or may not have been saved is no longer called "not saved"; the tally form no longer gets stuck after a lost reply.
+- The approvals list and the list to sign say when they show only a part. Amounts keep their column name on a phone. Smaller layout and wording fixes. No database change. Fixes for 4d to 4f are on this branch too.
+
+## 23 Dec 2026 (IPD 4g bill alert and dashboard figures; branch feature/ipd-p4g-alerts, not pushed)
+
+- A "Bill alert" mark on the patient file, admissions list and bed board once the charges reach the branch's alert amount, for people who may see charges.
+- The IPD dashboard shows today's deposits, refunds and discounts, and rows for refunds to approve and tally days to sign. No database change.
+
+## 23 Dec 2026 (IPD 4f billing tally; branch feature/ipd-p4f-tally, not pushed)
+
+- Nurses write consultant visits and procedures; the doctor signs their own, which adds them to the bill. New "Billing tally" tab on the patient file and a list to sign for doctors.
+- Dated visit fee for each doctor in IPD setup. Migrations `20261229110000` to `20261229110200`.
+
+## 23 Dec 2026 (IPD 4e deposit refunds; branch feature/ipd-p4e-refunds, not pushed)
+
+- Ask for a deposit refund from the patient file; approve or decline it on the new Approvals page (never by the person who asked). Money goes back in the mode it came in. No database change.
+
+## 23 Dec 2026 (IPD 4d deposits; branch feature/ipd-p4d-deposits, not pushed)
+
+- Deposits with receipts, a receipt print, the deposit on New admission, "Deposit held" on the patient file and admissions list, and an "IPD deposit" group in the daily collection.
+- Receipts, payments, refunds and the ledger can now belong to an admission instead of a bill (migrations `20261229100000` to `20261229100400`). OPD refunds and approvals ignore inpatient money.
+- A cancel is refused while deposit money is held.
+
+## 23 Dec 2026 (IPD screen fields; branch feature/ipd-ui-match, not pushed)
+
+- Read-only additions for the Inpatient screens: admissions of the last 7 days (dashboard), billing type with a filter and a tile (admissions list), the day number on occupied beds, and today's room rates on New admission and Transfer.
+- New read `GET /ipd/room-rates`, for `ipd.admissions.create` or `ipd.beds.allot`. No new permission code and no database change.
+
+## 23 Dec 2026 (IPD screens matched to the design; branch feature/ipd-ui-match, not pushed)
+
+- Dashboard, bed board, new admission, admissions list, transfer window, patient file (Overview and Charges tabs), IPD setup and admission slip now follow the approved design. Look and layout only; no API, permission or database change.
+- The IP number restart choice is also on IPD setup, for the people who could already change it on the number series screen.
+
+## 23 Dec 2026 (IPD Phase 4a to 4c: daily charges, other charges, discounts; branch feature/ipd-p4a-charges, not pushed)
+
+- A "Money" section on the patient file: room rent, nursing and duty doctor charges for each finished day (added on demand), other charges, flat discounts, and reversals of both. No deposit, refund, tally or bill yet.
+- New permission `ipd.charges.write` (Admin, Super Admin, Receptionist role template). **Existing hospitals:** run `roles:upgrade` and tick it on custom Receptionist roles.
+- Nursing and duty doctor fees are now dated, like room rates. A cancel takes the daily charges back; a discount or another charge stops it.
+- Migration `20261228100000_ipd_charges`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
+## 23 Dec 2026 (IPD setup moved to Settings; branch feature/ipd-p3c-setup-move, not pushed)
+
+- IPD setup is now under Settings, Inpatient (`/app/settings/ipd-setup`), seen only with `ipd.setup.write` and the IPD module on. The old address redirects. Bed board and admissions stay under Inpatient.
+
+## 23 Dec 2026 (IPD Phase 3B: cancel, edit, corrected time; branch feature/ipd-p3b-admission-fixes, not pushed)
+
+- An admission made in error can be cancelled (Admin and Super Admin, with a reason): the bed goes to cleaning, the record stays, the IP number is not reused.
+- Admission details can be edited, with every old value kept. Admin and Super Admin can correct the admission time with a reason; the recorded time never changes.
+- Migrations `20261227100000_ipd_admission_cancelled_status` and `20261227100100_ipd_admission_corrections`.
+
+## 23 Dec 2026 (IPD Phase 3: admission, bed board, transfers; branch feature/ipd-p3-admissions, not pushed)
+
+- New admission (with or without a bed), waiting list, bed board with patients, transfers, "being cleaned", admissions list, patient file, IPD dashboard counts and an A5 admission slip. No money and no discharge yet.
+- Migration `20261226110000_ipd_admissions`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
+## 23 Dec 2026 (IPD Phase 2: wards, rooms, beds, rates; branch feature/ipd-p2-wards-beds, not pushed)
+
+- IPD setup screen: room categories with rate history, wards and rooms, many rooms at once, daily fees and deposit amounts. Bed board (read only) with room category filters.
+- Migration `20261226100000_ipd_wards_beds`. Detail: `docs/decisions/decisions-ipd.md`, API: `docs/reference/api-ipd.md`.
+
 ## 19 Dec 2026 (Batch 3 fix round 2: uploads in one place, Scan status, landing pages, Radiology dashboard, bell, HQ users; branch feature/hq-console-batch, not pushed)
 
 - **Uploads:** ONE Upload lists page in Settings (dropdown of the lists the person may use: Tests, Doctor fees, Medicines, Suppliers, Scans); the old Scan and Pharmacy upload addresses lead there. Opening stock stays in Pharmacy (a one-line pointer). Flat layout with one heading. HQ Data upload: each of the six steps has its own Download sample and Upload buttons, one preview below.

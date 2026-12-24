@@ -35,6 +35,9 @@ Number series BILL, RECEIPT, REFUND (default: FY short, "/", 5 digits, e.g. 2627
   --fy-start-month N     1 to 12 (default 4)
   --prefix-bill TEXT, --prefix-receipt TEXT, --prefix-refund TEXT   fixed text before the year
 
+IP numbers (IP_ADMISSION) are created too, as 2026/0001 starting again on 1 January. The options above
+do not apply to them; an Admin may change when they start again on the Bill numbers screen.
+
 Registration form:
   --reference-fields     also add the ready-made fields Referred by, Category, Organisation and
                          Staff number (a field whose name already exists is left as it is)

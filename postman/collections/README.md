@@ -43,3 +43,7 @@ It is **frozen as Phase 2**: new modules do not go into it. A module collection 
 `hospigo-<module>-*.postman_collection.json` (for example `hospigo-pharmacy-sale...`) and runs on its own.
 
 `hospigo-radiology.postman_collection.json` (Radiology R0 to R7) runs on the development database `hospigo` (Nandavana, after `npm run dev:reset`): the whole path of a scan from the doctor's order to the report, WhatsApp (dev driver), and the admin totals. Environment: `baseUrl` and `staffPassword` only; the emails and branch code are collection variables. Each run adds one patient, visit, bill and report named `MT-<run id>` (append only, nothing is deleted).
+
+`hospigo-ipd-setup` and `hospigo-ipd-admissions` run on the development database (Nandavana): environment `baseUrl`, `superadminPassword`, `staffPassword`. The setup one removes what it made; the admissions one leaves `MT-` patients admitted (there is no discharge yet).
+
+The IPD money collections (`hospigo-ipd-charges`, `-deposits`, `-refunds`, `-tally`, `-alerts`) use the same environment. Each admits its own `MT-` patient; money rows are append only and stay. The alerts one changes the branch's alert amount and puts it back.

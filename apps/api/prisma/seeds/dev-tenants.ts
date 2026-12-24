@@ -2,6 +2,12 @@ import argon2 from 'argon2';
 import type { PrismaClient } from '../../src/generated/prisma';
 import { assertDevTenantSeedAllowed } from '../../src/config/production-seed-guard';
 import {
+  IP_NUMBER_FORMAT,
+  IP_RESET_DEFAULT,
+  IP_SERIES,
+  ipResetToStored,
+} from '../../src/modules/numbering/ip-number';
+import {
   OPD_FY_START_MONTH_DEFAULT,
   OPD_SETTINGS_DEFAULTS,
 } from '../../src/modules/opd-masters/opd-settings.defaults';
@@ -662,6 +668,17 @@ async function seedOpdMasters(
       },
     });
   }
+  // IP numbers: the calendar year, as for a new hospital; an existing choice is left alone
+  await prisma.numberSeriesSettings.upsert({
+    where: { tenantId_series: { tenantId: args.tenantId, series: IP_SERIES } },
+    create: {
+      tenantId: args.tenantId,
+      series: IP_SERIES,
+      format: IP_NUMBER_FORMAT,
+      ...ipResetToStored(IP_RESET_DEFAULT),
+    },
+    update: {},
+  });
 
   // Weekday timings 09:00–17:00 for NORTH doctors on MAIN.
   if (args.hospitalCode === 'LAKESHORE') {

@@ -5,6 +5,12 @@ import {
 } from '../../modules/patients/patient-reference-fields';
 import type { Prisma, PrismaClient, UhidResetRule } from '../../generated/prisma';
 import {
+  IP_NUMBER_FORMAT,
+  IP_RESET_DEFAULT,
+  IP_SERIES,
+  ipResetToStored,
+} from '../../modules/numbering/ip-number';
+import {
   validateNumberSeriesFormat,
   type NumberSeriesFormat,
 } from '../../modules/opd-masters/number-series-format';
@@ -274,6 +280,27 @@ export async function runHospitalStarter(
             format: seriesFormat(options, kind) as unknown as object,
             resetRule: options.resetRule,
             fyStartMonth: options.fyStartMonth,
+          },
+        });
+      }
+    }
+
+    // The IP (inpatient) numbers: their format is fixed and they start with the calendar year, whatever the
+    // bill numbers were given. An Admin may change the reset choice before the first admission.
+    const ipSeries = await tx.numberSeriesSettings.findUnique({
+      where: { tenantId_series: { tenantId, series: IP_SERIES } },
+    });
+    if (ipSeries) {
+      report.kept.push(`Number series ${IP_SERIES}`);
+    } else {
+      report.created.push(`Number series ${IP_SERIES}`);
+      if (!options.dryRun) {
+        await tx.numberSeriesSettings.create({
+          data: {
+            tenantId,
+            series: IP_SERIES,
+            format: IP_NUMBER_FORMAT as unknown as object,
+            ...ipResetToStored(IP_RESET_DEFAULT),
           },
         });
       }

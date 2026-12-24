@@ -15,6 +15,20 @@ export function financialYearLabel(start: number, style: 'SHORT' | 'LONG'): stri
     : `${String(start).slice(-2)}${String(end).slice(-2)}`;
 }
 
+/** The next IP number: the year the count started (1 January or 1 April), a slash and the number. */
+export function previewIpNumber(args: {
+  resetRule: 'NEVER' | 'FINANCIAL_YEAR' | 'CALENDAR_YEAR';
+  today: string;
+  fyStartMonth: number;
+  separator: string;
+  width: number;
+  running: bigint;
+}): string {
+  const startMonth = args.resetRule === 'FINANCIAL_YEAR' ? args.fyStartMonth : 1;
+  const year = financialYearStart(args.today, startMonth);
+  return `${year}${args.separator}${args.running.toString().padStart(args.width, '0')}`;
+}
+
 export function previewNumber(args: {
   prefix: string;
   fyStyle: 'SHORT' | 'LONG';

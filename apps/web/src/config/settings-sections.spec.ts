@@ -1,5 +1,6 @@
 import { staffCopy } from '@/config/staff-copy';
 import {
+  firstSectionRoute,
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
   SETTINGS_SECTION_REDIRECTS,
@@ -17,7 +18,7 @@ describe('the settings menu', () => {
     }
   });
 
-  it('lists the sections under Hospital, People, Patients, OPD, Billing, Pharmacy and Radiology, in that order', () => {
+  it('lists the sections under Hospital, People, Patients, OPD, Billing, Inpatient, Pharmacy and Radiology, in that order', () => {
     const grouped = groupSettingsSections(SETTINGS_SECTIONS).map((g) => [
       g.group,
       g.sections.map((s) => s.id),
@@ -28,6 +29,7 @@ describe('the settings menu', () => {
       ['patients', ['patient-registration', 'patient-numbers']],
       ['opd', ['opd-rules', 'vitals-fields', 'tests', 'upload-lists']],
       ['billing', ['prices', 'payment-modes', 'bill-numbers']],
+      ['ipd', ['ipd-setup']],
       [
         'pharmacy',
         [
@@ -141,5 +143,24 @@ describe('the Pharmacy settings', () => {
         enabledModules: ['PHARMACY'],
       }).filter((s) => s.group === 'pharmacy'),
     ).toEqual([]);
+  });
+});
+
+describe('IPD setup in Settings', () => {
+  const ids = (permissions: string[], enabledModules: string[]) =>
+    visibleSettingsSections(permissions, { enabledModules }).map((s) => s.id);
+
+  it('shows only with ipd.setup.write and the module on', () => {
+    expect(ids(['ipd.setup.write'], ['IPD'])).toContain('ipd-setup');
+    expect(ids(['ipd.setup.write'], [])).not.toContain('ipd-setup');
+    expect(ids(['hospital.settings.read', 'ipd.admissions.create'], ['IPD'])).not.toContain(
+      'ipd-setup',
+    );
+  });
+
+  it('is where the Settings entry goes for someone who only sets up Inpatient', () => {
+    expect(
+      firstSectionRoute(['ipd.setup.write'], { area: 'settings', enabledModules: ['IPD'] }),
+    ).toBe('/app/settings/ipd-setup');
   });
 });

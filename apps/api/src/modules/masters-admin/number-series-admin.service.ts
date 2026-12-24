@@ -3,6 +3,16 @@ import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import {
+  IP_NUMBER_SEPARATOR,
+  IP_NUMBER_WIDTH,
+  IP_RESET_DEFAULT,
+  IP_SERIES,
+  ipResetToStored,
+  storedToIpReset,
+  type IpResetChoice,
+} from '../numbering/ip-number';
+import { lockSeriesSettings } from '../numbering/number-series.service';
+import {
   renderNumberSeriesFormat,
   type NumberSeriesFormat,
 } from '../opd-masters/number-series-format';
@@ -14,6 +24,7 @@ import { MASTERS_AUDIT } from './masters.config';
 import {
   buildFormat,
   isSeriesKind,
+  parseIpSeriesPatch,
   parseSeriesPatch,
   parseStandardFormat,
   parseStartNumber,
@@ -40,7 +51,8 @@ export type SeriesView = {
   separator: string;
   fyStyle: 'SHORT' | 'LONG';
   width: number;
-  resetRule: 'NEVER' | 'FINANCIAL_YEAR';
+  /** CALENDAR_YEAR is offered by the IP numbers only. */
+  resetRule: IpResetChoice;
   fyStartMonth: number;
   /** A number of this series exists: the reset rule and the financial year start can no longer change. */
   locked: boolean;
@@ -51,7 +63,8 @@ export type SeriesView = {
 };
 
 /**
- * Number series of the hospital (Step 8c): the format of the BILL, RECEIPT and REFUND numbers.
+ * Number series of the hospital (Step 8c): the format of the BILL, RECEIPT and REFUND numbers, and the reset
+ * choice of the IP (inpatient) numbers, which a person with ipd.setup.write sees and changes.
  * A number once issued is never touched, so a change only affects NEW numbers. What decides the
  * counter period (the reset rule and the financial year start) is locked as soon as any number of
  * the series exists (the database enforces it too), a counter only moves forward (database trigger)
@@ -72,6 +85,17 @@ export class NumberSeriesAdminService {
     }
   }
 
+  /** IP numbers are one series for the hospital, set up by a hospital-wide holder of ipd.setup.write. */
+  private async mayManageIp(): Promise<boolean> {
+    return (await this.access.hospitalWideBranches('ipd.setup.write', 'IPD')).length > 0;
+  }
+
+  private async assertMayManage(series: SeriesKind): Promise<void> {
+    if (series === IP_SERIES && !(await this.mayManageIp())) {
+      throw opdError(403, OpdErrorCode.FORBIDDEN);
+    }
+  }
+
   private async timeZone(tx: TenantTx, tenantId: string): Promise<string> {
     const opd = await tx.opdSettings.findUnique({ where: { tenantId } });
     return opd?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
@@ -79,8 +103,10 @@ export class NumberSeriesAdminService {
 
   async list(actor: MasterActor): Promise<{ items: SeriesView[]; today: string }> {
     await this.assertHospitalWide();
+    const withIp = await this.mayManageIp();
+    const kinds = SERIES_KINDS.filter((kind) => kind !== IP_SERIES || withIp);
     return this.tenantDb.withTenant(async (tx) => ({
-      items: await Promise.all(SERIES_KINDS.map((kind) => this.viewInTx(tx, actor.tenantId, kind))),
+      items: await Promise.all(kinds.map((kind) => this.viewInTx(tx, actor.tenantId, kind))),
       // the hospital's date today: the screen needs it to show the financial year in its preview
       today: localDate(this.clock.now(), await this.timeZone(tx, actor.tenantId)),
     }));
@@ -104,12 +130,21 @@ export class NumberSeriesAdminService {
       locked: false,
       lastNumber: '0',
       next: '',
+      // the IP number has a fixed format (year, slash, 4 digits): the screen shows it and offers no format change
+      ...(series === IP_SERIES
+        ? {
+            separator: IP_NUMBER_SEPARATOR,
+            width: IP_NUMBER_WIDTH,
+            resetRule: IP_RESET_DEFAULT,
+            fyStartMonth: ipResetToStored(IP_RESET_DEFAULT).fyStartMonth,
+          }
+        : {}),
     };
     if (!settings) {
       return empty;
     }
     const timeZone = await this.timeZone(tx, tenantId);
-    const params = parseStandardFormat(settings.format);
+    const params = series === IP_SERIES ? null : parseStandardFormat(settings.format);
     const periodYear = resolvePeriodYear(now, settings.resetRule, settings.fyStartMonth, timeZone);
     const counters = await tx.numberSeries.findMany({ where: { tenantId, series } });
     const current = counters.find((c) => c.periodYear === periodYear);
@@ -120,15 +155,31 @@ export class NumberSeriesAdminService {
       configured: true,
       editable: params !== null,
       ...(params ?? {}),
-      resetRule: settings.resetRule,
+      resetRule:
+        series === IP_SERIES
+          ? storedToIpReset(settings.resetRule, settings.fyStartMonth)
+          : settings.resetRule,
       fyStartMonth: settings.fyStartMonth,
       locked: counters.length > 0,
       lastNumber: last.toString(),
       next: renderNumberSeriesFormat(settings.format as NumberSeriesFormat, {
         financialYear,
+        year: this.yearOf(settings.resetRule, periodYear, now, timeZone),
         running: last + BigInt(1),
       }),
     };
+  }
+
+  /** The year a YEAR block shows: the period's, or the calendar year when the series never restarts. */
+  private yearOf(
+    resetRule: 'NEVER' | 'FINANCIAL_YEAR',
+    periodYear: number,
+    now: Date,
+    timeZone: string,
+  ): number {
+    return resetRule === 'NEVER'
+      ? resolvePeriodYear(now, 'FINANCIAL_YEAR', 1, timeZone)
+      : periodYear;
   }
 
   /** Does any of these numbers already exist as a bill, receipt or refund number of the hospital? */
@@ -154,23 +205,28 @@ export class NumberSeriesAdminService {
         })) !== null
       );
     }
-    return (
-      (await tx.refundRequest.findFirst({
-        where: { tenantId, refundNumber: { in: numbers } },
-        select: { id: true },
-      })) !== null
-    );
+    if (series === 'REFUND') {
+      return (
+        (await tx.refundRequest.findFirst({
+          where: { tenantId, refundNumber: { in: numbers } },
+          select: { id: true },
+        })) !== null
+      );
+    }
+    // IP numbers: no admission table exists yet, so none is issued outside the counter (which only moves
+    // forward). The step that adds admissions must look them up here.
+    return false;
   }
 
   /** The next `count` numbers a format would give from the current counter. */
   private lookAhead(
     format: NumberSeriesFormat,
-    financialYear: number,
+    years: { financialYear: number; year: number },
     last: bigint,
     count: number,
   ): string[] {
     return Array.from({ length: count }, (_, i) =>
-      renderNumberSeriesFormat(format, { financialYear, running: last + BigInt(i + 1) }),
+      renderNumberSeriesFormat(format, { ...years, running: last + BigInt(i + 1) }),
     );
   }
 
@@ -180,10 +236,15 @@ export class NumberSeriesAdminService {
       return notFound();
     }
     const series: SeriesKind = seriesText;
+    await this.assertMayManage(series);
+    if (series === IP_SERIES) {
+      return this.updateIp(actor, body);
+    }
     const patch = parsed(() => parseSeriesPatch(body));
     return this.tenantDb.withTenant(async (tx) => {
       const now = this.clock.now();
       await lockMasters(tx, actor.tenantId, now);
+      await lockSeriesSettings(tx, actor.tenantId, series, 'UPDATE');
       const settings = await tx.numberSeriesSettings.findUnique({
         where: { tenantId_series: { tenantId: actor.tenantId, series } },
       });
@@ -227,12 +288,16 @@ export class NumberSeriesAdminService {
         const period = resolvePeriodYear(now, settings.resetRule, settings.fyStartMonth, timeZone);
         const last = counters.find((c) => c.periodYear === period)?.lastNumber ?? BigInt(0);
         const fy = resolvePeriodYear(now, 'FINANCIAL_YEAR', settings.fyStartMonth, timeZone);
+        const years = {
+          financialYear: fy,
+          year: this.yearOf(settings.resetRule, period, now, timeZone),
+        };
         if (
           await this.anyIssued(
             tx,
             actor.tenantId,
             series,
-            this.lookAhead(format, fy, last, SERIES_LIMITS.lookAhead),
+            this.lookAhead(format, years, last, SERIES_LIMITS.lookAhead),
           )
         ) {
           return conflict('NUMBER_EXISTS');
@@ -255,6 +320,40 @@ export class NumberSeriesAdminService {
     });
   }
 
+  /** The IP numbers: only when the count starts again, and only before the first number. */
+  private async updateIp(actor: MasterActor, body: unknown): Promise<SeriesView> {
+    const patch = parsed(() => parseIpSeriesPatch(body));
+    return this.tenantDb.withTenant(async (tx) => {
+      await lockMasters(tx, actor.tenantId, this.clock.now());
+      await lockSeriesSettings(tx, actor.tenantId, IP_SERIES, 'UPDATE');
+      const settings = await tx.numberSeriesSettings.findUnique({
+        where: { tenantId_series: { tenantId: actor.tenantId, series: IP_SERIES } },
+      });
+      if (!settings) {
+        return conflict('NOT_CONFIGURED');
+      }
+      if (patch.resetRule === storedToIpReset(settings.resetRule, settings.fyStartMonth)) {
+        return this.viewInTx(tx, actor.tenantId, IP_SERIES);
+      }
+      const used = await tx.numberSeries.count({
+        where: { tenantId: actor.tenantId, series: IP_SERIES },
+      });
+      if (used > 0) {
+        return conflict('LOCKED_AFTER_USE');
+      }
+      await tx.numberSeriesSettings.update({
+        where: { tenantId_series: { tenantId: actor.tenantId, series: IP_SERIES } },
+        data: ipResetToStored(patch.resetRule, settings.fyStartMonth),
+      });
+      await auditMaster(tx, actor, MASTERS_AUDIT.numberSeries, settings.id, {
+        kind: 'UPDATE',
+        series: IP_SERIES,
+        changed: ['resetRule'],
+      });
+      return this.viewInTx(tx, actor.tenantId, IP_SERIES);
+    });
+  }
+
   /** Raise the counter of the current period so the NEXT number is `startNumber` (never lower it). */
   async setStartNumber(actor: MasterActor, seriesText: string, body: unknown): Promise<SeriesView> {
     await this.assertHospitalWide();
@@ -262,10 +361,12 @@ export class NumberSeriesAdminService {
       return notFound();
     }
     const series: SeriesKind = seriesText;
+    await this.assertMayManage(series);
     const input = parsed(() => parseStartNumber(body));
     return this.tenantDb.withTenant(async (tx) => {
       const now = this.clock.now();
       await lockMasters(tx, actor.tenantId, now);
+      await lockSeriesSettings(tx, actor.tenantId, series, 'UPDATE');
       const settings = await tx.numberSeriesSettings.findUnique({
         where: { tenantId_series: { tenantId: actor.tenantId, series } },
       });
@@ -291,7 +392,11 @@ export class NumberSeriesAdminService {
         return this.viewInTx(tx, actor.tenantId, series);
       }
       const fy = resolvePeriodYear(now, 'FINANCIAL_YEAR', settings.fyStartMonth, timeZone);
-      const candidates = this.lookAhead(settings.format as NumberSeriesFormat, fy, target, 1);
+      const years = {
+        financialYear: fy,
+        year: this.yearOf(settings.resetRule, periodYear, now, timeZone),
+      };
+      const candidates = this.lookAhead(settings.format as NumberSeriesFormat, years, target, 1);
       if (await this.anyIssued(tx, actor.tenantId, series, candidates)) {
         return conflict('NUMBER_EXISTS');
       }

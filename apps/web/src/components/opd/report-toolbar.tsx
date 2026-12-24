@@ -16,6 +16,7 @@ import {
   type ReportQuery,
 } from '@/lib/opd/reports';
 import type { ReportFilterOptions } from '@/lib/opd/reports-types';
+import { billTypeLabel } from '@/lib/opd/bill-type-label';
 
 const copy = staffCopy.opd.reports;
 
@@ -84,7 +85,7 @@ export function ReportToolbar({
       all: copy.allBillTypes,
       choices: options.billTypes.map((b) => ({
         value: b,
-        label: b === 'CONSULTATION' ? copy.billTypeConsultation : copy.billTypeInvestigation,
+        label: billTypeLabel(b),
       })),
     },
     {

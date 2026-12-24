@@ -279,3 +279,21 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 - Manager's changes, review round 2 (the v2 designs): Patients list buttons, Print drop-down (visit token and slip removed), after-Take-cash on the same page, Register patient (live age, Next UHID, phone strip, new fields with migration `20261210120000_patient_registration_fields`), patient overview (new `GET /patients/:id/overview`): built in local commits on `demo/manager-changes`, not pushed. API database tests and Playwright written, **not run** (pgcrypto.dll policy). Details: `docs/decisions/decisions-manager-changes.md`.
 
 | Manager's changes: pen writing, direct printing, flowing prints | Built, not pushed | Branch `demo/manager-changes`, 11 Dec 2026; migration `20261211090000_handwriting_notes`; see decisions-manager-changes.md. Open: real-pen test, OCR model install and speed, reception symptoms editing after billing. |
+
+## IPD (23 Dec 2026)
+
+| Item                                                               | Status            | Notes                                                                            |
+| ------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------- |
+| Phase 1: permissions, IP number series, words, menu                | Built, not pushed | `feature/ipd-p1-foundations`                                                     |
+| Phase 2: room categories and rates, wards, beds, bed board         | Built, not pushed | `feature/ipd-p2-wards-beds`; migration `20261226100000_ipd_wards_beds`           |
+| Phase 3: admission, waiting list, transfers, patient file, slip    | Built, not pushed | `feature/ipd-p3-admissions`; migration `20261226110000_ipd_admissions`           |
+| Phase 3B: cancel, edit details, corrected admission time           | Built, not pushed | `feature/ipd-p3b-admission-fixes`; migrations `20261227100000`, `20261227100100` |
+| Phase 3C: IPD setup moved to Settings                              | Built, not pushed | `feature/ipd-p3c-setup-move`                                                     |
+| Phase 4a to 4c: day count, daily charges, other charges, discounts | Built, not pushed | `feature/ipd-p4a-charges`; migration `20261228100000_ipd_charges`                |
+| Phase 4d: deposits on the shared money tables                      | Built, not pushed | `feature/ipd-p4d-deposits`; migrations `20261229100000` to `20261229100400`      |
+| Phase 4e: deposit refunds and approvals                            | Built, not pushed | `feature/ipd-p4e-refunds`                                                        |
+| Phase 4f: billing tally, signatures, visit fees                    | Built, not pushed | `feature/ipd-p4f-tally`; migrations `20261229110000` to `20261229110200`         |
+| Phase 4g: bill alert, IPD money and waiting work on dashboard      | Built, not pushed | `feature/ipd-p4g-alerts`                                                         |
+| Phase 4h: Admin take back of a tally charge, cancel guard          | Built, not pushed | `feature/ipd-p4h-fixes`; migrations `20261230100000`, `20261230110000`           |
+| IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                   |
+| Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                  |

@@ -5,7 +5,7 @@ import { staffCopy } from '@/config/staff-copy';
  * Routes live here, the words in staff-copy/ — never hardcode hospital-specific module lists in components.
  */
 
-import { CORE_MODULE_NAV } from './core';
+import { IPD_MODULE_NAV } from './ipd';
 import { OPD_MODULE_NAV } from './opd';
 import { PHARMACY_MODULE_NAV, PHARMACY_PERMISSION_PREFIX } from './pharmacy';
 import { RADIOLOGY_PERMISSION_PREFIX } from '@/config/radiology-permissions';
@@ -17,7 +17,7 @@ export type { ModuleNavConfig } from './types';
 /** Catalog of known clinical modules, merged from one file per module. Dashboard is always added separately. */
 export const MODULE_NAV_BY_CODE: Record<string, ModuleNavConfig> = {
   ...OPD_MODULE_NAV,
-  ...CORE_MODULE_NAV,
+  ...IPD_MODULE_NAV,
   ...PHARMACY_MODULE_NAV,
   ...RADIOLOGY_MODULE_NAV,
 };
@@ -52,13 +52,13 @@ export type ShellNavItem = {
  * Unknown codes are skipped (no hardcoding of a full hospital menu). Pass the person's permissions
  * and an entry that needs one (Pharmacy) is hidden from anyone without it.
  *
- * Entries WITHOUT a permission prefix are placeholders of modules that have no permission codes yet (IPD, Lab,
+ * Entries WITHOUT a permission prefix are placeholders of modules that have no permission codes yet (Lab,
  * ...). They stay visible to every working role, but a person who holds Pharmacy permissions only (a
  * pharmacist) never sees them. When those modules get codes, they get a prefix and follow the main rule.
  */
 /**
  * True when the person holds permissions and every one is a Pharmacy or a Radiology permission (a pharmacist, a
- * technician ...). Such a person has no use for the shared placeholder entries (IPD, Lab).
+ * technician ...). Such a person has no use for the shared placeholder entries (Lab).
  */
 function worksInModulesOnly(permissions: readonly string[] | undefined): boolean {
   const held = permissions ?? [];
