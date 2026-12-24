@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { FakeClock } from '../../common/clock';
-import { createOwnerPrisma } from '../../database/db-test.util';
+import type { Client } from 'pg';
+import { createOwnerPrisma, createPgClient } from '../../database/db-test.util';
 import { bootApp, createKit, prepareTestEnv } from '../../database/hospital-test-kit';
 import { ipdKit, type IpdCast } from '../../database/ipd-test-kit';
 
@@ -514,28 +515,30 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     const dropped = await add(c, a.id, { quantity: 2 });
     await sign(c, [kept, dropped]).expect(200);
     const back = (await reverse(c, dropped).expect(201)).body.id as string;
-    await owner.ipdTallySignature.create({
-      data: { ...scope, tallyEntryId: back, signedBy: c.doctorUserId },
-    });
     const other = await owner.ipdCharge.findFirstOrThrow({ where: { tallyEntryId: kept } });
     await expect(
-      owner.ipdCharge.create({
-        data: {
-          ...scope,
-          entryType: 'REVERSAL',
-          kind: other.kind,
-          source: 'TALLY',
-          chargeDate: other.chargeDate,
-          quantity: other.quantity,
-          unitPricePaise: other.unitPricePaise,
-          amountPaise: other.amountPaise,
-          descriptionSnapshot: 'x',
-          tallyEntryId: dropped,
-          reversesId: other.id,
-          createdBy: c.adminId,
-          createdAt: NOW,
-        },
-      }),
+      owner.$transaction([
+        owner.ipdTallySignature.create({
+          data: { ...scope, tallyEntryId: back, signedBy: c.doctorUserId },
+        }),
+        owner.ipdCharge.create({
+          data: {
+            ...scope,
+            entryType: 'REVERSAL',
+            kind: other.kind,
+            source: 'TALLY',
+            chargeDate: other.chargeDate,
+            quantity: other.quantity,
+            unitPricePaise: other.unitPricePaise,
+            amountPaise: other.amountPaise,
+            descriptionSnapshot: 'x',
+            tallyEntryId: dropped,
+            reversesId: other.id,
+            createdBy: c.adminId,
+            createdAt: NOW,
+          },
+        }),
+      ]),
     ).rejects.toThrow(/signed reversal/);
     await expect(
       owner.ipdTallyEntry.update({ where: { id: visit }, data: { quantity: 9 } }),
@@ -838,12 +841,217 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     await expect(signAs({ ...own, signedBy: c.doctorUserId, reason: 'x' })).rejects.toThrow(
       /ipd_tally_signatures_admin_chk/,
     );
-    await signAs({ ...marked(), tallyEntryId: back });
+    // marked and with a reason, together with the charge it takes off
+    const charged = await owner.ipdCharge.findFirstOrThrow({ where: { tallyEntryId: visit } });
+    const { id: chargeId, ...copy } = charged;
+    await owner.$transaction([
+      owner.ipdTallySignature.create({ data: { ...marked(), tallyEntryId: back } }),
+      owner.ipdCharge.create({
+        data: {
+          ...copy,
+          entryType: 'REVERSAL',
+          reversesId: chargeId,
+          reason: 'x',
+          idempotencyKey: key(),
+        },
+      }),
+    ]);
     await expect(
       owner.ipdTallySignature.updateMany({
         where: { tallyEntryId: back },
         data: { reason: 'Changed' },
       }),
     ).rejects.toThrow(/append-only/);
+  });
+
+  // ------------------------------------------------------------------ money guards step 5, by hand
+
+  type Sql = [string, unknown[]];
+  let rows = 0;
+  const rowId = () => `byhand-${Date.now()}-${(rows += 1)}`;
+  const signatureRow = (c: Cast, admissionId: string, entryId: string, by?: string): Sql => [
+    `INSERT INTO ipd_tally_signatures (id, tenant_id, branch_id, admission_id, tally_entry_id, signed_by)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [rowId(), c.h.tenant, c.h.main, admissionId, entryId, by ?? c.doctorUserId],
+  ];
+  const entryRow = (c: Cast, admissionId: string): Sql => [
+    `INSERT INTO ipd_tally_entries (id, tenant_id, branch_id, admission_id, tally_date, kind,
+       doctor_profile_id, quantity, idempotency_key, created_by)
+     VALUES ($1, $2, $3, $4, '2026-11-23', 'VISIT', $5, 1, $1, $6)`,
+    [rowId(), c.h.tenant, c.h.main, admissionId, c.doctorId, c.nurseId],
+  ];
+  /** A take back of that entry, written by hand as the entry it takes back. */
+  const reversalRow = (c: Cast, admissionId: string, entryId: string): [string, Sql] => {
+    const id = rowId();
+    return [
+      id,
+      [
+        `INSERT INTO ipd_tally_entries (id, tenant_id, branch_id, admission_id, tally_date, kind,
+           doctor_profile_id, quantity, reverses_id, reason, idempotency_key, created_by)
+         VALUES ($1, $2, $3, $4, '2026-11-23', 'VISIT', $5, 1, $6, 'x', $1, $7)`,
+        [id, c.h.tenant, c.h.main, admissionId, c.doctorId, entryId, c.nurseId],
+      ],
+    ];
+  };
+  const chargeRow = (c: Cast, admissionId: string, entryId: string): Sql => [
+    `INSERT INTO ipd_charges (id, tenant_id, branch_id, admission_id, entry_type, kind, source, charge_date,
+       quantity, unit_price_paise, amount_paise, description_snapshot, tally_entry_id, idempotency_key,
+       created_by, created_at)
+     VALUES ($1, $2, $3, $4, 'CHARGE', 'CONSULTANT_VISIT', 'TALLY', '2026-11-23', 1, $5, $5, 'x', $6, $1,
+       $7, now())`,
+    [rowId(), c.h.tenant, c.h.main, admissionId, VISIT_FEE, entryId, c.adminId],
+  ];
+  const discharge = (admissionId: string): Sql => [
+    `UPDATE ipd_admissions SET status = 'DISCHARGED', updated_at = now() WHERE id = $1`,
+    [admissionId],
+  ];
+
+  /** The owner and the application login, each on its own connection. */
+  async function withLogins(run: (login: Client, who: string) => Promise<void>) {
+    for (const who of ['owner', 'app'] as const) {
+      const login = createPgClient(who);
+      await login.connect();
+      try {
+        await run(login, who);
+      } finally {
+        await login.end();
+      }
+    }
+  }
+  /** The statements in one transaction of that hospital; all or none. */
+  async function byHand(login: Client, c: Cast, statements: Sql[], isolation = 'READ COMMITTED') {
+    await login.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+    try {
+      await login.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+      for (const [sql, params] of statements) await login.query(sql, params);
+      await login.query('COMMIT');
+    } catch (error) {
+      await login.query('ROLLBACK');
+      throw error;
+    }
+  }
+  const written = async (admissionId: string) => [
+    await owner.ipdTallyEntry.count({ where: { admissionId } }),
+    await owner.ipdTallySignature.count({ where: { admissionId } }),
+    await owner.ipdCharge.count({ where: { admissionId, source: 'TALLY' } }),
+  ];
+
+  it('never keeps a signature without its charge, nor a signed take back that leaves the charge', async () => {
+    const c = await hospital('SA');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    const charged = await signedVisit(c, a.id);
+    const back = (await reverse(c, charged).expect(201)).body.id as string;
+    const kept = await written(a.id);
+    await withLogins(async (login) => {
+      await expect(byHand(login, c, [signatureRow(c, a.id, waiting)])).rejects.toThrow(
+        /signature and its charge/,
+      );
+      await expect(byHand(login, c, [signatureRow(c, a.id, back)])).rejects.toThrow(
+        /signature and its charge/,
+      );
+      expect(await written(a.id)).toEqual(kept);
+    });
+    // the pair written together is what a signature is
+    await withLogins(async (login, who) => {
+      if (who !== 'app') return;
+      await byHand(login, c, [signatureRow(c, a.id, waiting), chargeRow(c, a.id, waiting)]);
+    });
+    expect((await tallyCharges(a.id)).filter((x) => x.tallyEntryId === waiting)).toHaveLength(1);
+  });
+
+  it('never keeps an entry and its take back both signed when the charge was never written', async () => {
+    const c = await hospital('SE');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    const kept = await written(a.id);
+    await withLogins(async (login) => {
+      const [back, reversal] = reversalRow(c, a.id, waiting);
+      // nothing is live, but the line was never charged, so it could still be charged later
+      await expect(
+        byHand(login, c, [signatureRow(c, a.id, waiting), reversal, signatureRow(c, a.id, back)]),
+      ).rejects.toThrow(/signature and its charge/);
+    });
+    expect(await written(a.id)).toEqual(kept);
+  });
+
+  it('takes no tally entry, signature or tally charge on a discharged admission', async () => {
+    const c = await hospital('SB');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    const kept = await written(a.id);
+    await withLogins(async (login) => {
+      // the discharge in the same transaction, so the signature passed its own check first
+      await expect(
+        byHand(login, c, [
+          signatureRow(c, a.id, waiting),
+          discharge(a.id),
+          chargeRow(c, a.id, waiting),
+        ]),
+      ).rejects.toThrow(/discharged admission takes no tally charge/);
+    });
+    await owner.ipdAdmission.update({ where: { id: a.id }, data: { status: 'DISCHARGED' } });
+    await withLogins(async (login) => {
+      await expect(byHand(login, c, [entryRow(c, a.id)])).rejects.toThrow(
+        /discharged admission takes no tally entry/,
+      );
+      await expect(byHand(login, c, [signatureRow(c, a.id, waiting)])).rejects.toThrow(
+        /discharged admission takes no signature/,
+      );
+    });
+    expect(await written(a.id)).toEqual(kept);
+    // the application says it first, in its own words
+    expect((await sign(c, [waiting]).expect(409)).body.reason).toBe('ADMISSION_CLOSED');
+  });
+
+  it('writes the tally only in a read committed transaction', async () => {
+    const c = await hospital('SC');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    const kept = await written(a.id);
+    await withLogins(async (login) => {
+      for (const level of ['REPEATABLE READ', 'SERIALIZABLE']) {
+        for (const statement of [
+          entryRow(c, a.id),
+          signatureRow(c, a.id, waiting),
+          chargeRow(c, a.id, waiting),
+        ]) {
+          await expect(byHand(login, c, [statement], level)).rejects.toThrow(/read committed/);
+        }
+      }
+    });
+    expect(await written(a.id)).toEqual(kept);
+  });
+
+  it('makes a signature wait for a discharge at the same moment, and then refuses it', async () => {
+    const c = await hospital('SD');
+    const a = await admit(c, 2);
+    const waiting = await add(c, a.id);
+    const first = createPgClient('owner');
+    const second = createPgClient('app');
+    await first.connect();
+    await second.connect();
+    try {
+      await first.query('BEGIN');
+      await first.query(...discharge(a.id));
+      const outcome = byHand(second, c, [
+        signatureRow(c, a.id, waiting),
+        chargeRow(c, a.id, waiting),
+      ]).then(
+        () => 'done',
+        (error: Error) => error.message,
+      );
+      const soFar = await Promise.race([
+        outcome,
+        new Promise<string>((done) => setTimeout(() => done('waiting'), 700)),
+      ]);
+      await first.query('COMMIT');
+      expect(soFar).toBe('waiting');
+      expect(await outcome).toMatch(/discharged admission takes no signature/);
+    } finally {
+      await first.end();
+      await second.end();
+    }
+    expect((await written(a.id)).slice(1)).toEqual([0, 0]);
   });
 });

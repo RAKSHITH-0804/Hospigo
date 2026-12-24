@@ -1878,14 +1878,35 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
     const signer = await prisma.doctorProfile.findUniqueOrThrow({
       where: { id: sampleB.doctor_profiles! },
     });
-    const signature = await prisma.ipdTallySignature.create({
-      data: {
-        ...inpatient,
-        admissionId: admission.id,
-        tallyEntryId: tallyEntry.id,
-        signedBy: signer.userId,
-      },
-    });
+    // a signature commits only together with its charge
+    const [signature] = await prisma.$transaction([
+      prisma.ipdTallySignature.create({
+        data: {
+          ...inpatient,
+          admissionId: admission.id,
+          tallyEntryId: tallyEntry.id,
+          signedBy: signer.userId,
+        },
+      }),
+      prisma.ipdCharge.create({
+        data: {
+          ...inpatient,
+          admissionId: admission.id,
+          entryType: 'CHARGE',
+          kind: 'CONSULTANT_VISIT',
+          source: 'TALLY',
+          chargeDate: new Date('2026-01-01'),
+          quantity: 1,
+          unitPricePaise: 1,
+          amountPaise: 1,
+          descriptionSnapshot: '',
+          tallyEntryId: tallyEntry.id,
+          idempotencyKey: `iso-tally-charge-${stamp}`,
+          createdBy: sampleB.users!,
+          createdAt: new Date(),
+        },
+      }),
+    ]);
     sampleB.ipd_tally_signatures = signature.id;
   });
 
