@@ -130,12 +130,24 @@ export function AdmissionFields({
           disabled={disabled}
           onChange={(e) => onChange({ mlc: e.target.checked })}
         />
-        <Checkbox
-          label={copy.insured}
-          checked={value.insured}
-          disabled={disabled}
-          onChange={(e) => onChange({ insured: e.target.checked })}
-        />
+      </div>
+      <div className="stack-tight">
+        <span className="type-small text-muted-foreground">{copy.billing}</span>
+        {/* self-pay unless Insurance is chosen */}
+        <div role="group" aria-label={copy.billing} className="chip-row">
+          {[false, true].map((insured) => (
+            <Button
+              key={String(insured)}
+              type="button"
+              variant={value.insured === insured ? 'default' : 'outline'}
+              aria-pressed={value.insured === insured}
+              disabled={disabled}
+              onClick={() => onChange({ insured })}
+            >
+              {insured ? copy.insurance : copy.selfPay}
+            </Button>
+          ))}
+        </div>
       </div>
       {value.insured ? (
         <fieldset disabled={disabled} className="form-grid">

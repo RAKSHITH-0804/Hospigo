@@ -248,6 +248,57 @@ describe('New admission', () => {
     expect((body as { idempotencyKey: string }).idempotencyKey.length).toBeGreaterThanOrEqual(8);
   });
 
+  const billing = (scope: ParentNode = document.body) => {
+    const group = within(scope as HTMLElement).getByRole('group', { name: copy.admit.billing });
+    return {
+      selfPay: within(group).getByRole('button', { name: copy.admit.selfPay }),
+      insurance: within(group).getByRole('button', { name: copy.admit.insurance }),
+    };
+  };
+  const admitWithoutBed = async () => {
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    return send.mock.calls[0]![2] as Record<string, unknown>;
+  };
+
+  it('starts at Self-pay; Insurance asks for the insurer and card and says so in the summary', async () => {
+    show(false);
+    await choosePatient();
+    const { selfPay, insurance } = billing();
+    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
+    expect(selfPay.getAttribute('aria-pressed')).toBe('true');
+    expect(insurance.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByLabelText(copy.admit.insurer)).toBeNull();
+    expect(within(summary).getByText(copy.admit.selfPay)).toBeTruthy();
+
+    fireEvent.click(insurance);
+    expect(insurance.getAttribute('aria-pressed')).toBe('true');
+    expect(selfPay.getAttribute('aria-pressed')).toBe('false');
+    expect(within(summary).getByText(copy.admit.insurance)).toBeTruthy();
+    expect(within(summary).queryByText(copy.admit.selfPay)).toBeNull();
+    fireEvent.change(screen.getByLabelText(copy.admit.insurer), {
+      target: { value: 'National Insurance' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.policy), { target: { value: 'NI-1' } });
+    expect(await admitWithoutBed()).toMatchObject({
+      insured: true,
+      insurerName: 'National Insurance',
+      policyNumber: 'NI-1',
+    });
+  });
+
+  it('going back to Self-pay hides the insurer fields and admits as self-pay', async () => {
+    show(false);
+    await choosePatient();
+    fireEvent.click(billing().insurance);
+    fireEvent.click(billing().selfPay);
+    expect(screen.queryByLabelText(copy.admit.insurer)).toBeNull();
+    expect(screen.queryByLabelText(copy.admit.policy)).toBeNull();
+    expect(await admitWithoutBed()).toMatchObject({ insured: false });
+  });
+
   it('shows the rate on the room card and in the summary; a clerk who gives no bed still sees them', async () => {
     const { unmount } = show();
     await choosePatient();
@@ -642,6 +693,32 @@ describe('Admissions list and patient file', () => {
       'PUT',
       'admissions/adm-1/details',
       expect.objectContaining({ version: 0, reason: 'Dengue', consultantId: 'doc-1', mlc: true }),
+    );
+  });
+
+  it('edits the billing type: the recorded one is pressed, and a change is sent', async () => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve({ ok: true, data: path === 'doctors' ? { items: [] } : file }),
+    );
+    render(view({ canEdit: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.edit)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    const group = within(dialog).getByRole('group', { name: copy.admit.billing });
+    const press = (name: string) => within(group).getByRole('button', { name });
+    expect(press(copy.admit.selfPay).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(press(copy.admit.insurance));
+    fireEvent.change(within(dialog).getByLabelText(copy.admit.insurer), {
+      target: { value: 'National Insurance' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.setup.save }));
+    });
+    expect(send).toHaveBeenCalledWith(
+      'PUT',
+      'admissions/adm-1/details',
+      expect.objectContaining({ insured: true, insurerName: 'National Insurance' }),
     );
   });
 

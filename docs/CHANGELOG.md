@@ -6,6 +6,7 @@
 - Row buttons all have a border and are no longer cut off; the Admissions list stacks its rows when the window is too narrow for them.
 - A form that is refused marks the bad boxes, says why under each, and moves to the first one (inpatient forms and the Bill numbers windows). Typing "1.0" as a start number no longer breaks that page.
 - Whole app: tables that ran off their card now stack their rows; links and text buttons have a border; the page name in the top bar is not chopped; the dashboard's % column shows; bed boxes are larger on touch screens. Found and not done: [plans/ui-sweep-followups.md](plans/ui-sweep-followups.md).
+- New admission and Edit details: two buttons, Self-pay and Insurance, instead of the "Insurance patient" tick box. Browser autofill no longer throws a keyboard error.
 
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 

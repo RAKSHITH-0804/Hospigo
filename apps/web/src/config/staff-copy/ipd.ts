@@ -307,7 +307,6 @@ export const ipdCopy = {
     reason: 'Reason for admission',
     referredBy: 'Referred by (if outside)',
     mlc: 'Medico-legal case (MLC)',
-    insured: 'Insurance patient',
     insurer: 'Insurer',
     policy: 'Policy or card number',
     admittedAt: 'Admission date and time (empty means now)',

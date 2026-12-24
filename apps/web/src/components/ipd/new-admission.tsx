@@ -23,6 +23,7 @@ import {
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FieldError, InputField } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
@@ -533,7 +534,12 @@ export function NewAdmissionScreen({
                 ...(depositPaise
                   ? [[copy.summaryDeposit, formatPaise(depositPaise)] as [string, string]]
                   : []),
-                [copy.billing, form.insured ? copy.insurance : copy.selfPay],
+                [
+                  copy.billing,
+                  <Badge key="billing" variant={form.insured ? 'info' : 'neutral'}>
+                    {form.insured ? copy.insurance : copy.selfPay}
+                  </Badge>,
+                ],
               ]}
             />
             <p className="type-small text-muted-foreground">{copy.ipNote}</p>
