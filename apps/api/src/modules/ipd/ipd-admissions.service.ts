@@ -26,7 +26,7 @@ import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
 import { BED_INCLUDE, bedView } from './ipd-bed-view';
 import { alertedAdmissions } from './ipd-alert';
-import { heldByAdmission } from './ipd-money.shared';
+import { assertDiscountsStillCovered, heldByAdmission, totalsOf } from './ipd-money.shared';
 import { signableOf } from './ipd-tally-state';
 import {
   asDate,
@@ -460,6 +460,19 @@ export class IpdAdmissionsService {
         from,
         now,
       });
+      // dated at the recorded time, a first bed also carries the days a correction added before it
+      if (
+        admitted < admission.admittedAt &&
+        taken.from.getTime() === admission.admittedAt.getTime()
+      ) {
+        await this.freeInFirstBed(
+          tx,
+          actor,
+          id,
+          { bedId: input.bedId, fromAt: taken.from },
+          admitted,
+        );
+      }
       await tx.ipdBedAssignment.create({
         data: {
           tenantId: actor.tenantId,
@@ -498,6 +511,8 @@ export class IpdAdmissionsService {
         from: at,
         now,
       });
+      // a move recorded late to a cheaper room takes charges away: the discounts given must still fit
+      const before = await totalsOf(tx, actor.tenantId, id);
       await tx.ipdBedAssignment.update({
         where: { id: current.id },
         data: { toAt: taken.from, endedBy: actor.userId },
@@ -520,6 +535,7 @@ export class IpdAdmissionsService {
       });
       await this.audit(tx, actor, IPD_AUDIT.transferCreate, admission);
       await bringUpToDate(tx, actor, id, now);
+      await assertDiscountsStillCovered(tx, actor.tenantId, id, before);
       return { id };
     });
   }
@@ -573,8 +589,52 @@ export class IpdAdmissionsService {
   }
 
   /**
+   * The days before a bed row are charged to the first bed when the patient went straight into it (see
+   * bedOfDay). So an earlier time may not reach into another patient's stay in that bed, by any amount; leaving
+   * at exactly that time is fine, and a time typed in the same minute means that moment. A cancelled admission
+   * was entered in error: nobody was there. No new stay can appear before ours meanwhile (see takeBed), and
+   * cleaning and switched-off times have no history to check.
+   */
+  private async freeInFirstBed(
+    tx: TenantTx,
+    actor: IpdActor,
+    admissionId: string,
+    first: { bedId: string; fromAt: Date },
+    at: Date,
+  ): Promise<Date> {
+    // two stays starting at the same instant look at each other's correction: one of them goes first
+    await tx.ipdBed.updateMany({
+      where: { id: first.bedId, tenantId: actor.tenantId, branchId: actor.branchId },
+      data: { updatedAt: this.clock.now() },
+    });
+    const last = await tx.ipdBedAssignment.findFirst({
+      where: {
+        tenantId: actor.tenantId,
+        bedId: first.bedId,
+        admissionId: { not: admissionId },
+        admission: { status: { not: 'CANCELLED' } },
+        // a stay that starts at the same instant counts only when it already has earlier days here
+        OR: [
+          { fromAt: { lt: first.fromAt } },
+          {
+            fromAt: first.fromAt,
+            admission: { admittedAt: first.fromAt, correctedAdmittedAt: { lt: first.fromAt } },
+          },
+        ],
+      },
+      orderBy: { toAt: { sort: 'desc', nulls: 'first' } },
+      select: { toAt: true },
+    });
+    if (!last) return at;
+    if (!last.toAt) return conflict('BED_NOT_FREE_THEN');
+    const from = notBefore(at, last.toAt);
+    return from < last.toAt ? conflict('BED_NOT_FREE_THEN') : from;
+  }
+
+  /**
    * Say when the patient was really admitted. The recorded time and the bed history stay as they are;
-   * the correction may not pass the first bed move, nor go far before the recorded time.
+   * the correction may not pass the first bed move, nor go far before the recorded time, nor charge a bed
+   * another patient had, nor take charges away from under the discounts given.
    */
   async correctTime(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
@@ -583,15 +643,20 @@ export class IpdAdmissionsService {
       const admission = await this.lockActive(tx, actor, id);
       if (admission.detailsVersion !== input.version) return conflict('DETAILS_CHANGED');
       const before = admittedTime(admission);
-      const at = notBefore(input.at, admission.admittedAt);
+      let at = notBefore(input.at, admission.admittedAt);
       const earliest = admission.admittedAt.getTime() - ADMISSION_LIMITS.backDays * 86_400_000;
       if (at.getTime() < earliest) return invalid('at', 'CORRECTION_TOO_EARLY');
       if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
       const first = await tx.ipdBedAssignment.findFirst({
         where: { tenantId: actor.tenantId, admissionId: id },
         orderBy: [{ fromAt: 'asc' }, { createdAt: 'asc' }],
-        select: { fromAt: true, toAt: true },
+        select: { bedId: true, fromAt: true, toAt: true },
       });
+      const straightIntoBed = first?.fromAt.getTime() === admission.admittedAt.getTime();
+      if (first && straightIntoBed && at < admission.admittedAt && at < before) {
+        at = await this.freeInFirstBed(tx, actor, id, first, at);
+        if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
+      }
       // someone who waited was admitted before the bed was given, never after it
       if (first && first.fromAt > admission.admittedAt && at > first.fromAt) {
         return invalid('at', 'AFTER_BED_GIVEN');
@@ -618,6 +683,7 @@ export class IpdAdmissionsService {
       if ((await signableOf(tx, actor.tenantId, entries)).length > 0) {
         return invalid('at', 'TALLY_BEFORE_TIME');
       }
+      const totals = await totalsOf(tx, actor.tenantId, id);
       await tx.ipdAdmission.update({
         where: { id },
         data: { correctedAdmittedAt: at, detailsVersion: { increment: 1 } },
@@ -626,6 +692,7 @@ export class IpdAdmissionsService {
       await this.record(tx, actor, id, [change], input.reason, now);
       await this.audit(tx, actor, IPD_AUDIT.admissionTimeUpdate, admission);
       await bringUpToDate(tx, actor, id, now);
+      await assertDiscountsStillCovered(tx, actor.tenantId, id, totals);
       return { id };
     });
   }

@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { FakeClock } from '../../common/clock';
-import { createOwnerPrisma } from '../../database/db-test.util';
+import { createOwnerPrisma, createPgClient } from '../../database/db-test.util';
 import { bootApp, createKit, prepareTestEnv } from '../../database/hospital-test-kit';
 import type { KitHospital } from '../../database/hospital-test-kit';
 import { IP_NUMBER_FORMAT, IP_RESET_DEFAULT, ipResetToStored } from '../numbering/ip-number';
@@ -507,21 +507,28 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     }
   });
 
-  it('when a repost leaves the discounts too high, only taking a discount back is allowed', async () => {
+  /** A discount written past the service: an account already above its charges, as old data could be. */
+  async function discountByHand(c: Cast, admissionId: string, amountPaise: number) {
+    return owner.ipdDiscount.create({
+      data: {
+        tenantId: c.h.tenant,
+        branchId: c.h.main,
+        admissionId,
+        entryType: 'DISCOUNT',
+        amountPaise,
+        reason: 'Hardship',
+        idempotencyKey: key(),
+        approvedBy: c.userId,
+        createdAt: NOW,
+      },
+    });
+  }
+
+  it('while the discounts are too high, only taking a discount back is allowed', async () => {
     const c = await hospital('MK');
     const a = await admit(c, 2, 2);
     await refresh(c, a.id);
-    const given = await post(
-      `admissions/${a.id}/discounts`,
-      c.admin,
-      discount(2 * (DELUXE + NURSING + DUTY)),
-    ).expect(201);
-    await post(`admissions/${a.id}/transfer`, c.reception, {
-      bedId: c.beds[0],
-      fromBedId: c.beds[2],
-      at: ago(2),
-      reason: 'Cheaper room',
-    }).expect(200);
+    const given = await discountByHand(c, a.id, 10 * PER_DAY);
     expect((await account(c, a.id)).discountAboveCharges).toBe(true);
     for (const res of [
       await post(`admissions/${a.id}/charges`, c.reception, charge()),
@@ -529,7 +536,340 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     ]) {
       expect([res.status, res.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
     }
-    await post(`discounts/${given.body.id}/reverse`, c.admin, reason()).expect(200);
+    await post(`discounts/${given.id}/reverse`, c.admin, reason()).expect(200);
+    expect((await account(c, a.id)).discountAboveCharges).toBe(false);
+  });
+
+  // ------------------------------------------------------------------ changes of the stay that are refused
+
+  const fileOf = async (c: Cast, id: string) =>
+    (await get(`admissions/${id}`, c.reception).expect(200)).body;
+  const correct = async (c: Cast, id: string, at: string) =>
+    post(`admissions/${id}/admitted-time`, c.admin, {
+      version: (await fileOf(c, id)).version,
+      at,
+      reason: 'Recorded wrongly',
+    });
+  const move = (c: Cast, id: string, from: number, to: number, at?: string) =>
+    post(`admissions/${id}/transfer`, c.reception, {
+      bedId: c.beds[to],
+      fromBedId: c.beds[from],
+      reason: 'Other room',
+      ...(at ? { at } : {}),
+    });
+  const cleanBeds = (c: Cast) =>
+    owner.ipdBed.updateMany({ where: { tenantId: c.h.tenant }, data: { cleaningSince: null } });
+  /** Everything a correction or a move writes, to show a refusal left none of it. */
+  const snapshot = async (c: Cast, admissionId: string) => ({
+    admission: await owner.ipdAdmission.findUniqueOrThrow({
+      where: { id: admissionId },
+      select: { correctedAdmittedAt: true, detailsVersion: true, updatedAt: true },
+    }),
+    changes: await owner.ipdAdmissionChange.count({ where: { admissionId } }),
+    beds: await owner.ipdBedAssignment.findMany({
+      where: { admissionId },
+      orderBy: { fromAt: 'asc' },
+      select: { bedId: true, fromAt: true, toAt: true },
+    }),
+    cleaning: await owner.ipdBed.count({
+      where: { tenantId: c.h.tenant, cleaningSince: { not: null } },
+    }),
+    charges: await owner.ipdCharge.count({ where: { admissionId } }),
+    // the feature's own lines; the activity log also notes a refused request, which is right
+    audit: await owner.auditLog.count({ where: { entityId: admissionId, source: 'EXPLICIT' } }),
+  });
+
+  /** A patient who had bed G1 from six days ago until `left`, then one who is in it from now. */
+  async function twoInOneBed(label: string, left = ago(3)) {
+    const c = await hospital(label);
+    const before = await admit(c, 6, 0);
+    await move(c, before.id, 0, 1, left).expect(200);
+    await cleanBeds(c);
+    const after = await admit(c, 0, 0);
+    return { c, before, after };
+  }
+
+  it('refuses an earlier time that would charge a bed another patient had', async () => {
+    const { c, after } = await twoInOneBed('NA');
+    const kept = await snapshot(c, after.id);
+    // one minute into the other stay is already too much
+    const at = new Date(Date.parse(ago(3)) - 60_000).toISOString();
+    for (const time of [ago(4), at]) {
+      const refused = await correct(c, after.id, time);
+      expect([refused.status, refused.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+    }
+    expect(await snapshot(c, after.id)).toEqual(kept);
+    // leaving at exactly that time is fine
+    await correct(c, after.id, ago(3)).then((r) => expect(r.status).toBe(200));
+    expect((await account(c, after.id)).postedPaise).toBe(3 * PER_DAY);
+  });
+
+  it('reads a time typed in the minute the other patient left as that moment', async () => {
+    const left = new Date(Date.parse(ago(3)) + 30_000).toISOString();
+    const { c, after } = await twoInOneBed('NB', left);
+    await correct(c, after.id, ago(3)).then((r) => expect(r.status).toBe(200));
+    expect((await fileOf(c, after.id)).admittedAt).toBe(left);
+  });
+
+  it('does not count a cancelled admission as having had the bed', async () => {
+    const c = await hospital('NC');
+    const wrong = await admit(c, 6, 0);
+    await post(`admissions/${wrong.id}/cancel`, c.admin, { reason: 'Wrong patient' }).expect(200);
+    await cleanBeds(c);
+    const after = await admit(c, 0, 0);
+    await correct(c, after.id, ago(4)).then((r) => expect(r.status).toBe(200));
+  });
+
+  it('checks the first bed also after a move, and not at all for someone who waited', async () => {
+    const { c, after } = await twoInOneBed('ND');
+    const waiting = await admit(c, 0, null);
+    await move(c, after.id, 0, 2).expect(200);
+    await cleanBeds(c);
+    const refused = await correct(c, after.id, ago(4));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+    // the waiting patient is given the same bed later: no day before it is charged to it
+    clock.set(new Date(NOW.getTime() + 7_200_000));
+    await post(`admissions/${waiting.id}/bed`, c.reception, { bedId: c.beds[0] }).expect(200);
+    const earlier = await correct(c, waiting.id, ago(4));
+    clock.set(NOW);
+    expect(earlier.status).toBe(200);
+    const rent = await owner.ipdCharge.count({
+      where: { admissionId: waiting.id, kind: 'ROOM_RENT' },
+    });
+    expect(rent).toBe(0);
+  });
+
+  it('refuses a late first bed that would take on corrected days another patient had it', async () => {
+    const c = await hospital('NK');
+    const before = await admit(c, 6, 0);
+    await move(c, before.id, 0, 1, ago(3)).expect(200);
+    await cleanBeds(c);
+    const waiting = await admit(c, 0, null);
+    await correct(c, waiting.id, ago(4)).then((r) => expect(r.status).toBe(200));
+    const give = (bed: number) =>
+      post(`admissions/${waiting.id}/bed`, c.reception, { bedId: c.beds[bed], at: ago(0) });
+    // dated at the recorded time, the bed would carry the four days before it
+    const refused = await give(0);
+    expect([refused.status, refused.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+    expect(await owner.ipdBedAssignment.count({ where: { admissionId: waiting.id } })).toBe(0);
+    // a bed nobody had then
+    await give(2).then((r) => expect(r.status).toBe(200));
+  });
+
+  it('still allows a correction when someone else had the first bed only after this patient', async () => {
+    const c = await hospital('NL');
+    const first = await admit(c, 3, 2);
+    await move(c, first.id, 2, 0, ago(2)).expect(200);
+    await cleanBeds(c);
+    await admit(c, 0, 2);
+    await correct(c, first.id, ago(4)).then((r) => expect(r.status).toBe(200));
+    // the added day is the first bed's room
+    expect((await account(c, first.id)).postedPaise).toBe(
+      2 * (DELUXE + NURSING + DUTY) + 2 * PER_DAY,
+    );
+  });
+
+  /** A patient straight into bed G1 and moved out at that very instant, so their stay there has no length. */
+  async function leftAtOnce(c: Cast) {
+    const gone = await admit(c, 0, 0);
+    await move(c, gone.id, 0, 1, ago(0)).expect(200);
+    await cleanBeds(c);
+    return gone;
+  }
+
+  it('does not let a second patient take a bed for the same earlier days from the same instant', async () => {
+    const c = await hospital('NM');
+    const gone = await admit(c, 0, 0);
+    await correct(c, gone.id, ago(3)).then((r) => expect(r.status).toBe(200));
+    await move(c, gone.id, 0, 1, ago(0)).expect(200);
+    await cleanBeds(c);
+    // someone who waited, corrected earlier, then given that bed at the recorded time
+    const waiting = await admit(c, 0, null);
+    await correct(c, waiting.id, ago(3)).then((r) => expect(r.status).toBe(200));
+    const given = await post(`admissions/${waiting.id}/bed`, c.reception, {
+      bedId: c.beds[0],
+      at: ago(0),
+    });
+    expect([given.status, given.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+    // someone straight into it, then corrected
+    const next = await admit(c, 0, 0);
+    const refused = await correct(c, next.id, ago(3));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+  });
+
+  it('gives the earlier days of a bed to only one of two stays that start at the same instant', async () => {
+    const c = await hospital('NN');
+    const gone = await leftAtOnce(c);
+    const next = await admit(c, 0, 0);
+    // the stay of no length had no earlier days there, so this one may have them
+    await correct(c, next.id, ago(3)).then((r) => expect(r.status).toBe(200));
+    const refused = await correct(c, gone.id, ago(3));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'BED_NOT_FREE_THEN']);
+  });
+
+  it('lets the patient who left at once be corrected while the next one has no earlier days', async () => {
+    const c = await hospital('NO');
+    const gone = await leftAtOnce(c);
+    await admit(c, 0, 0);
+    await correct(c, gone.id, ago(3)).then((r) => expect(r.status).toBe(200));
+  });
+
+  it('judges two corrections of stays that start at the same instant one after the other', async () => {
+    const c = await hospital('NP');
+    const gone = await leftAtOnce(c);
+    const next = await admit(c, 0, 0);
+    const db = createPgClient('owner');
+    await db.connect();
+    try {
+      // the other correction, saved but not yet committed: it holds the bed row
+      await db.query('BEGIN');
+      await db.query('UPDATE ipd_beds SET updated_at = now() WHERE id = $1', [c.beds[0]]);
+      await db.query('UPDATE ipd_admissions SET corrected_admitted_at = $1 WHERE id = $2', [
+        ago(3),
+        gone.id,
+      ]);
+      const outcome = correct(c, next.id, ago(3)).then((r) => `${r.status} ${r.body.reason}`);
+      const soFar = await Promise.race([
+        outcome,
+        new Promise<string>((done) => setTimeout(() => done('waiting'), 1_000)),
+      ]);
+      await db.query('COMMIT');
+      expect(soFar).toBe('waiting');
+      expect(await outcome).toBe('409 BED_NOT_FREE_THEN');
+    } finally {
+      await db.end();
+    }
+  });
+
+  it('refuses a later time that would leave the discounts above the charges, changing nothing', async () => {
+    const c = await hospital('NE');
+    const a = await admit(c, 3);
+    await refresh(c, a.id);
+    await post(`admissions/${a.id}/discounts`, c.admin, discount(2 * PER_DAY)).expect(201);
+    const kept = await snapshot(c, a.id);
+    const refused = await correct(c, a.id, ago(1));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
+    expect(await snapshot(c, a.id)).toEqual(kept);
+    expect((await account(c, a.id)).postedPaise).toBe(3 * PER_DAY);
+    // two days still cover the discount
+    await correct(c, a.id, ago(2)).then((r) => expect(r.status).toBe(200));
+    expect(await account(c, a.id)).toMatchObject({
+      postedPaise: 2 * PER_DAY,
+      discountAboveCharges: false,
+    });
+  });
+
+  it('lets a correction partly repair an account already above, but not make it worse', async () => {
+    const c = await hospital('NF');
+    const a = await admit(c, 2);
+    await refresh(c, a.id);
+    await discountByHand(c, a.id, 10 * PER_DAY);
+    const refused = await correct(c, a.id, ago(1));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
+    await correct(c, a.id, ago(4)).then((r) => expect(r.status).toBe(200));
+    expect(await account(c, a.id)).toMatchObject({
+      postedPaise: 4 * PER_DAY,
+      discountAboveCharges: true,
+    });
+  });
+
+  it('refuses a move recorded late to a cheaper room that does the same, changing nothing', async () => {
+    const c = await hospital('NG');
+    const a = await admit(c, 2, 2);
+    await refresh(c, a.id);
+    await post(
+      `admissions/${a.id}/discounts`,
+      c.admin,
+      discount(2 * (DELUXE + NURSING + DUTY)),
+    ).expect(201);
+    const kept = await snapshot(c, a.id);
+    const refused = await move(c, a.id, 2, 0, ago(2));
+    expect([refused.status, refused.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
+    expect(await snapshot(c, a.id)).toEqual(kept);
+    expect((await account(c, a.id)).discountAboveCharges).toBe(false);
+    // the same move from now takes no past day away
+    await move(c, a.id, 2, 0).expect(200);
+    expect((await account(c, a.id)).postedPaise).toBe(2 * (DELUXE + NURSING + DUTY));
+  });
+
+  /**
+   * Runs `request` while a discount of another request is saved but not yet committed: the change of the stay
+   * must wait for it and then judge the account with it.
+   */
+  async function duringADiscount(
+    c: Cast,
+    admissionId: string,
+    amountPaise: number,
+    request: () => PromiseLike<{ status: number; body: { reason?: string } }>,
+  ) {
+    const db = createPgClient('owner');
+    await db.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('UPDATE ipd_admissions SET updated_at = now() WHERE id = $1', [admissionId]);
+      await db.query(
+        `INSERT INTO ipd_discounts (id, tenant_id, branch_id, admission_id, entry_type, amount_paise, reason,
+           idempotency_key, approved_by, created_at)
+         VALUES ($1, $2, $3, $4, 'DISCOUNT', $5, 'Hardship', $1, $6, $7)`,
+        [key(), c.h.tenant, c.h.main, admissionId, amountPaise, c.userId, NOW],
+      );
+      const answer = Promise.resolve(request());
+      const waited = await Promise.race([
+        answer.then(() => false),
+        new Promise<boolean>((done) => setTimeout(() => done(true), 700)),
+      ]);
+      await db.query('COMMIT');
+      expect(waited).toBe(true);
+      return await answer;
+    } finally {
+      await db.end();
+    }
+  }
+
+  it('a correction waits for a discount being saved at the same moment, and then refuses', async () => {
+    const c = await hospital('NH');
+    const a = await admit(c, 3);
+    await refresh(c, a.id);
+    const version = (await fileOf(c, a.id)).version;
+    const res = await duringADiscount(c, a.id, 2 * PER_DAY, () =>
+      post(`admissions/${a.id}/admitted-time`, c.admin, {
+        version,
+        at: ago(1),
+        reason: 'Recorded wrongly',
+      }),
+    );
+    expect([res.status, res.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
+    expect((await account(c, a.id)).postedPaise).toBe(3 * PER_DAY);
+  });
+
+  it('a late move waits for a discount being saved at the same moment, and then refuses', async () => {
+    const c = await hospital('NI');
+    const a = await admit(c, 2, 2);
+    await refresh(c, a.id);
+    const res = await duringADiscount(c, a.id, 2 * (DELUXE + NURSING + DUTY), () =>
+      move(c, a.id, 2, 0, ago(2)),
+    );
+    expect([res.status, res.body.reason]).toEqual([409, 'DISCOUNT_ABOVE_CHARGES']);
+    expect(await owner.ipdBedAssignment.count({ where: { admissionId: a.id } })).toBe(1);
+  });
+
+  it('a discount and a correction sent together never leave discounts above charges', async () => {
+    const c = await hospital('NJ');
+    const a = await admit(c, 3);
+    await refresh(c, a.id);
+    const version = (await fileOf(c, a.id)).version;
+    const [given, corrected] = await Promise.all([
+      post(`admissions/${a.id}/discounts`, c.admin, discount(2 * PER_DAY)),
+      post(`admissions/${a.id}/admitted-time`, c.admin, {
+        version,
+        at: ago(1),
+        reason: 'Recorded wrongly',
+      }),
+    ]);
+    expect([given, corrected].filter((r) => r.status < 300)).toHaveLength(1);
+    expect([given, corrected].find((r) => r.status === 409)?.body.reason).toBe(
+      'DISCOUNT_ABOVE_CHARGES',
+    );
     expect((await account(c, a.id)).discountAboveCharges).toBe(false);
   });
 

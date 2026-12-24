@@ -47,3 +47,5 @@ It is **frozen as Phase 2**: new modules do not go into it. A module collection 
 `hospigo-ipd-setup` and `hospigo-ipd-admissions` run on the development database (Nandavana): environment `baseUrl`, `superadminPassword`, `staffPassword`. The setup one removes what it made; the admissions one leaves `MT-` patients admitted (there is no discharge yet).
 
 The IPD money collections (`hospigo-ipd-charges`, `-deposits`, `-refunds`, `-tally`, `-alerts`) use the same environment. Each admits its own `MT-` patient; money rows are append only and stay. The alerts one changes the branch's alert amount and puts it back.
+
+`hospigo-money-guards` (same environment) shows the two refusals: an admission time moved back into another patient's stay, and a change that would leave discounts above charges. Each run adds its own `MT-` rooms and patients, cancels the admissions and switches its rooms off.
