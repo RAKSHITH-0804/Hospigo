@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { SelectField } from '@/components/ui/field';
+import { FieldError, SelectField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
@@ -39,6 +39,7 @@ export function BedPicker({
   reloadKey = 0,
   variant = 'cards',
   rates,
+  error: missing,
 }: {
   /** The patient's sex code (null: not recorded); undefined while no patient is chosen. */
   gender: string | null | undefined;
@@ -52,11 +53,14 @@ export function BedPicker({
   variant?: 'cards' | 'select';
   /** Today's rate by category id, where rates are shown (New admission and Transfer). */
   rates?: ReadonlyMap<string, number | null>;
+  /** The short line when a form was stopped because of the bed. */
+  error?: string;
 }) {
   const copy = staffCopy.ipd.picker;
   const [board, setBoard] = useState<Rooms | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState('');
+  const errorId = useId();
 
   useEffect(() => {
     let alive = true;
@@ -130,6 +134,7 @@ export function BedPicker({
           <SelectField
             label={copy.categories}
             value={category}
+            error={missing && !category ? staffCopy.ipd.fieldErrors.category : undefined}
             onChange={(e) => {
               setCategory(e.target.value);
               // what the list shows is what will be sent
@@ -146,6 +151,7 @@ export function BedPicker({
           <SelectField
             label={copy.freeBed}
             value={value}
+            error={category ? missing : undefined}
             onChange={(e) => onChange(e.target.value)}
           >
             <option value="">{copy.chooseBed}</option>
@@ -162,15 +168,33 @@ export function BedPicker({
     );
   }
 
+  // the outline goes on the step that is still to be done: a category first, then one of its beds
+  const onBeds = Boolean(category) && beds.length > 0;
+  const describedBy = (here: boolean) => (missing && here ? errorId : undefined);
+  const bad = (here: boolean) =>
+    missing && here
+      ? {
+          'data-invalid': true,
+          'aria-invalid': true as const,
+          'aria-describedby': errorId,
+        }
+      : {};
+
   return (
     <div className="section-stack">
-      <div role="group" aria-label={copy.categories} className="ipd-bed-grid">
+      <div
+        role="group"
+        aria-label={copy.categories}
+        className="ipd-bed-grid field-invalid-group"
+        {...bad(!onBeds)}
+      >
         {categories.map((c) => (
           <button
             key={c.id}
             type="button"
             className="ipd-bed ipd-choice"
             aria-pressed={category === c.id}
+            aria-describedby={describedBy(!onBeds)}
             onClick={() => setCategory(c.id)}
           >
             <span className="type-label-strong">{c.name}</span>
@@ -196,23 +220,39 @@ export function BedPicker({
                 name: board.categories.find((c) => c.id === category)?.name ?? '',
               })}
             </p>
-            <div role="group" aria-label={copy.wards} className="cluster">
-              {beds.map((b) => (
-                <Button
-                  key={b.id}
-                  type="button"
-                  size="sm"
-                  variant={value === b.id ? 'default' : 'outline'}
-                  aria-pressed={value === b.id}
-                  onClick={() => onChange(b.id)}
-                >
-                  {b.label}
-                </Button>
+            <div
+              role="group"
+              aria-label={copy.wards}
+              className="bed-ward-list field-invalid-group"
+              {...bad(true)}
+            >
+              {shown.map(({ ward, beds: list }) => (
+                <div key={ward.id} className="stack-tight">
+                  <span className="type-label">{ward.name}</span>
+                  <div className="bed-chips">
+                    {list.map((b) => (
+                      <Button
+                        key={b.id}
+                        type="button"
+                        size="sm"
+                        variant={value === b.id ? 'default' : 'outline'}
+                        className="bed-chip"
+                        aria-label={bedName(ward.name, b.bedNo, ward.beds.length)}
+                        aria-pressed={value === b.id}
+                        aria-describedby={describedBy(true)}
+                        onClick={() => onChange(b.id)}
+                      >
+                        {b.bedNo}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
         )
       ) : null}
+      {missing ? <FieldError id={errorId}>{missing}</FieldError> : null}
       {hidden ? <p className="type-small text-muted-foreground">{copy.sexOnly}</p> : null}
       {chosen ? (
         <p className="type-label" role="status">

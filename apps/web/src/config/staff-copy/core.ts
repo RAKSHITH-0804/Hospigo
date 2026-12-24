@@ -2742,6 +2742,14 @@ export const coreCopy = {
       startLabel: 'The next number should be',
       reasonLabel: 'Reason',
       startInvalid: 'Type a whole number of 1 or more.',
+      /** The short line under the field that stopped a window (the message above says the whole sentence). */
+      fieldErrors: {
+        startNeeded: 'Start number is needed',
+        startWhole: 'Enter a whole number from 1',
+        startHigher: 'Enter a higher number',
+        startUsed: 'That number is already used',
+        reason: 'Reason is needed',
+      },
       save: 'Save',
       saveStart: 'Raise the count',
       saving: 'Saving…',

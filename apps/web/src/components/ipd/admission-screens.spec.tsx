@@ -5,6 +5,7 @@ import { BedBoardScreen } from '@/components/ipd/bed-board';
 import { NewAdmissionScreen } from '@/components/ipd/new-admission';
 import { PatientFile } from '@/components/ipd/patient-file';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
@@ -209,19 +210,33 @@ describe('New admission', () => {
   it('asks for the patient and a bed, then admits once with the chosen bed', async () => {
     show();
     const admit = screen.getByRole('button', { name: copy.admit.confirm });
+    const lines = copy.fieldErrors;
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needPatient);
+    expect(banner()).toBe(copy.admit.needPatient);
+    expect(lineOf(screen.getByLabelText(copy.admit.search))).toBe(lines.patient);
+    expect(document.activeElement).toBe(screen.getByLabelText(copy.admit.search));
     await choosePatient();
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needDoctor);
-    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    expect(banner()).toBe(copy.admit.needDoctor);
+    const consultant = screen.getByLabelText(copy.admit.consultant);
+    const reason = screen.getByLabelText(copy.admit.reason);
+    expect(lineOf(consultant)).toBe(lines.consultant);
+    expect(lineOf(reason)).toBe(lines.reason);
+    expect(document.activeElement).toBe(consultant);
+    fireEvent.change(consultant, { target: { value: 'd-1' } });
+    expect(lineOf(consultant)).toBeNull();
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needReason);
-    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    expect(banner()).toBe(copy.admit.needReason);
+    expect(document.activeElement).toBe(reason);
+    fireEvent.change(reason, { target: { value: 'Fever' } });
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needBed);
+    expect(banner()).toBe(copy.admit.needBed);
     fireEvent.click(await screen.findByRole('button', { name: /General/ }));
+    fireEvent.click(admit);
+    // the free beds are the next step: they are marked, with the line under them
+    expect(lineOf(screen.getByRole('group', { name: copy.picker.wards }))).toBe(lines.bed);
     fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    expect(screen.queryByText(lines.bed)).toBeNull();
     fireEvent.click(admit);
     fireEvent.click(admit);
     await waitFor(() => expect(push).toHaveBeenCalledWith('/app/ipd/admissions/adm-9'));
@@ -288,9 +303,8 @@ describe('New admission', () => {
     fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
     fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
     fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      copy.errors.conflicts.PATIENT_ALREADY_ADMITTED,
-    );
+    await waitFor(() => expect(banner()).toBe(copy.errors.conflicts.PATIENT_ALREADY_ADMITTED));
+    expect(screen.getByText(copy.fieldErrors.patientAdmitted)).toBeTruthy();
     expect(send.mock.calls[0]![2]).not.toHaveProperty('bedId');
   });
 });

@@ -2,11 +2,19 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AdmissionFields, AttenderFields, EMPTY_DETAILS } from '@/components/ipd/admission-fields';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  AdmissionFields,
+  AttenderFields,
+  detailFieldMap,
+  EMPTY_DETAILS,
+} from '@/components/ipd/admission-fields';
+import { bedConflicts } from '@/components/ipd/bed-dialogs';
 import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
 import {
   depositBody,
+  depositFieldMap,
+  isDepositProblem,
   DepositFields,
   NO_DEPOSIT,
   useDepositOptions,
@@ -16,17 +24,19 @@ import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { InputField } from '@/components/ui/field';
+import { FieldError, InputField } from '@/components/ui/field';
+import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { IpdDoctor } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
+import { cn } from '@/lib/utils';
 import { ABORTED_CODE, buildListPath, patientsApi } from '@/lib/patients/client';
 import { ageDisplay, genderLabel } from '@/lib/patients/format';
 import type { PatientListItem, PatientListResponse } from '@/lib/patients/types';
@@ -70,6 +80,9 @@ export function NewAdmissionScreen({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const lines = staffCopy.ipd.fieldErrors;
+  const fields = useFieldErrors<HTMLDivElement>();
+  const patientErrorId = useId();
   // one key for one admission: a double click or a retry cannot admit twice
   const key = useRef(newIdempotencyKey());
   const half = useRef(false);
@@ -111,7 +124,10 @@ export function NewAdmissionScreen({
     };
   }, [query, patient]);
 
-  const patch = (next: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...next }));
+  const patch = (next: Partial<typeof EMPTY>) => {
+    fields.clear(...Object.keys(next));
+    setForm((f) => ({ ...f, ...next }));
+  };
 
   function choose(next: PatientListItem | null) {
     // what was typed for one patient never goes to another
@@ -124,6 +140,7 @@ export function NewAdmissionScreen({
     setPatient(next);
     setBedId('');
     setError(null);
+    fields.show({});
     key.current = newIdempotencyKey();
     depositKey.current = newIdempotencyKey();
   }
@@ -140,6 +157,7 @@ export function NewAdmissionScreen({
     }
     busy.current = false;
     setSaving(false);
+    fields.show(ipdFieldErrors(paid, depositFieldMap()));
     // no reply, a failure on the way back, or "this key was used": the deposit may be saved
     const used = paid.reason === 'REQUEST_KEY_REUSED';
     const unclear = used || paid.status === 0 || paid.status >= 500;
@@ -155,10 +173,17 @@ export function NewAdmissionScreen({
   async function retryDeposit() {
     if (busy.current || !unpaid || !deposits.options) return;
     const body = depositBody(deposit, deposits.options);
-    if (typeof body === 'string' || body === null) {
-      setUnpaid({ ...unpaid, reason: body ?? staffCopy.ipd.money.needAmount });
+    if (body === null) {
+      setUnpaid({ ...unpaid, reason: staffCopy.ipd.money.needAmount });
+      fields.show({ depositAmount: lines.amount });
       return;
     }
+    if (isDepositProblem(body)) {
+      setUnpaid({ ...unpaid, reason: body.message });
+      fields.show({ [body.field]: body.line });
+      return;
+    }
+    fields.show({});
     busy.current = true;
     setSaving(true);
     await takeDeposit(unpaid.id, body);
@@ -166,32 +191,27 @@ export function NewAdmissionScreen({
 
   async function save(withBed: boolean) {
     if (busy.current) return;
-    if (!patient) {
-      setError(copy.needPatient);
-      return;
-    }
-    const missing = !form.consultantId
-      ? copy.needDoctor
-      : !form.reason.trim()
-        ? copy.needReason
-        : half.current
-          ? copy.halfTime
-          : withBed && !bedId
-            ? copy.needBed
-            : null;
-    if (missing) {
-      setError(missing);
-      return;
-    }
     // the deposit is checked before anyone is admitted
     const paying = canCollect && deposits.options ? depositBody(deposit, deposits.options) : null;
-    if (typeof paying === 'string') {
-      setError(paying);
+    const problem = isDepositProblem(paying) ? paying : null;
+    const refusal = refusalOf(
+      !patient && ['patient', copy.needPatient, lines.patient],
+      !form.consultantId && ['consultantId', copy.needDoctor, lines.consultant],
+      !form.reason.trim() && ['reason', copy.needReason, lines.reason],
+      half.current && ['admittedAt', copy.halfTime, lines.halfTime],
+      // beds are offered only once a patient is chosen
+      Boolean(patient && withBed && !bedId) && ['bed', copy.needBed, lines.bed],
+      problem && [problem.field, problem.message, problem.line],
+    );
+    if (refusal || !patient || isDepositProblem(paying)) {
+      setError(refusal?.message ?? copy.needPatient);
+      fields.show(refusal?.fields ?? {});
       return;
     }
     busy.current = true;
     setSaving(true);
     setError(null);
+    fields.show({});
     const { admittedAt, ...details } = form;
     const when = hospitalLocalToIso(admittedAt);
     const result = await ipdSend('POST', 'admissions', {
@@ -210,6 +230,18 @@ export function NewAdmissionScreen({
     busy.current = false;
     setSaving(false);
     setError(ipdErrorMessage(result));
+    fields.show(
+      ipdFieldErrors(
+        result,
+        {
+          ...detailFieldMap(),
+          patientId: ['patient', lines.patient],
+          admittedAt: ['admittedAt', lines.dateTime],
+          bedId: ['bed', lines.bed],
+        },
+        { ...bedConflicts(), PATIENT_ALREADY_ADMITTED: ['patient', lines.patientAdmitted] },
+      ),
+    );
     setReloadKey((k) => k + 1);
   }
 
@@ -225,7 +257,7 @@ export function NewAdmissionScreen({
 
   if (unpaid) {
     return (
-      <div className="section-stack">
+      <div ref={fields.box} className="section-stack">
         <PageHeader title={copy.title} />
         <Alert tone="warning">
           {unpaid.unsure
@@ -241,13 +273,15 @@ export function NewAdmissionScreen({
               draft={deposit}
               onChange={setDeposit}
               disabled={saving}
+              errors={fields.errors}
+              clear={fields.clear}
             />
           </IpdCard>
         ) : null}
         <div className="form-actions form-actions-end">
           <Link
             href={`/app/ipd/admissions/${unpaid.id}`}
-            className={buttonVariants({ variant: 'outline' })}
+            className={cn(buttonVariants({ variant: 'outline' }))}
           >
             {copy.openFile}
           </Link>
@@ -264,8 +298,9 @@ export function NewAdmissionScreen({
     );
   }
 
+  const patientError = fields.errors.patient;
   return (
-    <div className="section-stack">
+    <div ref={fields.box} className="section-stack">
       <PageHeader
         title={copy.title}
         breadcrumbs={[
@@ -277,7 +312,7 @@ export function NewAdmissionScreen({
         ]}
         actions={
           canReadBoard || canReadAdmissions ? (
-            <Link href="/app/ipd" className={buttonVariants({ variant: 'outline' })}>
+            <Link href="/app/ipd" className={cn(buttonVariants({ variant: 'outline' }))}>
               {copy.cancel}
             </Link>
           ) : null
@@ -288,13 +323,31 @@ export function NewAdmissionScreen({
         <div className="ipd-side">
           <IpdCard title={copy.patientTitle}>
             {patient ? (
-              <div className="ipd-bed ipd-picked">
-                <strong className="type-label-strong">{patient.name}</strong>
-                <span className="type-small text-muted-foreground">{patientLine(patient)}</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => choose(null)}>
-                  {copy.change}
-                </Button>
-              </div>
+              <>
+                <div
+                  className="ipd-bed ipd-picked field-invalid-group"
+                  {...(patientError
+                    ? {
+                        'data-invalid': true,
+                        'aria-invalid': true,
+                        'aria-describedby': patientErrorId,
+                      }
+                    : {})}
+                >
+                  <strong className="type-label-strong">{patient.name}</strong>
+                  <span className="type-small text-muted-foreground">{patientLine(patient)}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-describedby={patientError ? patientErrorId : undefined}
+                    onClick={() => choose(null)}
+                  >
+                    {copy.change}
+                  </Button>
+                </div>
+                {patientError ? <FieldError id={patientErrorId}>{patientError}</FieldError> : null}
+              </>
             ) : (
               <>
                 <div className="kit-toolbar">
@@ -302,17 +355,23 @@ export function NewAdmissionScreen({
                     label={copy.search}
                     placeholder={copy.search}
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    aria-invalid={patientError ? true : undefined}
+                    aria-describedby={patientError ? patientErrorId : undefined}
+                    onChange={(e) => {
+                      fields.clear('patient');
+                      setQuery(e.target.value);
+                    }}
                   />
                   {canRegister ? (
                     <Link
                       href="/app/patients/new"
-                      className={buttonVariants({ variant: 'outline' })}
+                      className={cn(buttonVariants({ variant: 'outline' }))}
                     >
                       {copy.register}
                     </Link>
                   ) : null}
                 </div>
+                {patientError ? <FieldError id={patientErrorId}>{patientError}</FieldError> : null}
                 {searchError ? <Alert tone="danger">{copy.searchFailed}</Alert> : null}
                 {matches?.length === 0 ? <p className="type-label">{copy.noMatch}</p> : null}
                 {matches && matches.length > 0 ? (
@@ -337,11 +396,18 @@ export function NewAdmissionScreen({
 
           <form className="ipd-side" noValidate onSubmit={submit}>
             <IpdCard title={copy.detailsTitle}>
-              <AdmissionFields value={form} onChange={patch} disabled={saving} doctors={doctors}>
+              <AdmissionFields
+                value={form}
+                onChange={patch}
+                disabled={saving}
+                doctors={doctors}
+                errors={fields.errors}
+              >
                 <InputField
                   label={copy.admittedAt}
                   type="datetime-local"
                   value={form.admittedAt}
+                  error={fields.errors.admittedAt}
                   onChange={(e) => {
                     // a date without its time gives an empty value: never read that as "now"
                     half.current = e.target.validity.badInput;
@@ -353,7 +419,12 @@ export function NewAdmissionScreen({
 
             <IpdCard title={copy.attenderTitle}>
               <div className="ipd-narrow-fields">
-                <AttenderFields value={form} onChange={patch} disabled={saving} />
+                <AttenderFields
+                  value={form}
+                  onChange={patch}
+                  disabled={saving}
+                  errors={fields.errors}
+                />
               </div>
             </IpdCard>
 
@@ -362,7 +433,11 @@ export function NewAdmissionScreen({
                 <BedPicker
                   gender={patient ? (patient.gender ?? null) : undefined}
                   value={bedId}
-                  onChange={setBedId}
+                  error={fields.errors.bed}
+                  onChange={(id) => {
+                    if (id) fields.clear('bed');
+                    setBedId(id);
+                  }}
                   onChosen={setChosen}
                   reloadKey={reloadKey}
                   rates={roomRates.byCategory}
@@ -401,6 +476,8 @@ export function NewAdmissionScreen({
                   draft={deposit}
                   onChange={setDeposit}
                   disabled={saving}
+                  errors={fields.errors}
+                  clear={fields.clear}
                 />
               </IpdCard>
             ) : null}

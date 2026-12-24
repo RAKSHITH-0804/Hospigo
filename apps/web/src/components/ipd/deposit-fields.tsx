@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { InputField, SelectField } from '@/components/ui/field';
+import type { FieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { loadDepositOptions } from '@/lib/ipd/client';
+import type { FieldMap } from '@/lib/ipd/errors';
 import type { DepositMode, DepositOptions } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -37,19 +39,57 @@ export const modeOf = (draft: DepositDraft, options: DepositOptions): DepositMod
 
 export type DepositBody = { amountPaise: number; paymentModeCode: string; referenceNo?: string };
 
-/** The deposit to send, the sentence that says what is missing, or null when no amount was typed. */
+/** What is wrong with a typed deposit: the box, the sentence for the banner, the line under the box. */
+export type DepositProblem = {
+  field: 'depositAmount' | 'depositMode' | 'depositReference';
+  message: string;
+  line: string;
+};
+
+export const isDepositProblem = (
+  value: DepositBody | DepositProblem | null,
+): value is DepositProblem => value !== null && 'line' in value;
+
+/** The boxes the API's deposit refusals are about. */
+export function depositFieldMap(): FieldMap {
+  const lines = staffCopy.ipd.fieldErrors;
+  return {
+    amountPaise: ['depositAmount', lines.amount],
+    paymentModeCode: ['depositMode', lines.paymentMode],
+    referenceNo: ['depositReference', lines.reference],
+  };
+}
+
+/** The deposit to send, what is wrong with it, or null when no amount was typed. */
 export function depositBody(
   draft: DepositDraft,
   options: DepositOptions,
-): DepositBody | string | null {
+): DepositBody | DepositProblem | null {
   if (!draft.amount.trim()) return null;
+  const lines = staffCopy.ipd.fieldErrors;
   const paise = parseRupeesToPaise(draft.amount);
-  if (!paise) return staffCopy.ipd.money.needAmount;
+  if (!paise) {
+    return {
+      field: 'depositAmount',
+      message: staffCopy.ipd.money.needAmount,
+      line: lines.amountInvalid,
+    };
+  }
   const mode = modeOf(draft, options);
-  if (!mode) return staffCopy.ipd.deposit.noModes;
+  if (!mode) {
+    return {
+      field: 'depositMode',
+      message: staffCopy.ipd.deposit.noModes,
+      line: lines.paymentMode,
+    };
+  }
   const reference = draft.reference.trim();
   if (mode.requiresReference && !reference) {
-    return fill(staffCopy.ipd.deposit.needReference, { mode: mode.name });
+    return {
+      field: 'depositReference',
+      message: fill(staffCopy.ipd.deposit.needReference, { mode: mode.name }),
+      line: lines.reference,
+    };
   }
   return {
     amountPaise: paise,
@@ -78,11 +118,16 @@ export function DepositFields({
   draft,
   onChange,
   disabled,
+  errors = {},
+  clear,
 }: {
   options: DepositOptions;
   draft: DepositDraft;
   onChange: (next: DepositDraft) => void;
   disabled?: boolean;
+  /** The line under each box that stopped the form, and how it goes away while the box is put right. */
+  errors?: FieldErrors;
+  clear?: (...fields: string[]) => void;
 }) {
   const copy = staffCopy.ipd.deposit;
   const mode = modeOf(draft, options);
@@ -94,13 +139,21 @@ export function DepositFields({
         value={draft.amount}
         disabled={disabled}
         hint={suggestions(options)}
-        onChange={(e) => onChange({ ...draft, amount: e.target.value })}
+        error={errors.depositAmount}
+        onChange={(e) => {
+          clear?.('depositAmount');
+          onChange({ ...draft, amount: e.target.value });
+        }}
       />
       <SelectField
         label={copy.mode}
         value={mode?.code ?? ''}
         disabled={disabled}
-        onChange={(e) => onChange({ ...draft, mode: e.target.value })}
+        error={errors.depositMode}
+        onChange={(e) => {
+          clear?.('depositMode', 'depositReference');
+          onChange({ ...draft, mode: e.target.value });
+        }}
       >
         {options.modes.map((m) => (
           <option key={m.code} value={m.code}>
@@ -114,7 +167,11 @@ export function DepositFields({
         maxLength={64}
         disabled={disabled}
         hint={mode?.requiresReference ? fill(copy.referenceNeeded, { mode: mode.name }) : undefined}
-        onChange={(e) => onChange({ ...draft, reference: e.target.value })}
+        error={errors.depositReference}
+        onChange={(e) => {
+          clear?.('depositReference');
+          onChange({ ...draft, reference: e.target.value });
+        }}
       />
     </div>
   );

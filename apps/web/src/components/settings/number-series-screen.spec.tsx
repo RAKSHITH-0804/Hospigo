@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NumberSeriesScreen } from '@/components/settings/number-series-screen';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import type { SeriesResponse, SeriesRow } from '@/lib/masters/types';
 
 const listMock = jest.fn();
@@ -196,7 +197,12 @@ describe('NumberSeriesScreen', () => {
     });
     fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: 'abc' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.saveStart }));
-    expect(within(dialog).getByRole('alert').textContent).toBe(copy.startInvalid);
+    expect(banner(dialog)).toBe(copy.startInvalid);
+    // the empty reason is marked in the same go; the first bad box takes the focus
+    const start = within(dialog).getByLabelText(copy.startLabel);
+    expect(lineOf(start)).toBe(copy.fieldErrors.startWhole);
+    expect(lineOf(within(dialog).getByLabelText(copy.reasonLabel))).toBe(copy.fieldErrors.reason);
+    expect(document.activeElement).toBe(start);
     expect(startMock).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: '1000' } });
     expect(within(dialog).getByRole('status').textContent).toContain('B2627/01000');
@@ -224,9 +230,28 @@ describe('NumberSeriesScreen', () => {
     fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: '5' } });
     fireEvent.change(within(dialog).getByLabelText(copy.reasonLabel), { target: { value: 'x' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.saveStart }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe(
-      errors.conflicts.NOT_RAISING,
+    await waitFor(() => expect(banner(dialog)).toBe(errors.conflicts.NOT_RAISING));
+    expect(lineOf(within(dialog).getByLabelText(copy.startLabel))).toBe(
+      copy.fieldErrors.startHigher,
     );
+  });
+
+  it('an empty or half-typed start number is marked, never a crash', () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: `${copy.names.BILL}: ${copy.setStart}` }));
+    const dialog = screen.getByRole('dialog');
+    const start = within(dialog).getByLabelText(copy.startLabel);
+    const save = () =>
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.saveStart }));
+    save();
+    expect(lineOf(start)).toBe(copy.fieldErrors.startNeeded);
+    for (const typed of ['1.0', '5.', '1e3', '-2', '0']) {
+      fireEvent.change(start, { target: { value: typed } });
+      expect(within(dialog).queryByRole('status')).toBeNull();
+      save();
+      expect(lineOf(start)).toBe(copy.fieldErrors.startWhole);
+    }
+    expect(startMock).not.toHaveBeenCalled();
   });
 
   describe('the IP numbers row', () => {

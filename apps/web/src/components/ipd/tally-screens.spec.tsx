@@ -5,6 +5,7 @@ import { TallySection } from '@/components/ipd/tally-section';
 import { TallyToSign } from '@/components/ipd/tally-to-sign';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import type { AccountView, IpdSetup, TallyView, UnsignedTally } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -106,7 +107,9 @@ describe('the billing tally of a patient file', () => {
     fireEvent.change(screen.getByLabelText(copy.what), { target: { value: 'item-ecg' } });
     fireEvent.change(screen.getByLabelText(copy.times), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
-    expect(screen.getByRole('alert').textContent).toBe(copy.needTimes);
+    expect(banner(screen.getByRole('region', { name: copy.addTitle }))).toBe(copy.needTimes);
+    expect(lineOf(screen.getByLabelText(copy.times))).toBe(staffCopy.ipd.fieldErrors.times);
+    expect(document.activeElement).toBe(screen.getByLabelText(copy.times));
     fireEvent.change(screen.getByLabelText(copy.times), { target: { value: '2' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: copy.add }));
@@ -211,7 +214,10 @@ describe('the billing tally of a patient file', () => {
     expect(dialog.textContent).toContain(copy.takeOffText);
     const submit = () => within(dialog).getByRole('button', { name: copy.takeOff });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(staffCopy.ipd.money.needReason);
+    expect(banner(dialog)).toBe(staffCopy.ipd.money.needReason);
+    expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
+      staffCopy.ipd.fieldErrors.reason,
+    );
     expect(send).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText(copy.reason), {
       target: { value: 'Doctor has left' },
@@ -263,7 +269,10 @@ describe('the billing tally of a patient file', () => {
     const dialog = screen.getByRole('dialog');
     const submit = () => within(dialog).getByRole('button', { name: copy.reverse });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(staffCopy.ipd.money.needReason);
+    expect(banner(dialog)).toBe(staffCopy.ipd.money.needReason);
+    expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
+      staffCopy.ipd.fieldErrors.reason,
+    );
     fireEvent.change(within(dialog).getByLabelText(copy.reason), { target: { value: 'Twice' } });
     await act(async () => {
       fireEvent.click(submit());

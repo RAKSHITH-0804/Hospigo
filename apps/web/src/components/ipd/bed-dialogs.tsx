@@ -6,29 +6,62 @@ import { useRoomRates } from '@/components/ipd/room-rates';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import {
+  refusalOf,
+  useFieldErrors,
+  type FieldErrors,
+  type Refusal,
+} from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, formatDate, hospitalLocalToIso, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdSend } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors, type ConflictMap } from '@/lib/ipd/errors';
 import { fill } from '@/lib/opd/clinical-format';
+import type { PatientsApiError } from '@/lib/patients/client';
+
+/** The conflicts that are about the chosen bed. */
+export function bedConflicts(): ConflictMap {
+  const line = staffCopy.ipd.fieldErrors.otherBed;
+  return {
+    BED_TAKEN: ['bed', line],
+    BED_SWITCHED_OFF: ['bed', line],
+    BED_BEING_CLEANED: ['bed', line],
+    BED_NOT_FREE_THEN: ['bed', line],
+    MALE_ONLY_WARD: ['bed', line],
+    FEMALE_ONLY_WARD: ['bed', line],
+    SAME_BED: ['bed', line],
+  };
+}
 
 /**
  * One change sent once; a refusal stays in the window (and the free beds are read again). `onDone` gets what
- * the change made when it succeeded, and nothing when the window is only closed.
+ * the change made when it succeeded, and nothing when the window is only closed. `fieldsOf` says which box a
+ * refusal of the API is about; `fields.box` goes on the form.
  */
-export function useBedChange(onDone: (made?: { id: string }) => void) {
+export function useBedChange(
+  onDone: (made?: { id: string }) => void,
+  fieldsOf?: (refused: PatientsApiError) => FieldErrors,
+) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const busy = useRef(false);
   const refused = useRef(false);
+  const fields = useFieldErrors();
+
+  /** A check before sending failed. */
+  const refuse = (refusal: Refusal) => {
+    setError(refusal.message);
+    fields.show(refusal.fields);
+  };
 
   async function send(path: string, body: object, method: 'POST' | 'PUT' = 'POST') {
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
     setError(null);
+    fields.show({});
     const result = await ipdSend(method, path, body);
     busy.current = false;
     setSaving(false);
@@ -38,6 +71,7 @@ export function useBedChange(onDone: (made?: { id: string }) => void) {
     }
     refused.current = true;
     setError(ipdErrorMessage(result));
+    fields.show(fieldsOf?.(result) ?? {});
     setReloadKey((k) => k + 1);
   }
 
@@ -46,7 +80,7 @@ export function useBedChange(onDone: (made?: { id: string }) => void) {
     if (!busy.current) (refused.current ? onDone : onClose)();
   };
 
-  return { error, setError, saving, reloadKey, send, close };
+  return { error, setError, saving, reloadKey, send, close, refuse, fields };
 }
 
 type Props = {
@@ -60,13 +94,17 @@ type Props = {
 /** Give a bed to a patient on the waiting list. */
 export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDone }: Props) {
   const [bedId, setBedId] = useState('');
-  const change = useBedChange(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (result) =>
+    ipdFieldErrors(result, { bedId: ['bed', lines.bed] }, bedConflicts()),
+  );
   const close = () => change.close(onClose);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!bedId) {
-      change.setError(staffCopy.ipd.admit.needBed);
+    const refusal = refusalOf(!bedId && ['bed', staffCopy.ipd.admit.needBed, lines.bed]);
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`admissions/${admissionId}/bed`, { bedId });
@@ -78,9 +116,19 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
       title={fill(staffCopy.ipd.waiting.giveTitle, { name: patientName })}
       onClose={close}
     >
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <BedPicker gender={gender} value={bedId} onChange={setBedId} reloadKey={change.reloadKey} />
+        <BedPicker
+          gender={gender}
+          value={bedId}
+          error={change.fields.errors.bed}
+          onChange={(id) => {
+            // the picker takes a bed away by itself after a refusal: the line stays until another is chosen
+            if (id) change.fields.clear('bed');
+            setBedId(id);
+          }}
+          reloadKey={change.reloadKey}
+        />
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
             {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
@@ -129,23 +177,27 @@ export function TransferDialog({
   const [at, setAt] = useState('');
   const [reason, setReason] = useState('');
   const half = useRef(false);
-  const change = useBedChange(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (result) =>
+    ipdFieldErrors(
+      result,
+      { bedId: ['bed', lines.bed], at: ['at', lines.dateTime], reason: ['reason', lines.reason] },
+      bedConflicts(),
+    ),
+  );
   const close = () => change.close(onClose);
   // the day the new room counts from: the one typed, else today on the hospital clock
   const day = formatDate(at ? at.slice(0, 10) : dayInZone(new Date(), hospitalTimeZone()));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!bedId) {
-      change.setError(staffCopy.ipd.picker.choose);
-      return;
-    }
-    if (!reason.trim()) {
-      change.setError(copy.needReason);
-      return;
-    }
-    if (half.current) {
-      change.setError(staffCopy.ipd.admit.halfTime);
+    const refusal = refusalOf(
+      !bedId && ['bed', staffCopy.ipd.picker.choose, lines.bed],
+      !reason.trim() && ['reason', copy.needReason, lines.reason],
+      half.current && ['at', staffCopy.ipd.admit.halfTime, lines.halfTime],
+    );
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     const when = hospitalLocalToIso(at);
@@ -159,7 +211,7 @@ export function TransferDialog({
 
   return (
     <Modal form title={copy.transferTitle} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         <p className="type-small text-muted-foreground">
           {fill(copy.transferWho, { name: patientName, ip: ipNumber })}
         </p>
@@ -200,7 +252,11 @@ export function TransferDialog({
           variant="select"
           gender={gender}
           value={bedId}
-          onChange={setBedId}
+          error={change.fields.errors.bed}
+          onChange={(id) => {
+            if (id) change.fields.clear('bed');
+            setBedId(id);
+          }}
           onChosen={setChosen}
           reloadKey={change.reloadKey}
           rates={roomRates.byCategory}
@@ -212,9 +268,11 @@ export function TransferDialog({
           label={copy.transferAt}
           type="datetime-local"
           value={at}
+          error={change.fields.errors.at}
           onChange={(e) => {
             // a date without its time gives an empty value: never read that as "now"
             half.current = e.target.validity.badInput;
+            change.fields.clear('at');
             setAt(e.target.value);
           }}
         />
@@ -222,7 +280,11 @@ export function TransferDialog({
           label={copy.transferReason}
           value={reason}
           maxLength={160}
-          onChange={(e) => setReason(e.target.value)}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <Alert tone="warning">{fill(copy.transferNote, { date: day, bed: fromBed })}</Alert>
         <div className="settings-actions">

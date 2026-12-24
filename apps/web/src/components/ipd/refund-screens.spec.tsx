@@ -3,6 +3,7 @@ import { ApprovalsScreen } from '@/components/ipd/approvals-screen';
 import { MoneyCharges, useAccount } from '@/components/ipd/money-section';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import type { AccountView, RefundList, WaitingRefund } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -100,12 +101,12 @@ describe('the approvals screen', () => {
     expect(dialog.textContent).toContain(formatPaise(30_000));
     const submit = () => within(dialog).getByRole('button', { name: copy.approve });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      fill(copy.needReference, { mode: 'UPI' }),
-    );
-    fireEvent.change(screen.getByLabelText(fill(copy.reference, { mode: 'UPI' })), {
-      target: { value: 'OUT-9' },
-    });
+    expect(banner(dialog)).toBe(fill(copy.needReference, { mode: 'UPI' }));
+    const reference = screen.getByLabelText(fill(copy.reference, { mode: 'UPI' }));
+    expect(lineOf(reference)).toBe(staffCopy.ipd.fieldErrors.reference);
+    expect(document.activeElement).toBe(reference);
+    fireEvent.change(reference, { target: { value: 'OUT-9' } });
+    expect(lineOf(reference)).toBeNull();
     await act(async () => {
       fireEvent.click(submit());
     });
@@ -132,7 +133,8 @@ describe('the approvals screen', () => {
     const dialog = screen.getByRole('dialog');
     const submit = () => within(dialog).getByRole('button', { name: copy.decline });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(copy.needNote);
+    expect(banner(dialog)).toBe(copy.needNote);
+    expect(lineOf(screen.getByLabelText(copy.declineNote))).toBe(staffCopy.ipd.fieldErrors.reason);
     fireEvent.change(screen.getByLabelText(copy.declineNote), { target: { value: 'Not yet' } });
     await act(async () => {
       fireEvent.click(submit());
@@ -265,12 +267,17 @@ describe('asking for a deposit refund', () => {
     const submit = () => within(dialog).getByRole('button', { name: money.requestRefund });
     fireEvent.change(amount, { target: { value: '301' } });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      fill(money.aboveRefundable, { amount: formatPaise(30_000) }),
-    );
+    expect(banner(dialog)).toBe(fill(money.aboveRefundable, { amount: formatPaise(30_000) }));
+    // both bad boxes say so at once, and the first one takes the focus
+    const reason = screen.getByLabelText(money.refundReason);
+    expect(lineOf(amount)).toBe(staffCopy.ipd.fieldErrors.overRefundable);
+    expect(lineOf(reason)).toBe(staffCopy.ipd.fieldErrors.reason);
+    expect(document.activeElement).toBe(amount);
     fireEvent.change(amount, { target: { value: '300' } });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(money.needReason);
+    expect(banner(dialog)).toBe(money.needReason);
+    expect(lineOf(amount)).toBeNull();
+    expect(document.activeElement).toBe(reason);
     fireEvent.change(screen.getByLabelText(money.refundReason), {
       target: { value: 'Going home' },
     });

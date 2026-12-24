@@ -4,17 +4,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   AdmissionFields,
   AttenderFields,
+  detailFieldMap,
   type DetailsForm,
 } from '@/components/ipd/admission-fields';
 import { useBedChange as useDialogSave } from '@/components/ipd/bed-dialogs';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { refusalOf } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdGet } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { AdmissionFile, IpdDoctor } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -63,9 +65,10 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
   const copy = staffCopy.ipd.file;
   const [form, setForm] = useState(() => formOf(file));
   const [doctors, setDoctors] = useState<IpdDoctor[] | null>(null);
-  const change = useDialogSave(onDone);
+  const change = useDialogSave(onDone, (result) => ipdFieldErrors(result, detailFieldMap()));
   const close = () => change.close(onClose);
   const { setError } = change;
+  const lines = staffCopy.ipd.fieldErrors;
 
   useEffect(() => {
     void ipdGet<{ items: IpdDoctor[] }>('doctors').then((result) => {
@@ -82,26 +85,40 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form.consultantId) {
-      change.setError(staffCopy.ipd.admit.needDoctor);
-      return;
-    }
-    if (!form.reason.trim()) {
-      change.setError(staffCopy.ipd.admit.needReason);
+    const refusal = refusalOf(
+      !form.consultantId && ['consultantId', staffCopy.ipd.admit.needDoctor, lines.consultant],
+      !form.reason.trim() && ['reason', staffCopy.ipd.admit.needReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`admissions/${file.id}/details`, { ...form, version: file.version }, 'PUT');
   }
 
-  const patch = (next: Partial<DetailsForm>) => setForm((f) => ({ ...f, ...next }));
+  const patch = (next: Partial<DetailsForm>) => {
+    change.fields.clear(...Object.keys(next));
+    setForm((f) => ({ ...f, ...next }));
+  };
 
   return (
     <Modal form title={fill(copy.editTitle, { name: file.patient.name })} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <AdmissionFields value={form} onChange={patch} disabled={change.saving} doctors={choices} />
+        <AdmissionFields
+          value={form}
+          onChange={patch}
+          disabled={change.saving}
+          doctors={choices}
+          errors={change.fields.errors}
+        />
         <h3 className="type-label-strong">{copy.attender}</h3>
-        <AttenderFields value={form} onChange={patch} disabled={change.saving} />
+        <AttenderFields
+          value={form}
+          onChange={patch}
+          disabled={change.saving}
+          errors={change.fields.errors}
+        />
         <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
       </form>
     </Modal>
@@ -113,18 +130,21 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
   const copy = staffCopy.ipd.file;
   const [at, setAt] = useState('');
   const [reason, setReason] = useState('');
-  const change = useDialogSave(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useDialogSave(onDone, (result) =>
+    ipdFieldErrors(result, { at: ['at', lines.dateTime], reason: ['reason', lines.reason] }),
+  );
   const close = () => change.close(onClose);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const when = hospitalLocalToIso(at);
-    if (!when) {
-      change.setError(copy.needTime);
-      return;
-    }
-    if (!reason.trim()) {
-      change.setError(copy.needCorrectReason);
+    const refusal = refusalOf(
+      !when && ['at', copy.needTime, lines.dateTime],
+      !reason.trim() && ['reason', copy.needCorrectReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`admissions/${file.id}/admitted-time`, {
@@ -136,19 +156,27 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
 
   return (
     <Modal form title={fill(copy.correctTitle, { name: file.patient.name })} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <InputField
           label={copy.correctAt}
           type="datetime-local"
           value={at}
-          onChange={(e) => setAt(e.target.value)}
+          error={change.fields.errors.at}
+          onChange={(e) => {
+            change.fields.clear('at');
+            setAt(e.target.value);
+          }}
         />
         <InputField
           label={copy.correctReason}
           value={reason}
           maxLength={160}
-          onChange={(e) => setReason(e.target.value)}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
       </form>
@@ -160,13 +188,17 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
 export function CancelAdmissionDialog({ file, onClose, onDone }: Props) {
   const copy = staffCopy.ipd.file;
   const [reason, setReason] = useState('');
-  const change = useDialogSave(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useDialogSave(onDone, (result) =>
+    ipdFieldErrors(result, { reason: ['reason', lines.reason] }),
+  );
   const close = () => change.close(onClose);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reason.trim()) {
-      change.setError(copy.needCancelReason);
+    const refusal = refusalOf(!reason.trim() && ['reason', copy.needCancelReason, lines.reason]);
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`admissions/${file.id}/cancel`, { reason });
@@ -174,14 +206,18 @@ export function CancelAdmissionDialog({ file, onClose, onDone }: Props) {
 
   return (
     <Modal form title={fill(copy.cancelTitle, { name: file.patient.name })} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">{copy.cancelText}</p>
         <InputField
           label={copy.cancelReason}
           value={reason}
           maxLength={160}
-          onChange={(e) => setReason(e.target.value)}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <Actions
           saving={change.saving}

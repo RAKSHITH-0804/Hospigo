@@ -4,7 +4,9 @@ import type { ChangeEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputField, SelectField } from '@/components/ui/field';
+import type { FieldErrors } from '@/components/ui/field-errors';
 import { staffCopy } from '@/config/staff-copy';
+import type { FieldMap } from '@/lib/ipd/errors';
 import type { IpdDoctor } from '@/lib/ipd/types';
 
 const SOURCES = ['OPD', 'EMERGENCY', 'ROUTINE', 'REFERRAL_HOSPITAL', 'OUTSIDE_DOCTOR'] as const;
@@ -27,10 +29,30 @@ export const EMPTY_DETAILS = {
 
 export type DetailsForm = typeof EMPTY_DETAILS;
 
+/** The API's names of the admission details are the form's own. */
+export function detailFieldMap(): FieldMap {
+  const lines = staffCopy.ipd.fieldErrors;
+  const reasons = staffCopy.ipd.errors.reasons;
+  const own = (field: string, needed: string) => [field, [field, needed] as const] as const;
+  return Object.fromEntries([
+    own('consultantId', lines.consultant),
+    own('reason', lines.reason),
+    own('referredBy', reasons.REQUIRED!),
+    own('insurerName', reasons.REQUIRED!),
+    own('policyNumber', reasons.REQUIRED!),
+    own('attenderName', reasons.REQUIRED!),
+    own('attenderRelation', reasons.REQUIRED!),
+    own('attenderPhone', reasons.REQUIRED!),
+    own('attenderAddress', reasons.REQUIRED!),
+  ]);
+}
+
 type Props = {
   value: DetailsForm;
   onChange: (next: Partial<DetailsForm>) => void;
   disabled: boolean;
+  /** The line under each box that stopped the form, by the box's name. */
+  errors?: FieldErrors;
 };
 
 type TextKey = {
@@ -48,6 +70,7 @@ export function AdmissionFields({
   disabled,
   doctors,
   children,
+  errors = {},
 }: Props & { doctors: IpdDoctor[]; children?: ReactNode }) {
   const copy = staffCopy.ipd.admit;
   return (
@@ -74,6 +97,7 @@ export function AdmissionFields({
         <SelectField
           label={copy.consultant}
           value={value.consultantId}
+          error={errors.consultantId}
           onChange={typed(onChange, 'consultantId')}
           hint={doctors.length === 0 ? copy.noDoctors : undefined}
         >
@@ -88,12 +112,14 @@ export function AdmissionFields({
         <InputField
           label={copy.reason}
           value={value.reason}
+          error={errors.reason}
           maxLength={500}
           onChange={typed(onChange, 'reason')}
         />
         <InputField
           label={copy.referredBy}
           value={value.referredBy}
+          error={errors.referredBy}
           onChange={typed(onChange, 'referredBy')}
         />
       </fieldset>
@@ -116,11 +142,13 @@ export function AdmissionFields({
           <InputField
             label={copy.insurer}
             value={value.insurerName}
+            error={errors.insurerName}
             onChange={typed(onChange, 'insurerName')}
           />
           <InputField
             label={copy.policy}
             value={value.policyNumber}
+            error={errors.policyNumber}
             onChange={typed(onChange, 'policyNumber')}
           />
         </fieldset>
@@ -129,29 +157,33 @@ export function AdmissionFields({
   );
 }
 
-export function AttenderFields({ value, onChange, disabled }: Props) {
+export function AttenderFields({ value, onChange, disabled, errors = {} }: Props) {
   const copy = staffCopy.ipd.admit;
   return (
     <fieldset disabled={disabled} className="form-grid">
       <InputField
         label={copy.attenderName}
         value={value.attenderName}
+        error={errors.attenderName}
         onChange={typed(onChange, 'attenderName')}
       />
       <InputField
         label={copy.relation}
         value={value.attenderRelation}
+        error={errors.attenderRelation}
         onChange={typed(onChange, 'attenderRelation')}
       />
       <InputField
         label={copy.phone}
         inputMode="tel"
         value={value.attenderPhone}
+        error={errors.attenderPhone}
         onChange={typed(onChange, 'attenderPhone')}
       />
       <InputField
         label={copy.address}
         value={value.attenderAddress}
+        error={errors.attenderAddress}
         onChange={typed(onChange, 'attenderAddress')}
       />
     </fieldset>

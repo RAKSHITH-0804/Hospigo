@@ -8,12 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, dayMonth, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { IpdDoctor, Procedure, TallyEntry, TallyView } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
@@ -107,7 +108,10 @@ function ReverseEntryDialog({
   const copy = staffCopy.ipd.tally;
   const [reason, setReason] = useState('');
   const key = useRef(newIdempotencyKey());
-  const change = useBedChange(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (refused) =>
+    ipdFieldErrors(refused, { reason: ['reason', lines.reason] }),
+  );
   const close = () => change.close(onClose);
   const title = fill(withoutDoctor ? copy.takeOffTitle : copy.reverseTitle, {
     what: textOf(entry),
@@ -115,8 +119,11 @@ function ReverseEntryDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reason.trim()) {
-      change.setError(staffCopy.ipd.money.needReason);
+    const refusal = refusalOf(
+      !reason.trim() && ['reason', staffCopy.ipd.money.needReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     const action = withoutDoctor ? 'take-back' : 'reverse';
@@ -125,14 +132,18 @@ function ReverseEntryDialog({
 
   return (
     <Modal form title={title} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">{withoutDoctor ? copy.takeOffText : copy.reverseText}</p>
         <InputField
           label={copy.reason}
           value={reason}
           maxLength={160}
-          onChange={(e) => setReason(e.target.value)}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
@@ -174,6 +185,8 @@ function AddEntry({
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const key = useRef(newIdempotencyKey());
+  const fields = useFieldErrors();
+  const lines = staffCopy.ipd.fieldErrors;
 
   useEffect(() => {
     let alive = true;
@@ -192,20 +205,20 @@ function AddEntry({
     event.preventDefault();
     if (busy.current) return;
     const quantity = /^\d{1,4}$/.test(times) ? Number(times) : 0;
-    const missing = !date
-      ? copy.needDate
-      : !doctorId
-        ? copy.needDoctor
-        : quantity < 1 || quantity > 1000
-          ? copy.needTimes
-          : null;
-    if (missing) {
-      setError(missing);
+    const refusal = refusalOf(
+      !date && ['date', copy.needDate, lines.date],
+      !doctorId && ['doctorId', copy.needDoctor, lines.doctor],
+      (quantity < 1 || quantity > 1000) && ['times', copy.needTimes, lines.times],
+    );
+    if (refusal) {
+      setError(refusal.message);
+      fields.show(refusal.fields);
       return;
     }
     busy.current = true;
     setSaving(true);
     setError(null);
+    fields.show({});
     const result = await ipdSend('POST', `admissions/${admissionId}/tally`, {
       date,
       kind: what === VISIT ? VISIT : 'PROCEDURE',
@@ -227,13 +240,21 @@ function AddEntry({
     const saved = result.reason === 'REQUEST_KEY_REUSED';
     if (saved) key.current = newIdempotencyKey();
     setError(saved ? copy.earlierSaved : ipdErrorMessage(result));
+    fields.show(
+      ipdFieldErrors(result, {
+        date: ['date', lines.date],
+        doctorId: ['doctorId', lines.doctor],
+        chargeItemId: ['what', staffCopy.ipd.errors.reasons.CHOICE_INVALID!],
+        quantity: ['times', lines.times],
+      }),
+    );
     // no reply may follow a saved entry: read the record (the key stays, so the same entry is not written twice)
     if (saved || result.status === 0 || result.status >= 500) onAdded();
   }
 
   return (
     <IpdCard title={copy.addTitle} hint={copy.addHint}>
-      <form className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
+      <form ref={fields.box} className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="form-grid">
           <InputField
@@ -242,9 +263,21 @@ function AddEntry({
             value={date}
             min={view.admittedOn}
             max={view.today}
-            onChange={(e) => setDate(e.target.value)}
+            error={fields.errors.date}
+            onChange={(e) => {
+              fields.clear('date');
+              setDate(e.target.value);
+            }}
           />
-          <SelectField label={copy.what} value={what} onChange={(e) => setWhat(e.target.value)}>
+          <SelectField
+            label={copy.what}
+            value={what}
+            error={fields.errors.what}
+            onChange={(e) => {
+              fields.clear('what');
+              setWhat(e.target.value);
+            }}
+          >
             <option value={VISIT}>{copy.visit}</option>
             {procedures.map((p) => (
               <option key={p.id} value={p.id}>
@@ -257,7 +290,11 @@ function AddEntry({
           <SelectField
             label={copy.doneBy}
             value={doctorId}
-            onChange={(e) => setDoctorId(e.target.value)}
+            error={fields.errors.doctorId}
+            onChange={(e) => {
+              fields.clear('doctorId');
+              setDoctorId(e.target.value);
+            }}
           >
             <option value="">{copy.chooseDoctor}</option>
             {doctors.map((d) => (
@@ -270,7 +307,11 @@ function AddEntry({
             label={copy.times}
             inputMode="numeric"
             value={times}
-            onChange={(e) => setTimes(e.target.value)}
+            error={fields.errors.times}
+            onChange={(e) => {
+              fields.clear('times');
+              setTimes(e.target.value);
+            }}
           />
         </div>
         <div>
@@ -400,7 +441,7 @@ export function TallySection({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={fill(copy.reverseTitle, { what: textOf(e) })}
             onClick={() => setDialog({ entry: e, withoutDoctor: false })}
           >
@@ -411,7 +452,7 @@ export function TallySection({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={fill(copy.takeOffTitle, { what: textOf(e) })}
             onClick={() => setDialog({ entry: e, withoutDoctor: true })}
           >

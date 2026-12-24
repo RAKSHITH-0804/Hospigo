@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { refusalOf, useFieldErrors, type FieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { settingsScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
@@ -12,7 +13,7 @@ import { changeNumberSeries, listNumberSeries, raiseStartNumber } from '@/lib/ma
 import { masterErrorMessage } from '@/lib/masters/errors';
 import { previewIpNumber, previewNumber } from '@/lib/masters/number-preview';
 import type { SeriesKind, SeriesReset, SeriesResponse, SeriesRow } from '@/lib/masters/types';
-import { errorMessageFor } from '@/lib/patients/client';
+import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
 const copy = staffCopy.masters.numberSeries;
 
@@ -30,6 +31,31 @@ type Dialog = { kind: 'format' | 'start' | 'ip'; row: SeriesRow } | null;
 const WIDTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 const isIp = (row: SeriesRow): boolean => row.series === 'IP_ADMISSION';
+
+/** The typed start number: digits only; 0 when it is anything else. */
+const wholeNumber = (typed: string): number =>
+  /^\d+$/.test(typed.trim()) ? Number(typed.trim()) : 0;
+
+/** The box a refused change is about; nothing when it is about the whole window. */
+function fieldsOf(error: PatientsApiError): FieldErrors {
+  const lines = copy.fieldErrors;
+  if (error.code === 'MASTER_INVALID' && error.field === 'startNumber') {
+    return { startNumber: lines.startWhole };
+  }
+  if (error.code === 'MASTER_INVALID' && error.field === 'reason') {
+    return { reason: error.reason === 'REQUIRED' ? lines.reason : masterErrorMessage(error) };
+  }
+  if (error.code === 'MASTER_INVALID' && error.field === 'prefix') {
+    return { prefix: masterErrorMessage(error) };
+  }
+  if (error.code === 'MASTER_CONFLICT' && error.reason === 'NOT_RAISING') {
+    return { startNumber: lines.startHigher };
+  }
+  if (error.code === 'MASTER_CONFLICT' && error.reason === 'NUMBER_EXISTS') {
+    return { startNumber: lines.startUsed };
+  }
+  return {};
+}
 
 /** The line that says when the count of a series starts again. */
 function resetLine(row: SeriesRow): string {
@@ -73,6 +99,8 @@ export function NumberSeriesScreen({
   const [flash, setFlash] = useState<Flash>(null);
   const [dateToday, setDateToday] = useState(today);
   const busy = useRef(false);
+  const formatFields = useFieldErrors();
+  const startFields = useFieldErrors();
 
   useEffect(() => {
     if (flash?.kind !== 'ok') {
@@ -120,6 +148,7 @@ export function NumberSeriesScreen({
   function openFormat(row: SeriesRow) {
     setDialog({ kind: 'format', row });
     setDialogError(null);
+    formatFields.show({});
     setFormat({
       prefix: row.prefix,
       separator: row.separator,
@@ -139,11 +168,16 @@ export function NumberSeriesScreen({
   function openStart(row: SeriesRow) {
     setDialog({ kind: 'start', row });
     setDialogError(null);
+    startFields.show({});
     setStartNumber('');
     setReason('');
   }
 
+  /** A window stays while its change is being saved, so a late answer cannot mark another one. */
   function close() {
+    if (busy.current) {
+      return;
+    }
     setDialog(null);
     setFormat(null);
   }
@@ -170,11 +204,15 @@ export function NumberSeriesScreen({
     busy.current = true;
     setSaving(true);
     setDialogError(null);
+    formatFields.show({});
     const result = await changeNumberSeries(row.series, body);
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
       setDialogError(masterErrorMessage(result));
+      // only the start text is a box of this window
+      const { prefix } = fieldsOf(result);
+      formatFields.show(prefix ? { prefix } : {});
       return;
     }
     put(result.data);
@@ -211,19 +249,34 @@ export function NumberSeriesScreen({
     if (busy.current || !dialog) {
       return;
     }
-    const n = Number(startNumber);
-    if (!Number.isInteger(n) || n < 1) {
-      setDialogError(copy.startInvalid);
+    const n = wholeNumber(startNumber);
+    const refusal = refusalOf(
+      n < 1 && [
+        'startNumber',
+        copy.startInvalid,
+        startNumber.trim() ? copy.fieldErrors.startWhole : copy.fieldErrors.startNeeded,
+      ],
+      !reason.trim() && [
+        'reason',
+        staffCopy.masters.errors.reasons.REQUIRED!,
+        copy.fieldErrors.reason,
+      ],
+    );
+    if (refusal) {
+      setDialogError(refusal.message);
+      startFields.show(refusal.fields);
       return;
     }
     busy.current = true;
     setSaving(true);
     setDialogError(null);
+    startFields.show({});
     const result = await raiseStartNumber(dialog.row.series, { startNumber: n, reason });
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
       setDialogError(masterErrorMessage(result));
+      startFields.show(fieldsOf(result));
       return;
     }
     put(result.data);
@@ -352,7 +405,12 @@ export function NumberSeriesScreen({
           title={copy.formatTitle.replace('{name}', copy.names[dialog.row.series] ?? '')}
           onClose={close}
         >
-          <form className="section-stack" noValidate onSubmit={(event) => void saveFormat(event)}>
+          <form
+            ref={formatFields.box}
+            className="section-stack"
+            noValidate
+            onSubmit={(event) => void saveFormat(event)}
+          >
             {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
             <p className="type-label" role="status">
               {copy.previewLabel}{' '}
@@ -367,9 +425,11 @@ export function NumberSeriesScreen({
                 autoComplete="off"
                 maxLength={8}
                 value={format.prefix}
-                onChange={(event) =>
-                  setFormat((d) => (d ? { ...d, prefix: event.target.value } : d))
-                }
+                error={formatFields.errors.prefix}
+                onChange={(event) => {
+                  formatFields.clear('prefix');
+                  setFormat((d) => (d ? { ...d, prefix: event.target.value } : d));
+                }}
               />
               <SelectField
                 label={copy.fyStyleLabel}
@@ -491,7 +551,12 @@ export function NumberSeriesScreen({
           title={copy.startTitle.replace('{name}', copy.names[dialog.row.series] ?? '')}
           onClose={close}
         >
-          <form className="section-stack" noValidate onSubmit={(event) => void saveStart(event)}>
+          <form
+            ref={startFields.box}
+            className="section-stack"
+            noValidate
+            onSubmit={(event) => void saveStart(event)}
+          >
             {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
             <p className="type-small text-muted-foreground">
               {copy.startIntro.replace('{next}', dialog.row.next)}
@@ -499,9 +564,10 @@ export function NumberSeriesScreen({
             {isIp(dialog.row) && !dialog.row.locked ? (
               <p className="type-label">{copy.ipStartWarning}</p>
             ) : null}
-            {Number.isInteger(Number(startNumber)) && Number(startNumber) >= 1 ? (
+            {wholeNumber(startNumber) >= 1 ? (
               <p className="type-label" role="status">
-                {copy.previewLabel} <strong>{startPreview(dialog.row, BigInt(startNumber))}</strong>
+                {copy.previewLabel}{' '}
+                <strong>{startPreview(dialog.row, BigInt(startNumber.trim()))}</strong>
               </p>
             ) : null}
             <fieldset disabled={saving} className="section-stack">
@@ -509,15 +575,25 @@ export function NumberSeriesScreen({
                 label={copy.startLabel}
                 inputMode="numeric"
                 autoComplete="off"
+                // the largest number the API takes has nine digits
+                maxLength={9}
                 value={startNumber}
-                onChange={(event) => setStartNumber(event.target.value)}
+                error={startFields.errors.startNumber}
+                onChange={(event) => {
+                  startFields.clear('startNumber');
+                  setStartNumber(event.target.value);
+                }}
               />
               <InputField
                 label={copy.reasonLabel}
                 autoComplete="off"
                 maxLength={200}
                 value={reason}
-                onChange={(event) => setReason(event.target.value)}
+                error={startFields.errors.reason}
+                onChange={(event) => {
+                  startFields.clear('reason');
+                  setReason(event.target.value);
+                }}
               />
             </fieldset>
             <div className="settings-actions">

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BedBoardScreen } from '@/components/ipd/bed-board';
 import { IpdSetupScreen } from '@/components/ipd/ipd-setup';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import { fill } from '@/lib/opd/clinical-format';
 import type { BedBoard, IpdSetup } from '@/lib/ipd/types';
 
@@ -230,14 +231,66 @@ describe('IPD setup', () => {
     });
   });
 
+  it('marks every empty box of the many-rooms form, and calls words in a number box what they are', () => {
+    show();
+    const card = screen.getByRole('region', { name: copy.wards.addMany });
+    const box = (label: string) => within(card).getByLabelText(label);
+    const create = () =>
+      fireEvent.click(within(card).getByRole('button', { name: copy.wards.create }));
+    const lines = staffCopy.ipd.fieldErrors;
+    create();
+    expect(banner(card)).toBe(staffCopy.ipd.errors.reasons.REQUIRED);
+    expect(lineOf(box(copy.wards.prefix))).toBe(lines.prefix);
+    expect(lineOf(box(copy.wards.from))).toBe(lines.firstNumber);
+    expect(lineOf(box(copy.wards.to))).toBe(lines.lastNumber);
+    expect(document.activeElement).toBe(box(copy.wards.prefix));
+    fireEvent.change(box(copy.wards.prefix), { target: { value: 'P' } });
+    fireEvent.change(box(copy.wards.from), { target: { value: 'one' } });
+    fireEvent.change(box(copy.wards.to), { target: { value: '3' } });
+    create();
+    expect(banner(card)).toBe(staffCopy.ipd.errors.reasons.NOT_A_WHOLE_NUMBER);
+    expect(lineOf(box(copy.wards.from))).toBe(lines.wholeNumber);
+    expect(lineOf(box(copy.wards.to))).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a refusal about one box of a window marks that box, and it is gone when the window is opened again', async () => {
+    send.mockResolvedValue({ ok: false, status: 409, code: 'IPD_CONFLICT', reason: 'NAME_USED' });
+    show();
+    const openAdd = () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.categories.add }));
+      return screen.getByRole('dialog');
+    };
+    let dialog = openAdd();
+    fireEvent.change(within(dialog).getByLabelText(copy.categories.name), {
+      target: { value: 'General' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.categories.rate), {
+      target: { value: '900' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
+    });
+    const name = within(dialog).getByLabelText(copy.categories.name);
+    expect(lineOf(name)).toBe(staffCopy.ipd.fieldErrors.nameUsed);
+    expect(document.activeElement).toBe(name);
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.cancel }));
+    dialog = openAdd();
+    expect(lineOf(within(dialog).getByLabelText(copy.categories.name))).toBeNull();
+  });
+
   it('saves the amounts in paise and refuses text that is not an amount', async () => {
     show();
     const nursing = screen.getByLabelText(copy.amounts.nursing);
     fireEvent.change(nursing, { target: { value: 'abc' } });
     fireEvent.click(screen.getByRole('button', { name: copy.save }));
-    expect(screen.getByRole('alert').textContent).toBe(copy.amounts.invalid);
+    expect(banner()).toBe(copy.amounts.invalid);
+    // the box is in the other card: it is marked and takes the focus
+    expect(lineOf(nursing)).toBe(staffCopy.ipd.fieldErrors.amountInvalid);
+    expect(document.activeElement).toBe(nursing);
     expect(send).not.toHaveBeenCalled();
     fireEvent.change(nursing, { target: { value: '750' } });
+    expect(lineOf(nursing)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: copy.save }));
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith('PUT', 'settings', {
