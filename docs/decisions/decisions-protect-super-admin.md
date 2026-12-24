@@ -49,16 +49,60 @@ ends old tokens too.
 - A duplicate password confirm that arrives after the first one was saved now gets 401, not "code used" (one account
   test accepts either).
 
-## Follow-ups (noticed, not built)
+## Step 2: roles and doctor screens (24 December 2026, branch feature/protect-super-admin-2-5)
 
-1. **Step 2:** adding `user.write` or `role.write` to a role that people hold makes them Admins without the promotion
-   rule, so their old tokens are not ended either. Refuse it while people hold the role, or apply the rule to each of
-   them; take the same lock.
-2. **Step 3:** emailed codes already requested are not dropped by a promotion.
-3. A new password from My profile, the forced change or the Indigo reset leaves that person's unused reset and
-   activation links working, so an older link can still replace the password. Older than this work. Cancel the links in
-   the same write (token handling, needs approval).
-4. A refresh or branch switch at the very moment of a promotion can fail with a server error (a deadlock; nothing
-   opens).
-5. Deactivating and reactivating a person within 15 minutes lets their old access token work again.
-6. HQ and patient sign-ins have no such number.
+- A role that holds `user.write` or `role.write` is made, changed, switched off or on by a Super Admin only. New
+  refusal `ADMIN_ROLE_PROTECTED` for a role that already holds one; `ONLY_SUPER_ADMIN_MAKES_ADMIN` for adding one.
+- Role writes run under the same hospital staff lock as `/staff`, so a role cannot change while it is being given. The
+  same check as on `/staff` refuses a caller with no password of their own.
+- Adding an Admin code to a role people hold: everyone who was ordinary until then is signed out (token number up,
+  sessions ended). Password and links are kept, as for a promotion without the tick. No address is confirmed; the
+  Roles screen warns before saving. Removing the code signs nobody out: rights are read on every request.
+- Doctor details and signature of a Super Admin or Admin: that person or a Super Admin. Timings and leave stay open.
+  The check runs inside the saving transaction. It takes the hospital lock but **no lock on the person's row**: that
+  lock deadlocked with the doctor saving their own details (found by the existing test).
+- `GET /roles` answers `locked` per role and `canMakeAdminRoles`; `GET /doctor-profiles` answers `locked` per doctor.
+
+## Step 3: links, sessions and own email
+
+- Every change of a hospital password cancels all unused links: activation, reset link, forced change, change
+  password, My profile, promotion with a new password, Indigo's Super Admin reset. The same for Indigo people's own
+  reset links (their change password and the HQ staff reset).
+- The mail job and every such write take one lock per person (`lockLinks`), so a link being written at that moment is
+  cancelled too.
+- Indigo reset: the links are cancelled through the hospital's own database door in a transaction that stays open
+  around the reset. If cancelling fails there is no reset; a refused reset undoes the cancelling. No grant change.
+- Switched off: links cancelled. Switched on again: token number up, sessions ended, links cancelled, so nothing from
+  before comes back.
+- Address changed on the Staff screen: links cancelled, the person signed out everywhere, the old address told.
+- Own address in My profile: the current password first (same wrong-try count and lock as change password, 400
+  `WRONG_PASSWORD`). Other sessions end, links are cancelled, the old address is told. The session that made the
+  change is kept: the web server sends its refresh token from `/api/auth/email-change-confirm` (the cookie is only
+  sent under `/api/auth`). Without it every session ends. The token number is **not** raised here, so another device
+  keeps its access token for up to 15 minutes.
+- An emailed code is tied to the token number: after a new password, a promotion or an address changed by someone
+  else it is dead. A password code is also tied to the address it was sent to (only a hash is kept), because your own
+  email change leaves the number as it is.
+- The Staff screen's change and switch off or on take the person's link lock before their row, so a link being used at
+  that moment finishes first instead of deadlocking.
+- Indigo reset, when its transaction fails after the new password is saved: the links are cancelled once more in a
+  second short transaction and the one-time password is still shown.
+- A link that is cancelled, used, expired or belongs to a switched-off person writes a "Not signed in" line
+  (`AUTH_LINK_REFUSED`, staff code), only after its secret is checked.
+- The notice to the old address goes straight to the mail server (an address never goes into the queue) and is not
+  waited for. A failed notice is only in the server log.
+
+## Follow-ups
+
+Closed by steps 2 and 3: a role edit that makes Admins (1), emailed codes after a promotion (2), older links after a
+new password (3), an old token after switching off and on (5).
+
+Open:
+
+1. A refresh or branch switch at the very moment of a promotion, or of an email or status change of the same person,
+   can fail with a server error (a deadlock; nothing opens). Old.
+2. HQ and patient sign-ins have no token number. Changing an HQ person's email leaves their reset links.
+3. Parallel wrong passwords can pass the lock count before the lock is set (change password and the email change).
+4. The Indigo upload gives ordinary roles without the staff lock: a role that gets an Admin code at that very moment
+   could reach the new account without the sign-out (it has never signed in).
+5. An activation mail still waiting in the queue after the person has activated makes a fresh link to their address.

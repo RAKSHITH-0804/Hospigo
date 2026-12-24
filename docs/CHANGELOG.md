@@ -1,5 +1,15 @@
 # Changelog
 
+## 24 Dec 2026 (protect the Super Admin and Admin, steps 2 and 3; branch feature/protect-super-admin-2-5, not pushed)
+
+- Only a Super Admin makes or changes a role that can manage staff or roles. Adding that power to a role people hold signs them out.
+- Only a Super Admin (or the doctor) changes the printed details and signature of a Super Admin or an Admin. Timings and leave are unchanged.
+- Changing your own email now asks for your current password, tells the old address and signs your other devices out.
+- A new password, by any route, cancels every older reset and activation link. Switching someone off and on brings back nothing from before.
+- When an Admin changes someone's email, that person is signed out and the old address is told.
+- A used or cancelled sign-in link now shows in the activity log with the staff code.
+- No migration and no new permission.
+
 ## 24 Dec 2026 (old sign-ins stop working; branch fix/protect-super-admin, not pushed)
 
 - A promotion and every new password (activation, reset link, forced change, My profile, Indigo's Super Admin reset) now end the person's earlier access tokens and sessions at once. Before, a token kept working for up to 15 minutes, with the new rights after a promotion.

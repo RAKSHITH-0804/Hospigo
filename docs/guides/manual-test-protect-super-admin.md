@@ -43,7 +43,43 @@ Administration → Staff.
 The ticked promotion really changes Mohammed Irfan: they must activate again. Do it last, or run `npm run dev:reset`
 afterwards.
 
-## 4. Not in this step
+## 4. Steps 2 and 3: Postman
 
-Roles screen and doctor screens (step 2), and links, sessions and your own email change (step 3): see the
-[plan](../security/protect-super-admin-plan.md).
+Import `postman/collections/hospigo-protect-super-admin-2-3.postman_collection.json`, same environment
+(`superadminPassword`, `branchAdminPassword`). **Run collection**: all green. It leaves a switched-off role "Front desk
+lead" and a switched-off person "Nisha Bhat", signs the Admin out once, and types one wrong password on purpose, so do
+not run it more than a few times in a quarter of an hour.
+
+## 5. Roles and Doctors (Super Admin `ramesh.kulkarni@…`, then Admin `shobha.patil@…`)
+
+| Who, where                                                       | Do                                                | You should see                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Super Admin, Administration, Roles                               | Add role "Ward lead" with one patient power, save | "Role added."                                                                   |
+| Super Admin, Staff                                               | Give it to a receptionist                         | "Saved."                                                                        |
+| In a private window                                              | Sign in as that receptionist                      | Works                                                                           |
+| Super Admin, Roles                                               | Edit "Ward lead", tick the staff write power      | "People who hold this role become Admins: they are signed out…"; Save           |
+| Private window                                                   | Press any menu item                               | Signed out; signing in again with the same password works                       |
+| Admin, Roles                                                     | Look at "Ward lead"                               | "Only the Super Admin can change this role…" and no buttons                     |
+| Super Admin, Settings, Doctors                                   | Look at every row                                 | Edit is there                                                                   |
+| Admin, Settings, Doctors (after giving an Admin the Doctor role) | Look at that doctor                               | "Only the Super Admin can change these details…", no Edit; Availability is open |
+
+## 6. Links, sessions and your own email
+
+| Do                                                                                | You should see                                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Sign in as a receptionist in two browsers                                         | Both work                                                                 |
+| In the first: My profile, Change email, new address, a **wrong** current password | "Cannot save: the current password is not right…"; still signed in        |
+| Same with the right password, then type the code from the new mailbox             | "Your email address is changed."; the old mailbox gets a notice           |
+| First browser: open another page. Second browser: the same, 15 minutes later      | First works. Second must sign in again                                    |
+| Sign out, use **Forgot password** once, and do not open the mail yet              | A reset link is waiting                                                   |
+| Sign in, My profile, change the password, then open that older link               | The link is refused                                                       |
+| Super Admin: change that person's email on the Staff screen                       | They are signed out; the old mailbox gets a notice                        |
+| Super Admin: Deactivate then Activate a signed-in person                          | They must sign in again                                                   |
+| Activity log                                                                      | "An old, used or cancelled sign-in link was refused", with the staff code |
+| Repeat the My profile and Roles screens on phone and tablet widths                | Nothing runs off the side                                                 |
+
+Put a changed email back afterwards (or run `npm run dev:reset`).
+
+## 7. Not built yet
+
+Database rules (steps 4 and 5): see the [plan](../security/protect-super-admin-plan.md).

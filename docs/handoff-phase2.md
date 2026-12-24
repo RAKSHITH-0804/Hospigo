@@ -2,11 +2,17 @@
 
 ## CURRENT STATE
 
+### Protect the Super Admin and Admin, steps 2 and 3 (24 Dec 2026)
+
+On `feature/protect-super-admin-2-5` (stacked on `fix/protect-super-admin`, built overnight, not pushed). Roles, doctor details and signature, links, sessions and own email are done; no migration. Decisions and follow-ups: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`. Rules for new code: a write about a protected person or an Admin role goes through `modules/staff/account-guard.ts`; anything that sets a password or changes an address calls `lockLinks` and `cancelUnusedLinks`; do not lock a person's row from a route their own saves also write to.
+
+**Next:** Rakshith's review and [manual test](guides/manual-test-protect-super-admin.md) with the two Postman collections, then steps 4 and 5 (database rules, one migration each).
+
 ### Protect the Super Admin and Admin, step 1 and old sign-ins (24 Dec 2026)
 
 On `fix/protect-super-admin` (from `develop`, not pushed). Plans: [step 1](security/protect-super-admin-plan.md), [old sign-ins](security/old-token-after-promotion-plan.md); decisions: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md). Every `/staff` write goes through `modules/staff/account-guard.ts` (a test lists the routes). Rules for new code: email lookups use `sameEmail()`; a hospital token or session is made with the `tokenVersion` that was checked; anything that sets a hospital password raises it. **Migration** `20261231100000_token_version`: run `npm run prisma:migrate -w @hospigo/api` on the dev database.
 
-**Next:** Rakshith's review and manual tests ([step 1](guides/manual-test-protect-super-admin.md), [old sign-ins](guides/manual-test-old-tokens.md)), then step 2 (roles and doctor screens). Until step 2 a custom role holding `role.write` can strip or add the Admin codes on roles. Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
+**Next:** Rakshith's review and manual tests ([step 1](guides/manual-test-protect-super-admin.md), [old sign-ins](guides/manual-test-old-tokens.md)); step 2 is built (above). Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
 
 ### IPD screens tidy-up (24 Dec 2026)
 
