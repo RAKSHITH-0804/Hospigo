@@ -1,3 +1,4 @@
+import { ReportReviewButton } from '@/components/opd/report-review';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { PatientClinicalHistory } from '@/components/patients/patient-clinical-history';
@@ -10,9 +11,11 @@ import { initialsOf } from '@/lib/patients/overview';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { cn } from '@/lib/utils';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
+import { PatientReportsPanel } from '@/components/radiology/patient-reports-panel';
+import type { PatientReportsTabData } from '@/lib/radiology/types';
 import { newVisitPath } from '@/lib/opd/client';
 import type { BillsTabData, PatientOverviewState, VisitsTabData } from '@/lib/opd/types';
-import { RECORD_TAB_BILLS, RECORD_TAB_VISITS, RecordTabs } from './record-tabs';
+import { RECORD_TAB_BILLS, RECORD_TAB_REPORTS, RECORD_TAB_VISITS, RecordTabs } from './record-tabs';
 import { opdWebConfig } from '@/config/opd';
 
 const copy = staffCopy.patients;
@@ -32,8 +35,11 @@ export function PatientRecord({
   canEditSymptoms = false,
   canSeeTests = false,
   canViewHistory = false,
+  canSeeConsultation = false,
+  canRaiseReportReview = false,
   visitsTab = { status: 'noAccess' },
   billsTab = { status: 'noAccess' },
+  reportsTab = null,
   initialTab,
 }: {
   patient: PatientDetail;
@@ -52,10 +58,16 @@ export function PatientRecord({
   canSeeTests?: boolean;
   /** A doctor (or the Indigo Owner) may open the whole history of any patient, read-only (logged). */
   canViewHistory?: boolean;
+  /** The Consultation column: the read-only summary of a completed visit (opd.prints.clinical or the history right). */
+  canSeeConsultation?: boolean;
+  /** Start a Report review for this patient (opd.reportreview.create, with Radiology on). */
+  canRaiseReportReview?: boolean;
   /** The patient's visits for the active branch (page already fetched on the server). */
   visitsTab?: VisitsTabData;
   /** All bills of the patient for the active branch (consultation and tests). */
   billsTab?: BillsTabData;
+  /** The patient's scans and reports; null hides the tab (Radiology is off, or the caller may not read reports). */
+  reportsTab?: PatientReportsTabData | null;
   initialTab?: string;
 }) {
   const base = `/app/patients/${encodeURIComponent(patient.id)}`;
@@ -96,6 +108,7 @@ export function PatientRecord({
                 {staffCopy.opd.newVisit.action}
               </Link>
             ) : null}
+            {canRaiseReportReview ? <ReportReviewButton presetQuery={patient.uhid} /> : null}
             <PrintMenu patientId={patient.id} name={patient.name} variant="button" />
             {canWrite ? (
               <Link
@@ -119,6 +132,8 @@ export function PatientRecord({
             canRequestRefund={canRequestRefund && canReadBills}
             canSeeTests={canSeeTests}
             canEditSymptoms={canEditSymptoms}
+            canSeeConsultation={canSeeConsultation}
+            patientId={patient.id}
           />
         }
         bills={
@@ -128,6 +143,14 @@ export function PatientRecord({
             canReadBills={canReadBills}
             canRequestRefund={canRequestRefund}
           />
+        }
+        reports={
+          reportsTab ? (
+            <PatientReportsPanel
+              tab={reportsTab}
+              hrefFor={hrefFor(RECORD_TAB_REPORTS, opdWebConfig.reportsPageParam)}
+            />
+          ) : undefined
         }
       />
       {canViewHistory ? <PatientClinicalHistory patientId={patient.id} /> : null}

@@ -6,6 +6,7 @@ import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.gu
 import { PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 import { PharmacyMedicineBillingService } from './pharmacy-medicine-billing.service';
 import { MODULE, actorOf, numberOf, textOf, type HttpReq } from './pharmacy-billing.http';
+import { NotSensitive } from '../activity/activity.decorators';
 
 /** Pharmacy Part 9: bulk GST and the alert lists. */
 @ApiTags('pharmacy')
@@ -26,6 +27,7 @@ export class PharmacyMedicineBillingController {
   }
 
   @Get('alerts/missing-gst')
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, MODULE)
   @ApiOperation({ summary: 'Active medicines without a GST rate (they cannot be sold yet)' })
   missingGst(@Req() req: HttpReq, @Query('q') q?: string, @Query('page') page?: string) {
@@ -33,6 +35,7 @@ export class PharmacyMedicineBillingController {
   }
 
   @Get('alerts/low-stock')
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.stockRead, MODULE)
   @ApiOperation({ summary: 'Medicines of this branch at or below their reorder level' })
   low(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -40,6 +43,7 @@ export class PharmacyMedicineBillingController {
   }
 
   @Get('alerts/near-expiry')
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.stockRead, MODULE)
   @ApiOperation({
     summary: 'Batches of this branch that expire soon (or already expired) and still hold stock',

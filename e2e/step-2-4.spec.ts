@@ -69,5 +69,6 @@ test('the patient Bills tab lists the consultation bill with its type and a Prin
   const main = page.locator('main');
   await expect(main).toContainText(/Consultation/);
   const billRow = main.getByRole('row', { name: /Consultation/ }).first();
-  await expect(billRow.getByRole('link', { name: /Print/ })).toHaveAttribute('href', /receipt/);
+  // printing goes straight to the printer from a button now (no preview link)
+  await expect(billRow.getByRole('button', { name: /Print/ })).toBeVisible();
 });

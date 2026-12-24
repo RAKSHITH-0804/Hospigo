@@ -5,22 +5,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
+import { UserAvatar } from '@/components/account/user-avatar';
 import { Menu } from '@/components/ui/menu';
 import { Tooltip } from '@/components/ui/tooltip';
+import type { PhotoKind } from '@/config/photo';
 import { formatRoleLabel, staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 import { performSignOut } from './sign-out-action';
-
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return '?';
-  }
-  if (parts.length === 1) {
-    return parts[0]!.slice(0, 2).toUpperCase();
-  }
-  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
-}
 
 export function UserMenu({
   displayName,
@@ -29,6 +20,9 @@ export function UserMenu({
   branchName,
   hospitalName,
   profileHref,
+  userId,
+  photoVersion,
+  photoKind = 'HOSPITAL',
 }: {
   displayName: string;
   email: string;
@@ -36,6 +30,10 @@ export function UserMenu({
   branchName?: string | null;
   hospitalName?: string | null;
   profileHref?: string | null;
+  /** The person's id and photo version: with both, the photo replaces the initials. */
+  userId?: string | null;
+  photoVersion?: string | null;
+  photoKind?: PhotoKind;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -53,9 +51,12 @@ export function UserMenu({
           aria-label={staffCopy.shell.userMenuAria}
           {...props}
         >
-          <span className="shell-user-avatar" aria-hidden="true">
-            {initialsFromName(displayName)}
-          </span>
+          <UserAvatar
+            name={displayName}
+            userId={userId}
+            photoVersion={photoVersion}
+            kind={photoKind}
+          />
           <span className="shell-user-name type-label">{displayName}</span>
         </button>
       )}
@@ -63,9 +64,13 @@ export function UserMenu({
       {({ close }) => (
         <>
           <div className="shell-user-menu-header">
-            <span className="shell-user-avatar shell-user-avatar-lg" aria-hidden="true">
-              {initialsFromName(displayName)}
-            </span>
+            <UserAvatar
+              name={displayName}
+              userId={userId}
+              photoVersion={photoVersion}
+              kind={photoKind}
+              className="shell-user-avatar-lg"
+            />
             <div className="shell-user-menu-identity">
               <span className="shell-user-menu-name">{displayName}</span>
               <Tooltip content={email} side="bottom">

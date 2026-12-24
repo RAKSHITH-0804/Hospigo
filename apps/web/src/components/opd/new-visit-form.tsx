@@ -281,12 +281,12 @@ export function NewVisitForm({
                     <label
                       key={doctor.id}
                       className={cn(
-                        'flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-card)] border border-border p-[var(--space-2)]',
+                        'flex flex-wrap items-center justify-between gap-[var(--space-2)] rounded-[var(--radius-card)] border border-border p-[var(--space-2)]',
                         selected && 'border-ring bg-accent',
                         !doctor.available && 'opacity-60',
                       )}
                     >
-                      <span className="flex items-center gap-[var(--space-2)]">
+                      <span className="flex min-w-0 flex-1 basis-44 items-center gap-[var(--space-2)]">
                         <input
                           type="radio"
                           name="doctor"

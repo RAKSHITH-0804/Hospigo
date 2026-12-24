@@ -40,6 +40,7 @@ import { AuthenticatedOnly } from '../access/permission.decorators';
 import { Public } from './public.decorator';
 import { TokenKinds } from './token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from './token.types';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = {
   ip?: string;
@@ -131,6 +132,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @NotSensitive()
   @AuthenticatedOnly()
   @TokenKinds('HOSPITAL', 'HQ')
   @ApiBearerAuth()
@@ -147,6 +149,7 @@ export class AuthController {
   }
 
   @Get('switchable-branches')
+  @NotSensitive()
   @AuthenticatedOnly()
   @TokenKinds('HOSPITAL')
   @ApiBearerAuth()

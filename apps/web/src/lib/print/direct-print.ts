@@ -9,6 +9,11 @@ export const printPaths = {
   feeReceipt: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/receipt`,
   testsReceipt: (visitId: string, billId: string) =>
     `/print/opd/visits/${encodeURIComponent(visitId)}/tests/${encodeURIComponent(billId)}/receipt`,
+  /** The bill of lab tests, scans or both, printed from the Investigations page. */
+  investigationReceipt: (billId: string) =>
+    `/print/investigations/bills/${encodeURIComponent(billId)}/receipt`,
+  /** A typed Radiology report on the hospital letterhead (A4). */
+  radiologyReport: (reportId: string) => `/print/radiology/reports/${encodeURIComponent(reportId)}`,
   prescription: (visitId: string) =>
     `/print/opd/visits/${encodeURIComponent(visitId)}/prescription`,
   patientReport: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/report`,

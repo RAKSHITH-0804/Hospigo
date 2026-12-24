@@ -102,6 +102,9 @@ export class DashboardService {
               branchId: inScope,
               visitDate: { gte: sinceDay },
               status: { not: 'CANCELLED' },
+              // a reception scan order is not a consultation, and a Report review is a free look at a report: neither is
+              // in the queue counts or the doctor numbers
+              visitType: { notIn: ['SCAN_ORDER', 'REPORT_REVIEW'] },
             },
             select: {
               id: true,
@@ -151,6 +154,9 @@ export class DashboardService {
 
       const perDoctor = new Map<string, { name: string; visits: number }>();
       for (const v of visits) {
+        if (!v.doctorProfileId || !v.doctor) {
+          continue;
+        }
         perDoctor.set(v.doctorProfileId, {
           name: v.doctor.user.displayName,
           visits: (perDoctor.get(v.doctorProfileId)?.visits ?? 0) + 1,

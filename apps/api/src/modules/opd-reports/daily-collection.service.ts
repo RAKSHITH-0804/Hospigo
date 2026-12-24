@@ -316,9 +316,14 @@ export class DailyCollectionService {
     const dept = Prisma.sql`coalesce(nullif(btrim(d.department), ''), ${NO_DEPARTMENT_SQL})`;
     // What each filter adds to a query that reads bills (b), visits (v) and doctors (d). Values are
     // parameters, never text in the SQL.
-    const forDoctor = filters.doctorId ? Prisma.sql`AND d.id = ${filters.doctorId}` : Prisma.empty;
+    // A reception scan order (SCAN_ORDER) is not a consultation: its money stays in the totals by payment mode, bill type
+    // and branch (the cash must tally) but it is left out of the doctor and department numbers and the visit counts.
+    const notScanOrder = Prisma.sql`AND v.visit_type::text NOT IN ('SCAN_ORDER', 'REPORT_REVIEW')`;
+    const forDoctor = filters.doctorId
+      ? Prisma.sql`AND d.id = ${filters.doctorId} ${notScanOrder}`
+      : Prisma.empty;
     const forDepartment = filters.department
-      ? Prisma.sql`AND ${dept} = ${filters.department}`
+      ? Prisma.sql`AND ${dept} = ${filters.department} ${notScanOrder}`
       : Prisma.empty;
     const forBillType = filters.billType
       ? Prisma.sql`AND b.bill_type::text = ${filters.billType}`
@@ -346,12 +351,12 @@ export class DailyCollectionService {
           DOCTOR: {
             select: Prisma.sql`d.code AS key, u.display_name AS name`,
             group: Prisma.sql`d.code, u.display_name`,
-            guard: Prisma.sql`AND d.id IS NOT NULL`,
+            guard: Prisma.sql`AND d.id IS NOT NULL ${notScanOrder}`,
           },
           DEPARTMENT: {
             select: Prisma.sql`${dept} AS key, ${dept} AS name`,
             group: dept,
-            guard: Prisma.sql`AND d.id IS NOT NULL`,
+            guard: Prisma.sql`AND d.id IS NOT NULL ${notScanOrder}`,
           },
           BILL_TYPE: {
             select: Prisma.sql`b.bill_type::text AS key, b.bill_type::text AS name`,
@@ -460,6 +465,7 @@ export class DailyCollectionService {
        WHERE v.tenant_id = ${tenantId}
          AND ${inBranches(Prisma.sql`v.branch_id`)}
          AND v.visit_date = ${date}::date
+         AND v.visit_type::text NOT IN ('SCAN_ORDER', 'REPORT_REVIEW')
          ${forDoctor} ${forDepartment}
        GROUP BY d.code, u.display_name, br.code`);
     const visitsByDoctor = new Map<string, number>();

@@ -42,7 +42,7 @@ test('the sidebar order is Dashboard, Patients, OPD queue, and there is no Onlin
   }
 });
 
-test('registering: the phone number is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async ({
+test('registering: the phone number is the first field, and the address runs Address line 1, Address line 2, State, City, Pincode', async ({
   browser,
 }) => {
   const page = await sharedSession(browser, 'reception');
@@ -55,10 +55,10 @@ test('registering: the phone number is the first field, and the address runs Sta
     /^(State|City|Address line 1|Address line 2|Pincode)/.test(t),
   );
   expect(address.map((t) => t.replace(/ \*$/, ''))).toEqual([
-    'State',
-    'City',
     'Address line 1',
     'Address line 2',
+    'State',
+    'City',
     'Pincode',
   ]);
 });
@@ -145,7 +145,7 @@ test('the Patients list has an Actions column (no Registered on) with three labe
   await page.getByRole('menuitem', { name: new RegExp(pm.fileLabel) }).click();
   await expect(page.locator('iframe.print-frame')).toHaveAttribute(
     'src',
-    `/app/patients/${patientId}/card`,
+    `/print/patients/${patientId}/card`,
   );
   await expect(page).toHaveURL(/\/app\/patients(\?|$)/);
   expect(popups).toHaveLength(0);
@@ -153,8 +153,11 @@ test('the Patients list has an Actions column (no Registered on) with three labe
   await row.getByRole('button', { name: a.print.replace('{name}', name) }).click();
   await expect(page.getByTestId('print-item-feeReceipt')).toBeDisabled();
   await expect(page.getByTestId('print-item-feeReceipt')).toContainText(pm.noVisit);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  // Escape is pressed again until the menu has taken the key (right after opening it may not be listening yet)
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1_500 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test('after Take cash ONE screen holds the fee receipt and the file label, each with its own Print, plus Print all', async ({
@@ -210,7 +213,7 @@ test('after Take cash ONE screen holds the fee receipt and the file label, each 
     `/app/patients/${patientId}`,
   );
   // the file label page exists and shows the data
-  await page.goto(`/app/patients/${patientId}/card`);
+  await page.goto(`/print/patients/${patientId}/card`);
   await expect(page.locator('body')).toContainText(name.toUpperCase());
 });
 
@@ -298,7 +301,13 @@ test('the patient page Overview for reception: the cards, the money, and never a
   await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
   await expect(page.getByRole('link', { name: /Print slip|Print patient card/ })).toHaveCount(0);
   // View all bills switches to the Bills tab of the same page
-  await cards.getByRole('button', { name: ov.viewAllBills }).click();
+  // (the link shows only when the patient has more bills than the card lists; this patient has one)
+  const viewAll = cards.getByRole('button', { name: ov.viewAllBills });
+  if ((await viewAll.count()) > 0) {
+    await viewAll.click();
+  } else {
+    await page.getByRole('tab', { name: record.tabBills }).click();
+  }
   await expect(page.getByRole('tab', { name: record.tabBills })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -315,6 +324,8 @@ test('the patient page Overview for a doctor: the person cards, no bills card an
   await expect(cards.getByRole('region', { name: record.sectionDemographics })).toBeVisible();
   await expect(cards.getByRole('region', { name: ov.sectionRegistration })).toBeVisible();
   await expect(cards.getByRole('region', { name: ov.sectionRecentBills })).toHaveCount(0);
+  // the streamed page holds a hidden copy of the cards until it has finished loading
+  await expect(cards).toHaveCount(1);
   await expect(cards).not.toContainText('₹');
   await expect(page.getByRole('button', { name: patients.printMenu.trigger })).toBeVisible();
 });

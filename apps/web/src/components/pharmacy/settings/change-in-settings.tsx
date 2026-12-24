@@ -5,7 +5,10 @@ import { staffCopy } from '@/config/staff-copy';
 export function ChangeInSettings({ section }: { section: string }) {
   return (
     <p className="type-small">
-      <Link href={`/app/settings/${section}`} className="text-primary underline underline-offset-4">
+      <Link
+        href={`/app/settings/${section}`}
+        className="touch-link text-primary underline underline-offset-4"
+      >
         {staffCopy.pharmacy.nav.changeInSettings}
       </Link>
     </p>

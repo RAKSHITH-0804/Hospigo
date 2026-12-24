@@ -59,6 +59,10 @@ export default async function OpdPage({
         canRecordVitals={permissions.includes('opd.vitals.write')}
         canRequestCancel={permissions.includes('opd.refunds.request')}
         canEditSymptoms={permissions.includes('opd.visits.create')}
+        canRaiseReportReview={
+          permissions.includes('opd.reportreview.create') &&
+          (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
+        }
       />
     </>
   );

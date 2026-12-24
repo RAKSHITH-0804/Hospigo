@@ -13,6 +13,7 @@ import {
   ownDoctorId,
   toVisitSummary,
   type ClinicalVisitRow,
+  withDoctor,
 } from './clinical-visit';
 import type {
   AddendumDto,
@@ -306,17 +307,21 @@ export class ConsultationService {
       const floor = {
         tenantId: actor.tenantId,
         branchId: { in: scopeIds },
+        // a reception scan order is never in the doctor's queue
+        visitType: { not: 'SCAN_ORDER' as const },
         OR: [
           { status: { in: ['WAITING', 'IN_CONSULTATION'] as ('WAITING' | 'IN_CONSULTATION')[] } },
           { status: 'COMPLETED' as const, completedAt: { gte: startOfToday } },
         ],
       };
       const wanted = own ?? (doctorProfileId || undefined);
-      const rows = await tx.opdVisit.findMany({
-        where: { ...floor, ...(wanted ? { doctorProfileId: wanted } : {}) },
-        select: CLINICAL_VISIT_SELECT,
-        orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }],
-      });
+      const rows = (
+        await tx.opdVisit.findMany({
+          where: { ...floor, ...(wanted ? { doctorProfileId: wanted } : {}) },
+          select: CLINICAL_VISIT_SELECT,
+          orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }],
+        })
+      ).flatMap((r) => withDoctor(r) ?? []);
       const open = rows.filter((r) => r.status !== 'COMPLETED');
       const done = rows
         .filter((r) => r.status === 'COMPLETED')
@@ -355,7 +360,11 @@ export class ConsultationService {
               distinct: ['doctorProfileId'],
             })
           )
-            .map((d) => ({ id: d.doctorProfileId, name: d.doctor.user.displayName }))
+            .flatMap((d) =>
+              d.doctorProfileId && d.doctor
+                ? [{ id: d.doctorProfileId, name: d.doctor.user.displayName }]
+                : [],
+            )
             .sort((a, b) => a.name.localeCompare(b.name));
       return {
         date: isoDate(today),

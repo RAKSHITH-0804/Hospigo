@@ -154,6 +154,14 @@ describe('PatientRecord', () => {
     expect(screen.queryByRole('link', { name: copy.record.editAction })).toBeNull();
   });
 
+  it('the Report review button is in the header only with the permission', () => {
+    const { unmount } = render(<PatientRecord patient={detail} canWrite={false} />);
+    expect(screen.queryByRole('button', { name: staffCopy.opd.reportReview.open })).toBeNull();
+    unmount();
+    render(<PatientRecord patient={detail} canWrite={false} canRaiseReportReview />);
+    expect(screen.getByRole('button', { name: staffCopy.opd.reportReview.open })).toBeTruthy();
+  });
+
   it('switches tabs; without visit data (no permission) the Visits and Bills tabs say so', () => {
     render(<PatientRecord patient={detail} formFields={formFields} canWrite={false} />);
     fireEvent.click(screen.getByRole('tab', { name: copy.record.tabVisits }));

@@ -12,5 +12,11 @@ export async function GET(request: Request) {
   if (limit !== null) {
     query.limit = limit;
   }
+  for (const key of ['category', 'withCategory']) {
+    const value = url.searchParams.get(key);
+    if (value !== null) {
+      query[key] = value;
+    }
+  }
   return staffRoute({ method: 'GET', path: '/opd/investigations/tests', query });
 }

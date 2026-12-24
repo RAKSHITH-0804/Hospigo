@@ -26,6 +26,7 @@ import {
 import { PharmacyStockApiService } from './pharmacy-stock-api.service';
 import { PHARMACY_MODULE_CODE } from './pharmacy-stock.config';
 import { PharmacyRateLimitGuard } from './pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -69,6 +70,7 @@ export class PharmacyStockApiController {
   constructor(private readonly stock: PharmacyStockApiService) {}
 
   @Get('settings')
+  @NotSensitive()
   @RequirePermission(P.read, MODULE)
   @ApiOperation({ summary: 'The Pharmacy settings (days for "expiring soon")' })
   settings(@Req() req: HttpReq) {
@@ -84,6 +86,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('overview')
+  @NotSensitive()
   @RequirePermission(P.read, MODULE)
   @ApiOperation({
     summary: 'One row per medicine for this branch: sellable, expired and expiring-soon units',
@@ -104,6 +107,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('availability')
+  @NotSensitive()
   @RequireAnyPermission([
     { code: P.check, module: PHARMACY_MODULE_CODE },
     { code: P.read, module: PHARMACY_MODULE_CODE },
@@ -117,6 +121,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('batches')
+  @NotSensitive()
   @RequirePermission(P.read, MODULE)
   @ApiOperation({
     summary: 'The batches of this branch (filter available, expiring, expired, empty)',
@@ -139,6 +144,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('batches/:id')
+  @NotSensitive()
   @RequirePermission(P.read, MODULE)
   @ApiOperation({ summary: 'One batch with its movement history (newest first)' })
   batch(@Req() req: HttpReq, @Param('id') id: string) {
@@ -177,6 +183,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('receipts')
+  @NotSensitive()
   @RequirePermission(P.receive, MODULE)
   @ApiOperation({ summary: 'The goods receipts of this branch (search by invoice number)' })
   receipts(
@@ -195,6 +202,7 @@ export class PharmacyStockApiController {
   }
 
   @Get('receipts/:id')
+  @NotSensitive()
   @RequirePermission(P.receive, MODULE)
   @ApiOperation({ summary: 'One goods receipt with its lines' })
   receipt(@Req() req: HttpReq, @Param('id') id: string) {

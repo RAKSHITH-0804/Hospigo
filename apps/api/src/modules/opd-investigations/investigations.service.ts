@@ -4,6 +4,7 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { lockVisit, ownDoctorId } from '../opd-clinical/clinical-visit';
 import { NumberSeriesService } from '../numbering/number-series.service';
+import { RADIOLOGY_MODULE_CODE } from '../radiology-core/radiology.config';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import {
   allocateBillingNumber,
@@ -21,6 +22,23 @@ import {
 import type { BillInvestigationsDto, SaveOrdersDto } from './dto/investigations.dto';
 import { OPD_INVESTIGATIONS_CONFIG as C } from './opd-investigations.config';
 
+/**
+ * Which tests a call looks at. Radiology (a scan is a test with category RADIOLOGY) keeps its own lists once the
+ * module is on for the branch, so the lab screens and the scan screens never bill each other's orders.
+ * ALL is what OPD did before Radiology existed and stays the default.
+ */
+export type TestScope = 'ALL' | 'LAB_ONLY' | 'RADIOLOGY_ONLY';
+
+function scopeWhere(scope: TestScope): { chargeItem?: { category: 'LAB' | 'RADIOLOGY' } } {
+  if (scope === 'LAB_ONLY') {
+    return { chargeItem: { category: 'LAB' } };
+  }
+  if (scope === 'RADIOLOGY_ONLY') {
+    return { chargeItem: { category: 'RADIOLOGY' } };
+  }
+  return {};
+}
+
 export type OrderView = {
   id: string;
   chargeItemId: string;
@@ -31,6 +49,31 @@ export type OrderView = {
   billNumber: string | null;
   orderedAt: string;
   resolvedAt: string | null;
+  /** Only when the caller asked for it (withCategory): LAB or RADIOLOGY, and the kind of scan. */
+  category?: string;
+  modality?: string | null;
+};
+
+/** One test of a bill that was just written: the Radiology module makes its work item from these, in the SAME transaction. */
+export type BilledOrder = {
+  orderId: string;
+  billLineId: string;
+  chargeItemId: string;
+  code: string;
+  name: string;
+  unitPricePaise: number;
+};
+
+/**
+ * Radiology hooks into the bill. It runs inside the bill's own transaction, so a work item exists exactly when the bill
+ * exists. OPD itself passes nothing and behaves as before.
+ */
+export type BillHooks = {
+  afterBilled?: (
+    tx: TenantTx,
+    info: { billId: string; visitId: string; patientId: string; orders: BilledOrder[] },
+    actor: Actor,
+  ) => Promise<void>;
 };
 
 export type BillInvestigationsResult = {
@@ -56,10 +99,25 @@ export class InvestigationsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  /**
+   * What the lab (OPD) screens look at: every test as before, unless Radiology is on for the branch; then the scans
+   * belong to the Radiology screens and the lab list and the lab bill leave them alone.
+   */
+  async labScope(actor: Actor): Promise<TestScope> {
+    return (await this.access.moduleEnabled(actor.branchId, RADIOLOGY_MODULE_CODE))
+      ? 'LAB_ONLY'
+      : 'ALL';
+  }
+
   // ------------------------------------------------------------------------ tests list
 
   /** Active tests of the hospital matching a text (name or code). No prices: doctors never see money. */
-  async searchTests(actor: Actor, q: string, limit: number) {
+  async searchTests(
+    actor: Actor,
+    q: string,
+    limit: number,
+    options: { category?: 'LAB' | 'RADIOLOGY'; withCategory?: boolean } = {},
+  ) {
     const text = q.trim().slice(0, C.searchMaxLength);
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await tx.chargeItem.findMany({
@@ -67,6 +125,7 @@ export class InvestigationsService {
           tenantId: actor.tenantId,
           kind: 'INVESTIGATION',
           active: true,
+          ...(options.category ? { category: options.category } : {}),
           ...(text
             ? {
                 OR: [
@@ -78,7 +137,12 @@ export class InvestigationsService {
         },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: Math.min(Math.max(limit, 1), C.searchMaxLimit),
-        select: { id: true, code: true, name: true },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          ...(options.withCategory ? { category: true, modality: true } : {}),
+        },
       });
       return { items: rows };
     });
@@ -179,7 +243,7 @@ export class InvestigationsService {
    * The tests of one visit. A doctor sees their own visits; reception (who bills tests) sees the
    * visits of the branch and, with opd.billing.read, the investigations bills too.
    */
-  async getForVisit(visitId: string, actor: Actor) {
+  async getForVisit(visitId: string, actor: Actor, withCategory = false) {
     const [canBill, canOrder, canSeeMoney] = await Promise.all([
       this.access.can('opd.investigations.bill', actor.branchId, 'OPD'),
       this.access.can('opd.investigations.order', actor.branchId, 'OPD'),
@@ -208,7 +272,7 @@ export class InvestigationsService {
       if (!visit) {
         throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
       }
-      const orders = await this.ordersInTx(tx, actor, visitId);
+      const orders = await this.ordersInTx(tx, actor, visitId, withCategory);
       const bills = canSeeMoney
         ? (
             await tx.bill.findMany({
@@ -229,13 +293,28 @@ export class InvestigationsService {
    * or declined), oldest order first, with each test's CURRENT price (paise) so the screen can show
    * the total before taking payment.
    */
-  async listPending(actor: Actor) {
+  async listPending(
+    actor: Actor,
+    scope: TestScope = 'ALL',
+    options: { withCategory?: boolean } = {},
+  ) {
     const now = this.clock.now();
+    // The Investigations page shows lab tests and scans in one list and so asks which is which. Without the option the
+    // answer is exactly what it always was.
+    const withCategory = options.withCategory === true;
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await tx.investigationOrder.findMany({
-        where: { tenantId: actor.tenantId, branchId: actor.branchId, status: 'ORDERED' },
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          status: 'ORDERED',
+          ...scopeWhere(scope),
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         include: {
+          ...(scope === 'RADIOLOGY_ONLY' || withCategory
+            ? { chargeItem: { select: { modality: true, category: true } } }
+            : {}),
           visit: {
             select: {
               id: true,
@@ -243,6 +322,10 @@ export class InvestigationsService {
               tokenNo: true,
               doctor: { select: { code: true, user: { select: { displayName: true } } } },
               patient: { select: { id: true, uhid: true, name: true } },
+              // only the Investigations page asks: a scan raised at the reception (walk-in / emergency)
+              ...(withCategory
+                ? { receptionOrder: { select: { walkIn: true, emergency: true } } }
+                : {}),
             },
           },
         },
@@ -263,7 +346,9 @@ export class InvestigationsService {
           visitStatus: string;
           token: string | null;
           patient: { id: string; uhid: string; name: string };
-          doctor: { code: string; name: string };
+          doctor: { code: string; name: string } | null;
+          /** Only with withCategory: set for a scan raised at the reception without a consultation. */
+          scanOrder?: { walkIn: boolean; emergency: boolean } | null;
           orders: Array<{
             id: string;
             chargeItemId: string;
@@ -271,6 +356,8 @@ export class InvestigationsService {
             name: string;
             pricePaise: number | null;
             orderedAt: string;
+            modality?: string | null;
+            category?: string;
           }>;
           totalPaise: number;
         }
@@ -286,7 +373,19 @@ export class InvestigationsService {
             visitStatus: r.visit.status,
             token: r.visit.tokenNo === null ? null : `${prefix}${r.visit.tokenNo}`,
             patient: r.visit.patient,
-            doctor: { code: r.visit.doctor.code, name: r.visit.doctor.user.displayName },
+            doctor: r.visit.doctor
+              ? { code: r.visit.doctor.code, name: r.visit.doctor.user.displayName }
+              : null,
+            ...(withCategory
+              ? {
+                  scanOrder:
+                    (
+                      r.visit as {
+                        receptionOrder?: { walkIn: boolean; emergency: boolean } | null;
+                      }
+                    ).receptionOrder ?? null,
+                }
+              : {}),
             orders: [],
             totalPaise: 0,
           };
@@ -300,6 +399,15 @@ export class InvestigationsService {
           name: r.nameSnapshot,
           pricePaise: price,
           orderedAt: r.createdAt.toISOString(),
+          ...(scope === 'RADIOLOGY_ONLY' || withCategory
+            ? {
+                modality:
+                  (r as { chargeItem?: { modality: string | null } }).chargeItem?.modality ?? null,
+              }
+            : {}),
+          ...(withCategory
+            ? { category: (r as { chargeItem?: { category: string } }).chargeItem?.category }
+            : {}),
         });
         entry.totalPaise += price ?? 0;
       }
@@ -313,13 +421,22 @@ export class InvestigationsService {
     visitId: string,
     input: BillInvestigationsDto,
     actor: Actor,
+    scope: TestScope = 'ALL',
+    hooks: BillHooks = {},
   ): Promise<BillInvestigationsResult> {
-    // The route needs opd.investigations.bill; taking the money is a separate permission.
-    if (!(await this.access.can('opd.billing.collect', actor.branchId, 'OPD'))) {
+    // The route needs opd.investigations.bill; taking the money is a separate permission. A scan bill (only the
+    // Radiology controller asks for RADIOLOGY_ONLY) is collected with the Radiology permission instead.
+    const collects =
+      scope === 'RADIOLOGY_ONLY'
+        ? await this.access.can('radiology.bills.collect', actor.branchId, RADIOLOGY_MODULE_CODE)
+        : await this.access.can('opd.billing.collect', actor.branchId, 'OPD');
+    if (!collects) {
       throw opdError(403, OpdErrorCode.FORBIDDEN);
     }
     try {
-      return await this.tenantDb.withTenant((tx) => this.billInTx(tx, visitId, input, actor));
+      return await this.tenantDb.withTenant((tx) =>
+        this.billInTx(tx, visitId, input, actor, scope, hooks),
+      );
     } catch (error) {
       // The same key sent at the same moment (double click): the other request won and has
       // already committed, so return ITS result.
@@ -374,6 +491,8 @@ export class InvestigationsService {
     visitId: string,
     input: BillInvestigationsDto,
     actor: Actor,
+    scope: TestScope,
+    hooks: BillHooks,
   ): Promise<BillInvestigationsResult> {
     const replay = await this.replayInTx(tx, visitId, input, actor);
     if (replay) {
@@ -389,7 +508,7 @@ export class InvestigationsService {
     }
     const visit = await tx.opdVisit.findFirst({
       where: { id: visitId, tenantId, branchId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, patientId: true },
     });
     if (!visit) {
       throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
@@ -405,7 +524,14 @@ export class InvestigationsService {
     }
     // Only tests of THIS visit (and so of this branch and hospital) that are still ORDERED.
     const orders = await tx.investigationOrder.findMany({
-      where: { tenantId, visitId, branchId, id: { in: allIds }, status: 'ORDERED' },
+      where: {
+        tenantId,
+        visitId,
+        branchId,
+        id: { in: allIds },
+        status: 'ORDERED',
+        ...scopeWhere(scope),
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     if (orders.length !== allIds.length) {
@@ -467,6 +593,7 @@ export class InvestigationsService {
         createdBy: userId,
       },
     });
+    const billedForHook: BilledOrder[] = [];
     for (const [index, l] of lines.entries()) {
       const line = await tx.billLine.create({
         data: {
@@ -492,6 +619,14 @@ export class InvestigationsService {
       if (moved.count !== 1) {
         throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
       }
+      billedForHook.push({
+        orderId: l.order.id,
+        billLineId: line.id,
+        chargeItemId: l.item.id,
+        code: l.item.code,
+        name: l.item.name,
+        unitPricePaise: l.unit,
+      });
     }
     for (const d of declined) {
       const moved = await tx.investigationOrder.updateMany({
@@ -587,6 +722,13 @@ export class InvestigationsService {
         },
       });
     }
+    if (hooks.afterBilled) {
+      await hooks.afterBilled(
+        tx,
+        { billId: bill.id, visitId, patientId: visit.patientId, orders: billedForHook },
+        actor,
+      );
+    }
     return this.resultInTx(tx, actor, visitId, bill.id, false);
   }
 
@@ -611,11 +753,19 @@ export class InvestigationsService {
     };
   }
 
-  private async ordersInTx(tx: TenantTx, actor: Actor, visitId: string): Promise<OrderView[]> {
+  private async ordersInTx(
+    tx: TenantTx,
+    actor: Actor,
+    visitId: string,
+    withCategory = false,
+  ): Promise<OrderView[]> {
     const rows = await tx.investigationOrder.findMany({
       where: { tenantId: actor.tenantId, visitId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: { billLine: { select: { bill: { select: { billNumber: true } } } } },
+      include: {
+        billLine: { select: { bill: { select: { billNumber: true } } } },
+        ...(withCategory ? { chargeItem: { select: { category: true, modality: true } } } : {}),
+      },
     });
     return rows.map((o) => ({
       id: o.id,
@@ -627,6 +777,13 @@ export class InvestigationsService {
       billNumber: o.billLine?.bill.billNumber ?? null,
       orderedAt: o.createdAt.toISOString(),
       resolvedAt: o.resolvedAt ? o.resolvedAt.toISOString() : null,
+      ...(withCategory
+        ? {
+            category: (o as { chargeItem?: { category: string } }).chargeItem?.category,
+            modality:
+              (o as { chargeItem?: { modality: string | null } }).chargeItem?.modality ?? null,
+          }
+        : {}),
     }));
   }
 

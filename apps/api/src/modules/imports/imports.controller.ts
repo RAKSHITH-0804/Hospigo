@@ -28,6 +28,7 @@ import type { Actor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
 import { IMPORT_LIMITS, IMPORT_ROUTE_PERMISSIONS, XLSX_CONTENT_TYPE } from './import.config';
 import { ImportsService } from './imports.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -92,6 +93,7 @@ export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 
   @Get('templates/:type')
+  @NotSensitive()
   @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({
     summary: 'A sample Excel file for one kind of list (TESTS, DOCTOR_FEES, MEDICINES)',
@@ -128,6 +130,7 @@ export class ImportsController {
   }
 
   @Get()
+  @NotSensitive()
   @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'The upload batches of the hospital, newest first' })
   async list(
@@ -146,6 +149,7 @@ export class ImportsController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'One batch and its status (ask again while a run is going)' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {
@@ -153,6 +157,7 @@ export class ImportsController {
   }
 
   @Get(':id/rows')
+  @NotSensitive()
   @RequireAnyPermission(IMPORT_ROUTE_PERMISSIONS)
   @ApiOperation({ summary: 'The rows of a batch (status EXCEPTION lists the problems)' })
   async rows(

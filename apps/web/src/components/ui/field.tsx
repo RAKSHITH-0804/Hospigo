@@ -40,9 +40,9 @@ function FieldShell({
   const showError = Boolean(error);
   const showReserve = reserveHintSpace && !showHint && !showError;
   return (
-    <div className="flex flex-col gap-[var(--space-1)]">
+    <div className="field-shell flex flex-col gap-[var(--space-1)]">
       {hideLabel ? null : (
-        <label htmlFor={htmlFor} className="type-label">
+        <label htmlFor={htmlFor} className="field-shell-label type-label">
           {label}
           {required ? (
             <span className="text-destructive" aria-hidden="true">
@@ -54,17 +54,17 @@ function FieldShell({
       )}
       {children}
       {showHint ? (
-        <p id={hintId} className="type-small text-muted-foreground">
+        <p id={hintId} className="field-hint type-small text-muted-foreground">
           {hint}
         </p>
       ) : null}
       {showError ? (
-        <p id={errorId} role="alert" className="type-small text-destructive">
+        <p id={errorId} role="alert" className="field-hint type-small text-destructive">
           {error}
         </p>
       ) : null}
       {showReserve ? (
-        <p className="type-small invisible select-none" aria-hidden="true">
+        <p className="field-hint type-small invisible select-none" aria-hidden="true">
           {'\u00a0'}
         </p>
       ) : null}

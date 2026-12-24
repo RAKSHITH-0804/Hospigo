@@ -25,6 +25,7 @@ import {
 } from './pharmacy-transfers.config';
 import { PharmacyTransfersService } from './pharmacy-transfers.service';
 import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -61,6 +62,7 @@ export class PharmacyTransfersController {
   constructor(private readonly transfers: PharmacyTransfersService) {}
 
   @Get('branches')
+  @NotSensitive()
   @RequirePermission(PERMISSION, MODULE)
   @ApiOperation({ summary: 'The other branches that can receive a transfer' })
   branches(@Req() req: HttpReq) {
@@ -68,6 +70,7 @@ export class PharmacyTransfersController {
   }
 
   @Get()
+  @NotSensitive()
   @RequirePermission(PERMISSION, MODULE)
   @ApiOperation({
     summary: 'The transfers this branch sent (out), is to receive (in), or both (all)',
@@ -97,6 +100,7 @@ export class PharmacyTransfersController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequirePermission(PERMISSION, MODULE)
   @ApiOperation({ summary: 'One transfer with its batches (only for the two branches)' })
   one(@Req() req: HttpReq, @Param('id') id: string) {

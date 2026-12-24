@@ -108,18 +108,20 @@ export function PrintLibraryScreen({
                         <Eye aria-hidden="true" className="mr-1" />
                         {copy.view}
                       </Button>
-                      {t.active ? (
-                        <span className="type-small font-medium">{copy.inUse}</span>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy !== null || !view.canChoose[scope]}
-                          onClick={() => void use(t.id)}
-                        >
-                          {copy.use}
-                        </Button>
-                      )}
+                      <span className="row-slot">
+                        {t.active ? (
+                          <span className="type-small font-medium">{copy.inUse}</span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy !== null || !view.canChoose[scope]}
+                            onClick={() => void use(t.id)}
+                          >
+                            {copy.use}
+                          </Button>
+                        )}
+                      </span>
                     </span>
                   </li>
                 ))}

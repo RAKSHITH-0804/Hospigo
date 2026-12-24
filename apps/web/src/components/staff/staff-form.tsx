@@ -1,5 +1,6 @@
 'use client';
 
+import { CardHeading } from '@/components/settings/page-title';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
@@ -109,9 +110,9 @@ export function StaffForm({
       className="settings-panel"
       aria-label={member ? copy.editTitle.replace('{name}', member.name) : copy.addTitle}
     >
-      <p className="type-label-strong">
+      <CardHeading as="p" className="type-label-strong">
         {member ? copy.editTitle.replace('{name}', member.name) : copy.addTitle}
-      </p>
+      </CardHeading>
       <fieldset disabled={saving} className="settings-part settings-part-top">
         <div className="settings-field-medium">
           <InputField

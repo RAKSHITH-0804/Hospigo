@@ -118,11 +118,7 @@ export function OnboardHospital({
               </FormGrid>
               <div className="flex flex-col gap-[var(--space-3)]">
                 {branches.map((branch, index) => (
-                  <fieldset
-                    key={index}
-                    className="consult-card grid gap-[var(--space-3)] md:grid-cols-3"
-                    disabled={busy}
-                  >
+                  <fieldset key={index} className="consult-card branch-fieldset" disabled={busy}>
                     <InputField
                       label={copy.branchCode}
                       value={branch.code}

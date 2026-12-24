@@ -3,6 +3,17 @@
  * Pages read from here; components take labels as props.
  */
 
+import { radiologyCopy } from './radiology';
+
+type HelpText = {
+  what: string;
+  steps: readonly string[];
+  example: string;
+  good: readonly string[];
+};
+/** The Radiology copy is read-only; the settings help list wants plain arrays. */
+const helpOf = (h: HelpText) => ({ ...h, steps: [...h.steps], good: [...h.good] });
+
 export const coreCopy = {
   brand: 'Hospigo',
   brandMark: '✚',
@@ -89,10 +100,11 @@ export const coreCopy = {
   /** Small workspace label above a page title (first matching route prefix wins). */
   workspaceLabels: [
     { prefix: '/app/pharmacy', label: 'Pharmacy' },
+    { prefix: '/app/radiology', label: 'Radiology' },
     { prefix: '/app/patients', label: 'Patients' },
     { prefix: '/app/opd', label: 'OPD' },
     { prefix: '/app/ipd', label: 'IPD' },
-    { prefix: '/app/lab', label: 'Lab and radiology' },
+    { prefix: '/app/investigations', label: 'Investigations' },
     { prefix: '/app/billing', label: 'Billing' },
     { prefix: '/app/settings', label: 'Settings' },
     { prefix: '/admin', label: 'HQ' },
@@ -114,6 +126,7 @@ export const coreCopy = {
       colStatus: 'Status',
       colLastSignIn: 'Last sign-in',
       roleSuperAdmin: 'Super Admin',
+      roleAdmin: 'Admin',
       active: 'Active',
       inactive: 'Inactive',
       caption: 'Users of this hospital',
@@ -388,7 +401,7 @@ export const coreCopy = {
       dobPlaceholder: 'dd-mm-yyyy',
       dobTypedHint: 'Type dd-mm-yyyy or dd/mm/yyyy.',
       agePlaceholder: 'Age in years',
-      ageHint: 'Worked out from the date of birth. Type it only if the date of birth is not known.',
+      ageHint: 'Type it only if the date of birth is not known.',
       fieldErrorAgeOrDobRequired: 'Enter the date of birth or the age.',
       registrationDate: 'Registration date',
       nextUhidLabel: 'Next UHID',
@@ -430,13 +443,13 @@ export const coreCopy = {
       bothAgeAndDob: 'Choose either age or date of birth, not both',
       unsupportedFieldType: 'This field type is not available in the form yet',
       validationSummary: '{count} fields need attention',
-      sectionPatient: 'Patient',
+      sectionPatient: 'Patient details',
       sectionPersonal: 'Personal',
       sectionContact: 'Contact',
       sectionAddress: 'Address',
       sectionOther: 'Other',
       sectionRelative: 'Relative details',
-      sectionKinReference: 'Next of kin and reference',
+      sectionKinReference: 'Relation details',
       sessionExpiredTitle: 'Your session has expired',
       sessionExpiredBody: 'Your entries are still on this page. Sign in again, then press Save.',
       signInAgain: 'Sign in again',
@@ -469,6 +482,7 @@ export const coreCopy = {
       tabOverview: 'Overview',
       tabVisits: 'Visits',
       tabBills: 'Bills',
+      tabReports: 'Reports',
       editAction: 'Edit',
       notFoundTitle: 'Patient not found',
       notFoundDescription: 'That record is not available for this hospital.',
@@ -543,8 +557,6 @@ export const coreCopy = {
     navLabel: 'Administration',
   },
   settings: {
-    chooseSection: 'Choose a section',
-    chooseHint: 'Choose a configuration section.',
     title: 'Settings',
     description:
       'Set up how the hospital and its pharmacy work. These are changed rarely, so they are kept away from the daily work screens.',
@@ -575,6 +587,9 @@ export const coreCopy = {
       pharmacyPrescriptions: 'Prescriptions',
       pharmacyStock: 'Stock and expiry',
       pharmacyOrders: 'Purchase orders',
+      radiologyScans: 'Scans and prices',
+      radiologyConsumables: 'Contrast and film',
+      radiologyOptions: 'Report sending',
     },
     groups: {
       hospital: 'Hospital',
@@ -583,6 +598,7 @@ export const coreCopy = {
       opd: 'OPD',
       billing: 'Billing',
       pharmacy: 'Pharmacy',
+      radiology: 'Radiology',
     },
     help: {
       aboutTitle: 'About this page',
@@ -662,7 +678,7 @@ export const coreCopy = {
           ],
         },
         'upload-lists': {
-          what: 'Load many tests with prices, doctor fees or medicines at once from an Excel file instead of typing them one by one.',
+          what: 'Load many tests with prices, doctor fees, medicines, suppliers or scans at once from an Excel file instead of typing them one by one. The lists you may use depend on your permissions.',
           steps: [
             'Choose the list and press Download the sample file. Fill it in and keep the headings in the first row. Each row is matched by its code.',
             'Choose your file and press Upload and check. It is read in the background and nothing is saved yet.',
@@ -800,6 +816,10 @@ export const coreCopy = {
             'With approval on, a person who may approve decides before the order is sent.',
           ],
         },
+        // Radiology: the help texts live in the Radiology copy file, listed here so every settings page has one
+        'radiology-scans': helpOf(radiologyCopy.scans.help),
+        'radiology-consumables': helpOf(radiologyCopy.consumables.help),
+        'radiology-options': helpOf(radiologyCopy.options.help),
         'print-values': {
           what: 'These are short texts you define once, such as a helpline number, and then place on a printed slip, receipt or prescription.',
           steps: [
@@ -1692,9 +1712,9 @@ export const coreCopy = {
       empty: 'No roles yet.',
       readyMade: 'Ready-made',
       switchedOff: 'Deactivated',
-      heldBy: '{n} people hold it',
-      heldByNone: 'Nobody holds it',
-      powers: '{n} powers',
+      heldBy: 'Held by {n}',
+      heldByNone: 'Held by nobody',
+      powers: 'Powers: {n}',
       fixedNote: 'Ready-made roles cannot be changed here.',
       form: {
         addTitle: 'Add role',
@@ -1759,6 +1779,45 @@ export const coreCopy = {
     title: 'My profile',
     description: 'Your own details, email address and password.',
     loadError: 'Could not load your profile.',
+    hq: {
+      description:
+        'Your photo and your details. Your name, email and role are managed by the HQ Admin.',
+      detailsTitle: 'Your details',
+      detailsDescription: 'As Indigo has them.',
+      name: 'Name',
+      email: 'Email',
+      role: 'Role',
+    },
+    photo: {
+      title: 'Your photo',
+      description:
+        'Shown in the top bar and on your profile, to people of your hospital only. JPG or PNG, up to 2 MB.',
+      descriptionHq:
+        'Shown in the top bar and on your profile, to Indigo staff only. JPG or PNG, up to 2 MB.',
+      add: 'Add photo',
+      change: 'Change photo',
+      remove: 'Remove photo',
+      fileLabel: 'Choose a photo',
+      saved: 'Your photo was saved.',
+      removed: 'Your photo was removed.',
+      saving: 'Saving…',
+      cropTitle: 'Crop your photo',
+      cropHint: 'Drag the picture to place it, or use the arrow keys. The square is what is kept.',
+      cropViewLabel: 'Photo crop area',
+      zoom: 'Zoom',
+      cropSave: 'Use this photo',
+      cropCancel: 'Cancel',
+      errors: {
+        TOO_BIG: 'That file is too big. The most allowed is 2 MB.',
+        NOT_AN_IMAGE: 'That is not a JPG or PNG picture.',
+        CORRUPT: 'That picture looks damaged. Try another one.',
+        TOO_SMALL: 'That picture is too small. Use one at least 64 pixels wide and high.',
+        TOO_LARGE_PIXELS: 'That picture is too large. Use a smaller one.',
+        EMPTY: 'That file is empty.',
+        REQUIRED: 'Choose a picture first.',
+        UNREADABLE: 'That picture could not be opened. Try a JPG or PNG file.',
+      } as Record<string, string>,
+    },
     details: {
       title: 'Your details',
       description: 'Your name and phone number. Your roles and branches are set by an Admin.',
@@ -1898,7 +1957,8 @@ export const coreCopy = {
       pageTitle: 'Prescription',
       notFoundTitle: 'Prescription not found',
       notFoundDescription: 'This visit does not exist or you cannot open it.',
-      notReadyTitle: 'The prescription is not ready',
+      notReadyTitle:
+        'This visit has no completed consultation yet, so there is no prescription to print.',
       notReadyDescription: 'It can be printed once the doctor has completed the consultation.',
       switchedOffTitle: 'Printing prescriptions is switched off',
       switchedOffDescription: 'An Admin can switch it on in Settings, under Printing.',
@@ -1913,7 +1973,8 @@ export const coreCopy = {
       pageTitle: 'Patient report',
       notFoundTitle: 'Patient report not found',
       notFoundDescription: 'This visit does not exist or you cannot open it.',
-      notReadyTitle: 'The patient report is not ready',
+      notReadyTitle:
+        'This visit has no completed consultation yet, so there is no patient report to print.',
       notReadyDescription: 'It can be printed once the doctor has completed the consultation.',
       switchedOffTitle: 'Printing patient reports is switched off',
       switchedOffDescription: 'An Admin can switch it on in Settings, under Printing.',
@@ -2090,6 +2151,28 @@ export const coreCopy = {
   setup: {
     branchModules: 'Modules of {name}',
     branchModulesSave: 'Save for this branch',
+    /** Indigo console: the hospital's own WhatsApp number for reports. */
+    whatsapp: {
+      heading: 'WhatsApp number for reports',
+      hint: 'Patients receive their reports from the hospital number set here, never from Indigo. The hospital sees only whether it works.',
+      stateNotSetUp: 'Not set up',
+      stateOn: 'On, number ending {digits}',
+      stateOff: 'Off, number ending {digits}',
+      numberLabel: 'Sender number',
+      numberHint: 'With country code, for example +91 80 4123 4567.',
+      credentialsLabel: 'Provider credentials',
+      credentialsHint: 'Stored sealed and never shown again. Leave empty to keep the stored ones.',
+      enabledLabel: 'Send reports from this number',
+      save: 'Save',
+      saving: 'Saving…',
+      clear: 'Remove the number',
+      saved: 'Saved.',
+      cleared: 'The number was removed.',
+      loadError: 'The WhatsApp number could not be loaded.',
+      saveError: 'It could not be saved. Check the number and the credentials.',
+      keyMissing:
+        'The server has no key to store credentials with. Add it to the server settings first.',
+    },
     starterHeading: 'Starter masters',
     starterHint:
       'Payment modes, vitals fields, number series, the registration charge and the patient number format. Safe to press twice: what exists is kept.',
@@ -2167,6 +2250,49 @@ export const coreCopy = {
       colVisitsToday: 'Visits today',
       colLastActivity: 'Last activity',
       noActivity: 'No activity yet',
+      tabUpload: 'Data upload',
+      uploadDescription:
+        "Upload the hospital's master lists from Excel for them. It is the same upload as the hospital's own screen: sample file, check, problems list, approve and save. Master data only; never patients or clinical data.",
+      uploadNoAccess: 'Your HQ permissions do not include Data upload.',
+      uploadLoadError:
+        'The upload page could not be loaded. Check that the hospital has an active branch.',
+      uploadOrderTitle: 'Upload in this order',
+      uploadOrderHint:
+        'Staff and doctors first, then doctor fees, then tests, scans and medicines. A later list needs the earlier one.',
+      uploadSteps: {
+        staff: 'Staff and doctors',
+        doctorFees: 'Doctor fees',
+        tests: 'Tests and prices',
+        scans: 'Scans and prices',
+        medicines: 'Medicines',
+        suppliers: 'Suppliers',
+      } as Record<string, string>,
+      uploadThere: '{n} already there',
+      uploadNothing: 'Nothing yet',
+      uploadNotYet: 'Not available yet',
+      uploadSample: 'Download sample',
+      uploadChoose: 'Upload',
+      uploadFileInput: 'Excel file to upload',
+      uploadWarnDoctors:
+        'This hospital has no doctors yet. Upload the staff (with a doctor role) first, or the fees have nobody to belong to.',
+      uploadWarnModule:
+        '{module} is not switched on for this hospital, so this list cannot be used yet. Switch it on in Modules first.',
+      moduleNames: { RADIOLOGY: 'Radiology', PHARMACY: 'Pharmacy', OPD: 'Outpatient' } as Record<
+        string,
+        string
+      >,
+      shortcutAria: '{tab} of {name}',
+      termsDescription:
+        'The words this hospital uses for a few terms, next to the standard wording. Change them on the Terminology page.',
+      termsColTerm: 'Term',
+      termsColDefault: 'Standard wording',
+      termsColOwn: "This hospital's wording",
+      termsSame: 'Standard',
+      termsEdit: 'Edit the words on the Terminology page',
+      termsNoAccess: 'Your HQ permissions do not include Terminology.',
+      termsLoadError: "The hospital's words could not be loaded.",
+      termsLoading: 'Loading…',
+      termsCaption: 'Terminology of this hospital',
       open: 'Open',
       back: 'All hospitals',
       tabOverview: 'Overview',
@@ -2196,7 +2322,7 @@ export const coreCopy = {
       printNeedsAdmin: 'This hospital has no active Super Admin yet. Create one first.',
       designerLink: 'Open the designer',
       superAdminHint:
-        'HQ creates the first Super Admin and can give one a new one-time password. Nobody from HQ can sign in as them.',
+        "HQ creates the first Super Admin and can give a Super Admin a new one-time password. The Admins of the hospital are listed too: their password is reset by the hospital's own Super Admin. Nobody from HQ can sign in as any of them.",
       superAdminNone: 'This hospital has no Super Admin yet.',
       superAdminCreate: 'Create the first Super Admin',
       superAdminName: 'Name',
@@ -2217,6 +2343,7 @@ export const coreCopy = {
         'hq.branches': 'Add and edit branches and access codes',
         'hq.print': 'Print designs, logos and templates',
         'hq.terminology': 'Terminology',
+        'hq.upload': 'Data upload of master lists for a hospital',
         'hq.superadmin.reset': 'Create and reset Super Admins',
       } as Record<string, string>,
       activityTitle: 'HQ activity log',
@@ -2340,6 +2467,13 @@ export const coreCopy = {
       employeeCreate: 'Add HQ Staff',
       employeeCreating: 'Adding…',
       employeeTemp: 'One-time password for {email} (shown once, copy it now): {password}',
+      employeeAccount: 'Sign-in of {name}',
+      employeeNewEmail: 'New email address',
+      employeeChangeEmail: 'Change email',
+      employeeNewPassword: 'New one-time password',
+      employeeEmailChanged: 'The email was changed. The person signs in with the new address.',
+      employeeEmailTaken: 'Another person already uses this email.',
+      employeeAccountFailed: 'That could not be done. Check the address and try again.',
       employeeFailed: 'The HQ Staff account could not be added.',
       employeeHospitals: 'Hospitals of {name}',
       employeeSaveHospitals: 'Save hospitals',
@@ -2446,6 +2580,9 @@ export const coreCopy = {
         USG: 'USG',
         CT: 'CT',
         MRI: 'MRI',
+        MAMMOGRAPHY: 'Mammography',
+        DEXA: 'DEXA',
+        FLUOROSCOPY: 'Fluoroscopy',
         OTHER: 'Other',
       } as Record<string, string>,
       columns: { name: 'Test', category: 'Category', modality: 'Scan', status: 'Status' },
@@ -2952,26 +3089,52 @@ export const coreCopy = {
   },
   /** Settings, OPD, Upload lists (Step 8b, part C). */
   imports: {
+    credentials: {
+      title: 'One-time passwords',
+      hint: 'These people now exist. Each one signs in with the email and the password below and must choose a new password at once. The passwords are shown ONCE: if you leave this page they cannot be shown again, and they were not sent to anyone.',
+      show: 'Show the passwords (once)',
+      showing: 'Opening…',
+      download: 'Download as a file now',
+      gone: 'The passwords were already shown, or the time to show them has passed. They cannot be shown again. The hospital Super Admin can send each person a reset link.',
+      none: 'No new person was made by this upload (they were already there).',
+      columns: {
+        name: 'Name',
+        email: 'Email',
+        code: 'Staff code',
+        role: 'Role',
+        password: 'One-time password',
+      },
+      fileName: 'one-time-passwords.csv',
+    },
     title: 'Upload lists',
     description:
-      'Load tests with prices, doctor fees or medicines from an Excel file. You see a preview first; nothing is saved until you approve and save.',
+      'Choose a list, download its sample file, fill it in and upload it. You see a preview first; nothing is saved until you approve and save.',
     typeLabel: 'List',
     types: {
       TESTS: 'Tests and prices',
       DOCTOR_FEES: 'Doctor fees',
       MEDICINES: 'Medicines',
       SUPPLIERS: 'Suppliers',
+      RADIOLOGY_SCANS: 'Radiology scans and prices',
+      STAFF: 'Staff and doctors',
     } as Record<string, string>,
     typeHints: {
-      TESTS: 'Columns: Code, Name, Price. Start date and Active are optional.',
+      TESTS:
+        'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests.',
       DOCTOR_FEES:
         'Columns: Doctor code, Visit type (NEW or FOLLOW_UP), Fee. Start date and Branch code are optional. Leave Branch code empty for the hospital-wide fee of the doctor, or type a branch code for the fee of that branch only (an Admin may use only the code of their own branch). Every doctor needs a NEW row (or one already saved). A FOLLOW_UP row is optional: without it a follow-up costs the new-visit fee.',
       MEDICINES:
         'Columns: Code, Name. Composition, Form, Active, Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code and Reorder level are optional. (An old file with the heading Pack size still works.) For a medicine that already exists, an empty Strength, Unit, Units per pack, Packs per box, Pack unit, Sold loose, Manufacturer, Schedule, HSN code or Reorder level cell leaves that detail as it is.',
       SUPPLIERS:
         'Columns: Code, Name. Contact person, Phone, Email, Address, GSTIN, Drug licence no and Active are optional. For a supplier that already exists, an empty optional cell leaves that detail as it is.',
+      STAFF:
+        'Columns: Name, Email, Role and Branch codes (several codes with a comma, for example MAIN, EAST). Phone is optional. Each person is made once: an email that already exists is left as it is. Only ordinary staff roles can be given by an upload (the sample file lists them on its How to fill sheet). Any other role is refused: the hospital Super Admin decides what each person can do. Each new person gets a one-time password, shown once after saving.',
+      RADIOLOGY_SCANS:
+        'Columns: Code, Name, Modality (XRAY, USG, CT, MRI, MAMMOGRAPHY, DEXA, FLUOROSCOPY or OTHER) and Price. Start date, Contrast possible, Preparation note and Active are optional. Only the kinds of scan Indigo switched on for your hospital are accepted.',
     } as Record<string, string>,
     sample: 'Download the sample file',
+    openingStockPointer: 'Opening stock is loaded in Pharmacy, not here.',
+    openingStockLink: 'Go to Pharmacy stock',
     fileLabel: 'Excel file (.xlsx)',
     upload: 'Upload and check',
     uploading: 'Uploading…',
@@ -3026,14 +3189,31 @@ export const coreCopy = {
       schedule: 'Schedule',
       hsnCode: 'HSN code',
       reorderLevel: 'Reorder level',
+      role: 'Role',
+      branches: 'Branch codes',
       contactPerson: 'Contact person',
       phone: 'Phone',
       email: 'Email',
       address: 'Address',
       gstin: 'GSTIN',
       drugLicenceNo: 'Drug licence no',
+      modality: 'Kind of scan',
+      contrast: 'Contrast possible',
+      preparationNote: 'Preparation note',
     } as Record<string, string>,
     rowReasons: {
+      ROLE_REQUIRED: 'The role is missing.',
+      ROLE_UNKNOWN: 'The hospital has no role with that code or name.',
+      ROLE_NOT_ALLOWED:
+        "This role cannot be given by an HQ upload. Ask the hospital's Super Admin to create this user.",
+      BRANCH_REQUIRED: 'The branch code is missing.',
+      BRANCH_UNKNOWN: 'A branch code is not a branch of this hospital.',
+      TOO_MANY_BRANCHES: 'Too many branches for one person.',
+      TOO_MANY_ROWS: 'Only the first 200 people of a file are read. Put the rest in a new file.',
+      EMAIL_REQUIRED: 'The email is missing.',
+      MODALITY_REQUIRED: 'The kind of scan is missing.',
+      MODALITY_NOT_ENABLED: 'Indigo has not switched on that kind of scan for your hospital.',
+      CONTRAST_INVALID: 'Contrast possible must be Yes or No.',
       CODE_REQUIRED: 'The code is missing.',
       CODE_INVALID: 'The code has characters that are not allowed or is too long.',
       NAME_REQUIRED: 'The name is missing.',

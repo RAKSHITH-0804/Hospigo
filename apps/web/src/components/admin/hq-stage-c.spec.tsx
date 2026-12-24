@@ -20,6 +20,14 @@ jest.mock('@/lib/indigo/client', () => ({
 }));
 jest.mock('@/lib/indigo/library', () => ({
   runStarter: jest.fn(),
+  loadWhatsappSender: jest.fn(() =>
+    Promise.resolve({
+      ok: true,
+      data: { channel: 'WHATSAPP', state: 'NOT_SET_UP', endsWith: null },
+    }),
+  ),
+  saveWhatsappSender: jest.fn(),
+  clearWhatsappSender: jest.fn(),
   saveBranchModules: (...a: unknown[]) => saveBranchMock(...a),
 }));
 jest.mock('@/lib/auth/navigate', () => ({
@@ -546,8 +554,17 @@ describe('the Users tab (was Super Admin)', () => {
         id: 'u1',
         email: 'sa@example.test',
         displayName: 'Ramesh',
+        role: 'SUPER_ADMIN' as const,
         isActive: true,
         lastLoginAt: null,
+      },
+      {
+        id: 'u2',
+        email: 'admin@example.test',
+        displayName: 'Meena',
+        role: 'ADMIN' as const,
+        isActive: true,
+        lastLoginAt: '2026-12-10T09:30:00.000Z',
       },
     ];
     const render1 = (perms: string[]) =>
@@ -565,7 +582,12 @@ describe('the Users tab (was Super Admin)', () => {
     const first = render1(ALL_PERMISSIONS);
     expect(screen.getByRole('table')).toBeTruthy();
     expect(screen.getByText(staffCopy.hqUi.users.roleSuperAdmin)).toBeTruthy();
-    expect(screen.getByRole('button', { name: hq.superAdminReset })).toBeTruthy();
+    // the Admin is listed as well (name, login, role, status, last sign-in) but has no password button
+    expect(screen.getByText('Meena')).toBeTruthy();
+    expect(screen.getByText('admin@example.test')).toBeTruthy();
+    expect(screen.getByText(staffCopy.hqUi.users.roleAdmin)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: hq.superAdminReset })).toHaveLength(1);
+    expect(screen.queryByText(hq.superAdminNone)).toBeNull();
     first.unmount();
     render1(['hq.hospitals.view']);
     expect(screen.getByText('sa@example.test')).toBeTruthy();

@@ -236,7 +236,6 @@ export function VitalsFieldsScreen({
     {
       id: 'kind',
       header: copy.columns.kind,
-      hideOnPhone: true,
       cell: (r) => (r.valueKind === 'NUMBER' ? copy.kindNumber : copy.kindText),
     },
     { id: 'range', header: copy.columns.range, cell: (r) => rangeText(r), nowrap: true },
@@ -323,7 +322,7 @@ export function VitalsFieldsScreen({
           ariaLabel={copy.title}
           columns={columns}
           rows={rows}
-          stackOnPhone
+          cardsWhenNarrow
         />
       )}
       <p className="type-small text-muted-foreground">{copy.note}</p>

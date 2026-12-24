@@ -60,6 +60,7 @@ model HqUser {
   hospitals    HqUserHospital[]
   sessions     HqAuthSession[]
   actionTokens HqAuthActionToken[]
+  photo        HqUserPhoto?
 
   @@map("hq_users")
 }
@@ -92,15 +93,28 @@ model HqUserPermission {
 /// Who in HQ changed what, in which hospital (names and ids only; append-only, Phase 2.2).
 model HqActivityLog {
   id         String   @id @default(cuid())
-  hqUserId   String   @map("hq_user_id")
+  /// Null for a failed sign-in by an email that belongs to nobody.
+  hqUserId   String?  @map("hq_user_id")
   tenantId   String?  @map("tenant_id")
   action     String
   entityType String   @map("entity_type")
   entityId   String?  @map("entity_id")
   detail     Json     @default("{}")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Activity log (Batch 3): filled by a database trigger when the code does not give them.
+  actorName  String?  @map("actor_name")
+  actorRole  String?  @map("actor_role")
+  module     String?
+  actionType String?  @map("action_type")
+  result     String   @default("SUCCESS")
+  statusCode Int?     @map("status_code")
+  requestId  String?  @map("request_id")
+  source     String   @default("EXPLICIT")
 
   @@index([createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "hq_activity_log_created_id_idx")
+  @@index([tenantId, createdAt(sort: Desc)], map: "hq_activity_log_tenant_created_idx")
+  @@index([hqUserId, createdAt(sort: Desc)], map: "hq_activity_log_user_created_idx")
   @@map("hq_activity_log")
 }
 
@@ -279,6 +293,7 @@ model Hospital {
   consultationVersions ConsultationVersion[]
   consultationNoteInks ConsultationNoteInk[]
   patientViewLogs      PatientViewLog[]
+  userPhotos           UserPhoto[]
   id                   String                @id @default(cuid())
   code                 String                @unique
   name                 String
@@ -323,6 +338,11 @@ model Hospital {
   medicines                   Medicine[]
   pharmacyBranchMedicines     PharmacyBranchMedicine[]
   pharmacySuppliers           PharmacySupplier[]
+  radiologyHospitalModalities RadiologyHospitalModality[]
+  messageSenders              HospitalMessageSender[]
+  radiologyScanProfiles       RadiologyScanProfile[]
+  radiologyConsumables        RadiologyConsumable[]
+  radiologyConsumableMoves    RadiologyConsumableMove[]
   pharmacySettings            PharmacySettings?
   pharmacyOpeningImports      PharmacyOpeningImport[]
   pharmacyOpeningImportRows   PharmacyOpeningImportRow[]
@@ -389,6 +409,18 @@ model Hospital {
   printLibraryAssignments     PrintLibraryAssignment[]
   terminologyOverrides        TerminologyOverride[]
 
+  radiologyStudies         RadiologyStudy[]
+  radiologyReceptionOrders RadiologyReceptionOrder[]
+
+  radiologyContrastConsents RadiologyContrastConsent[]
+  radiologyStudyUsages      RadiologyStudyUsage[]
+
+  radiologyReports       RadiologyReport[]
+  radiologyReportViews   RadiologyReportView[]
+  radiologyReportShares  RadiologyReportShare[]
+  radiologySettings      RadiologySetting[]
+  radiologyReportNotices RadiologyReportNotice[]
+
   @@map("hospitals")
 }
 
@@ -430,6 +462,7 @@ model Branch {
   printValues             PrintValue[]
   doctorFees              DoctorFee[]
   auditLogs               AuditLog[]
+  radiologyConsumables    RadiologyConsumable[]
   authSessions            AuthSession[]
   registeredPatients      Patient[]
   importBatches           ImportBatch[]
@@ -440,6 +473,9 @@ model Branch {
   pharmacyGoodsReceipts   PharmacyGoodsReceipt[]
   pharmacyOpeningImports  PharmacyOpeningImport[]
   pharmacyStockBatches    PharmacyStockBatch[]
+
+  radiologyStudies         RadiologyStudy[]
+  radiologyReceptionOrders RadiologyReceptionOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -505,42 +541,56 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital                    Hospital               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  userBranches                UserBranch[]
-  roleAssignments             RoleAssignment[]
-  authSessions                AuthSession[]
-  actionTokens                AuthActionToken[]
-  auditLogs                   AuditLog[]             @relation("AuditActor")
-  createdPatients             Patient[]              @relation("PatientCreatedBy")
-  uhidFormatConfigs           UhidFormatConfig[]     @relation("UhidConfigCreatedBy")
-  patientFieldSettingsChanged PatientFieldSetting[]  @relation("FieldSettingChangedBy")
-  importBatchesCreated        ImportBatch[]          @relation("ImportBatchCreatedBy")
-  importBatchesApproved       ImportBatch[]          @relation("ImportBatchApprovedBy")
-  importBatchesUndone         ImportBatch[]          @relation("ImportBatchUndoneBy")
-  importExceptionsResolved    ImportException[]      @relation("ImportExceptionResolvedBy")
-  storedImagesMade            StoredImage[]          @relation("StoredImageCreator")
-  doctorProfiles              DoctorProfile[]
-  chargeItemPricesCreated     ChargeItemPrice[]      @relation("ChargeItemPriceCreatedBy")
-  doctorFeesCreated           DoctorFee[]            @relation("DoctorFeeCreatedBy")
-  consultationVersionsEdited  ConsultationVersion[]  @relation("ConsultationVersionEditor")
-  patientViewsLogged          PatientViewLog[]       @relation("PatientViewLogViewer")
-  leaveRequestsMade           DoctorLeaveRequest[]   @relation("LeaveRequestedBy")
-  leaveRequestsDecided        DoctorLeaveRequest[]   @relation("LeaveDecidedBy")
-  opdVisitsCreated            OpdVisit[]             @relation("OpdVisitCreatedBy")
-  billsCreated                Bill[]                 @relation("BillCreatedBy")
-  paymentsReceived            Payment[]              @relation("PaymentReceivedBy")
-  receiptsIssued              Receipt[]              @relation("ReceiptIssuedBy")
-  addendaWritten              ConsultationAddendum[] @relation("AddendumAddedBy")
-  vitalsRecorded              VisitVitals[]          @relation("VitalsRecordedBy")
-  investigationsOrdered       InvestigationOrder[]   @relation("InvestigationOrderedBy")
-  investigationsResolved      InvestigationOrder[]   @relation("InvestigationResolvedBy")
-  refundsRequested            RefundRequest[]        @relation("RefundRequestedBy")
-  refundsDecided              RefundRequest[]        @relation("RefundDecidedBy")
-  refundsRecorded             Refund[]               @relation("RefundRecordedBy")
-  printTemplatesCreated       PrintTemplate[]        @relation("PrintTemplateCreatedBy")
-  printTemplatesUpdated       PrintTemplate[]        @relation("PrintTemplateUpdatedBy")
-  printValuesCreated          PrintValue[]           @relation("PrintValueCreatedBy")
-  printValuesUpdated          PrintValue[]           @relation("PrintValueUpdatedBy")
+  photo                        UserPhoto?
+  hospital                     Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userBranches                 UserBranch[]
+  roleAssignments              RoleAssignment[]
+  authSessions                 AuthSession[]
+  actionTokens                 AuthActionToken[]
+  auditLogs                    AuditLog[]                @relation("AuditActor")
+  createdPatients              Patient[]                 @relation("PatientCreatedBy")
+  uhidFormatConfigs            UhidFormatConfig[]        @relation("UhidConfigCreatedBy")
+  patientFieldSettingsChanged  PatientFieldSetting[]     @relation("FieldSettingChangedBy")
+  importBatchesCreated         ImportBatch[]             @relation("ImportBatchCreatedBy")
+  importBatchesApproved        ImportBatch[]             @relation("ImportBatchApprovedBy")
+  importBatchesUndone          ImportBatch[]             @relation("ImportBatchUndoneBy")
+  importExceptionsResolved     ImportException[]         @relation("ImportExceptionResolvedBy")
+  storedImagesMade             StoredImage[]             @relation("StoredImageCreator")
+  doctorProfiles               DoctorProfile[]
+  chargeItemPricesCreated      ChargeItemPrice[]         @relation("ChargeItemPriceCreatedBy")
+  radiologyConsumableMovesMade RadiologyConsumableMove[] @relation("RadiologyConsumableMoveCreator")
+  doctorFeesCreated            DoctorFee[]               @relation("DoctorFeeCreatedBy")
+  consultationVersionsEdited   ConsultationVersion[]     @relation("ConsultationVersionEditor")
+  patientViewsLogged           PatientViewLog[]          @relation("PatientViewLogViewer")
+  leaveRequestsMade            DoctorLeaveRequest[]      @relation("LeaveRequestedBy")
+  leaveRequestsDecided         DoctorLeaveRequest[]      @relation("LeaveDecidedBy")
+  opdVisitsCreated             OpdVisit[]                @relation("OpdVisitCreatedBy")
+  billsCreated                 Bill[]                    @relation("BillCreatedBy")
+  paymentsReceived             Payment[]                 @relation("PaymentReceivedBy")
+  receiptsIssued               Receipt[]                 @relation("ReceiptIssuedBy")
+  addendaWritten               ConsultationAddendum[]    @relation("AddendumAddedBy")
+  vitalsRecorded               VisitVitals[]             @relation("VitalsRecordedBy")
+  investigationsOrdered        InvestigationOrder[]      @relation("InvestigationOrderedBy")
+  investigationsResolved       InvestigationOrder[]      @relation("InvestigationResolvedBy")
+  refundsRequested             RefundRequest[]           @relation("RefundRequestedBy")
+  refundsDecided               RefundRequest[]           @relation("RefundDecidedBy")
+  refundsRecorded              Refund[]                  @relation("RefundRecordedBy")
+  printTemplatesCreated        PrintTemplate[]           @relation("PrintTemplateCreatedBy")
+  printTemplatesUpdated        PrintTemplate[]           @relation("PrintTemplateUpdatedBy")
+  printValuesCreated           PrintValue[]              @relation("PrintValueCreatedBy")
+  printValuesUpdated           PrintValue[]              @relation("PrintValueUpdatedBy")
+
+  radiologyStudiesDone RadiologyStudy[] @relation("RadiologyStudyTechnician")
+
+  radiologyReceptionOrdersMade RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderCreator")
+
+  radiologyConsentsRecorded RadiologyContrastConsent[] @relation("RadiologyConsentRecorder")
+  radiologyUsageRecorded    RadiologyStudyUsage[]      @relation("RadiologyUsageRecorder")
+
+  radiologyReportsUploaded  RadiologyReport[]      @relation("RadiologyReportUploader")
+  radiologyReportViewsMade  RadiologyReportView[]  @relation("RadiologyReportViewer")
+  radiologyReportSharesSent RadiologyReportShare[] @relation("RadiologyReportSender")
+  radiologySettingsUpdated  RadiologySetting[]     @relation("RadiologySettingUpdater")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -714,6 +764,21 @@ model AuditLog {
   reason      String?
   metadata    Json?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Activity log (Batch 3). Filled by a database trigger when the code does not give them.
+  actorName   String?  @map("actor_name")
+  /// The role codes the person held at that moment, comma separated.
+  actorRole   String?  @map("actor_role")
+  module      String?
+  /// LOGIN, LOGOUT, CREATE, UPDATE, DELETE, UPLOAD, VIEW, PRINT, DOWNLOAD, EXPORT, SECURITY, ACCESS or OTHER.
+  actionType  String?  @map("action_type")
+  /// SUCCESS or FAILURE.
+  result      String   @default("SUCCESS")
+  statusCode  Int?     @map("status_code")
+  /// The record as a code only (a UHID or a bill number), never content; the database allows only code characters.
+  entityLabel String?  @map("entity_label")
+  requestId   String?  @map("request_id")
+  /// EXPLICIT (a line written by the feature), AUTO (the central interceptor), READ (a sensitive opening) or AUTH.
+  source      String   @default("EXPLICIT")
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actor    User?    @relation("AuditActor", fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: SetNull)
@@ -721,6 +786,12 @@ model AuditLog {
 
   @@index([tenantId, createdAt])
   @@index([tenantId, entityType, entityId])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_tenant_created_id_idx")
+  @@index([tenantId, module, createdAt(sort: Desc)], map: "audit_logs_tenant_module_created_idx")
+  @@index([tenantId, actorUserId, createdAt(sort: Desc)], map: "audit_logs_tenant_actor_created_idx")
+  @@index([tenantId, actionType, createdAt(sort: Desc)], map: "audit_logs_tenant_type_created_idx")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "audit_logs_tenant_branch_created_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_created_id_idx")
   @@map("audit_logs")
 }
 
@@ -756,6 +827,8 @@ model Patient {
   customFieldValues PatientCustomFieldValue[]
   opdVisits         OpdVisit[]
   registrationFees  PatientRegistrationFee[]
+
+  radiologyStudies RadiologyStudy[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, uhid])
@@ -1013,37 +1086,41 @@ enum ImportExceptionStatus {
 }
 
 model ImportBatch {
-  id               String            @id @default(cuid())
-  tenantId         String            @map("tenant_id")
-  importTypeId     String            @map("import_type_id")
-  branchId         String?           @map("branch_id")
-  status           ImportBatchStatus @default(DRAFT)
-  templateVersion  String            @map("template_version")
-  periodStart      DateTime?         @map("period_start") @db.Date
-  periodEnd        DateTime?         @map("period_end") @db.Date
-  fileStorageKey   String            @map("file_storage_key")
-  fileSha256       String            @map("file_sha256")
-  fileNameOriginal String            @map("file_name_original")
-  totalRows        Int               @default(0) @map("total_rows")
-  validRows        Int               @default(0) @map("valid_rows")
-  exceptionRows    Int               @default(0) @map("exception_rows")
-  postedRows       Int               @default(0) @map("posted_rows")
-  runStatus        String?           @map("run_status")
-  errorMessage     String?           @map("error_message")
-  createdBy        String            @map("created_by")
-  approvedBy       String?           @map("approved_by")
-  approvedAt       DateTime?         @map("approved_at") @db.Timestamptz(3)
-  postedAt         DateTime?         @map("posted_at") @db.Timestamptz(3)
-  undoneBy         String?           @map("undone_by")
-  undoneAt         DateTime?         @map("undone_at") @db.Timestamptz(3)
-  undoReason       String?           @map("undo_reason")
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                 String            @id @default(cuid())
+  tenantId           String            @map("tenant_id")
+  importTypeId       String            @map("import_type_id")
+  branchId           String?           @map("branch_id")
+  status             ImportBatchStatus @default(DRAFT)
+  templateVersion    String            @map("template_version")
+  periodStart        DateTime?         @map("period_start") @db.Date
+  periodEnd          DateTime?         @map("period_end") @db.Date
+  fileStorageKey     String            @map("file_storage_key")
+  fileSha256         String            @map("file_sha256")
+  fileNameOriginal   String            @map("file_name_original")
+  totalRows          Int               @default(0) @map("total_rows")
+  validRows          Int               @default(0) @map("valid_rows")
+  exceptionRows      Int               @default(0) @map("exception_rows")
+  postedRows         Int               @default(0) @map("posted_rows")
+  runStatus          String?           @map("run_status")
+  errorMessage       String?           @map("error_message")
+  /// Null when the upload was made by an Indigo (HQ) person: then createdByHqUserId and createdByHqName say who.
+  createdBy          String?           @map("created_by")
+  createdByHqUserId  String?           @map("created_by_hq_user_id")
+  createdByHqName    String?           @map("created_by_hq_name")
+  approvedBy         String?           @map("approved_by")
+  approvedByHqUserId String?           @map("approved_by_hq_user_id")
+  approvedAt         DateTime?         @map("approved_at") @db.Timestamptz(3)
+  postedAt           DateTime?         @map("posted_at") @db.Timestamptz(3)
+  undoneBy           String?           @map("undone_by")
+  undoneAt           DateTime?         @map("undone_at") @db.Timestamptz(3)
+  undoReason         String?           @map("undo_reason")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital   Hospital          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   importType ImportType        @relation(fields: [importTypeId], references: [id], onDelete: Restrict)
   branch     Branch?           @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  creator    User              @relation("ImportBatchCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  creator    User?             @relation("ImportBatchCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
   approver   User?             @relation("ImportBatchApprovedBy", fields: [tenantId, approvedBy], references: [tenantId, id], onDelete: Restrict)
   undoner    User?             @relation("ImportBatchUndoneBy", fields: [tenantId, undoneBy], references: [tenantId, id], onDelete: Restrict)
   rows       ImportBatchRow[]
@@ -1116,6 +1193,10 @@ enum ChargeItemKind {
 enum VisitType {
   NEW
   FOLLOW_UP
+  /// Radiology: a scan the reception raised without a consultation (no token, no consultation bill, never queued).
+  SCAN_ORDER
+  /// OPD: the patient returns with a scan report; no token, no fee, linked to the earlier visit.
+  REPORT_REVIEW
 
   @@map("visit_type")
 }
@@ -1162,6 +1243,10 @@ model DoctorProfile {
   consultations       Consultation[]
   investigationOrders InvestigationOrder[]
   storedImages        StoredImage[]
+
+  radiologyReportNotices RadiologyReportNotice[] @relation("RadiologyReportNoticeDoctor")
+
+  radiologyReceptionOrders RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderDoctor")
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -1268,10 +1353,13 @@ model ChargeItem {
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hospital            Hospital              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   prices              ChargeItemPrice[]
   billLines           BillLine[]
   investigationOrders InvestigationOrder[]
+  radiologyProfile    RadiologyScanProfile?
+
+  radiologyStudies RadiologyStudy[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1280,17 +1368,20 @@ model ChargeItem {
 }
 
 model ChargeItemPrice {
-  id            String   @id @default(cuid())
-  tenantId      String   @map("tenant_id")
-  chargeItemId  String   @map("charge_item_id")
-  amountPaise   Int      @map("amount_paise")
-  effectiveFrom DateTime @map("effective_from") @db.Timestamptz(3)
-  createdBy     String   @map("created_by")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  chargeItemId      String   @map("charge_item_id")
+  amountPaise       Int      @map("amount_paise")
+  effectiveFrom     DateTime @map("effective_from") @db.Timestamptz(3)
+  /// Null when an Indigo (HQ) upload wrote the price: then createdByHqUserId and createdByHqName say who.
+  createdBy         String?  @map("created_by")
+  createdByHqUserId String?  @map("created_by_hq_user_id")
+  createdByHqName   String?  @map("created_by_hq_name")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital   Hospital   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   chargeItem ChargeItem @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
-  creator    User       @relation("ChargeItemPriceCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  creator    User?      @relation("ChargeItemPriceCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, chargeItemId, effectiveFrom])
@@ -1299,21 +1390,24 @@ model ChargeItemPrice {
 }
 
 model DoctorFee {
-  id              String    @id @default(cuid())
-  tenantId        String    @map("tenant_id")
-  doctorProfileId String    @map("doctor_profile_id")
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  doctorProfileId   String    @map("doctor_profile_id")
   /// Step 9: null = the doctor's hospital-wide fee; a branch id = the fee in that branch only.
-  branchId        String?   @map("branch_id")
-  visitType       VisitType @map("visit_type")
-  amountPaise     Int       @map("amount_paise")
-  effectiveFrom   DateTime  @map("effective_from") @db.Timestamptz(3)
-  createdBy       String    @map("created_by")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  branchId          String?   @map("branch_id")
+  visitType         VisitType @map("visit_type")
+  amountPaise       Int       @map("amount_paise")
+  effectiveFrom     DateTime  @map("effective_from") @db.Timestamptz(3)
+  /// Null when an Indigo (HQ) upload wrote the fee: then createdByHqUserId and createdByHqName say who.
+  createdBy         String?   @map("created_by")
+  createdByHqUserId String?   @map("created_by_hq_user_id")
+  createdByHqName   String?   @map("created_by_hq_name")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   doctor   DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   branch   Branch?       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  creator  User          @relation("DoctorFeeCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  creator  User?         @relation("DoctorFeeCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   billLines BillLine[]
 
@@ -1738,7 +1832,8 @@ model OpdVisit {
   tenantId              String      @map("tenant_id")
   branchId              String      @map("branch_id")
   patientId             String      @map("patient_id")
-  doctorProfileId       String      @map("doctor_profile_id")
+  /// Null only for a SCAN_ORDER visit of a walk-in (a database check).
+  doctorProfileId       String?     @map("doctor_profile_id")
   visitType             VisitType   @map("visit_type")
   visitDate             DateTime    @map("visit_date") @db.Date
   status                VisitStatus @default(AWAITING_PAYMENT)
@@ -1759,7 +1854,7 @@ model OpdVisit {
   hospital            Hospital             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   branch              Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   patient             Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  doctor              DoctorProfile        @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  doctor              DoctorProfile?       @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
   previousVisit       OpdVisit?            @relation("OpdVisitPrevious", fields: [tenantId, previousVisitId], references: [tenantId, id], onDelete: Restrict)
   followUps           OpdVisit[]           @relation("OpdVisitPrevious")
   creator             User                 @relation("OpdVisitCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
@@ -1768,6 +1863,9 @@ model OpdVisit {
   vitals              VisitVitals[]
   investigationOrders InvestigationOrder[]
   refundRequests      RefundRequest[]
+
+  radiologyStudies RadiologyStudy[]
+  receptionOrder   RadiologyReceptionOrder?
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -1807,6 +1905,8 @@ model Bill {
   refundRequests RefundRequest[]
   refunds        Refund[]
 
+  radiologyStudies RadiologyStudy[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@unique([tenantId, billNumber])
@@ -1840,6 +1940,8 @@ model BillLine {
   doctorFee          DoctorFee?              @relation(fields: [tenantId, doctorFeeId], references: [tenantId, id], onDelete: Restrict)
   registrationFee    PatientRegistrationFee?
   investigationOrder InvestigationOrder?
+
+  radiologyStudy RadiologyStudy?
 
   @@unique([tenantId, id])
   @@unique([tenantId, billId, lineNo], map: "bill_lines_tenant_bill_line_no_key")
@@ -2097,7 +2199,8 @@ model InvestigationOrder {
   tenantId        String                   @map("tenant_id")
   branchId        String                   @map("branch_id")
   visitId         String                   @map("visit_id")
-  doctorProfileId String                   @map("doctor_profile_id")
+  /// Null only for an order of a SCAN_ORDER visit of a walk-in (a database trigger).
+  doctorProfileId String?                  @map("doctor_profile_id")
   chargeItemId    String                   @map("charge_item_id")
   codeSnapshot    String                   @map("code_snapshot")
   nameSnapshot    String                   @map("name_snapshot")
@@ -2109,13 +2212,15 @@ model InvestigationOrder {
   resolvedAt      DateTime?                @map("resolved_at") @db.Timestamptz(3)
   createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  visit      OpdVisit      @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  doctor     DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
-  chargeItem ChargeItem    @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
-  billLine   BillLine?     @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
-  orderer    User          @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
-  resolver   User?         @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
+  hospital   Hospital       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  visit      OpdVisit       @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  doctor     DoctorProfile? @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  chargeItem ChargeItem     @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+  billLine   BillLine?      @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  orderer    User           @relation("InvestigationOrderedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  resolver   User?          @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
+
+  radiologyStudy RadiologyStudy?
 
   @@unique([tenantId, id])
   @@unique([tenantId, visitId, chargeItemId], map: "investigation_orders_visit_test_key")
@@ -3292,4 +3397,416 @@ model PharmacyShiftCount {
   @@unique([tenantId, id])
   @@unique([tenantId, shiftId, paymentModeId], map: "pharmacy_shift_counts_mode_key")
   @@map("pharmacy_shift_counts")
+}
+
+// ------------------------------------------------------------------------------------------------ Radiology
+
+/// Radiology R1: the kinds of scan (X-ray, USG, CT, ...) Indigo has switched on for a hospital. Written by Indigo (HQ).
+model RadiologyHospitalModality {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  modality  String
+  isActive  Boolean  @default(true) @map("is_active")
+  /// The Indigo (HQ) user who last changed it (an HQ user is not a hospital user, so no foreign key).
+  changedBy String   @map("changed_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, modality])
+  @@index([tenantId])
+  @@map("radiology_hospital_modalities")
+}
+
+/// Radiology R1: what Radiology adds to a scan (a charge item of category RADIOLOGY). One row per scan.
+model RadiologyScanProfile {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  chargeItemId     String   @map("charge_item_id")
+  contrastPossible Boolean  @default(false) @map("contrast_possible")
+  preparationNote  String?  @map("preparation_note")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital   Hospital   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chargeItem ChargeItem @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, chargeItemId])
+  @@index([tenantId])
+  @@map("radiology_scan_profiles")
+}
+
+/// Radiology R1: a contrast or film item of one branch with ONE count (no batches, no expiry).
+model RadiologyConsumable {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  branchId      String   @map("branch_id")
+  code          String
+  name          String
+  /// CONTRAST, FILM or OTHER (a database check).
+  kind          String
+  unit          String
+  onHand        Int      @default(0) @map("on_hand")
+  lowStockLevel Int      @default(0) @map("low_stock_level")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch                    @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  moves    RadiologyConsumableMove[]
+
+  usages RadiologyStudyUsage[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId])
+  @@unique([tenantId, branchId, code], map: "radiology_consumables_tenant_branch_code_key")
+  @@index([tenantId, branchId, active], map: "radiology_consumables_branch_active_idx")
+  @@map("radiology_consumables")
+}
+
+/// Radiology R1: every change of a count. Append only (the database refuses UPDATE, DELETE and TRUNCATE).
+model RadiologyConsumableMove {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  branchId     String   @map("branch_id")
+  consumableId String   @map("consumable_id")
+  /// OPENING, RECEIPT, USAGE or ADJUSTMENT (a database check; the sign follows the type).
+  moveType     String   @map("move_type")
+  delta        Int
+  balanceAfter Int      @map("balance_after")
+  /// Required for an ADJUSTMENT (a database check).
+  reason       String?
+  /// The scan a USAGE belongs to (a later step links it).
+  studyId      String?  @map("study_id")
+  createdBy    String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital   Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  consumable RadiologyConsumable @relation(fields: [tenantId, consumableId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  creator    User                @relation("RadiologyConsumableMoveCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  usage RadiologyStudyUsage?
+
+  @@unique([tenantId, id])
+  @@index([tenantId, consumableId, createdAt], map: "radiology_consumable_moves_item_idx")
+  @@map("radiology_consumable_moves")
+}
+
+/// Radiology R3: the work item of ONE paid scan. Written in the same transaction as the bill; moves forward only
+/// (BILLED, IN_PROGRESS, DONE, REPORTED). The database refuses a refund once the scan is DONE.
+model RadiologyStudy {
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  branchId         String    @map("branch_id")
+  visitId          String    @map("visit_id")
+  patientId        String    @map("patient_id")
+  orderId          String    @map("order_id")
+  billId           String    @map("bill_id")
+  billLineId       String    @map("bill_line_id")
+  chargeItemId     String    @map("charge_item_id")
+  codeSnapshot     String    @map("code_snapshot")
+  nameSnapshot     String    @map("name_snapshot")
+  /// The kind of scan when it was billed (XRAY, USG, CT, ...).
+  modality         String?
+  contrastPossible Boolean   @default(false) @map("contrast_possible")
+  /// BILLED, IN_PROGRESS, DONE or REPORTED (a database check).
+  status           String    @default("BILLED")
+  technicianId     String?   @map("technician_id")
+  startedAt        DateTime? @map("started_at") @db.Timestamptz(3)
+  doneAt           DateTime? @map("done_at") @db.Timestamptz(3)
+  reportedAt       DateTime? @map("reported_at") @db.Timestamptz(3)
+  /// Null until the technician says whether contrast is used for this scan.
+  contrastUsed     Boolean?  @map("contrast_used")
+  /// Room for a later PACS link; nothing writes it yet.
+  pacsRef          String?   @map("pacs_ref")
+  /// An emergency scan sits at the top of the work list (copied from the reception order at billing).
+  emergency        Boolean   @default(false)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital   Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch             @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  visit      OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  patient    Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  order      InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  bill       Bill               @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  billLine   BillLine           @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  chargeItem ChargeItem         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+  technician User?              @relation("RadiologyStudyTechnician", fields: [tenantId, technicianId], references: [tenantId, id], onDelete: Restrict)
+
+  consents RadiologyContrastConsent[]
+  usages   RadiologyStudyUsage[]
+
+  reports RadiologyReport[]
+  notices RadiologyReportNotice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId])
+  @@unique([tenantId, orderId], map: "radiology_studies_order_key")
+  @@unique([tenantId, billLineId], map: "radiology_studies_bill_line_key")
+  @@index([tenantId, branchId, status, createdAt], map: "radiology_studies_worklist_idx")
+  @@index([tenantId, billId], map: "radiology_studies_bill_idx")
+  @@index([tenantId, visitId], map: "radiology_studies_visit_idx")
+  @@index([tenantId, patientId], map: "radiology_studies_patient_idx")
+  @@map("radiology_studies")
+}
+
+/// Radiology R4: the patient's consent to contrast, recorded before the scan. One per scan, append only.
+model RadiologyContrastConsent {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  branchId      String   @map("branch_id")
+  studyId       String   @map("study_id")
+  screeningNote String?  @map("screening_note")
+  recordedBy    String   @map("recorded_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  recorder User           @relation("RadiologyConsentRecorder", fields: [tenantId, recordedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId], map: "radiology_contrast_consents_study_key")
+  @@map("radiology_contrast_consents")
+}
+
+/// Radiology R4: contrast or film used on a scan; each line points at the stock move that reduced the count. Append only.
+model RadiologyStudyUsage {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  branchId     String   @map("branch_id")
+  studyId      String   @map("study_id")
+  consumableId String   @map("consumable_id")
+  moveId       String   @map("move_id")
+  quantity     Int
+  recordedBy   String   @map("recorded_by")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital   Hospital                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study      RadiologyStudy          @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  consumable RadiologyConsumable     @relation(fields: [tenantId, consumableId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  move       RadiologyConsumableMove @relation(fields: [tenantId, moveId], references: [tenantId, id], onDelete: Restrict)
+  recorder   User                    @relation("RadiologyUsageRecorder", fields: [tenantId, recordedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId, consumableId], map: "radiology_study_usage_item_key")
+  @@unique([tenantId, moveId], map: "radiology_study_usage_move_key")
+  @@index([tenantId, consumableId], map: "radiology_study_usage_consumable_idx")
+  @@map("radiology_study_usage")
+}
+
+/// Radiology R5: one VERSION of the radiologist's report. The file is in object storage (never in the database).
+/// Append only: the one change allowed is that an older version stops being current. Versions run 1, 2, 3 without gaps.
+model RadiologyReport {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  branchId         String   @map("branch_id")
+  studyId          String   @map("study_id")
+  version          Int
+  /// DOCX or PDF (a file) or TYPED (the radiologist typed Findings and Impression; no file).
+  format           String
+  storageKey       String?  @map("storage_key")
+  contentType      String?  @map("content_type")
+  originalFilename String?  @map("original_filename")
+  sizeBytes        Int?     @map("size_bytes")
+  sha256           String?
+  /// The typed text of a TYPED version (null for a file version). Never changes after it is written.
+  findings         String?
+  impression       String?
+  /// Why the report was replaced (required from version 2).
+  reason           String?
+  isCurrent        Boolean  @default(true) @map("is_current")
+  uploadedBy       String   @map("uploaded_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  study    RadiologyStudy          @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  uploader User                    @relation("RadiologyReportUploader", fields: [tenantId, uploadedBy], references: [tenantId, id], onDelete: Restrict)
+  views    RadiologyReportView[]
+  shares   RadiologyReportShare[]
+  notices  RadiologyReportNotice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, studyId, version], map: "radiology_reports_study_version_key")
+  @@index([tenantId, studyId], map: "radiology_reports_study_idx")
+  @@map("radiology_reports")
+}
+
+/// Radiology R5: every time a report is opened or downloaded. Append only.
+model RadiologyReportView {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  branchId  String   @map("branch_id")
+  reportId  String   @map("report_id")
+  studyId   String   @map("study_id")
+  viewedBy  String   @map("viewed_by")
+  /// VIEW (opened in the browser) or DOWNLOAD (a Word file).
+  viewKind  String   @map("view_kind")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  viewer   User            @relation("RadiologyReportViewer", fields: [tenantId, viewedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, reportId, createdAt], map: "radiology_report_views_report_idx")
+  @@map("radiology_report_views")
+}
+
+/// Radiology R6: a record of sending a report to the patient. It keeps no phone number and no text, only who, when and whether it went.
+model RadiologyReportShare {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  branchId  String   @map("branch_id")
+  reportId  String   @map("report_id")
+  studyId   String   @map("study_id")
+  /// WHATSAPP now (the dev driver); room for others later.
+  channel   String
+  /// SENT, FAILED, NOT_SENT_NO_PHONE or NOT_SENT_NO_SENDER (a database check).
+  status    String
+  sentBy    String   @map("sent_by")
+  /// True when the system sent it on its own right after the report was saved.
+  automatic Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  sender   User            @relation("RadiologyReportSender", fields: [tenantId, sentBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, reportId, createdAt], map: "radiology_report_shares_report_idx")
+  @@map("radiology_report_shares")
+}
+
+/// Radiology: the hospital's Radiology settings. At most one row per hospital, made the first time an admin changes it
+/// (auto_send is on when there is no row).
+model RadiologySetting {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  autoSend  Boolean  @default(true) @map("auto_send")
+  updatedBy String?  @map("updated_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updater  User?    @relation("RadiologySettingUpdater", fields: [tenantId, updatedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId], map: "radiology_settings_tenant_key")
+  @@map("radiology_settings")
+}
+
+/// Radiology: the ordering doctor's "New scan report" notice, one per report version and doctor. The only change after it is
+/// written is seen_at (once).
+model RadiologyReportNotice {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  branchId        String    @map("branch_id")
+  reportId        String    @map("report_id")
+  studyId         String    @map("study_id")
+  doctorProfileId String    @map("doctor_profile_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  seenAt          DateTime? @map("seen_at") @db.Timestamptz(3)
+
+  hospital Hospital        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  report   RadiologyReport @relation(fields: [tenantId, reportId], references: [tenantId, id], onDelete: Restrict)
+  study    RadiologyStudy  @relation(fields: [tenantId, studyId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  doctor   DoctorProfile   @relation("RadiologyReportNoticeDoctor", fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, reportId, doctorProfileId], map: "radiology_report_notices_report_doctor_key")
+  @@index([tenantId, studyId], map: "radiology_report_notices_study_idx")
+  @@map("radiology_report_notices")
+}
+
+/// The hospital's own messaging sender (for now WhatsApp), set up by Indigo. The credentials are stored sealed (AES-256-GCM,
+/// key in the environment) and are never returned by any route; the hospital only sees whether it is set up and on.
+model HospitalMessageSender {
+  id                String   @id @default(cuid())
+  tenantId          String   @map("tenant_id")
+  channel           String
+  /// The sender number or id, as the provider knows it. Null once cleared.
+  senderNumber      String?  @map("sender_number")
+  credentialsSealed String?  @map("credentials_sealed")
+  enabled           Boolean  @default(false)
+  /// The Indigo (HQ) user who last changed it (an HQ user is not a hospital user, so no foreign key).
+  changedBy         String   @map("changed_by")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, channel], map: "hospital_message_senders_tenant_channel_key")
+  @@map("hospital_message_senders")
+}
+
+/// Radiology (batch 2): a scan the reception raised WITHOUT a consultation (the patient comes on another day, or an
+/// emergency). It sits on a visit of type SCAN_ORDER (no token, no consultation bill, never queued) so the bill, the
+/// receipt, the ledger and the refund rules stay the OPD ones. One row per such visit.
+model RadiologyReceptionOrder {
+  id                        String   @id @default(cuid())
+  tenantId                  String   @map("tenant_id")
+  branchId                  String   @map("branch_id")
+  visitId                   String   @map("visit_id")
+  /// The doctor who referred the patient; null for a walk-in (the report then goes to the patient only).
+  referredByDoctorProfileId String?  @map("referred_by_doctor_profile_id")
+  walkIn                    Boolean  @map("walk_in")
+  emergency                 Boolean  @default(false)
+  idempotencyKey            String   @map("idempotency_key")
+  createdBy                 String   @map("created_by")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  visit    OpdVisit       @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  doctor   DoctorProfile? @relation("RadiologyReceptionOrderDoctor", fields: [tenantId, referredByDoctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  creator  User           @relation("RadiologyReceptionOrderCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, visitId, branchId], map: "radiology_reception_orders_visit_key")
+  @@unique([tenantId, idempotencyKey], map: "radiology_reception_orders_key")
+  @@index([tenantId, branchId, createdAt], map: "radiology_reception_orders_branch_idx")
+  @@map("radiology_reception_orders")
+}
+
+/// Profile photo of a hospital user (one row per user, kept for life). The bytes live in StorageService; Remove deletes the
+/// bytes and clears the storage columns, the row stays. Served only to signed-in users of the same hospital.
+model UserPhoto {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  userId      String   @map("user_id")
+  /// Null once the photo is removed.
+  storageKey  String?  @map("storage_key")
+  contentType String?  @map("content_type")
+  byteSize    Int?     @map("byte_size")
+  sha256      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, userId], map: "user_photos_tenant_user_key")
+  @@map("user_photos")
+}
+
+/// Profile photo of an HQ (Indigo) person. Same idea as UserPhoto; HQ users belong to no hospital.
+model HqUserPhoto {
+  id          String   @id @default(cuid())
+  hqUserId    String   @unique @map("hq_user_id")
+  storageKey  String?  @map("storage_key")
+  contentType String?  @map("content_type")
+  byteSize    Int?     @map("byte_size")
+  sha256      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hqUser HqUser @relation(fields: [hqUserId], references: [id], onDelete: Cascade)
+
+  @@map("hq_user_photos")
 }

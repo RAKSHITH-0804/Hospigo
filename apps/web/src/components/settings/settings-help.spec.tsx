@@ -163,17 +163,20 @@ describe('SettingsShell', () => {
   });
 });
 
-describe('a settings page card', () => {
-  it('has the page title and the Show help button in the card header, and the help opens inside the card', () => {
+describe('a settings page header', () => {
+  it('has one h1 (the section name) with the Show help button beside it, and no repeated Settings title or intro', () => {
     render(
       <SettingsShell sections={SETTINGS_SECTIONS} activeId="pharmacy-rules" area="settings">
         <p>form</p>
       </SettingsShell>,
     );
-    const card = screen.getByTestId('settings-card');
-    const head = card.querySelector('.form-card-head')!;
-    expect(head.querySelector('button')!.textContent).toContain(copy.show);
-    fireEvent.click(head.querySelector('button')!);
-    expect(card.querySelector('.settings-help')).toBeTruthy();
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]!.textContent).toBe(staffCopy.settings.sections.pharmacyRules);
+    const row = h1s[0]!.parentElement!;
+    expect(row.querySelector('button')!.textContent).toContain(copy.show);
+    expect(screen.queryByText(staffCopy.settings.description)).toBeNull();
+    fireEvent.click(row.querySelector('button')!);
+    expect(document.querySelector('.settings-help')).toBeTruthy();
   });
 });

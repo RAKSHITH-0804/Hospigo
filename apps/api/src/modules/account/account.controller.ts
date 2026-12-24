@@ -15,6 +15,7 @@ import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import { AccountService } from './account.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -37,6 +38,7 @@ export class AccountController {
   constructor(private readonly account: AccountService) {}
 
   @Get('me')
+  @NotSensitive()
   @ApiOperation({ summary: 'My profile: name, email, phone, branches, roles' })
   async me(@Req() req: HttpReq) {
     return this.account.me(actorOf(req));

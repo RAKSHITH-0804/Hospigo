@@ -1,4 +1,14 @@
-import { IMAGE_LIMITS, ImageReason, type ImageType } from './images.config';
+import { IMAGE_LIMITS, IMAGE_TYPES, ImageReason, type ImageType } from './images.config';
+
+/** What one kind of picture must satisfy. The default is the logo and signature rule. */
+export type SniffRules = {
+  maxBytes: number;
+  minSidePx: number;
+  maxSidePx: number;
+  types: readonly ImageType[];
+};
+
+const DEFAULT_RULES: SniffRules = { ...IMAGE_LIMITS, types: IMAGE_TYPES };
 
 export type Sniffed = { contentType: ImageType; width: number; height: number };
 
@@ -102,11 +112,11 @@ function webpSize(b: Buffer): { width: number; height: number } {
  * JPEG and WebP only, checks the file is whole, reads the real size and enforces the limits. The
  * picture is stored exactly as uploaded (it is never decoded or re-drawn here).
  */
-export function sniffImage(bytes: Buffer): Sniffed {
+export function sniffImage(bytes: Buffer, rules: SniffRules = DEFAULT_RULES): Sniffed {
   if (bytes.length === 0) {
     throw new ImageRefused(ImageReason.EMPTY);
   }
-  if (bytes.length > IMAGE_LIMITS.maxBytes) {
+  if (bytes.length > rules.maxBytes) {
     throw new ImageRefused(ImageReason.TOO_BIG);
   }
   let contentType: ImageType;
@@ -127,11 +137,15 @@ export function sniffImage(bytes: Buffer): Sniffed {
   } else {
     throw new ImageRefused(ImageReason.NOT_AN_IMAGE);
   }
+  if (!rules.types.includes(contentType)) {
+    // a real picture, but not a kind this place accepts (a photo is JPG or PNG only)
+    throw new ImageRefused(ImageReason.NOT_AN_IMAGE);
+  }
   const { width, height } = size;
-  if (width < IMAGE_LIMITS.minSidePx || height < IMAGE_LIMITS.minSidePx) {
+  if (width < rules.minSidePx || height < rules.minSidePx) {
     throw new ImageRefused(ImageReason.TOO_SMALL);
   }
-  if (width > IMAGE_LIMITS.maxSidePx || height > IMAGE_LIMITS.maxSidePx) {
+  if (width > rules.maxSidePx || height > rules.maxSidePx) {
     throw new ImageRefused(ImageReason.TOO_LARGE_PIXELS);
   }
   return { contentType, width, height };

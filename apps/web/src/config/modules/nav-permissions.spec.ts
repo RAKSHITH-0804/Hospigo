@@ -26,15 +26,22 @@ const SUPER_ADMIN = [
   'opd.billing.read',
   'opd.reports.read',
   'pharmacy.stock.read',
+  'radiology.dashboard.read',
 ];
-const ADMIN = ['opd.visits.read', 'opd.refunds.approve', 'user.read', 'pharmacy.stock.read'];
+const ADMIN = [
+  'opd.visits.read',
+  'opd.refunds.approve',
+  'user.read',
+  'pharmacy.stock.read',
+  'radiology.dashboard.read',
+];
 
-const SHARED = ['/app', '/app/ipd', '/app/lab'];
-const SHARED_WITH_OPD = ['/app', '/app/opd', '/app/ipd', '/app/lab'];
+const SHARED = ['/app', '/app/ipd'];
+const SHARED_WITH_OPD = ['/app', '/app/opd', '/app/ipd'];
 
 describe('sidebar module entries need the module AND a permission of the module', () => {
   it('Super Admin and Admin see exactly what they saw before: every module entry', () => {
-    const everything = ['/app', '/app/opd', '/app/ipd', '/app/pharmacy', '/app/lab'];
+    const everything = ['/app', '/app/opd', '/app/ipd', '/app/pharmacy', '/app/radiology'];
     expect(hrefs(SUPER_ADMIN)).toEqual(everything);
     expect(hrefs(ADMIN)).toEqual(everything);
   });
@@ -42,11 +49,11 @@ describe('sidebar module entries need the module AND a permission of the module'
   it.each(['DOCTOR', 'NURSE', 'RECEPTIONIST'])(
     '%s sees exactly what they saw before: OPD and the shared entries, no Pharmacy',
     (key) => {
-      expect(hrefs(template(key))).toEqual(['/app', '/app/opd', '/app/ipd', '/app/lab']);
+      expect(hrefs(template(key))).toEqual(['/app', '/app/opd', '/app/ipd']);
     },
   );
 
-  it('a Pharmacist and a Pharmacy Admin see Dashboard and Pharmacy only: no OPD, IPD or Lab', () => {
+  it('a Pharmacist and a Pharmacy Admin see Dashboard and Pharmacy only: no OPD, IPD or Radiology', () => {
     expect(hrefs(template('PHARMACIST'))).toEqual(['/app', '/app/pharmacy']);
     expect(hrefs(template('PHARMACY_ADMIN'))).toEqual(['/app', '/app/pharmacy']);
   });

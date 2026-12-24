@@ -189,7 +189,7 @@ export function RefundRequestsList({
         <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
       ) : (
         <>
-          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} />
+          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
           <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
             <p className="type-small text-muted-foreground">
               {fill(tabsCopy.pageOf, { page: data.page, totalPages })}

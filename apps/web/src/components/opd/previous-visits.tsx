@@ -31,7 +31,11 @@ export async function PreviousVisits({
   const visits =
     result.status === 'ok'
       ? result.data.items
-          .filter((v) => v.status === 'COMPLETED' && v.id !== currentVisitId)
+          // a scan raised at the reception is not an earlier consultation
+          .filter(
+            (v) =>
+              v.status === 'COMPLETED' && v.id !== currentVisitId && v.visitType !== 'SCAN_ORDER',
+          )
           .slice(0, limit)
       : [];
   return (
@@ -46,7 +50,7 @@ export async function PreviousVisits({
               <span className="type-label">
                 {fill(copy.previousLine, {
                   date: formatDateOnly(v.visitDate),
-                  doctor: v.doctor.name,
+                  doctor: v.doctor?.name ?? '',
                 })}
               </span>
               <Link

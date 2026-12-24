@@ -24,6 +24,7 @@ import { PHARMACY_SUPPLIERS_CONFIG as C } from './pharmacy-suppliers.config';
 import { PharmacySuppliersService } from './pharmacy-suppliers.service';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from './pharmacy-stock.config';
 import { PharmacyRateLimitGuard, PharmacyRateClass } from './pharmacy-rate-limit.guard';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -65,6 +66,7 @@ export class PharmacySuppliersController {
   constructor(private readonly suppliers: PharmacySuppliersService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
     summary: 'The suppliers of the hospital (search by name, code or contact; filter active)',
@@ -85,6 +87,7 @@ export class PharmacySuppliersController {
   }
 
   @Get('export')
+  @AuditRead('PHARMACY_SUPPLIERS_EXPORT', 'PHARMACY_SUPPLIER', 'EXPORT')
   @PharmacyRateClass('export')
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({
@@ -99,6 +102,7 @@ export class PharmacySuppliersController {
   }
 
   @Get(':id')
+  @NotSensitive()
   @RequirePermission(PHARMACY_PERMISSION.mastersRead, { module: PHARMACY_MODULE_CODE })
   @ApiOperation({ summary: 'One supplier' })
   async one(@Req() req: HttpReq, @Param('id') id: string) {

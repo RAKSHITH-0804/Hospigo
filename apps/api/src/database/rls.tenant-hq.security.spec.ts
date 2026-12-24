@@ -31,6 +31,8 @@ const HQ_ALLOWED: Record<string, Priv> = {
   indigo_access_log: { select: true, insert: true, update: false, delete: false },
   hq_user_permissions: { select: true, insert: true, update: false, delete: true },
   hq_activity_log: { select: true, insert: true, update: false, delete: false },
+  // Batch 3: the profile photo of an HQ person (column-limited update, never delete).
+  hq_user_photos: { select: true, insert: true, update: false, delete: false },
   // Step 2.1f: the Indigo template library, its assignments and the terminology overrides.
   print_library_templates: { select: true, insert: true, update: true, delete: false },
   print_library_logos: { select: true, insert: true, update: false, delete: false },
@@ -587,6 +589,53 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       data: { tenantId: tenantB, code: `ISO_SUP_${stamp}`, name: 'Isolation supplier' },
     });
     sampleB.pharmacy_suppliers = supplier.id;
+
+    // Radiology R1: the kinds of scan, the scan profile, a contrast item and one count move.
+    sampleB.radiology_hospital_modalities = (
+      await prisma.radiologyHospitalModality.create({
+        data: { tenantId: tenantB, modality: 'XRAY', changedBy: 'iso' },
+      })
+    ).id;
+    const scan = await prisma.chargeItem.create({
+      data: {
+        tenantId: tenantB,
+        code: `ISO_SCAN_${stamp}`,
+        name: 'Isolation scan',
+        kind: 'INVESTIGATION',
+        category: 'RADIOLOGY',
+        modality: 'XRAY',
+      },
+    });
+    sampleB.radiology_scan_profiles = (
+      await prisma.radiologyScanProfile.create({
+        data: { tenantId: tenantB, chargeItemId: scan.id, contrastPossible: true },
+      })
+    ).id;
+    const consumable = await prisma.radiologyConsumable.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        code: `ISO_CON_${stamp}`,
+        name: 'Isolation contrast',
+        kind: 'CONTRAST',
+        unit: 'BOTTLE',
+        onHand: 3,
+      },
+    });
+    sampleB.radiology_consumables = consumable.id;
+    sampleB.radiology_consumable_moves = (
+      await prisma.radiologyConsumableMove.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          consumableId: consumable.id,
+          moveType: 'OPENING',
+          delta: 3,
+          balanceAfter: 3,
+          createdBy: sampleB.users,
+        },
+      })
+    ).id;
 
     // Pharmacy P1-4a: the hospital's Pharmacy settings.
     sampleB.pharmacy_settings = (
@@ -1186,7 +1235,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
         value: 500,
         validFrom: new Date('2026-01-01T00:00:00Z'),
         validTo: new Date('2027-01-01T00:00:00Z'),
-        createdBy: sampleB.users!,
+        createdBy: sampleB.users,
       },
     });
     sampleB.pharmacy_offers = offerB.id;
@@ -1221,7 +1270,7 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           gstPaise: 10,
           refundPaise: 100,
           dueReductionPaise: 0,
-          createdBy: sampleB.users!,
+          createdBy: sampleB.users,
           idempotencyKey: `iso-ret-${stamp}-key`,
           requestHash: 'h',
         },
@@ -1434,10 +1483,186 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
           refundedBy: approver.id,
         },
       });
-      return { request, refund };
+      return { request, refund, bill, line };
     });
     sampleB.refund_requests = refundSample.request.id;
     sampleB.refunds = refundSample.refund.id;
+
+    // Radiology R3: the work item of the scan on that bill (made after the refund rows: a done scan blocks later refunds).
+    sampleB.radiology_studies = (
+      await prisma.radiologyStudy.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          visitId: money.visit.id,
+          patientId: sampleB.patients!,
+          orderId: testOrder.id,
+          billId: refundSample.bill.id,
+          billLineId: refundSample.line.id,
+          chargeItemId: testItem.id,
+          codeSnapshot: testItem.code,
+          nameSnapshot: testItem.name,
+          modality: 'XRAY',
+          status: 'DONE',
+          technicianId: sampleB.users!,
+          doneAt: new Date(),
+        },
+      })
+    ).id;
+    // Radiology R4: a contrast consent and a usage line (with its stock move) for that scan.
+    sampleB.radiology_contrast_consents = (
+      await prisma.radiologyContrastConsent.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          studyId: sampleB.radiology_studies!,
+          recordedBy: sampleB.users!,
+        },
+      })
+    ).id;
+    const usageMove = await prisma.radiologyConsumableMove.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        consumableId: sampleB.radiology_consumables!,
+        moveType: 'USAGE',
+        delta: -1,
+        balanceAfter: 2,
+        studyId: sampleB.radiology_studies!,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_study_usage = (
+      await prisma.radiologyStudyUsage.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          studyId: sampleB.radiology_studies!,
+          consumableId: sampleB.radiology_consumables!,
+          moveId: usageMove.id,
+          quantity: 1,
+          recordedBy: sampleB.users!,
+        },
+      })
+    ).id;
+    // Radiology R5: one report version and one opening of it (the scan row was written as done: its bill already has a refund).
+    const reportRow = await prisma.radiologyReport.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        studyId: sampleB.radiology_studies!,
+        version: 1,
+        format: 'PDF',
+        storageKey: `radiology/reports/iso-${stamp}.pdf`,
+        contentType: 'application/pdf',
+        originalFilename: 'iso.pdf',
+        sizeBytes: 10,
+        sha256: 'a'.repeat(64),
+        uploadedBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_reports = reportRow.id;
+    await prisma.radiologyStudy.update({
+      where: { id: sampleB.radiology_studies! },
+      data: { status: 'REPORTED', reportedAt: new Date() },
+    });
+    sampleB.radiology_report_views = (
+      await prisma.radiologyReportView.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          viewedBy: sampleB.users!,
+          viewKind: 'VIEW',
+        },
+      })
+    ).id;
+    // Radiology R6: one record of sending the report to the patient (no number, no text).
+    sampleB.radiology_report_shares = (
+      await prisma.radiologyReportShare.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          channel: 'WHATSAPP',
+          status: 'SENT',
+          sentBy: sampleB.users!,
+        },
+      })
+    ).id;
+
+    // Radiology fixes (b): the hospital's Radiology settings and the doctor's "new scan report" notice.
+    sampleB.radiology_settings = (
+      await prisma.radiologySetting.create({
+        data: { tenantId: tenantB, autoSend: true, updatedBy: sampleB.users! },
+      })
+    ).id;
+    // Radiology fixes (c): the hospital's own messaging sender (credentials are stored sealed).
+    sampleB.hospital_message_senders = (
+      await prisma.hospitalMessageSender.create({
+        data: {
+          tenantId: tenantB,
+          channel: 'WHATSAPP',
+          senderNumber: '+918041230002',
+          credentialsSealed: 'v1:aXY=:dGFn:Ym9keQ==',
+          enabled: true,
+          changedBy: 'indigo',
+        },
+      })
+    ).id;
+    // Batch 3: a profile photo of a hospital user.
+    sampleB.user_photos = (
+      await prisma.userPhoto.create({
+        data: {
+          tenantId: tenantB,
+          userId: sampleB.users!,
+          storageKey: 'user-photos/sample',
+          contentType: 'image/png',
+          byteSize: 10,
+          sha256: 'a'.repeat(64),
+        },
+      })
+    ).id;
+    // Radiology batch 2: a scan raised at the reception without a consultation (a SCAN_ORDER visit, no doctor: a walk-in).
+    const scanOrderVisit = await prisma.opdVisit.create({
+      data: {
+        tenantId: tenantB,
+        branchId: branchB,
+        patientId: sampleB.patients!,
+        doctorProfileId: null,
+        visitType: 'SCAN_ORDER',
+        visitDate: new Date(),
+        status: 'COMPLETED',
+        completedAt: new Date(),
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.radiology_reception_orders = (
+      await prisma.radiologyReceptionOrder.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          visitId: scanOrderVisit.id,
+          walkIn: true,
+          emergency: true,
+          idempotencyKey: 'rls-sample-reception-order',
+          createdBy: sampleB.users!,
+        },
+      })
+    ).id;
+    sampleB.radiology_report_notices = (
+      await prisma.radiologyReportNotice.create({
+        data: {
+          tenantId: tenantB,
+          branchId: branchB,
+          reportId: reportRow.id,
+          studyId: sampleB.radiology_studies!,
+          doctorProfileId: sampleB.doctor_profiles!,
+        },
+      })
+    ).id;
 
     // Step 7-3: a print template of hospital B (the app role may change only its setting columns).
     const printTemplate = await prisma.printTemplate.create({

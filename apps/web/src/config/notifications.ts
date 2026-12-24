@@ -1,0 +1,81 @@
+import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+
+/**
+ * The bell's registry: ONE entry per kind of "something is waiting for you". A new kind later is one entry here (and
+ * its words in staff-copy/notifications.ts); the bell, the poll, the badge and the panel need nothing else.
+ *
+ * Who is asked is decided here from the person's permissions and the modules that are on; the API checks the same
+ * rights again on every route, so a person without them would get a refusal, never a number.
+ */
+
+export type NotificationId = 'refunds' | 'leave' | 'scanReports';
+
+/** The picture in the panel (the bell component maps each name to an icon). */
+export type NotificationIcon = 'refund' | 'leave' | 'report';
+
+export type NotificationSource = {
+  id: NotificationId;
+  icon: NotificationIcon;
+  /** The route that answers with the number (a Next route handler, never the API directly). */
+  endpoint: string;
+  /** Reads the number out of the answer; null when the answer is not what was expected (the last number stays). */
+  readCount: (answer: unknown) => number | null;
+  /** Where the line in the panel leads. */
+  href: string;
+  /** Every one of these permissions is needed. */
+  permissions: readonly string[];
+  /** The module that must be on, when the kind belongs to one. */
+  module?: string;
+  /** A short message appears when the number rises (the refund requests). */
+  toastOnRise?: boolean;
+};
+
+const countOf = (answer: unknown): number | null =>
+  typeof answer === 'object' &&
+  answer !== null &&
+  typeof (answer as { count?: unknown }).count === 'number'
+    ? (answer as { count: number }).count
+    : null;
+
+export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
+  {
+    id: 'refunds',
+    icon: 'refund',
+    endpoint: '/api/staff/opd/refund-requests/pending-count',
+    readCount: countOf,
+    href: '/app/opd/refunds',
+    permissions: ['opd.refunds.approve'],
+    toastOnRise: true,
+  },
+  {
+    id: 'leave',
+    icon: 'leave',
+    endpoint: '/api/staff/opd/leave-requests/pending-count',
+    readCount: countOf,
+    href: '/app/administration/doctors',
+    permissions: ['opd.doctors.write'],
+  },
+  {
+    id: 'scanReports',
+    icon: 'report',
+    endpoint: '/api/staff/radiology/notices',
+    readCount: (answer) =>
+      Array.isArray((answer as { visits?: unknown } | null)?.visits) ? countOf(answer) : null,
+    href: '/app/opd',
+    // a doctor who may read scan reports (the API gives only their own)
+    permissions: [RADIOLOGY_PERMISSION.reportRead, 'opd.notes.write'],
+    module: 'RADIOLOGY',
+  },
+];
+
+/** The kinds this person is asked about, from their permissions and the modules that are on. */
+export function notificationIdsFor(
+  permissions: readonly string[] | undefined,
+  enabledModules: readonly string[] | undefined,
+): NotificationId[] {
+  return NOTIFICATION_SOURCES.filter(
+    (source) =>
+      source.permissions.every((p) => permissions?.includes(p)) &&
+      (!source.module || (enabledModules ?? []).includes(source.module)),
+  ).map((source) => source.id);
+}

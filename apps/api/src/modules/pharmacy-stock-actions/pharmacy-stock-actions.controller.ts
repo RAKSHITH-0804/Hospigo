@@ -26,6 +26,7 @@ import {
 } from './pharmacy-stock-actions.config';
 import { PharmacyStockActionsService } from './pharmacy-stock-actions.service';
 import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -91,6 +92,7 @@ export class PharmacyStockActionsController {
   }
 
   @Get('supplier-returns')
+  @NotSensitive()
   @RequirePermission(P.writeoff, MODULE)
   @ApiOperation({ summary: 'The supplier returns of this branch, newest first' })
   returns(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -98,6 +100,7 @@ export class PharmacyStockActionsController {
   }
 
   @Get('supplier-returns/:id')
+  @NotSensitive()
   @RequirePermission(P.writeoff, MODULE)
   @ApiOperation({ summary: 'One supplier return with its batches and reasons' })
   oneReturn(@Req() req: HttpReq, @Param('id') id: string) {
@@ -116,6 +119,7 @@ export class PharmacyStockActionsController {
   }
 
   @Get('audits')
+  @NotSensitive()
   @RequirePermission(P.count, MODULE)
   @ApiOperation({ summary: 'The stock audits of this branch, newest first' })
   audits(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -123,6 +127,7 @@ export class PharmacyStockActionsController {
   }
 
   @Get('audits/:id')
+  @NotSensitive()
   @RequirePermission(P.count, MODULE)
   @ApiOperation({ summary: 'One audit with its count sheet and the differences' })
   oneAudit(@Req() req: HttpReq, @Param('id') id: string) {

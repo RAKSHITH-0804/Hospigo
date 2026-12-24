@@ -14,6 +14,14 @@ import type { TestItem } from '@/lib/opd/tests-types';
 import { ABORTED_CODE } from '@/lib/patients/client';
 
 const copy = staffCopy.opd.tests.doctor;
+const scanCopy = staffCopy.radiology.consult;
+
+/** The small word after a scan ("Scan · X-ray"); nothing for a lab test. */
+function scanTag(item: { category?: string; modality?: string | null }): string | null {
+  if (item.category !== 'RADIOLOGY') return null;
+  const kind = item.modality ? staffCopy.radiology.modalities[item.modality] : undefined;
+  return kind ? `${scanCopy.scanTag} · ${kind}` : scanCopy.scanTag;
+}
 
 export type TestsSearchSettings = { minChars: number; debounceMs: number; limit: number };
 
@@ -79,7 +87,9 @@ export function TestsBox({
           {chips.map((chip) => (
             <li key={chip.chargeItemId} className="flex items-center gap-[var(--space-2)]">
               <Badge variant={statusKind(chip.status) === 'ordered' ? 'info' : 'neutral'}>
-                {chip.name} · {orderStatusText(chip.status, chip.notTakenReason)}
+                {chip.name}
+                {scanTag(chip) ? ` · ${scanTag(chip)}` : ''} ·{' '}
+                {orderStatusText(chip.status, chip.notTakenReason)}
               </Badge>
               {!readOnly && canRemoveChip(chip) ? (
                 <Button
@@ -127,6 +137,7 @@ export function TestsBox({
                     }}
                   >
                     {hit.name}
+                    {scanTag(hit) ? ` · ${scanTag(hit)}` : ''}
                   </Button>
                 </li>
               ))}

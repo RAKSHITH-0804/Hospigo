@@ -42,6 +42,8 @@ export const OPD_CLINICAL_AUDIT = {
   prescriptionSaved: 'OPD_PRESCRIPTION_SAVE',
   visitCompleted: 'OPD_VISIT_COMPLETE',
   noteRead: 'OPD_NOTE_READ',
+  /** The read-only summary of one completed visit on the patient page (ids and pen field names only). */
+  summaryRead: 'OPD_CONSULTATION_SUMMARY_READ',
   addendumAdded: 'OPD_NOTE_ADDENDUM',
   noteAmended: 'OPD_NOTE_AMEND',
   vitalsRecorded: 'OPD_VITALS_RECORD',

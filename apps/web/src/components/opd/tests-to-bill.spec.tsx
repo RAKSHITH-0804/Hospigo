@@ -136,7 +136,8 @@ describe('reception: tests to bill', () => {
   it('lists the patients with tests to bill; an empty list says so', () => {
     const first = renderScreen();
     expect(screen.getByText('Asha Rao')).toBeTruthy();
-    expect(screen.getByText('Blood test, Scan')).toBeTruthy();
+    expect(screen.getByText('Blood test')).toBeTruthy();
+    expect(screen.getByText('Scan')).toBeTruthy();
     expect(screen.getByText('T3')).toBeTruthy();
     expect(screen.getByText(/1 patients with tests to bill/)).toBeTruthy();
     first.unmount();
@@ -173,11 +174,16 @@ describe('reception: tests to bill', () => {
     });
     expect(String(body.idempotencyKey).length).toBeGreaterThanOrEqual(8);
     expect(body.notTaken).toBeUndefined();
-    expect(screen.getByText(copy.doneTitle)).toBeTruthy();
+    // the SAME panel now says Paid and offers the receipt (no new page)
+    expect(screen.getByText(staffCopy.investigations.paid.title)).toBeTruthy();
     expect(screen.getByText(/Asha Rao: bill B-26\/00009 · receipt R-26\/00009/)).toBeTruthy();
     // the receipt prints directly: a button, no link to a page
-    expect(screen.queryByRole('link', { name: copy.printReceipt })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: copy.printReceipt }));
+    expect(
+      screen.queryByRole('link', { name: staffCopy.investigations.paid.printReceipt }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: staffCopy.investigations.paid.printReceipt }),
+    );
     await act(async () => {});
     expect(printMock).toHaveBeenCalledWith('/print/opd/visits/visit-1/tests/bill-9/receipt');
     // the list was refreshed: the billed patient is gone
@@ -323,7 +329,7 @@ describe('reception: tests to bill', () => {
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.opd.errors.PRICE_CHANGED);
     expect(sent()).toContain(PENDING);
     expect(screen.getByText(`${copy.totalCaption}: ₹500.00`)).toBeTruthy();
-    expect(screen.queryByText(copy.doneTitle)).toBeNull();
+    expect(screen.queryByText(staffCopy.investigations.paid.title)).toBeNull();
   });
 
   it('a test that was billed meanwhile: the list is reloaded and the message is clear', async () => {
@@ -335,7 +341,7 @@ describe('reception: tests to bill', () => {
     open();
     await click('Take cash ₹450.00');
     expect(sent()).toContain(PENDING);
-    expect(screen.queryByText(copy.doneTitle)).toBeNull();
+    expect(screen.queryByText(staffCopy.investigations.paid.title)).toBeNull();
   });
 
   it('free tests: no payment box, no payments sent', async () => {

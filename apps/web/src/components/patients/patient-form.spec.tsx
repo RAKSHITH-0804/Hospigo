@@ -208,16 +208,23 @@ describe('PatientForm (register)', () => {
     await screen.findByLabelText(/^Full name/);
   }
 
-  it('builds the three blocks from form-config: Patient, Next of kin and reference, Address (nothing collapsed)', async () => {
+  it('builds the three blocks from form-config: Patient details, Address, Relation details (nothing collapsed)', async () => {
     await renderRegister();
     const headings = Array.from(document.querySelectorAll('.patient-form-section-title')).map(
       (h) => h.textContent,
     );
-    expect(headings).toEqual([form.sectionPatient, form.sectionKinReference, form.sectionAddress]);
+    expect(headings).toEqual([form.sectionPatient, form.sectionAddress, form.sectionKinReference]);
     expect(screen.queryByRole('button', { name: /relative details/i })).toBeNull();
     // the hospital's own relative and reference fields are there at once
     expect(field('Title')).toBeTruthy();
     expect(field('Notes')).toBeTruthy();
+  });
+
+  it('the age hint tells staff to type the age only when the date of birth is not known', async () => {
+    await renderRegister();
+    const hint = document.getElementById(ageBox().getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('Type it only if the date of birth is not known.');
+    expect(form.ageHint).toBe('Type it only if the date of birth is not known.');
   });
 
   it('renders required asterisks from form-config and +91 phone prefix', async () => {
@@ -288,7 +295,7 @@ describe('PatientForm (register)', () => {
     expect('ageYears' in body).toBe(false);
   });
 
-  it('Phone is the first field, and the address runs State, City, Address line 1, Address line 2, Pincode', async () => {
+  it('Phone is the first field, and the address runs Address line 1, Address line 2, State, City, Pincode', async () => {
     await renderRegister();
     const labels = Array.from(document.querySelectorAll('.patient-form-section label'))
       .map((l) => l.textContent ?? '')
@@ -297,8 +304,8 @@ describe('PatientForm (register)', () => {
       )
       .map((t) => t.replace(/[ *].*$/, '').replace(/\s+/g, ' '));
     expect(labels.indexOf('Phone')).toBe(0);
-    const address = ['State', 'City', 'Address', 'Address', 'Pincode'];
-    const tail = labels.slice(labels.indexOf('State'));
+    const address = ['Address', 'Address', 'State', 'City', 'Pincode'];
+    const tail = labels.slice(labels.indexOf('Address'));
     expect(tail.slice(0, 5)).toEqual(address);
     expect(screen.queryByLabelText(form.addressCross)).toBeNull();
   });
@@ -547,7 +554,7 @@ describe('PatientForm (register)', () => {
       'Email',
       'Registration date',
     ]);
-    expect(order(1)).toEqual([
+    expect(order(2)).toEqual([
       'Relation',
       'Relative name',
       'Consultant',
@@ -556,7 +563,8 @@ describe('PatientForm (register)', () => {
       'Organisation',
     ]);
     expect(screen.queryByLabelText(/^Staff number/)).toBeNull();
-    expect(order(2)).toEqual(['State', 'City', 'Address line 1', 'Address line 2', 'Pincode']);
+    // the two long lines first (whole rows), then the three short fields share a row
+    expect(order(1)).toEqual(['Address line 1', 'Address line 2', 'State', 'City', 'Pincode']);
     // the design's column spans
     const span = (label: string) =>
       screen

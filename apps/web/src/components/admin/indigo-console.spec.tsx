@@ -5,6 +5,8 @@ import { staffCopy } from '@/config/staff-copy';
 
 const onboardMock = jest.fn();
 const createEmployeeMock = jest.fn();
+const resetPasswordMock = jest.fn();
+const changeEmailMock = jest.fn();
 const saveHospitalsMock = jest.fn();
 const setActiveMock = jest.fn();
 jest.mock('@/lib/indigo/client', () => ({
@@ -12,6 +14,8 @@ jest.mock('@/lib/indigo/client', () => ({
   createEmployee: (...args: unknown[]) => createEmployeeMock(...args),
   saveEmployeeHospitals: (...args: unknown[]) => saveHospitalsMock(...args),
   setEmployeeActive: (...args: unknown[]) => setActiveMock(...args),
+  resetEmployeePassword: (...args: unknown[]) => resetPasswordMock(...args),
+  changeEmployeeEmail: (...args: unknown[]) => changeEmailMock(...args),
 }));
 
 const copy = staffCopy.admin.console;
@@ -160,5 +164,55 @@ describe('IndigoEmployees', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.employeeOff }));
     await waitFor(() => expect(setActiveMock).toHaveBeenCalledWith('e1', false));
     await waitFor(() => expect(screen.getByRole('button', { name: copy.employeeOn })).toBeTruthy());
+  });
+
+  it('gives a one-time password shown once, and changes the email of an HQ Staff person', async () => {
+    resetPasswordMock.mockResolvedValue({
+      ok: true,
+      data: { id: 'e1', temporaryPassword: 'Temp-New-77' },
+    });
+    changeEmailMock.mockResolvedValue({
+      ok: true,
+      data: { id: 'e1', email: 'eve.new@example.test' },
+    });
+    render(
+      <IndigoEmployees
+        employees={[
+          {
+            id: 'e1',
+            email: 'e@example.test',
+            displayName: 'Eve',
+            isActive: true,
+            hospitalIds: [],
+          },
+        ]}
+        hospitals={hospitals}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: copy.employeeNewPassword }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: staffCopy.kit.show })).toBeTruthy(),
+    );
+    // masked until Show, never stored
+    expect(document.body.textContent).not.toContain('Temp-New-77');
+    fireEvent.click(screen.getByRole('button', { name: staffCopy.kit.show }));
+    expect(document.body.textContent).toContain('Temp-New-77');
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
+    expect(resetPasswordMock).toHaveBeenCalledWith('e1');
+    // the email
+    fireEvent.change(screen.getByLabelText(copy.employeeNewEmail), {
+      target: { value: 'eve.new@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.employeeChangeEmail }));
+    await waitFor(() => expect(changeEmailMock).toHaveBeenCalledWith('e1', 'eve.new@example.test'));
+    expect(await screen.findByText(copy.employeeEmailChanged)).toBeTruthy();
+    expect(screen.getByText(/Eve · eve.new@example.test/)).toBeTruthy();
+    // an address another person uses is said plainly
+    changeEmailMock.mockResolvedValue({ ok: false, status: 409, code: 'INDIGO_CONFLICT' });
+    fireEvent.change(screen.getByLabelText(copy.employeeNewEmail), {
+      target: { value: 'taken@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.employeeChangeEmail }));
+    expect(await screen.findByText(copy.employeeEmailTaken)).toBeTruthy();
   });
 });

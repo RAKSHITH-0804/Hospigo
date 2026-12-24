@@ -1,7 +1,8 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { runWithContext } from '../../common/request-context';
+import { temporaryPassword } from '../../common/temporary-password';
 import { HqPrismaService } from '../../database/hq-prisma.service';
 import { ensureSystemRolesForTenant } from '../../database/system-roles';
 import { TenantDb } from '../../database/tenant-db';
@@ -64,16 +65,6 @@ function text(value: unknown, field: string, max: number): string {
     invalid(field, 'INVALID');
   }
   return (value as string).trim();
-}
-
-const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-function temporaryPassword(): string {
-  let out = '';
-  for (let i = 0; i < INDIGO_LIMITS.passwordLength; i += 1) {
-    out += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
-  }
-  // one of each kind, so every password rule passes
-  return `${out.slice(0, -3)}a7K`;
 }
 
 export type OnboardInput = {
@@ -633,6 +624,75 @@ export class IndigoConsoleService {
       throw new ForbiddenException();
     }
     return { id: employeeId, isActive: active };
+  }
+
+  /**
+   * A new one-time password for another HQ Staff person (HQ Admin only, never for the HQ Admin's own account and never for
+   * another HQ Admin). Shown once, stored only as an argon2 hash, the person must change it at the next sign-in, and every
+   * session of theirs ends. The line in the HQ activity log names the actor and the person, never the password.
+   */
+  async resetEmployeePassword(hqUserId: string, employeeId: string) {
+    await this.need(hqUserId, 'hq.staff.manage');
+    await this.assertOtherEmployee(hqUserId, employeeId);
+    const password = temporaryPassword();
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    await this.hq.hqUser.update({
+      where: { id: employeeId },
+      data: { passwordHash, mustChangePassword: true },
+    });
+    await this.hq.hqAuthSession.updateMany({
+      where: { userId: employeeId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.perms.activity(hqUserId, null, 'HQ_STAFF_PASSWORD_RESET', 'hq_user', employeeId, {});
+    return { id: employeeId, temporaryPassword: password };
+  }
+
+  /**
+   * The sign-in email of another HQ Staff person (HQ Admin only, never the HQ Admin's own account). Their sessions end, so
+   * the next sign-in uses the new address. The log line names the actor and the person; the addresses are not written.
+   */
+  async changeEmployeeEmail(hqUserId: string, employeeId: string, body: unknown) {
+    await this.need(hqUserId, 'hq.staff.manage');
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      invalid('body', 'REQUIRED');
+    }
+    const b = body as Record<string, unknown>;
+    for (const key of Object.keys(b)) {
+      if (key !== 'email') {
+        invalid(key, 'UNKNOWN_FIELD');
+      }
+    }
+    const email = text(b.email, 'email', INDIGO_LIMITS.emailMax).toLowerCase();
+    if (!EMAIL.test(email)) {
+      invalid('email', 'INVALID');
+    }
+    await this.assertOtherEmployee(hqUserId, employeeId);
+    const taken = await this.hq.hqUser.findUnique({ where: { email }, select: { id: true } });
+    if (taken && taken.id !== employeeId) {
+      conflict('email', 'TAKEN');
+    }
+    await this.hq.hqUser.update({ where: { id: employeeId }, data: { email } });
+    await this.hq.hqAuthSession.updateMany({
+      where: { userId: employeeId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.perms.activity(hqUserId, null, 'HQ_STAFF_EMAIL_CHANGE', 'hq_user', employeeId, {});
+    return { id: employeeId, email };
+  }
+
+  /** The target must be an HQ Staff person (EMPLOYEE) and not the caller: otherwise the plain refusal. */
+  private async assertOtherEmployee(hqUserId: string, employeeId: string): Promise<void> {
+    if (employeeId === hqUserId) {
+      throw new ForbiddenException();
+    }
+    const person = await this.hq.hqUser.findUnique({
+      where: { id: employeeId },
+      select: { indigoRole: true },
+    });
+    if (!person || person.indigoRole !== 'EMPLOYEE') {
+      throw new ForbiddenException();
+    }
   }
 
   // ------------------------------------------------------------------------------ branches

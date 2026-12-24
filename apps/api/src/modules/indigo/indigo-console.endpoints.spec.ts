@@ -679,4 +679,117 @@ describe('Indigo console (HTTP, hospigo_test)', () => {
       ).body.items,
     ).toHaveLength(1);
   });
+
+  it('an HQ Admin gives another HQ Staff person a new one-time password: shown once, hashed, sessions end, logged with the actor; never for their own account, an HQ Admin or another role', async () => {
+    const o = auth(hq(ownerHq));
+    const id = await makeHq('pwreset', 'EMPLOYEE');
+    const before = await owner.hqUser.findUniqueOrThrow({ where: { id } });
+    await owner.hqAuthSession.create({
+      data: {
+        userId: id,
+        tokenHash: `t-${stamp}-${id}`,
+        familyId: `f-${stamp}-${id}`,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    const res = await http().post(`/indigo/employees/${id}/reset-password`).set(o).expect(200);
+    expect(res.body.temporaryPassword).toEqual(expect.any(String));
+    expect(Object.keys(res.body).sort()).toEqual(['id', 'temporaryPassword']);
+    const after = await owner.hqUser.findUniqueOrThrow({ where: { id } });
+    // stored only as an argon2 hash, never readable, and the person must change it
+    expect(after.passwordHash).not.toBe(before.passwordHash);
+    expect(after.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(after.passwordHash).not.toContain(res.body.temporaryPassword);
+    expect(after.mustChangePassword).toBe(true);
+    expect(await owner.hqAuthSession.count({ where: { userId: id, revokedAt: null } })).toBe(0);
+    // logged with the actor; the password is nowhere in the line
+    const line = await owner.hqActivityLog.findFirstOrThrow({
+      where: { action: 'HQ_STAFF_PASSWORD_RESET', entityId: id },
+    });
+    expect(line.hqUserId).toBe(ownerHq);
+    expect(JSON.stringify(line)).not.toContain(res.body.temporaryPassword);
+    // never one's own account, never an HQ Admin, never an unknown person
+    expect((await http().post(`/indigo/employees/${ownerHq}/reset-password`).set(o)).status).toBe(
+      403,
+    );
+    const otherOwner = await makeHq('pwreset-owner', 'OWNER');
+    expect(
+      (await http().post(`/indigo/employees/${otherOwner}/reset-password`).set(o)).status,
+    ).toBe(403);
+    expect((await http().post('/indigo/employees/nobody/reset-password').set(o)).status).toBe(403);
+    // HQ Staff cannot do it, with or without ticks
+    const staffId = await makeHq('pwreset-staff', 'EMPLOYEE');
+    expect(
+      (
+        await http()
+          .post(`/indigo/employees/${id}/reset-password`)
+          .set(auth(hq(staffId)))
+      ).status,
+    ).toBe(403);
+    expect((await http().post(`/indigo/employees/${id}/reset-password`)).status).toBe(401);
+  });
+
+  it('an HQ Admin changes the email of another HQ Staff person: lowercase, unique, sessions end, logged with the actor and without the addresses; never their own', async () => {
+    const o = auth(hq(ownerHq));
+    const id = await makeHq('mailchange', 'EMPLOYEE');
+    const taken = await makeHq('mailtaken', 'EMPLOYEE');
+    await owner.hqAuthSession.create({
+      data: {
+        userId: id,
+        tokenHash: `m-${stamp}-${id}`,
+        familyId: `g-${stamp}-${id}`,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    const fresh = `New.Address-${stamp}@example.test`;
+    const res = await http()
+      .put(`/indigo/employees/${id}/email`)
+      .set(o)
+      .send({ email: fresh })
+      .expect(200);
+    expect(res.body).toEqual({ id, email: fresh.toLowerCase() });
+    expect((await owner.hqUser.findUniqueOrThrow({ where: { id } })).email).toBe(
+      fresh.toLowerCase(),
+    );
+    expect(await owner.hqAuthSession.count({ where: { userId: id, revokedAt: null } })).toBe(0);
+    const line = await owner.hqActivityLog.findFirstOrThrow({
+      where: { action: 'HQ_STAFF_EMAIL_CHANGE', entityId: id },
+    });
+    expect(line.hqUserId).toBe(ownerHq);
+    expect(JSON.stringify(line)).not.toContain('example.test');
+    // another person's address is a conflict, a bad address and an extra field are refused
+    const takenEmail = (await owner.hqUser.findUniqueOrThrow({ where: { id: taken } })).email;
+    expect(
+      (await http().put(`/indigo/employees/${id}/email`).set(o).send({ email: takenEmail })).status,
+    ).toBe(409);
+    expect(
+      (await http().put(`/indigo/employees/${id}/email`).set(o).send({ email: 'not-an-email' }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await http().put(`/indigo/employees/${id}/email`).set(o).send({ email: fresh, name: 'x' }))
+        .status,
+    ).toBe(400);
+    // never one's own account or an HQ Admin
+    expect(
+      (
+        await http()
+          .put(`/indigo/employees/${ownerHq}/email`)
+          .set(o)
+          .send({ email: `own-${stamp}@example.test` })
+      ).status,
+    ).toBe(403);
+    expect((await owner.hqUser.findUniqueOrThrow({ where: { id: ownerHq } })).email).not.toContain(
+      `own-${stamp}`,
+    );
+    const staffId = await makeHq('mailchange-staff', 'EMPLOYEE');
+    expect(
+      (
+        await http()
+          .put(`/indigo/employees/${id}/email`)
+          .set(auth(hq(staffId)))
+          .send({ email: `x-${stamp}@example.test` })
+      ).status,
+    ).toBe(403);
+  });
 });

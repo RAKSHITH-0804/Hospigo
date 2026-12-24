@@ -152,6 +152,32 @@ describe('Visits tab actions', () => {
   });
 });
 
+describe('Visits tab: a scan raised at the reception', () => {
+  it('is tagged "Scan order" in the Type column, with no token, and a walk-in shows the Walk-in word instead of a doctor', () => {
+    render(
+      <VisitsPanel
+        tab={tab(
+          visit({
+            id: 'scan-1',
+            visitType: 'SCAN_ORDER',
+            status: 'COMPLETED',
+            doctor: null,
+            token: null,
+            queuedAt: null,
+            bill: null,
+          }),
+          visit({ id: 'scan-2', visitType: 'SCAN_ORDER', status: 'COMPLETED', token: null }),
+        )}
+        hrefFor={href}
+        canSeeReceipt={false}
+      />,
+    );
+    expect(screen.getAllByText(staffCopy.opd.tabs.typeScanOrder).length).toBe(2);
+    expect(screen.getByText(staffCopy.opd.tabs.walkIn)).toBeTruthy();
+    expect(screen.getByText('Sunita Deshpande')).toBeTruthy();
+  });
+});
+
 describe('Bills tab actions', () => {
   it('"Request refund" only before the consultation starts and only when something can be returned', () => {
     render(

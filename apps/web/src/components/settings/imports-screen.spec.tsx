@@ -152,6 +152,41 @@ describe('ImportsScreen', () => {
     expect(screen.getByText(copy.emptyHistory)).toBeTruthy();
   });
 
+  it('is one flat block: no heading of its own (the page has the title), no card inside a card, and a pointer to Opening stock', () => {
+    const { container } = render(
+      <ImportsScreen
+        initial={list([])}
+        initialErrorCode={null}
+        allowPrices
+        openingStockHref="/app/pharmacy?tab=stock"
+      />,
+    );
+    expect(screen.queryByRole('heading', { name: copy.title })).toBeNull();
+    expect(container.querySelector('.surface-card')).toBeNull();
+    expect(screen.getByText(copy.description)).toBeTruthy();
+    expect(screen.getByRole('link', { name: copy.openingStockLink }).getAttribute('href')).toBe(
+      '/app/pharmacy?tab=stock',
+    );
+    // nothing reserved for a message that is not there
+    expect(container.querySelector('[role=status]')).toBeNull();
+  });
+
+  it('a file chosen outside (a row of the HQ checklist) is uploaded at once as that list, and the form is hidden', async () => {
+    uploadMock.mockResolvedValueOnce({ ok: true, data: batch({ type: 'STAFF', status: 'DRAFT' }) });
+    const chosen = new File(['x'], 'staff.xlsx');
+    render(
+      <ImportsScreen
+        initial={list([])}
+        initialErrorCode={null}
+        allowPrices
+        hideForm
+        external={{ type: 'STAFF', file: chosen, nonce: 1 }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: copy.upload })).toBeNull();
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledWith('STAFF', chosen));
+  });
+
   it('shows a calm error when the first load failed', () => {
     render(<ImportsScreen initial={null} initialErrorCode="FORBIDDEN" allowPrices />);
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.forbidden);

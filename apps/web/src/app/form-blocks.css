@@ -266,10 +266,18 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 
-.settings-card > .form-card-head {
+.settings-page-head {
+  margin-bottom: 0;
+}
+
+.settings-title-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-3);
 }
 
 /* ---- redesign: form cards and the item grid in the design's style ---- */
@@ -290,4 +298,221 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* ---- UI sweep: one form grid (label above, control, hint in its own slot) ---- */
+/* A field sits on three shared rows (label, control, hint), so a label of two lines never pushes its input lower than the neighbour's. */
+.form-grid:has(> .field-shell) {
+  row-gap: 0.25rem;
+}
+
+.form-grid > .field-shell {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0.25rem;
+  padding-bottom: 0.875rem;
+}
+
+.form-grid > .field-shell > .field-shell-label {
+  grid-row: 1;
+  align-self: end;
+}
+
+.form-grid > .field-shell > :not(.field-shell-label):not(.field-hint) {
+  grid-row: 2;
+  min-width: 0;
+}
+
+.form-grid > .field-shell > .field-hint {
+  grid-row: 3;
+  margin: 0;
+}
+
+/* a switch or checkbox row sits in its own row at the left edge, never beside an unrelated field */
+.form-grid > .check-field {
+  grid-column: 1 / -1;
+}
+
+.form-grid > .check-field .check-field-line {
+  min-height: 2rem;
+}
+
+.form-grid:has(> .field-shell) > :not(.field-shell) {
+  margin-bottom: 0.875rem;
+}
+
+/* the actions of a form: one row at the bottom right, apart from the fields */
+.form-grid > .form-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin-bottom: 0;
+  padding-top: 0.875rem;
+  border-top: var(--border-width) solid var(--border);
+}
+
+/* a Settings page is ONE card: blocks inside it are sections separated by a line, not cards in a card */
+.settings-card .settings-block {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-card .form-card + .form-card,
+.settings-card .settings-block + .settings-block,
+.settings-card .settings-block + .form-card,
+.settings-card .form-card + .settings-block {
+  margin-top: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.settings-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-grid > .kit-choice {
+  grid-column: 1 / -1;
+}
+
+/* a list of rows with buttons: the name, a note, a status label and the button each have their own fixed place, so a label never moves a button */
+.row-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-list-item {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) var(--size-row-meta, 7rem) var(--size-row-status, 6rem) var(
+      --size-row-action,
+      7rem
+    );
+  padding-block: var(--space-2);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.row-list-item:first-child {
+  border-top: 0;
+}
+
+.row-list-item > button,
+.row-list-item > a {
+  justify-self: end;
+}
+
+.row-list-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 40rem) {
+  .row-list-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row-list-meta,
+  .row-list-status {
+    grid-column: 1;
+  }
+
+  .row-list-item > button,
+  .row-list-item > a {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* the Use button or the "In use" label of a row: one fixed place, so the other buttons never move */
+.row-slot {
+  display: inline-flex;
+  min-width: var(--size-row-slot, 5.5rem);
+  justify-content: flex-end;
+}
+
+/* the buttons of a table row: one line at the right of the cell, so every row has them in the same place */
+.ui-table td > .cluster,
+.ui-table td > .cluster-end {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.ui-table td:has(> .cluster),
+.ui-table td:has(> .cluster-end) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* blocks side by side (two columns) start on the same line; the divider is only for blocks that stack */
+.settings-columns > .settings-block + .settings-block,
+.settings-columns > .form-card + .form-card,
+.settings-columns > .settings-block + .form-card,
+.settings-columns > .form-card + .settings-block {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* cards of a grid are as tall as the tallest of their row (no tall card beside a short one) */
+.staff-cards {
+  align-items: stretch;
+}
+
+.staff-cards > li > .settings-doctor {
+  height: 100%;
+}
+
+/* a chart with many days: every second label is shown, so no label is cut off */
+.chart-bars[data-dense='true'] > :nth-child(even) .chart-bar-label,
+.chart-line-hits[data-dense='true'] > :nth-child(even) .chart-bar-label {
+  visibility: hidden;
+}
+
+.chart-bars[data-dense='true'] .chart-bar-label,
+.chart-line-hits[data-dense='true'] .chart-bar-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* one branch of the onboarding form: code, name and the main-branch choice on one row when there is room */
+.branch-fieldset {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+/* a row of number tiles that shares the width evenly (six tiles in one row, three in one row) */
+.stat-grid-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+/* a money amount (Rs 10,300.00) must fit its tile whole */
+.stat-grid-row .kit-stat-value {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* a tile whose value is a sentence (no data yet) is not set in the big number size */
+.kit-stat-note .kit-stat-value {
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+/* the last card of a two-column set that stands alone takes the whole row */
+.settings-columns > .settings-card-wide:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* the body of a window has the same side space as its title row, so fields never touch the edge */
+.modal-body {
+  padding: 1.25rem;
 }

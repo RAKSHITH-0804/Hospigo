@@ -21,6 +21,14 @@ jest.mock('@/lib/indigo/client', () => ({
 }));
 jest.mock('@/lib/indigo/library', () => ({
   runStarter: jest.fn(),
+  loadWhatsappSender: jest.fn(() =>
+    Promise.resolve({
+      ok: true,
+      data: { channel: 'WHATSAPP', state: 'NOT_SET_UP', endsWith: null },
+    }),
+  ),
+  saveWhatsappSender: jest.fn(),
+  clearWhatsappSender: jest.fn(),
   saveBranchModules: jest.fn(),
 }));
 
@@ -84,6 +92,15 @@ describe('HqHome', () => {
     );
     expect(screen.queryByRole('button', { name: /enter/i })).toBeNull();
     expect(screen.queryByRole('link', { name: staffCopy.admin.console.navOnboard })).toBeNull();
+    // the name and the row shortcuts go to the same hospital page, Modules and Users tabs
+    const name = screen.getAllByRole('link').find((l) => l.textContent === hospital.name);
+    expect(name?.getAttribute('href')).toBe('/admin/hospitals/h1');
+    const tabLink = (tab: string) =>
+      screen
+        .getAllByRole('link')
+        .find((l) => l.getAttribute('href') === `/admin/hospitals/h1?tab=${tab}`);
+    expect(tabLink('modules')?.textContent).toBe(copy.tabModules);
+    expect(tabLink('users')?.textContent).toBe(copy.tabSuperAdmin);
   });
 
   it('leaves out the numbers the person may not see', () => {
@@ -145,6 +162,7 @@ describe('HqHospital', () => {
         id: 'u1',
         email: 'sa@example.test',
         displayName: 'Ramesh',
+        role: 'SUPER_ADMIN' as const,
         isActive: true,
         lastLoginAt: null,
       },
@@ -182,6 +200,33 @@ describe('HqHospital', () => {
       />,
     );
     fireEvent.click(screen.getByRole('tab', { name: copy.tabSuperAdmin }));
+    expect(screen.queryByRole('button', { name: copy.superAdminReset })).toBeNull();
+  });
+
+  it('a hospital with an Admin but no Super Admin lists the Admin and still offers to create the first Super Admin', () => {
+    render(
+      <HqHospital
+        hospital={hospital}
+        overview={overview(['hq.hospitals.view', 'hq.superadmin.reset'])}
+        counts={null}
+        library={null}
+        active={null}
+        superAdmins={[
+          {
+            id: 'u9',
+            email: 'only.admin@example.test',
+            displayName: 'Meena',
+            role: 'ADMIN',
+            isActive: true,
+            lastLoginAt: null,
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: copy.tabSuperAdmin }));
+    expect(screen.getByText('only.admin@example.test')).toBeTruthy();
+    expect(screen.getByText(copy.superAdminNone)).toBeTruthy();
+    expect(screen.getByRole('button', { name: copy.superAdminCreate })).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.superAdminReset })).toBeNull();
   });
 

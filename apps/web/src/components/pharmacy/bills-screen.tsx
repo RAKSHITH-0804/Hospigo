@@ -166,7 +166,7 @@ export function BillsScreen({
   return (
     <section className="section-stack" aria-labelledby="pb-bills-title" data-testid="pb-bills">
       <div>
-        <h2 id="pb-bills-title" className="type-section-title">
+        <h2 id="pb-bills-title" className="type-section-title visually-hidden">
           {mineOnly ? copy.mineTitle : copy.title}
         </h2>
         <p className="type-small text-muted-foreground">{mineOnly ? copy.mineHint : copy.hint}</p>

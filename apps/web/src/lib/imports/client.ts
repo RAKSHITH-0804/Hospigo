@@ -12,17 +12,23 @@ import {
 
 /** Browser calls to the Next route handlers of the Excel upload screen. Tokens never reach the browser. */
 
-export const templateHref = (type: ImportType): string => `${IMPORT_ROUTES.template}/${type}`;
+/** `base` is where the upload routes live: the hospital's own (the default) or one hospital's page in HQ. */
+export const templateHref = (type: ImportType, base?: string): string =>
+  base ? `${base}/templates/${type}` : `${IMPORT_ROUTES.template}/${type}`;
 
 export function listImports(
   page: number,
   pageSize: number,
+  base: string = IMPORT_ROUTES.list,
 ): Promise<PatientsApiResult<ImportListResponse>> {
-  return patientsApi<ImportListResponse>(`${IMPORT_ROUTES.list}?page=${page}&pageSize=${pageSize}`);
+  return patientsApi<ImportListResponse>(`${base}?page=${page}&pageSize=${pageSize}`);
 }
 
-export function getImport(id: string): Promise<PatientsApiResult<ImportBatch>> {
-  return patientsApi<ImportBatch>(`${IMPORT_ROUTES.one}/${encodeURIComponent(id)}`);
+export function getImport(
+  id: string,
+  base: string = IMPORT_ROUTES.one,
+): Promise<PatientsApiResult<ImportBatch>> {
+  return patientsApi<ImportBatch>(`${base}/${encodeURIComponent(id)}`);
 }
 
 export function importRows(
@@ -30,17 +36,19 @@ export function importRows(
   status: 'EXCEPTION' | 'VALID' | 'POSTED',
   page: number,
   pageSize: number,
+  base: string = IMPORT_ROUTES.one,
 ): Promise<PatientsApiResult<ImportRowsResponse>> {
   return patientsApi<ImportRowsResponse>(
-    `${IMPORT_ROUTES.one}/${encodeURIComponent(id)}/rows?status=${status}&page=${page}&pageSize=${pageSize}`,
+    `${base}/${encodeURIComponent(id)}/rows?status=${status}&page=${page}&pageSize=${pageSize}`,
   );
 }
 
 export function importAction(
   id: string,
   action: ImportAction,
+  base: string = IMPORT_ROUTES.one,
 ): Promise<PatientsApiResult<ImportBatch>> {
-  return patientsApi<ImportBatch>(`${IMPORT_ROUTES.one}/${encodeURIComponent(id)}/${action}`, {
+  return patientsApi<ImportBatch>(`${base}/${encodeURIComponent(id)}/${action}`, {
     method: 'POST',
     body: {},
   });
@@ -102,6 +110,7 @@ export async function postFileOnce<T = ImportBatch>(
 export function uploadImport(
   type: ImportType,
   file: File,
+  base: string = IMPORT_ROUTES.one,
 ): Promise<PatientsApiResult<ImportBatch>> {
-  return postFileOnce(`${IMPORT_ROUTES.one}/${type}/upload`, file, false);
+  return postFileOnce(`${base}/${type}/upload`, file, false);
 }

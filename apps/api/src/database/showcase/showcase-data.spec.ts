@@ -6,6 +6,7 @@ import {
   parseMedicineCreate,
 } from '../../modules/pharmacy-stock/pharmacy-medicines.rules';
 import { parseSupplierCreate } from '../../modules/pharmacy-stock/pharmacy-suppliers.rules';
+import { RADIOLOGY_ROLE_TEMPLATES } from '../../modules/radiology-core/radiology-roles';
 import { PHARMACY_ROLE_TEMPLATES } from '../../modules/pharmacy-stock/pharmacy-roles';
 import {
   MEDICINES,
@@ -62,6 +63,24 @@ describe('showcase data (development database)', () => {
     const templateKeys = PHARMACY_ROLE_TEMPLATES.map((t) => t.key);
     for (const person of nandavana.pharmacyPeople) {
       expect(templateKeys).toContain(person.role);
+    }
+  });
+
+  it('Radiology is on at Nandavana with named people from the Radiology role templates, and nowhere else', () => {
+    expect(nandavana.moduleCodes).toContain('RADIOLOGY');
+    expect(nandavana.radiologyPeople.map((p) => p.role).sort()).toEqual([
+      'RADIOLOGIST',
+      'RADIOLOGY_ADMIN',
+      'RADIOLOGY_TECHNICIAN',
+    ]);
+    const templateKeys = RADIOLOGY_ROLE_TEMPLATES.map((t) => t.key);
+    for (const person of nandavana.radiologyPeople) {
+      expect(templateKeys).toContain(person.role);
+    }
+    for (const hospital of SHOWCASE_HOSPITALS) {
+      if (!hospital.moduleCodes.includes('RADIOLOGY')) {
+        expect(hospital.radiologyPeople).toEqual([]);
+      }
     }
   });
 

@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { FakeClock } from '../../common/clock';
-import { createOwnerPrisma } from '../../database/db-test.util';
+import { createOwnerPrisma, createPgClient } from '../../database/db-test.util';
 import { bootApp, createKit, prepareTestEnv } from '../../database/hospital-test-kit';
 import type { KitHospital } from '../../database/hospital-test-kit';
 import { AuthRedisService } from '../auth/auth-redis.service';
@@ -230,6 +230,133 @@ describe('HQ console permissions, monitoring and Super Admin reset (HTTP, hospig
           .set(auth(person.token(A.main)))
       ).status,
     ).toBe(401);
+  });
+
+  it('the Users tab lists the Super Admin AND the Admin (name, email, role, status, last sign-in), only for a hospital the person may see, and nothing else', async () => {
+    await tick(staff, ['hq.hospitals.view']);
+    const kit = createKit(owner, tokens);
+    const adminPerson = await kit.person(A, 'branch-admin', [A.main], {
+      roleId: A.branchAdminRoleId,
+      scope: 'BRANCH',
+    });
+    // a person who holds both roles is listed once, as Super Admin
+    await owner.roleAssignment.create({
+      data: {
+        tenantId: A.tenant,
+        userId: kitSaA.id,
+        roleId: A.branchAdminRoleId,
+        scopeType: 'BRANCH',
+        isActive: true,
+      },
+    });
+    const clerk = await kit.person(A, 'clerk-list', [A.main], {
+      permissions: ['opd.visits.read'],
+      scope: 'BRANCH',
+    });
+    const other = await kit.person(B, 'sa-b', [B.main], {
+      roleId: B.superAdminRoleId,
+      scope: 'HOSPITAL',
+    });
+    const list = await http()
+      .get(`/indigo/hospitals/${A.tenant}/admins`)
+      .set(auth(hq(admin)))
+      .expect(200);
+    const items = list.body.items as Array<Record<string, unknown>>;
+    const byId = Object.fromEntries(items.map((u) => [u.id as string, u]));
+    expect(byId[kitSaA.id]).toMatchObject({ role: 'SUPER_ADMIN', isActive: true });
+    expect(items.filter((u) => u.id === kitSaA.id)).toHaveLength(1);
+    expect(byId[adminPerson.id]).toMatchObject({ role: 'ADMIN', isActive: true });
+    // the Super Admins come first; a person with an ordinary role and another hospital's people are not there
+    const order = items.map((u) => u.role);
+    expect(order.indexOf('ADMIN')).toBeGreaterThan(order.lastIndexOf('SUPER_ADMIN'));
+    expect(byId[clerk.id]).toBeUndefined();
+    expect(byId[other.id]).toBeUndefined();
+    // only these fields, never a hash, a phone number or anything of a patient
+    for (const item of items) {
+      expect(Object.keys(item).sort()).toEqual(
+        ['displayName', 'email', 'id', 'isActive', 'lastLoginAt', 'role'].sort(),
+      );
+    }
+    expect(JSON.stringify(list.body)).not.toMatch(/argon2|passwordHash|password_hash/i);
+    // HQ Staff on an assigned hospital may read it; on another hospital never; without the tick never
+    expect(
+      (
+        await http()
+          .get(`/indigo/hospitals/${A.tenant}/admins`)
+          .set(auth(hq(staff)))
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await http()
+          .get(`/indigo/hospitals/${B.tenant}/admins`)
+          .set(auth(hq(staff)))
+      ).status,
+    ).toBe(403);
+    await tick(staff, []);
+    expect(
+      (
+        await http()
+          .get(`/indigo/hospitals/${A.tenant}/admins`)
+          .set(auth(hq(staff)))
+      ).status,
+    ).toBe(403);
+    expect((await http().get(`/indigo/hospitals/${A.tenant}/admins`)).status).toBe(401);
+    // an Admin can be listed but never reset: the reset stays for the Super Admin
+    await tick(staff, ['hq.hospitals.view', 'hq.superadmin.reset']);
+    expect(
+      (
+        await http()
+          .post(`/indigo/hospitals/${A.tenant}/super-admins/${adminPerson.id}/reset`)
+          .set(auth(hq(staff)))
+      ).status,
+    ).toBe(403);
+  });
+
+  it('the database: the HQ login still has no table access; the new list function returns only its six columns, only for the named hospitals, and only the two admin roles', async () => {
+    const hq = createPgClient('hq');
+    await hq.connect();
+    try {
+      // no table of the hospital can be read by the HQ login, whatever column is asked for
+      for (const sql of [
+        'SELECT id FROM users LIMIT 1',
+        'SELECT password_hash FROM users LIMIT 1',
+        'SELECT phone FROM users LIMIT 1',
+        'SELECT code FROM roles LIMIT 1',
+        'SELECT role_id FROM role_assignments LIMIT 1',
+        'SELECT id FROM patients LIMIT 1',
+      ]) {
+        await expect(hq.query(sql)).rejects.toThrow(/permission denied/i);
+      }
+      const ask = (tenant: string, hospitals: string[]) =>
+        hq.query('SELECT * FROM hq_list_hospital_admins($1, $2::text[])', [tenant, hospitals]);
+      const own = await ask(A.tenant, [A.tenant]);
+      // exactly these columns, nothing else can come out of it
+      expect(own.fields.map((f) => f.name)).toEqual([
+        'id',
+        'email',
+        'display_name',
+        'role_code',
+        'is_active',
+        'last_login_at',
+      ]);
+      const roles = new Set(own.rows.map((r: { role_code: string }) => r.role_code));
+      expect([...roles].every((r) => r === 'SUPER_ADMIN' || r === 'BRANCH_ADMIN')).toBe(true);
+      expect(own.rows.some((r: { id: string }) => r.id === kitSaA.id)).toBe(true);
+      expect(JSON.stringify(own.rows)).not.toMatch(/argon2/i);
+      // the hospital must be in the list the API worked out: otherwise nothing comes back
+      expect((await ask(A.tenant, [B.tenant])).rows).toEqual([]);
+      expect((await ask(A.tenant, [])).rows).toEqual([]);
+      // only the HQ login may call it
+      const grants = await hq.query(
+        `SELECT has_function_privilege('hospigo_hq', 'hq_list_hospital_admins(text,text[])', 'EXECUTE') AS hq,
+                has_function_privilege('hospigo_app', 'hq_list_hospital_admins(text,text[])', 'EXECUTE') AS app,
+                has_function_privilege('public', 'hq_list_hospital_admins(text,text[])', 'EXECUTE') AS everyone`,
+      );
+      expect(grants.rows[0]).toEqual({ hq: true, app: false, everyone: false });
+    } finally {
+      await hq.end();
+    }
   });
 
   it('a Super Admin is reset without entering: one-time password, old sessions end, other hospitals are safe', async () => {

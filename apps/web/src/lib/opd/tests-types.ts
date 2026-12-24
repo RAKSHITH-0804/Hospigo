@@ -1,7 +1,14 @@
 /** Shapes aligned with docs/reference/api-opd.md ("Step 6a"). Money is whole paise. */
 import type { BillView, PaymentLinePayload } from './types';
 
-export type TestItem = { id: string; code: string; name: string };
+export type TestItem = {
+  id: string;
+  code: string;
+  name: string;
+  /** Only when asked for (withCategory): LAB, or RADIOLOGY for a scan, and the kind of scan. */
+  category?: string;
+  modality?: string | null;
+};
 export type TestsSearchResponse = { items: TestItem[] };
 
 /** Statuses this version knows. The API may add more later (lab results): unknown ones are shown neutrally. */
@@ -18,6 +25,9 @@ export type OrderView = {
   billNumber: string | null;
   orderedAt: string;
   resolvedAt: string | null;
+  /** Only when asked for (withCategory). */
+  category?: string;
+  modality?: string | null;
 };
 
 export type SaveOrdersResponse = { orders: OrderView[] };
@@ -38,6 +48,9 @@ export type PendingOrder = {
   /** The price in force now; null when the hospital has set none (the test cannot be billed). */
   pricePaise: number | null;
   orderedAt: string;
+  /** Only on the Investigations page, where lab tests and scans share one list: LAB or RADIOLOGY. */
+  category?: string;
+  modality?: string | null;
 };
 
 export type PendingVisit = {
@@ -45,7 +58,10 @@ export type PendingVisit = {
   visitStatus: string;
   token: string | null;
   patient: { id: string; uhid: string; name: string };
-  doctor: { code: string; name: string };
+  /** Null for a scan raised at the reception for a walk-in. */
+  doctor: { code: string; name: string } | null;
+  /** Only on the Investigations page: set for a scan raised at the reception without a consultation. */
+  scanOrder?: { walkIn: boolean; emergency: boolean } | null;
   orders: PendingOrder[];
   totalPaise: number;
 };
@@ -67,6 +83,8 @@ export type BillTestsResponse = {
   visitId: string;
   bill: BillView;
   orders: OrderView[];
+  /** The Investigations bill also says which scans got a work item (the lab tests get none). */
+  scans?: Array<{ id: string; code: string; name: string }>;
 };
 
 export type RefundRequestType = 'REFUND' | 'CANCEL_VISIT';

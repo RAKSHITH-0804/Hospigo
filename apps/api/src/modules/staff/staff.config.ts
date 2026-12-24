@@ -1,5 +1,6 @@
 /** Limits and fixed lists of the staff and roles screens. One place, no magic numbers. */
 import { PHARMACY_ROLE_TEMPLATES } from '../pharmacy-stock/pharmacy-roles';
+import { RADIOLOGY_ROLE_TEMPLATES } from '../radiology-core/radiology-roles';
 
 export const STAFF_LIMITS = {
   nameMax: 100,
@@ -61,6 +62,9 @@ export const FLOOR_PERMISSION_CODES: readonly string[] = [
   'opd.investigations.order',
   'opd.investigations.bill',
   'opd.refunds.request',
+  // the Admin roles are kept away from these two on purpose (reception tasks), so any role giver may hand them out
+  'opd.reportreview.create',
+  'radiology.orders.create',
   'opd.doctors.own',
   // Step 2.1b: a doctor may read any patient of the hospital with the history (views are logged)
   'patients.history.view_all',
@@ -92,6 +96,16 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.investigations.bill',
       'opd.refunds.request',
       'opd.prints.clinical',
+      // a patient returns with a ready scan report: a Report review visit (no token, no fee)
+      'opd.reportreview.create',
+      // Radiology: the reception bills lab tests and scans together (one bill, one receipt), sees the scan status and
+      // can open and print the report for the patient. These codes open no Radiology menu (see the web nav).
+      'radiology.orders.read',
+      'radiology.orders.create',
+      'radiology.bills.collect',
+      'radiology.bills.read',
+      'radiology.report.read',
+      'radiology.status.read',
     ],
   },
   {
@@ -107,6 +121,7 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'opd.vitals.write',
       'opd.notes.read',
       'opd.prints.clinical',
+      'opd.reportreview.create',
     ],
   },
   {
@@ -127,7 +142,10 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'patients.history.view_all',
       // the quantity hint under a medicine while writing a prescription (a quantity only)
       'pharmacy.stock.check',
+      // the doctor reads the report of their own patient's scan (only their own visits; never the work list)
+      'radiology.report.read',
     ],
   },
   ...PHARMACY_ROLE_TEMPLATES,
+  ...RADIOLOGY_ROLE_TEMPLATES,
 ];

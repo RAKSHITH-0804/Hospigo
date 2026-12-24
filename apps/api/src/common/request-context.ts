@@ -12,6 +12,19 @@ export type RequestContext = {
   kind: RequestKind;
   activeBranchId: string | null;
   requestId: string;
+  /** The module of the route (set by the activity interceptor): the database stamps it on every audit line of the request. */
+  activityModule?: string;
+  /** The record the request opened or changed, as a code only (set by ActivityService.label). */
+  activityLabel?: string;
+  /**
+   * Set only by the HQ "tenant door" (an Indigo person doing work FOR a hospital): who the person is, so that the
+   * lines and batches written in the hospital are stamped with the real person and never with a hospital user.
+   */
+  hqActor?: {
+    id: string;
+    name: string;
+    role: 'HQ_ADMIN' | 'HQ_STAFF';
+  };
   /** Request-scoped AccessService memo (keys are stable strings). */
   accessMemo?: Map<string, unknown>;
 };

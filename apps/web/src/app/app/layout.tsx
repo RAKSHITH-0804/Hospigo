@@ -1,11 +1,25 @@
 import type { ReactNode } from 'react';
-import { PendingApprovalsProvider } from '@/components/opd/pending-approvals';
-import { PendingLeaveProvider } from '@/components/opd/pending-leave';
+import { notificationIdsFor } from '@/config/notifications';
+import { NotificationsProvider } from '@/components/notifications/notifications-provider';
 import { AppShell } from '@/components/shell/app-shell';
+import {
+  hasInvestigations,
+  INVESTIGATIONS_HREF,
+  investigationsAccess,
+} from '@/config/investigations';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
-import { groupSettingsSections, visibleSettingsSections } from '@/config/settings-sections';
+import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
+import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
+import { isRadiologyOnly, RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import {
+  ADMINISTRATION_BASE_ROUTE,
+  firstSectionRoute,
+  groupSettingsSections,
+  SETTINGS_BASE_ROUTE,
+  visibleSettingsSections,
+} from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { hospitalTerms, termOr } from '@/lib/terminology/server';
@@ -23,9 +37,33 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   ).map((item) =>
     item.href === '/app/opd' ? { ...item, label: termOr(terms, 'queue', item.label) } : item,
   );
+  // The Radiology menu of this person (the pages they may open). Super Admin and Admin keep two levels (the hospital menu,
+  // then this menu inside Radiology); every other role gets ONE sidebar with these items directly.
+  const radiologyItems = radiologyNavFor(session.permissions).map((i) => ({
+    key: i.key,
+    href: i.href,
+    label: staffCopy.radiology.nav.items[i.key] ?? i.key,
+    alsoPaths: i.alsoPaths,
+  }));
+  const radiologyOnMenu = moduleItems.some((item) => item.href === RADIOLOGY_HOME_HREF);
+  const radiologyFlat =
+    radiologyOnMenu && radiologyItems.length > 0 && radiologyMenuIsFlat(session.permissions);
+  const radiologyFlatItems: ShellNavItem[] = radiologyFlat
+    ? radiologyItems.map((i) => ({
+        href: i.href,
+        label: i.label,
+        icon: i.key === 'dashboard' ? 'radiology' : `radiology-${i.key}`,
+      }))
+    : [];
+  // a person who works in Radiology only has no use for the hospital dashboard
+  const dropHospitalDashboard = radiologyFlat && isRadiologyOnly(session.permissions);
   // Dashboard first, then Patients, then clinical modules, then Settings last.
-  const dashboard = moduleItems.find((item) => item.href === '/app');
-  const modules = moduleItems.filter((item) => item.href !== '/app');
+  const dashboard = dropHospitalDashboard
+    ? undefined
+    : moduleItems.find((item) => item.href === '/app');
+  const modules = moduleItems.filter(
+    (item) => item.href !== '/app' && !(radiologyFlat && item.href === RADIOLOGY_HOME_HREF),
+  );
   const navItems: ShellNavItem[] = [];
   if (dashboard) {
     navItems.push(dashboard);
@@ -37,28 +75,71 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'patients',
     });
   }
-  // OPD queue sits right after Patients for every role; the other modules keep their order
-  navItems.push(
-    ...modules.filter((item) => item.href === '/app/opd'),
-    ...modules.filter((item) => item.href !== '/app/opd'),
-  );
+  // OPD queue sits right after Patients for every role; then Investigations (lab tests and scans at reception) for
+  // the people who bill or look up receipts; the other modules keep their order
+  navItems.push(...modules.filter((item) => item.href === '/app/opd'));
+  if (
+    hasInvestigations(
+      investigationsAccess(
+        session.permissions,
+        (session.enabledModules ?? []).map((m) => m.code),
+      ),
+    )
+  ) {
+    navItems.push({
+      href: INVESTIGATIONS_HREF,
+      label: staffCopy.investigations.nav.title,
+      icon: 'investigations',
+    });
+  }
+  navItems.push(...radiologyFlatItems);
+  navItems.push(...modules.filter((item) => item.href !== '/app/opd'));
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
     navItems.push({
-      href: '/app/administration',
+      // Administration has no landing page: the entry opens the first page this person may use
+      href:
+        firstSectionRoute(session.permissions, {
+          area: 'administration',
+          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+        }) ?? ADMINISTRATION_BASE_ROUTE,
+      match: ADMINISTRATION_BASE_ROUTE,
       label: staffCopy.nav.administration,
       icon: 'administration',
+    });
+  }
+  // The activity log: the Super Admin and the Admin (the permission the system roles hold)
+  if (session.permissions?.includes('audit.read')) {
+    navItems.push({
+      href: '/app/activity',
+      label: staffCopy.activity.navLabel,
+      icon: 'activity',
     });
   }
   // Settings: the hospital settings, or only the Pharmacy set-up for a Pharmacy Admin (no hospital settings right)
   if (
     session.permissions?.includes('hospital.settings.read') ||
     ((session.enabledModules ?? []).some((m) => m.code === 'PHARMACY') &&
-      session.permissions?.includes('pharmacy.settings.write'))
+      session.permissions?.includes('pharmacy.settings.write')) ||
+    // a Radiology admin without hospital settings still reaches the Radiology set-up
+    ((session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY') &&
+      [
+        RADIOLOGY_PERMISSION.catalogueRead,
+        // the technician reads the stock to record what a scan used, but does not manage it: no Settings for that
+        RADIOLOGY_PERMISSION.stockAdjust,
+        RADIOLOGY_PERMISSION.import,
+      ].some((p) => session.permissions?.includes(p)))
   ) {
     navItems.push({
-      href: '/app/settings',
+      // Settings has no landing page either: the entry opens the first section this person may use
+      href:
+        firstSectionRoute(session.permissions, {
+          area: 'settings',
+          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+          enabledModules: (session.enabledModules ?? []).map((m) => m.code),
+        }) ?? SETTINGS_BASE_ROUTE,
+      match: SETTINGS_BASE_ROUTE,
       label: staffCopy.nav.settings,
       icon: 'settings',
     });
@@ -92,39 +173,43 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
   const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
 
-  const canDecideLeave = (session.permissions ?? []).includes('opd.doctors.write');
-  const canApprove = (session.permissions ?? []).includes('opd.refunds.approve');
+  // the kinds the bell asks about (config/notifications.ts): refund requests, leave requests, new scan reports
+  const notificationIds = notificationIdsFor(
+    session.permissions,
+    (session.enabledModules ?? []).map((m) => m.code),
+  );
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
   return (
     <TermsProvider terms={terms}>
-      <PendingApprovalsProvider enabled={canApprove}>
-        <PendingLeaveProvider enabled={canDecideLeave}>
-          <div className="viewport-fill">
-            <AppShell
-              pharmacyGroups={pharmacyGroups}
-              settingsGroups={settingsGroups}
-              pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
-              brandLabel={staffCopy.brand}
-              title={hospitalTitle}
-              workspaceHint={branchName}
-              groups={[{ label: '', items: navItems }]}
-              branchName={branchName}
-              activeBranchId={session.activeBranchId}
-              canSwitchBranch={session.canSwitchBranch === true}
-              userDisplayName={session.displayName}
-              userEmail={session.email}
-              roleCodes={session.roleCodes ?? []}
-              hospitalName={hospitalTitle}
-              profileHref="/app/profile"
-              canApprove={canApprove}
-            >
-              {children}
-            </AppShell>
-          </div>
-        </PendingLeaveProvider>
-      </PendingApprovalsProvider>
+      <NotificationsProvider enabledIds={notificationIds}>
+        <div className="viewport-fill">
+          <AppShell
+            pharmacyGroups={pharmacyGroups}
+            radiologyItems={radiologyFlat ? [] : radiologyItems}
+            settingsGroups={settingsGroups}
+            pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
+            brandLabel={staffCopy.brand}
+            title={hospitalTitle}
+            workspaceHint={branchName}
+            groups={[{ label: '', items: navItems }]}
+            branchName={branchName}
+            activeBranchId={session.activeBranchId}
+            canSwitchBranch={session.canSwitchBranch === true}
+            userDisplayName={session.displayName}
+            userEmail={session.email}
+            roleCodes={session.roleCodes ?? []}
+            hospitalName={hospitalTitle}
+            profileHref="/app/profile"
+            userId={session.id}
+            photoVersion={session.photoVersion ?? null}
+            photoKind="HOSPITAL"
+          >
+            {children}
+          </AppShell>
+        </div>
+      </NotificationsProvider>
     </TermsProvider>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BranchesPanel } from '@/components/admin/branches-panel';
 import { StarterButton } from '@/components/admin/starter-button';
+import { WhatsappSenderBlock } from '@/components/admin/whatsapp-sender-block';
 import { ModulesMatrix } from '@/components/admin/modules-matrix';
 import { OneTimePassword } from '@/components/admin/one-time-password';
 import { Alert } from '@/components/ui/alert';
@@ -31,11 +32,14 @@ import type {
   IndigoOverview,
 } from '@/lib/indigo/types';
 import { fill } from '@/lib/opd/clinical-format';
+import { HospitalTermsTable } from '@/components/admin/hospital-terms-table';
+import { HqDataUpload } from '@/components/admin/hq-data-upload';
+import { HqSection } from '@/components/admin/hq-section';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.admin.hq;
 const consoleCopy = staffCopy.admin.console;
-const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'users'] as const;
+const TABS = ['overview', 'branches', 'modules', 'print', 'terms', 'upload', 'users'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   overview: copy.tabOverview,
@@ -43,6 +47,7 @@ const TAB_LABEL: Record<Tab, string> = {
   modules: copy.tabModules,
   print: copy.tabPrint,
   terms: copy.tabTerms,
+  upload: copy.tabUpload,
   users: copy.tabSuperAdmin,
 };
 
@@ -62,9 +67,14 @@ function Overview({ counts }: { counts: HqCounts | null }) {
   ];
   return (
     <div className="flex flex-col gap-[var(--sp-3)]">
-      <div className="kit-card-grid">
+      <div className="stat-grid stat-grid-row">
         {cells.map(([label, value]) => (
-          <StatCard key={label} label={label} value={value} />
+          <StatCard
+            key={label}
+            label={label}
+            value={value}
+            className={typeof value === 'string' ? 'kit-stat-note' : undefined}
+          />
         ))}
       </div>
       <p className="type-small text-muted-foreground">{copy.countsHint}</p>
@@ -144,8 +154,7 @@ function PrintTab({
   }
 
   return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <p className="type-small text-muted-foreground">{copy.printHint}</p>
+    <HqSection title={copy.tabPrint} description={copy.printHint}>
       <div className="grid gap-[var(--space-3)] md:grid-cols-2">
         {docTypes.map((docType) => {
           const options = library.templates.filter((t) => t.docType === docType && !t.retired);
@@ -216,7 +225,7 @@ function PrintTab({
           {notice.text}
         </p>
       ) : null}
-    </div>
+    </HqSection>
   );
 }
 
@@ -230,6 +239,8 @@ function SuperAdminTab({
   canReset: boolean;
 }) {
   const [list] = useState(admins ?? []);
+  // the form that makes the first Super Admin shows only while the hospital has none (an Admin alone does not count)
+  const hasSuperAdmin = list.some((user) => user.role === 'SUPER_ADMIN');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -264,9 +275,8 @@ function SuperAdminTab({
   }
 
   return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <p className="type-small text-muted-foreground">{copy.superAdminHint}</p>
-      {list.length === 0 ? (
+    <HqSection title={copy.tabSuperAdmin} description={copy.superAdminHint}>
+      {!hasSuperAdmin ? (
         <>
           <p className="type-label">{copy.superAdminNone}</p>
           {canReset ? (
@@ -296,21 +306,33 @@ function SuperAdminTab({
             </form>
           ) : null}
         </>
-      ) : (
+      ) : null}
+      {list.length > 0 ? (
         <DataTable<HqSuperAdmin>
           caption={staffCopy.hqUi.users.caption}
           rows={list}
           columns={[
             {
+              // name and login share one column so the table (and the reset button) fits a tablet
               id: 'name',
-              header: staffCopy.hqUi.users.colName,
-              cell: (user) => <span className="font-semibold">{user.displayName}</span>,
+              header: `${staffCopy.hqUi.users.colName} / ${staffCopy.hqUi.users.colLogin}`,
+              cell: (user) => (
+                <div className="flex flex-col">
+                  <span className="font-semibold">{user.displayName}</span>
+                  <span className="type-small text-muted-foreground">{user.email}</span>
+                </div>
+              ),
             },
-            { id: 'login', header: staffCopy.hqUi.users.colLogin, cell: (user) => user.email },
             {
               id: 'role',
               header: staffCopy.hqUi.users.colRole,
-              cell: () => <Badge variant="info">{staffCopy.hqUi.users.roleSuperAdmin}</Badge>,
+              cell: (user) => (
+                <Badge variant={user.role === 'SUPER_ADMIN' ? 'info' : 'neutral'}>
+                  {user.role === 'SUPER_ADMIN'
+                    ? staffCopy.hqUi.users.roleSuperAdmin
+                    : staffCopy.hqUi.users.roleAdmin}
+                </Badge>
+              ),
             },
             {
               id: 'status',
@@ -327,12 +349,13 @@ function SuperAdminTab({
               cell: (user) =>
                 user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,
               hideOnPhone: true,
+              nowrap: true,
             },
             {
               id: 'action',
               header: '',
               cell: (user) =>
-                canReset ? (
+                canReset && user.role === 'SUPER_ADMIN' ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -346,10 +369,10 @@ function SuperAdminTab({
             },
           ]}
         />
-      )}
+      ) : null}
       {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
       {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
-    </div>
+    </HqSection>
   );
 }
 
@@ -467,18 +490,15 @@ export function HqHospital({
             }
           />
           {can('hq.modules') && can('hq.onboard') ? <StarterButton hospitalId={live.id} /> : null}
+          {can('hq.modules') ? <WhatsappSenderBlock hospitalId={live.id} /> : null}
         </div>,
       )}
       {panel(
         'print',
         <PrintTab hospital={live} library={library} active={active} canPrint={can('hq.print')} />,
       )}
-      {panel(
-        'terms',
-        <Link href="/admin/terminology" className="type-label underline">
-          {copy.tabTerms}
-        </Link>,
-      )}
+      {panel('terms', <HospitalTermsTable hospitalId={live.id} canRead={can('hq.terminology')} />)}
+      {panel('upload', <HqDataUpload hospitalId={live.id} canUpload={can('hq.upload')} />)}
       {panel(
         'users',
         <SuperAdminTab

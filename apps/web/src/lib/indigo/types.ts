@@ -75,6 +75,8 @@ export type HqSuperAdmin = {
   id: string;
   email: string;
   displayName: string;
+  /** The Super Admin and the Admin of the hospital are listed; a one-time password is for the Super Admin only. */
+  role: 'SUPER_ADMIN' | 'ADMIN';
   isActive: boolean;
   lastLoginAt: string | null;
 };

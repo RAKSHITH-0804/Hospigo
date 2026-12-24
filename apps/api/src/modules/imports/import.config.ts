@@ -1,8 +1,33 @@
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
 /** Step 8b, part C: Excel upload of the masters. No UI text here (the web has its own copy file). */
 
-export const IMPORT_TYPE_CODES = ['TESTS', 'DOCTOR_FEES', 'MEDICINES', 'SUPPLIERS'] as const;
+export const IMPORT_TYPE_CODES = [
+  'TESTS',
+  'DOCTOR_FEES',
+  'MEDICINES',
+  'SUPPLIERS',
+  'RADIOLOGY_SCANS',
+  'STAFF',
+] as const;
 export type ImportTypeCode = (typeof IMPORT_TYPE_CODES)[number];
+
+/**
+ * The only lists Indigo (HQ) may upload FOR a hospital: MASTER data (what the hospital sells and who works there).
+ * Never patients, visits, bills, stock or anything clinical. An explicit allow-list: a new list is HQ-closed until it
+ * is added here on purpose.
+ */
+export const IMPORT_HQ_TYPES: readonly ImportTypeCode[] = [
+  'TESTS',
+  'DOCTOR_FEES',
+  'MEDICINES',
+  'SUPPLIERS',
+  'RADIOLOGY_SCANS',
+  'STAFF',
+];
+
+/** Lists only Indigo (HQ) may upload: a hospital's own upload screen never offers them. */
+export const IMPORT_HQ_ONLY_TYPES: readonly ImportTypeCode[] = ['STAFF'];
 
 /** Names kept in the catalog (import_types); the screen shows its own words. */
 export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
@@ -10,10 +35,15 @@ export const IMPORT_TYPE_NAMES: Record<ImportTypeCode, string> = {
   DOCTOR_FEES: 'Doctor fees',
   MEDICINES: 'Medicines',
   SUPPLIERS: 'Suppliers',
+  RADIOLOGY_SCANS: 'Radiology scans and prices',
+  STAFF: 'Staff and doctors',
 };
 
 /** Permission that changes prices: needed on top of opd.masters.write for these types. */
 export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_FEES'];
+
+/** The scan list belongs to Radiology: radiology.import opens it (prices included), opd.masters.write does NOT. */
+export const IMPORT_RADIOLOGY_TYPES: readonly ImportTypeCode[] = ['RADIOLOGY_SCANS'];
 
 /**
  * Who may use the upload routes. Every type needs opd.masters.write, EXCEPT MEDICINES, which Pharmacy staff
@@ -22,6 +52,7 @@ export const IMPORT_PRICE_TYPES: readonly ImportTypeCode[] = ['TESTS', 'DOCTOR_F
 export const IMPORT_ROUTE_PERMISSIONS = [
   { code: 'opd.masters.write', module: 'OPD' },
   { code: PHARMACY_PERMISSION.mastersWrite, module: PHARMACY_MODULE_CODE },
+  { code: RADIOLOGY_PERMISSION.import, module: RADIOLOGY_MODULE_CODE },
 ] as const;
 export const IMPORT_PHARMACY_TYPES: readonly ImportTypeCode[] = ['MEDICINES', 'SUPPLIERS'];
 /** Lists that belong to Pharmacy alone: opd.masters.write does NOT open them, pharmacy.masters.write does. */
@@ -289,6 +320,101 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
     },
   ],
   // Pharmacy P1-2. Every optional column: a blank cell on an existing supplier leaves that detail as it is.
+  RADIOLOGY_SCANS: [
+    {
+      key: 'code',
+      header: 'Code',
+      aliases: ['code', 'scancode'],
+      required: true,
+      example: 'XR-CHEST',
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      aliases: ['name', 'scanname'],
+      required: true,
+      example: 'X-ray chest PA view',
+    },
+    {
+      key: 'modality',
+      header: 'Modality',
+      aliases: ['modality', 'scantype', 'kind'],
+      required: true,
+      example: 'XRAY',
+    },
+    {
+      key: 'price',
+      header: 'Price',
+      aliases: ['price', 'pricerupees', 'amount', 'rate'],
+      required: true,
+      example: 400,
+    },
+    {
+      key: 'startDate',
+      header: 'Start date',
+      aliases: ['startdate', 'effectivedate', 'effectivefrom', 'date'],
+      required: false,
+      example: '',
+    },
+    {
+      key: 'contrast',
+      header: 'Contrast possible',
+      aliases: ['contrast', 'contrastpossible'],
+      required: false,
+      example: 'No',
+    },
+    {
+      key: 'preparationNote',
+      header: 'Preparation note',
+      aliases: ['preparationnote', 'preparation', 'note'],
+      required: false,
+      example: '',
+    },
+    {
+      key: 'active',
+      header: 'Active',
+      aliases: ['active', 'status'],
+      required: false,
+      example: 'Yes',
+    },
+  ],
+  STAFF: [
+    {
+      key: 'name',
+      header: 'Name',
+      aliases: ['name', 'fullname', 'staffname'],
+      required: true,
+      example: 'Kavya Shenoy',
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      aliases: ['email', 'emailaddress', 'loginemail'],
+      required: true,
+      example: 'kavya.shenoy@hospital.example.org',
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      aliases: ['phone', 'mobile'],
+      required: false,
+      example: '+91 98450 12345',
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      aliases: ['role', 'rolecode', 'rolename'],
+      required: true,
+      example: 'Receptionist',
+    },
+    {
+      key: 'branches',
+      header: 'Branch codes',
+      aliases: ['branches', 'branchcodes', 'branch', 'branchcode'],
+      required: true,
+      example: 'MAIN',
+    },
+  ],
   SUPPLIERS: [
     {
       key: 'code',
@@ -350,6 +476,18 @@ export const IMPORT_COLUMNS: Record<ImportTypeCode, readonly ColumnDef[]> = {
   ],
 };
 
+/** Plain-words lines on the How to fill sheet of a template (the importer follows exactly these rules). */
+export const IMPORT_HELP_LINES = {
+  dataSheet: 'The Data sheet holds the headings only. Type your rows under them.',
+  example: 'An example row (do not copy it unless it is a real row of yours):',
+  startDate:
+    'Start date: an Excel date, or text as yyyy-mm-dd (2026-12-25), or as dd/mm/yyyy with the day first (25/12/2026). Leave it empty to start from today.',
+  modality:
+    'Modality applies only when Category is Radiology. For a lab test leave Modality empty.',
+  active:
+    'Active: Yes or No. A blank Active cell leaves an existing row as it is; a new row with a blank Active cell is active.',
+} as const;
+
 /** A second sample row, so the template shows both visit types of a doctor. */
 export const IMPORT_SAMPLE_ROWS: Record<
   ImportTypeCode,
@@ -379,6 +517,27 @@ export const IMPORT_SAMPLE_ROWS: Record<
       canBeSoldLoose: 'Yes',
       gstRatePercent: 12,
       expiryStopMonths: 3,
+    },
+  ],
+  RADIOLOGY_SCANS: [
+    {
+      code: 'XR-CHEST',
+      name: 'X-ray chest PA view',
+      modality: 'XRAY',
+      price: 400,
+      startDate: '',
+      contrast: 'No',
+      preparationNote: '',
+      active: 'Yes',
+    },
+  ],
+  STAFF: [
+    {
+      name: 'Kavya Shenoy',
+      email: 'kavya.shenoy@hospital.example.org',
+      phone: '+91 98450 12345',
+      role: 'Receptionist',
+      branches: 'MAIN',
     },
   ],
   SUPPLIERS: [

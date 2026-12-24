@@ -414,6 +414,11 @@ describe('staff and roles (HTTP)', () => {
         // Step P1-0: the two starting sets of the Pharmacy module
         'PHARMACIST',
         'PHARMACY_ADMIN',
+        // Radiology R0: the starting sets of the Radiology module
+        'RADIOLOGIST',
+        'RADIOLOGY_TECHNICIAN',
+        'RADIOLOGY_COUNTER',
+        'RADIOLOGY_ADMIN',
       ]);
       for (const t of templates.body.items) {
         expect(t.permissionCodes.length).toBeGreaterThan(3);

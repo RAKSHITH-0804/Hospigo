@@ -46,7 +46,7 @@ export function readText(value: unknown, field: string, max: number, required = 
   return text;
 }
 
-const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
+export const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
 
 /** An email address, lower case. This only checks the shape; a real person confirms it by the code or link. */
 export function readEmail(value: unknown, field = 'email'): string {
@@ -57,7 +57,7 @@ export function readEmail(value: unknown, field = 'email'): string {
   return text;
 }
 
-const PHONE_PATTERN = /^[0-9+ ()-]{7,20}$/;
+export const PHONE_PATTERN = /^[0-9+ ()-]{7,20}$/;
 
 /** A phone number the person types as they like (digits, +, spaces, brackets, dash); empty clears it. */
 export function readPhone(value: unknown, field = 'phone'): string | null {

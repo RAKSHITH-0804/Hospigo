@@ -32,6 +32,7 @@ import {
 import { takePatientDtoErrors } from './patient-dto-validation';
 import { PatientsService } from './patients.service';
 import type { PatientFieldPayload } from './patient-fields.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -47,6 +48,7 @@ export class PatientsController {
   ) {}
 
   @Get('form-config')
+  @NotSensitive()
   @RequirePermission('patients.registry.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Enabled patient form fields for this hospital' })
   async formConfig(@Req() req: HttpReq) {
@@ -55,6 +57,7 @@ export class PatientsController {
   }
 
   @Get('search')
+  @NotSensitive()
   @RequirePermission('patients.registry.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Search patients by exact UHID, exact phone, or name prefix' })
   async search(
@@ -77,6 +80,7 @@ export class PatientsController {
   }
 
   @Get('uhid/start-number')
+  @NotSensitive()
   @RequirePermission('hospital.settings.read')
   @ApiOperation({
     summary: 'Current next UHID running number and formatted preview (read-only)',
@@ -87,6 +91,7 @@ export class PatientsController {
   }
 
   @Get('uhid/next')
+  @NotSensitive()
   @RequirePermission('patients.registry.write', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -117,6 +122,7 @@ export class PatientsController {
   }
 
   @Get()
+  @NotSensitive()
   @RequirePermission('patients.registry.read', { module: 'OPD' })
   @ApiOperation({
     summary: 'List patients (optional q or single filter; sort newest|oldest|name_asc|name_desc)',
@@ -145,6 +151,7 @@ export class PatientsController {
   }
 
   @Get(':id')
+  @AuditRead('PATIENT_VIEW', 'PATIENT')
   @RequirePermission('patients.registry.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Patient detail (writes PATIENT_VIEW audit)' })
   async detail(@Req() req: HttpReq, @Param('id') id: string) {

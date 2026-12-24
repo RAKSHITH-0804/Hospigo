@@ -95,6 +95,22 @@ export class AuthEmailService {
           tenantId: null,
           userId: user.id,
         });
+        // the HQ activity log shows who asked for a reset link (no address, no link); a failed line never breaks the answer
+        await this.hqPrisma.hqActivityLog
+          .create({
+            data: {
+              hqUserId: user.id,
+              action: 'AUTH_PASSWORD_RESET_REQUESTED',
+              entityType: 'auth',
+              entityId: user.id,
+              module: 'AUTH',
+              actionType: 'SECURITY',
+              source: 'AUTH',
+            },
+          })
+          .catch((error: unknown) =>
+            this.logger.warn(`HQ reset request line not written: ${String(error)}`),
+          );
       }
       return { accepted: true as const };
     });
@@ -383,6 +399,18 @@ export class AuthEmailService {
       await tx.hqAuthActionToken.updateMany({
         where: { hqUserId: user.id, usedAt: null, id: { not: row.id } },
         data: { usedAt: new Date() },
+      });
+      // HQ lines stay fail-closed: the line is in the same transaction as the new password
+      await tx.hqActivityLog.create({
+        data: {
+          hqUserId: user.id,
+          action: 'AUTH_PASSWORD_RESET',
+          entityType: 'auth',
+          entityId: user.id,
+          module: 'AUTH',
+          actionType: 'SECURITY',
+          source: 'AUTH',
+        },
       });
     });
     this.logger.log(`HQ password reset completed userId=${hqUserIdForLog ?? 'unknown'}`);

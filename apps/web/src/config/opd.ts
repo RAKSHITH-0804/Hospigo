@@ -15,6 +15,8 @@ export type OpdWebConfig = {
   visitsPageParam: string;
   /** Query parameter for the bills page on the patient record. */
   billsPageParam: string;
+  /** Query parameter for the scan reports page on the patient record. */
+  reportsPageParam: string;
   /** Doctor / nurse queue: seconds between automatic refreshes (0 turns them off). */
   queueRefreshSeconds: number;
   /** Consultation note: seconds after the last keystroke before the draft is saved. */
@@ -52,6 +54,7 @@ const DEFAULTS = {
   approvalsPollSeconds: 20,
   visitsPageParam: 'vp',
   billsPageParam: 'bp',
+  reportsPageParam: 'rp',
   queueRefreshSeconds: 20,
   autosaveSeconds: 5,
   medicineSearchMinChars: 2,
@@ -133,6 +136,7 @@ export function loadOpdWebConfig(
     ),
     visitsPageParam: DEFAULTS.visitsPageParam,
     billsPageParam: DEFAULTS.billsPageParam,
+    reportsPageParam: DEFAULTS.reportsPageParam,
     queueRefreshSeconds: intEnv(
       env,
       'WEB_OPD_QUEUE_REFRESH_SECONDS',

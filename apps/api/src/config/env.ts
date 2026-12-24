@@ -1,3 +1,4 @@
+import { parseSecretKey } from '../common/secret-box';
 import { INK_CONFIG } from '../modules/opd-clinical/ink/ink.config';
 import fs from 'fs';
 import path from 'path';
@@ -132,6 +133,12 @@ export function validateEnv(config: Record<string, unknown>): ApiEnv {
     PATIENT_LIST_Q_MIN_PHONE_DIGITS,
     errors,
   );
+  // optional: the key that protects the hospitals' messaging credentials (its value is never printed)
+  if (String(config['MESSAGING_SECRET_KEY'] ?? '').trim() !== '') {
+    if (!parseSecretKey(String(config['MESSAGING_SECRET_KEY']))) {
+      errors.push('MESSAGING_SECRET_KEY must be 32 bytes: 64 hex characters or base64');
+    }
+  }
   const corsOrigin = optionalText(config, 'CORS_ORIGIN', errors);
   const handwritingModelDir = optionalText(config, 'HANDWRITING_MODEL_DIR', errors);
   const timeoutRaw = String(config['HANDWRITING_LINE_TIMEOUT_MS'] ?? '').trim();

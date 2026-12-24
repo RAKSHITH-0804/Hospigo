@@ -18,6 +18,7 @@ import { DailyCollectionQueryDto } from './dto/report-query.dto';
 import { OPD_REPORTS_CONFIG as C } from './opd-reports.config';
 import { buildReportXlsx } from './report-xlsx';
 import { parseSections } from './report-sections';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -40,6 +41,7 @@ export class OpdReportsController {
   constructor(private readonly reports: DailyCollectionService) {}
 
   @Get('opd/reports/filters')
+  @NotSensitive()
   @RequirePermission('opd.reports.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -50,6 +52,7 @@ export class OpdReportsController {
   }
 
   @Get('opd/reports/daily-collection')
+  @AuditRead('COLLECTION_REPORT_VIEW', 'OPD_REPORT')
   @RequirePermission('opd.reports.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -60,6 +63,7 @@ export class OpdReportsController {
   }
 
   @Get('opd/reports/daily-collection.csv')
+  @AuditRead('COLLECTION_REPORT_EXPORT', 'OPD_REPORT', 'EXPORT')
   @RequirePermission('opd.reports.read', { module: 'OPD' })
   @ApiOperation({
     summary: 'The same report as a CSV file (amounts in rupees; text cells cannot run as formulas)',
@@ -80,6 +84,7 @@ export class OpdReportsController {
   }
 
   @Get('opd/reports/daily-collection.xlsx')
+  @AuditRead('COLLECTION_REPORT_EXPORT', 'OPD_REPORT', 'EXPORT')
   @RequirePermission('opd.reports.read', { module: 'OPD' })
   @ApiOperation({
     summary:

@@ -424,8 +424,10 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
       expect(head.map((_, i) => String(first.getCell(1, i + 1).value))).toEqual([...head]);
     }
     await http().get('/imports/templates/NOPE').set(auth(A.tokens.admin)).expect(404);
+    // the Data sheet has the headings only (an example row can never be saved by mistake); the example and the
+    // rules in plain words are on How to fill
     const sample = await http()
-      .get('/imports/templates/MEDICINES')
+      .get('/imports/templates/TESTS')
       .set(auth(A.tokens.admin))
       .buffer(true)
       .parse((r, cb) => {
@@ -433,16 +435,90 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
         r.on('data', (c: Buffer) => chunks.push(c));
         r.on('end', () => cb(null, Buffer.concat(chunks)));
       });
-    // the sample, uploaded as it is, is a valid file (and refused a second time while its batch is active)
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(sample.body as Buffer);
+    expect(book.getWorksheet('Data')!.rowCount).toBe(1);
+    const lines: string[] = [];
+    book.getWorksheet('How to fill')!.eachRow((row) => lines.push(String(row.getCell(1).text)));
+    const help = lines.join('\n');
+    expect(help).toContain('CBC | Complete blood count | 350');
+    expect(help).toContain('dd/mm/yyyy with the day first');
+    expect(help).toContain('Modality applies only when Category is Radiology');
+    expect(help).toContain('A blank Active cell leaves an existing row as it is');
+    // an empty template is not a file to save
+    await send(A.tokens.admin, 'TESTS', sample.body as Buffer, 'template.xlsx').expect((res) =>
+      expect([202, 400]).toContain(res.status),
+    );
+    await imports.idle();
+  });
+
+  it('a start date may be written day first (25/12/2026); a month-first date that is not real is refused', async () => {
+    const code = uniq('D');
     const batch = await uploaded(
       A.tokens.admin,
-      'MEDICINES',
-      sample.body as Buffer,
-      'template.xlsx',
+      'TESTS',
+      await testsFile([
+        [code, 'Day first', 100, '25/12/2026', 'Yes'],
+        [uniq('D'), 'Month first', 100, '12/25/2026', 'Yes'],
+      ]),
     );
-    expect(batch).toMatchObject({ status: 'PREVIEWED', exceptionRows: 0 });
-    await send(A.tokens.admin, 'MEDICINES', sample.body as Buffer, 'template.xlsx').expect(409);
-    await http().post(`/imports/${batch.id}/cancel`).set(auth(A.tokens.admin)).expect(200);
+    const rows = await rowsOf(A.tokens.admin, batch.id);
+    const good = rows.find((r) => r.matchKey === code)!;
+    expect(good.status).not.toBe('EXCEPTION');
+    expect(good.action).toBe('CREATE');
+    expect(rows.filter((r) => r.reason === 'DATE_INVALID')).toHaveLength(1);
+    await approveAndPost(A.tokens.admin, batch.id);
+    const item = await owner.chargeItem.findFirst({ where: { tenantId: A.tenant, code } });
+    const price = await owner.chargeItemPrice.findFirst({ where: { chargeItemId: item!.id } });
+    // 25 December 2026 in the hospital's day (Asia/Kolkata)
+    expect(price!.effectiveFrom.toISOString().slice(0, 10)).toMatch(/^2026-12-2[45]$/);
+  });
+
+  it('a blank Active cell never reactivates a deactivated test or medicine; a new row with a blank Active cell is active', async () => {
+    const testCode = uniq('B');
+    const medCode = uniq('B');
+    // made, then deactivated
+    for (const [type, file] of [
+      ['TESTS', await testsFile([[testCode, 'Blank active test', 100, '', 'Yes']])],
+      ['MEDICINES', await medsFile([[medCode, 'Blank active medicine', '', '', 'Yes']])],
+    ] as const) {
+      await approveAndPost(A.tokens.admin, (await uploaded(A.tokens.admin, type, file)).id);
+    }
+    for (const [type, file] of [
+      ['TESTS', await testsFile([[testCode, 'Blank active test', '', '', 'No']])],
+      ['MEDICINES', await medsFile([[medCode, 'Blank active medicine', '', '', 'No']])],
+    ] as const) {
+      await approveAndPost(A.tokens.admin, (await uploaded(A.tokens.admin, type, file)).id);
+    }
+    const isActive = async () => ({
+      test: (await owner.chargeItem.findFirst({ where: { tenantId: A.tenant, code: testCode } }))
+        ?.active,
+      medicine: (await owner.medicine.findFirst({ where: { tenantId: A.tenant, code: medCode } }))
+        ?.active,
+    });
+    expect(await isActive()).toEqual({ test: false, medicine: false });
+    // the same rows again with the Active cell blank (the test row also carries a price)
+    const again = [
+      ['TESTS', await testsFile([[testCode, 'Blank active test', 100, '', '']])],
+      ['MEDICINES', await medsFile([[medCode, 'Blank active medicine', '', '', '']])],
+    ] as const;
+    for (const [type, file] of again) {
+      const batch = await uploaded(A.tokens.admin, type, file);
+      expect(batch).toMatchObject({ exceptionRows: 0, unchangedRows: 1 });
+      await http().post(`/imports/${batch.id}/cancel`).set(auth(A.tokens.admin)).expect(200);
+    }
+    expect(await isActive()).toEqual({ test: false, medicine: false });
+    // a new row with a blank Active cell is active
+    const freshTest = uniq('B');
+    await approveAndPost(
+      A.tokens.admin,
+      (await uploaded(A.tokens.admin, 'TESTS', await testsFile([[freshTest, 'Fresh', 50, '', '']])))
+        .id,
+    );
+    expect(
+      (await owner.chargeItem.findFirst({ where: { tenantId: A.tenant, code: freshTest } }))
+        ?.active,
+    ).toBe(true);
   });
 
   // --------------------------------------------------------------------- medicines

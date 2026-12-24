@@ -10,5 +10,6 @@ import { StaffService } from './staff.service';
   imports: [AccessModule, AuthModule],
   controllers: [StaffController, RolesController],
   providers: [StaffService, RolesService, StaffCodeService],
+  exports: [StaffCodeService],
 })
 export class StaffModule {}

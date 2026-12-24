@@ -27,6 +27,7 @@ import {
 } from './pharmacy-billing.http';
 import { PharmacyBillPrintService } from './pharmacy-bill-print.service';
 import { PharmacySalesService } from './pharmacy-sales.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 const COUNTER = [
   { code: P.salesWrite, module: MODULE.module },
@@ -59,6 +60,7 @@ export class PharmacySalesController {
   ) {}
 
   @Get('counter/medicines')
+  @NotSensitive()
   @RequireAnyPermission(COUNTER)
   @ApiOperation({
     summary: 'Search medicines for the counter (what can be sold now, loose or by pack)',
@@ -74,6 +76,7 @@ export class PharmacySalesController {
   }
 
   @Get('counter/medicines/:id/batches')
+  @NotSensitive()
   @RequireAnyPermission(COUNTER)
   @ApiOperation({
     summary:
@@ -84,6 +87,7 @@ export class PharmacySalesController {
   }
 
   @Get('counter/payment-modes')
+  @NotSensitive()
   @RequireAnyPermission(MODES)
   @ApiOperation({ summary: 'The payment modes the counter may take' })
   modes(@Req() req: HttpReq) {
@@ -112,6 +116,7 @@ export class PharmacySalesController {
   }
 
   @Get('sales')
+  @NotSensitive()
   @RequirePermission(P.salesRead, MODULE)
   @ApiOperation({ summary: 'The pharmacy bills of this branch (dates, number, status, customer)' })
   list(
@@ -136,6 +141,7 @@ export class PharmacySalesController {
   }
 
   @Get('sales/mine')
+  @NotSensitive()
   @RequireAnyPermission(COUNTER)
   @ApiOperation({ summary: 'The bills you made yourself at this branch (dates, number, status)' })
   mine(
@@ -158,6 +164,7 @@ export class PharmacySalesController {
   }
 
   @Get('sales/:id')
+  @AuditRead('PHARMACY_BILL_VIEW', 'PHARMACY_SALE')
   @RequireAnyPermission([...COUNTER, { code: P.salesRead, module: MODULE.module }])
   @ApiOperation({ summary: 'One bill (a pharmacist sees only their own)' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
@@ -165,6 +172,7 @@ export class PharmacySalesController {
   }
 
   @Get('sales/:id/print-data')
+  @AuditRead('PHARMACY_BILL_PRINT', 'PHARMACY_SALE', 'PRINT')
   @RequireAnyPermission([...COUNTER, { code: P.salesRead, module: MODULE.module }])
   @ApiOperation({
     summary: 'Everything a bill print needs (A4, A5 or plain text); a second print says DUPLICATE',
@@ -174,6 +182,7 @@ export class PharmacySalesController {
   }
 
   @Get('customers/:id/purchases')
+  @AuditRead('PHARMACY_CUSTOMER_PURCHASES_VIEW', 'PHARMACY_CUSTOMER')
   @RequirePermission(P.customersRead, MODULE)
   @ApiOperation({ summary: 'The purchases of one customer' })
   purchases(@Req() req: HttpReq, @Param('id') id: string, @Query('page') page?: string) {

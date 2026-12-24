@@ -7,6 +7,7 @@ import { REPEAT_VISIT_NOTE, type BillView, type VisitView } from '@/lib/opd/type
 import { ageDisplay, formatDateOnly, formatRegisteredOn, genderLabel } from '@/lib/patients/format';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { relativeLine } from '@/lib/patients/relative';
+import type { InvestigationPrintData } from '@/lib/radiology/types';
 import type { PrintItem } from './types';
 
 /**
@@ -83,7 +84,7 @@ export function receiptItems(visit: VisitView, hospitalName: string): PrintItem[
     text('uhid', visit.patient.uhid),
     text('age', visit.patient.ageYears === null ? '' : ageDisplay(visit.patient)),
     text('gender', visit.patient.gender ? genderLabel(visit.patient.gender) : ''),
-    text('doctorName', visit.doctor.name),
+    text('doctorName', visit.doctor?.name ?? ''),
     text('visitDate', formatDateOnly(visit.visitDate)),
     text('branchName', visit.branch.name),
     pairs(
@@ -118,6 +119,37 @@ export function receiptItems(visit: VisitView, hospitalName: string): PrintItem[
     text('receptionistName', visit.createdByName),
     text('billedBy', bill?.billedBy),
   ];
+}
+
+/**
+ * The bill of lab tests, scans or both (the Investigations page), for the hospital's TESTS_RECEIPT design. It is the OPD
+ * receipt's values; a later print puts DUPLICATE next to the bill number, and a bill with a scan ends with the note that
+ * no refund is given once the scan is done (a hospital's own design cannot hold a new box, so the note and the mark ride on
+ * the bill number and the last line).
+ */
+export function investigationBillItems(
+  data: InvestigationPrintData,
+  hospitalName: string,
+): PrintItem[] {
+  const visitLike = {
+    bill: data.bill,
+    token: null,
+    patient: data.patient,
+    doctor: { name: data.doctorName },
+    visitDate: data.visitDate,
+    branch: { name: data.branchName },
+    createdByName: data.bill.billedBy ?? null,
+  } as unknown as VisitView;
+  const note = data.hasScans ? staffCopy.investigations.print.noRefundNote : '';
+  return receiptItems(visitLike, hospitalName).map((item): PrintItem => {
+    if (item.key === 'billNumber' && data.duplicate && 'text' in item) {
+      return { ...item, text: `${item.text} · ${staffCopy.investigations.print.duplicate}`.trim() };
+    }
+    if (note && (item.key === 'lines' || item.key === 'linesNumbered') && 'pairs' in item) {
+      return { ...item, pairs: [...item.pairs, [note, '']] };
+    }
+    return item;
+  });
 }
 
 /** The patient card: a small label for the patient file. */

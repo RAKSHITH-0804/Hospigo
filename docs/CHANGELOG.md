@@ -1,5 +1,42 @@
 # Changelog
 
+## 19 Dec 2026 (Batch 3 fix round 2: uploads in one place, Scan status, landing pages, Radiology dashboard, bell, HQ users; branch feature/hq-console-batch, not pushed)
+
+- **Uploads:** ONE Upload lists page in Settings (dropdown of the lists the person may use: Tests, Doctor fees, Medicines, Suppliers, Scans); the old Scan and Pharmacy upload addresses lead there. Opening stock stays in Pharmacy (a one-line pointer). Flat layout with one heading. HQ Data upload: each of the six steps has its own Download sample and Upload buttons, one preview below.
+- **Templates and import:** the Data sheet holds the headings only (the example row is on How to fill, with the date and Modality rules); a start date may be day first (25/12/2026); a blank Active cell never changes an existing test, medicine, supplier or scan (a new row is active).
+- **Scan status:** Started, Done and Reported are highlighted labels in one compact Times cell; below a wide laptop screen they sit under Status and the Doctor column is hidden, so the table fits 1024 px.
+- **Landing pages:** `/app/administration` and `/app/settings` have no page of their own; the menu entries open the first page the person may use, the old addresses redirect, Back goes to the dashboard.
+- **Radiology dashboard:** a row of tiles, two balanced columns, Reported today (new count in the work block, by the moment of the report, no money) and a Scan status link.
+- **Bell:** one typed registry (`config/notifications.ts`): refund requests, leave requests, new scan reports; one poll, one badge, a panel with each kind, its number and link. A new kind is one entry.
+- **HQ:** the Users tab lists the Super Admin and the Admin (migration `20261225090000_hq_list_hospital_admins`: one read-only function, EXECUTE for hospigo_hq only). An HQ Admin gives another HQ Staff person a one-time password or a new email (hashed, sessions end, logged with the actor; never for their own account). A reset request from the HQ forgot-password page now writes an activity line.
+- **Words:** shorter age hint; per-list upload hints; the activity kinds read "Added or recorded", "Removed, cancelled or rejected", "Other actions".
+- Run `npm run dev:reset` to apply the migration. Detail: `docs/decisions/decisions-hq-console.md`.
+
+## 18 Dec 2026 (HQ console batch: Batch 3; branch feature/hq-console-batch, from feature/radiology-r8-ux-review, not pushed)
+
+- **Small fixes:** Scan status has an Actions column (aligned, stacked on a narrower screen, empty Token column hidden); Register and Edit patient order is Patient details, Address, Relation details; HQ hospital page sections are boxes; the HQ Terminology tab shows the hospital's terms; the hospital list has name links and Modules and Users shortcuts.
+- **Profile photo** for hospital staff and HQ staff (migration `20261221090000_user_photos`): crop in the browser, JPG or PNG by real bytes up to 2 MB, private serving, bytes deleted on Remove, audit lines; minimal `/admin/profile`; the top-right chip avatar is 28 px.
+- **Activity log** (migrations `20261222090000_activity_log`, `20261222100000_hq_activity_feed`): central interceptor for every write, refusals (403), sign-in events, sensitive reads (`@AuditRead`, every GET declares itself), a trigger that stamps who and what, code-only record labels; hospital page `/app/activity` (`audit.read`: Super Admin all, Admin the branches in scope); HQ page `/admin/activity` through `hq_activity_feed`, which can never return a UHID, name, amount, label, reason or metadata. **One grant beyond the approved EXECUTE: `hospigo_security` reads 13 safe columns of `audit_logs`** (see decisions).
+- **HQ Data upload** (migration `20261223090000_hq_import_attribution`, permission `hq.upload`): per hospital, the same Excel engine through the tenant door, master lists only; batches and log lines name the HQ person. **STAFF list**: create-only, only an allow-list of ordinary staff roles (Receptionist, Nurse, Doctor, Pharmacist, Radiologist, Radiology Technician, Radiology Counter; a role holding more than its starting set is refused), one-time passwords shown once (memory only, 15 minutes). Prices and doctor fees of an HQ upload name the HQ person as author (migration `20261224090000_hq_price_author`), shown as `HQ: name` in the price history.
+- Rule change: CLAUDE.md now says audit lines hold the actor's name and role and a code-only record label.
+- Run `npm run dev:reset` to apply the migrations. Detail: `docs/decisions/decisions-hq-console.md`, manual test: `docs/modules/hq/manual-test.md`.
+
+## 20 Dec 2026 (Radiology fixes batch 2: reports for the reception, scan order without a visit, patient Reports tab, Report review visit; branch feature/radiology-r8-ux-review)
+
+- **Bug fixed:** the Receptionist opening a scan report from Investigations, Scan status got `{"code":"NOT_AVAILABLE"}` (the scope check treated a person without a doctor profile as a doctor). `radiology.status.read` and `radiology.bills.read` now see every scan of the branch. One test per report type.
+- **Menus:** Super Admin and Admin keep the two-level menu; every other role gets one flat sidebar with its own items; Radiologist and Technician land on the Work list. Work-list and report windows have labelled groups, one aligned stock row and real buttons; the consult page's Scan reports card is placed properly.
+- **Scan order without a doctor visit** (new visit type `SCAN_ORDER`, migrations `20261219090000` and `20261219100000`): the reception orders a scan for a patient by UHID (or registers name, age, gender, phone), with an optional referring doctor, Walk-in and Emergency; emergency scans sit at the top of the work list. Hidden from the doctor queue, the patient's Latest and Recent visits cards, OPD counts and doctor and revenue figures; shown only in the Visits tab as "Scan order". New permission `radiology.orders.create` (Receptionist; not in the admin automatic sets).
+- **Patient page:** a Reports tab (every scan across visits and reception orders) and a Consultation column on the Visits tab with a read-only summary (pen notes drawn as SVG).
+- **Report review visit** (`REPORT_REVIEW`, migration `20261220090000`, approved shared OPD trigger edit): the Receptionist or the Nurse raises a tokenless, feeless, billless visit for a patient back with a ready report (free within the follow-up days counted from the consultation that ordered the scan; otherwise a normal paid visit). It shows in a "Report review" strip at the top of the doctor's queue. New permission `opd.reportreview.create` (Receptionist, Nurse; not in the admin automatic sets).
+- **Existing hospitals:** tick `radiology.orders.create` and `opd.reportreview.create` on the Receptionist (and Nurse) roles. Run `npm run dev:reset` for the dev data. Detail: `docs/decisions/decisions-radiology.md`.
+
+## 18 Dec 2026 (Radiology fixes, group c: hospital WhatsApp sender, Scan status, Date sort, seed data; branch feature/radiology-r6-r7)
+
+- **Hospital's own WhatsApp number** (code ready, dev driver only): Indigo sets the number and credentials in the Indigo console; the hospital only sees a status. Credentials are stored sealed (new key `MESSAGING_SECRET_KEY` in `.env`, value added by hand). Reports go out as a file from the hospital number; with no sender they are saved and marked "not sent: no WhatsApp number set up". New migration `20261218090000_hospital_message_senders`.
+- **Investigations, Scan status** tab (read-only, `radiology.status.read`): step, doctor, whether the report reached the patient, times, chips, search, doctor filter, Date sort. Date sort on the Work list, To report and Reported; the Work list also searches by bill or receipt number.
+- Technician no longer sees Settings for contrast and film; "New patients today" only for people who use it; Tests to bill uses the full width. `dev:reset` makes typed and PDF reports and a hospital WhatsApp number (needs the key).
+- Run `npm run dev:reset`. Detail: `docs/decisions/decisions-radiology.md`.
+
 ## How to add an entry
 
 1. Add a new section under **Unreleased** (or promote Unreleased into a dated step when the step commits land).
@@ -11,6 +48,42 @@
 ### Entry template
 
 ```markdown
+## 17 Dec 2026 (Radiology fixes, group b: typed report, Technician upload, auto send, doctor indicator; branch feature/radiology-r6-r7)
+
+- **Typed report:** the radiologist types Findings and Impression (create and edit as new versions with a reason); it opens as a PDF on the hospital letterhead (A4, made on the server with `pdfkit`) and prints through the hidden frame. Typing stays Radiologist only. The **Technician** uploads the first file, uploads new versions, opens, prints and sends; each version shows who saved it and why. On a done scan in the work list the Report part comes first.
+- **Send reports automatically** (Settings, Radiology, Report sending; on by default): a saved report tells the patient on WhatsApp at once (dev driver), only on the registered phone, never twice within a minute, no number kept; off means staff press **Send** after the check. The doctor sees **New scan report** (menu count, queue chip, **New** tag) until they open it.
+- New migration `20261217090000_radiology_typed_reports_auto_send`; new dependency `pdfkit`. Run `npm run dev:reset`. Detail and what is left (group c): `docs/decisions/decisions-radiology.md`.
+
+## 16 Dec 2026 (Radiology fixes, group a: Investigations, one receipt, no Radiology Counter; branch feature/radiology-r6-r7)
+
+- **Investigations** page in the hospital menu (replaces "Lab and radiology"): **Tests to bill** lists lab tests and scans together and bills them with **one bill and one receipt**; **Receipts** finds a bill by bill number, receipt number, UHID or name, prints it again, or starts a refund request. "Tests to bill" moved out of the OPD queue (old address redirects). After "Take cash" the same panel shows **Paid** and **Print receipt**. The printed bill uses the hospital's design (A5 landscape).
+- **No Radiology Counter:** the reception bills scans. The Radiology menu lost Scans to bill and Scan bills; the Counter starting set stays in code, not created by `dev:reset`. New codes `radiology.status.read`, `radiology.report.version`; Technician handles the report file (read, upload, new version, send); the Radiologist does the technician's work too. Run `npm run roles:upgrade` and `npm run dev:reset`.
+- Detail and what is left (groups b and c): `docs/decisions/decisions-radiology.md`.
+
+## 16 Dec 2026 (Radiology R6 and R7, branch feature/radiology-r6-r7)
+
+- **Doctor views the report:** a **Scan reports** block under the consultation (PDF opens in the browser, Word downloads, **Print copy** from a hidden frame). A doctor sees only the scans of their own visits (`GET /radiology/visits/:id/studies`); the work list of the whole branch is no longer open to `radiology.report.read` alone. The Doctor starting set carries `radiology.report.read` (no Radiology menu for it).
+- **Send to the patient on WhatsApp (dev driver):** `POST /radiology/reports/:id/share` ("the report is ready", no link); no phone number or text is stored; not again within a minute; 20 sends a minute per person. Migration `20261216130000_radiology_report_shares`.
+- **Admin totals:** `GET /radiology/reports/summary` and its Excel file (scans, money, kinds, top scans, turnaround, waiting, low stock for a range of days), only for `radiology.reports.read`; the dashboard gets a Today block for the admin and a Scan work block for the people who work on scans. New page Totals.
+- **Upload rate limit** for reports (20 a minute per person). Radiology-only staff now land on the Radiology home after sign-in.
+- **dev:reset** adds four weeks of scans in every step (real PDFs). **Postman** `hospigo-radiology` (47 requests), **manual test** `docs/modules/radiology/manual-test.md`, **Playwright smoke** `e2e/radiology-smoke.spec.ts`. Browser tests now have four Radiology people at the fixture hospital. Follow-ups: `docs/decisions/decisions-radiology.md`. **Counts:** API 2156 to 2186 tests (163 to 166 suites), web 2640 to 2656 (252 to 253 suites), browser: Radiology smoke 5 of 5 and the neighbouring Pharmacy landing and login specs 11 of 11 on the isolated stack; lint and prettier clean.
+
+## 16 Dec 2026 (Radiology R3 to R5, branch feature/radiology-r3-r5)
+
+- **Billing and payment at the counter:** `POST /radiology/orders/:visitId/bills` bills the scans through the OPD bill, receipt, payments and numbers, with `radiology.bills.collect` alone (no OPD collect code). Each paid scan gets a work item in the same transaction. Scan bill list, receipt print data and a direct-print receipt page (`/print/radiology/bills/:id/receipt`, a second print says DUPLICATE). The OPD lab bill behaves as before (regression spec extended).
+- **No refund once a scan is done:** the database refuses a refund request or a refund while any scan of the bill is done; the Radiology screens say "Scan is done, refund not allowed". Migration `20261216100000_radiology_studies_billing`.
+- **Technician work list:** paid scans, consent to contrast recorded before the scan (database enforced), start, and done with the contrast and film used; counts go down in one step, never below zero, with a low-stock alert. Migration `20261216110000_radiology_scan_work`.
+- **Reports:** Word (.docx) or PDF, checked by the real bytes (old Word, macros, encryption, zip bombs and PDF scripts refused), stored per hospital, kept in versions, replaced only by the radiologist with a written reason, every opening logged. Migration `20261216120000_radiology_reports`.
+- New sidebar pages: Scan bills, Work list, Reports.
+
+## 16 Dec 2026 (Radiology R0 to R2, branch feature/radiology-r0-r2)
+
+- **Radiology module scaffold:** 17 permission codes (`radiology.*`), four starting sets (Radiologist, Technician, Counter, Admin), a guarded API with a health route and a one-call dashboard, its own sidebar mode and page `/app/radiology`. Super Admin and Admin receive every code except `radiology.report.replace`.
+- **Catalogue:** Indigo switches the kinds of scan on per hospital (`PUT /indigo/hospitals/:id/radiology/modalities`); the hospital adds scans and prices inside them (Settings, Radiology, Scans and prices; Excel list `RADIOLOGY_SCANS`); a scan is a charge item of category RADIOLOGY so the price history is the OPD one. New kinds: Mammography, DEXA, Fluoroscopy.
+- **Contrast and film:** one count per item and branch, low-stock alert, append-only history, an adjustment needs a written reason. Migration `20261216090000_radiology_catalogue` (4 tables, forced RLS).
+- **Doctor orders a scan:** the Tests box marks scans; the Radiology reception list (`GET /radiology/orders/pending`) shows them; when Radiology is on, the lab list and the lab bill leave scans alone. A regression spec proves lab ordering and billing are unchanged.
+- Dev data for Nandavana (people, scans, stock); the real-hospital starter creates nothing. Details and the self-review: `docs/decisions/decisions-radiology.md`.
+
 ## 11 Dec 2026 (pen writing, direct printing, flowing prints; branch demo/manager-changes)
 
 - **Pen writing** for Symptoms, Diagnosis and Advice: full writing page, Pointer Events (only the pen draws), strokes saved as JSON, converted to text in the background on our own server (TrOCR in a worker thread, provider interface, per-hospital switch, `ocr:install` and `ocr:check` scripts). New table `consultation_note_inks` (RLS, freeze trigger, versions on Admin amend), migration `20261211090000_handwriting_notes` (also two OPD settings and the finished-note rule moved into the guard trigger).

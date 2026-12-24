@@ -24,6 +24,7 @@ import {
 } from './pharmacy-prescriptions.config';
 import { PharmacyPrescriptionsService } from './pharmacy-prescriptions.service';
 import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -68,6 +69,7 @@ export class PharmacyPrescriptionsController {
   constructor(private readonly rx: PharmacyPrescriptionsService) {}
 
   @Get()
+  @NotSensitive()
   @RequireAnyPermission(FIND)
   @ApiOperation({
     summary: 'The prescriptions of this branch (search by name, token, phone or UHID)',
@@ -88,6 +90,7 @@ export class PharmacyPrescriptionsController {
   }
 
   @Get('open-count')
+  @NotSensitive()
   @RequireAnyPermission(FIND)
   @ApiOperation({ summary: 'How many prescriptions of this branch are open (for the menu badge)' })
   openCount(@Req() req: HttpReq) {
@@ -95,6 +98,7 @@ export class PharmacyPrescriptionsController {
   }
 
   @Get('view-log')
+  @AuditRead('PRESCRIPTION_VIEW_LOG_VIEW', 'PRESCRIPTION')
   @RequirePermission(P.log, MODULE)
   @ApiOperation({ summary: 'Who opened or printed which prescription, and when (this branch)' })
   viewLog(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -115,6 +119,7 @@ export class PharmacyPrescriptionsController {
   }
 
   @Get(':id/print-data')
+  @AuditRead('PRESCRIPTION_PRINT', 'PRESCRIPTION', 'PRINT')
   @RequirePermission(P.print, MODULE)
   @ApiOperation({
     summary:
@@ -125,6 +130,7 @@ export class PharmacyPrescriptionsController {
   }
 
   @Get(':id')
+  @AuditRead('PRESCRIPTION_VIEW', 'PRESCRIPTION')
   @RequireAnyPermission(FIND)
   @ApiOperation({ summary: 'Open one prescription (written to the view log)' })
   one(@Req() req: HttpReq, @Param('id') id: string) {

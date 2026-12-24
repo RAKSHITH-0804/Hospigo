@@ -20,6 +20,7 @@ import { isHospitalTokenType } from '../auth/token.types';
 import { RolesService } from './roles.service';
 import { StaffCodeService } from './staff-code.service';
 import { StaffService } from './staff.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -52,6 +53,7 @@ export class StaffController {
   ) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission('user.read')
   @ApiOperation({ summary: 'The staff the caller may see (search, status, pages)' })
   async list(
@@ -67,6 +69,7 @@ export class StaffController {
   }
 
   @Get('options')
+  @NotSensitive()
   @RequirePermission('user.read')
   @ApiOperation({ summary: 'Roles, branches and the code format the "Add staff" form may offer' })
   async options(@Req() req: HttpReq) {
@@ -74,6 +77,7 @@ export class StaffController {
   }
 
   @Get('code-format')
+  @NotSensitive()
   @RequirePermission('user.read')
   @ApiOperation({ summary: 'How new staff codes are made (prefix, digits) and the next one' })
   async codeFormat(@Req() req: HttpReq) {
@@ -151,6 +155,7 @@ export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission('role.read')
   @ApiOperation({
     summary: 'The roles of the hospital with their permissions and how many hold each',
@@ -160,6 +165,7 @@ export class RolesController {
   }
 
   @Get('catalog')
+  @NotSensitive()
   @RequirePermission('role.read')
   @ApiOperation({ summary: 'Every permission with its plain description' })
   async catalog() {
@@ -167,6 +173,7 @@ export class RolesController {
   }
 
   @Get('templates')
+  @NotSensitive()
   @RequirePermission('role.read')
   @ApiOperation({ summary: 'Ready-made roles to start from' })
   async templates() {

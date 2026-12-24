@@ -88,7 +88,9 @@ export function BranchSwitcher({ activeBranchName }: { activeBranchName: string 
           {...props}
         >
           <MapPin aria-hidden="true" className="shell-branch-chip-icon" />
-          <span className="shell-branch-chip-text">{activeBranchName}</span>
+          <span className="shell-branch-chip-text" title={activeBranchName}>
+            {activeBranchName}
+          </span>
           <ChevronDown aria-hidden="true" className="shell-branch-chip-icon" />
         </button>
       )}

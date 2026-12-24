@@ -209,6 +209,8 @@
   --size-table-row: 2.5rem;
   --size-header-height: 2.75rem;
   --size-icon-menu: 1rem;
+  /* the round person picture of the top-right chip (a photo needs more than an icon's size) */
+  --size-avatar: 1.75rem;
   --size-icon-button: 1.75rem;
   --size-kpi-min: 9rem;
   --size-library-logo: 3rem;
@@ -352,6 +354,20 @@
     padding-inline: var(--space-page-x);
   }
 
+  /* A list with a side panel (Tests to bill): the table takes the rest of the width, the panel a fixed share. */
+  .list-with-panel,
+  .list-only {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 64rem) {
+    .list-with-panel {
+      grid-template-columns: minmax(0, 1fr) var(--size-list-panel);
+      align-items: start;
+    }
+  }
+
   .content-container-inner {
     width: 100%;
     max-width: var(--size-content-max);
@@ -482,6 +498,63 @@
     inset-block-start: calc(var(--space-1) * -1);
     inset-inline-end: calc(var(--space-1) * -1);
     margin: 0;
+  }
+
+  /* The bell's panel: opens under the bell, on the right, on the card colour. */
+  .notification-bell {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .notification-panel {
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-2));
+    inset-inline-end: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: 18rem;
+    max-inline-size: calc(100vw - var(--space-6));
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 0.25rem 1rem oklch(0 0 0 / 0.15);
+  }
+
+  .notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notification-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2);
+    border-radius: var(--radius-control);
+    color: inherit;
+  }
+
+  .notification-row:hover,
+  .notification-row:focus-visible {
+    background: var(--accent);
+  }
+
+  .notification-row[data-empty] {
+    color: var(--muted-foreground);
+  }
+
+  .notification-row-icon {
+    inline-size: var(--size-icon-menu);
+    block-size: var(--size-icon-menu);
   }
 
   .approvals-toast {
@@ -1664,13 +1737,14 @@
 
   .shell-user-avatar {
     display: inline-flex;
-    height: var(--size-icon-menu);
-    width: var(--size-icon-menu);
+    height: var(--size-avatar);
+    width: var(--size-avatar);
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
     background: var(--primary);
-    font-size: var(--font-size-small);
+    font-size: 0.6875rem;
     font-weight: 600;
     color: var(--primary-foreground);
   }
@@ -1715,9 +1789,7 @@
   }
 
   .shell-user-menu-email {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     font-size: var(--font-size-body);
     color: var(--muted-foreground);
   }
@@ -1797,7 +1869,7 @@
     padding: var(--space-page-y) var(--space-page-x) var(--space-page-bottom);
   }
 
-  @media (width >= 43.75rem) {
+  @media (width >= 48rem) {
     .shell-sidebar {
       display: flex;
     }
@@ -1813,7 +1885,9 @@
     .shell-collapse-button {
       display: inline-flex;
     }
+  }
 
+  @media (width >= 64rem) {
     .shell-user-name {
       display: inline;
     }
@@ -2244,6 +2318,43 @@
   }
 
   /* Step 7b settings screens: two blocks side by side on wide screens, tables whose columns line up. */
+  /* Radiology dashboard: a compact row of tiles, then two columns of cards that stack without gaps. */
+  .radiology-dash-columns {
+    display: grid;
+    align-items: start;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-column-min)), 1fr));
+  }
+
+  .radiology-tiles {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  }
+
+  /* two tiles by two, whatever the width of the card */
+  .radiology-pairs {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .radiology-dash-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .radiology-dash-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .settings-columns {
     display: grid;
     align-items: start;
@@ -2292,8 +2403,13 @@
 
   @media (width < 30rem) {
     .settings-row {
-      grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem 4rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       padding-inline: var(--space-2);
+    }
+
+    /* the name takes a whole line, the two tick boxes and the button share the next one */
+    .settings-row > :first-child {
+      grid-column: 1 / -1;
     }
   }
 
@@ -2556,6 +2672,30 @@
     display: none;
   }
 
+  /* The upload page: the sample link and the Upload button sit level with their neighbouring controls. */
+  .upload-sample-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-input-height);
+  }
+
+  .upload-file-input {
+    display: flex;
+    align-items: center;
+    block-size: var(--size-input-height);
+    padding-block: 0;
+    line-height: calc(var(--size-input-height) - 2px);
+  }
+
+  .upload-go {
+    block-size: var(--size-input-height);
+  }
+
+  .import-batch {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--space-3);
+  }
+
   .settings-sample {
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--font-size-input);
@@ -2627,7 +2767,7 @@
     container-type: inline-size;
   }
 
-  @container (max-width: 36rem) {
+  @container (max-width: 48rem) {
     .rx-head {
       display: none;
     }
@@ -2792,6 +2932,49 @@
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--space-3);
+  }
+
+  /* A labelled group inside a pop-up: a small heading and a one-line hint, then its controls. */
+  .dialog-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .dialog-group-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .dialog-group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  /* One line per item used: item, quantity and Remove on the bottom line, so the three controls share one height. */
+  .usage-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(5rem, 1fr) auto;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  @media (max-width: 40rem) {
+    .usage-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .usage-row > :first-child {
+      grid-column: 1 / -1;
+    }
   }
 
   /* A pop-up dialog: dimmed page behind, one panel in the middle, scrolls inside when tall. */
@@ -3643,7 +3826,6 @@
   color: var(--card-foreground);
   padding: var(--space-card-padding);
   box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
-  border-inline-start: 3px solid var(--accent-foreground);
 }
 
 .consult-card-fill > .note-grid {
@@ -3704,17 +3886,45 @@
   min-width: 0;
 }
 
+/* Under the note: the way back first, then the scan reports and the previous visits, each using the full width. */
 .consult-footer {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-3);
 }
 
+.consult-footer-back {
+  align-self: flex-start;
+}
+
 .consult-footer-previous {
-  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
+}
+
+/* One scan of a visit: name, step, report and the buttons in aligned columns (stacked on a phone). */
+.scan-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.5fr) auto minmax(6rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.scan-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 40rem) {
+  .scan-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 .consult-footer-previous .section-heading {
@@ -4152,4 +4362,136 @@
 }
 .pen-error {
   color: var(--destructive);
+}
+
+/* Scan status: the Times cell is one compact block of fixed width (a highlighted label, then its time, one line each),
+   the Report sent text is kept narrow, and the Actions are one small group: two buttons on the first line and the third
+   below, always in the same slots, so the buttons stand in the same place on every row. On a narrower screen the slots stack. */
+.scan-times {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: var(--scan-times-w, 12.5rem);
+}
+.scan-times-line {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.scan-times-time {
+  white-space: nowrap;
+}
+.scan-status-times {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .data-table-hide-narrow {
+    display: none;
+  }
+  .scan-status-times {
+    display: block;
+  }
+}
+.scan-sent {
+  display: inline-block;
+  max-inline-size: var(--scan-sent-w, 9rem);
+}
+.scan-actions {
+  display: grid;
+  grid-template-columns: repeat(2, var(--scan-action-slot-w, 6.5rem));
+  align-items: center;
+  gap: var(--space-2);
+}
+.scan-actions-slot {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+@media (max-width: 1279px) {
+  .scan-actions {
+    grid-template-columns: var(--scan-action-slot-w, 6.5rem);
+  }
+  .scan-actions-slot:empty {
+    display: none;
+  }
+}
+
+/* Profile photo: it fills the round avatar; the large one is the picture on My profile. */
+.shell-user-avatar {
+  overflow: hidden;
+}
+.shell-user-avatar-img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.photo-block-avatar {
+  height: var(--size-photo-profile, 6rem);
+  width: var(--size-photo-profile, 6rem);
+  flex-shrink: 0;
+  font-size: var(--font-size-heading, 1.5rem);
+}
+.photo-block-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.photo-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.photo-crop-view {
+  position: relative;
+  overflow: hidden;
+  margin-inline: auto;
+  height: var(--photo-crop-view, 18rem);
+  width: var(--photo-crop-view, 18rem);
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  background: var(--muted);
+  touch-action: none;
+  cursor: grab;
+}
+.photo-crop-view:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.photo-crop-view img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.photo-crop-ring {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.35);
+}
+
+/* Activity log: the filters sit side by side on a wide screen and stack on a narrow one. */
+.activity-filters {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  align-items: end;
+}
+.activity-filters > :first-child {
+  grid-column: span 2;
+}
+.activity-filters-clear {
+  display: flex;
+  align-items: end;
+}
+.activity-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }

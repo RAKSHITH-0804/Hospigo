@@ -15,7 +15,11 @@ export const permissions = [
   { code: 'role.read', description: 'Read roles' },
   { code: 'role.write', description: 'Write roles' },
   { code: 'module.read', description: 'Read module subscriptions' },
-  { code: 'audit.read', description: 'Read audit logs' },
+  {
+    code: 'audit.read',
+    description:
+      'Read the hospital activity log (Super Admin: the whole hospital; Admin: the branches in scope)',
+  },
   { code: 'patients.registry.read', description: 'Read patient registry' },
   { code: 'patients.registry.write', description: 'Write patient registry' },
   {

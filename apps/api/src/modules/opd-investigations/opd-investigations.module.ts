@@ -8,5 +8,7 @@ import { OpdInvestigationsController } from './opd-investigations.controller';
   imports: [AccessModule, NumberingModule],
   controllers: [OpdInvestigationsController],
   providers: [InvestigationsService],
+  // the Radiology reception list and bill reuse it with a scan scope
+  exports: [InvestigationsService],
 })
 export class OpdInvestigationsModule {}

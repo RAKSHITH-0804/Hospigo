@@ -391,7 +391,7 @@ describe('Pharmacy supplier master (HTTP, hospigo_test)', () => {
     it('sending the same values again changes nothing and writes no audit entry (replay)', async () => {
       const sup = await made({ name: 'Steady' });
       const before = await owner.auditLog.count({
-        where: { tenantId: A.tenant, entityId: sup.id },
+        where: { tenantId: A.tenant, entityId: sup.id, source: 'EXPLICIT' },
       });
       for (let i = 0; i < 3; i += 1) {
         const res = await http()
@@ -400,9 +400,12 @@ describe('Pharmacy supplier master (HTTP, hospigo_test)', () => {
           .send({ name: 'Steady', active: true });
         expect(res.status).toBe(200);
       }
-      expect(await owner.auditLog.count({ where: { tenantId: A.tenant, entityId: sup.id } })).toBe(
-        before,
-      );
+      // a no-change replay writes no data-change line (the request itself is an AUTO line of the central log)
+      expect(
+        await owner.auditLog.count({
+          where: { tenantId: A.tenant, entityId: sup.id, source: 'EXPLICIT' },
+        }),
+      ).toBe(before);
     });
 
     it('a field can be cleared with null, and the code never changes', async () => {

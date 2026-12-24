@@ -4,6 +4,16 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## HQ console batch (Batch 3, 18 Dec 2026)
+
+| Part | Item                                                                                       | Status                    | Notes                                                                     |
+| ---- | ------------------------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------------------- |
+| A    | Scan status Actions, patient form order, HQ boxes, Terminology tab, hospital list links    | Built (local, not pushed) | `feature/hq-console-batch`                                                |
+| B    | Profile photo (staff and HQ), `/admin/profile`                                             | Built                     | migration `20261221090000`                                                |
+| C    | Activity log: interceptor, sign-in events, reads, hospital page, HQ page and feed function | Built                     | migrations `20261222090000`, `20261222100000`; one extra grant to confirm |
+| D    | HQ Data upload, STAFF list, one-time passwords                                             | Built                     | migration `20261223090000`, permission `hq.upload`                        |
+| F    | Decisions (Q14 to Q17), manual test, Postman, docs                                         | Done                      | `docs/decisions/decisions-hq-console.md`                                  |
+
 ## Phase 2 (OPD)
 
 > **Audit (23 Nov 2026):** `docs/audit/phase2-audit.md` checked Steps 1 to 7e against the plan and the code (294 rows: 247 PASS, 21 PARTIAL, 9 MISSING, 9 DEVIATES, 8 UNVERIFIED). Not built although the plan asked for it: part payment with a balance, pending dues (UC-16), the Emergency flag, and any screen or API to write the masters (prices, fees, number series, branches). The audit ends with 15 questions that need Rakshith's decision.
@@ -224,16 +234,41 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 2 combined collection frozen                     | Built              | Only phase collections are included; new modules run their own collection                |
 | Run 2: billing, tax, print types, charge item category | Not started        | Waits for the manager's answers                                                          |
 
+## Radiology (R0 to R7, 16 Dec 2026; plan `docs/modules/radiology/plan.md`)
+
+| Item                                                                  | Status | Notes                                                                                                            |
+| --------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| R0 scaffold: permission codes, role sets, module switch, sidebar mode | Built  | Branch `feature/radiology-r0-r2`; own page `/app/radiology`; four starting sets                                  |
+| R1 catalogue: Indigo's kinds, scans and prices, Excel upload          | Built  | Migration `20261216090000_radiology_catalogue`; scans are charge items of category RADIOLOGY                     |
+| R1 contrast and film: one count per item, low-stock alert, adjustment | Built  | Append-only moves; an adjustment needs a reason; Settings, Radiology                                             |
+| R2 doctor orders a scan, reception list                               | Built  | Tests box marks scans; OPD lists use a scope; regression spec proves the lab flow is unchanged                   |
+| Dev data for Nandavana (people, scans, stock)                         | Built  | `showcase-radiology.ts`; the real-hospital starter creates nothing                                               |
+| R3 billing and payment with direct print                              | Built  | Branch `feature/radiology-r3-r5`; `radiology.bills.collect` alone; no refund once a scan is done                 |
+| R4 scan work: consent, start, done, contrast and film use             | Built  | Consent first (also a database rule); counts never below zero; low-stock alert on finish                         |
+| R5 reports: Word or PDF, versions, radiologist-only replace           | Built  | Real-bytes file check; StorageService; every opening logged; migration `20261216120000_radiology_reports`        |
+| R6 doctor view of the report, patient copy (print/download)           | Built  | Branch `feature/radiology-r6-r7`; a doctor sees only their own visits; no token in any address                   |
+| R6 send to patient on WhatsApp (dev driver)                           | Built  | Migration `20261216130000_radiology_report_shares`; no phone number kept; 60 s cooldown; no link                 |
+| R7 admin totals and Excel, dashboard blocks                           | Built  | `radiology.reports.read` only (Super Admin and Admin hold it); no money anywhere else                            |
+| R7 Postman, manual test file, Playwright smoke                        | Built  | `hospigo-radiology` (47 requests, run with a stand-in runner, not in Postman), `manual-test.md`, 5 browser tests |
+| dev:reset history of scans (billed to reported)                       | Built  | `showcase-radiology-history.ts`; proven on `hospigo_test`; dev:reset itself not run                              |
+
 ## Phase 3 groundwork, run 2, part 2: charge item category (3 Dec)
 
-| Item                                                   | Status      | Notes                                                                         |
-| ------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
-| Category (Lab, Radiology) and modality on charge items | Built       | Migration `20261203090000_charge_item_category`; all existing tests are LAB   |
-| Tests API and Excel columns                            | Built       | `/settings/tests*`; Category and Modality columns are optional                |
-| Settings, OPD, Tests page and likely-scans list        | Built       | Nothing moves without a click; doctors and the desk still see both categories |
-| Postman (8b masters, folder 3) and Playwright spec     | Built       | `e2e/opd-test-category.spec.ts`                                               |
-| Category on investigation orders (snapshot)            | Not done    | Needs a column and a migration; decide with the Radiology orders step         |
-| Radiology study, report and file tables, print types   | Not started | Later steps                                                                   |
+| Item                                                                                                     | Status      | Notes                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Category (Lab, Radiology) and modality on charge items                                                   | Built       | Migration `20261203090000_charge_item_category`; all existing tests are LAB                                                        |
+| Tests API and Excel columns                                                                              | Built       | `/settings/tests*`; Category and Modality columns are optional                                                                     |
+| Settings, OPD, Tests page and likely-scans list                                                          | Built       | Nothing moves without a click; doctors and the desk still see both categories                                                      |
+| Postman (8b masters, folder 3) and Playwright spec                                                       | Built       | `e2e/opd-test-category.spec.ts`                                                                                                    |
+| Investigations page, one receipt for lab tests and scans (fixes group a)                                 | Built       | Reception bills scans; Radiology Counter removed from menus and dev data; see decisions-radiology.md                               |
+| Typed report, Technician report part, auto send, doctor notice (fixes group b)                           | Built       | Migration `20261217090000_radiology_typed_reports_auto_send`; `pdfkit` for the PDF; sender per hospital is group c                 |
+| Hospital WhatsApp sender, Scan status tab, Date sort, seed reports (fixes group c)                       | Built       | Migration `20261218090000_hospital_message_senders`; key `MESSAGING_SECRET_KEY`; dev driver only; real provider not built          |
+| Radiology batch 2 (C to F): reception opens every report, flat sidebar, labelled windows (fixes batch 2) | Built       | `studyScope` fix; one flat sidebar except admins; see decisions-radiology.md; branch `feature/radiology-r8-ux-review`              |
+| Scan order without a doctor visit (SCAN_ORDER visit, walk-in, referred, emergency)                       | Built       | Migrations `20261219090000`, `20261219100000`; `radiology.orders.create` (Receptionist); hidden from queue, counts, revenue        |
+| Patient Reports tab and the Consultation view (batch 2, E)                                               | Built       | `GET /radiology/patients/:id/reports`, `GET /patients/:id/visits/:visitId/summary`                                                 |
+| Report review visit (REPORT_REVIEW: no token, no fee, no bill; batch 2, F)                               | Built       | Migration `20261220090000_report_review_visit`; `opd.reportreview.create` (Receptionist, Nurse); cancel of a review is a follow-up |
+| Category on investigation orders (snapshot)                                                              | Not done    | Needs a column and a migration; decide with the Radiology orders step                                                              |
+| Radiology study, report and file tables, print types                                                     | In progress | R1, R3, R4, R5 tables built; own receipt page (no new print type); sharing is R6                                                   |
 
 - Pharmacy web screens W1 to W11: first manual-test fixes done on W4 and W6 (lost-answer lock, Bill this by id and quantity, change batch, staff search); stack replayed, nothing pushed. Details: `docs/decisions/decisions-pharmacy-billing.md`.
 - Pharmacy Postman collections (11) now run on Hospigo Local (Nandavana) and on the isolated stack: logins and branch code from the environment, `MT-` data new on each run. Not yet executed by Claude: run them once and log in the manual test file. Details: `docs/guides/postman-run.md` section 1b.

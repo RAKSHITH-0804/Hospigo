@@ -55,7 +55,7 @@ export function VisitReceipt({ visit, hospitalName }: { visit: VisitView; hospit
       : []),
     [copy.patient, visit.patient.name],
     [copy.uhid, visit.patient.uhid],
-    [copy.doctor, visit.doctor.name],
+    [copy.doctor, visit.doctor?.name ?? ''],
     [copy.visitDate, formatDateOnly(visit.visitDate)],
     [copy.branch, visit.branch.name],
   ];

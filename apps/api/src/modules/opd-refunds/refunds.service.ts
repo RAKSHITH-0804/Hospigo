@@ -68,7 +68,7 @@ export type RefundRequestView = {
     token: string | null;
     consultationStarted: boolean;
     patient: { id: string; uhid: string; name: string };
-    doctor: { code: string; name: string };
+    doctor: { code: string; name: string } | null;
   };
   requestedBy: { id: string; name: string };
   requestedAt: string;
@@ -684,7 +684,10 @@ export class RefundsService {
         token: row.visit.tokenNo === null ? null : `${tokenPrefix}${row.visit.tokenNo}`,
         consultationStarted: row.visit.consultationStartedAt !== null,
         patient: row.visit.patient,
-        doctor: { code: row.visit.doctor.code, name: row.visit.doctor.user.displayName },
+        // empty for a reception scan order of a walk-in
+        doctor: row.visit.doctor
+          ? { code: row.visit.doctor.code, name: row.visit.doctor.user.displayName }
+          : null,
       },
       requestedBy: { id: row.requester.id, name: row.requester.displayName },
       requestedAt: row.requestedAt.toISOString(),

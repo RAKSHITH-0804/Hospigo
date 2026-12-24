@@ -39,7 +39,7 @@ export function PageHeader({
     >
       {leading ? <div className="shrink-0">{leading}</div> : null}
       <div className="min-w-0 flex-1 basis-48">
-        <WorkspaceEyebrow />
+        <WorkspaceEyebrow title={title} />
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <div className="mb-[var(--sp-1)]">
             <Breadcrumb items={breadcrumbs} />
@@ -67,9 +67,7 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? (
-        <div className="flex shrink-0 flex-wrap gap-[var(--space-2)]">{actions}</div>
-      ) : null}
+      {actions ? <div className="page-header-actions">{actions}</div> : null}
     </header>
   );
 }

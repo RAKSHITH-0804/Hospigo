@@ -1,3 +1,4 @@
+import { getContext } from '../../common/request-context';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { HqPrismaService } from '../../database/hq-prisma.service';
 
@@ -14,6 +15,7 @@ export const HQ_PERMISSIONS = [
   'hq.branches',
   'hq.print',
   'hq.terminology',
+  'hq.upload',
   'hq.superadmin.reset',
 ] as const;
 export type HqPermission = (typeof HQ_PERMISSIONS)[number] | 'hq.staff.manage' | 'hq.activity.read';
@@ -68,7 +70,18 @@ export class HqPermissionsService {
     detail: Record<string, unknown> = {},
   ): Promise<void> {
     await this.hq.hqActivityLog.createMany({
-      data: [{ hqUserId, tenantId, action, entityType, entityId, detail: detail as object }],
+      data: [
+        {
+          hqUserId,
+          tenantId,
+          action,
+          entityType,
+          entityId,
+          detail: detail as object,
+          // the central log finds this line for the request and writes no second one
+          requestId: getContext()?.requestId ?? null,
+        },
+      ],
     });
   }
 }

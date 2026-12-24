@@ -11,16 +11,18 @@ describe('module nav mapping', () => {
       { code: 'LAB', name: 'Laboratory' },
     ]);
     expect(items[0]).toEqual({ href: '/app', label: 'Dashboard', icon: 'dashboard' });
-    expect(items.map((i) => i.href)).toEqual(['/app', '/app/opd', '/app/lab']);
+    // the Lab placeholder left the menu (Lab tests are billed from Investigations; the Lab department comes later)
+    expect(items.map((i) => i.href)).toEqual(['/app', '/app/opd']);
     expect(items.find((i) => i.label === 'Skip me')).toBeUndefined();
   });
 
-  it('dedupes modules that share a route (LAB + RADIOLOGY)', () => {
+  it('has no menu entry for LAB, and Radiology has its own page', () => {
     const items = shellNavFromEnabledModules([
       { code: 'LAB', name: 'Lab' },
       { code: 'RADIOLOGY', name: 'Radiology' },
     ]);
-    expect(items.filter((i) => i.href === '/app/lab')).toHaveLength(1);
+    expect(items.filter((i) => i.href === '/app/lab')).toHaveLength(0);
+    expect(items.filter((i) => i.href === '/app/radiology')).toHaveLength(1);
   });
 
   it('resolves module codes from app paths', () => {

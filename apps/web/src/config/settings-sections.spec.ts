@@ -2,6 +2,7 @@ import { staffCopy } from '@/config/staff-copy';
 import {
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
+  SETTINGS_SECTION_REDIRECTS,
   groupSettingsSections,
   visibleSettingsSections,
 } from './settings-sections';
@@ -16,7 +17,7 @@ describe('the settings menu', () => {
     }
   });
 
-  it('lists the sections under Hospital, People, Patients, OPD, Billing and Pharmacy, in that order', () => {
+  it('lists the sections under Hospital, People, Patients, OPD, Billing, Pharmacy and Radiology, in that order', () => {
     const grouped = groupSettingsSections(SETTINGS_SECTIONS).map((g) => [
       g.group,
       g.sections.map((s) => s.id),
@@ -39,6 +40,7 @@ describe('the settings menu', () => {
           'pharmacy-orders',
         ],
       ],
+      ['radiology', ['radiology-scans', 'radiology-consumables', 'radiology-options']],
     ]);
   });
 
@@ -58,6 +60,11 @@ describe('the settings menu', () => {
       visibleSettingsSections(permissions).some((s) => s.id === 'upload-lists');
     expect(has(['hospital.settings.read'])).toBe(false);
     expect(has(['hospital.settings.read', 'opd.masters.write'])).toBe(true);
+    // ONE page for every list: any one of the three permissions opens it
+    expect(has(['pharmacy.masters.write'])).toBe(true);
+    expect(has(['radiology.import'])).toBe(true);
+    expect(SETTINGS_SECTIONS.some((s) => s.id === 'radiology-upload')).toBe(false);
+    expect(SETTINGS_SECTION_REDIRECTS['radiology-upload']).toBe('upload-lists');
   });
 
   it('Print values are for people who may change OPD settings only', () => {

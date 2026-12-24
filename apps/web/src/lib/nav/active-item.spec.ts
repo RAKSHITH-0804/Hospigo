@@ -39,6 +39,18 @@ describe('the main menu has exactly one active item', () => {
     const got = activeMainHref(path, MAIN);
     expect(got).toBe(path === '/app/profile' ? undefined : expected);
   });
+  it('Administration and Settings open their first page but own every page under their old address', () => {
+    const items = [
+      { href: '/app' },
+      { href: '/app/administration/staff', match: '/app/administration' },
+      { href: '/app/settings/branding', match: '/app/settings' },
+    ];
+    expect(activeMainHref('/app/administration/roles', items)).toBe('/app/administration/staff');
+    expect(activeMainHref('/app/administration/staff', items)).toBe('/app/administration/staff');
+    expect(activeMainHref('/app/settings/upload-lists', items)).toBe('/app/settings/branding');
+    expect(activeMainHref('/app', items)).toBe('/app');
+  });
+
   it('an item that is not in the menu (no Settings right) leaves nothing active on its pages', () => {
     expect(
       activeMainHref(

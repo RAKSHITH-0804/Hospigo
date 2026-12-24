@@ -69,6 +69,12 @@ jest.mock('@/components/opd/previous-visits', () => ({
   ),
 }));
 
+jest.mock('@/components/opd/report-review-context', () => ({
+  ReportReviewContext: (props: Record<string, unknown>) => (
+    <div data-testid="review-context" data-props={JSON.stringify(props)} />
+  ),
+}));
+
 const copy = staffCopy.opd.clinical;
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const propsOf = (testId: string) =>
@@ -215,6 +221,37 @@ describe('consultation page', () => {
     });
     expect(propsOf('consult').vitals).toEqual([{ code: 'pulse' }]);
     expect(propsOf('previous')).toEqual({ patientId: 'p1', currentVisitId: 'visit-1' });
+  });
+
+  it('a Report review visit shows the earlier consultation and its scan reports together; a normal visit does not', async () => {
+    sessionMock.mockResolvedValue({
+      ...session([...DOCTOR, 'patients.history.view_all', 'radiology.report.read']),
+      enabledModules: [{ code: 'RADIOLOGY' }],
+    });
+    const review = makeConsult({
+      visit: {
+        ...makeVisit(),
+        visitType: 'REPORT_REVIEW',
+        previousVisitId: 'visit-0',
+        token: null,
+      },
+    });
+    fetchMock.mockImplementation(async (path: string) =>
+      path.endsWith('/vitals') ? ok({ visit: makeVisit(), fields: [] }) : ok(review),
+    );
+    const first = render(await ConsultPage(params('visit-1')));
+    expect(propsOf('review-context')).toEqual({
+      patientId: 'p1',
+      previousVisitId: 'visit-0',
+      canReadScanReports: true,
+      canSeeConsultation: true,
+    });
+    first.unmount();
+    fetchMock.mockImplementation(async (path: string) =>
+      path.endsWith('/vitals') ? ok({ visit: makeVisit(), fields: [] }) : ok(makeConsult()),
+    );
+    render(await ConsultPage(params('visit-1')));
+    expect(screen.queryByTestId('review-context')).toBeNull();
   });
 
   it('a nurse reads without write permission; without vitals.read the vitals are not fetched', async () => {

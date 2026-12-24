@@ -2,21 +2,32 @@ import { createHash, randomUUID } from 'node:crypto';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { CLOCK, type Clock } from '../../common/clock';
+import { getContext } from '../../common/request-context';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
 import { PricesService } from '../opd-prices/prices.service';
-import type { Actor } from '../opd-visits/opd-visits.service';
+import type { Actor as HospitalActor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
+import { PasswordService } from '../auth/password.service';
+import { StaffCodeService } from '../staff/staff-code.service';
 import { STORAGE_SERVICE, StorageService } from '../storage/storage.service';
+import { StaffCredentialVault, type StaffCredential } from './staff-credentials.vault';
+import { saveStaffRow } from './staff-import';
+import { STAFF_IMPORT_ALLOWED_ROLE_KEYS, STAFF_IMPORT_HELP_LINES } from './staff-import.config';
+import { ROLE_TEMPLATES } from '../staff/staff.config';
 import { ImportBatchService } from './import-batch.service';
 import {
   IMPORT_AUDIT,
   IMPORT_COLUMNS,
+  IMPORT_HQ_ONLY_TYPES,
+  IMPORT_HQ_TYPES,
   IMPORT_LIMITS,
   IMPORT_PHARMACY_ONLY_TYPES,
+  IMPORT_HELP_LINES,
   IMPORT_PHARMACY_TYPES,
   IMPORT_PRICE_TYPES,
+  IMPORT_RADIOLOGY_TYPES,
   IMPORT_SAMPLE_ROWS,
   IMPORT_TEMPLATE_VERSION,
   IMPORT_TYPE_CODES,
@@ -26,6 +37,11 @@ import {
 import { loadContext, prepareRows, type PreparedRow, type RowData } from './import-processors';
 import { ImportFileError, inspectXlsx, readSheet } from './xlsx-file';
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
+
+/** The person behind an upload: a hospital person, or (userId null) an Indigo person working through the HQ door. */
+export type ImportActor = Omit<HospitalActor, 'userId'> & { userId: string | null };
+type Actor = ImportActor;
 
 export type BatchView = {
   id: string;
@@ -69,6 +85,19 @@ class ImportStaleError extends Error {
   }
 }
 
+/**
+ * A price row of an Indigo upload names the real HQ person (see PricesService): no hospital user is passed, so the
+ * row's author is the HQ person from the request context and never a hospital user.
+ */
+function priceActor(actor: ImportActor): HospitalActor {
+  return { ...actor, userId: actor.userId ?? '' };
+}
+
+/** An upload made by an Indigo person is shown with their name and the word HQ. */
+function hqName(b: { createdByHqName: string | null }): string | null {
+  return b.createdByHqName ? `${b.createdByHqName} (HQ)` : null;
+}
+
 const SAFE_NAME = /[^\p{L}\p{N} ._()-]/gu;
 
 function cleanFileName(name: string | undefined): string {
@@ -101,7 +130,13 @@ export class ImportsService {
     private readonly prices: PricesService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly passwords: PasswordService,
+    private readonly staffCodes: StaffCodeService,
+    private readonly vault: StaffCredentialVault,
   ) {}
+
+  /** The one-time passwords made while a staff batch is being posted (memory only; handed to the vault after the commit). */
+  private readonly credentialSinks = new Map<string, StaffCredential[]>();
 
   /** Waits for the background runs that are going (used by tests and a clean shutdown). */
   async idle(): Promise<void> {
@@ -129,6 +164,10 @@ export class ImportsService {
    * IMPORT_PHARMACY_ONLY_TYPES (suppliers) are NOT opened by opd.masters.write.
    */
   private async allowedTypes(actor: Actor): Promise<Set<ImportTypeCode>> {
+    // an Indigo person (the HQ door checked their HQ permission and the hospital): master data lists only, never more
+    if (getContext()?.hqActor) {
+      return new Set(IMPORT_HQ_TYPES);
+    }
     const mayOpd = await this.access.can('opd.masters.write', actor.branchId, 'OPD');
     const mayPrice = mayOpd && (await this.access.can('opd.prices.write', actor.branchId, 'OPD'));
     const mayPharmacy = await this.access.can(
@@ -136,12 +175,22 @@ export class ImportsService {
       actor.branchId,
       PHARMACY_MODULE_CODE,
     );
+    const mayRadiology = await this.access.can(
+      RADIOLOGY_PERMISSION.import,
+      actor.branchId,
+      RADIOLOGY_MODULE_CODE,
+    );
     const allowed = new Set<ImportTypeCode>();
     for (const type of IMPORT_TYPE_CODES) {
-      const pharmacyOnly = IMPORT_PHARMACY_ONLY_TYPES.includes(type);
-      const viaOpd = mayOpd && !pharmacyOnly && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
+      if (IMPORT_HQ_ONLY_TYPES.includes(type)) {
+        continue; // only Indigo uploads these (the HQ door returns its own list above)
+      }
+      const ownedElsewhere =
+        IMPORT_PHARMACY_ONLY_TYPES.includes(type) || IMPORT_RADIOLOGY_TYPES.includes(type);
+      const viaOpd = mayOpd && !ownedElsewhere && (mayPrice || !IMPORT_PRICE_TYPES.includes(type));
       const viaPharmacy = mayPharmacy && IMPORT_PHARMACY_TYPES.includes(type);
-      if (viaOpd || viaPharmacy) {
+      const viaRadiology = mayRadiology && IMPORT_RADIOLOGY_TYPES.includes(type);
+      if (viaOpd || viaPharmacy || viaRadiology) {
         allowed.add(type);
       }
     }
@@ -166,19 +215,7 @@ export class ImportsService {
     const columns = IMPORT_COLUMNS[typeCode];
     sheet.columns = columns.map((c) => ({ header: c.header, key: c.key, width: 24 }));
     sheet.getRow(1).font = { bold: true };
-    for (const sample of IMPORT_SAMPLE_ROWS[typeCode]) {
-      const row: Record<string, ExcelJS.CellValue> = {};
-      for (const c of columns) {
-        const v = sample[c.key] ?? '';
-        if (v === '') {
-          // An optional column stays a truly empty cell (an empty text run can upset Excel).
-          continue;
-        }
-        // Text is always written as TEXT (never as a formula); numbers stay numbers.
-        row[c.key] = typeof v === 'number' ? v : { richText: [{ text: String(v) }] };
-      }
-      sheet.addRow(row);
-    }
+    // The Data sheet holds the headings only: a forgotten example row can never be saved by mistake.
     // A second sheet in plain words: what each column is, whether it must be filled, an example, and other names
     // the importer also understands (so a file from the old software often needs no renaming).
     const help = workbook.addWorksheet('How to fill');
@@ -203,6 +240,39 @@ export class ImportsService {
               : text(String(example)),
         aliases: text(c.aliases.join(', ')),
       });
+    }
+    if (typeCode === 'STAFF') {
+      help.addRow({});
+      help.addRow({ column: text(STAFF_IMPORT_HELP_LINES.rolesIntro) });
+      for (const template of ROLE_TEMPLATES) {
+        if (STAFF_IMPORT_ALLOWED_ROLE_KEYS.includes(template.key)) {
+          help.addRow({ column: text(template.name) });
+        }
+      }
+      help.addRow({ column: text(STAFF_IMPORT_HELP_LINES.refused) });
+    }
+    help.addRow({});
+    help.addRow({ column: text(IMPORT_HELP_LINES.dataSheet) });
+    help.addRow({ column: text(IMPORT_HELP_LINES.example) });
+    for (const sample of IMPORT_SAMPLE_ROWS[typeCode]) {
+      help.addRow({
+        column: text(
+          columns
+            .map((c) => sample[c.key] ?? '')
+            .filter((v) => v !== '')
+            .join(' | '),
+        ),
+      });
+    }
+    help.addRow({});
+    if (columns.some((c) => c.key === 'startDate')) {
+      help.addRow({ column: text(IMPORT_HELP_LINES.startDate) });
+    }
+    if (typeCode === 'TESTS') {
+      help.addRow({ column: text(IMPORT_HELP_LINES.modality) });
+    }
+    if (columns.some((c) => c.key === 'active')) {
+      help.addRow({ column: text(IMPORT_HELP_LINES.active) });
     }
     help.addRow({});
     help.addRow({
@@ -455,10 +525,12 @@ export class ImportsService {
         throw opdError(404, OpdErrorCode.IMPORT_NOT_FOUND);
       }
       await this.assertMayUse(actor, batch.importType.code as ImportTypeCode);
-      const user = await tx.user.findFirst({
-        where: { tenantId: actor.tenantId, id: batch.createdBy },
-        select: { displayName: true },
-      });
+      const user = batch.createdBy
+        ? await tx.user.findFirst({
+            where: { tenantId: actor.tenantId, id: batch.createdBy },
+            select: { displayName: true },
+          })
+        : null;
       const unchanged = await tx.importBatchRow.count({
         where: {
           tenantId: actor.tenantId,
@@ -467,7 +539,7 @@ export class ImportsService {
           action: 'NONE',
         },
       });
-      return this.toView(batch, user?.displayName ?? null, unchanged);
+      return this.toView(batch, user?.displayName ?? hqName(batch), unchanged);
     });
   }
 
@@ -494,13 +566,15 @@ export class ImportsService {
       const users = await tx.user.findMany({
         where: {
           tenantId: actor.tenantId,
-          id: { in: [...new Set(batches.map((b) => b.createdBy))] },
+          id: { in: [...new Set(batches.flatMap((b) => (b.createdBy ? [b.createdBy] : [])))] },
         },
         select: { id: true, displayName: true },
       });
       const names = new Map(users.map((u) => [u.id, u.displayName]));
       return {
-        items: batches.map((b) => this.toView(b, names.get(b.createdBy) ?? null, 0)),
+        items: batches.map((b) =>
+          this.toView(b, (b.createdBy ? names.get(b.createdBy) : null) ?? hqName(b), 0),
+        ),
         total,
         page: query.page,
         pageSize: query.pageSize,
@@ -625,6 +699,9 @@ export class ImportsService {
 
   /** What the uploader may set as a doctor fee: the hospital-wide fee and any branch, or only own branches. */
   private async feeScopeOf(): Promise<{ wide: boolean; branches: ReadonlySet<string> }> {
+    if (getContext()?.hqActor) {
+      return { wide: true, branches: new Set<string>() }; // HQ sets up the whole hospital
+    }
     const wide = (await this.access.hospitalWideBranches('opd.prices.write', 'OPD')).length > 0;
     return {
       wide,
@@ -657,6 +734,9 @@ export class ImportsService {
       const sheet = await readSheet(buffer, type);
       const now = this.clock.now();
       const feeScope = await this.feeScopeOf();
+      if (type === 'STAFF') {
+        this.credentialSinks.set(id, []);
+      }
       await this.engine.post(
         {
           tenantId: actor.tenantId,
@@ -674,8 +754,16 @@ export class ImportsService {
           });
         },
       );
+      // the transaction committed: only now do the one-time passwords go to the person who made the upload
+      const made = this.credentialSinks.get(id);
+      const hq = getContext()?.hqActor;
+      if (made && hq) {
+        this.vault.put(actor.tenantId, id, hq.id, made);
+      }
     } catch (error) {
       await this.recordPostFailure(actor, id, error);
+    } finally {
+      this.credentialSinks.delete(id);
     }
   }
 
@@ -726,7 +814,7 @@ export class ImportsService {
         // Valid at the preview, not valid now: the data changed since. Nothing is saved.
         throw new ImportStaleError(row.issue?.reason ?? 'ROW_CHANGED', row.rowNumber);
       }
-      const done = await this.applyRow(tx, actor, row.data);
+      const done = await this.applyRow(tx, actor, row.data, this.credentialSinks.get(batchId));
       await tx.importBatchRow.update({
         where: { id: was.id },
         data: {
@@ -759,6 +847,7 @@ export class ImportsService {
     tx: TenantTx,
     actor: Actor,
     data: RowData,
+    credentials: StaffCredential[] = [],
   ): Promise<{
     action: 'CREATE' | 'UPDATE' | 'NONE';
     entityType: string;
@@ -767,6 +856,20 @@ export class ImportsService {
     priceVersion: boolean;
   }> {
     const tenantId = actor.tenantId;
+    if (data.kind === 'STAFF') {
+      const saved = await saveStaffRow(tx, tenantId, data, {
+        passwords: this.passwords,
+        codes: this.staffCodes,
+        credentials,
+      });
+      return {
+        action: saved.action,
+        entityType: 'user',
+        entityId: saved.entityId,
+        previous: {},
+        priceVersion: false,
+      };
+    }
     if (data.kind === 'MEDICINES') {
       const existing = await tx.medicine.findUnique({
         where: { tenantId_code: { tenantId, code: data.code } },
@@ -915,7 +1018,7 @@ export class ImportsService {
           effectiveFrom: data.startDate ?? undefined,
           branchId: data.branchId ?? null,
         },
-        actor,
+        priceActor(actor),
       );
       return {
         action: !result.changed
@@ -979,13 +1082,35 @@ export class ImportsService {
         action = 'UPDATE';
       }
     }
+    if (data.radiology && Object.keys(data.radiology).length > 0) {
+      // the Radiology profile of a scan row (the scan list upload only); a blank cell leaves a value as it is
+      const profile = await tx.radiologyScanProfile.findUnique({
+        where: { tenantId_chargeItemId: { tenantId, chargeItemId: item.id } },
+      });
+      const changed =
+        !profile ||
+        (data.radiology.contrastPossible !== undefined &&
+          data.radiology.contrastPossible !== profile.contrastPossible) ||
+        (data.radiology.preparationNote !== undefined &&
+          data.radiology.preparationNote !== profile.preparationNote);
+      if (changed) {
+        await tx.radiologyScanProfile.upsert({
+          where: { tenantId_chargeItemId: { tenantId, chargeItemId: item.id } },
+          create: { tenantId, chargeItemId: item.id, ...data.radiology },
+          update: data.radiology,
+        });
+        if (action === 'NONE') {
+          action = 'UPDATE';
+        }
+      }
+    }
     let priceVersion = false;
     if (data.active && data.amountPaise !== null) {
       const result = await this.prices.changeChargeItemPriceInTx(
         tx,
         item.id,
         { amountPaise: data.amountPaise, effectiveFrom: data.startDate ?? undefined },
-        actor,
+        priceActor(actor),
       );
       previous.amountPaise = result.previousAmountPaise;
       priceVersion = result.changed;

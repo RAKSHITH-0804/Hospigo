@@ -1,5 +1,6 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { overlayKeyDown, useOverlayLifecycle } from '@/components/ui/dialog-behavior';
 import { staffCopy } from '@/config/staff-copy';
@@ -35,7 +36,7 @@ export function Drawer({
       <button
         type="button"
         className="kit-drawer-backdrop"
-        aria-label={closeLabel}
+        aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
       />
@@ -46,6 +47,14 @@ export function Drawer({
         aria-label={label}
         className="kit-drawer"
       >
+        <button
+          type="button"
+          className="kit-drawer-close"
+          aria-label={closeLabel}
+          onClick={onClose}
+        >
+          <X aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+        </button>
         {children}
       </aside>
     </div>

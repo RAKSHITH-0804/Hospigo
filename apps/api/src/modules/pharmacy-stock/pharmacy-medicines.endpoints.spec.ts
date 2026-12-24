@@ -451,7 +451,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
     it('sending the same values again changes nothing and writes no audit entry (replay)', async () => {
       const med = await made({ name: 'Steady' });
       const before = await owner.auditLog.count({
-        where: { tenantId: A.tenant, entityId: med.id },
+        where: { tenantId: A.tenant, entityId: med.id, source: 'EXPLICIT' },
       });
       for (let i = 0; i < 3; i += 1) {
         const res = await http()
@@ -460,9 +460,12 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
           .send({ name: 'Steady', unitsPerPack: 1 });
         expect(res.status).toBe(200);
       }
-      expect(await owner.auditLog.count({ where: { tenantId: A.tenant, entityId: med.id } })).toBe(
-        before,
-      );
+      // a no-change replay writes no data-change line (the request itself is logged by the central log as an AUTO line)
+      expect(
+        await owner.auditLog.count({
+          where: { tenantId: A.tenant, entityId: med.id, source: 'EXPLICIT' },
+        }),
+      ).toBe(before);
     });
 
     it('the code never changes (a different code is refused, the same code is accepted)', async () => {
@@ -630,7 +633,7 @@ describe('Pharmacy medicine master (HTTP, hospigo_test)', () => {
       expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
       expect(await owner.pharmacyBranchMedicine.count({ where: { medicineId: med.id } })).toBe(1);
       const audits = await owner.auditLog.findMany({
-        where: { tenantId: A.tenant, entityId: med.id, branchId: A.main },
+        where: { tenantId: A.tenant, entityId: med.id, branchId: A.main, source: 'EXPLICIT' },
       });
       expect(audits.length).toBeGreaterThanOrEqual(1);
       expect(

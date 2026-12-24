@@ -661,6 +661,7 @@ export class PatientsService {
           action: 'PATIENT_VIEW',
           entityType: 'patient',
           entityId: patient.id,
+          entityLabel: patient.uhid,
           metadata: {},
         },
       });

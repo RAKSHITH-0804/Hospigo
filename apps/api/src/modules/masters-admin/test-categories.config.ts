@@ -1,3 +1,8 @@
+import {
+  RADIOLOGY_MODALITY_CODES,
+  type RadiologyModalityCode,
+} from '../radiology-core/radiology.config';
+
 /** Phase 3: category and modality of a test (charge item). No UI text here (the web has its own copy file). */
 export const CHARGE_ITEM_CATEGORIES = ['LAB', 'RADIOLOGY'] as const;
 export type ChargeItemCategoryCode = (typeof CHARGE_ITEM_CATEGORIES)[number];
@@ -6,10 +11,11 @@ export type ChargeItemCategoryCode = (typeof CHARGE_ITEM_CATEGORIES)[number];
  * The kinds of scan a RADIOLOGY test may name. The API is the one place that knows the list; the web
  * screen gets it in the answer of GET /settings/tests and only adds the words for each code.
  */
-export const RADIOLOGY_MODALITIES = ['XRAY', 'USG', 'CT', 'MRI', 'OTHER'] as const;
-export type ModalityCode = (typeof RADIOLOGY_MODALITIES)[number];
+export const RADIOLOGY_MODALITIES = RADIOLOGY_MODALITY_CODES;
+export type ModalityCode = RadiologyModalityCode;
 
-type SuggestedModality = Exclude<ModalityCode, 'OTHER'>;
+/** The kinds the name-based suggestion can tell apart (the other kinds are chosen by hand). */
+type SuggestedModality = 'XRAY' | 'USG' | 'CT' | 'MRI';
 
 /** What the suggestion list looks for in the NAME of a lab test (case does not matter). Nothing moves by itself. */
 export const MODALITY_NAME_PATTERNS: Record<SuggestedModality, readonly RegExp[]> = {

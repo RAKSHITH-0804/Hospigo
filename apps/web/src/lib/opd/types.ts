@@ -2,6 +2,9 @@
 
 export type VisitType = 'NEW' | 'FOLLOW_UP';
 
+/** Every kind of visit the API may return: the two a reception creates, a scan raised without a consultation, and a report review. */
+export type VisitKind = VisitType | 'SCAN_ORDER' | 'REPORT_REVIEW';
+
 export type OpdDoctor = {
   id: string;
   code: string;
@@ -90,7 +93,7 @@ export type BillView = {
 export type VisitView = {
   id: string;
   status: 'AWAITING_PAYMENT' | 'WAITING' | 'IN_CONSULTATION' | 'COMPLETED' | 'CANCELLED';
-  visitType: VisitType;
+  visitType: VisitKind;
   visitDate: string;
   branch: { id: string; name: string };
   patient: {
@@ -102,7 +105,8 @@ export type VisitView = {
     ageYears: number | null;
     age: { years: number; months: number; days: number } | null;
   };
-  doctor: { id: string; code: string; name: string };
+  /** Null only for a reception scan order of a walk-in (visitType SCAN_ORDER). */
+  doctor: { id: string; code: string; name: string } | null;
   previousVisitId: string | null;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
@@ -165,7 +169,7 @@ export type OverviewVisit = {
   visitDate: string;
   createdAt: string;
   status: VisitView['status'];
-  visitType: VisitType;
+  visitType: VisitKind;
   token: { label: string } | null;
   doctor: { name: string; department: string | null };
   /** The words reception typed: the only clinical-looking line reception ever gets. */

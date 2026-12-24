@@ -134,7 +134,9 @@ describe('doctor Tests box on the consultation screen', () => {
     });
     renderScreen();
     await search('mock');
-    expect(sent()).toEqual(['GET /api/staff/opd/investigations/tests?q=mock&limit=10']);
+    expect(sent()).toEqual([
+      'GET /api/staff/opd/investigations/tests?q=mock&limit=10&withCategory=true',
+    ]);
     expect(screen.queryByText(/₹/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Mock Test 001' }));
     expect(screen.getByText(/Mock Test 001 · Ordered/)).toBeTruthy();

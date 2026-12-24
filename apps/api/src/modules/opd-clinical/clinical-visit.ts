@@ -9,6 +9,8 @@ export const CLINICAL_VISIT_SELECT = {
   id: true,
   branchId: true,
   status: true,
+  visitType: true,
+  previousVisitId: true,
   visitDate: true,
   tokenNo: true,
   tokenDate: true,
@@ -31,11 +33,27 @@ export const CLINICAL_VISIT_SELECT = {
   doctor: { select: { id: true, code: true, user: { select: { displayName: true } } } },
 } as const;
 
-export type ClinicalVisitRow = Prisma.OpdVisitGetPayload<{ select: typeof CLINICAL_VISIT_SELECT }>;
+type RawClinicalVisitRow = Prisma.OpdVisitGetPayload<{ select: typeof CLINICAL_VISIT_SELECT }>;
+
+/** A visit the clinical screens work with: it always has its doctor (a reception scan order has none and is never clinical). */
+export type ClinicalVisitRow = Omit<RawClinicalVisitRow, 'doctor' | 'doctorProfileId'> & {
+  doctor: NonNullable<RawClinicalVisitRow['doctor']>;
+  doctorProfileId: string;
+};
+
+/** The same row with its doctor, or null when it has none (a SCAN_ORDER visit): such a visit is never shown as a consultation. */
+export function withDoctor(row: RawClinicalVisitRow): ClinicalVisitRow | null {
+  return row.doctor && row.doctorProfileId
+    ? { ...row, doctor: row.doctor, doctorProfileId: row.doctorProfileId }
+    : null;
+}
 
 export type VisitSummary = {
   id: string;
   status: string;
+  /** NEW, FOLLOW_UP or REPORT_REVIEW (a review has no token and links to the earlier visit). */
+  visitType: string;
+  previousVisitId: string | null;
   visitDate: string;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
@@ -82,6 +100,8 @@ export function toVisitSummary(
   return {
     id: row.id,
     status: row.status,
+    visitType: row.visitType,
+    previousVisitId: row.previousVisitId,
     visitDate: isoDate(row.visitDate),
     token:
       row.tokenNo !== null && row.tokenDate !== null
@@ -149,11 +169,12 @@ export async function lockVisit(
       ? await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id FROM opd_visits
            WHERE id = ${visitId} AND tenant_id = ${actor.tenantId} AND branch_id = ${actor.branchId}
+             AND visit_type <> 'SCAN_ORDER'
            FOR UPDATE`
       : await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id FROM opd_visits
            WHERE id = ${visitId} AND tenant_id = ${actor.tenantId} AND branch_id = ${actor.branchId}
-             AND doctor_profile_id = ${own}
+             AND doctor_profile_id = ${own} AND visit_type <> 'SCAN_ORDER'
            FOR UPDATE`;
   if (rows.length === 0) {
     throw clinicalError(404, ClinicalErrorCode.VISIT_NOT_FOUND);
@@ -172,12 +193,15 @@ export async function findClinicalVisit(
       id: visitId,
       tenantId: actor.tenantId,
       branchId: actor.branchId,
+      // a reception scan order is not a consultation
+      visitType: { not: 'SCAN_ORDER' },
       ...(own ? { doctorProfileId: own } : {}),
     },
     select: CLINICAL_VISIT_SELECT,
   });
-  if (!row) {
+  const visit = row ? withDoctor(row) : null;
+  if (!visit) {
     throw clinicalError(404, ClinicalErrorCode.VISIT_NOT_FOUND);
   }
-  return row;
+  return visit;
 }

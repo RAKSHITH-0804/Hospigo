@@ -64,6 +64,13 @@ export const FIXTURE_PHARMACY_PEOPLE = {
   pharmacyAdmin: 'Priya Sharma',
 } as const;
 
+/** The Radiology people of the browser tests (from the Radiology starting sets). */
+export const FIXTURE_RADIOLOGY_PEOPLE = {
+  radiologist: 'Rohan Mehta',
+  technician: 'Suresh Pillai',
+  admin: 'Anjali Nair',
+} as const;
+
 /** "Sunita Deshpande" at lakeshore -> sunita.deshpande@lakeshore.example.org */
 export const emailOfPerson = (name: string, slug: string): string =>
   `${name

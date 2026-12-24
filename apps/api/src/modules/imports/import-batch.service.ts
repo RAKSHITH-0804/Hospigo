@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { getContext } from '../../common/request-context';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import type { ImportBatchStatus, ImportExceptionStatus, Prisma } from '../../generated/prisma';
 
@@ -17,7 +18,7 @@ export class ImportBatchService {
   async createBatch(input: {
     tenantId: string;
     importTypeId: string;
-    createdBy: string;
+    createdBy: string | null;
     templateVersion: string;
     fileStorageKey: string;
     fileSha256: string;
@@ -41,6 +42,9 @@ export class ImportBatchService {
             fileSha256: input.fileSha256,
             fileNameOriginal: input.fileNameOriginal,
             createdBy: input.createdBy,
+            // an upload an Indigo person makes FOR the hospital is theirs, never a hospital person's
+            createdByHqUserId: getContext()?.hqActor?.id ?? null,
+            createdByHqName: getContext()?.hqActor?.name ?? null,
           },
         });
         await this.audit(tx, {
@@ -67,7 +71,7 @@ export class ImportBatchService {
   async markPreviewed(input: {
     tenantId: string;
     batchId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     totalRows?: number;
     validRows?: number;
     exceptionRows?: number;
@@ -82,12 +86,17 @@ export class ImportBatchService {
     });
   }
 
-  async approve(input: { tenantId: string; batchId: string; actorUserId: string }): Promise<void> {
+  async approve(input: {
+    tenantId: string;
+    batchId: string;
+    actorUserId: string | null;
+  }): Promise<void> {
     const now = this.clock.now();
     await this.transition(input.tenantId, input.batchId, input.actorUserId, 'APPROVED', {
       expectedFrom: ['PREVIEWED'],
       extra: {
         approvedBy: input.actorUserId,
+        approvedByHqUserId: getContext()?.hqActor?.id ?? null,
         approvedAt: now,
       },
     });
@@ -99,7 +108,12 @@ export class ImportBatchService {
    * change commit together or not at all (Step 8b: the Excel upload applies its rows here).
    */
   async post(
-    input: { tenantId: string; batchId: string; actorUserId: string; timeoutMs?: number },
+    input: {
+      tenantId: string;
+      batchId: string;
+      actorUserId: string | null;
+      timeoutMs?: number;
+    },
     apply?: (tx: TenantTx) => Promise<void>,
   ): Promise<void> {
     const now = this.clock.now();
@@ -149,7 +163,7 @@ export class ImportBatchService {
   async undo(input: {
     tenantId: string;
     batchId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     reason: string;
   }): Promise<void> {
     if (!input.reason.trim()) {
@@ -193,7 +207,7 @@ export class ImportBatchService {
   async fail(input: {
     tenantId: string;
     batchId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     errorMessage: string;
   }): Promise<void> {
     // DRAFT|PREVIEWED only: concurrent approve vs fail must be mutually exclusive.
@@ -214,7 +228,11 @@ export class ImportBatchService {
    * cancelled state, and a posted batch can never be taken back: Step 8b, decision 2).
    * The batch row is locked, so a cancel and a post at the same moment cannot both succeed.
    */
-  async cancel(input: { tenantId: string; batchId: string; actorUserId: string }): Promise<void> {
+  async cancel(input: {
+    tenantId: string;
+    batchId: string;
+    actorUserId: string | null;
+  }): Promise<void> {
     await this.transition(input.tenantId, input.batchId, input.actorUserId, 'FAILED', {
       expectedFrom: ['DRAFT', 'PREVIEWED', 'APPROVED'],
       extra: { runStatus: 'CANCELLED', errorMessage: null },
@@ -231,7 +249,7 @@ export class ImportBatchService {
     rowId: string;
     reasonCode: string;
     message: string;
-    actorUserId: string;
+    actorUserId: string | null;
   }): Promise<{ id: string }> {
     return this.tenantDb.withTenant(async (tx) => {
       await tx.importBatchRow.update({
@@ -268,7 +286,7 @@ export class ImportBatchService {
   async resolveException(input: {
     tenantId: string;
     exceptionId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     note: string;
     status?: Extract<ImportExceptionStatus, 'RESOLVED' | 'DISMISSED'>;
   }): Promise<void> {
@@ -309,7 +327,7 @@ export class ImportBatchService {
   private async transition(
     tenantId: string,
     batchId: string,
-    actorUserId: string,
+    actorUserId: string | null,
     to: ImportBatchStatus,
     options: {
       expectedFrom: ImportBatchStatus[];
@@ -368,7 +386,7 @@ export class ImportBatchService {
     tx: TenantTx,
     input: {
       tenantId: string;
-      actorUserId: string;
+      actorUserId: string | null;
       batchId: string;
       from: string | null;
       to: string;

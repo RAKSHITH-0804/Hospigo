@@ -17,6 +17,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import { OPD_PRICES_CONFIG } from '../opd-prices/opd-prices.config';
 import { LEAVE_REQUEST_LIMITS, LeaveRequestsService } from './leave-requests.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -65,6 +66,7 @@ export class LeaveRequestsController {
   }
 
   @Get('doctor-profiles/me/leave-requests')
+  @NotSensitive()
   @RequirePermission('opd.doctors.own', { module: 'OPD' })
   @ApiOperation({
     summary: 'The leave requests of the signed-in doctor, newest first, with their state',
@@ -82,6 +84,7 @@ export class LeaveRequestsController {
   }
 
   @Get('opd/leave-requests/pending-count')
+  @NotSensitive()
   @RequirePermission('opd.doctors.write', { module: 'OPD' })
   @ApiOperation({ summary: 'How many leave requests wait for a decision (the menu number)' })
   async pendingCount(@Req() req: HttpReq) {
@@ -89,6 +92,7 @@ export class LeaveRequestsController {
   }
 
   @Get('opd/leave-requests')
+  @NotSensitive()
   @RequirePermission('opd.doctors.write', { module: 'OPD' })
   @ApiOperation({
     summary:

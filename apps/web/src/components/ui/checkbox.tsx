@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type ChoiceProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
@@ -11,12 +11,25 @@ function makeChoice(type: 'checkbox' | 'radio') {
     { label, hint, className, disabled, ...props },
     ref,
   ) {
+    const id = useId();
     return (
       <label className={cn('kit-choice', className)} data-disabled={disabled ? 'true' : undefined}>
-        <input ref={ref} type={type} disabled={disabled} {...props} />
+        <input
+          ref={ref}
+          type={type}
+          disabled={disabled}
+          // the name is the label only; the hint under it is the description
+          aria-labelledby={hint ? `${id}-label` : undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          {...props}
+        />
         <span className="kit-choice-text">
-          <span>{label}</span>
-          {hint ? <span className="kit-choice-hint">{hint}</span> : null}
+          <span id={`${id}-label`}>{label}</span>
+          {hint ? (
+            <span id={`${id}-hint`} className="kit-choice-hint">
+              {hint}
+            </span>
+          ) : null}
         </span>
       </label>
     );

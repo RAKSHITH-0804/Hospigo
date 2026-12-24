@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import PatientsPage from '@/app/app/patients/page';
 import NewPatientPage from '@/app/app/patients/new/page';
@@ -323,8 +323,122 @@ describe('patients pages', () => {
       canEditSymptoms: false,
       canSeeTests: false,
       canViewHistory: false,
+      canSeeConsultation: false,
+      // a Report review needs its own code and Radiology on
+      canRaiseReportReview: false,
       visitsTab: { status: 'noAccess' },
       billsTab: { status: 'noAccess' },
+      // no Radiology report right: the Reports tab is not offered
+      reportsTab: null,
+    });
+  });
+
+  it('record page: the Report review button needs opd.reportreview.create AND Radiology on for the branch', async () => {
+    fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
+    const check = async (session: ReturnType<typeof hospitalSession>) => {
+      requireKindMock.mockResolvedValue(session);
+      const view = render(await PatientRecordPage(idParams));
+      const value = propsOf('patient-record').canRaiseReportReview;
+      view.unmount();
+      return value;
+    };
+    const codes = ['patients.registry.read', 'opd.reportreview.create'];
+    expect(await check(hospitalSession(codes))).toBe(false);
+    expect(await check(hospitalSession(codes, { enabledModules: [{ code: 'RADIOLOGY' }] }))).toBe(
+      true,
+    );
+    expect(
+      await check(
+        hospitalSession(['patients.registry.read'], { enabledModules: [{ code: 'RADIOLOGY' }] }),
+      ),
+    ).toBe(false);
+  });
+
+  describe('record page: Reports tab and Consultation column (Radiology batch 2, item E)', () => {
+    const REPORTS_PATH = '/radiology/patients/p1/reports';
+    const reportsPage = { items: [{ id: 's1' }], total: 1, page: 1, pageSize: 10 };
+    const RADIOLOGY_ON = { enabledModules: [{ code: 'OPD' }, { code: 'RADIOLOGY' }] };
+
+    function withReports(reportsResult: unknown) {
+      return async (requested: string) =>
+        requested === CONFIG_PATH
+          ? ok(formConfig)
+          : requested === REPORTS_PATH
+            ? reportsResult
+            : requested === OVERVIEW_PATH
+              ? ok(overviewData)
+              : ok(patient);
+    }
+
+    it('asks for the scan reports only with the report right AND Radiology on for the branch', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], RADIOLOGY_ON),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      render(await PatientRecordPage(idParams));
+      expect(fetchMock).toHaveBeenCalledWith(REPORTS_PATH, { page: 1, pageSize: 10 });
+      expect(propsOf('patient-record').reportsTab).toEqual({ status: 'ok', data: reportsPage });
+    });
+
+    it('never asks for them when Radiology is off or the right is missing', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], {
+          enabledModules: [{ code: 'OPD' }],
+        }),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      const first = render(await PatientRecordPage(idParams));
+      expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain(REPORTS_PATH);
+      expect(propsOf('patient-record').reportsTab).toBeNull();
+      first.unmount();
+      fetchMock.mockClear();
+      requireKindMock.mockResolvedValue(hospitalSession(['patients.registry.read'], RADIOLOGY_ON));
+      render(await PatientRecordPage(idParams));
+      expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain(REPORTS_PATH);
+      expect(propsOf('patient-record').reportsTab).toBeNull();
+    });
+
+    it('reads the page from the address; a refusal or not found is "not available", another failure is shown calmly', async () => {
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['patients.registry.read', 'radiology.report.read'], RADIOLOGY_ON),
+      );
+      fetchMock.mockImplementation(withReports(ok(reportsPage)));
+      const first = render(
+        await PatientRecordPage({
+          ...idParams,
+          searchParams: Promise.resolve({ rp: '3', tab: 'reports' }),
+        }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(REPORTS_PATH, { page: 3, pageSize: 10 });
+      expect(propsOf('patient-record').initialTab).toBe('reports');
+      first.unmount();
+      for (const status of ['forbidden', 'notFound']) {
+        fetchMock.mockImplementation(withReports({ status }));
+        const r = render(await PatientRecordPage(idParams));
+        expect(propsOf('patient-record').reportsTab).toEqual({ status: 'noAccess' });
+        r.unmount();
+      }
+      fetchMock.mockImplementation(withReports({ status: 'error', code: 'UNAVAILABLE' }));
+      render(await PatientRecordPage(idParams));
+      expect(propsOf('patient-record').reportsTab).toMatchObject({ status: 'error' });
+    });
+
+    it('the Consultation column follows the print right or the history right, nothing else', async () => {
+      for (const [codes, shown] of [
+        [['patients.registry.read'], false],
+        [['patients.registry.read', 'opd.visits.read'], false],
+        [['patients.registry.read', 'opd.prints.clinical'], true],
+        [['patients.registry.read', 'patients.history.view_all'], true],
+      ] as const) {
+        requireKindMock.mockResolvedValue(hospitalSession([...codes]));
+        fetchMock.mockImplementation(byPath(ok(formConfig), ok(patient)));
+        const r = render(await PatientRecordPage(idParams));
+        expect([codes.join(','), propsOf('patient-record').canSeeConsultation]).toEqual([
+          codes.join(','),
+          shown,
+        ]);
+        r.unmount();
+      }
     });
   });
 
@@ -523,16 +637,24 @@ describe('patients pages', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('/app/settings lists every section the user may see (the section chooser)', async () => {
+    it('/app/settings has no page of its own: it opens the first section the person may use', async () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
-      render(await SettingsIndexPage());
-      const grid = screen.getByTestId('settings-choose');
-      const first = SETTINGS_SECTIONS[0]!;
-      expect(
-        within(grid)
-          .getByRole('link', { name: staffCopy.settings.sections[first.copyKey] })
-          .getAttribute('href'),
-      ).toBe(first.route);
+      await expect(SettingsIndexPage()).rejects.toThrow(`REDIRECT:${SETTINGS_SECTIONS[0]!.route}`);
+      // a Pharmacy Admin without the hospital settings right lands on a Pharmacy section
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['pharmacy.settings.write'], { enabledModules: [{ code: 'PHARMACY' }] }),
+      );
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
+      // the Upload lists right does not push the Pharmacy set-up out of first place
+      requireKindMock.mockResolvedValue(
+        hospitalSession(['pharmacy.settings.write', 'pharmacy.masters.write'], {
+          enabledModules: [{ code: 'PHARMACY' }],
+        }),
+      );
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
+      // a person with only an upload right lands on Upload lists
+      requireKindMock.mockResolvedValue(hospitalSession(['pharmacy.masters.write']));
+      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/upload-lists');
     });
 
     it('/app/settings sends a person with no settings right to the staff home', async () => {
@@ -544,8 +666,14 @@ describe('patients pages', () => {
       requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
       fetchMock.mockResolvedValue(ok(info));
       const { unmount } = render(await SettingsSectionPage(section('patient-registration')));
-      expect(screen.getByRole('heading', { name: staffCopy.settings.title })).toBeTruthy();
-      expect(screen.getByText(staffCopy.settings.description)).toBeTruthy();
+      // one title only: the section name (the "Settings" title and its intro sentence are not repeated)
+      expect(
+        screen.getByRole('heading', {
+          level: 1,
+          name: staffCopy.settings.sections.patientRegistration,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText(staffCopy.settings.description)).toBeNull();
       expect(fetchMock).toHaveBeenCalledWith('/settings/patient-fields');
       // only this section's data is fetched: the number screens have their own page
       expect(fetchMock).not.toHaveBeenCalledWith('/patients/uhid/start-number');
@@ -792,6 +920,10 @@ describe('patients pages', () => {
           'pharmacy-prescriptions': 'pharmacy.settings.write',
           'pharmacy-stock': 'pharmacy.settings.write',
           'pharmacy-orders': 'pharmacy.settings.write',
+          // the Radiology set-up needs its own permission only
+          'radiology-scans': 'radiology.catalogue.read',
+          'radiology-consumables': 'radiology.stock.adjust',
+          'radiology-options': 'radiology.settings.write',
         };
         expect(entry.permission).toBe(own[entry.id] ?? 'hospital.settings.read');
       }

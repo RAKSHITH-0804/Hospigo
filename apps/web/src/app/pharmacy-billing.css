@@ -456,10 +456,18 @@ a.pb-tile:hover {
 
 /* ---- lists with filters (bills, customers, dues, returns...) ---- */
 .pb-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-pb-filter-min)), 1fr));
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--sp-3);
+}
+.pb-filters > * {
+  flex: 1 1 var(--size-pb-filter-min);
+  min-width: 0;
+}
+/* the status tabs keep their own width, on the same line as the fields when there is room */
+.pb-filters > .kit-filters {
+  flex: 0 0 auto;
 }
 .pb-facts {
   display: flex;

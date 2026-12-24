@@ -10,22 +10,25 @@ import { BranchChip } from '@/components/shell/branch-chip';
 import { BranchSwitcher } from '@/components/shell/branch-switcher';
 import { BranchSync } from '@/components/shell/branch-sync';
 import { PendingLeaveBadge } from '@/components/opd/pending-leave';
+import { ReportNoticesBadge } from '@/components/radiology/report-notices';
 import { NavIcon } from '@/components/shell/nav-icon';
 import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
 import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
+import { RadiologyModeNav, type RadiologyNavEntry } from '@/components/shell/radiology-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
-import { ApprovalsBell, PendingBadge } from '@/components/opd/pending-approvals';
+import { NotificationBell } from '@/components/notifications/notification-bell';
+import { PendingBadge } from '@/components/opd/pending-approvals';
 import { UserMenu } from '@/components/shell/user-menu';
 import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
-import { WIDE_SCREEN_QUERY } from '@/config/layout';
+import { RAIL_SCREEN_QUERY, WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
 import { cn } from '@/lib/utils';
-import { activeMainHref, isPharmacyPath } from '@/lib/nav/active-item';
+import { activeMainHref, isPharmacyPath, isRadiologyPath } from '@/lib/nav/active-item';
 import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 
 export type ShellNavGroup = {
@@ -35,15 +38,18 @@ export type ShellNavGroup = {
 
 function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | undefined {
   return items
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+    .filter((item) => {
+      const own = item.match ?? item.href;
+      return pathname === own || pathname.startsWith(`${own}/`);
+    })
+    .sort((a, b) => (b.match ?? b.href).length - (a.match ?? a.href).length)[0];
 }
 
 /** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
 function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
   const labels = staffCopy.nav.groups;
   const modules = new Set(['ipd', 'pharmacy', 'lab']);
-  const manage = new Set(['administration', 'settings']);
+  const manage = new Set(['administration', 'activity', 'settings']);
   const out: ShellNavGroup[] = [
     {
       label: labels.workspace,
@@ -93,6 +99,7 @@ function NavLinks({
   collapsed,
   onNavigate,
   pharmacyGroups,
+  radiologyItems,
   settingsGroups,
   showHospitalMenuLink,
 }: {
@@ -102,6 +109,8 @@ function NavLinks({
   onNavigate?: () => void;
   /** The Pharmacy menu; inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  /** The Radiology menu; inside Radiology the sidebar shows only this (Radiology mode). */
+  radiologyItems?: RadiologyNavEntry[];
   settingsGroups?: SettingsNavGroup[];
   showHospitalMenuLink?: boolean;
 }) {
@@ -109,20 +118,22 @@ function NavLinks({
   const activeHref = activeMainHref(pathname, flat);
   const ref = useRef<HTMLElement>(null);
   const pharmacyMode = isPharmacyPath(pathname) && !!pharmacyGroups && pharmacyGroups.length > 0;
+  const radiologyMode = isRadiologyPath(pathname) && !!radiologyItems && radiologyItems.length > 0;
 
   useEffect(() => {
-    if (pharmacyMode) return;
+    if (pharmacyMode || radiologyMode) return;
     // jsdom has no scrollIntoView; a browser scrolls only when the item is out of sight
     ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({
       block: 'nearest',
     });
-  }, [pathname, pharmacyMode]);
+  }, [pathname, pharmacyMode, radiologyMode]);
 
   if (
     !pharmacyMode &&
+    !radiologyMode &&
     settingsGroups &&
     settingsGroups.length > 0 &&
-    (pathname === '/app/settings' || pathname.startsWith('/app/settings/'))
+    pathname.startsWith('/app/settings/')
   ) {
     return (
       <SettingsModeNav
@@ -130,6 +141,19 @@ function NavLinks({
         pathname={pathname}
         collapsed={collapsed}
         homeHref={flat[0]?.href ?? '/app'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  if (radiologyMode) {
+    return (
+      <RadiologyModeNav
+        items={radiologyItems!}
+        pathname={pathname}
+        collapsed={collapsed}
+        showHospitalLink={showHospitalMenuLink !== false}
+        hospitalHref={flat[0]?.href ?? '/app'}
         onNavigate={onNavigate}
       />
     );
@@ -177,7 +201,8 @@ function NavLinks({
                     {item.label}
                   </span>
                   {item.href === '/app/opd' ? <PendingBadge /> : null}
-                  {item.href === '/app/administration' ? <PendingLeaveBadge /> : null}
+                  {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
+                  {item.icon === 'administration' ? <PendingLeaveBadge /> : null}
                 </Link>
               );
               if (!collapsed) {
@@ -210,9 +235,12 @@ export function AppShell({
   hospitalName,
   workspaceHint,
   profileHref,
-  canApprove = false,
+  userId,
+  photoVersion,
+  photoKind,
   extra,
   pharmacyGroups,
+  radiologyItems,
   settingsGroups,
   pharmacyOnly = false,
   children,
@@ -234,12 +262,17 @@ export function AppShell({
   workspaceHint?: string | null;
   /** Link to the doctor's own profile page (only given to people who have a doctor profile). */
   profileHref?: string | null;
+  /** For the photo in the top-right chip (the initials stay without one). */
+  userId?: string | null;
+  photoVersion?: string | null;
+  photoKind?: 'HOSPITAL' | 'HQ';
   /** The person may approve refunds and cancellations: the bell and the badges are shown. */
-  canApprove?: boolean;
   /** Something for the top bar (for example the Indigo hospital switch). */
   extra?: ReactNode;
   /** The Pharmacy menu: inside the Pharmacy the sidebar shows only this (Pharmacy mode). */
   pharmacyGroups?: ShellSubGroup[];
+  /** The Radiology menu: inside Radiology the sidebar shows only this (Radiology mode). */
+  radiologyItems?: RadiologyNavEntry[];
   /** The Settings menu: inside Settings the sidebar shows only this (Settings mode). */
   settingsGroups?: SettingsNavGroup[];
   /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
@@ -249,6 +282,8 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [collapseReady, setCollapseReady] = useState(false);
+  // 768 to 1023 wide: the sidebar is always the icon rail (the person's own collapse choice applies from 1024)
+  const [rail, setRail] = useState(false);
   const [modKey, setModKey] = useState<string>(staffCopy.shell.sidebarShortcutCtrl);
   const panelId = useId();
   const navId = useId();
@@ -289,6 +324,17 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const query = window.matchMedia(RAIL_SCREEN_QUERY);
+    setRail(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setRail(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const key = event.key.toLowerCase();
       if (key !== 'b' || !(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -310,6 +356,15 @@ export function AppShell({
   }, []);
 
   const flatItems = flattenGroups(resolvedGroups);
+  // Settings has about twenty sections that all share one icon, so an icon rail cannot tell them apart: the
+  // full sidebar stays on a tablet there.
+  const settingsMode =
+    !!settingsGroups &&
+    settingsGroups.length > 0 &&
+    pathname.startsWith('/app/settings/') &&
+    !isPharmacyPath(pathname) &&
+    !isRadiologyPath(pathname);
+  const railActive = rail && !settingsMode;
   const currentItem = matchNavItem(flatItems, pathname);
   const homeHref = flatItems[0]?.href;
   const crumbs: Crumb[] = [];
@@ -335,34 +390,36 @@ export function AppShell({
 
   function renderSidebar(onNavigate?: () => void, options?: { allowCollapse?: boolean }) {
     const allowCollapse = options?.allowCollapse !== false;
-    const collapsedHere = allowCollapse && collapseReady && collapsed;
+    const showRail = allowCollapse && railActive;
+    const collapsedHere = showRail || (allowCollapse && collapseReady && collapsed);
     const actionLabel = collapsedHere
       ? staffCopy.shell.expandSidebar
       : staffCopy.shell.collapseSidebar;
-    const collapseControl = allowCollapse ? (
-      <Tooltip
-        side="right"
-        content={
-          <span className="ui-tooltip-with-kbd">
-            <span>{actionLabel}</span>
-            <Kbd>
-              {modKey} {staffCopy.shell.sidebarShortcutKey}
-            </Kbd>
-          </span>
-        }
-      >
-        <button
-          type="button"
-          className="shell-collapse-button"
-          aria-label={actionLabel}
-          aria-expanded={!collapsedHere}
-          aria-controls={navId}
-          onClick={toggleCollapsed}
+    const collapseControl =
+      allowCollapse && !showRail ? (
+        <Tooltip
+          side="right"
+          content={
+            <span className="ui-tooltip-with-kbd">
+              <span>{actionLabel}</span>
+              <Kbd>
+                {modKey} {staffCopy.shell.sidebarShortcutKey}
+              </Kbd>
+            </span>
+          }
         >
-          <PanelLeft aria-hidden="true" className="shell-menu-icon" />
-        </button>
-      </Tooltip>
-    ) : null;
+          <button
+            type="button"
+            className="shell-collapse-button"
+            aria-label={actionLabel}
+            aria-expanded={!collapsedHere}
+            aria-controls={navId}
+            onClick={toggleCollapsed}
+          >
+            <PanelLeft aria-hidden="true" className="shell-menu-icon" />
+          </button>
+        </Tooltip>
+      ) : null;
 
     return (
       <>
@@ -414,6 +471,7 @@ export function AppShell({
             collapsed={collapsedHere}
             onNavigate={onNavigate}
             pharmacyGroups={pharmacyGroups}
+            radiologyItems={radiologyItems}
             settingsGroups={settingsGroups}
             showHospitalMenuLink={!pharmacyOnly}
           />
@@ -434,7 +492,10 @@ export function AppShell({
             {staffCopy.skipToMain}
           </a>
           <aside
-            className={cn('shell-sidebar', collapseReady && collapsed && 'is-collapsed')}
+            className={cn(
+              'shell-sidebar',
+              (railActive || (collapseReady && collapsed)) && 'is-collapsed',
+            )}
             data-testid="shell-sidebar"
           >
             {renderSidebar(undefined, { allowCollapse: true })}
@@ -487,7 +548,7 @@ export function AppShell({
                   )
                 ) : null}
 
-                <ApprovalsBell enabled={canApprove} />
+                <NotificationBell />
                 {userDisplayName && userEmail ? (
                   <UserMenu
                     displayName={userDisplayName}
@@ -496,6 +557,9 @@ export function AppShell({
                     branchName={branchName}
                     hospitalName={hospitalName}
                     profileHref={profileHref}
+                    userId={userId}
+                    photoVersion={photoVersion}
+                    photoKind={photoKind}
                   />
                 ) : null}
               </div>

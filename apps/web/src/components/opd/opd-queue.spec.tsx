@@ -486,3 +486,91 @@ describe('OpdQueue', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('OpdQueue: Report review strip', () => {
+  const review = makeQueueItem({
+    id: 'rv1',
+    token: null,
+    visitType: 'REPORT_REVIEW',
+    previousVisitId: 'v0',
+    patient: { id: 'p3', uhid: 'NHEL0003', name: 'Meena Shetty', gender: 'F', ageYears: 52 },
+  });
+  const reviewCopy = staffCopy.opd.reportReview;
+
+  it('an open report review sits in its own strip at the top, tagged, with no token, and is not in the main list', () => {
+    render(
+      <OpdQueue
+        initial={queue({ items: [first, review], total: 2 })}
+        refreshSeconds={0}
+        canOpenConsultation
+        canViewNotes
+        canRecordVitals
+      />,
+    );
+    const strip = screen.getByRole('region', { name: reviewCopy.strip.heading });
+    expect(within(strip).getByText('Meena Shetty')).toBeTruthy();
+    expect(strip.querySelector('[data-slot="badge"]')?.textContent).toBe(reviewCopy.tag);
+    // the strip comes before the main list in the page
+    const all = screen.getAllByRole('table');
+    expect(all).toHaveLength(2);
+    expect(within(all[0]!).getByText('Meena Shetty')).toBeTruthy();
+    expect(within(all[1]!).queryByText('Meena Shetty')).toBeNull();
+    expect(within(all[1]!).getByText('Ravi Kumar')).toBeTruthy();
+    // the doctor can open it like any visit
+    expect(within(strip).getByRole('link', { name: copy.open }).getAttribute('href')).toContain(
+      'rv1',
+    );
+  });
+
+  it('with no report review there is no strip', () => {
+    render(
+      <OpdQueue
+        initial={queue()}
+        refreshSeconds={0}
+        canOpenConsultation
+        canViewNotes
+        canRecordVitals
+      />,
+    );
+    expect(screen.queryByRole('region', { name: reviewCopy.strip.heading })).toBeNull();
+  });
+
+  it('a finished report review is not in the strip; it stays in the list, tagged', () => {
+    render(
+      <OpdQueue
+        initial={queue({ items: [{ ...review, status: 'COMPLETED' }], total: 1 })}
+        refreshSeconds={0}
+        canOpenConsultation
+        canViewNotes
+        canRecordVitals
+      />,
+    );
+    expect(screen.queryByRole('region', { name: reviewCopy.strip.heading })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} (1)` }));
+    expect(screen.getByText(reviewCopy.tag)).toBeTruthy();
+  });
+
+  it('the Report review button shows only with the permission', () => {
+    const { rerender } = render(
+      <OpdQueue
+        initial={queue()}
+        refreshSeconds={0}
+        canOpenConsultation={false}
+        canViewNotes
+        canRecordVitals
+      />,
+    );
+    expect(screen.queryByRole('button', { name: reviewCopy.open })).toBeNull();
+    rerender(
+      <OpdQueue
+        initial={queue()}
+        refreshSeconds={0}
+        canOpenConsultation={false}
+        canViewNotes
+        canRecordVitals
+        canRaiseReportReview
+      />,
+    );
+    expect(screen.getByRole('button', { name: reviewCopy.open })).toBeTruthy();
+  });
+});

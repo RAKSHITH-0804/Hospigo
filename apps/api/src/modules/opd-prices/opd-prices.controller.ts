@@ -25,6 +25,7 @@ import {
   type PriceVisitType,
 } from './opd-prices.config';
 import { PricesService } from './prices.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -65,6 +66,7 @@ export class OpdPricesController {
   constructor(private readonly prices: PricesService) {}
 
   @Get('opd/prices')
+  @NotSensitive()
   @RequirePermission('opd.prices.write', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -91,6 +93,7 @@ export class OpdPricesController {
   }
 
   @Get('opd/prices/history')
+  @NotSensitive()
   @RequirePermission('opd.prices.write', { module: 'OPD' })
   @ApiOperation({
     summary:

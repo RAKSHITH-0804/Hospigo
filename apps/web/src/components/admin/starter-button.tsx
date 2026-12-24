@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
+import { HqSection } from '@/components/admin/hq-section';
 import { Button } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
 import { runStarter } from '@/lib/indigo/library';
@@ -31,15 +32,13 @@ export function StarterButton({ hospitalId }: { hospitalId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-[var(--space-1)]">
-      <p className="type-small font-medium">{staffCopy.setup.starterHeading}</p>
-      <p className="type-small text-muted-foreground">{staffCopy.setup.starterHint}</p>
+    <HqSection title={staffCopy.setup.starterHeading} description={staffCopy.setup.starterHint}>
       <div className="flex flex-wrap items-center gap-[var(--space-2)]">
         <Button type="button" variant="outline" disabled={busy} onClick={() => void run()}>
           {busy ? staffCopy.setup.starterRunning : staffCopy.setup.starterRun}
         </Button>
         {message ? <Alert tone={message.ok ? 'success' : 'danger'}>{message.text}</Alert> : null}
       </div>
-    </div>
+    </HqSection>
   );
 }

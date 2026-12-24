@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ConsultScreen } from '@/components/opd/consult-screen';
 import { PreviousVisits } from '@/components/opd/previous-visits';
+import { ReportReviewContext } from '@/components/opd/report-review-context';
 import { EmptyState } from '@/components/states/empty-state';
 import { SkeletonBlock } from '@/components/states/skeletons';
 import { opdWebConfig } from '@/config/opd';
@@ -14,6 +15,8 @@ import { apiConsultationPath, apiVisitTestsPath, apiVisitVitalsPath } from '@/li
 import { errorMessageFor } from '@/lib/patients/client';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
+import { RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import { VisitScansSection } from '@/components/radiology/visit-scans-section';
 
 const copy = staffCopy.opd.clinical;
 const QUEUE_PATH = '/app/opd';
@@ -31,13 +34,17 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
   const canCheckStock =
     permissions.includes(PHARMACY_PERMISSION.stockCheck) &&
     (session.enabledModules ?? []).some((m) => m.code === 'PHARMACY');
+  // the report of this patient's scan (only their own visits; the API checks it again): Radiology on + the reading code
+  const canReadScanReports =
+    permissions.includes(RADIOLOGY_PERMISSION.reportRead) &&
+    (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY');
   const [consult, vitals, tests] = await Promise.all([
     fetchStaffOnServer<ConsultationResponse>(apiConsultationPath(id)),
     permissions.includes('opd.vitals.read')
       ? fetchStaffOnServer<VitalsResponse>(apiVisitVitalsPath(id))
       : Promise.resolve(null),
     canOrderTests
-      ? fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id))
+      ? fetchStaffOnServer<VisitTestsResponse>(apiVisitTestsPath(id), { withCategory: 'true' })
       : Promise.resolve(null),
   ]);
 
@@ -75,6 +82,24 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
       }}
       backHref={QUEUE_PATH}
     >
+      {consult.data.visit.visitType === 'REPORT_REVIEW' && consult.data.visit.previousVisitId ? (
+        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+          <ReportReviewContext
+            patientId={consult.data.visit.patient.id}
+            previousVisitId={consult.data.visit.previousVisitId}
+            canReadScanReports={canReadScanReports}
+            canSeeConsultation={
+              permissions.includes('opd.prints.clinical') ||
+              permissions.includes('patients.history.view_all')
+            }
+          />
+        </Suspense>
+      ) : null}
+      {canReadScanReports ? (
+        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+          <VisitScansSection visitId={id} />
+        </Suspense>
+      ) : null}
       {/* Streams in after the screen: it never slows the first paint. */}
       <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
         <PreviousVisits

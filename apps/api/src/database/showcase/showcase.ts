@@ -7,6 +7,11 @@ import type { PrismaClient } from '../../generated/prisma';
 import { CLOCK, FakeClock } from '../../common/clock';
 import { seedApprovals } from './showcase-approvals';
 import { seedPharmacyProfiles } from './showcase-pharmacy-profile';
+import { seedRadiologyShowcase } from './showcase-radiology';
+import { makeRadiologyHistory } from './showcase-radiology-history';
+import { randomBytes } from 'node:crypto';
+import { SecretBox } from '../../common/secret-box';
+import { HospitalSenderService } from '../../modules/messaging/hospital-sender.service';
 import { seedShowcaseStock } from './showcase-stock';
 import { chooseDesigns, seedLibrary, seedShowcaseIndigo } from './showcase-library';
 import { ensureSystemRolesForTenant, SYSTEM_ROLE_CODES } from '../system-roles';
@@ -142,6 +147,8 @@ type Setup = {
   receptionists: Person[];
   nurses: Person[];
   doctors: Array<Person & { profileId: string; name: string; speciality: string }>;
+  /** The Radiology people (empty where the module is off). */
+  radiologyPeople: Array<Person & { role: string }>;
   medicineIds: string[];
 };
 
@@ -309,6 +316,32 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     }
   }
 
+  // Radiology (only where the module is on): the named people from the Radiology role templates (the data of the scans
+  // and of the contrast and film follows after the tests list is made)
+  const radiologyPeople: Setup['radiologyPeople'] = [];
+  if (hospital.moduleCodes.includes('RADIOLOGY')) {
+    for (const [index, person] of hospital.radiologyPeople.entries()) {
+      const isAdmin = person.role === 'RADIOLOGY_ADMIN';
+      const user = await upsertUser(
+        prisma,
+        tenantId,
+        `${isAdmin ? 'RA' : 'RD'}${String(index + 1).padStart(3, '0')}`,
+        `${slugOf(person.name)}@${domain}`,
+        person.name,
+        staffPassword,
+      );
+      await giveRole(
+        prisma,
+        tenantId,
+        user.id,
+        roleIds[person.role]!,
+        'BRANCH',
+        isAdmin ? Object.values(branchIds) : [mainBranchId],
+      );
+      radiologyPeople.push({ ...user, role: person.role });
+    }
+  }
+
   // the starter masters (payment modes, vitals fields, number series, OPD rules, registration item)
   await runHospitalStarter(prisma, {
     ...defaultStarterOptions(hospital.code),
@@ -316,6 +349,13 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     // the registration form's optional fields (Title, Relation, Consultant, Referred by, ...)
     registrationFields: true,
   });
+  // the hospital's free follow-up window (the starter sets its default)
+  if (hospital.followUpFreeDays !== undefined) {
+    await prisma.opdSettings.update({
+      where: { tenantId },
+      data: { followUpFreeDays: hospital.followUpFreeDays },
+    });
+  }
   // the registration fee and the test prices
   const registration = await prisma.chargeItem.findUniqueOrThrow({
     where: { tenantId_code: { tenantId, code: 'REG' } },
@@ -359,6 +399,13 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
         createdBy: superAdmin.id,
       },
       update: {},
+    });
+  }
+  if (hospital.moduleCodes.includes('RADIOLOGY')) {
+    await seedRadiologyShowcase(prisma, {
+      tenantId,
+      branchIds: Object.values(branchIds),
+      userId: superAdmin.id,
     });
   }
   const medicineIds: string[] = [];
@@ -441,6 +488,7 @@ async function setupHospital(prisma: PrismaClient, hospital: ShowcaseHospital): 
     receptionists,
     nurses,
     doctors,
+    radiologyPeople,
     medicineIds,
   };
 }
@@ -768,6 +816,59 @@ export async function seedShowcase(prisma: PrismaClient, options: ShowcaseOption
       }
       const made = await makeHistory(app, clock, tokens, prisma, setup, options, 1000 + index);
       console.log(`${setup.hospital.name}: ${made.visits} visits, ${made.refunds} refunds.`);
+      if (setup.hospital.moduleCodes.includes('RADIOLOGY')) {
+        const as = (person: Person) =>
+          tokens.signHospitalAccess({
+            tenantId: setup.tenantId,
+            userId: person.id,
+            branchId: setup.mainBranchId,
+          });
+        const byRole = (role: string) => setup.radiologyPeople.find((p) => p.role === role);
+        const technician = byRole('RADIOLOGY_TECHNICIAN');
+        const radiologist = byRole('RADIOLOGIST');
+        if (technician && radiologist && setup.receptionists[0]) {
+          // The hospital's own WhatsApp number (set up by Indigo in real life): so the automatic send of the reports below
+          // goes out as "sent". It needs the key that protects stored credentials; without it the sender is skipped and
+          // the reports show "not sent: no WhatsApp number set up".
+          if (SecretBox.fromEnv()) {
+            const hq = await prisma.hqUser.findFirst({ select: { id: true } });
+            await app
+              .get(HospitalSenderService)
+              .setForHospital(setup.tenantId, hq?.id ?? 'indigo', {
+                senderNumber: index === 0 ? '+918362224417' : '+918029965210',
+                credentials: randomBytes(24).toString('base64'),
+                enabled: true,
+              });
+            console.log(`${setup.hospital.name}: WhatsApp sender set up.`);
+          } else {
+            console.log(
+              `${setup.hospital.name}: WhatsApp sender skipped (MESSAGING_SECRET_KEY is not set in .env).`,
+            );
+          }
+          const radiologistRow = await prisma.user.findUnique({
+            where: { id: radiologist.id },
+            select: { displayName: true },
+          });
+          const scans = await makeRadiologyHistory({
+            app,
+            clock,
+            prisma,
+            tenantId: setup.tenantId,
+            branchId: setup.mainBranchId,
+            seed: 5000 + index,
+            radiologistName: radiologistRow?.displayName,
+            tokens: {
+              reception: as(setup.receptionists[0]),
+              technician: as(technician),
+              radiologist: as(radiologist),
+              doctors: setup.doctors.map((d) => ({ profileId: d.profileId, token: as(d) })),
+            },
+          });
+          console.log(
+            `${setup.hospital.name}: ${scans.visits} scan visits, ${scans.reported} reports.`,
+          );
+        }
+      }
     }
     await seedApprovals(app, tokens, prisma, setups);
     await seedPharmacyProfiles(prisma);

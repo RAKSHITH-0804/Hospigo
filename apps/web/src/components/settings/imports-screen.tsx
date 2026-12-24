@@ -1,8 +1,9 @@
 'use client';
 
 import { Alert } from '@/components/ui/alert';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
+import { StaffCredentialsPanel } from '@/components/settings/staff-credentials-panel';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -20,7 +21,9 @@ import {
 } from '@/lib/imports/client';
 import { batchProblemText, importErrorMessage } from '@/lib/imports/errors';
 import {
+  IMPORT_HQ_ONLY_TYPES,
   IMPORT_PHARMACY_ONLY_TYPES,
+  IMPORT_RADIOLOGY_ONLY_TYPES,
   IMPORT_PRICE_TYPES,
   IMPORT_TYPES,
   type ImportAction,
@@ -79,17 +82,56 @@ export function ImportsScreen({
   initialErrorCode,
   allowPrices,
   onlyTypes,
+  base,
+  hideForm = false,
+  external = null,
+  openingStockHref,
 }: {
   initial: ImportListResponse | null;
   initialErrorCode: string | null;
   allowPrices: boolean;
   /** Offer only these lists (the Pharmacy page offers medicines and nothing else). */
   onlyTypes?: readonly ImportType[];
+  /** Where the upload routes live (an Indigo person uploads for one hospital from its HQ page); the hospital's own by default. */
+  base?: string;
+  /** The page has its own list rows with Download sample and Upload buttons (the HQ page): no form here. */
+  hideForm?: boolean;
+  /** A file chosen outside this screen (a row of the HQ checklist): uploaded at once as that list. */
+  external?: { type: ImportType; file: File; nonce: number } | null;
+  /** Where Opening stock is loaded (it is not an upload list): a one-line pointer under the form. */
+  openingStockHref?: string;
 }) {
   const types = IMPORT_TYPES.filter(
     (t) =>
       (allowPrices || !IMPORT_PRICE_TYPES.includes(t)) &&
-      (onlyTypes ? onlyTypes.includes(t) : !IMPORT_PHARMACY_ONLY_TYPES.includes(t)),
+      (onlyTypes
+        ? onlyTypes.includes(t)
+        : !IMPORT_PHARMACY_ONLY_TYPES.includes(t) &&
+          !IMPORT_RADIOLOGY_ONLY_TYPES.includes(t) &&
+          !IMPORT_HQ_ONLY_TYPES.includes(t)),
+  );
+  // the hospital's own routes, or (an Indigo person) one hospital's routes on its HQ page
+  const calls = useMemo(
+    () =>
+      base
+        ? {
+            list: (page: number, size: number) => listImports(page, size, base),
+            one: (id: string) => getImport(id, base),
+            rows: (id: string, view: RowView, page: number, size: number) =>
+              importRows(id, view, page, size, base),
+            action: (id: string, action: ImportAction) => importAction(id, action, base),
+            upload: (t: ImportType, f: File) => uploadImport(t, f, base),
+            template: (t: ImportType) => templateHref(t, base),
+          }
+        : {
+            list: listImports,
+            one: getImport,
+            rows: importRows,
+            action: importAction,
+            upload: uploadImport,
+            template: (t: ImportType) => templateHref(t),
+          },
+    [base],
   );
   const [type, setType] = useState<ImportType>(types[0] ?? 'MEDICINES');
   const [file, setFile] = useState<File | null>(null);
@@ -108,12 +150,15 @@ export function ImportsScreen({
   const batchRef = useRef<HTMLElement>(null);
   const scrollToBatch = useRef(false);
 
-  const refreshHistory = useCallback(async (page: number) => {
-    const result = await listImports(page, importScreenConfig.historyPageSize);
-    if (result.ok) {
-      setHistory(result.data);
-    }
-  }, []);
+  const refreshHistory = useCallback(
+    async (page: number) => {
+      const result = await calls.list(page, importScreenConfig.historyPageSize);
+      if (result.ok) {
+        setHistory(result.data);
+      }
+    },
+    [base],
+  );
 
   // The history pages.
   useEffect(() => {
@@ -132,7 +177,7 @@ export function ImportsScreen({
       return;
     }
     const timer = setTimeout(async () => {
-      const result = await getImport(currentId);
+      const result = await calls.one(currentId);
       if (result.ok) {
         setCurrent(result.data);
         if (!isRunning(result.data)) {
@@ -163,7 +208,7 @@ export function ImportsScreen({
       return;
     }
     let live = true;
-    void importRows(currentId, view, rowPage, importScreenConfig.rowsPageSize).then((result) => {
+    void calls.rows(currentId, view, rowPage, importScreenConfig.rowsPageSize).then((result) => {
       if (live && result.ok) {
         setRows(result.data);
       }
@@ -190,18 +235,18 @@ export function ImportsScreen({
     setFlash(null);
   }
 
-  async function onUpload() {
+  async function doUpload(listType: ImportType, chosen: File | null) {
     if (busy.current) {
       return;
     }
-    if (!file) {
+    if (!chosen) {
       setFlash({ kind: 'error', text: copy.noFile });
       return;
     }
     busy.current = true;
     setUploading(true);
     setFlash(null);
-    const result = await uploadImport(type, file);
+    const result = await calls.upload(listType, chosen);
     busy.current = false;
     setUploading(false);
     if (!result.ok) {
@@ -215,6 +260,18 @@ export function ImportsScreen({
     void refreshHistory(1);
   }
 
+  function onUpload() {
+    return doUpload(type, file);
+  }
+
+  // A file chosen on a row of the HQ checklist is uploaded as that row's list.
+  useEffect(() => {
+    if (external) {
+      setType(external.type);
+      void doUpload(external.type, external.file);
+    }
+  }, [external?.nonce]);
+
   async function onAction(action: ImportAction) {
     if (busy.current || !current) {
       return;
@@ -222,12 +279,12 @@ export function ImportsScreen({
     busy.current = true;
     setWorking(action);
     setFlash(null);
-    const result = await importAction(current.id, action);
+    const result = await calls.action(current.id, action);
     busy.current = false;
     setWorking(null);
     if (!result.ok) {
       setFlash({ kind: 'error', text: importErrorMessage(result) });
-      const fresh = await getImport(current.id);
+      const fresh = await calls.one(current.id);
       if (fresh.ok) {
         setCurrent(fresh.data);
       }
@@ -338,55 +395,76 @@ export function ImportsScreen({
   const totalHistoryPages = history ? Math.max(Math.ceil(history.total / history.pageSize), 1) : 1;
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      <div className="surface-card section-stack">
-        <div className="cluster-end">
-          <SelectField
-            label={copy.typeLabel}
-            value={type}
-            onChange={(event) => setType(event.target.value as ImportType)}
-          >
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {copy.types[t]}
-              </option>
-            ))}
-          </SelectField>
-          <a
-            className="type-label text-primary underline-offset-4 hover:underline"
-            href={templateHref(type)}
-          >
-            {copy.sample}
-          </a>
+    <div className="section-stack">
+      {hideForm ? null : <p className="type-label text-muted-foreground">{copy.description}</p>}
+      {hideForm ? null : (
+        <div className="section-stack">
+          <div className="cluster-end">
+            <SelectField
+              label={copy.typeLabel}
+              value={type}
+              onChange={(event) => setType(event.target.value as ImportType)}
+            >
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {copy.types[t]}
+                </option>
+              ))}
+            </SelectField>
+            <a
+              className="upload-sample-link type-label text-primary underline-offset-4 hover:underline"
+              href={calls.template(type)}
+            >
+              {copy.sample}
+            </a>
+          </div>
+          <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
+          <div className="cluster-end">
+            <label className="field-label">
+              {copy.fileLabel}
+              <input
+                key={fileKey}
+                type="file"
+                className="field-input upload-file-input"
+                accept={importScreenConfig.accept}
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            </label>
+            <Button
+              type="button"
+              className="upload-go"
+              onClick={() => void onUpload()}
+              disabled={uploading}
+            >
+              {uploading ? copy.uploading : copy.upload}
+            </Button>
+          </div>
+          {openingStockHref ? (
+            <p className="type-small text-muted-foreground">
+              {copy.openingStockPointer}{' '}
+              <a
+                className="text-primary underline-offset-4 hover:underline"
+                href={openingStockHref}
+              >
+                {copy.openingStockLink}
+              </a>
+            </p>
+          ) : null}
         </div>
-        <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
-        <div className="cluster-end">
-          <label className="field-label">
-            {copy.fileLabel}
-            <input
-              key={fileKey}
-              type="file"
-              className="field-input"
-              accept={importScreenConfig.accept}
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-          </label>
-          <Button type="button" onClick={() => void onUpload()} disabled={uploading}>
-            {uploading ? copy.uploading : copy.upload}
-          </Button>
-        </div>
+      )}
+      {flash ? (
         <p
-          role={flash?.kind === 'error' ? 'alert' : 'status'}
-          className={`settings-flash settings-flash-lazy type-label ${flash?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+          role={flash.kind === 'error' ? 'alert' : 'status'}
+          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
         >
-          {flash?.text ?? ''}
+          {flash.text}
         </p>
-      </div>
+      ) : null}
 
       {current && state ? (
         <section
           ref={batchRef}
-          className="surface-card section-stack"
+          className="import-batch section-stack"
           aria-label={copy.batchTitle.replace('{name}', current.fileName)}
         >
           <div className="cluster-between">
@@ -513,6 +591,10 @@ export function ImportsScreen({
         </section>
       ) : null}
 
+      {base && current?.type === 'STAFF' && current.status === 'POSTED' ? (
+        <StaffCredentialsPanel base={base} batchId={current.id} />
+      ) : null}
+
       <section className="section-stack" aria-label={copy.historyTitle}>
         <h3 className="type-label-strong">{copy.historyTitle}</h3>
         {!history || history.items.length === 0 ? (
@@ -539,6 +621,6 @@ export function ImportsScreen({
           </>
         )}
       </section>
-    </SettingBlock>
+    </div>
   );
 }

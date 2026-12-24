@@ -20,6 +20,7 @@ import { OPD_PRICES_CONFIG } from '../opd-prices/opd-prices.config';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { parseScope } from './print-templates.service';
 import { PrintValuesService } from './print-values.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -53,6 +54,7 @@ export class PrintValuesController {
   constructor(private readonly values: PrintValuesService) {}
 
   @Get('print-values')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({
     summary: 'The active extra print values that apply to the signed-in branch (text only)',
@@ -62,6 +64,7 @@ export class PrintValuesController {
   }
 
   @Get('print-values/manage')
+  @NotSensitive()
   @RequirePermission('opd.settings.write', { module: 'OPD' })
   @ApiOperation({
     summary: 'All values of the hospital and of the signed-in branch, switched off ones too',

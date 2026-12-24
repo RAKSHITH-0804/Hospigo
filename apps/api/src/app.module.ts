@@ -11,6 +11,8 @@ import { PatientAuthModule } from './modules/patient-auth/patient-auth.module';
 import { NumberingModule } from './modules/numbering/numbering.module';
 import { DoctorProfilesModule } from './modules/doctor-profiles/doctor-profiles.module';
 import { ImagesModule } from './modules/images/images.module';
+import { ActivityModule } from './modules/activity/activity.module';
+import { UserPhotosModule } from './modules/user-photos/user-photos.module';
 import { AccountModule } from './modules/account/account.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { HospitalSettingsModule } from './modules/hospital-settings/hospital-settings.module';
@@ -35,6 +37,14 @@ import { PharmacyPurchaseOrdersModule } from './modules/pharmacy-purchase-orders
 import { PharmacyStockActionsModule } from './modules/pharmacy-stock-actions/pharmacy-stock-actions.module';
 import { PharmacyStockModule } from './modules/pharmacy-stock/pharmacy-stock.module';
 import { PharmacyTransfersModule } from './modules/pharmacy-transfers/pharmacy-transfers.module';
+import { RadiologyBillingModule } from './modules/radiology-billing/radiology-billing.module';
+import { RadiologyWorkModule } from './modules/radiology-work/radiology-work.module';
+import { RadiologyReportsModule } from './modules/radiology-reports/radiology-reports.module';
+import { RadiologyCatalogueModule } from './modules/radiology-catalogue/radiology-catalogue.module';
+import { RadiologyTotalsModule } from './modules/radiology-totals/radiology-totals.module';
+import { RadiologyCoreModule } from './modules/radiology-core/radiology-core.module';
+import { RadiologyOrdersModule } from './modules/radiology-orders/radiology-orders.module';
+import { RadiologyReviewsModule } from './modules/radiology-reviews/radiology-reviews.module';
 import { StorageModule } from './modules/storage/storage.module';
 
 @Module({
@@ -58,6 +68,8 @@ import { StorageModule } from './modules/storage/storage.module';
     HospitalSettingsModule,
     DoctorProfilesModule,
     ImagesModule,
+    UserPhotosModule,
+    ActivityModule,
     StaffModule,
     AccountModule,
     NumberingModule,
@@ -72,6 +84,14 @@ import { StorageModule } from './modules/storage/storage.module';
     PharmacyPurchaseOrdersModule,
     PharmacyBillingModule,
     PharmacyStockActionsModule,
+    RadiologyTotalsModule,
+    RadiologyCoreModule,
+    RadiologyCatalogueModule,
+    RadiologyOrdersModule,
+    RadiologyReviewsModule,
+    RadiologyBillingModule,
+    RadiologyWorkModule,
+    RadiologyReportsModule,
     DashboardModule,
     TerminologyModule,
     OpdPricesModule,

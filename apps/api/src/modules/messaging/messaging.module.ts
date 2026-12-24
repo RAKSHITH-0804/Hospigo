@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ApiEnv } from '../../config/env';
 import { DevMessageProvider } from './dev-message.provider';
+import { HospitalSenderService } from './hospital-sender.service';
 import { MESSAGE_PROVIDER } from './message.provider';
 
 @Module({
   providers: [
     DevMessageProvider,
+    HospitalSenderService,
     {
       provide: MESSAGE_PROVIDER,
       inject: [ConfigService, DevMessageProvider],
@@ -19,6 +21,6 @@ import { MESSAGE_PROVIDER } from './message.provider';
       },
     },
   ],
-  exports: [MESSAGE_PROVIDER],
+  exports: [MESSAGE_PROVIDER, HospitalSenderService],
 })
 export class MessagingModule {}

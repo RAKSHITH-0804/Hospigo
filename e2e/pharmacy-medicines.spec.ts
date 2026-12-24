@@ -172,8 +172,8 @@ test('a Pharmacist may read and download but not add, edit or upload', async () 
   expect(res.status()).toBe(200);
   expect(res.headers()['content-type']).toContain('spreadsheetml');
   // the upload page sends a person without the write permission away
-  await page.goto('/app/pharmacy/upload');
-  await expect(page).not.toHaveURL(/\/pharmacy\/upload/);
+  await page.goto('/app/settings/upload-lists');
+  await expect(page).toHaveURL(/notice=no-permission/);
 });
 
 test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the medicine is in the list', async () => {
@@ -181,7 +181,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   await page.goto('/app/pharmacy');
   await openFromMenu(page, copy.pharmacy.nav.items.medicines!);
   await page.getByRole('link', { name: m.upload }).click();
-  await expect(page).toHaveURL(/\/app\/pharmacy\/upload$/);
+  await expect(page).toHaveURL(/\/app\/settings\/upload-lists$/);
   // only the two Pharmacy lists are offered (never the OPD lists), and the sample file is a real Excel file
   await expect(
     page.getByLabel(copy.imports.typeLabel, { exact: true }).locator('option'),
@@ -249,7 +249,7 @@ test('a PharmacyAdmin uploads a medicine list: preview, approve, save, and the m
   ).toBeVisible({ timeout: 60_000 });
 
   // back on the Pharmacy page the uploaded medicine is listed with its new columns; the bad one is not
-  await page.getByRole('link', { name: copy.pharmacy.upload.back }).click();
+  await page.goto('/app/pharmacy?tab=medicines');
   await search(page, good);
   const row = rowOf(page, medicineNameFor(good));
   await expect(row).toBeVisible();

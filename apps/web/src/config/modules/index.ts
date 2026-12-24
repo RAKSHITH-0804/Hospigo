@@ -7,7 +7,8 @@ import { staffCopy } from '@/config/staff-copy';
 
 import { CORE_MODULE_NAV } from './core';
 import { OPD_MODULE_NAV } from './opd';
-import { isPharmacyOnly, PHARMACY_MODULE_NAV } from './pharmacy';
+import { PHARMACY_MODULE_NAV, PHARMACY_PERMISSION_PREFIX } from './pharmacy';
+import { RADIOLOGY_PERMISSION_PREFIX } from '@/config/radiology-permissions';
 import { RADIOLOGY_MODULE_NAV } from './radiology';
 import type { ModuleNavConfig } from './types';
 
@@ -40,6 +41,8 @@ export type ShellSubItem = {
 
 export type ShellNavItem = {
   href: string;
+  /** The address the item owns when that is not its own link (Administration and Settings open their first page). */
+  match?: string;
   label: string;
   icon?: string;
 };
@@ -53,6 +56,20 @@ export type ShellNavItem = {
  * ...). They stay visible to every working role, but a person who holds Pharmacy permissions only (a
  * pharmacist) never sees them. When those modules get codes, they get a prefix and follow the main rule.
  */
+/**
+ * True when the person holds permissions and every one is a Pharmacy or a Radiology permission (a pharmacist, a
+ * technician ...). Such a person has no use for the shared placeholder entries (IPD, Lab).
+ */
+function worksInModulesOnly(permissions: readonly string[] | undefined): boolean {
+  const held = permissions ?? [];
+  return (
+    held.length > 0 &&
+    held.every(
+      (p) => p.startsWith(PHARMACY_PERMISSION_PREFIX) || p.startsWith(RADIOLOGY_PERMISSION_PREFIX),
+    )
+  );
+}
+
 export function shellNavFromEnabledModules(
   modules: EnabledModuleRef[],
   permissions?: readonly string[],
@@ -61,7 +78,7 @@ export function shellNavFromEnabledModules(
     { href: '/app', label: staffCopy.nav.dashboard, icon: 'dashboard' },
   ];
   const seenHrefs = new Set<string>(['/app']);
-  const pharmacyOnly = isPharmacyOnly(permissions);
+  const modulesOnly = worksInModulesOnly(permissions);
   for (const mod of modules) {
     const cfg = MODULE_NAV_BY_CODE[mod.code];
     if (!cfg) {
@@ -70,7 +87,7 @@ export function shellNavFromEnabledModules(
     if (seenHrefs.has(cfg.href)) {
       continue;
     }
-    if (!cfg.permissionPrefix && pharmacyOnly) {
+    if (!cfg.permissionPrefix && modulesOnly) {
       continue;
     }
     // A module with a permission prefix shows only to people holding one (when the caller knows them).

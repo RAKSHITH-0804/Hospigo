@@ -8,7 +8,6 @@ import { HqScopeService } from './hq-scope.service';
 
 /** Where "today" is counted for the monitoring numbers (a hospital day), unless the environment says otherwise. */
 const MONITOR_TIMEZONE = process.env.HQ_MONITOR_TIMEZONE || 'Asia/Kolkata';
-const ACTIVITY_PAGE = 100;
 const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const PASSWORD_LENGTH = 14;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,42 +83,6 @@ export class HqMonitoringService {
     };
   }
 
-  /** The HQ activity log (HQ Admin only): who changed what in which hospital, newest first. */
-  async activity(hqUserId: string, page: number) {
-    await this.perms.require(hqUserId, 'hq.activity.read');
-    const skip = (Math.max(1, Math.trunc(page) || 1) - 1) * ACTIVITY_PAGE;
-    const [rows, total] = await Promise.all([
-      this.hq.hqActivityLog.findMany({
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: ACTIVITY_PAGE,
-      }),
-      this.hq.hqActivityLog.count(),
-    ]);
-    const people = await this.hq.hqUser.findMany({
-      where: { id: { in: [...new Set(rows.map((r) => r.hqUserId))] } },
-      select: { id: true, displayName: true },
-    });
-    const hospitals = await this.hq.hospital.findMany({
-      where: { id: { in: [...new Set(rows.flatMap((r) => (r.tenantId ? [r.tenantId] : [])))] } },
-      select: { id: true, name: true },
-    });
-    const personName = new Map(people.map((p) => [p.id, p.displayName]));
-    const hospitalName = new Map(hospitals.map((h) => [h.id, h.name]));
-    return {
-      total,
-      pageSize: ACTIVITY_PAGE,
-      items: rows.map((r) => ({
-        id: r.id,
-        at: r.createdAt.toISOString(),
-        person: personName.get(r.hqUserId) ?? null,
-        hospital: r.tenantId ? (hospitalName.get(r.tenantId) ?? null) : null,
-        action: r.action,
-        entityType: r.entityType,
-      })),
-    };
-  }
-
   private async scoped(hqUserId: string, hospitalId: string): Promise<void> {
     const visible = await this.access.hospitals(hqUserId);
     if (!visible.some((h) => h.id === hospitalId)) {
@@ -145,6 +108,40 @@ export class HqMonitoringService {
         id: r.id,
         email: r.email,
         displayName: r.display_name,
+        isActive: r.is_active,
+        lastLoginAt: r.last_login_at ? r.last_login_at.toISOString() : null,
+      })),
+    };
+  }
+
+  /**
+   * The Super Admin and the Admin accounts of a hospital (name, email, role, status, last sign-in): no way into the hospital,
+   * no patient data. One read-only database function; the hospital must be one this HQ person may see.
+   */
+  async hospitalAdmins(hqUserId: string, hospitalId: string) {
+    await this.perms.require(hqUserId, 'hq.hospitals.view');
+    const visible = (await this.access.hospitals(hqUserId)).map((h) => h.id);
+    if (!visible.includes(hospitalId)) {
+      throw new ForbiddenException();
+    }
+    const rows = await this.hq.$queryRaw<
+      Array<{
+        id: string;
+        email: string;
+        display_name: string;
+        role_code: string;
+        is_active: boolean;
+        last_login_at: Date | null;
+      }>
+    >`SELECT * FROM hq_list_hospital_admins(${hospitalId}, ${visible}::text[])`;
+    // a person who holds both roles is one line, as Super Admin (the rows come with the Super Admins first)
+    const once = rows.filter((r, i) => rows.findIndex((x) => x.id === r.id) === i);
+    return {
+      items: once.map((r) => ({
+        id: r.id,
+        email: r.email,
+        displayName: r.display_name,
+        role: r.role_code === 'SUPER_ADMIN' ? ('SUPER_ADMIN' as const) : ('ADMIN' as const),
         isActive: r.is_active,
         lastLoginAt: r.last_login_at ? r.last_login_at.toISOString() : null,
       })),

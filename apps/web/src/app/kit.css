@@ -247,7 +247,7 @@ button.kit-stat:hover {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 12rem;
+  min-width: min(100%, 18rem);
 }
 .kit-search-icon {
   position: absolute;
@@ -478,7 +478,7 @@ button.kit-stat:hover {
   display: none;
   min-width: 0;
 }
-@media (width >= 43.75rem) {
+@media (width >= 64rem) {
   .shell-topbar-crumbs {
     display: block;
   }
@@ -536,8 +536,8 @@ button.kit-stat:hover {
   gap: var(--sp-3);
 }
 .kit-toolbar .kit-search {
-  flex: 1 1 14rem;
-  max-width: 24rem;
+  flex: 1 1 20rem;
+  max-width: 28rem;
 }
 .kit-card-grid {
   display: grid;
@@ -650,7 +650,7 @@ ul.kit-facts > li {
 .shell-back-label {
   display: none;
 }
-@media (width >= 43.75rem) {
+@media (width >= 48rem) {
   .shell-back-label {
     display: inline;
   }
@@ -721,6 +721,7 @@ ul.kit-facts > li {
 .consult-page {
   padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
 }
+html:has(.consult-page),
 .shell-main:has(.consult-page) {
   scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
 }
@@ -1713,7 +1714,7 @@ h1.type-heading {
   display: grid;
   gap: var(--sp-4);
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
 }
 @media (width >= 40rem) {
   .overview-grid {
@@ -1827,4 +1828,552 @@ h1.type-heading {
 .record-view-all:focus-visible {
   outline: var(--border-width) solid var(--ring);
   outline-offset: var(--sp-1);
+}
+
+/* HQ section box: heading and its one-line description sit close, the divider is the head's bottom border. */
+.hq-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* HQ hospitals list: the row shortcuts (Open, Modules, Users) sit on one line. */
+.hq-row-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  white-space: nowrap;
+}
+
+/* HQ Data upload: the order of the lists, one numbered line each with what the hospital already holds. */
+.hq-upload-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hq-upload-step {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+}
+.hq-upload-step-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  min-width: 14rem;
+}
+.hq-upload-step-state {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 8.5rem;
+}
+@media (width < 40rem) {
+  .hq-upload-step {
+    grid-template-columns: auto 1fr;
+  }
+  .hq-upload-step-actions,
+  .hq-upload-step-state {
+    grid-column: 2;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+}
+.hq-upload-step-no {
+  display: inline-flex;
+  height: 1.5rem;
+  width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+/* The registration reminder is one row, and the note boxes shrink on a short screen, so the first box
+   (where the caret starts) ends above the pinned save bar. */
+.consult-page .settings-reminder {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-2);
+}
+.consult-page .note-box textarea {
+  min-height: clamp(6rem, 16vh, var(--size-textarea-min));
+}
+@media (width < 40rem) {
+  .consult-page .note-box textarea {
+    min-height: 4rem;
+    height: 4rem;
+  }
+}
+
+/* ===================================================== Part 4: every screen on every device */
+/* One rule for the shell: full sidebar from 64rem, icon rail from 48rem, a drawer below 48rem. */
+
+/* Page header: title block first, the actions wrap under it on a narrow screen and never leave the window. */
+.page-header-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+@media (width < 40rem) {
+  .page-header-actions {
+    flex: 1 1 100%;
+    flex-shrink: 1;
+  }
+  .page-header-actions > :is(a, button) {
+    flex: 1 1 8rem;
+    justify-content: center;
+  }
+  .page-header-actions > .next-uhid-box {
+    flex: 1 1 100%;
+  }
+  .next-uhid-box {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+}
+
+/* Top bar: the left and right groups share the row instead of pushing through each other. */
+.shell-topbar-right {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.shell-topbar-right > * {
+  min-width: 0;
+}
+.shell-branch-switcher,
+.shell-branch-chip {
+  flex-shrink: 1;
+}
+@media (width < 48rem) {
+  .shell-topbar {
+    gap: var(--sp-2);
+  }
+  .shell-topbar-left,
+  .shell-topbar-right {
+    gap: var(--sp-1);
+  }
+}
+
+/* Touch screens and anything below the tablet width: buttons, tabs, selects and fields are 40 px or more. */
+@media (width <= 48rem), (pointer: coarse) {
+  :where(
+    button,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    a.ui-btn,
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'])
+  ) {
+    min-height: var(--size-touch);
+  }
+  .shell-nav-link,
+  .shell-nav-sublink,
+  .settings-nav-link,
+  .settings-nav-heading {
+    min-height: var(--size-touch);
+    display: flex;
+    align-items: center;
+  }
+  .shell-topbar-crumbs a {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+@media (width < 64rem) {
+  .shell-nav-link,
+  .shell-nav-sublink {
+    min-height: var(--size-touch);
+  }
+}
+
+/* Register / Edit patient: one grid. 1 column on a phone, 2 from 40rem, 4 from 64rem; every field one cell wide,
+   long fields (address lines) a whole row, the relative's name two cells. Spans in the settings only choose which. */
+.patient-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (width >= 40rem) {
+  .patient-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 64rem) {
+  .patient-form-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.patient-form-grid > .patient-form-cell[data-span] {
+  grid-column: span 1;
+}
+.patient-form-grid > .patient-form-cell:is([data-span='6'], [data-span='9']) {
+  grid-column: 1 / -1;
+}
+@media (width >= 40rem) {
+  .patient-form-grid > .patient-form-cell[data-span='5'] {
+    grid-column: 1 / -1;
+  }
+}
+@media (width >= 64rem) {
+  .patient-form-grid > .patient-form-cell[data-span='5'] {
+    grid-column: span 2;
+  }
+}
+/* the hint under a field takes one reserved line, so a hint never makes its row taller than the next row expects */
+.patient-form-cell .field-hint {
+  min-height: 1lh;
+  text-wrap: balance;
+}
+/* the crumbs of the top bar stay on one line (the last one is cut with dots when there is no room) */
+.shell-topbar-crumbs {
+  overflow: hidden;
+}
+.shell-topbar-crumbs .kit-breadcrumb ol {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.shell-topbar-crumbs .kit-breadcrumb li {
+  white-space: nowrap;
+}
+.shell-topbar-crumbs .kit-breadcrumb li:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a link that stands alone (a name in a table row, a row action) is a 40 px target on a tablet and a phone */
+@media (width <= 48rem), (pointer: coarse) {
+  :where(td, th, li, div, span, h3, h4) > a:only-child:not(.ui-btn),
+  .patient-action-button {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+/* a fieldset never grows wider than the screen because of what is inside it */
+fieldset {
+  min-width: 0;
+}
+/* links that stand alone in a text line or a legend are 40 px targets on a tablet and a phone */
+@media (width <= 48rem), (pointer: coarse) {
+  .touch-link,
+  .chart-slice-link {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+.chart-legend a {
+  display: inline-flex;
+  align-items: center;
+}
+@media (width <= 48rem), (pointer: coarse) {
+  .chart-legend a {
+    min-height: var(--size-touch);
+  }
+}
+/* a file chooser fits inside its card */
+input[type='file'] {
+  max-width: 100%;
+}
+label.field-label {
+  min-width: 0;
+  max-width: 100%;
+}
+.kit-filters {
+  min-width: 0;
+  max-width: 100%;
+}
+/* number tiles: two to a row on a phone (one tall tile per row wasted the screen) */
+@media (width < 40rem) {
+  .stat-grid,
+  .kit-card-grid:has(> .kit-stat),
+  .kit-card-grid:has(> a > .kit-stat) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: var(--sp-2);
+  }
+  .kit-stat {
+    padding: var(--sp-3);
+  }
+  .kit-stat-value {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+}
+/* the menu drawer has its own visible close button (top right of the panel) */
+.kit-drawer-close {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  z-index: 1;
+  display: inline-flex;
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  align-items: center;
+  justify-content: center;
+  border: var(--border-width) solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--sidebar-foreground);
+  cursor: pointer;
+}
+.kit-drawer-close:hover,
+.kit-drawer-close:focus-visible {
+  background: var(--sidebar-accent);
+}
+/* the top bar's pop-up panels (branch, account, notifications) are as wide as the phone screen, under the top bar */
+@media (width < 40rem) {
+  .shell-branch-switcher-panel,
+  .shell-user-menu-panel,
+  .notification-panel {
+    position: fixed;
+    top: calc(var(--size-header-height) + var(--sp-1));
+    right: var(--space-page-x);
+    left: var(--space-page-x);
+    width: auto;
+    min-inline-size: 0;
+    max-width: none;
+    max-inline-size: none;
+    max-height: calc(100dvh - var(--size-header-height) - var(--sp-4));
+    overflow-y: auto;
+  }
+}
+/* a table wider than the screen scrolls inside its own box and keeps its first column in view */
+@media (width < 48rem) {
+  :is(.ui-table-wrap, .overflow-x-auto)
+    > table:not(.data-table-stack, .data-table-fields-table)
+    :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--card);
+    box-shadow: 0.0625rem 0 0 var(--border);
+  }
+  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) thead th:first-child {
+    background: var(--table-header, var(--card));
+  }
+}
+/* A table of short facts (Vitals fields). The box decides, not the screen: a tablet beside the Settings menu has a narrow box too.
+   Wide box: the normal table. Narrow box: a card per row, the facts in an aligned grid (four across), the buttons on their own line.
+   On a phone (screen under 40rem): one fact under another, each with its heading, so unit, type and range are in even places. */
+.data-table-fields {
+  container: data-table-fields / inline-size;
+}
+@container data-table-fields (width < 44rem) {
+  .data-table-fields-table,
+  .data-table-fields-table tbody {
+    display: block;
+    inline-size: 100%;
+  }
+  .data-table-fields-table thead {
+    position: absolute;
+    inline-size: 0.0625rem;
+    block-size: 0.0625rem;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .data-table-fields-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--sp-2) var(--sp-3);
+    padding: var(--sp-3);
+  }
+  .data-table-fields-table tbody tr + tr {
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+  .data-table-fields-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .data-table-fields-table tbody td:first-child,
+  .data-table-fields-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+  /* the buttons: a whole line, from the left, wrapping if need be (the table rule keeps them one line at the right, 1% wide) */
+  .data-table-fields-table tbody td:last-child {
+    width: auto;
+    white-space: normal;
+  }
+  .data-table-fields-table tbody td > .cluster {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  /* the heading of a fact sits above it; the name and the buttons need none */
+  .data-table-fields-table tbody td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+  }
+}
+@media (width < 40rem) {
+  .data-table-fields-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .data-table-fields-table tbody td[data-label]:not(:first-child) {
+    display: grid;
+    grid-template-columns: minmax(5rem, 35%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--sp-3);
+    min-height: var(--size-touch);
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+  .data-table-fields-table tbody td[data-label]:not(:first-child)::before {
+    display: inline;
+  }
+  /* a pill keeps its own size instead of filling the value column */
+  .data-table-fields-table tbody td[data-label]:not(:first-child) > * {
+    justify-self: start;
+  }
+}
+@media (width <= 48rem), (pointer: coarse) {
+  td a:not(.ui-btn) {
+    display: inline-flex;
+    min-height: var(--size-touch);
+    align-items: center;
+  }
+}
+/* breadcrumbs: each part is centred on the line, also when its link is a 40 px target */
+.kit-breadcrumb ol {
+  align-items: center;
+}
+.kit-breadcrumb li {
+  display: flex;
+  align-items: center;
+}
+/* a whole money amount fits its tile on a phone: one tile per row on the narrowest screens, a smaller size on the others */
+@media (width < 40rem) {
+  .stat-grid,
+  .kit-card-grid:has(> .kit-stat),
+  .kit-card-grid:has(> a > .kit-stat) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+  .shell-main .kit-stat .kit-stat-value {
+    font-size: clamp(1.125rem, 5vw, 1.5rem);
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+}
+/* the buttons of a form, a Settings page or a dialog share the whole row on a phone (full-width buttons) */
+@media (width < 40rem) {
+  :is(.settings-actions, .form-actions, .modal-foot) > :is(button, a) {
+    flex: 1 1 8rem;
+    justify-content: center;
+  }
+}
+/* a print page opened on a screen: a sheet wider than the screen scrolls inside its own box instead of being cut off */
+@media screen {
+  .print-root {
+    max-width: 100vw;
+    overflow-x: auto;
+  }
+}
+/* tiles never leave one alone on a row: four tiles are 2 and 2, five tiles end with a wide one (tablet and small laptop widths) */
+@media (40rem <= width < 80rem) {
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(4):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(4):last-child > .kit-stat),
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(5):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(5):last-child > .kit-stat) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
+    > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (width < 40rem) {
+  :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
+    > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
+/* on a tablet the branch panel opens towards the left of its button (the button sits near the right edge) */
+@media (40rem <= width < 64rem) {
+  .shell-branch-switcher-panel {
+    right: 0;
+    left: auto;
+  }
+}
+/* vitals: two cards to a row on a phone */
+@media (width < 40rem) {
+  .vitals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+}
+@media (width < 40rem) {
+  .radiology-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: var(--sp-2);
+  }
+}
+/* pharmacy tiles follow the same two rules: two to a row on a phone, four tiles are 2 and 2 on a tablet */
+@media (width < 40rem) {
+  .pb-tile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: var(--sp-2);
+  }
+}
+@media (40rem <= width < 80rem) {
+  .pb-tile-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* a search box takes the whole row on a phone (beside its own button, if it has one). The 12rem is a minimum WIDTH, never a
+ flex-basis: inside a column (the Pharmacy counter) a basis is a HEIGHT and left blank bands above and below the box. */
+@media (width < 40rem) {
+  .kit-search {
+    min-width: min(100%, 12rem);
+    flex: 1 1 auto;
+    max-width: none;
+  }
+}
+/* an action menu (Print, ...) opens as a sheet at the bottom of a phone screen, so it is always inside it */
+@media (width < 40rem) {
+  .action-menu-popup {
+    position: fixed;
+    inset-inline: var(--space-page-x);
+    bottom: var(--space-page-x);
+    margin: 0;
+    min-width: 0;
+    max-height: 70dvh;
+    overflow-y: auto;
+    z-index: var(--z-modal);
+  }
+  .action-menu-item {
+    min-height: var(--size-touch);
+  }
+}
+/* the Print menu of a patient: as wide as the phone screen (its place is set inline, from the button, so the right edge is forced) */
+@media (width < 40rem) {
+  .print-menu-panel {
+    left: var(--space-page-x);
+    right: var(--space-page-x) !important;
+    width: auto;
+    max-width: none;
+  }
+  .print-menu-item {
+    min-height: var(--size-touch);
+  }
 }

@@ -14,9 +14,12 @@ test.afterAll(closeSessions);
 
 const t = copy.masters.tests;
 const stamp = Date.now();
-const xrayName = investigationNameFor(String(stamp), 'xray');
-const usgName = investigationNameFor(String(stamp), 'usg');
-const codes = [`XRY${runTail()}`, `USG${runTail()}`];
+// The realistic names come from a short list, and the demo catalogue holds some of the same names ("X-Ray Chest PA View"):
+// a name that is the same as a catalogue test would show two rows. A run tail after the name makes it this run's own.
+const tail = runTail();
+const xrayName = `${investigationNameFor(String(stamp), 'xray')} ${tail}`;
+const usgName = `${investigationNameFor(String(stamp), 'usg')} ${tail}`;
+const codes = [`XRY${tail}`, `USG${tail}`];
 
 async function owner<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   const url = process.env.DATABASE_URL_OWNER_TEST;

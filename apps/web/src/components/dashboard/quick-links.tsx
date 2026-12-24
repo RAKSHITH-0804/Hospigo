@@ -1,4 +1,5 @@
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
+import { firstSectionRoute, SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalHour } from '@/lib/format-datetime';
 
@@ -14,13 +15,18 @@ const LINKS: readonly QuickLink[] = [
   { id: 'refunds', href: '/app/opd/refunds', permission: 'opd.refunds.approve' },
   { id: 'tests', href: '/app/opd/tests', permission: 'opd.investigations.bill' },
   { id: 'report', href: '/app/opd/reports', permission: 'opd.reports.read' },
-  { id: 'settings', href: '/app/settings', permission: 'hospital.settings.read' },
+  { id: 'settings', href: SETTINGS_BASE_ROUTE, permission: 'hospital.settings.read' },
   { id: 'profile', href: '/app/profile', permission: 'opd.doctors.own' },
 ];
 
 /** The links the person may use (no sample numbers: only real places to go). */
 export function quickLinksFor(permissions: readonly string[] | undefined): QuickLink[] {
-  return LINKS.filter((l) => permissions?.includes(l.permission));
+  return LINKS.filter((l) => permissions?.includes(l.permission)).map((l) =>
+    // Settings has no landing page: the link opens the first section the person may use
+    l.id === 'settings'
+      ? { ...l, href: firstSectionRoute(permissions, { area: 'settings' }) ?? l.href }
+      : l,
+  );
 }
 
 /** Good morning, afternoon or evening, by the hour in the hospital time zone. */

@@ -22,6 +22,7 @@ export const SETTINGS_GROUPS = [
   'opd',
   'billing',
   'pharmacy',
+  'radiology',
 ] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
@@ -54,12 +55,17 @@ export type SettingsSection = {
     | 'pharmacyRules'
     | 'pharmacyPrescriptions'
     | 'pharmacyStock'
-    | 'pharmacyOrders';
+    | 'pharmacyOrders'
+    | 'radiologyScans'
+    | 'radiologyConsumables'
+    | 'radiologyOptions';
   route: string;
   /** Where it lives: Settings (configuration, the default) or Administration (people). */
   area?: 'administration';
   /** Permission needed to view the section (changing needs the matching write permission). */
   permission: string;
+  /** A section with several ways in (Upload lists): any ONE of these permissions opens it. */
+  anyPermission?: readonly string[];
   /**
    * When true, only hospital-wide Admins (session.canSwitchBranch) see the item. Branch Admins
    * share the permission code but the API refuses them; hiding avoids a dead 403 link.
@@ -192,6 +198,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     route: `${SETTINGS_BASE_ROUTE}/upload-lists`,
     // The price lists inside also need opd.prices.write (the API checks it for each list).
     permission: 'opd.masters.write',
+    // ONE page for every list: the person sees the lists their own permissions allow (the API decides each one).
+    anyPermission: ['opd.masters.write', 'pharmacy.masters.write', 'radiology.import'],
   },
   // Pharmacy: all set-up of the Pharmacy lives here, away from the daily work screens.
   {
@@ -250,7 +258,68 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     permission: 'pharmacy.settings.write',
     module: 'PHARMACY',
   },
+  // Radiology: the scans and their prices, the contrast and film items, and the Excel upload of the scan list.
+  {
+    id: 'radiology-scans',
+    group: 'radiology',
+    copyKey: 'radiologyScans',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-scans`,
+    permission: 'radiology.catalogue.read',
+    module: 'RADIOLOGY',
+  },
+  {
+    id: 'radiology-consumables',
+    group: 'radiology',
+    copyKey: 'radiologyConsumables',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-consumables`,
+    permission: 'radiology.stock.adjust',
+    module: 'RADIOLOGY',
+  },
+  {
+    id: 'radiology-options',
+    group: 'radiology',
+    copyKey: 'radiologyOptions',
+    route: `${SETTINGS_BASE_ROUTE}/radiology-options`,
+    permission: 'radiology.settings.write',
+    module: 'RADIOLOGY',
+  },
 ];
+
+/** True when the person holds the section's permission (or any one of its several ways in). */
+export function mayOpenSection(
+  section: SettingsSection,
+  permissions: readonly string[] | undefined,
+): boolean {
+  return (section.anyPermission ?? [section.permission]).some((p) => permissions?.includes(p));
+}
+
+/** Old addresses that now open another section (bookmarks keep working). */
+export const SETTINGS_SECTION_REDIRECTS: Readonly<Record<string, string>> = {
+  'radiology-upload': 'upload-lists',
+};
+
+/**
+ * The page a menu entry opens: the first section this person may use (Administration and Settings have no landing page
+ * of their own). Settings follows the same rule as the section page: hospital.settings.read opens every section, and a
+ * Pharmacy, Radiology or Upload lists right opens its own.
+ */
+export function firstSectionRoute(
+  permissions: readonly string[] | undefined,
+  opts: { area: SettingsArea; canSwitchBranch?: boolean; enabledModules?: readonly string[] },
+): string | null {
+  const mayReadHospital = permissions?.includes('hospital.settings.read') ?? false;
+  const sections = visibleSettingsSections(permissions, opts).filter(
+    (s) =>
+      opts.area === 'administration' ||
+      mayReadHospital ||
+      s.group === 'pharmacy' ||
+      s.group === 'radiology' ||
+      Boolean(s.anyPermission),
+  );
+  // a section with several ways in (Upload lists) is never the first choice when the person has a section of their own area
+  const own = sections.filter((s) => !s.anyPermission);
+  return (own[0] ?? sections[0])?.route ?? null;
+}
 
 /** Sections the user may see, in list order. */
 export function visibleSettingsSections(
@@ -268,7 +337,7 @@ export function visibleSettingsSections(
     if ((section.area ?? 'settings') !== area) {
       return false;
     }
-    if (!permissions?.includes(section.permission)) {
+    if (!mayOpenSection(section, permissions)) {
       return false;
     }
     if (section.hospitalWideOnly && !hospitalWide) {

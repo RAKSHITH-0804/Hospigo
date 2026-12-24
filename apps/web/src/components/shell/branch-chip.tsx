@@ -6,7 +6,9 @@ export function BranchChip({ name }: { name: string }) {
   return (
     <span className="shell-branch-chip" aria-label={staffCopy.shell.branchChipAria} title={name}>
       <MapPin aria-hidden="true" className="shell-branch-chip-icon" />
-      <span className="shell-branch-chip-text">{name}</span>
+      <span className="shell-branch-chip-text" title={name}>
+        {name}
+      </span>
     </span>
   );
 }

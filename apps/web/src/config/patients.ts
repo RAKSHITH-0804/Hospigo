@@ -190,12 +190,12 @@ export const PATIENT_FORM_PATIENT_ORDER: readonly string[] = [
   'email',
 ];
 
-/** Address: State, City, Address line 1, Address line 2, Pincode (the old Cross box is not shown). */
+/** Address: Address line 1 and 2 (whole rows), then State, City, Pincode (the old Cross box is not shown). */
 export const PATIENT_FORM_ADDRESS_ORDER: readonly string[] = [
-  'address_state',
-  'address_city',
   'address_street',
   'address_area',
+  'address_state',
+  'address_city',
   'address_pincode',
 ];
 

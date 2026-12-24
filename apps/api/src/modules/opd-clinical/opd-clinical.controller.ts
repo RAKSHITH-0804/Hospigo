@@ -30,6 +30,7 @@ import { INK_URL_FIELDS, type InkUrlField } from './ink/ink.config';
 import { InkService } from './ink/ink.service';
 import { OPD_CLINICAL_CONFIG as C } from './opd-clinical.config';
 import { VitalsService } from './vitals.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 /** An id as the database makes them (letters, digits, dash, underscore). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -67,6 +68,7 @@ export class OpdClinicalController {
   // ---------------------------------------------------------------------------- medicines
 
   @Get('opd/medicines')
+  @NotSensitive()
   @RequirePermission('opd.masters.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -84,6 +86,7 @@ export class OpdClinicalController {
   // ----------------------------------------------------------------------- queue and note
 
   @Get('opd/queue')
+  @NotSensitive()
   @RequirePermission('opd.queue.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -114,6 +117,7 @@ export class OpdClinicalController {
   }
 
   @Get('opd/visits/:id/consultation')
+  @AuditRead('CONSULTATION_VIEW', 'OPD_VISIT')
   @RequirePermission('opd.notes.read', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -124,6 +128,7 @@ export class OpdClinicalController {
   }
 
   @Get('opd/visits/:id/print-data')
+  @AuditRead('CONSULTATION_PRINT', 'OPD_VISIT', 'PRINT')
   @RequirePermission('opd.prints.clinical', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -156,6 +161,7 @@ export class OpdClinicalController {
   }
 
   @Get('opd/visits/:id/consultation/ink-status')
+  @NotSensitive()
   @RequirePermission('opd.notes.write', { module: 'OPD' })
   @ApiOperation({
     summary:
@@ -223,6 +229,7 @@ export class OpdClinicalController {
   // ----------------------------------------------------------------------------- vitals
 
   @Get('opd/vitals-fields')
+  @NotSensitive()
   @RequirePermission('opd.vitals.read', { module: 'OPD' })
   @ApiOperation({ summary: 'The active vitals fields (name, unit, kind, warning range)' })
   async vitalsFields(@Req() req: HttpReq) {
@@ -230,6 +237,7 @@ export class OpdClinicalController {
   }
 
   @Get('opd/visits/:id/vitals')
+  @AuditRead('VITALS_VIEW', 'OPD_VISIT')
   @RequirePermission('opd.vitals.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Current vitals of one visit with the full correction history' })
   async visitVitals(@Req() req: HttpReq, @Param('id') id: string) {

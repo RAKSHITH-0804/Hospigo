@@ -29,6 +29,7 @@ import { TenantDb } from '../../database/tenant-db';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { IMAGE_CACHE_SECONDS, IMAGE_LIMITS } from './images.config';
 import { ImagesService, imageLimitsView } from './images.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type Upload = { buffer: Buffer } | undefined;
@@ -76,6 +77,7 @@ export class ImagesController {
   constructor(private readonly images: ImagesService) {}
 
   @Get(':id')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({
     summary:
@@ -120,6 +122,7 @@ export class BrandingController {
   }
 
   @Get()
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The hospital logo (current picture) and the upload limits' })
   async get(@Req() req: HttpReq) {

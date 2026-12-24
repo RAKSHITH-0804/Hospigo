@@ -41,7 +41,9 @@ beforeEach(() => {
 describe('tests and refunds client', () => {
   it('searches the tests list through the Next route with q and limit', async () => {
     await searchTests('blood test', 10);
-    expect(lastCall().url).toBe('/api/staff/opd/investigations/tests?q=blood+test&limit=10');
+    expect(lastCall().url).toBe(
+      '/api/staff/opd/investigations/tests?q=blood+test&limit=10&withCategory=true',
+    );
     expect(lastCall().method).toBe('GET');
   });
 

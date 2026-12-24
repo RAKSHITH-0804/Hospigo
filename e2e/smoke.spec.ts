@@ -50,12 +50,12 @@ test('reception registers a patient and takes a visit with cash payment', async 
   visitId = await takeVisitWithCash(page, /Sunita Deshpande/);
   const receipt = page.locator('main');
   await expect(receipt).toContainText(patientName);
-  // since 10 Dec 2026 Take cash opens ONE screen with every print (token, fee receipt, file label)
-  await expect(receipt).toContainText('Payment done');
+  // since 10 Dec 2026 Take cash opens ONE screen with the fee receipt and the file label
+  await expect(receipt).toContainText('Cash taken');
   await expect(receipt).toContainText(/Token\s*T\d+/);
   await expect(receipt).toContainText('Paid');
   await expect(receipt).toContainText('Cash');
-  await expect(receipt.getByRole('button', { name: 'Print all (3)' })).toBeVisible();
+  await expect(receipt.getByRole('button', { name: 'Print all (2)' })).toBeVisible();
 });
 
 test('the nurse records vitals', async ({ browser }) => {
@@ -86,18 +86,15 @@ test('the doctor writes a consultation, completes it, and both prints open (repo
   await doctor.getByRole('dialog').getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(doctor.locator('main')).toContainText('This consultation is completed');
   // the patient report (the patient's copy, with the diagnosis) and the slim prescription (pharmacy)
-  const reportHref = await doctor
-    .getByRole('link', { name: 'Print patient report' })
-    .getAttribute('href');
-  expect(reportHref).toBeTruthy();
-  const rxHref = await doctor
-    .getByRole('link', { name: 'Print prescription' })
-    .getAttribute('href');
-  expect(rxHref).toBeTruthy();
-  await doctor.goto(reportHref!);
+  // printing goes straight to the printer from buttons now; the print pages themselves are checked below
+  await expect(doctor.getByRole('button', { name: 'Print patient report' })).toBeVisible();
+  await expect(doctor.getByRole('button', { name: 'Print prescription' })).toBeVisible();
+  const reportHref = `/print/opd/visits/${visitId}/report`;
+  const rxHref = `/print/opd/visits/${visitId}/prescription`;
+  await doctor.goto(reportHref);
   await expect(doctor.locator('body')).toContainText(patientName);
   await expect(doctor.locator('body')).toContainText('Viral fever');
-  await doctor.goto(rxHref!);
+  await doctor.goto(rxHref);
   await expect(doctor.locator('body')).toContainText(patientName);
   await expect(doctor.locator('body')).not.toContainText('Viral fever');
 });

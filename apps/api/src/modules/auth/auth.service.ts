@@ -6,6 +6,7 @@ import { getContext, requireContext, runWithContext } from '../../common/request
 import { HqPrismaService } from '../../database/hq-prisma.service';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { ActivityService } from '../activity/activity.service';
 import type { AuthConfig } from './auth.config';
 import { AuthRedisService } from './auth-redis.service';
 import { authFailed } from './auth.errors';
@@ -44,6 +45,8 @@ export type AuthMeResponse = {
   activeBranchName: string | null;
   roleCodes: string[];
   mustChangePassword: boolean;
+  /** Short tag of the current profile photo (changes with the picture), or null when there is none. */
+  photoVersion: string | null;
   /** Hospital only: branches with an active membership. Empty for HQ. */
   branches: AuthMeBranch[];
   /**
@@ -76,6 +79,7 @@ export class AuthService {
     private readonly hqPrisma: HqPrismaService,
     private readonly redis: AuthRedisService,
     private readonly access: AccessService,
+    private readonly activity: ActivityService,
     config: ConfigService<ApiEnv, true>,
   ) {
     this.auth = config.getOrThrow('auth', { infer: true });
@@ -94,6 +98,7 @@ export class AuthService {
 
     const result = await this.hospitalLoginHelper.attempt(input);
     if (!result.ok) {
+      await this.loginFailedLine(result);
       const { locked } = await this.redis.recordFailure(accountHash);
       if (locked) {
         if (result.tenantId && result.branchId) {
@@ -190,6 +195,7 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     const user = await this.hqPrisma.hqUser.findUnique({ where: { email } });
     if (!user || !user.isActive) {
+      await this.hqAuthLine(user?.id ?? null, 'AUTH_LOGIN_FAILED', 'FAILURE', 401);
       await this.passwords.burnVerifyTime();
       const { locked } = await this.redis.recordFailure(accountHash);
       this.logger.warn(
@@ -200,6 +206,7 @@ export class AuthService {
 
     const ok = await this.passwords.verify(user.passwordHash, input.password);
     if (!ok) {
+      await this.hqAuthLine(user.id, 'AUTH_LOGIN_FAILED', 'FAILURE', 401);
       const { locked } = await this.redis.recordFailure(accountHash);
       this.logger.warn(
         `HQ login failed emailHash=${shortEmailHash(email)}${locked ? ' lockout' : ''}`,
@@ -218,6 +225,7 @@ export class AuthService {
         userId: user.id,
         tokenType: 'CHANGE_PASSWORD_HQ',
       });
+      await this.hqAuthLine(user.id, 'AUTH_LOGIN_SUCCESS', 'SUCCESS', 200);
       this.logger.log(`HQ login success (must change password) userId=${user.id}`);
       return {
         accessToken,
@@ -231,6 +239,7 @@ export class AuthService {
       ip: meta.ip,
       userAgent: meta.userAgent,
     });
+    await this.hqAuthLine(user.id, 'AUTH_LOGIN_SUCCESS', 'SUCCESS', 200);
     this.logger.log(`HQ login success userId=${user.id}`);
     return pair;
   }
@@ -246,10 +255,25 @@ export class AuthService {
     }
 
     if (parts.kind === 'hospital') {
-      return this.refreshHospital(parts, meta);
+      try {
+        return await this.refreshHospital(parts, meta);
+      } catch (error) {
+        await this.hospitalAuthLine({
+          tenantId: parts.tenantId,
+          action: 'AUTH_REFRESH_FAILED',
+          result: 'FAILURE',
+          statusCode: 401,
+        });
+        throw error;
+      }
     }
     if (parts.kind === 'hq') {
-      return this.refreshHq(parts, meta);
+      try {
+        return await this.refreshHq(parts, meta);
+      } catch (error) {
+        await this.hqAuthLine(null, 'AUTH_REFRESH_FAILED', 'FAILURE', 401);
+        throw error;
+      }
     }
     // Patient refresh belongs on /patient/auth/refresh only.
     authFailed();
@@ -293,6 +317,20 @@ export class AuthService {
               where: { id: session.id },
               data: { revokedAt: new Date() },
             });
+            // who signed out, in the same transaction as the end of the session
+            await tx.auditLog.create({
+              data: {
+                tenantId: parts.tenantId,
+                actorUserId: session.userId,
+                branchId: session.branchId,
+                action: 'AUTH_LOGOUT',
+                entityType: 'auth',
+                entityId: session.userId,
+                module: 'AUTH',
+                actionType: 'LOGOUT',
+                source: 'AUTH',
+              },
+            });
           });
         },
       );
@@ -316,6 +354,7 @@ export class AuthService {
         where: { id: session.id },
         data: { revokedAt: new Date() },
       });
+      await this.hqAuthLine(session.userId, 'AUTH_LOGOUT', 'SUCCESS', 200);
     }
     return { ok: true };
   }
@@ -419,6 +458,7 @@ export class AuthService {
     }
     const ok = await this.passwords.verify(user.passwordHash, input.currentPassword);
     if (!ok) {
+      await this.hqAuthLine(user.id, 'AUTH_PASSWORD_CHANGE_FAILED', 'FAILURE', 401);
       const { locked } = await this.redis.recordFailure(accountHash, 'cpw');
       this.logger.warn(`HQ change-password failed userId=${user.id}${locked ? ' lockout' : ''}`);
       authFailed();
@@ -437,6 +477,7 @@ export class AuthService {
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.hqAuthLine(user.id, 'AUTH_PASSWORD_CHANGE', 'SUCCESS', 200);
     this.logger.log(`HQ password change userId=${user.id}`);
     return this.createHqSession({
       userId: user.id,
@@ -494,6 +535,11 @@ export class AuthService {
               select: { id: true, name: true },
             });
 
+            const photo = await tx.userPhoto.findFirst({
+              where: { userId: hospitalClaims.userId },
+              select: { sha256: true },
+            });
+
             const subscribed = await tx.hospitalModuleSubscription.findMany({
               where: { isActive: true },
               select: { moduleId: true },
@@ -518,6 +564,7 @@ export class AuthService {
             return {
               user,
               branches,
+              photoVersion: photo?.sha256 ? photo.sha256.slice(0, 12) : null,
               activeBranchId: activeBranch?.id ?? hospitalClaims.branchId,
               activeBranchName: activeBranch?.name ?? null,
               enabledModules,
@@ -547,6 +594,7 @@ export class AuthService {
             activeBranchName: data.activeBranchName,
             roleCodes,
             mustChangePassword: data.user.mustChangePassword,
+            photoVersion: data.photoVersion,
             branches: data.branches,
             enabledModules: data.enabledModules,
             permissions,
@@ -565,6 +613,10 @@ export class AuthService {
     if (!user) {
       authFailed();
     }
+    const hqPhoto = await this.hqPrisma.hqUserPhoto.findUnique({
+      where: { hqUserId: user.id },
+      select: { sha256: true },
+    });
     return {
       id: user.id,
       displayName: user.displayName,
@@ -576,6 +628,7 @@ export class AuthService {
       // 'OWNER' in the database is the HQ Admin, 'EMPLOYEE' is HQ Staff (Phase 2.2 names)
       roleCodes: [user.indigoRole === 'EMPLOYEE' ? 'HQ_STAFF' : 'HQ_ADMIN'],
       mustChangePassword: user.mustChangePassword,
+      photoVersion: hqPhoto?.sha256 ? hqPhoto.sha256.slice(0, 12) : null,
       branches: [],
       enabledModules: [],
       permissions: [],
@@ -879,6 +932,87 @@ export class AuthService {
       expiresIn: this.tokens.accessExpiresInSec('HQ'),
       mustChangePassword: false,
     };
+  }
+
+  /** A failed hospital sign-in: in the hospital's log when the access code is known, else in HQ's own log. */
+  private async loginFailedLine(failure: {
+    tenantId?: string;
+    branchId?: string;
+    userId?: string;
+  }): Promise<void> {
+    if (failure.tenantId) {
+      await this.hospitalAuthLine({
+        tenantId: failure.tenantId,
+        branchId: failure.branchId ?? null,
+        userId: failure.userId ?? null,
+        action: 'AUTH_LOGIN_FAILED',
+        result: 'FAILURE',
+        statusCode: 401,
+      });
+      return;
+    }
+    // an access code that belongs to no hospital: nothing about the person is kept, not even the typed email
+    await this.activity
+      .recordHqLine({
+        action: 'AUTH_LOGIN_FAILED_UNKNOWN_HOSPITAL',
+        entityType: 'auth',
+        result: 'FAILURE',
+        statusCode: 401,
+        source: 'AUTH',
+        module: 'AUTH',
+        actionType: 'LOGIN',
+      })
+      .catch((error: Error) =>
+        this.logger.error(`ACTIVITY LINE NOT WRITTEN (unknown hospital login): ${error.message}`),
+      );
+  }
+
+  /** A sign-in event of a hospital person. A failed line is reported to the server log, never to the person. */
+  private async hospitalAuthLine(input: {
+    tenantId: string;
+    branchId?: string | null;
+    userId?: string | null;
+    action: string;
+    result: 'SUCCESS' | 'FAILURE';
+    statusCode: number;
+  }): Promise<void> {
+    const ctx = {
+      tenantId: input.tenantId,
+      userId: input.userId ?? null,
+      kind: 'HOSPITAL' as const,
+      activeBranchId: input.branchId ?? null,
+      requestId: randomUUID(),
+    };
+    await this.activity.failOpen(ctx, () =>
+      this.activity.record(ctx, {
+        action: input.action,
+        entityType: 'auth',
+        entityId: input.userId ?? null,
+        result: input.result,
+        statusCode: input.statusCode,
+        source: 'AUTH',
+        module: 'AUTH',
+      }),
+    );
+  }
+
+  /** A sign-in event of an HQ person. HQ lines stay fail-closed: if the line cannot be written, the action fails. */
+  private async hqAuthLine(
+    hqUserId: string | null,
+    action: string,
+    result: 'SUCCESS' | 'FAILURE',
+    statusCode: number,
+  ): Promise<void> {
+    await this.activity.recordHqLine({
+      hqUserId,
+      action,
+      entityType: 'auth',
+      entityId: hqUserId,
+      result,
+      statusCode,
+      source: 'AUTH',
+      module: 'AUTH',
+    });
   }
 
   private async auditHospital(

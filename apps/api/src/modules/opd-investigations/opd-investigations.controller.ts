@@ -20,6 +20,7 @@ import type { Actor } from '../opd-visits/opd-visits.service';
 import { BillInvestigationsDto, SaveOrdersDto } from './dto/investigations.dto';
 import { InvestigationsService } from './investigations.service';
 import { OPD_INVESTIGATIONS_CONFIG as C } from './opd-investigations.config';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { status: (code: number) => unknown };
@@ -42,25 +43,38 @@ export class OpdInvestigationsController {
   constructor(private readonly investigations: InvestigationsService) {}
 
   @Get('opd/investigations/tests')
+  @NotSensitive()
   @RequirePermission('opd.masters.read', { module: 'OPD' })
   @ApiOperation({ summary: 'Search the active tests list (name or code), no prices' })
-  async tests(@Req() req: HttpReq, @Query('q') q?: string, @Query('limit') limit?: string) {
+  async tests(
+    @Req() req: HttpReq,
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+    @Query('category') category?: string,
+    @Query('withCategory') withCategory?: string,
+  ) {
     const n = Number(limit);
     return this.investigations.searchTests(
       actorOf(req),
       typeof q === 'string' ? q : '',
       Number.isInteger(n) && n > 0 ? n : C.searchDefaultLimit,
+      {
+        category: category === 'LAB' || category === 'RADIOLOGY' ? category : undefined,
+        withCategory: withCategory === 'true',
+      },
     );
   }
 
   @Get('opd/investigations/pending')
+  @NotSensitive()
   @RequirePermission('opd.investigations.bill', { module: 'OPD' })
   @ApiOperation({
     summary:
       'Visits of the active branch with tests ordered by the doctor and not yet billed, with current prices',
   })
   async pending(@Req() req: HttpReq) {
-    return this.investigations.listPending(actorOf(req));
+    const actor = actorOf(req);
+    return this.investigations.listPending(actor, await this.investigations.labScope(actor));
   }
 
   @Put('opd/visits/:id/investigations')
@@ -75,13 +89,18 @@ export class OpdInvestigationsController {
   }
 
   @Get('opd/visits/:id/investigations')
+  @AuditRead('INVESTIGATIONS_VIEW', 'OPD_VISIT')
   @RequirePermission('opd.visits.read', { module: 'OPD' })
   @ApiOperation({
     summary:
       'Tests of one visit (doctor: own visit; reception: any visit of the branch, with the investigations bills when allowed)',
   })
-  async forVisit(@Req() req: HttpReq, @Param('id') id: string) {
-    return this.investigations.getForVisit(id, actorOf(req));
+  async forVisit(
+    @Req() req: HttpReq,
+    @Param('id') id: string,
+    @Query('withCategory') withCategory?: string,
+  ) {
+    return this.investigations.getForVisit(id, actorOf(req), withCategory === 'true');
   }
 
   @Post('opd/visits/:id/investigation-bills')
@@ -97,7 +116,13 @@ export class OpdInvestigationsController {
     @Body() body: BillInvestigationsDto,
     @Res({ passthrough: true }) res: HttpRes,
   ) {
-    const result = await this.investigations.billInvestigations(id, body, actorOf(req));
+    const actor = actorOf(req);
+    const result = await this.investigations.billInvestigations(
+      id,
+      body,
+      actor,
+      await this.investigations.labScope(actor),
+    );
     if (result.replayed) {
       res.status(200);
     }

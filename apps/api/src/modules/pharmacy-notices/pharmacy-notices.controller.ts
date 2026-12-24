@@ -19,6 +19,7 @@ import type { PharmacyActor } from '../pharmacy-stock/pharmacy-medicines.service
 import { PHARMACY_MODULE_CODE, PHARMACY_PERMISSION } from '../pharmacy-stock/pharmacy-stock.config';
 import { PharmacyNoticesService } from './pharmacy-notices.service';
 import { PharmacyRateLimitGuard } from '../pharmacy-stock/pharmacy-rate-limit.guard';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const MODULE = { module: PHARMACY_MODULE_CODE } as const;
@@ -44,6 +45,7 @@ export class PharmacyNoticesController {
   constructor(private readonly notices: PharmacyNoticesService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission(NOTICE_PERMISSION, MODULE)
   @ApiOperation({ summary: 'The notices of this branch (unread first)' })
   list(@Req() req: HttpReq, @Query('unread') unread?: string, @Query('page') page?: string) {

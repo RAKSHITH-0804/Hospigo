@@ -1,0 +1,49 @@
+export type ActivityItem = {
+  id: string;
+  at: string;
+  actorName: string | null;
+  actorRole: string | null;
+  /** Hospital view only. */
+  branch?: string | null;
+  /** HQ view only. */
+  hospital?: string | null;
+  module: string | null;
+  action: string;
+  actionType: string;
+  result: string;
+  statusCode: number | null;
+  entityType: string;
+  /** Hospital view only: a UHID or a bill number. HQ never receives it. */
+  entityLabel?: string | null;
+};
+
+export type ActivityPage = {
+  scope?: 'HOSPITAL' | 'BRANCHES';
+  items: ActivityItem[];
+  nextCursor: string | null;
+};
+
+export type ActivityFiltersPayload = {
+  scope?: 'HOSPITAL' | 'BRANCHES';
+  modules: string[];
+  actionTypes: string[];
+  results: string[];
+  branches?: Array<{ id: string; name: string }>;
+  hospitals?: Array<{ id: string; name: string }>;
+  users: Array<{ id: string; name: string }>;
+  roles: Array<{ code: string; name: string }>;
+};
+
+export type ActivityQuery = {
+  hospital?: string;
+  user?: string;
+  role?: string;
+  module?: string;
+  type?: string;
+  result?: string;
+  branch?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  cursor?: string;
+};

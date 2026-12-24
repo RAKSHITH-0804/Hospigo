@@ -21,6 +21,7 @@ import type { AccessClaims, HqAccessClaims } from '../auth/token.types';
 import { HqPrintService } from './hq-print.service';
 import { IndigoLibraryService, LIBRARY_LIMITS } from './indigo-library.service';
 import { IndigoSetupService } from './indigo-setup.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 const hqId = (req: HttpReq): string => (req.auth as HqAccessClaims).userId;
@@ -41,6 +42,7 @@ export class IndigoLibraryController {
   ) {}
 
   @Get('library')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The template library: templates, logos, who has what (Owner only)' })
   overview(@Req() req: HttpReq) {
@@ -95,6 +97,7 @@ export class IndigoLibraryController {
   }
 
   @Get('library/logos/:id/image')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The picture of a library logo (Owner)' })
   async logoImage(
@@ -115,6 +118,7 @@ export class IndigoLibraryController {
   }
 
   @Get('hospitals/:id/library')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'What this hospital may choose from (Owner)' })
   assigned(@Req() req: HttpReq, @Param('id') id: string) {
@@ -130,6 +134,7 @@ export class IndigoLibraryController {
   }
 
   @Get('hospitals/:id/terminology')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({
     summary: 'The words this hospital prefers (Owner, or an Employee assigned to it)',
@@ -172,6 +177,7 @@ export class IndigoLibraryController {
   }
 
   @Get('library/templates/:id')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'One library template, as the designer loads it' })
   libraryTemplate(@Req() req: HttpReq, @Param('id') id: string) {
@@ -187,6 +193,7 @@ export class IndigoLibraryController {
   }
 
   @Get('hospitals/:id/print')
+  @NotSensitive()
   @AuthenticatedOnly()
   @ApiOperation({ summary: 'The active designs and the logo state of a hospital' })
   activePrint(@Req() req: HttpReq, @Param('id') id: string) {

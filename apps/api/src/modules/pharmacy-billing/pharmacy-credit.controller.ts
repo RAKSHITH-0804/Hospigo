@@ -32,6 +32,7 @@ import {
   type HttpReq,
 } from './pharmacy-billing.http';
 import { PharmacyCreditService } from './pharmacy-credit.service';
+import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -54,6 +55,7 @@ export class PharmacyCreditController {
   constructor(private readonly credit: PharmacyCreditService) {}
 
   @Get('customers')
+  @NotSensitive()
   @RequirePermission(P.customersRead, MODULE)
   @ApiOperation({
     summary: 'Pharmacy customers (search by name or phone, filter by type or credit)',
@@ -84,6 +86,7 @@ export class PharmacyCreditController {
   }
 
   @Get('customers/staff-search')
+  @NotSensitive()
   @RequirePermission(P.customersWrite, MODULE)
   @ApiOperation({
     summary:
@@ -94,6 +97,7 @@ export class PharmacyCreditController {
   }
 
   @Get('customers/:id')
+  @AuditRead('PHARMACY_CUSTOMER_VIEW', 'PHARMACY_CUSTOMER')
   @RequirePermission(P.customersRead, MODULE)
   @ApiOperation({ summary: 'One customer with what they owe' })
   one(@Req() req: HttpReq, @Param('id') id: string) {
@@ -108,6 +112,7 @@ export class PharmacyCreditController {
   }
 
   @Get('dues')
+  @NotSensitive()
   @RequireAnyPermission(DUES_READ)
   @ApiOperation({ summary: 'Customers who owe this branch money, with how old it is' })
   dues(@Req() req: HttpReq, @Query('page') page?: string) {
@@ -115,6 +120,7 @@ export class PharmacyCreditController {
   }
 
   @Get('dues/export')
+  @AuditRead('PHARMACY_DUES_EXPORT', 'PHARMACY_CUSTOMER', 'EXPORT')
   @PharmacyRateClass('export')
   @RequirePermission(P.salesRead, MODULE)
   @ApiOperation({ summary: 'The dues as an Excel file (for example staff dues for payroll)' })
@@ -127,6 +133,7 @@ export class PharmacyCreditController {
   }
 
   @Get('dues/receipts/:id')
+  @AuditRead('PHARMACY_RECEIPT_VIEW', 'PHARMACY_RECEIPT')
   @RequireAnyPermission(DUES_READ)
   @ApiOperation({ summary: 'One dues receipt (for printing)' })
   receipt(@Req() req: HttpReq, @Param('id') id: string) {
@@ -144,6 +151,7 @@ export class PharmacyCreditController {
   }
 
   @Get('dues/:customerId')
+  @AuditRead('PHARMACY_DUES_VIEW', 'PHARMACY_CUSTOMER')
   @RequireAnyPermission(DUES_READ)
   @ApiOperation({ summary: 'The open bills and receipts of one customer' })
   duesOf(@Req() req: HttpReq, @Param('customerId') customerId: string) {

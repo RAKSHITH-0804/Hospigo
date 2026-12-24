@@ -72,6 +72,16 @@ describe('VitalsFieldsScreen', () => {
     ).toBe(true);
   });
 
+  it('on a phone every fact stays (unit, type and range are not dropped) and each row can become a card', () => {
+    renderScreen();
+    const table = screen.getByRole('table', { name: copy.title });
+    expect(table.className).toContain('data-table-fields-table');
+    expect(table.closest('.data-table-fields')).toBeTruthy();
+    expect(table.querySelector('.data-table-hide-phone')).toBeNull();
+    const cells = within(table).getAllByText(copy.kindNumber)[0]!.closest('td')!;
+    expect(cells.getAttribute('data-label')).toBe(copy.columns.kind);
+  });
+
   it('says so when it could not load and offers to try again; an empty list shows the Add button', async () => {
     const failed = render(<VitalsFieldsScreen initial={null} initialErrorCode="UNAVAILABLE" />);
     expect(screen.getByRole('alert')).toBeTruthy();

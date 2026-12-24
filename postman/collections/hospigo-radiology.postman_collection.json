@@ -1,0 +1,4164 @@
+{
+  "info": {
+    "name": "Hospigo Radiology (R0 to R7)",
+    "description": "Radiology end to end on the DEVELOPMENT database hospigo (Nandavana, branch nandavana-hubballi, made by npm run dev:reset): scans and prices, the doctor orders a scan, the reception bills it (one bill, one receipt), the technician does it, the radiologist uploads the report (a PDF), the doctor opens it, the patient is told on WhatsApp (dev driver: nothing leaves the server) and the admin sees the totals. Import, pick the \"Hospigo Local\" environment (it holds baseUrl and the passwords as current values), and Run collection. Needs the environment: baseUrl, staffPassword. No token, no password and no key is stored here. Every name made by a run starts with MT- and a run id, so it can be run again. Each run adds one real patient, visit, bill and report to the dev database (nothing is ever deleted: bills and reports are append-only). Batch 2 (folders 9 to 12): the reception opens every report type, a scan order without a doctor visit (walk-in, referred, emergency), the patient's Reports tab, and the Report review visit. Step 84 only acts when dev:reset left a patient with a recent consultation and a ready report. Batch 2 (folders 9 to 12): the reception opens every report type, a scan order without a doctor visit (walk-in, referred, emergency), the patient's Reports tab, and the Report review visit. Step 84 only acts when dev:reset left a patient with a recent consultation and a ready report.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi",
+      "type": "string"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "doctorEmail",
+      "value": "vinayak.hegde@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "technicianEmail",
+      "value": "ganesh.hiremath@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "radiologistEmail",
+      "value": "anand.joshi@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "swati.kulkarni@nandavana.example.org",
+      "type": "string"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "kavitha.nayak@nandavana.example.org",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Receptionist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// one id for this run: every name this run makes starts with MT- and this id",
+                  "const run = Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('runId', run);",
+                  "pm.collectionVariables.set('patientName', 'MT-' + run + ' Patient');",
+                  "pm.collectionVariables.set('patientPhone', '9' + String(Date.now()).slice(-9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rRecv', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Login Doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{doctorEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rDoc', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Login Radiology Technician",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{technicianEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rTech', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 Login Radiologist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{radiologistEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rRad', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 Login Radiology Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{adminEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rAdmin', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5b Admin: automatic sending is switched on (the default)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"autoSend\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('on', () => pm.expect(pm.response.json().autoSend).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Who may call",
+      "item": [
+        {
+          "name": "6 No token is 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "home"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 The technician cannot read the totals (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8 The radiologist cannot read the totals (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9 The reception cannot open the work list (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 The doctor cannot open the work list of the branch (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 The doctor cannot send a report to the patient (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/none/share",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "none",
+                "share"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Scans and prices",
+      "item": [
+        {
+          "name": "12 Admin: the scan catalogue (a chest X-ray with a price)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/scans?q=chest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "scans"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "chest"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const scan = pm.response.json().items.find((s) => s.modality === 'XRAY' && s.active && s.pricePaise > 0);",
+                  "pm.test('an active X-ray with a price is on offer', () => pm.expect(scan).to.be.ok);",
+                  "pm.collectionVariables.set('scanItemId', scan.id);",
+                  "pm.collectionVariables.set('scanCode', scan.code);",
+                  "pm.collectionVariables.set('scanPrice', String(scan.pricePaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Admin: contrast and film counts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/consumables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "consumables"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has a list', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 The technician cannot change a price (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/scans/{{scanItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "scans",
+                "{{scanItemId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"pricePaise\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 One scan from the doctor to the report",
+      "item": [
+        {
+          "name": "15 Reception: the doctors of this branch",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "doctors"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const available = pm.response.json().items.filter((d) => d.available);",
+                  "const doc = available.find((d) => /Hegde/.test(d.name));",
+                  "pm.test('Dr. Hegde (the doctor this run signs in as) is available', () => pm.expect(doc).to.be.ok);",
+                  "pm.collectionVariables.set('doctorProfileId', doc.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 Reception: register the patient (a valid mobile number, so the report can be sent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"{{patientName}}\", \"gender\": \"F\", \"dateOfBirth\": \"1985-04-12\", \"phone\": \"{{patientPhone}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('patient registered', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('patientId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 Reception: preview the visit fee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"doctorProfileId\": \"{{doctorProfileId}}\", \"visitType\": \"NEW\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('preview ok', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('visitFee', String(pm.response.json().totalPaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 Reception: create the visit and take the fee in cash",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"doctorProfileId\": \"{{doctorProfileId}}\", \"visitType\": \"NEW\", \"idempotencyKey\": \"MT-VISIT-{{runId}}\", \"expectedTotalPaise\": {{visitFee}}, \"payments\": [{\"paymentModeCode\": \"CASH\", \"amountPaise\": {{visitFee}}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('visit created', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('visitId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 Doctor: start the consultation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{visitId}}/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{visitId}}",
+                "start"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('started', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 Doctor: order the scan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{visitId}}/investigations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{visitId}}",
+                "investigations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"chargeItemIds\": [\"{{scanItemId}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 Reception: the scan is on the \"Tests to bill\" list (lab tests and scans together)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const v = pm.response.json().items.find((x) => x.visitId === pm.collectionVariables.get('visitId'));",
+                  "pm.test('the visit waits for billing', () => pm.expect(v).to.be.ok);",
+                  "const scan = v.orders.find((o) => o.category === 'RADIOLOGY');",
+                  "pm.test('the scan is tagged as a scan', () => pm.expect(scan).to.be.ok);",
+                  "pm.collectionVariables.set('orderId', scan.id);",
+                  "pm.collectionVariables.set('scanTotal', String(scan.pricePaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 Reception: bill and take the payment (one bill, one receipt; no price field, no discount)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "{{visitId}}",
+                "bills"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{orderId}}\"], \"idempotencyKey\": \"MT-BILL-{{runId}}\", \"expectedTotalPaise\": {{scanTotal}}, \"payments\": [{\"paymentModeCode\": \"CASH\", \"amountPaise\": {{scanTotal}}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('one work item was made, billed', () => { pm.expect(b.scans).to.have.length(1); pm.expect(b.scans[0].status).to.eql('BILLED'); });",
+                  "pm.test('one receipt', () => pm.expect(b.bill.receipts).to.have.length(1));",
+                  "pm.collectionVariables.set('billId', b.bill.id);",
+                  "pm.collectionVariables.set('billNumber', b.bill.billNumber);",
+                  "pm.collectionVariables.set('studyId', b.scans[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 Reception: the same key again is the same bill (replay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "{{visitId}}",
+                "bills"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{orderId}}\"], \"idempotencyKey\": \"MT-BILL-{{runId}}\", \"expectedTotalPaise\": {{scanTotal}}, \"payments\": [{\"paymentModeCode\": \"CASH\", \"amountPaise\": {{scanTotal}}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('replay answers 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.test('same bill', () => pm.expect(pm.response.json().bill.id).to.eql(pm.collectionVariables.get('billId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 Reception: a price sent in the body is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "{{visitId}}",
+                "bills"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{orderId}}\"], \"idempotencyKey\": \"MT-PRICE-{{runId}}\", \"unitPricePaise\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.expect(pm.response.code).to.be.within(400, 409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 Reception: the printed bill data (patient, doctor, lines, payment)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/bills/{{billId}}/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "bills",
+                "{{billId}}",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('has the scan and the note rule', () => { pm.expect(d.scans).to.have.length(1); pm.expect(d.hasScans).to.eql(true); });",
+                  "pm.test('has patient, doctor and branch', () => { pm.expect(d.patient.uhid).to.be.a('string'); pm.expect(d.doctorName).to.be.a('string'); pm.expect(d.branchName).to.be.a('string'); });",
+                  "pm.test('the first print is not a duplicate', () => pm.expect(d.duplicate).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 Reception: Receipts finds the bill by its bill number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/receipts?q={{billNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "receipts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{billNumber}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const row = pm.response.json().items.find((x) => x.id === pm.collectionVariables.get('billId'));",
+                  "pm.test('the bill is found with its receipt number', () => { pm.expect(row).to.be.ok; pm.expect(row.receiptNumbers).to.have.length(1); });",
+                  "pm.test('its scan is listed', () => pm.expect(row.scans).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 Technician: the scan waits on the work list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies?status=BILLED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "BILLED"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('our scan is there', () => pm.expect(pm.response.json().items.some((s) => s.id === pm.collectionVariables.get('studyId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 Technician: start the scan (no contrast)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "start"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"contrastUsed\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('started', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 Technician: finish the scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usage\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('done', () => pm.expect(pm.response.json().study.status).to.eql('DONE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 Reception: a refund after the scan is done is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/bills/{{billId}}/refund-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "bills",
+                "{{billId}}",
+                "refund-requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amountPaise\": 100, \"reason\": \"Run check: refund after the scan\", \"idempotencyKey\": \"MT-REFUND-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused (not 2xx)', () => pm.expect(pm.response.code).to.be.within(400, 409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 The reception cannot upload a report (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 The report",
+      "item": [
+        {
+          "name": "32 Radiologist: upload the report (a PDF); the patient is told automatically",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A small real PDF (plain text) sent as a multipart file called \"file\".",
+                  "const pdf = \"%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog /Pages 2 0 R >>\\nendobj\\n2 0 obj\\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\\nendobj\\n3 0 obj\\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\\nendobj\\n4 0 obj\\n<< /Length 176 >>\\nstream\\nBT /F1 12 Tf 56 780 Td 16 TL\\n(Radiology report) Tj T*\\n(X-ray chest PA view) Tj T*\\n() Tj T*\\n(Findings: lung fields are clear.) Tj T*\\n(Impression: no acute abnormality.) Tj T*\\nET\\nendstream\\nendobj\\n5 0 obj\\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\\nendobj\\nxref\\n0 6\\n0000000000 65535 f \\n0000000009 00000 n \\n0000000058 00000 n \\n0000000115 00000 n \\n0000000241 00000 n \\n0000000468 00000 n \\ntrailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n538\\n%%EOF\\n\";",
+                  "const boundary = '----MT' + Date.now().toString(16);",
+                  "const body = '--' + boundary + '\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"report.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n' + pdf + '\\r\\n--' + boundary + '--\\r\\n';",
+                  "pm.request.headers.upsert({ key: 'Content-Type', value: 'multipart/form-data; boundary=' + boundary });",
+                  "pm.request.body.update({ mode: 'raw', raw: body });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test('version 1, a PDF, the scan is REPORTED', () => { pm.expect(r.report.version).to.eql(1); pm.expect(r.report.format).to.eql('PDF'); pm.expect(r.studyStatus).to.eql('REPORTED'); });",
+                  "pm.collectionVariables.set('reportId', r.report.id);",
+                  "pm.test('the patient was told at once from the hospital number, or the report is saved and marked not sent (no number set up)', () => pm.expect(pm.response.json().delivery.status).to.be.oneOf(['SENT', 'NOT_SENT_NO_SENDER']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33 Radiologist: a second first report is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A small real PDF (plain text) sent as a multipart file called \"file\".",
+                  "const pdf = \"%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog /Pages 2 0 R >>\\nendobj\\n2 0 obj\\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\\nendobj\\n3 0 obj\\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\\nendobj\\n4 0 obj\\n<< /Length 176 >>\\nstream\\nBT /F1 12 Tf 56 780 Td 16 TL\\n(Radiology report) Tj T*\\n(X-ray chest PA view) Tj T*\\n() Tj T*\\n(Findings: lung fields are clear.) Tj T*\\n(Impression: no acute abnormality.) Tj T*\\nET\\nendstream\\nendobj\\n5 0 obj\\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\\nendobj\\nxref\\n0 6\\n0000000000 65535 f \\n0000000009 00000 n \\n0000000058 00000 n \\n0000000115 00000 n \\n0000000241 00000 n \\n0000000468 00000 n \\ntrailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n538\\n%%EOF\\n\";",
+                  "const boundary = '----MT' + Date.now().toString(16);",
+                  "const body = '--' + boundary + '\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"report.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n' + pdf + '\\r\\n--' + boundary + '--\\r\\n';",
+                  "pm.request.headers.upsert({ key: 'Content-Type', value: 'multipart/form-data; boundary=' + boundary });",
+                  "pm.request.body.update({ mode: 'raw', raw: body });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.expect(pm.response.code).to.be.within(400, 409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 Doctor: the scans of this visit with the current report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/visits/{{visitId}}/studies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "visits",
+                "{{visitId}}",
+                "studies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.test('the report is there', () => pm.expect(s.items[0].report.id).to.eql(pm.collectionVariables.get('reportId')));",
+                  "pm.test('the doctor is not told anything about the phone', () => pm.expect(s).to.not.have.property('patientHasPhone'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 Doctor: open the PDF (inline, never sniffed)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{reportId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{reportId}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test('opens in the browser', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('inline'));",
+                  "pm.test('not sniffed', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 Technician: can open the report (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{reportId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{reportId}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37 Doctor: cannot replace a report (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 The versions of the report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('one version, current', () => { const i = pm.response.json().items; pm.expect(i).to.have.length(1); pm.expect(i[0].isCurrent).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 Send to the patient (dev driver: nothing leaves the server)",
+      "item": [
+        {
+          "name": "39 Radiologist: pressing Send straight after the automatic send is refused (409 SHARE_TOO_SOON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{reportId}}/share",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{reportId}}",
+                "share"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('too soon (or: the hospital has no WhatsApp number set up)', () => pm.expect(pm.response.json().reason).to.be.oneOf(['SHARE_TOO_SOON', 'SENDER_NOT_SET_UP']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "40 Sending again at once is refused (409 SHARE_TOO_SOON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{reportId}}/share",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{reportId}}",
+                "share"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('too soon (or: the hospital has no WhatsApp number set up)', () => pm.expect(pm.response.json().reason).to.be.oneOf(['SHARE_TOO_SOON', 'SENDER_NOT_SET_UP']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 Radiologist: the doctor view now knows the phone works, never the number",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/visits/{{visitId}}/studies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "visits",
+                "{{visitId}}",
+                "studies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.test('can send', () => pm.expect(s.patientHasPhone).to.be.true);",
+                  "pm.test('no number in the answer', () => pm.expect(JSON.stringify(s)).to.not.match(/\\+91|9\\d{9}/));",
+                  "pm.test('last sent time is shown', () => pm.expect(s.items[0].report.lastSharedAt).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Admin totals",
+      "item": [
+        {
+          "name": "42 Admin: today and the last 30 days",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.test('our scan is counted with its money', () => { pm.expect(s.totals.scans).to.be.at.least(1); pm.expect(s.totals.billedPaise).to.be.at.least(Number(pm.collectionVariables.get('scanTotal'))); });",
+                  "pm.test('money is whole paise', () => pm.expect(Number.isInteger(s.totals.netPaise)).to.be.true);",
+                  "pm.test('the scan kind is listed', () => pm.expect(s.byModality.some((m) => m.modality === 'XRAY')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43 Admin: a bad range is refused (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary?from=2026-02-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-02-30"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44 Admin: more than a year is refused (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary?from=2020-01-01&to=2026-12-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2020-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "45 Admin: the Excel file",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/summary/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "summary",
+                "export"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('an Excel file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "46 Admin: the dashboard holds the totals block",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "home"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('totals block', () => pm.expect(pm.response.json()).to.have.property('totals'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "47 Radiologist: the dashboard holds NO money",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "home"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const h = pm.response.json();",
+                  "pm.test('no totals block', () => pm.expect(h).to.not.have.property('totals'));",
+                  "pm.test('no rupee figure at all', () => pm.expect(JSON.stringify(h)).to.not.match(/Paise/));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 Typed report, doctor notice and settings",
+      "item": [
+        {
+          "name": "48 Technician cannot type or edit a report (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report/typed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report",
+                "typed"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"findings\": \"x\", \"impression\": \"y\", \"reason\": \"no rights\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "49 Radiology Admin cannot type a report either (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report/typed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report",
+                "typed"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"findings\": \"x\", \"impression\": \"y\", \"reason\": \"no rights\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "50 Radiologist: Findings and Impression are both needed (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report/typed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report",
+                "typed"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"findings\": \"x\", \"reason\": \"a reason\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('the field is named', () => pm.expect(pm.response.json().field).to.eql('impression'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "51 Radiologist: edit the report by typing it as a new version (version 2, Typed)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRad}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/report/typed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "report",
+                "typed"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"findings\": \"Lung fields are clear. Heart size is normal.\", \"impression\": \"No acute abnormality.\", \"reason\": \"Added the heart size\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('version 2, typed, current', () => { pm.expect(r.report.version).to.eql(2); pm.expect(r.report.format).to.eql('TYPED'); pm.expect(r.report.isCurrent).to.eql(true); });",
+                  "pm.test('the radiologist is the person of record and the reason is kept', () => { pm.expect(r.report.uploadedBy.name).to.be.a('string'); pm.expect(r.report.reason).to.eql('Added the heart size'); });",
+                  "pm.test('the answer carries no typed text', () => pm.expect(JSON.stringify(r)).to.not.include('lung fields'));",
+                  "pm.test('the patient was told about the new version', () => pm.expect(r.delivery.status).to.be.oneOf(['SENT', 'TOO_SOON']));",
+                  "pm.collectionVariables.set('typedReportId', r.report.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "52 Doctor: the New scan report notice for this visit is waiting",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/notices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "notices"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const n = pm.response.json();",
+                  "pm.test('a count and the visits', () => { pm.expect(n.count).to.be.a('number'); pm.expect(n.visits.some((v) => v.visitId === pm.collectionVariables.get('visitId'))).to.eql(true); });",
+                  "pm.test('ids and counts only', () => pm.expect(JSON.stringify(n)).to.not.match(/uhid|name/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "53 Doctor: the typed report opens as a PDF made on the server",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{typedReportId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{typedReportId}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a PDF, inline, never sniffed', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('inline'); pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); });",
+                  "pm.test('it is a real PDF', () => pm.expect(pm.response.text().slice(0, 5)).to.eql('%PDF-'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "54 Doctor: the notice is cleared once the doctor opened the report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/notices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "notices"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('this visit is no longer listed', () => pm.expect(pm.response.json().visits.some((v) => v.visitId === pm.collectionVariables.get('visitId'))).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "55 Doctor: the text of the typed report (the letterhead copy reads this)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{typedReportId}}/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{typedReportId}}",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('the text and the details', () => { pm.expect(p.report.findings).to.include('Heart size is normal'); pm.expect(p.report.version).to.eql(2); pm.expect(p.scan.name).to.be.a('string'); pm.expect(p.patient.uhid).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "56 Technician: the versions list shows who saved each version and why",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies/{{studyId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies",
+                "{{studyId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const v = pm.response.json().items;",
+                  "pm.test('newest first, with the person and the reason', () => { pm.expect(v[0].version).to.eql(2); pm.expect(v[0].format).to.eql('TYPED'); pm.expect(v[0].reason).to.eql('Added the heart size'); pm.expect(v[1].version).to.eql(1); pm.expect(v[1].isCurrent).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "57 Technician cannot read or change the settings (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "settings"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "58 Admin: turn automatic sending off",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"autoSend\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('off', () => pm.expect(pm.response.json().autoSend).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "59 Admin: turn automatic sending back on (the default)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"autoSend\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('on', () => pm.expect(pm.response.json().autoSend).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 Scan status, Date sort and the hospital WhatsApp number",
+      "item": [
+        {
+          "name": "60 Reception: the scan status list (read-only, newest first)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status?pageSize=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status?pageSize=5"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('rows carry the step and whether the report reached the patient, never a phone number or money', () => {",
+                  "  pm.expect(b.items).to.be.an('array');",
+                  "  b.items.forEach(r => { pm.expect(r).to.have.property('status'); pm.expect(r).to.have.property('delivery'); });",
+                  "  pm.expect(JSON.stringify(b)).to.not.match(/phone|paise/i);",
+                  "});",
+                  "const dates = b.items.map(r => r.billedAt);",
+                  "pm.test('newest first', () => pm.expect([...dates].sort().reverse()).to.eql(dates));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "61 Reception: oldest first, only Reported",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status?sort=date_asc&status=REPORTED&pageSize=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status?sort=date_asc&status=REPORTED&pageSize=5"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('only reported scans', () => b.items.forEach(r => pm.expect(r.status).to.eql('REPORTED')));",
+                  "const dates = b.items.map(r => r.billedAt);",
+                  "pm.test('oldest first', () => pm.expect([...dates].sort()).to.eql(dates));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 Reception: a sort or step that does not exist is refused (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status?sort=name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status?sort=name"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "63 Technician cannot read the status list (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "64 Technician: the work list sorted by Date, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies?sort=date_desc&status=DONE,REPORTED&pageSize=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies?sort=date_desc&status=DONE,REPORTED&pageSize=5"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const dates = pm.response.json().items.map(r => r.doneAt);",
+                  "pm.test('newest first by the done time', () => pm.expect([...dates].sort().reverse()).to.eql(dates));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "65 Technician: a sort that does not exist is refused (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies?sort=oldest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies?sort=oldest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "66 Admin: the hospital WhatsApp number shows as a status only",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "settings"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const w = pm.response.json().whatsapp;",
+                  "pm.test('a status, at most the last digits, never a credential', () => {",
+                  "  pm.expect(w.state).to.be.oneOf(['NOT_SET_UP', 'ON', 'OFF']);",
+                  "  pm.expect(Object.keys(w).sort()).to.eql(['channel', 'endsWith', 'state']);",
+                  "  if (w.endsWith) { pm.expect(w.endsWith).to.have.length(4); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9 Reception opens the reports of every type, and the nurse sees only readiness",
+      "item": [
+        {
+          "name": "60 Login Nurse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{nurseEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rNurse', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "61 Reception: Scan status lists the reported scans (one of each format when the data has it)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status?status=REPORTED&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REPORTED"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().items.filter((x) => x.report);",
+                  "pm.test('there are reported scans', () => pm.expect(rows.length).to.be.above(0));",
+                  "['TYPED', 'PDF', 'DOCX'].forEach((fmt) => { const r = rows.find((x) => x.report.format === fmt); pm.collectionVariables.set('rep' + fmt, r ? r.report.id : ''); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 Reception: opens the typed (made as a PDF on the server) report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{repTYPED}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{repTYPED}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('repTYPED');",
+                  "if (!id) { pm.test('no TYPED report in the dev data: skipped', () => pm.expect(true).to.be.true); }",
+                  "else { pm.test('status is 200 (not NOT_AVAILABLE)', () => pm.response.to.have.status(200));",
+                  "  pm.test('the file is sent with nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 Reception: opens the PDF file report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{repPDF}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{repPDF}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('repPDF');",
+                  "if (!id) { pm.test('no PDF report in the dev data: skipped', () => pm.expect(true).to.be.true); }",
+                  "else { pm.test('status is 200 (not NOT_AVAILABLE)', () => pm.response.to.have.status(200));",
+                  "  pm.test('the file is sent with nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 Reception: opens the Word file (a download) report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{repDOCX}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{repDOCX}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('repDOCX');",
+                  "if (!id) { pm.test('no DOCX report in the dev data: skipped', () => pm.expect(true).to.be.true); }",
+                  "else { pm.test('status is 200 (not NOT_AVAILABLE)', () => pm.response.to.have.status(200));",
+                  "  pm.test('the file is sent with nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "63 Reception: the typed report text for the letterhead copy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{repTYPED}}/print-data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{repTYPED}}",
+                "print-data"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('repTYPED')) { pm.test('no typed report: skipped', () => pm.expect(true).to.be.true); }",
+                  "else { pm.test('status is 200', () => pm.response.to.have.status(200)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "64 The nurse cannot open a report (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/reports/{{reportId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "reports",
+                "{{reportId}}",
+                "file"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 A scan raised at the reception without a doctor visit",
+      "item": [
+        {
+          "name": "65 Reception: register a patient with name, age, gender and phone only",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"{{walkName}}\", \"gender\": \"M\", \"ageYears\": 47, \"phone\": \"{{walkPhone}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = pm.collectionVariables.get('runId') || Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('walkName', 'MT-' + run + ' Walkin');",
+                  "pm.collectionVariables.set('walkPhone', '8' + String(Date.now()).slice(-9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('patient registered', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('walkPatientId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "66 Reception: a walk-in emergency scan order, no doctor visit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"emergency\": true, \"idempotencyKey\": \"MT-WALK-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('a new visit', () => pm.expect(b.replayed).to.eql(false));",
+                  "pm.collectionVariables.set('walkVisitId', b.visitId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "67 Reception: the same key again answers with the same visit (replay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"emergency\": true, \"idempotencyKey\": \"MT-WALK-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.test('same visit', () => { const b = pm.response.json(); pm.expect(b.replayed).to.eql(true); pm.expect(b.visitId).to.eql(pm.collectionVariables.get('walkVisitId')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "68 Reception: the same key for another patient is refused (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"emergency\": true, \"idempotencyKey\": \"MT-WALK-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "69 Reception: a walk-in with a referring doctor is refused (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"referredByDoctorProfileId\": \"{{doctorProfileId}}\", \"idempotencyKey\": \"MT-BAD-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "70 Reception: a scan order referred by a doctor (not an emergency)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": false, \"referredByDoctorProfileId\": \"{{doctorProfileId}}\", \"emergency\": false, \"idempotencyKey\": \"MT-REF-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('refVisitId', pm.response.json().visitId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "71 The doctor cannot raise a scan order (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"idempotencyKey\": \"MT-DOC-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "72 The technician cannot raise a scan order (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/orders/reception",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "orders",
+                "reception"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{walkPatientId}}\", \"chargeItemIds\": [\"{{scanItemId}}\"], \"walkIn\": true, \"idempotencyKey\": \"MT-TECH-{{runId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "73 Reception: both orders wait on Tests to bill (walk-in and referred)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const w = items.find((x) => x.visitId === pm.collectionVariables.get('walkVisitId'));",
+                  "const r = items.find((x) => x.visitId === pm.collectionVariables.get('refVisitId'));",
+                  "pm.test('both are listed', () => { pm.expect(w).to.be.ok; pm.expect(r).to.be.ok; });",
+                  "pm.collectionVariables.set('walkOrderId', w.orders[0].id);",
+                  "pm.collectionVariables.set('walkTotal', String(w.orders[0].pricePaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "74 Reception: bill the walk-in scan (one bill, one receipt)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/investigations/{{walkVisitId}}/bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "investigations",
+                "{{walkVisitId}}",
+                "bills"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{walkOrderId}}\"], \"idempotencyKey\": \"MT-WALKBILL-{{runId}}\", \"expectedTotalPaise\": {{walkTotal}}, \"payments\": [{\"paymentModeCode\": \"CASH\", \"amountPaise\": {{walkTotal}}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('a work item for the emergency scan', () => { pm.expect(b.scans).to.have.length(1); pm.expect(b.scans[0].status).to.eql('BILLED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "75 Technician: the emergency scan sits at the top of the work list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/studies?status=BILLED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "studies"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "BILLED"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test('an emergency scan is first', () => pm.expect(items[0].emergency).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 The patient's Reports tab",
+      "item": [
+        {
+          "name": "76 Reception: the Reports tab of the patient (every scan, with the report)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/patients/{{patientId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "patients",
+                "{{patientId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('the scan of this patient is listed', () => pm.expect(b.items.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "77 Doctor: with the history right the doctor sees the patient's reports",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/patients/{{patientId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "patients",
+                "{{patientId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "78 Reception: the walk-in patient's scan has no doctor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/patients/{{walkPatientId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "patients",
+                "{{walkPatientId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('listed', () => pm.expect(pm.response.json().items.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "79 The technician cannot read a patient's reports (403: no patient registry right)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/patients/{{patientId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "patients",
+                "{{patientId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "80 No token is 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/patients/{{patientId}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "patients",
+                "{{patientId}}",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Report review visit (no token, no fee)",
+      "item": [
+        {
+          "name": "81 Nurse: finds the patient with a ready report, and only that it is ready",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews/candidates?q={{patientName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews",
+                "candidates"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{patientName}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('found', () => pm.expect(b.items.length).to.be.above(0));",
+                  "const i = b.items[0];",
+                  "pm.test('only readiness is shown', () => { pm.expect(i.reportReady).to.eql(true); pm.expect(JSON.stringify(i)).to.not.match(/scan|findings|impression|storageKey/i); });",
+                  "pm.test('this run consultation is not completed: no free review', () => { pm.expect(i.eligible).to.eql(false); pm.expect(i.reason).to.eql('NO_RECENT_CONSULTATION'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "82 Nurse: a review without a recent paid consultation is refused (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "83 Reception: a patient with a ready report and a recent consultation (searches the reported scans)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/status?status=REPORTED&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REPORTED"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().items.filter((x) => x.report && x.patient);",
+                  "const uhids = [...new Set(rows.map((x) => x.patient.uhid))].slice(0, 12);",
+                  "pm.collectionVariables.set('reviewPatientId', '');",
+                  "const base = pm.variables.replaceIn('{{baseUrl}}');",
+                  "const tok = pm.collectionVariables.get('rNurse');",
+                  "const next = (k) => { if (k >= uhids.length || pm.collectionVariables.get('reviewPatientId')) return;",
+                  "  pm.sendRequest({ url: base + '/radiology/report-reviews/candidates?q=' + encodeURIComponent(uhids[k]), method: 'GET', header: { Authorization: ['Bearer', tok].join(String.fromCharCode(32)) } }, (err, res) => {",
+                  "    if (!err && res.code === 200) { const e = res.json().items.find((x) => x.eligible); if (e) { pm.collectionVariables.set('reviewPatientId', e.patient.id); return; } }",
+                  "    next(k + 1); }); };",
+                  "next(0);",
+                  "pm.test('the search ran (a patient is picked only when one is eligible)', () => pm.expect(uhids.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "84 Nurse: raise the free Report review (no token, no fee, no bill)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{reviewPatientId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reviewPatientId')) { pm.collectionVariables.set('reviewPatientId', 'none'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reviewPatientId')) { pm.test('no patient with a recent consultation is left in the dev data (run dev:reset): skipped', () => pm.expect(true).to.be.true); }",
+                  "else { pm.test('status is 201', () => pm.response.to.have.status(201)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "85 The doctor cannot raise a Report review (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "86 The technician cannot raise a Report review (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "87 No token is 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/radiology/report-reviews/candidates?q=ab",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "radiology",
+                "report-reviews",
+                "candidates"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "ab"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

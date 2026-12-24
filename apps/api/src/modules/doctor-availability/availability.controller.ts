@@ -17,6 +17,7 @@ import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import { OPD_PRICES_CONFIG } from '../opd-prices/opd-prices.config';
 import { DoctorAvailabilityAdminService } from './availability.service';
+import { NotSensitive } from '../activity/activity.decorators';
 
 type HttpReq = { auth?: AccessClaims };
 
@@ -49,6 +50,7 @@ export class DoctorAvailabilityController {
   constructor(private readonly availability: DoctorAvailabilityAdminService) {}
 
   @Get()
+  @NotSensitive()
   @RequirePermission('opd.doctors.read', { module: 'OPD' })
   @ApiOperation({
     summary:
