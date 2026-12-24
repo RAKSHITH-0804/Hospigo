@@ -334,7 +334,7 @@ describe('Postgres RLS and security (hospigo_test only)', () => {
       expect(funcs.rows.length).toBeGreaterThan(0);
       for (const fn of funcs.rows) {
         expect(fn.public_exec).toBe(false);
-        expect((fn.proconfig || []).join(',')).toMatch(/search_path=pg_catalog,\s*public/);
+        expect((fn.proconfig || []).join(',')).toMatch(/search_path=pg_catalog, public, pg_temp/);
       }
     } finally {
       await client.end();
