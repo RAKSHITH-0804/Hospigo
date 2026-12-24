@@ -36,7 +36,6 @@ import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { IpdDoctor } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
-import { cn } from '@/lib/utils';
 import { ABORTED_CODE, buildListPath, patientsApi } from '@/lib/patients/client';
 import { ageDisplay, genderLabel } from '@/lib/patients/format';
 import type { PatientListItem, PatientListResponse } from '@/lib/patients/types';
@@ -281,7 +280,7 @@ export function NewAdmissionScreen({
         <div className="form-actions form-actions-end">
           <Link
             href={`/app/ipd/admissions/${unpaid.id}`}
-            className={cn(buttonVariants({ variant: 'outline' }))}
+            className={buttonVariants({ variant: 'outline' })}
           >
             {copy.openFile}
           </Link>
@@ -312,7 +311,7 @@ export function NewAdmissionScreen({
         ]}
         actions={
           canReadBoard || canReadAdmissions ? (
-            <Link href="/app/ipd" className={cn(buttonVariants({ variant: 'outline' }))}>
+            <Link href="/app/ipd" className={buttonVariants({ variant: 'outline' })}>
               {copy.cancel}
             </Link>
           ) : null
@@ -365,7 +364,7 @@ export function NewAdmissionScreen({
                   {canRegister ? (
                     <Link
                       href="/app/patients/new"
-                      className={cn(buttonVariants({ variant: 'outline' }))}
+                      className={buttonVariants({ variant: 'outline' })}
                     >
                       {copy.register}
                     </Link>

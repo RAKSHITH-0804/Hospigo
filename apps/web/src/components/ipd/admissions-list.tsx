@@ -21,7 +21,6 @@ import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { stayDay } from '@/lib/ipd/stay';
 import { fill } from '@/lib/opd/clinical-format';
-import { cn } from '@/lib/utils';
 import type {
   AdmissionList,
   AdmissionListItem,
@@ -197,8 +196,7 @@ export function AdmissionsList({
       cell: (r) => (
         <Link
           href={`/app/ipd/admissions/${r.id}`}
-          // cn() drops the see-through border of the base style, which would otherwise win
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
           aria-label={`${copy.open} ${r.ipNumber}`}
         >
           {copy.open}
