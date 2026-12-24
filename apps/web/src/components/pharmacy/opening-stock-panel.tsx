@@ -344,7 +344,7 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
                 {busy === 'undo' ? copy.posted.undoing : copy.posted.undo}
               </Button>
             ) : null}
-            <Button type="button" variant="ghost" onClick={() => setDetail(null)}>
+            <Button type="button" variant="outline" onClick={() => setDetail(null)}>
               {copy.preview.close}
             </Button>
           </FormActions>

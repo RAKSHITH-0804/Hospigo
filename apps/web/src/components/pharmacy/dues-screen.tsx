@@ -288,7 +288,7 @@ function DueModal({
               {copy.take}
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {copy.close}
           </Button>
         </div>

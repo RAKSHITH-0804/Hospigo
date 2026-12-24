@@ -89,7 +89,7 @@ export function StockChangesScreen({
               .replace('{plus}', String(n.details.plus ?? 0))
               .replace('{minus}', String(n.details.minus ?? 0))}
           </span>{' '}
-          <Button type="button" size="sm" variant="ghost" onClick={() => void onRead(n.id)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => void onRead(n.id)}>
             {copy.notices.markRead}
           </Button>
         </Alert>
@@ -327,7 +327,7 @@ function ShelfActionModal({
       form
       footer={
         <FormActions end>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {c.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>

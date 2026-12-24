@@ -437,7 +437,7 @@ function BillModal({
                 {d.returnBill}
               </Link>
             ) : null}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {d.close}
             </Button>
           </div>

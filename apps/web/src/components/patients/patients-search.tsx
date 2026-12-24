@@ -493,7 +493,7 @@ export function PatientsSearch({
                       ) : null}
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         className="touch-target"
                         onClick={() => setSelectedId(undefined)}
                       >

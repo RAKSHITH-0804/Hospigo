@@ -279,7 +279,7 @@ export function PricesScreen({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={`${row.name}: ${copy.history}`}
             onClick={() => void openHistory(row)}
           >
@@ -421,7 +421,7 @@ export function PricesScreen({
             <h3 className="type-label-strong">
               {copy.historyTitle.replace('{name}', historyRow.name)}
             </h3>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setHistoryRow(null)}>
+            <Button type="button" size="sm" variant="outline" onClick={() => setHistoryRow(null)}>
               {copy.close}
             </Button>
           </div>
