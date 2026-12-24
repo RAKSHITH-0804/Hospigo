@@ -563,13 +563,26 @@ describe('staff and roles (HTTP)', () => {
     });
 
     it('a Branch Admin cannot give a role that holds an administrative power they do not hold', async () => {
-      const strong = await makeRole(A, 'Strong role', ['opd.queue.read', 'role.write']);
+      // made directly: nobody in a hospital holds this power, so nobody could make the role
+      const strong = await owner.role.create({
+        data: { tenantId: A.tenant, code: `R_strong_${stamp}`, name: 'Strong role' },
+      });
+      for (const p of await owner.permission.findMany({
+        where: { code: { in: ['opd.queue.read', 'print.templates.manage'] } },
+      })) {
+        await owner.rolePermission.create({
+          data: { tenantId: A.tenant, roleId: strong.id, permissionId: p.id },
+        });
+      }
+      const admins = await makeRole(A, 'Role maker', ['opd.queue.read', 'role.write']);
       const weak = await makeRole(A, 'Floor role', ['opd.queue.read', 'opd.notes.read']);
       const options = await get(A, 'adminMain', '/staff/options');
       const byId = Object.fromEntries(options.body.roles.map((r: Loose) => [r.id, r]));
       expect(byId[strong.id]).toMatchObject({ assignable: false, reason: 'NOT_GRANTABLE' });
       expect(byId[weak.id]).toMatchObject({ assignable: true, reason: null });
-      expect(byId[A.superRoleId]).toMatchObject({ assignable: false, reason: 'SYSTEM_ROLE' });
+      expect(byId[A.superRoleId]).toMatchObject({ assignable: false, reason: 'SUPER_ADMIN_ONLY' });
+      expect(byId[admins.id]).toMatchObject({ assignable: false, reason: 'SUPER_ADMIN_ONLY' });
+      conflict(await makeStaff(A, 'adminMain', {}, admins.id), 'ONLY_SUPER_ADMIN_MAKES_ADMIN');
       invalid(await makeStaff(A, 'adminMain', {}, strong.id), 'roles.0.roleId', 'NOT_ALLOWED');
       expect((await makeStaff(A, 'adminMain', {}, weak.id)).status).toBe(201);
     });
@@ -816,11 +829,10 @@ describe('staff and roles (HTTP)', () => {
         scope: 'BRANCH',
         branchIds: [A.main],
       });
-      invalid(await makeStaff(A, 'adminMain', {}, A.superRoleId), 'roles.0.roleId', 'NOT_ALLOWED');
-      invalid(
+      conflict(await makeStaff(A, 'adminMain', {}, A.superRoleId), 'ONLY_SUPER_ADMIN_MAKES_ADMIN');
+      conflict(
         await makeStaff(A, 'adminMain', {}, A.branchAdminRoleId),
-        'roles.0.roleId',
-        'NOT_ALLOWED',
+        'ONLY_SUPER_ADMIN_MAKES_ADMIN',
       );
       const hospitalBranchAdmin = await post(A, 'sa', '/staff', {
         name: 'X',
@@ -987,7 +999,7 @@ describe('staff and roles (HTTP)', () => {
       const trail = (await audits(A, 'STAFF_CHANGE')).filter((t) => t.entityId === id);
       expect(trail.map((t) => t.metadata)).toEqual([
         { changed: ['name', 'email', 'phone'], self: false },
-        { changed: ['email'], self: false },
+        { changed: [], self: false },
       ]);
     });
 
@@ -1091,30 +1103,51 @@ describe('staff and roles (HTTP)', () => {
       })();
       const plain = await makeRole(lone, 'Plain', ['opd.queue.read']);
       const plainBody = { branchIds: [lone.main], roles: [{ roleId: plain.id }] };
-      // `sa` is the only SuperAdmin
-      conflict(await put(lone, 'ua', `/staff/${lone.users.sa}`, plainBody), 'LAST_SUPER_ADMIN');
-      conflict(await post(lone, 'ua', `/staff/${lone.users.sa}/deactivate`), 'LAST_SUPER_ADMIN');
+      // only a Super Admin changes a Super Admin, so this person cannot
+      conflict(
+        await put(lone, 'ua', `/staff/${lone.users.sa}`, plainBody),
+        'SUPER_ADMIN_PROTECTED',
+      );
+      conflict(
+        await post(lone, 'ua', `/staff/${lone.users.sa}/deactivate`),
+        'SUPER_ADMIN_PROTECTED',
+      );
+      // a second Super Admin whose password is not one of their own does not count as another one
+      const second = await makeStaff(lone, 'sa', {}, lone.superRoleId);
+      expect(second.status).toBe(201);
+      const secondId = second.body.staff.id as string;
+      // signed in (as with a password someone else issued), but never set their own
+      await owner.user.update({ where: { id: secondId }, data: { mustChangePassword: false } });
+      lone.users.second = secondId;
+      lone.tokens.second = tokenService.signHospitalAccess({
+        tenantId: lone.tenant,
+        userId: secondId,
+        branchId: lone.main,
+      });
+      conflict(
+        await post(lone, 'second', `/staff/${lone.users.sa}/deactivate`),
+        'LAST_SUPER_ADMIN',
+      );
+      conflict(await put(lone, 'second', `/staff/${lone.users.sa}`, plainBody), 'LAST_SUPER_ADMIN');
       expect((await owner.user.findUniqueOrThrow({ where: { id: lone.users.sa } })).isActive).toBe(
         true,
       );
-      // a second SuperAdmin: now the first may be demoted, and the second then is the last one
-      const second = await makeStaff(lone, 'sa', {}, lone.superRoleId);
-      expect(second.status).toBe(201);
-      expect((await put(lone, 'ua', `/staff/${lone.users.sa}`, plainBody)).status).toBe(200);
-      conflict(
-        await put(lone, 'ua', `/staff/${second.body.staff.id}`, plainBody),
-        'LAST_SUPER_ADMIN',
-      );
-      conflict(
-        await post(lone, 'ua', `/staff/${second.body.staff.id}/deactivate`),
-        'LAST_SUPER_ADMIN',
-      );
+      // once they have, the first may be demoted
+      await owner.user.update({
+        where: { id: secondId },
+        data: { passwordChangedAt: new Date(), mustChangePassword: false },
+      });
+      expect((await put(lone, 'second', `/staff/${lone.users.sa}`, plainBody)).status).toBe(200);
     });
 
-    it('a Branch Admin cannot reach a SuperAdmin, staff of another branch, or another hospital (404, untouched)', async () => {
+    it('a Branch Admin cannot reach a SuperAdmin (409), staff of another branch or another hospital (404)', async () => {
       const east = await makeStaff(A, 'sa', { name: 'East Staff', branchIds: [A.east] });
       const eastId = east.body.staff.id;
-      for (const target of [A.users.sa, eastId, B.users.sa]) {
+      conflict(
+        await put(A, 'adminMain', `/staff/${A.users.sa}`, { name: 'Hacked' }),
+        'SUPER_ADMIN_PROTECTED',
+      );
+      for (const target of [eastId, B.users.sa]) {
         const res = await put(A, 'adminMain', `/staff/${target}`, { name: 'Hacked' });
         expect({ target, status: res.status }).toEqual({ target, status: 404 });
       }
@@ -1162,7 +1195,10 @@ describe('staff and roles (HTTP)', () => {
       conflict(await post(A, 'sa', `/staff/${A.users.sa}/deactivate`), 'SELF');
       conflict(await post(A, 'adminMain', `/staff/${A.users.adminMain}/deactivate`), 'SELF');
       // a Branch Admin cannot reach the SuperAdmin or another hospital
-      expect((await post(A, 'adminMain', `/staff/${A.users.sa}/deactivate`)).status).toBe(404);
+      conflict(
+        await post(A, 'adminMain', `/staff/${A.users.sa}/deactivate`),
+        'SUPER_ADMIN_PROTECTED',
+      );
       expect((await post(A, 'sa', `/staff/${B.users.sa}/deactivate`)).status).toBe(404);
       expect((await owner.user.findUniqueOrThrow({ where: { id: B.users.sa } })).isActive).toBe(
         true,
@@ -1187,7 +1223,10 @@ describe('staff and roles (HTTP)', () => {
       await post(A, 'sa', `/staff/${id}/deactivate`);
       conflict(await post(A, 'sa', `/staff/${id}/resend-invite`), 'INACTIVE');
       expect((await post(A, 'sa', '/staff/no-such-user/resend-invite')).status).toBe(404);
-      expect((await post(A, 'adminMain', `/staff/${A.users.sa}/resend-invite`)).status).toBe(404);
+      conflict(
+        await post(A, 'adminMain', `/staff/${A.users.sa}/resend-invite`),
+        'SUPER_ADMIN_PROTECTED',
+      );
     });
 
     it('password reset (Phase 2.3): a link to the email on file, never a password; who may do it', async () => {
@@ -1215,7 +1254,10 @@ describe('staff and roles (HTTP)', () => {
       expect(
         (await post(A, 'adminMain', `/staff/${own.body.staff.id}/reset-password`)).status,
       ).toBe(200);
-      expect((await post(A, 'adminMain', `/staff/${A.users.sa}/reset-password`)).status).toBe(404);
+      conflict(
+        await post(A, 'adminMain', `/staff/${A.users.sa}/reset-password`),
+        'SUPER_ADMIN_PROTECTED',
+      );
       // another hospital, an unknown person and an inactive person
       expect((await post(A, 'sa', `/staff/${B.users.sa}/reset-password`)).status).toBe(404);
       expect((await post(A, 'sa', '/staff/no-such-user/reset-password')).status).toBe(404);

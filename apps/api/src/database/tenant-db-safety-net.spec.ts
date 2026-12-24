@@ -10,6 +10,10 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/staff/account-guard.ts',
+    "Staff writes: one advisory lock per hospital and the FOR UPDATE lock of the person's row (tenant and id filtered), values as parameters, on the caller TenantDb tx",
+  ],
+  [
     'modules/indigo/hq-activity.service.ts',
     'HQ activity log: one call of the hq_activity_feed function through the HQ login (HqPrismaService, not a hospital transaction); the function can only return who, hospital, module, action, kind, result and time; values as parameters',
   ],

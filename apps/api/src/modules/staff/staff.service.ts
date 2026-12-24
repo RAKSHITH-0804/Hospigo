@@ -4,6 +4,7 @@ import type { Prisma } from '../../generated/prisma';
 import { sameEmail } from '../../common/email-match';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { ActivityService } from '../activity/activity.service';
 import { AuthEmailService } from '../auth/auth-email.service';
 import { AuthRateLimitedError, AuthRedisService } from '../auth/auth-redis.service';
 import { PasswordService } from '../auth/password.service';
@@ -11,6 +12,26 @@ import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { ensureDoctorProfile as ensureDoctorProfileRow } from './doctor-profile';
 import { RolesService } from './roles.service';
 import { StaffCodeService, type StaffCodeFormat } from './staff-code.service';
+import {
+  guardOwnEmail,
+  guardRoles,
+  guardTarget,
+  highestLevel,
+  inBranchScope,
+  isHigherLevel,
+  isProtectedFrom,
+  isSuperAdmin,
+  levelOfRole,
+  levelOfUser,
+  openGuard,
+  requireAnotherSuperAdmin,
+  USER_INCLUDE,
+  type Actor,
+  type Gate,
+  type PersonLevel,
+  type Scope,
+  type UserRow,
+} from './account-guard';
 import {
   BRANCH_ADMIN_ROLE_CODE,
   DOCTOR_PERMISSION_CODE,
@@ -29,26 +50,6 @@ import {
   StaffReason,
   type AssignmentInput,
 } from './staff.rules';
-
-type Actor = { tenantId: string; userId: string };
-type Scope = { wide: boolean; branchIds: string[] };
-
-const USER_INCLUDE = {
-  userBranches: {
-    where: { isActive: true },
-    include: { branch: { select: { id: true, name: true } } },
-  },
-  roleAssignments: {
-    where: { isActive: true },
-    include: {
-      role: { select: { id: true, code: true, name: true, isSystem: true } },
-      branches: { where: { isActive: true }, select: { branchId: true } },
-    },
-  },
-  doctorProfiles: { select: { id: true, code: true, active: true } },
-} satisfies Prisma.UserInclude;
-
-type UserRow = Prisma.UserGetPayload<{ include: typeof USER_INCLUDE }>;
 
 export type StaffStatus = 'ACTIVE' | 'INVITED' | 'INACTIVE';
 
@@ -71,7 +72,11 @@ export type StaffView = {
   }>;
   doctorCode: string | null;
   lastLoginAt: string | null;
-  /** The caller may change this person (their branches are all within the caller's scope). */
+  /** What the person is by the roles they hold. Only a Super Admin changes an Admin or a Super Admin. */
+  level: PersonLevel;
+  /** Closed to the caller because of what the person is (not because of the branches). */
+  protected: boolean;
+  /** The caller may change this person. */
   editable: boolean;
   isYou: boolean;
 };
@@ -89,6 +94,8 @@ function statusOf(row: { isActive: boolean; passwordChangedAt: Date | null }): S
  * the system roles or a hospital-wide scope, and a role is only given when every permission in it
  * may be given by the caller (held, or a daily-work permission). Nothing is deleted: a person is
  * switched off, their sessions end at once, and the history stays.
+ *
+ * Who may change whom (Super Admins and Admins are protected) is decided in `account-guard.ts`.
  */
 @Injectable()
 export class StaffService {
@@ -102,6 +109,7 @@ export class StaffService {
     private readonly passwords: PasswordService,
     private readonly authEmail: AuthEmailService,
     private readonly redis: AuthRedisService,
+    private readonly activity: ActivityService,
   ) {}
 
   // ----------------------------------------------------------------------------- read
@@ -141,6 +149,7 @@ export class StaffService {
       ...(query.status === 'INVITED' ? { isActive: true, passwordChangedAt: null } : {}),
     };
     return this.tenantDb.withTenant(async (tx) => {
+      const superAdmin = await isSuperAdmin(tx, actor);
       const [total, rows] = await Promise.all([
         tx.user.count({ where }),
         tx.user.findMany({
@@ -152,7 +161,7 @@ export class StaffService {
         }),
       ]);
       return {
-        items: rows.map((r) => toView(r, this.manageable(r, writeScope), actor.userId)),
+        items: rows.map((r) => toView(r, actor, superAdmin, writeScope)),
         total,
         page,
         pageSize,
@@ -168,6 +177,7 @@ export class StaffService {
       name: string;
       description: string | null;
       isSystem: boolean;
+      level: PersonLevel;
       assignable: boolean;
       reason: string | null;
     }>;
@@ -193,13 +203,17 @@ export class StaffService {
         orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
       });
       const allBranchIds = (await this.activeBranches(tx, actor.tenantId)).map((b) => b.id);
+      const superAdmin = await isSuperAdmin(tx, actor);
       const out = [];
       for (const role of roles) {
         let reason: string | null = null;
-        if (role.isSystem && !write.wide) {
+        const codes = await this.roles.codesOfRole(tx, actor.tenantId, role.id);
+        const level = levelOfRole(role.code, codes);
+        if (level !== 'STAFF' && !superAdmin) {
+          reason = 'SUPER_ADMIN_ONLY';
+        } else if (role.isSystem && !write.wide) {
           reason = 'SYSTEM_ROLE';
         } else if (!role.isSystem) {
-          const codes = await this.roles.codesOfRole(tx, actor.tenantId, role.id);
           const failing = await this.roles.grantable(
             codes,
             write.wide ? allBranchIds : write.branchIds,
@@ -212,6 +226,7 @@ export class StaffService {
           name: role.name,
           description: role.description,
           isSystem: role.isSystem,
+          level,
           assignable: reason === null && canWrite,
           reason,
         });
@@ -247,9 +262,18 @@ export class StaffService {
     const branchIds = readIds(body.branchIds, 'branchIds', 50);
     const assignments = readAssignments(body.roles);
     const scope = await this.scope('user.write');
+    // made before the transaction: hashing is slow and the staff lock should be short
+    const passwordHash = await this.unknownPasswordHash();
 
     const created = await this.clash(() =>
       this.tenantDb.withTenant(async (tx) => {
+        const gate = await openGuard(tx, actor);
+        await guardRoles(
+          tx,
+          actor,
+          gate,
+          assignments.map((a) => a.roleId),
+        );
         const branches = await this.activeBranches(tx, actor.tenantId);
         this.checkBranches(branchIds, branches, scope);
         await this.requireFreeEmail(tx, actor.tenantId, email, null);
@@ -262,7 +286,7 @@ export class StaffService {
             email,
             displayName: name,
             phone,
-            passwordHash: await this.passwords.hashTrusted(randomBytes(24).toString('base64url')),
+            passwordHash,
             mustChangePassword: true,
           },
         });
@@ -284,19 +308,22 @@ export class StaffService {
         return user.id;
       }),
     );
-    let activationSent = true;
-    try {
-      await this.authEmail.sendActivation(actor.tenantId, created);
-    } catch (error) {
-      activationSent = false;
-      this.logger.warn(`Activation email could not be queued: ${(error as Error).message}`);
-    }
+    const activationSent = await this.queueActivation(actor.tenantId, created);
     return { staff: await this.view(actor, created), activationSent };
   }
 
   // ----------------------------------------------------------------------------- update
 
-  async update(actor: Actor, id: string, body: unknown): Promise<StaffView> {
+  /**
+   * `confirmEmail` is needed when the change raises the person to Admin or Super Admin: the address
+   * the activation link goes to, typed back by the Super Admin. The person's old password, links and
+   * sessions end, so nothing prepared before the promotion still works.
+   */
+  async update(
+    actor: Actor,
+    id: string,
+    body: unknown,
+  ): Promise<StaffView & { activationSent?: boolean }> {
     if (!isRecord(body)) {
       refuse('body', StaffReason.REQUIRED);
     }
@@ -319,43 +346,63 @@ export class StaffService {
     ) {
       refuse('body', StaffReason.REQUIRED);
     }
+    const confirmEmail = typeof body.confirmEmail === 'string' ? body.confirmEmail : '';
     const scope = await this.scope('user.write');
+    const readScope = await this.scope('user.read');
+    const passwordHash = assignments ? await this.unknownPasswordHash() : '';
 
-    await this.clash(() =>
+    const promoted = await this.clash(() =>
       this.tenantDb.withTenant(async (tx) => {
-        const target = await this.target(tx, actor, id, scope);
+        const gate = await openGuard(tx, actor);
+        const target = await this.target(tx, actor, id, gate, scope, readScope);
         const isYou = target.id === actor.userId;
         if (isYou && hasRoles) {
           throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'SELF' });
         }
-        if (email !== undefined) {
-          await this.requireFreeEmail(tx, actor.tenantId, email, id);
+        // the form sends the address on every save: only a different one is a change
+        const newEmail =
+          email !== undefined && email !== target.email.toLowerCase() ? email : undefined;
+        guardOwnEmail(isYou, newEmail !== undefined);
+        if (assignments) {
+          await guardRoles(
+            tx,
+            actor,
+            gate,
+            assignments.map((a) => a.roleId),
+          );
         }
+        if (newEmail !== undefined) {
+          await this.requireFreeEmail(tx, actor.tenantId, newEmail, id);
+        }
+        let raised = false;
         const changed: string[] = [];
         let revoke: string[] = [];
         if (branchIds && assignments) {
           const branches = await this.activeBranches(tx, actor.tenantId);
           this.checkBranches(branchIds, branches, scope);
           const rolePlan = await this.planRoles(tx, actor, assignments, branchIds, branches, scope);
-          const hadSuper = target.roleAssignments.some(
-            (a) => a.role.code === SUPER_ADMIN_ROLE_CODE,
-          );
-          const keepsSuper = rolePlan.some((r) => r.role.code === SUPER_ADMIN_ROLE_CODE);
-          if (hadSuper && !keepsSuper) {
-            await this.requireAnotherSuperAdmin(tx, actor.tenantId, id);
+          const before = levelOfUser(target);
+          const after = highestLevel(rolePlan.map((r) => levelOfRole(r.role.code, r.codes)));
+          if (before === 'SUPER_ADMIN' && after !== 'SUPER_ADMIN') {
+            await requireAnotherSuperAdmin(tx, actor.tenantId, id);
           }
-          const before = new Set(target.userBranches.map((b) => b.branchId));
-          const after = new Set(branchIds);
-          revoke = [...before].filter((b) => !after.has(b));
-          for (const branchId of before) {
-            if (!after.has(branchId)) {
+          raised = isHigherLevel(after, before);
+          const finalEmail = newEmail ?? target.email;
+          if (raised && confirmEmail.trim().toLowerCase() !== finalEmail.toLowerCase()) {
+            throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'CONFIRM_ADDRESS' });
+          }
+          const held = new Set(target.userBranches.map((b) => b.branchId));
+          const wanted = new Set(branchIds);
+          revoke = [...held].filter((b) => !wanted.has(b));
+          for (const branchId of held) {
+            if (!wanted.has(branchId)) {
               await tx.userBranch.updateMany({
                 where: { tenantId: actor.tenantId, userId: id, branchId },
                 data: { isActive: false },
               });
             }
           }
-          for (const branchId of after) {
+          for (const branchId of wanted) {
             await tx.userBranch.upsert({
               where: {
                 tenantId_userId_branchId: { tenantId: actor.tenantId, userId: id, branchId },
@@ -378,12 +425,12 @@ export class StaffService {
           where: { id },
           data: {
             ...(name !== undefined ? { displayName: name } : {}),
-            ...(email !== undefined ? { email } : {}),
+            ...(newEmail !== undefined ? { email: newEmail } : {}),
             ...(phone !== undefined ? { phone } : {}),
           },
         });
         if (name !== undefined) changed.push('name');
-        if (email !== undefined) changed.push('email');
+        if (newEmail !== undefined) changed.push('email');
         if (phone !== undefined) changed.push('phone');
         if (revoke.length > 0) {
           await tx.authSession.updateMany({
@@ -396,24 +443,39 @@ export class StaffService {
             data: { revokedAt: new Date() },
           });
         }
-        await this.audit(tx, actor, 'STAFF_CHANGE', id, { changed, self: isYou });
+        if (raised) {
+          await this.endEarlierAccess(tx, actor.tenantId, id, passwordHash);
+        }
+        await this.audit(tx, actor, 'STAFF_CHANGE', id, {
+          changed,
+          self: isYou,
+          ...(raised ? { promoted: true } : {}),
+        });
+        // a switched-off person gets no link: it is sent when they are switched on and invited again
+        return raised && target.isActive;
       }),
     );
-    return this.view(actor, id);
+    const activationSent = promoted ? await this.queueActivation(actor.tenantId, id) : undefined;
+    return {
+      ...(await this.view(actor, id)),
+      ...(activationSent === undefined ? {} : { activationSent }),
+    };
   }
 
   // ------------------------------------------------------------- switch off, on, resend
 
   async setActive(actor: Actor, id: string, active: boolean): Promise<StaffView> {
     const scope = await this.scope('user.write');
+    const readScope = await this.scope('user.read');
     await this.tenantDb.withTenant(async (tx) => {
-      const target = await this.target(tx, actor, id, scope);
+      const gate = await openGuard(tx, actor);
+      const target = await this.target(tx, actor, id, gate, scope, readScope);
       if (!active) {
         if (target.id === actor.userId) {
           throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'SELF' });
         }
-        if (target.roleAssignments.some((a) => a.role.code === SUPER_ADMIN_ROLE_CODE)) {
-          await this.requireAnotherSuperAdmin(tx, actor.tenantId, id);
+        if (levelOfUser(target) === 'SUPER_ADMIN') {
+          await requireAnotherSuperAdmin(tx, actor.tenantId, id);
         }
       }
       await tx.user.update({ where: { id }, data: { isActive: active } });
@@ -431,8 +493,10 @@ export class StaffService {
   /** A new activation email for a person who has not set a password yet. One a minute. */
   async resendInvite(actor: Actor, id: string): Promise<{ activationSent: boolean }> {
     const scope = await this.scope('user.write');
+    const readScope = await this.scope('user.read');
     await this.tenantDb.withTenant(async (tx) => {
-      const target = await this.target(tx, actor, id, scope);
+      const gate = await openGuard(tx, actor);
+      const target = await this.target(tx, actor, id, gate, scope, readScope);
       if (!target.isActive) {
         throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'INACTIVE' });
       }
@@ -458,37 +522,21 @@ export class StaffService {
   /**
    * Phase 2.3: sends a staff member a password reset link (to the email on file). A Super Admin may do
    * it for anyone but themselves; an Admin for staff of their own branches but never for a Super Admin
-   * and never for themselves. Refused for a person whose email was changed in the last hour (changing
+   * or another Admin and never for themselves. Refused for a person whose email was changed in the last hour (changing
    * the address and sending the link are two separate steps, so nobody can take over an account in
    * one go). Rate limited per person, audited by name only; no password is made or shown.
    */
   async sendPasswordReset(actor: Actor, id: string): Promise<{ resetSent: true }> {
     const scope = await this.scope('user.write');
+    const readScope = await this.scope('user.read');
     await this.tenantDb.withTenant(async (tx) => {
-      const target = await this.target(tx, actor, id, scope);
+      const gate = await openGuard(tx, actor);
+      const target = await this.target(tx, actor, id, gate, scope, readScope);
       if (target.id === actor.userId) {
         throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'SELF' });
       }
       if (!target.isActive) {
         throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'INACTIVE' });
-      }
-      const targetIsSuper = target.roleAssignments.some(
-        (a) => a.role.code === SUPER_ADMIN_ROLE_CODE,
-      );
-      if (targetIsSuper) {
-        const mine = await tx.roleAssignment.findFirst({
-          where: {
-            tenantId: actor.tenantId,
-            userId: actor.userId,
-            isActive: true,
-            role: { code: SUPER_ADMIN_ROLE_CODE },
-          },
-          select: { id: true },
-        });
-        if (!mine) {
-          // an Admin cannot touch a Super Admin: the same answer as for a person that is not there
-          throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
-        }
       }
       const since = new Date(Date.now() - STAFF_LIMITS.resetAfterEmailChangeMs);
       const recent = await tx.auditLog.findFirst({
@@ -531,36 +579,70 @@ export class StaffService {
     return { wide, branchIds };
   }
 
-  /** May the caller change this person? Everyone for a hospital-wide Admin; else only a person of own branches only. */
-  private manageable(row: UserRow, scope: Scope): boolean {
-    if (scope.wide) return true;
-    if (row.roleAssignments.some((a) => a.scopeType === 'HOSPITAL')) return false;
-    return (
-      row.userBranches.length > 0 &&
-      row.userBranches.every((b) => scope.branchIds.includes(b.branchId))
-    );
+  /** The person a write is about, through the guard; their staff code goes to the activity log. */
+  private target(
+    tx: TenantTx,
+    actor: Actor,
+    id: string,
+    gate: Gate,
+    writeScope: Scope,
+    readScope: Scope,
+  ): Promise<UserRow> {
+    return guardTarget(tx, {
+      actor,
+      id,
+      gate,
+      writeScope,
+      readScope,
+      seen: (code) => this.activity.label(code),
+    });
   }
 
-  private async target(tx: TenantTx, actor: Actor, id: string, scope: Scope): Promise<UserRow> {
-    const row = await tx.user.findFirst({
-      // an Indigo user cannot be opened, changed, switched off or given roles by hospital users
-      where: { id, tenantId: actor.tenantId, indigoHqUserId: null },
-      include: USER_INCLUDE,
+  /** A hash of a password nobody knows: a new or promoted person sets their own by the emailed link. */
+  private unknownPasswordHash(): Promise<string> {
+    return this.passwords.hashTrusted(randomBytes(24).toString('base64url'));
+  }
+
+  /** A promotion: the old password, every unused link and every session of the person stop working. */
+  private async endEarlierAccess(
+    tx: TenantTx,
+    tenantId: string,
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: true, passwordChangedAt: null },
     });
-    if (!row || !this.manageable(row, scope)) {
-      throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
+    await tx.authActionToken.updateMany({
+      where: { tenantId, userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    await tx.authSession.updateMany({
+      where: { tenantId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  private async queueActivation(tenantId: string, userId: string): Promise<boolean> {
+    try {
+      await this.authEmail.sendActivation(tenantId, userId);
+      return true;
+    } catch (error) {
+      this.logger.warn(`Activation email could not be queued: ${(error as Error).message}`);
+      return false;
     }
-    return row;
   }
 
   private async view(actor: Actor, id: string): Promise<StaffView> {
     const scope = await this.scope('user.write');
     return this.tenantDb.withTenant(async (tx) => {
+      const superAdmin = await isSuperAdmin(tx, actor);
       const row = await tx.user.findFirstOrThrow({
         where: { id, tenantId: actor.tenantId },
         include: USER_INCLUDE,
       });
-      return toView(row, this.manageable(row, scope), actor.userId);
+      return toView(row, actor, superAdmin, scope);
     });
   }
 
@@ -677,27 +759,6 @@ export class StaffService {
     await ensureDoctorProfileRow(tx, tenantId, userId);
   }
 
-  /** At least one other active SuperAdmin must remain. */
-  private async requireAnotherSuperAdmin(
-    tx: TenantTx,
-    tenantId: string,
-    exceptUserId: string,
-  ): Promise<void> {
-    const others = await tx.user.count({
-      where: {
-        tenantId,
-        isActive: true,
-        NOT: { id: exceptUserId },
-        roleAssignments: {
-          some: { isActive: true, scopeType: 'HOSPITAL', role: { code: SUPER_ADMIN_ROLE_CODE } },
-        },
-      },
-    });
-    if (others < 1) {
-      throw opdError(409, OpdErrorCode.STAFF_CONFLICT, { reason: 'LAST_SUPER_ADMIN' });
-    }
-  }
-
   /** Two people making the same change at once: the database refuses the second, in plain words. */
   private async clash<T>(run: () => Promise<T>): Promise<T> {
     try {
@@ -737,7 +798,8 @@ export class StaffService {
   }
 }
 
-function toView(row: UserRow, editable: boolean, actorUserId: string): StaffView {
+function toView(row: UserRow, actor: Actor, superAdmin: boolean, write: Scope): StaffView {
+  const closed = isProtectedFrom(row, actor, superAdmin);
   return {
     id: row.id,
     code: row.code,
@@ -759,7 +821,9 @@ function toView(row: UserRow, editable: boolean, actorUserId: string): StaffView
     })),
     doctorCode: row.doctorProfiles[0]?.code ?? null,
     lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
-    editable,
-    isYou: row.id === actorUserId,
+    level: levelOfUser(row),
+    protected: closed,
+    editable: !closed && inBranchScope(row, write),
+    isYou: row.id === actor.userId,
   };
 }
