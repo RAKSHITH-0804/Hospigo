@@ -121,3 +121,33 @@ describe('sign-in fields', () => {
     expect(rule(".field-input[aria-invalid='true']")).toContain('border-color: var(--destructive)');
   });
 });
+
+describe('tables that stack in a narrow box', () => {
+  const block = css.slice(
+    css.indexOf('@utility table-rows-stacked'),
+    css.indexOf('.table-stacks-tight,'),
+  );
+
+  it('set no display on the cells, so a column hidden at this width stays hidden', () => {
+    const start = block.indexOf('& .ui-table td {');
+    expect(start).toBeGreaterThan(0);
+    expect(block.slice(start, block.indexOf('}', start))).not.toContain('display:');
+  });
+
+  it('keep the sort buttons of a table that sorts', () => {
+    expect(block).toContain('thead:has(.data-table-sort)');
+  });
+
+  it('stack at the four box widths', () => {
+    for (const [name, width] of [
+      ['tight', '36rem'],
+      ['snug', '42rem'],
+      ['medium', '45rem'],
+      ['wide', '54rem'],
+    ]) {
+      expect(css).toMatch(
+        new RegExp(`stacking-table \\(width < ${width}\\)\\s*{\\s*\\.table-stacks-${name}\\b`),
+      );
+    }
+  });
+});

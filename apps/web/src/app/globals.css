@@ -4866,16 +4866,28 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  & .ui-table tr {
+  & .ui-table tbody tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
     padding: var(--space-2) var(--space-3);
   }
-  & .ui-table td {
+  /* a table that sorts keeps its sort buttons above the rows */
+  & .ui-table thead:has(.data-table-sort) {
     position: static;
     display: block;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  & .ui-table thead:has(.data-table-sort) th:not(:has(.data-table-sort)) {
+    display: none;
+  }
+  /* no display here: as flex items the cells are blocks already, and a column hidden at this width stays hidden */
+  & .ui-table td {
+    position: static;
     width: auto;
     padding: 0;
     border: 0;
