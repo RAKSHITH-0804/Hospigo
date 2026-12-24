@@ -21,4 +21,10 @@ export type DashboardSummary = {
   vitals: { waiting: number; recordedToday: number } | null;
   doctor: { myWaiting: number; mySeenToday: number } | null;
   pendingApprovals: number | null;
+  /** What waits for an Admin in Inpatient, of the active branch. */
+  ipd?: {
+    refundsToApprove?: number;
+    discountsAboveCharges?: number;
+    visitsWithoutFee?: number;
+  } | null;
 };

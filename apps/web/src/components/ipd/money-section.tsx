@@ -5,12 +5,14 @@ import {
   AddChargeDialog,
   DepositDialog,
   DiscountDialog,
+  RefundNowDialog,
   RefundRequestDialog,
   ReverseDialog,
 } from '@/components/ipd/money-dialogs';
 import { Badge } from '@/components/ui/badge';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
+import { RefundActions } from '@/components/ipd/refund-actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -182,7 +184,10 @@ function RefundList({ requests }: { requests: RefundRequest[] }) {
         {requests.map((r) => (
           <li key={r.id} className="stack-tight">
             <span className="cluster-between">
-              <Badge variant={REFUND_TONE[r.status]}>{status[r.status]}</Badge>
+              <span className="flex flex-wrap gap-[var(--space-2)]">
+                <Badge variant={REFUND_TONE[r.status]}>{status[r.status]}</Badge>
+                {r.direct ? <Badge variant="warning">{copy.onePerson}</Badge> : null}
+              </span>
               <strong className="type-label-strong">{formatPaise(r.amountPaise)}</strong>
             </span>
             <span className="type-small">
@@ -194,7 +199,7 @@ function RefundList({ requests }: { requests: RefundRequest[] }) {
               {[
                 r.by,
                 formatDateAndTime(r.at),
-                r.decidedBy,
+                r.direct ? null : r.decidedBy,
                 r.refundNumber ? fill(copy.voucher, { number: r.refundNumber }) : '',
               ]
                 .filter(Boolean)
@@ -265,7 +270,13 @@ export function MoneyCharges({
   const copy = staffCopy.ipd.money;
   const { account, error, setError } = state;
   const [dialog, setDialog] = useState<
-    'charge' | 'discount' | 'deposit' | 'refund' | { path: string; title: string } | null
+    | 'charge'
+    | 'discount'
+    | 'deposit'
+    | 'refund'
+    | 'refundNow'
+    | { path: string; title: string }
+    | null
   >(null);
   const [adding, setAdding] = useState(false);
   const busy = useRef(false);
@@ -539,11 +550,12 @@ export function MoneyCharges({
                 </Button>
               ) : null}
               {/* money can go back after a discharge too, so this does not ask whether it is open */}
-              {canRefund && account.refundablePaise > 0 ? (
-                <Button type="button" variant="outline" onClick={() => setDialog('refund')}>
-                  {copy.requestRefund}
-                </Button>
-              ) : null}
+              <RefundActions
+                account={account}
+                canAskRefund={canRefund}
+                onNow={() => setDialog('refundNow')}
+                onAsk={() => setDialog('refund')}
+              />
             </IpdCard>
           ) : null}
 
@@ -603,6 +615,15 @@ export function MoneyCharges({
         <RefundRequestDialog
           admissionId={admissionId}
           refundablePaise={account.refundablePaise}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'refundNow' && account.refundAlone ? (
+        <RefundNowDialog
+          admissionId={admissionId}
+          maxPaise={account.refundAlone.maxPaise}
+          waitingPaise={account.refundAlone.waitingPaise}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />

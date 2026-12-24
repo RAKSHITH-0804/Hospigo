@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBedChange as useDialogSave } from '@/components/ipd/bed-dialogs';
 import {
   depositBody,
@@ -15,15 +15,20 @@ import { Button } from '@/components/ui/button';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField } from '@/components/ui/field';
 import { refusalOf, type FieldErrors, type Refusal } from '@/components/ui/field-errors';
+import { KeyValues } from '@/components/ipd/ipd-ui';
 import { Modal } from '@/components/ui/modal';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
-import { ipdFieldErrors } from '@/lib/ipd/errors';
-import type { AccountView } from '@/lib/ipd/types';
+import { ipdGet } from '@/lib/ipd/client';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
+import type { AccountView, RefundSplit } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
-import type { PatientsApiError } from '@/lib/patients/client';
+import { ABORTED_CODE, type PatientsApiError } from '@/lib/patients/client';
 import { printDirect, printPaths } from '@/lib/print/direct-print';
+
+/** The split is read once the amount stops changing (each read is a line of the activity log). */
+const SPLIT_DELAY_MS = 500;
 
 type Props = { onClose: () => void; onDone: () => void };
 
@@ -391,6 +396,160 @@ export function RefundRequestDialog({
             }}
           />
           <p className="type-small text-muted-foreground">{copy.askNote}</p>
+        </>
+      )}
+    </MoneyDialog>
+  );
+}
+
+/**
+ * A Super Admin or Admin refunds alone, in one step: the amount and the reason, then how it goes back (asked of
+ * the server for that amount) with a reference for each mode that needs one. The key of the window makes a
+ * second press pay nothing.
+ */
+export function RefundNowDialog({
+  admissionId,
+  maxPaise,
+  waitingPaise,
+  ...props
+}: Props & { admissionId: string; maxPaise: number; waitingPaise: number }) {
+  const copy = staffCopy.ipd.money;
+  const approvals = staffCopy.ipd.approvals;
+  const lines = staffCopy.ipd.fieldErrors;
+  const [amount, setAmount] = useState((maxPaise / 100).toFixed(2));
+  const [reason, setReason] = useState('');
+  const [references, setReferences] = useState<Record<string, string>>({});
+  const [split, setSplit] = useState<RefundSplit | null>(null);
+  const [failed, setFailed] = useState<{ paise: number; message: string } | null>(null);
+  const paise = parseRupeesToPaise(amount);
+  const wanted = paise && paise <= maxPaise ? paise : null;
+  // a split of another amount is never shown or sent
+  const shown = split && split.amountPaise === wanted ? split : null;
+  const splitError = failed && failed.paise === wanted ? failed.message : null;
+
+  useEffect(() => {
+    if (!wanted) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      const path = `admissions/${admissionId}/refund-now?amountPaise=${wanted}`;
+      void ipdGet<RefundSplit>(path, stop.signal).then((result) => {
+        if (result.ok) {
+          setSplit(result.data);
+          setFailed(null);
+        } else if (result.code !== ABORTED_CODE) {
+          setFailed({ paise: wanted, message: ipdErrorMessage(result) });
+        }
+      });
+    }, SPLIT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [admissionId, wanted]);
+
+  return (
+    <MoneyDialog
+      size="small"
+      {...props}
+      title={copy.refundNow}
+      submitLabel={copy.refundNowSubmit}
+      path={`admissions/${admissionId}/refund-now`}
+      check={() => {
+        const above = fill(copy.aloneAbove, { amount: formatPaise(maxPaise) });
+        const refusal = refusalOf(
+          !paise && ['amount', copy.needAmount, amount.trim() ? copy.needAmount : lines.amount],
+          Boolean(paise && paise > maxPaise) && ['amount', above, above],
+          !reason.trim() && ['reason', copy.needReason, lines.reason],
+          ...(shown?.lines ?? []).map(
+            (l) =>
+              l.requiresReference &&
+              !(references[l.modeCode] ?? '').trim() &&
+              ([
+                `reference:${l.modeCode}`,
+                fill(approvals.needReference, { mode: l.modeName }),
+                lines.reference,
+              ] as const),
+          ),
+        );
+        if (refusal) return refusal;
+        if (!shown) return { message: splitError ?? copy.splitWait, fields: {} };
+        const sent = Object.fromEntries(
+          shown.lines
+            .filter((l) => l.requiresReference)
+            .map((l) => [l.modeCode, references[l.modeCode]!]),
+        );
+        return {
+          amountPaise: paise,
+          reason,
+          lines: shown.lines.map((l) => ({ modeCode: l.modeCode, amountPaise: l.amountPaise })),
+          references: sent,
+        };
+      }}
+      fieldsOf={(refused) =>
+        ipdFieldErrors(
+          refused,
+          { amountPaise: ['amount', lines.amount], reason: ['reason', lines.reason] },
+          {
+            REFUND_ABOVE_REFUNDABLE: ['amount', lines.overRefundable],
+            REFUND_ABOVE_ALONE_LIMIT: [
+              'amount',
+              staffCopy.ipd.errors.conflicts.REFUND_ABOVE_ALONE_LIMIT!,
+            ],
+          },
+        )
+      }
+    >
+      {({ errors, clear }) => (
+        <>
+          <p className="type-label">{fill(copy.aloneUpTo, { amount: formatPaise(maxPaise) })}</p>
+          {waitingPaise > 0 ? (
+            <p className="type-small text-muted-foreground">
+              {fill(copy.waitingHolds, { amount: formatPaise(waitingPaise) })}
+            </p>
+          ) : null}
+          <InputField
+            label={copy.refundAmount}
+            inputMode="decimal"
+            value={amount}
+            error={errors.amount}
+            onChange={(e) => {
+              clear('amount');
+              setAmount(e.target.value);
+            }}
+          />
+          <InputField
+            label={copy.refundReason}
+            value={reason}
+            maxLength={160}
+            error={errors.reason}
+            onChange={(e) => {
+              clear('reason');
+              setReason(e.target.value);
+            }}
+          />
+          {splitError ? <Alert tone="danger">{splitError}</Alert> : null}
+          {shown ? (
+            <>
+              <p className="type-small text-muted-foreground">{approvals.goesBack}</p>
+              <KeyValues rows={shown.lines.map((l) => [l.modeName, formatPaise(l.amountPaise)])} />
+              {shown.lines
+                .filter((l) => l.requiresReference)
+                .map((l) => (
+                  <InputField
+                    key={l.modeCode}
+                    label={fill(approvals.reference, { mode: l.modeName })}
+                    value={references[l.modeCode] ?? ''}
+                    maxLength={64}
+                    error={errors[`reference:${l.modeCode}`]}
+                    onChange={(e) => {
+                      clear(`reference:${l.modeCode}`);
+                      setReferences((r) => ({ ...r, [l.modeCode]: e.target.value }));
+                    }}
+                  />
+                ))}
+            </>
+          ) : null}
+          <p className="type-small text-muted-foreground">{copy.refundNowNote}</p>
         </>
       )}
     </MoneyDialog>

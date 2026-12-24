@@ -54,6 +54,8 @@ export type IpdSetup = {
   wards: SetupWard[];
   settings: IpdAmounts;
   visitFees: VisitFee[];
+  /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
+  refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
 };
 
 /** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
@@ -125,8 +127,14 @@ export type IpdCounts = {
   admissionsByDay: { date: string; count: number }[];
   /** Only for who may see charges: since the hospital's midnight. */
   money?: { depositsPaise: number; refundsPaise: number; discountsPaise: number };
-  /** Only for who may approve refunds. */
+  /** Only for who may approve refunds: requests that someone else made. */
   refundsToApprove?: number;
+  /** Only for who may approve discounts: admissions whose discounts are more than their charges. */
+  discountsAboveCharges?: number;
+  /** The first of those admissions. */
+  discountAdmissions?: { id: string; ipNumber: string }[];
+  /** Only for who may set up fees: waiting visits whose doctor has no visit fee. */
+  visitsWithoutFee?: number;
   /** Only for who may write or sign the tally. */
   tallyDaysToSign?: number;
   /** True when those are the days of the signing doctor who asks, not of the whole branch. */
@@ -215,6 +223,8 @@ export type AccountView = {
   deposits: Deposit[];
   /** What a new refund request may still ask for. */
   refundablePaise: number;
+  /** Only for a Super Admin or Admin who may refund alone, with no second approval. */
+  refundAlone?: { limitPaise: number | null; maxPaise: number; waitingPaise: number };
   refunds: { id: string; amountPaise: number; mode: string; at: string; by: string }[];
   refundRequests: RefundRequest[];
   /** Tally entries waiting for a signature: not counted until signed. */
@@ -317,6 +327,14 @@ export type RefundRequest = {
   decidedBy: string | null;
   decisionNote: string | null;
   refundNumber: string | null;
+  /** Refunded by one person, with no second approval. */
+  direct?: boolean;
+};
+
+/** How a refund by one person would go back. */
+export type RefundSplit = {
+  amountPaise: number;
+  lines: { modeCode: string; modeName: string; requiresReference: boolean; amountPaise: number }[];
 };
 
 /** A request on the approvals screen. */
@@ -334,6 +352,8 @@ export type DecidedRefund = {
   decidedBy: string | null;
   decisionNote: string | null;
   refundNumber: string | null;
+  /** Refunded by one person, with no second approval. */
+  direct?: boolean;
 };
 
 export type WaitingRefund = DecidedRefund & {

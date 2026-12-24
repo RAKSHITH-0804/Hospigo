@@ -20,5 +20,18 @@ export const notificationsCopy = {
       title: 'New scan reports',
       line: '{count} new scan reports',
     },
+    ipdRefunds: {
+      title: 'Deposit refunds',
+      line: '{count} waiting for approval',
+      toast: 'A deposit refund is waiting for your approval.',
+    },
+    ipdDiscounts: {
+      title: 'Discounts above charges',
+      line: '{count} to put right: no money can be taken or returned on them',
+    },
+    ipdVisitFees: {
+      title: 'Visits with no fee set',
+      line: '{count} waiting visits cannot be signed',
+    },
   } as Record<string, { title: string; line: string; toast?: string }>,
 } as const;

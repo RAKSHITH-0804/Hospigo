@@ -9,10 +9,21 @@ import { Progress } from '@/components/ui/progress';
 import { StatCard } from '@/components/ui/stat-card';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
 import type { IpdCounts, Rooms } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
 type Occupancy = { id: string; name: string; beds: number; used: number };
+
+/** One thing that waits, with where it is done: one page, or the records themselves. */
+type Todo = {
+  id: string;
+  n: number;
+  line: string;
+  href?: string | null;
+  open?: string;
+  links?: { href: string; open: string }[];
+};
 
 /** Beds and beds in use of each room category that has a bed. */
 function occupancyOf(rooms: Rooms): Occupancy[] {
@@ -50,7 +61,14 @@ export function IpdDashboard({
   const copy = staffCopy.ipd.dashboard;
   const occupancy = rooms ? occupancyOf(rooms) : null;
   const board = { href: '/app/ipd/beds', open: copy.openBoard };
-  const todo = counts
+  // each patient file with discounts above its charges, for who may open admissions
+  const discounted = canReadAdmissions
+    ? (counts?.discountAdmissions ?? []).map((a) => ({
+        href: `/app/ipd/admissions/${a.id}`,
+        open: a.ipNumber,
+      }))
+    : [];
+  const todo: Todo[] = counts
     ? [
         { id: 'waiting', n: counts.waiting, line: copy.waitingLine, ...board },
         { id: 'cleaning', n: counts.cleaning, line: copy.cleaningLine, ...board },
@@ -60,6 +78,19 @@ export function IpdDashboard({
           line: copy.refundsLine,
           href: '/app/ipd/refunds',
           open: copy.openApprovals,
+        },
+        {
+          id: 'discounts',
+          n: counts.discountsAboveCharges ?? 0,
+          line: copy.discountsLine,
+          links: discounted,
+        },
+        {
+          id: 'visitFees',
+          n: counts.visitsWithoutFee ?? 0,
+          line: copy.visitFeesLine,
+          href: IPD_SETUP_HREF,
+          open: copy.openSetup,
         },
         {
           id: 'tally',
@@ -192,12 +223,15 @@ export function IpdDashboard({
                     id: 'where',
                     header: copy.where,
                     align: 'end',
-                    cell: (t) =>
-                      t.href ? (
-                        <Link href={t.href} className="underline">
-                          {t.open}
-                        </Link>
-                      ) : null,
+                    cell: (t) => (
+                      <span className="flex flex-wrap justify-end gap-[var(--space-2)]">
+                        {(t.links ?? (t.href ? [{ href: t.href, open: t.open! }] : [])).map((l) => (
+                          <Link key={l.href} href={l.href} className="underline">
+                            {l.open}
+                          </Link>
+                        ))}
+                      </span>
+                    ),
                   },
                 ]}
               />

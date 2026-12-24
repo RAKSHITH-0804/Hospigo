@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IpNumberCard } from '@/components/ipd/ip-number-card';
+import { RefundLimitCard } from '@/components/ipd/refund-limit-card';
 import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -883,6 +884,9 @@ export function IpdSetupScreen({
 
         <div className="ipd-side">
           {numberSeriesHref ? <IpNumberCard initial={ipSeries} href={numberSeriesHref} /> : null}
+          {setup.refundAloneLimit ? (
+            <RefundLimitCard limit={setup.refundAloneLimit} onSaved={() => void reload()} />
+          ) : null}
           <IpdCard title={amountCopy.title} hint={amountCopy.hint}>
             <form id={AMOUNTS_FORM} className="section-stack" noValidate onSubmit={saveAmounts}>
               {amountError && savedFrom === 'deposits' ? (

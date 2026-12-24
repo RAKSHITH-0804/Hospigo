@@ -10,6 +10,7 @@ import { quickLinksFor } from '@/components/dashboard/quick-links';
 import { BarChart, Donut, LineChart, sliceClass } from '@/components/dashboard/charts';
 import { formatPaise } from '@/config/money';
 import { dayMonth, dayMonthYear } from '@/lib/format-datetime';
+import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
 import { shortRupees } from '@/lib/pharmacy/dashboard-format';
 import { staffCopy } from '@/config/staff-copy';
 import type { DashboardSummary } from '@/lib/dashboard/types';
@@ -43,6 +44,34 @@ function Attention({ data }: { data: DashboardSummary }) {
       tone: 'tone-rose',
       icon: ShieldAlert,
     });
+  }
+  // inpatient items: the same numbers as the bell and the IPD dashboard
+  for (const [key, n, text, href, icon] of [
+    [
+      'ipdRefunds',
+      data.ipd?.refundsToApprove,
+      attentionCopy.depositRefunds,
+      '/app/ipd/refunds',
+      ShieldAlert,
+    ],
+    [
+      'ipdDiscounts',
+      data.ipd?.discountsAboveCharges,
+      attentionCopy.discountsAbove,
+      '/app/ipd',
+      AlertTriangle,
+    ],
+    [
+      'ipdVisitFees',
+      data.ipd?.visitsWithoutFee,
+      attentionCopy.visitsWithoutFee,
+      IPD_SETUP_HREF,
+      AlertTriangle,
+    ],
+  ] as const) {
+    if (n) {
+      items.push({ key, text: text.replace('{n}', String(n)), href, tone: 'tone-rose', icon });
+    }
   }
   if (data.vitals?.waiting) {
     items.push({
@@ -258,7 +287,7 @@ export function DashboardInsights({
           ) : null}
         </div>
         <div className="pd-col">
-          {s.queue || s.approvals ? <Attention data={data} /> : null}
+          {s.queue || s.approvals || data.ipd ? <Attention data={data} /> : null}
           {s.queue && hasVisits ? (
             <>
               {s.money && mixTotal > 0 ? (

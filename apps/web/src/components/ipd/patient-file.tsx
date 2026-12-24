@@ -8,7 +8,11 @@ import {
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
-import { DepositDialog, RefundRequestDialog } from '@/components/ipd/money-dialogs';
+import {
+  DepositDialog,
+  RefundNowDialog,
+  RefundRequestDialog,
+} from '@/components/ipd/money-dialogs';
 import {
   BedHistory,
   chargeLabel,
@@ -17,6 +21,7 @@ import {
   useAccount,
   type BedRow,
 } from '@/components/ipd/money-section';
+import { RefundActions, refundChoices } from '@/components/ipd/refund-actions';
 import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
@@ -94,6 +99,12 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
   }
   for (const r of account?.refundRequests ?? []) {
     const amount = formatPaise(r.amountPaise);
+    // a refund by one person is one event: nothing was asked of anyone
+    if (r.direct) {
+      const what = fill(copy.eventRefundedAlone, { amount });
+      events.push({ id: r.id, at: r.at, by: r.by, what });
+      continue;
+    }
     events.push({ id: r.id, at: r.at, by: r.by, what: fill(copy.eventRefundAsked, { amount }) });
     if (r.status !== 'REQUESTED' && r.decidedAt) {
       events.push({
@@ -208,7 +219,7 @@ export function PatientFile({
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
   const [dialog, setDialog] = useState<
-    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | 'refund' | null
+    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | 'refund' | 'refundNow' | null
   >(null);
   const [tab, setTab] = useState('overview');
   const accountState = useAccount({
@@ -242,8 +253,10 @@ export function PatientFile({
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const canCollect = canDeposit && open;
   // what can still go back comes from the account, so it needs the right to see the charges
-  const refundable = canAskRefund && money ? (accountState.account?.refundablePaise ?? 0) : 0;
   const account = money ? accountState.account : null;
+  const refundable = account?.refundablePaise ?? 0;
+  const refunds = refundChoices(account, canAskRefund);
+  const showRefunds = refunds.now || refunds.ask || refunds.waiting > 0 || refunds.limited !== null;
   const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
   const bedNow = file.bed
@@ -427,7 +440,7 @@ export function PatientFile({
               ) : null}
             </div>
             <div className="ipd-side ipd-first">
-              {refundable > 0 || (open && (canAllot || canEdit || canAdmin || canCollect)) ? (
+              {showRefunds || (open && (canAllot || canEdit || canAdmin || canCollect)) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
                     {canCollect ? (
@@ -454,11 +467,12 @@ export function PatientFile({
                         {copy.edit}
                       </Button>
                     ) : null}
-                    {refundable > 0 ? (
-                      <Button type="button" variant="outline" onClick={() => setDialog('refund')}>
-                        {staffCopy.ipd.money.requestRefund}
-                      </Button>
-                    ) : null}
+                    <RefundActions
+                      account={account}
+                      canAskRefund={canAskRefund}
+                      onNow={() => setDialog('refundNow')}
+                      onAsk={() => setDialog('refund')}
+                    />
                     {open && canAdmin ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('time')}>
                         {copy.correctTime}
@@ -519,6 +533,15 @@ export function PatientFile({
         <RefundRequestDialog
           admissionId={file.id}
           refundablePaise={refundable}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'refundNow' && account?.refundAlone ? (
+        <RefundNowDialog
+          admissionId={file.id}
+          maxPaise={account.refundAlone.maxPaise}
+          waitingPaise={account.refundAlone.waitingPaise}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />

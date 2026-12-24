@@ -364,9 +364,12 @@ export function ApprovalsScreen({
                     id: 'result',
                     header: copy.result,
                     cell: (r) => (
-                      <Badge variant={r.status === 'APPROVED' ? 'success' : 'danger'}>
-                        {r.status === 'APPROVED' ? copy.approvedResult : copy.declinedResult}
-                      </Badge>
+                      <span className="flex flex-wrap gap-[var(--space-2)]">
+                        <Badge variant={r.status === 'APPROVED' ? 'success' : 'danger'}>
+                          {r.status === 'APPROVED' ? copy.approvedResult : copy.declinedResult}
+                        </Badge>
+                        {r.direct ? <Badge variant="warning">{copy.onePerson}</Badge> : null}
+                      </span>
                     ),
                   },
                 ]}
