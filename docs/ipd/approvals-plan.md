@@ -1,6 +1,7 @@
 # Plan: approvals for cancellations and refunds, and one list of what waits for an Admin
 
-24 December 2026. **Plan only: nothing is built, no migration is written.** Read "Answer these first", then say
+24 December 2026. **Steps 1, 3 and 4 were built on 25 December 2026** (step 0 before them; step 2 is blocked), see
+[decisions](../decisions/decisions-approvals.md). The text below is the plan as approved. Read "Answer these first", then say
 "approved" or what to change.
 
 **Fix first, whatever you decide here.** Today an Admin who counts as hospital-wide (every branch, or the only branch)

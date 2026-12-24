@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Approvals, steps 1, 3 and 4 (25 Dec 2026)
+
+On `feature/approvals` (built overnight on top of money guards, not committed or pushed). What waits for an Admin is counted by one function and shown in the bell and both dashboards; a Super Admin or Admin can refund a deposit alone (`refund_requests.direct`, checked again by the database), within a limit the Super Admin sets for each branch. Two migrations, no grant change. **Step 2 (cancel requests) is blocked:** its new table needs a grant that is not approved. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md). Rule for new code: who may refund alone is written in `ipd-refund-alone.ts` and twice in SQL; change them together.
+
+**Next:** Rakshith's review (money, permissions and migration gate), applies the three migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** approve the grant for step 2 or drop it; whether the database should also check who is signed in for a direct row and who sets the limit.
+
 ### Money guards, all five steps (25 Dec 2026)
 
 On `feature/money-guards` (stacked on `feature/protect-super-admin-2-5`, built overnight, not committed or pushed). Database functions end their `search_path` with `pg_temp` and no application login makes temporary tables; a time correction or late move that would charge a taken bed or strand a discount is refused; the screens show the corrected admission time; a tally signature needs its charge and a discharged admission takes no tally row. Three migrations (`20261231130000`, `20261231130100`, `20261231130200`); one grant removed, none added. Rules for new code and what is left: [decisions/decisions-money-guards.md](decisions/decisions-money-guards.md).

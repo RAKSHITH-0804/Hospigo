@@ -1,5 +1,14 @@
 # Changelog
 
+## 25 Dec 2026 (approvals, steps 1, 3 and 4; branch feature/approvals, not pushed)
+
+- The bell, the IPD dashboard and the Home dashboard now show what waits for an Admin in Inpatient: deposit refunds (not your own), admissions whose discounts are more than their charges, and visits that cannot be signed because the doctor has no visit fee.
+- A Super Admin or Admin can refund a deposit alone with **Refund now**; the record and the activity log say one person did it. Everyone else, and OPD bills, still need two people.
+- The Super Admin can set, for each branch, the most an Admin may refund alone for one admission (IPD setup, "Refund alone limit"). Empty means no limit.
+- Asking to cancel an admission (step 2) is **not** built: it needs a new database grant that is not approved.
+- No new permission, grant or database role.
+- **Run the migrations** `20261231140000_ipd_refund_direct`, `20261231140100_ipd_refund_alone_limit` and `20261231140200_ipd_refund_money_held` (`npm run prisma:migrate -w @hospigo/api`).
+
 ## 25 Dec 2026 (money guards; branch feature/money-guards, not pushed)
 
 - Security: a database gap is closed. Someone able to run SQL as the application's login could have made their own code run with the database owner's rights. Every database function now ignores temporary tables first, and the application's logins may no longer create them.
