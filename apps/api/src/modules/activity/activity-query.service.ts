@@ -10,6 +10,7 @@ import {
   actionTypeOf,
 } from './activity.config';
 import { dayStartInZone, encodeCursor, nextDay, parseActivityQuery } from './activity-query';
+import { pickCodes } from './refusal-codes';
 
 /** The permission that opens the hospital's activity log. The Super Admin and the Admin hold it by their system roles. */
 export const ACTIVITY_READ = 'audit.read';
@@ -19,6 +20,14 @@ export const ACTIVITY_READ = 'audit.read';
  * an Admin sees only the lines of the branches in their scope. A line holds who, where, what, which record
  * (a UHID or a bill number) and whether it worked, never clinical content: the content is not stored.
  */
+/** "POST /ipd/admissions/:id/cancel" of a line the central log wrote; nothing for a line a feature wrote itself. */
+function routeOf(metadata: unknown): { route?: string } {
+  const meta = metadata as { method?: unknown; route?: unknown } | null;
+  return typeof meta?.method === 'string' && typeof meta.route === 'string'
+    ? { route: `${meta.method} ${meta.route}` }
+    : {};
+}
+
 @Injectable()
 export class ActivityQueryService {
   constructor(
@@ -134,6 +143,7 @@ export class ActivityQueryService {
           entityType: true,
           entityLabel: true,
           source: true,
+          metadata: true,
         },
       });
       const page = rows.slice(0, size);
@@ -160,6 +170,9 @@ export class ActivityQueryService {
           statusCode: r.statusCode,
           entityType: r.entityType,
           entityLabel: r.entityLabel,
+          // what was asked and, for a refused one, why: the route's fixed words and codes, nothing else
+          ...routeOf(r.metadata),
+          ...(r.result === 'FAILURE' ? pickCodes(r.metadata, 'errorCode') : {}),
         })),
         nextCursor: rows.length > size && last ? encodeCursor(last.createdAt, last.id) : null,
       };

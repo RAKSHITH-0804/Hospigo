@@ -339,7 +339,15 @@ export function ScanStatusList({
       {data.items.length === 0 ? (
         <EmptyState title={q || filter !== 'all' || doctorId ? copy.empty : copy.emptyAll} />
       ) : (
-        <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
+        <div className="scan-status-table">
+          <DataTable
+            columns={columns}
+            rows={data.items}
+            ariaLabel={copy.title}
+            stackOnPhone
+            stacksBelow="wide"
+          />
+        </div>
       )}
       <Pagination
         page={data.page}

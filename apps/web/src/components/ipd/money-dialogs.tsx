@@ -4,22 +4,31 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBedChange as useDialogSave } from '@/components/ipd/bed-dialogs';
 import {
   depositBody,
+  depositFieldMap,
   DepositFields,
+  isDepositProblem,
   NO_DEPOSIT,
   useDepositOptions,
 } from '@/components/ipd/deposit-fields';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField } from '@/components/ui/field';
+import { refusalOf, type FieldErrors, type Refusal } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { ipdFieldErrors } from '@/lib/ipd/errors';
 import type { AccountView } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
+import type { PatientsApiError } from '@/lib/patients/client';
 import { printDirect, printPaths } from '@/lib/print/direct-print';
 
 type Props = { onClose: () => void; onDone: () => void };
+
+/** The boxes of a window: what stopped each one, and how its line goes away while it is put right. */
+type Boxes = { errors: FieldErrors; clear: (...fields: string[]) => void };
 
 /** A money window: one key while it is open, so a double click or a retry cannot post twice. */
 function MoneyDialog({
@@ -27,37 +36,42 @@ function MoneyDialog({
   submitLabel,
   path,
   check,
+  fieldsOf,
   onClose,
   onDone,
+  size,
   children,
 }: Omit<Props, 'onDone'> & {
+  size?: 'small';
   onDone: (made?: { id: string }) => void;
   title: string;
   submitLabel: string;
   path: string;
-  /** The body to send, or the sentence that says what is missing. */
-  check: () => object | string;
-  children: ReactNode;
+  /** The body to send, or what is missing. */
+  check: () => object | Refusal;
+  /** Which box a refusal of the API is about. */
+  fieldsOf: (refused: PatientsApiError) => FieldErrors;
+  children: (boxes: Boxes) => ReactNode;
 }) {
   const key = useRef(newIdempotencyKey());
-  const change = useDialogSave(onDone);
+  const change = useDialogSave(onDone, fieldsOf);
   const close = () => change.close(onClose);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = check();
-    if (typeof body === 'string') {
-      change.setError(body);
+    if ('fields' in body) {
+      change.refuse(body);
       return;
     }
     void change.send(path, { ...body, idempotencyKey: key.current });
   }
 
   return (
-    <Modal form title={title} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+    <Modal form size={size} title={title} onClose={close}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        {children}
+        {children(change.fields)}
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
             {change.saving ? staffCopy.ipd.admit.saving : submitLabel}
@@ -77,6 +91,7 @@ export function AddChargeDialog({
   ...props
 }: Props & { admissionId: string; account: AccountView }) {
   const copy = staffCopy.ipd.money;
+  const lines = staffCopy.ipd.fieldErrors;
   const [description, setDescription] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [price, setPrice] = useState('');
@@ -86,82 +101,137 @@ export function AddChargeDialog({
 
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.addCharge}
       submitLabel={copy.addCharge}
       path={`admissions/${admissionId}/charges`}
-      check={() => {
-        if (!description.trim()) return copy.needDescription;
-        if (count < 1) return copy.needQuantity;
-        if (!paise) return copy.needAmount;
-        if (!date) return copy.needDate;
-        return { description, quantity: count, unitPricePaise: paise, date };
-      }}
+      check={() =>
+        refusalOf(
+          !description.trim() && ['description', copy.needDescription, lines.description],
+          count < 1 && ['quantity', copy.needQuantity, lines.quantity],
+          !paise && ['price', copy.needAmount, price.trim() ? copy.needAmount : lines.price],
+          !date && ['date', copy.needDate, lines.date],
+        ) ?? { description, quantity: count, unitPricePaise: paise, date }
+      }
+      fieldsOf={(refused) =>
+        ipdFieldErrors(refused, {
+          description: ['description', lines.description],
+          quantity: ['quantity', lines.quantity],
+          unitPricePaise: ['price', lines.price],
+          date: ['date', lines.date],
+        })
+      }
     >
-      <InputField
-        label={copy.description}
-        value={description}
-        maxLength={120}
-        onChange={(e) => setDescription(e.target.value)}
-      />
-      <div className="form-grid">
-        <InputField
-          label={copy.quantity}
-          inputMode="numeric"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-        />
-        <InputField
-          label={copy.price}
-          inputMode="decimal"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          hint={
-            paise && count ? copy.total.replace('{amount}', formatPaise(paise * count)) : undefined
-          }
-        />
-        <InputField
-          label={copy.date}
-          type="date"
-          value={date}
-          min={account.admittedOn}
-          max={account.today}
-          onChange={(e) => setDate(e.target.value)}
-        />
-      </div>
+      {({ errors, clear }) => (
+        <>
+          <InputField
+            label={copy.description}
+            value={description}
+            maxLength={120}
+            error={errors.description}
+            onChange={(e) => {
+              clear('description');
+              setDescription(e.target.value);
+            }}
+          />
+          <div className="form-grid">
+            <InputField
+              label={copy.quantity}
+              inputMode="numeric"
+              value={quantity}
+              error={errors.quantity}
+              onChange={(e) => {
+                clear('quantity');
+                setQuantity(e.target.value);
+              }}
+            />
+            <InputField
+              label={copy.price}
+              inputMode="decimal"
+              value={price}
+              error={errors.price}
+              onChange={(e) => {
+                clear('price');
+                setPrice(e.target.value);
+              }}
+              hint={
+                paise && count
+                  ? copy.total.replace('{amount}', formatPaise(paise * count))
+                  : undefined
+              }
+            />
+            <DateTimePicker
+              label={copy.date}
+              value={date}
+              min={account.admittedOn}
+              max={account.today}
+              error={errors.date}
+              onChange={(value) => {
+                clear('date');
+                setDate(value);
+              }}
+            />
+          </div>
+        </>
+      )}
     </MoneyDialog>
   );
 }
 
 export function DiscountDialog({ admissionId, ...props }: Props & { admissionId: string }) {
   const copy = staffCopy.ipd.money;
+  const lines = staffCopy.ipd.fieldErrors;
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.giveDiscount}
       submitLabel={copy.giveDiscount}
       path={`admissions/${admissionId}/discounts`}
       check={() => {
         const paise = parseRupeesToPaise(amount);
-        if (!paise) return copy.needAmount;
-        if (!reason.trim()) return copy.needReason;
-        return { amountPaise: paise, reason };
+        return (
+          refusalOf(
+            !paise && ['amount', copy.needAmount, amount.trim() ? copy.needAmount : lines.amount],
+            !reason.trim() && ['reason', copy.needReason, lines.reason],
+          ) ?? { amountPaise: paise, reason }
+        );
       }}
+      fieldsOf={(refused) =>
+        ipdFieldErrors(
+          refused,
+          { amountPaise: ['amount', lines.amount], reason: ['reason', lines.reason] },
+          { DISCOUNT_ABOVE_CHARGES: ['amount', lines.overCharges] },
+        )
+      }
     >
-      <InputField
-        label={copy.discountAmount}
-        inputMode="decimal"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-      />
-      <InputField
-        label={copy.reason}
-        value={reason}
-        maxLength={160}
-        onChange={(e) => setReason(e.target.value)}
-      />
+      {({ errors, clear }) => (
+        <>
+          <InputField
+            label={copy.discountAmount}
+            inputMode="decimal"
+            value={amount}
+            error={errors.amount}
+            onChange={(e) => {
+              clear('amount');
+              setAmount(e.target.value);
+            }}
+          />
+          <InputField
+            label={copy.reason}
+            value={reason}
+            maxLength={160}
+            error={errors.reason}
+            onChange={(e) => {
+              clear('reason');
+              setReason(e.target.value);
+            }}
+          />
+        </>
+      )}
     </MoneyDialog>
   );
 }
@@ -174,6 +244,7 @@ export function ReverseDialog({
   target: { path: string; title: string };
 }) {
   const copy = staffCopy.ipd.money;
+  const lines = staffCopy.ipd.fieldErrors;
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
@@ -181,15 +252,26 @@ export function ReverseDialog({
       title={target.title}
       submitLabel={copy.reverse}
       path={target.path}
-      check={() => (reason.trim() ? { reason } : copy.needReason)}
+      check={() =>
+        refusalOf(!reason.trim() && ['reason', copy.needReason, lines.reason]) ?? { reason }
+      }
+      fieldsOf={(refused) => ipdFieldErrors(refused, { reason: ['reason', lines.reason] })}
     >
-      <p className="type-label">{copy.reverseText}</p>
-      <InputField
-        label={copy.reason}
-        value={reason}
-        maxLength={160}
-        onChange={(e) => setReason(e.target.value)}
-      />
+      {({ errors, clear }) => (
+        <>
+          <p className="type-label">{copy.reverseText}</p>
+          <InputField
+            label={copy.reason}
+            value={reason}
+            maxLength={160}
+            error={errors.reason}
+            onChange={(e) => {
+              clear('reason');
+              setReason(e.target.value);
+            }}
+          />
+        </>
+      )}
     </MoneyDialog>
   );
 }
@@ -201,6 +283,7 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
   const [draft, setDraft] = useState(NO_DEPOSIT);
   return (
     <MoneyDialog
+      size="small"
       title={staffCopy.ipd.money.takeDeposit}
       submitLabel={copy.submit}
       path={`admissions/${admissionId}/deposits`}
@@ -210,15 +293,36 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
         onDone();
       }}
       check={() => {
-        if (!options) return copy.optionsFailed;
-        return depositBody(draft, options) ?? staffCopy.ipd.money.needAmount;
+        if (!options) return { message: copy.optionsFailed, fields: {} };
+        const body = depositBody(draft, options);
+        if (body === null) {
+          return {
+            message: staffCopy.ipd.money.needAmount,
+            fields: { depositAmount: staffCopy.ipd.fieldErrors.amount },
+          };
+        }
+        if (!isDepositProblem(body)) return body;
+        // "Reference number is needed" says enough; the others explain more than their short line
+        const line = body.field === 'depositReference' ? body.line : body.message;
+        return { message: body.message, fields: { [body.field]: line } };
       }}
+      fieldsOf={(refused) => ipdFieldErrors(refused, depositFieldMap())}
     >
-      {failed ? <Alert tone="danger">{copy.optionsFailed}</Alert> : null}
-      {options ? (
-        <DepositFields options={options} draft={draft} onChange={setDraft} />
-      ) : failed ? null : (
-        <p className="type-label">{staffCopy.kit.loading}</p>
+      {({ errors, clear }) => (
+        <>
+          {failed ? <Alert tone="danger">{copy.optionsFailed}</Alert> : null}
+          {options ? (
+            <DepositFields
+              options={options}
+              draft={draft}
+              onChange={setDraft}
+              errors={errors}
+              clear={clear}
+            />
+          ) : failed ? null : (
+            <p className="type-label">{staffCopy.kit.loading}</p>
+          )}
+        </>
       )}
     </MoneyDialog>
   );
@@ -231,39 +335,64 @@ export function RefundRequestDialog({
   ...props
 }: Props & { admissionId: string; refundablePaise: number }) {
   const copy = staffCopy.ipd.money;
+  const lines = staffCopy.ipd.fieldErrors;
   // everything that can still go back, in rupees, ready to change
   const [amount, setAmount] = useState((refundablePaise / 100).toFixed(2));
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
+      size="small"
       {...props}
       title={copy.requestRefund}
       submitLabel={copy.requestRefund}
       path={`admissions/${admissionId}/refund-requests`}
       check={() => {
         const paise = parseRupeesToPaise(amount);
-        if (!paise) return copy.needAmount;
-        if (paise > refundablePaise) {
-          return fill(copy.aboveRefundable, { amount: formatPaise(refundablePaise) });
-        }
-        if (!reason.trim()) return copy.needReason;
-        return { amountPaise: paise, reason };
+        const above = fill(copy.aboveRefundable, { amount: formatPaise(refundablePaise) });
+        return (
+          refusalOf(
+            !paise && ['amount', copy.needAmount, amount.trim() ? copy.needAmount : lines.amount],
+            Boolean(paise && paise > refundablePaise) && ['amount', above, above],
+            !reason.trim() && ['reason', copy.needReason, lines.reason],
+          ) ?? { amountPaise: paise, reason }
+        );
       }}
+      fieldsOf={(refused) =>
+        ipdFieldErrors(
+          refused,
+          { amountPaise: ['amount', lines.amount], reason: ['reason', lines.reason] },
+          { REFUND_ABOVE_REFUNDABLE: ['amount', lines.overRefundable] },
+        )
+      }
     >
-      <p className="type-label">{fill(copy.canReturn, { amount: formatPaise(refundablePaise) })}</p>
-      <InputField
-        label={copy.refundAmount}
-        inputMode="decimal"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-      />
-      <InputField
-        label={copy.refundReason}
-        value={reason}
-        maxLength={160}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <p className="type-small text-muted-foreground">{copy.askNote}</p>
+      {({ errors, clear }) => (
+        <>
+          <p className="type-label">
+            {fill(copy.canReturn, { amount: formatPaise(refundablePaise) })}
+          </p>
+          <InputField
+            label={copy.refundAmount}
+            inputMode="decimal"
+            value={amount}
+            error={errors.amount}
+            onChange={(e) => {
+              clear('amount');
+              setAmount(e.target.value);
+            }}
+          />
+          <InputField
+            label={copy.refundReason}
+            value={reason}
+            maxLength={160}
+            error={errors.reason}
+            onChange={(e) => {
+              clear('reason');
+              setReason(e.target.value);
+            }}
+          />
+          <p className="type-small text-muted-foreground">{copy.askNote}</p>
+        </>
+      )}
     </MoneyDialog>
   );
 }

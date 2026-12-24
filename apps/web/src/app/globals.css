@@ -192,11 +192,19 @@
   --size-modal-narrow: 32rem;
   --z-modal: 50;
   --size-calendar-day: 2.125rem;
+  --size-time-column: 3.5rem;
+  --size-time-list: 15rem;
+  --size-kv-label: 9rem;
+  --size-kv-column: 18rem;
+  --size-modal-small: 27.5rem;
+  --size-search-list: 18rem;
   --size-vitals-card: 15rem;
   --size-rx-medicine: 13rem;
   --size-rx-field: 6.5rem;
   --size-rx-instructions: 8rem;
   --size-button-height: 2rem;
+  /* a bed number is a square box of this size (larger on a touch screen, see the end of the file) */
+  --size-bed-chip: 2rem;
   --size-touch: 2.75rem;
   /* Patients list row actions: 35px buttons, 16px icons, 6px gap */
   --size-row-action: 2.1875rem;
@@ -766,6 +774,11 @@
 
   .field-input:focus-visible {
     box-shadow: 0 0 0 2px var(--ring);
+  }
+
+  /* the sign-in and password boxes: a field that stopped the form is outlined like every other one */
+  .field-input[aria-invalid='true'] {
+    border-color: var(--destructive);
   }
 
   .touch-target {
@@ -2456,6 +2469,24 @@
     overflow-wrap: anywhere;
   }
 
+  /* A record to read: two columns of pairs when there is room, each value beside its label. */
+  .ipd-details {
+    display: grid;
+    align-items: start;
+    column-gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-kv-column)), 1fr));
+  }
+
+  .ipd-kv.ipd-kv-paired > div {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: var(--size-kv-label) minmax(0, 1fr);
+  }
+
+  .ipd-kv.ipd-kv-paired dd {
+    text-align: start;
+  }
+
   .ipd-with-column {
     display: grid;
     align-items: start;
@@ -3161,6 +3192,101 @@
     cursor: not-allowed;
   }
 
+  /* Date and time picker: the month beside the time lists, one under the other when narrow. */
+  .dtp-box {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .dtp-box > .dtp-open {
+    display: inline-flex;
+    width: auto;
+    min-width: var(--size-input-height);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .calendar-popover.dtp-popover {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-2));
+    margin-top: 0;
+    z-index: 60;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .dtp-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* a set width, not a share of the popup: the popup takes its width from what is inside it */
+  .dtp-month {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: calc(var(--size-calendar-width) - 2 * var(--space-3));
+    max-width: 100%;
+  }
+
+  .dtp-time {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: repeat(3, minmax(var(--size-time-column), 1fr));
+    gap: var(--space-1);
+  }
+
+  .dtp-list {
+    position: relative;
+    display: flex;
+    max-height: var(--size-time-list);
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .dtp-option {
+    flex: none;
+    min-height: var(--size-calendar-day);
+    font-size: var(--font-size-body);
+    color: var(--foreground);
+  }
+
+  .dtp-option:hover {
+    background: var(--accent);
+  }
+
+  .dtp-option:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .dtp-option[aria-selected='true'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+  }
+
+  .dtp-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .dtp-foot > .dtp-done {
+    margin-inline-start: auto;
+  }
+
+  @media (pointer: coarse), (max-width: 40rem) {
+    .dtp-option {
+      min-height: var(--size-touch);
+    }
+  }
+
   /* Record page: 1 column phone, 2 medium, 3 wide. */
   .dashboard-links {
     display: grid;
@@ -3270,6 +3396,226 @@
 
   .modal-panel-narrow {
     width: min(var(--size-modal-narrow), 100%);
+  }
+
+  .modal-panel-small {
+    width: min(var(--size-modal-small), 100%);
+  }
+
+  /* A list you can type into (tally: what was done, done by). */
+  .search-select {
+    position: relative;
+    /* when a touch screen brings the box up, it stops below the top bar, its label in view */
+    scroll-margin-block-start: calc(var(--size-header-height) + var(--space-6));
+  }
+
+  .search-select-input {
+    padding-inline-end: var(--space-5);
+  }
+
+  .search-select-mark {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--space-2);
+    width: var(--size-icon-menu);
+    height: var(--size-icon-menu);
+    transform: translateY(-50%);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+
+  .search-select-popup {
+    position: absolute;
+    z-index: 30;
+    inset-inline: 0;
+    inset-block-start: calc(100% + var(--space-1));
+    max-height: var(--size-search-list);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-1);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .search-select-head {
+    padding: var(--space-2) var(--space-2) var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    color: var(--muted-foreground);
+  }
+
+  .search-select-option {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-calendar-day);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    font-size: var(--font-size-body);
+    color: var(--foreground);
+    cursor: pointer;
+  }
+
+  .search-select-option[data-active] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .search-select-option[aria-selected='true'] {
+    font-weight: 700;
+  }
+
+  /* The tally record: one row an entry, the entries of a day under that day. */
+  .tally-record {
+    container: tally-record / inline-size;
+  }
+
+  .tally-table {
+    width: 100%;
+    text-align: start;
+    font-size: var(--font-size-body);
+  }
+
+  .tally-table th,
+  .tally-table td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .tally-table thead th {
+    border-block-end: 1px solid var(--border);
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+
+  .tally-table .tally-day > th,
+  .tally-table .tally-day > td {
+    padding-block: var(--space-4) var(--space-1);
+    border-block-end: 1px solid var(--border);
+    font-weight: 700;
+  }
+
+  .tally-row {
+    border-block-end: 1px solid var(--border);
+  }
+
+  .tally-day-name > span + span {
+    margin-inline-start: var(--space-3);
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+
+  .tally-what > span,
+  .tally-status > span + span {
+    display: block;
+  }
+
+  .tally-table .tally-amount,
+  .tally-table .tally-day-total {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .tally-day-total > span + span {
+    margin-inline-start: var(--space-2);
+  }
+
+  .tally-actions > button + button {
+    margin-inline-start: var(--space-2);
+  }
+
+  .tally-table .tally-actions {
+    padding-inline-end: 0;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  /* a narrow box (a phone): each entry is a small block, the amount and status at its right */
+  @container tally-record (width < 34rem) {
+    .tally-table,
+    .tally-table tbody {
+      display: block;
+    }
+
+    .tally-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .tally-table .tally-row,
+    .tally-table .tally-day {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--space-3);
+    }
+
+    .tally-table .tally-row {
+      grid-template-areas:
+        'what amount'
+        'doctor status'
+        'actions actions';
+      padding-block: var(--space-2);
+    }
+
+    .tally-table .tally-row > td {
+      padding: var(--space-1) 0;
+    }
+
+    .tally-what {
+      grid-area: what;
+    }
+
+    .tally-doctor {
+      grid-area: doctor;
+    }
+
+    .tally-status {
+      grid-area: status;
+      justify-self: end;
+    }
+
+    .tally-row .tally-amount {
+      grid-area: amount;
+    }
+
+    .tally-table .tally-actions {
+      grid-area: actions;
+      text-align: start;
+    }
+
+    .tally-table .tally-day {
+      border-block-end: 1px solid var(--border);
+    }
+
+    .tally-table .tally-day > th,
+    .tally-table .tally-day > td {
+      padding-inline-end: 0;
+    }
+
+    .tally-day-end {
+      display: none;
+    }
+
+    .tally-day-name > span + span {
+      display: block;
+      margin-inline-start: 0;
+    }
+  }
+
+  .search-select-empty {
+    padding: var(--space-2);
+    color: var(--muted-foreground);
+  }
+
+  @media (pointer: coarse), (max-width: 40rem) {
+    .search-select-option {
+      min-height: var(--size-touch);
+    }
   }
 
   .modal-head {
@@ -4762,4 +5108,196 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+/*
+ * Inpatient rows and forms. Unlayered and last on purpose: these have to win over the shared button rules.
+ */
+
+/* a bed number: one fixed square box, the same wherever beds are shown as numbers */
+.bed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-inline-size: calc(10 * var(--size-bed-chip) + 9 * var(--space-2));
+}
+/* a few boxes wide at least, or a table column would stack them one under another */
+.ui-table td > .bed-chips {
+  min-inline-size: calc(4 * var(--size-bed-chip) + 3 * var(--space-2));
+}
+/* on a touch screen each box is a full tap target; three across keeps the setup table inside its card */
+@media (pointer: coarse) {
+  :root {
+    --size-bed-chip: var(--size-touch);
+  }
+  .ui-table td > .bed-chips {
+    min-inline-size: calc(3 * var(--size-bed-chip) + 2 * var(--space-2));
+  }
+}
+.bed-chips > [data-slot='button'].bed-chip {
+  inline-size: var(--size-bed-chip);
+  block-size: var(--size-bed-chip);
+  min-width: var(--size-bed-chip);
+  min-height: var(--size-bed-chip);
+  padding: 0;
+}
+/* switched off: still a box, but dashed and struck through (its name and hover tip say so in words) */
+.bed-chips > [data-slot='button'].bed-chip[data-off='true'] {
+  border-style: dashed;
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+/* the bed picker: one block per room, side by side while there is room */
+.bed-ward-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* the buttons of one table row: they wrap to a second line instead of running off the edge */
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ui-table td > .row-actions {
+  min-inline-size: 11rem;
+}
+/* three short buttons stay on one line */
+.ui-table td > .row-actions-three {
+  min-inline-size: 13rem;
+}
+/* four buttons: two and two while the table is narrow, one line on a wide screen */
+.ui-table td > .row-actions-four {
+  inline-size: 11rem;
+}
+@media (width >= 90rem) {
+  .ui-table td > .row-actions-four {
+    inline-size: max-content;
+  }
+}
+
+/* a group of choices that stopped a form (there is no single box to outline) */
+.field-invalid-group[data-invalid='true'] {
+  outline: 1px solid var(--destructive);
+  outline-offset: 0.25rem;
+  border-radius: var(--radius-control);
+}
+.kit-search-input[aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+
+/*
+ * A table whose own box is too narrow for its columns stacks each row as on a phone, so no column or button runs off
+ * the edge (DataTable `stacksBelow`). Widths are the box's, not the window's: the menu and side columns take room.
+ */
+@utility table-rows-stacked {
+  & .ui-table,
+  & .ui-table tbody {
+    display: block;
+  }
+  & .ui-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  & .ui-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+  /* a table that sorts keeps its sort buttons above the rows */
+  & .ui-table thead:has(.data-table-sort) {
+    position: static;
+    display: block;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  & .ui-table thead:has(.data-table-sort) th:not(:has(.data-table-sort)) {
+    display: none;
+  }
+  /* no display here: as flex items the cells are blocks already, and a column hidden at this width stays hidden */
+  & .ui-table td {
+    position: static;
+    width: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    white-space: normal;
+  }
+  /* the first column sticks to the left only while the table scrolls sideways */
+  & .ui-table tbody td:first-child {
+    position: static;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* an amount says nothing on its own: it keeps its column name */
+  & .ui-table td.data-table-label:not(:empty)::before {
+    content: attr(data-label) ': ';
+    color: var(--muted-foreground);
+  }
+  & .ui-table td:last-child {
+    flex: 1 1 100%;
+  }
+  & .ui-table td > .cluster,
+  & .ui-table td > .cluster-end {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+.table-stacks-tight,
+.table-stacks-snug,
+.table-stacks-medium,
+.table-stacks-wide {
+  container: stacking-table / inline-size;
+}
+@container stacking-table (width < 36rem) {
+  .table-stacks-tight {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 42rem) {
+  .table-stacks-snug {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 45rem) {
+  .table-stacks-medium {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 54rem) {
+  .table-stacks-wide {
+    @apply table-rows-stacked;
+  }
+}
+
+/*
+ * Scan status: its own box decides, not only the window. Under 70rem the Doctor and Times columns go (the times sit
+ * under the status) and the actions stand in one column, so Open report and Print copy stay on the screen.
+ */
+.scan-status-table {
+  container: scan-status / inline-size;
+}
+@container scan-status (width < 70rem) {
+  .scan-status-table .data-table-hide-narrow {
+    display: none;
+  }
+  .scan-status-table .scan-status-times {
+    display: block;
+  }
+  .scan-status-table .scan-actions {
+    grid-template-columns: var(--scan-action-slot-w, 6.5rem);
+  }
+  .scan-status-table .scan-actions-slot:empty {
+    display: none;
+  }
 }

@@ -239,6 +239,7 @@ export function ConsumablesScreen({
     },
     {
       id: 'count',
+      labelOnPhone: true,
       header: copy.columns.count,
       cell: (r) => (
         <div className="cluster">
@@ -251,6 +252,7 @@ export function ConsumablesScreen({
     },
     {
       id: 'level',
+      labelOnPhone: true,
       header: copy.columns.level,
       hideOnPhone: true,
       cell: (r) => (r.lowStockLevel > 0 ? String(r.lowStockLevel) : '—'),
@@ -395,6 +397,7 @@ export function ConsumablesScreen({
             columns={columns}
             rows={data.items}
             stackOnPhone
+            stacksBelow="tight"
           />
         </div>
       )}

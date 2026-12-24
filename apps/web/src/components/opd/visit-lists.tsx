@@ -239,7 +239,12 @@ export function VisitsPanel({
   ];
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.listAria} />
+      <DataTable
+        columns={columns}
+        rows={tab.data.items}
+        ariaLabel={copy.listAria}
+        stacksBelow="tight"
+      />
       <Pager hrefFor={hrefFor} data={tab.data} />
     </div>
   );
@@ -296,7 +301,12 @@ export function BillsPanel({
       header: copy.dateCaption,
       cell: (b) => formatDateOnly(b.billDate.slice(0, 10)),
     },
-    { id: 'amount', header: copy.amountCaption, cell: (b) => formatPaise(b.totalPaise) },
+    {
+      id: 'amount',
+      labelOnPhone: true,
+      header: copy.amountCaption,
+      cell: (b) => formatPaise(b.totalPaise),
+    },
     {
       id: 'status',
       header: copy.statusCaption,
@@ -342,7 +352,12 @@ export function BillsPanel({
   ];
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.billsListAria} />
+      <DataTable
+        columns={columns}
+        rows={tab.data.items}
+        ariaLabel={copy.billsListAria}
+        stacksBelow="tight"
+      />
       <Pager hrefFor={hrefFor} data={tab.data} />
     </div>
   );

@@ -215,6 +215,7 @@ export function OpdQueue({
     },
     {
       id: 'vitals',
+      labelOnPhone: true,
       header: copy.colVitals,
       cell: (v) => {
         // A finished visit without vitals is not "pending" any more: nobody recorded them.
@@ -383,7 +384,13 @@ export function OpdQueue({
           <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
         )
       ) : (
-        <DataTable columns={columns} rows={shown} ariaLabel={copy.title} stackOnPhone />
+        <DataTable
+          columns={columns}
+          rows={shown}
+          ariaLabel={copy.title}
+          stacksBelow="medium"
+          stackOnPhone
+        />
       )}
     </div>
   );

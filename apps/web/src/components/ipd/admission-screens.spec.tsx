@@ -5,6 +5,7 @@ import { BedBoardScreen } from '@/components/ipd/bed-board';
 import { NewAdmissionScreen } from '@/components/ipd/new-admission';
 import { PatientFile } from '@/components/ipd/patient-file';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import { hospitalLocalToIso } from '@/lib/format-datetime';
 import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
@@ -138,6 +139,8 @@ describe('Bed board with patients', () => {
       <BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot canRead />,
     );
     expect(screen.getByText(/2026\/0001 · Day \d+/)).toBeTruthy();
+    // the two numbers of a patient waiting for a bed say which is which
+    expect(screen.getByText('IP 2026/0002 · UHID UH2')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Suresh Patil' }).getAttribute('href')).toBe(
       '/app/ipd/admissions/adm-1',
     );
@@ -206,22 +209,80 @@ describe('New admission', () => {
     expect(container.textContent).not.toMatch(/deposit/i);
   });
 
+  const fillIn = async () => {
+    await choosePatient();
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+  };
+
+  it('refuses a half typed admission time, and sends a whole one on the hospital clock', async () => {
+    send.mockResolvedValue({ ok: true, data: { id: 'adm-9' } });
+    show(false);
+    await fillIn();
+    const time = screen.getByLabelText(copy.admit.admittedAt);
+    const admit = screen.getByRole('button', { name: copy.admit.withoutBed });
+    fireEvent.change(time, { target: { value: '24-11-2026' } });
+    fireEvent.click(admit);
+    expect(banner()).toBe(copy.admit.halfTime);
+    expect(lineOf(time)).toBe(copy.fieldErrors.halfTime);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(time, { target: { value: '24-11-2026 10:00' } });
+    fireEvent.click(admit);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![2]).toMatchObject({ admittedAt: '2026-11-24T04:30:00.000Z' });
+  });
+
+  it('does not carry a half typed time over to another patient', async () => {
+    show(false);
+    await fillIn();
+    fireEvent.change(screen.getByLabelText(copy.admit.admittedAt), {
+      target: { value: '24-11' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.change }));
+    patients.mockResolvedValue({
+      ok: true,
+      data: { items: [{ ...patient, id: 'p-8', name: 'Suma Rao' }] },
+    });
+    jest.useFakeTimers();
+    fireEvent.change(screen.getByLabelText(copy.admit.search), { target: { value: 'Suma' } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    jest.useRealTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Suma Rao/ }));
+    expect((screen.getByLabelText(copy.admit.admittedAt) as HTMLInputElement).value).toBe('');
+  });
+
   it('asks for the patient and a bed, then admits once with the chosen bed', async () => {
     show();
     const admit = screen.getByRole('button', { name: copy.admit.confirm });
+    const lines = copy.fieldErrors;
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needPatient);
+    expect(banner()).toBe(copy.admit.needPatient);
+    expect(lineOf(screen.getByLabelText(copy.admit.search))).toBe(lines.patient);
+    expect(document.activeElement).toBe(screen.getByLabelText(copy.admit.search));
     await choosePatient();
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needDoctor);
-    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    expect(banner()).toBe(copy.admit.needDoctor);
+    const consultant = screen.getByLabelText(copy.admit.consultant);
+    const reason = screen.getByLabelText(copy.admit.reason);
+    expect(lineOf(consultant)).toBe(lines.consultant);
+    expect(lineOf(reason)).toBe(lines.reason);
+    expect(document.activeElement).toBe(consultant);
+    fireEvent.change(consultant, { target: { value: 'd-1' } });
+    expect(lineOf(consultant)).toBeNull();
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needReason);
-    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    expect(banner()).toBe(copy.admit.needReason);
+    expect(document.activeElement).toBe(reason);
+    fireEvent.change(reason, { target: { value: 'Fever' } });
     fireEvent.click(admit);
-    expect(screen.getByRole('alert').textContent).toBe(copy.admit.needBed);
+    expect(banner()).toBe(copy.admit.needBed);
     fireEvent.click(await screen.findByRole('button', { name: /General/ }));
+    fireEvent.click(admit);
+    // the free beds are the next step: they are marked, with the line under them
+    expect(lineOf(screen.getByRole('group', { name: copy.picker.wards }))).toBe(lines.bed);
     fireEvent.click(screen.getByRole('button', { name: 'Men ward, bed 1' }));
+    expect(screen.queryByText(lines.bed)).toBeNull();
     fireEvent.click(admit);
     fireEvent.click(admit);
     await waitFor(() => expect(push).toHaveBeenCalledWith('/app/ipd/admissions/adm-9'));
@@ -231,6 +292,57 @@ describe('New admission', () => {
     expect(body).toMatchObject({ patientId: 'p-7', bedId: 'b-1', reason: 'Fever', mlc: false });
     expect(body).not.toHaveProperty('admittedAt');
     expect((body as { idempotencyKey: string }).idempotencyKey.length).toBeGreaterThanOrEqual(8);
+  });
+
+  const billing = (scope: ParentNode = document.body) => {
+    const group = within(scope as HTMLElement).getByRole('group', { name: copy.admit.billing });
+    return {
+      selfPay: within(group).getByRole('button', { name: copy.admit.selfPay }),
+      insurance: within(group).getByRole('button', { name: copy.admit.insurance }),
+    };
+  };
+  const admitWithoutBed = async () => {
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    return send.mock.calls[0]![2] as Record<string, unknown>;
+  };
+
+  it('starts at Self-pay; Insurance asks for the insurer and card and says so in the summary', async () => {
+    show(false);
+    await choosePatient();
+    const { selfPay, insurance } = billing();
+    const summary = screen.getByRole('region', { name: copy.admit.summaryTitle });
+    expect(selfPay.getAttribute('aria-pressed')).toBe('true');
+    expect(insurance.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByLabelText(copy.admit.insurer)).toBeNull();
+    expect(within(summary).getByText(copy.admit.selfPay)).toBeTruthy();
+
+    fireEvent.click(insurance);
+    expect(insurance.getAttribute('aria-pressed')).toBe('true');
+    expect(selfPay.getAttribute('aria-pressed')).toBe('false');
+    expect(within(summary).getByText(copy.admit.insurance)).toBeTruthy();
+    expect(within(summary).queryByText(copy.admit.selfPay)).toBeNull();
+    fireEvent.change(screen.getByLabelText(copy.admit.insurer), {
+      target: { value: 'National Insurance' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.policy), { target: { value: 'NI-1' } });
+    expect(await admitWithoutBed()).toMatchObject({
+      insured: true,
+      insurerName: 'National Insurance',
+      policyNumber: 'NI-1',
+    });
+  });
+
+  it('going back to Self-pay hides the insurer fields and admits as self-pay', async () => {
+    show(false);
+    await choosePatient();
+    fireEvent.click(billing().insurance);
+    fireEvent.click(billing().selfPay);
+    expect(screen.queryByLabelText(copy.admit.insurer)).toBeNull();
+    expect(screen.queryByLabelText(copy.admit.policy)).toBeNull();
+    expect(await admitWithoutBed()).toMatchObject({ insured: false });
   });
 
   it('shows the rate on the room card and in the summary; a clerk who gives no bed still sees them', async () => {
@@ -288,9 +400,8 @@ describe('New admission', () => {
     fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
     fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
     fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      copy.errors.conflicts.PATIENT_ALREADY_ADMITTED,
-    );
+    await waitFor(() => expect(banner()).toBe(copy.errors.conflicts.PATIENT_ALREADY_ADMITTED));
+    expect(screen.getByText(copy.fieldErrors.patientAdmitted)).toBeTruthy();
     expect(send.mock.calls[0]![2]).not.toHaveProperty('bedId');
   });
 });
@@ -389,6 +500,10 @@ describe('Admissions list and patient file', () => {
     const { rerender } = render(view());
     expect(screen.getByRole('heading', { level: 1, name: 'Suresh Patil' })).toBeTruthy();
     expect(screen.getByText('Dr. Prakash Rao')).toBeTruthy();
+    // the IP number is the first row of the admission details
+    const first = screen.getByText(copy.admit.ipNumber, { selector: 'dt' });
+    expect(first.closest('.ipd-details')?.querySelector('dt')).toBe(first);
+    expect(first.nextElementSibling?.textContent).toBe(file.ipNumber);
     for (const name of [copy.file.transfer, copy.file.edit, copy.file.cancel]) {
       expect(button(name)).toBeNull();
     }
@@ -514,6 +629,32 @@ describe('Admissions list and patient file', () => {
     expect(screen.queryByRole('region', { name: copy.file.moneySoFar })).toBeNull();
   });
 
+  it('refuses a half typed transfer time', async () => {
+    board.mockResolvedValue({ ok: true, data: beds });
+    render(view({ canAllot: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.transfer)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.categories), {
+      target: { value: 'c-gen' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.picker.freeBed), {
+      target: { value: 'b-1' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.file.transferReason), {
+      target: { value: 'Quieter room' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(copy.file.transferAt), {
+      target: { value: '24-11-2026' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.file.move }));
+    });
+    expect(lineOf(within(dialog).getByLabelText(copy.file.transferAt))).toBe(copy.admit.halfTime);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('transfers from the two lists, saying where from, from when and what it changes', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-24T06:00:00.000Z'));
     board.mockResolvedValue({ ok: true, data: beds });
@@ -587,7 +728,8 @@ describe('Admissions list and patient file', () => {
     render(view({ canAdmin: true, canEdit: true, canAllot: true }));
     fireEvent.click(button(copy.file.cancel)!);
     fireEvent.click(button(copy.file.cancelConfirm)!);
-    expect(screen.getByText(copy.file.needCancelReason)).toBeTruthy();
+    expect(banner(screen.getByRole('dialog'))).toBeNull();
+    expect(lineOf(screen.getByLabelText(copy.file.cancelReason))).toBe(copy.fieldErrors.reason);
     expect(send).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(copy.file.cancelReason), {
       target: { value: 'Wrong patient' },
@@ -628,6 +770,32 @@ describe('Admissions list and patient file', () => {
       'PUT',
       'admissions/adm-1/details',
       expect.objectContaining({ version: 0, reason: 'Dengue', consultantId: 'doc-1', mlc: true }),
+    );
+  });
+
+  it('edits the billing type: the recorded one is pressed, and a change is sent', async () => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve({ ok: true, data: path === 'doctors' ? { items: [] } : file }),
+    );
+    render(view({ canEdit: true }));
+    await act(async () => {
+      fireEvent.click(button(copy.file.edit)!);
+    });
+    const dialog = screen.getByRole('dialog');
+    const group = within(dialog).getByRole('group', { name: copy.admit.billing });
+    const press = (name: string) => within(group).getByRole('button', { name });
+    expect(press(copy.admit.selfPay).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(press(copy.admit.insurance));
+    fireEvent.change(within(dialog).getByLabelText(copy.admit.insurer), {
+      target: { value: 'National Insurance' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.setup.save }));
+    });
+    expect(send).toHaveBeenCalledWith(
+      'PUT',
+      'admissions/adm-1/details',
+      expect.objectContaining({ insured: true, insurerName: 'National Insurance' }),
     );
   });
 

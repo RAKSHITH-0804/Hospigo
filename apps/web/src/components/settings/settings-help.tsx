@@ -79,7 +79,7 @@ function HelpBody({ page, onHide }: { page: HelpPage; onHide?: () => void }) {
           <span aria-hidden="true">ⓘ</span> {copy.aboutTitle}
         </h2>
         {onHide ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onHide}>
+          <Button type="button" variant="outline" size="sm" onClick={onHide}>
             {copy.hide}
           </Button>
         ) : null}

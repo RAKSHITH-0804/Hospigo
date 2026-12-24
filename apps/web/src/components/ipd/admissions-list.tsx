@@ -300,6 +300,7 @@ export function AdmissionsList({
             columns={columns}
             rows={data.items}
             stackOnPhone
+            stacksBelow="wide"
           />
         ) : null}
         {data && data.total > data.pageSize ? (

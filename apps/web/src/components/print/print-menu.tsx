@@ -130,6 +130,7 @@ export function PrintMenu({
       return;
     }
     function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (typeof event.key !== 'string') return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close(true);
@@ -156,6 +157,7 @@ export function PrintMenu({
   }, [open, close]);
 
   function onPanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (typeof event.key !== 'string') return;
     const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? []);
     if (items.length === 0) {
       return;
@@ -231,6 +233,7 @@ export function PrintMenu({
         }
         onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={(event) => {
+          if (typeof event.key !== 'string') return;
           if (event.key === 'ArrowDown' && !open) {
             event.preventDefault();
             openMenu();

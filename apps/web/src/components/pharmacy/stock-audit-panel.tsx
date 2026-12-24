@@ -512,7 +512,7 @@ function AuditModal({
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => void onCancel()}
                   disabled={busy !== null}
                 >
@@ -520,7 +520,7 @@ function AuditModal({
                 </Button>
               </>
             ) : null}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {copy.close}
             </Button>
           </FormActions>

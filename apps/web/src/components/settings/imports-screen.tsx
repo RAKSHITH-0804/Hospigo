@@ -543,7 +543,7 @@ export function ImportsScreen({
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => {
                       setRowView(view === 'EXCEPTION' ? primaryView : 'EXCEPTION');
                       setRowPage(1);

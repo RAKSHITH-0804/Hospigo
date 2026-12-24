@@ -133,15 +133,19 @@ export function IpdDashboard({
                 ariaLabel={copy.occupancy}
                 rows={occupancy}
                 columns={[
-                  { id: 'name', header: copy.category, cell: (c) => c.name },
+                  {
+                    id: 'name',
+                    header: copy.category,
+                    // the bar sits under the name: as a column of its own it pushed the % off the card
+                    cell: (c) => (
+                      <div className="stack-tight">
+                        <span>{c.name}</span>
+                        <Progress value={c.used} max={c.beds} label={c.name} />
+                      </div>
+                    ),
+                  },
                   { id: 'beds', header: copy.beds, cell: (c) => c.beds, align: 'end' },
                   { id: 'used', header: copy.used, cell: (c) => c.used, align: 'end' },
-                  {
-                    id: 'bar',
-                    header: copy.share,
-                    hideOnPhone: true,
-                    cell: (c) => <Progress value={c.used} max={c.beds} label={c.name} />,
-                  },
                   {
                     id: 'share',
                     header: '%',

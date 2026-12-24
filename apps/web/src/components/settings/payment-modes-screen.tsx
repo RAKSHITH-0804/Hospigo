@@ -169,6 +169,7 @@ export function PaymentModesScreen({
     },
     {
       id: 'reference',
+      labelOnPhone: true,
       header: copy.columns.reference,
       cell: (r) => (r.requiresReference ? copy.referenceYes : copy.referenceNo),
     },
@@ -239,6 +240,7 @@ export function PaymentModesScreen({
       ) : (
         <DataTable<PaymentModeRow>
           ariaLabel={copy.title}
+          stacksBelow="tight"
           columns={columns}
           rows={rows}
           stackOnPhone

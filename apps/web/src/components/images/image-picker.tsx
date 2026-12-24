@@ -115,7 +115,7 @@ export function ImagePicker({
           {image ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               disabled={working}
               onClick={() => void run(onRemove, copy.removed)}

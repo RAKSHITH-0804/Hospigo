@@ -139,6 +139,7 @@ export function ReceiptsList({
     },
     {
       id: 'amount',
+      labelOnPhone: true,
       header: copy.columns.amount,
       cell: (r) => (
         <div className="flex flex-col">
@@ -202,6 +203,7 @@ export function ReceiptsList({
             columns={columns}
             rows={data.items}
             ariaLabel={copy.title}
+            stacksBelow="medium"
             stackOnPhone
           />
           <Pagination

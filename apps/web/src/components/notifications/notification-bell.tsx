@@ -36,6 +36,7 @@ export function NotificationBell() {
       return undefined;
     }
     function onKey(event: KeyboardEvent) {
+      if (typeof event.key !== 'string') return;
       if (event.key === 'Escape') {
         setOpen(false);
         button.current?.focus();

@@ -8,6 +8,7 @@ import { InputField, SelectField } from '@/components/ui/field';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy, formatRoleLabel } from '@/config/staff-copy';
 import { fetchActivityPage } from '@/lib/activity/client';
+import { routeSentence } from '@/lib/activity/wording';
 import type {
   ActivityFiltersPayload,
   ActivityItem,
@@ -20,17 +21,30 @@ import { errorMessageFor } from '@/lib/patients/client';
 const copy = staffCopy.activity;
 const SEARCH_DELAY_MS = 300;
 
-/** "PHARMACY_BILL_PRINT" as "Pharmacy bill print"; a route such as "POST /staff/:id/reset" is kept as it is. */
+/** "PHARMACY_BILL_PRINT" as "Pharmacy bill print", for an action with no words of its own. */
 function humanAction(action: string): string {
   const known = copy.actions[action];
   if (known) {
     return known;
   }
-  if (action.includes('/')) {
-    return action;
-  }
   const words = action.toLowerCase().replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What happened, in words. A sentence about a request says it all; the kind under it would mislead. */
+function ActionCell({ item }: { item: ActivityItem }) {
+  const sentence = routeSentence(item);
+  if (sentence) return <span className="type-label">{sentence}</span>;
+  return (
+    <div className="flex flex-col">
+      <span className="type-label">{humanAction(item.action)}</span>
+      {item.result === 'FAILURE' ? null : (
+        <span className="type-small text-muted-foreground">
+          {copy.actionTypes[item.actionType] ?? item.actionType}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function roleText(codes: string | null): string {
@@ -148,14 +162,7 @@ export function ActivityLogView({
     {
       id: 'action',
       header: copy.columns.action,
-      cell: (r) => (
-        <div className="flex flex-col">
-          <span className="type-label">{humanAction(r.action)}</span>
-          <span className="type-small text-muted-foreground">
-            {copy.actionTypes[r.actionType] ?? r.actionType}
-          </span>
-        </div>
-      ),
+      cell: (r) => <ActionCell item={r} />,
     },
     ...(variant === 'hospital'
       ? [
@@ -173,9 +180,12 @@ export function ActivityLogView({
       nowrap: true,
       cell: (r) =>
         r.result === 'FAILURE' ? (
-          <Badge variant="danger" title={r.statusCode === 403 ? copy.refusedTip : undefined}>
-            {copy.results.FAILURE}
-            {r.statusCode ? ` ${r.statusCode}` : ''}
+          // "Refused" or "Failed" for the reader; the status number stays on hover for support
+          <Badge
+            variant="danger"
+            title={r.statusCode === 403 ? copy.refusedTip : String(r.statusCode ?? '')}
+          >
+            {(r.statusCode ?? 500) < 500 ? copy.refusedResult : copy.results.FAILURE}
           </Badge>
         ) : (
           <Badge variant="success">{copy.results.SUCCESS}</Badge>
@@ -326,7 +336,13 @@ export function ActivityLogView({
           {filtered ? copy.empty : copy.emptyAll}
         </p>
       ) : (
-        <DataTable<ActivityItem> caption={copy.title} rows={rows} columns={columns} stackOnPhone />
+        <DataTable<ActivityItem>
+          caption={copy.title}
+          rows={rows}
+          columns={columns}
+          stackOnPhone
+          stacksBelow="medium"
+        />
       )}
       <div className="activity-foot">
         <span className="type-small text-muted-foreground" role="status">

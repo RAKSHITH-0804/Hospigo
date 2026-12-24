@@ -404,7 +404,7 @@ export function ReturnScreen({
             </Button>
           </>
         )}
-        <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'ghost' })}>
+        <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'outline' })}>
           {copy.back}
         </Link>
       </div>

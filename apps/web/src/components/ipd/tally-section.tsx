@@ -6,19 +6,26 @@ import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { DataTable } from '@/components/ui/data-table';
-import { InputField, SelectField } from '@/components/ui/field';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
+import { InputField } from '@/components/ui/field';
+import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
+import { SearchSelect, type SearchOption } from '@/components/ui/search-select';
 import { formatPaise } from '@/config/money';
+import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, dayMonth, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { IpdDoctor, Procedure, TallyEntry, TallyView } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
+import { searchTests } from '@/lib/opd/tests-client';
+import { cn } from '@/lib/utils';
 
 const VISIT = 'VISIT';
+/** The most tests one search returns. */
+const SCAN_LIMIT = 50;
 /** As many entries as one signing takes. */
 export const SIGN_AT_ONCE = 500;
 
@@ -34,113 +41,109 @@ function stateOf(entry: TallyEntry, byId: Map<string, TallyEntry>): State {
   return entry.signed ? 'signed' : 'waiting';
 }
 
-type Row = {
-  id: string;
-  date: string;
-  doctor: string;
-  entries: TallyEntry[];
-  bedChange: string;
-};
+type Day = { date: string; moved: string; entries: TallyEntry[] };
 
-/** One row for each day and doctor, newest first; a day with only a bed move has a row too. */
-function rowsOf(entries: TallyEntry[], moves: BedMove[]): Row[] {
+/** The record by day, newest first, entries as they were written; a day with only a bed move shows too. */
+function daysOf(entries: TallyEntry[], moves: BedMove[]): Day[] {
   const copy = staffCopy.ipd.tally;
-  const bedOn = new Map<string, string[]>();
+  const days = new Map<string, Day>();
+  const dayOn = (date: string) => {
+    const day = days.get(date) ?? { date, moved: '', entries: [] };
+    days.set(date, day);
+    return day;
+  };
   moves.forEach((m, i) => {
-    const date = dayInZone(new Date(m.from), hospitalTimeZone());
+    const day = dayOn(dayInZone(new Date(m.from), hospitalTimeZone()));
     const text = fill(i === 0 ? copy.admittedTo : copy.movedTo, { bed: m.bed });
-    bedOn.set(date, [...(bedOn.get(date) ?? []), text]);
+    day.moved = day.moved ? `${day.moved}. ${text}` : text;
   });
-  const rows = new Map<string, Row>();
-  for (const e of entries.filter((x) => !x.reversesId)) {
-    const key = `${e.date}|${e.doctorId}`;
-    const row = rows.get(key) ?? {
-      id: key,
-      date: e.date,
-      doctor: e.doctorName,
-      entries: [],
-      bedChange: '',
-    };
-    row.entries.push(e);
-    rows.set(key, row);
-  }
-  for (const [date, moved] of bedOn) {
-    const same = [...rows.values()].find((r) => r.date === date);
-    if (same) same.bedChange = moved.join('. ');
-    else
-      rows.set(`${date}|`, {
-        id: `${date}|`,
-        date,
-        doctor: '',
-        entries: [],
-        bedChange: moved.join('. '),
-      });
-  }
-  return [...rows.values()].sort(
-    (a, b) => b.date.localeCompare(a.date) || a.doctor.localeCompare(b.doctor),
-  );
+  for (const e of entries.filter((x) => !x.reversesId)) dayOn(e.date).entries.push(e);
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** What an entry is, in words; with its amount for who may see money. */
-function textOf(e: TallyEntry): string {
+/** What an entry is, in words. */
+function nameOf(e: TallyEntry): string {
   const copy = staffCopy.ipd.tally;
-  const amount = typeof e.amountPaise === 'number' ? formatPaise(e.amountPaise) : '';
-  const what =
-    e.kind === VISIT
-      ? fill(e.quantity === 1 ? copy.visitOne : copy.visitMany, { n: String(e.quantity) })
-      : `${e.itemName ?? ''}${e.quantity > 1 ? ` × ${e.quantity}` : ''}`;
-  return amount ? fill(copy.priced, { name: what, price: amount }) : what;
+  return e.kind === VISIT
+    ? fill(e.quantity === 1 ? copy.visitOne : copy.visitMany, { n: String(e.quantity) })
+    : `${e.itemName ?? ''}${e.quantity > 1 ? ` × ${e.quantity}` : ''}`;
 }
 
-/** Take an entry back with a reason; withoutDoctor is the Admin's way for a charged one. */
+/** The same with its amount, for who may see money. */
+function textOf(e: TallyEntry): string {
+  const amount = typeof e.amountPaise === 'number' ? formatPaise(e.amountPaise) : '';
+  const what = nameOf(e);
+  return amount ? fill(staffCopy.ipd.tally.priced, { name: what, price: amount }) : what;
+}
+
+/**
+ * Take an entry back with a reason. Three windows that must not be mistaken for each other: remove an
+ * unsigned entry, ask its doctor to take a signed one back, or (direct: the Admin) take it off the bill now.
+ */
 function ReverseEntryDialog({
   entry,
-  withoutDoctor,
+  direct,
   onClose,
   onDone,
 }: {
   entry: TallyEntry;
-  withoutDoctor: boolean;
+  direct: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
   const copy = staffCopy.ipd.tally;
   const [reason, setReason] = useState('');
   const key = useRef(newIdempotencyKey());
-  const change = useBedChange(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (refused) =>
+    ipdFieldErrors(refused, { reason: ['reason', lines.reason] }),
+  );
   const close = () => change.close(onClose);
-  const title = fill(withoutDoctor ? copy.takeOffTitle : copy.reverseTitle, {
-    what: textOf(entry),
-  });
+  const [title, line, action] = direct
+    ? [copy.offBillTitle, copy.takeOffLine, copy.takeOff]
+    : entry.signed
+      ? [copy.askTitle, copy.askLine, copy.askBack]
+      : [copy.removeTitle, copy.removeLine, copy.remove];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reason.trim()) {
-      change.setError(staffCopy.ipd.money.needReason);
+    const refusal = refusalOf(
+      !reason.trim() && ['reason', staffCopy.ipd.money.needReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
-    const action = withoutDoctor ? 'take-back' : 'reverse';
-    void change.send(`tally/${entry.id}/${action}`, { reason, idempotencyKey: key.current });
+    const route = direct ? 'take-back' : 'reverse';
+    void change.send(`tally/${entry.id}/${route}`, { reason, idempotencyKey: key.current });
   }
 
   return (
-    <Modal form title={title} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+    <Modal form size="small" title={title} onClose={close}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <p className="type-label">{withoutDoctor ? copy.takeOffText : copy.reverseText}</p>
+        <p className="type-label">
+          {fill(line, { what: textOf(entry), date: dayMonth(entry.date) })}
+        </p>
         <InputField
           label={copy.reason}
           value={reason}
           maxLength={160}
-          onChange={(e) => setReason(e.target.value)}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving
-              ? staffCopy.ipd.admit.saving
-              : withoutDoctor
-                ? copy.takeOff
-                : copy.reverse}
+          <Button
+            type="submit"
+            // red only for the one that changes the bill at once
+            variant={direct ? 'destructive' : undefined}
+            disabled={change.saving}
+            className="touch-target"
+          >
+            {change.saving ? staffCopy.ipd.admit.saving : action}
           </Button>
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
@@ -174,6 +177,57 @@ function AddEntry({
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const key = useRef(newIdempotencyKey());
+  const fields = useFieldErrors();
+  const lines = staffCopy.ipd.fieldErrors;
+  // the items that are scans (the rest are lab tests); null until, or unless, the test list can be read
+  const [scans, setScans] = useState<ReadonlySet<string> | null>(null);
+  // more scans than one search returns: an item not yet seen as a scan may still be one
+  const [moreScans, setMoreScans] = useState(false);
+  const lookUp = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const addScans = useCallback(async (text: string) => {
+    const result = await searchTests(text, SCAN_LIMIT, undefined, 'RADIOLOGY');
+    if (!result.ok) return;
+    if (!text) setMoreScans(result.data.items.length >= SCAN_LIMIT);
+    setScans((now) => new Set([...(now ?? []), ...result.data.items.map((i) => i.id)]));
+  }, []);
+
+  useEffect(() => {
+    void addScans('');
+    return () => clearTimeout(lookUp.current);
+  }, [addScans]);
+
+  /** A hospital with more scans than one search returns: ask for the typed words too. */
+  function searchScans(typed: string) {
+    clearTimeout(lookUp.current);
+    const text = typed.trim();
+    if (!moreScans || text.length < opdWebConfig.testsSearchMinChars) return;
+    lookUp.current = setTimeout(() => void addScans(text), opdWebConfig.testsSearchDebounceMs);
+  }
+
+  const item = (p: Procedure, group: string): SearchOption => ({
+    value: p.id,
+    label:
+      p.pricePaise === undefined
+        ? p.name
+        : fill(copy.priced, { name: p.name, price: formatPaise(p.pricePaise) }),
+    search: p.name,
+    group,
+  });
+  const whatOptions: SearchOption[] = [
+    { value: VISIT, label: copy.visit, group: copy.groupVisits },
+    ...(scans === null
+      ? procedures.map((p) => item(p, copy.groupTests))
+      : [
+          ...procedures.filter((p) => scans.has(p.id)).map((p) => item(p, copy.groupScans)),
+          ...procedures
+            .filter((p) => !scans.has(p.id))
+            .map((p) => item(p, moreScans ? copy.groupTests : copy.groupLab)),
+        ]),
+  ];
+  const doctorOptions: SearchOption[] = doctors.map((d) => ({ value: d.id, label: d.name }));
+  // the consultant may not be among the doctors offered (or the list did not load): an empty box holds none
+  const doneBy = doctors.some((d) => d.id === doctorId) ? doctorId : '';
 
   useEffect(() => {
     let alive = true;
@@ -192,24 +246,25 @@ function AddEntry({
     event.preventDefault();
     if (busy.current) return;
     const quantity = /^\d{1,4}$/.test(times) ? Number(times) : 0;
-    const missing = !date
-      ? copy.needDate
-      : !doctorId
-        ? copy.needDoctor
-        : quantity < 1 || quantity > 1000
-          ? copy.needTimes
-          : null;
-    if (missing) {
-      setError(missing);
+    const refusal = refusalOf(
+      !date && ['date', copy.needDate, lines.date],
+      !what && ['what', copy.needWhat, lines.what],
+      !doneBy && ['doctorId', copy.needDoctor, lines.doctor],
+      (quantity < 1 || quantity > 1000) && ['times', copy.needTimes, lines.times],
+    );
+    if (refusal) {
+      setError(refusal.message);
+      fields.show(refusal.fields);
       return;
     }
     busy.current = true;
     setSaving(true);
     setError(null);
+    fields.show({});
     const result = await ipdSend('POST', `admissions/${admissionId}/tally`, {
       date,
       kind: what === VISIT ? VISIT : 'PROCEDURE',
-      doctorId,
+      doctorId: doneBy,
       quantity,
       ...(what === VISIT ? {} : { chargeItemId: what }),
       idempotencyKey: key.current,
@@ -227,50 +282,68 @@ function AddEntry({
     const saved = result.reason === 'REQUEST_KEY_REUSED';
     if (saved) key.current = newIdempotencyKey();
     setError(saved ? copy.earlierSaved : ipdErrorMessage(result));
+    fields.show(
+      ipdFieldErrors(result, {
+        date: ['date', lines.date],
+        doctorId: ['doctorId', lines.doctor],
+        chargeItemId: ['what', staffCopy.ipd.errors.reasons.CHOICE_INVALID!],
+        quantity: ['times', lines.times],
+      }),
+    );
     // no reply may follow a saved entry: read the record (the key stays, so the same entry is not written twice)
     if (saved || result.status === 0 || result.status >= 500) onAdded();
   }
 
   return (
     <IpdCard title={copy.addTitle} hint={copy.addHint}>
-      <form className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
+      <form ref={fields.box} className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="form-grid">
-          <InputField
+          <DateTimePicker
             label={copy.date}
-            type="date"
             value={date}
             min={view.admittedOn}
             max={view.today}
-            onChange={(e) => setDate(e.target.value)}
+            error={fields.errors.date}
+            onChange={(value) => {
+              fields.clear('date');
+              setDate(value);
+            }}
           />
-          <SelectField label={copy.what} value={what} onChange={(e) => setWhat(e.target.value)}>
-            <option value={VISIT}>{copy.visit}</option>
-            {procedures.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.pricePaise === undefined
-                  ? p.name
-                  : fill(copy.priced, { name: p.name, price: formatPaise(p.pricePaise) })}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
+          <SearchSelect
+            label={copy.what}
+            value={what}
+            options={whatOptions}
+            placeholder={copy.chooseWhat}
+            disabled={saving}
+            error={fields.errors.what}
+            onSearch={searchScans}
+            onChange={(value) => {
+              fields.clear('what');
+              setWhat(value);
+            }}
+          />
+          <SearchSelect
             label={copy.doneBy}
             value={doctorId}
-            onChange={(e) => setDoctorId(e.target.value)}
-          >
-            <option value="">{copy.chooseDoctor}</option>
-            {doctors.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </SelectField>
+            options={doctorOptions}
+            placeholder={copy.chooseDoctor}
+            disabled={saving}
+            error={fields.errors.doctorId}
+            onChange={(value) => {
+              fields.clear('doctorId');
+              setDoctorId(value);
+            }}
+          />
           <InputField
             label={copy.times}
             inputMode="numeric"
             value={times}
-            onChange={(e) => setTimes(e.target.value)}
+            error={fields.errors.times}
+            onChange={(e) => {
+              fields.clear('times');
+              setTimes(e.target.value);
+            }}
           />
         </div>
         <div>
@@ -307,8 +380,9 @@ export function TallySection({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
-  const [dialog, setDialog] = useState<{ entry: TallyEntry; withoutDoctor: boolean } | null>(null);
+  const [dialog, setDialog] = useState<{ entry: TallyEntry; direct: boolean } | null>(null);
   const busy = useRef(false);
+  const [showGone, setShowGone] = useState(false);
 
   const load = useCallback(async () => {
     const result = await ipdGet<TallyView>(`admissions/${admissionId}/tally`);
@@ -328,6 +402,13 @@ export function TallySection({
     setDialog(null);
     await load();
     onChanged();
+  }
+
+  /** Opens the take back window and reads the tally again: the doctor may have signed meanwhile. */
+  function ask(entry: TallyEntry) {
+    // who may take it off the bill directly is offered only that
+    setDialog({ entry, direct: Boolean(entry.canTakeBack) });
+    void load();
   }
 
   async function sign(entryIds: string[]) {
@@ -360,70 +441,122 @@ export function TallySection({
   }
 
   const byId = new Map(view.entries.map((e) => [e.id, e]));
-  const rows = rowsOf(view.entries, moves);
   const money = view.entries.some((e) => e.amountPaise !== undefined);
-  const counted = (row: Row) => row.entries.filter((e) => stateOf(e, byId) !== 'takenBack');
   const originals = view.entries.filter((e) => !e.reversesId);
   const signedOf = (kind: string) =>
     originals.filter((e) => e.kind === kind && ['signed', 'takingBack'].includes(stateOf(e, byId)));
   const total = (list: TallyEntry[]) =>
     list.reduce((sum, e) => sum + (typeof e.amountPaise === 'number' ? e.amountPaise : 0), 0);
-  // taking a charge off is signed on its own, never by a "sign all"
   // what goes beside the record: signing for the doctor, the sums for who sees money
   const side = canSign || money;
+  // taking a charge off is signed on its own, never by a "sign all"
   const signable = view.entries.filter((e) => e.canSign && !e.reversesId);
   const takeBacks = view.entries.filter((e) => e.canSign && e.reversesId);
   const oldest = signable.map((e) => e.date).sort()[0];
+  const goneCount = originals.filter((e) => stateOf(e, byId) === 'takenBack').length;
+  const days = daysOf(view.entries, moves);
+  const listed = (day: Day) =>
+    day.entries.filter((e) => showGone || stateOf(e, byId) !== 'takenBack');
+  const shownDays = days.filter((d) => d.moved || listed(d).length > 0);
 
-  const line = (e: TallyEntry) => {
+  const row = (e: TallyEntry) => {
     const state = stateOf(e, byId);
     const reversal = e.reversedById ? byId.get(e.reversedById) : undefined;
+    const gone = state === 'takenBack';
     return (
-      <span key={e.id} className="cluster">
-        {state === 'takenBack' ? (
-          <span className="type-small text-muted-foreground">
-            <s>{textOf(e)}</s>{' '}
-            {reversal?.signed?.byAdmin
-              ? fill(copy.takenOff, {
-                  name: reversal.signed.by,
-                  reason: reversal.signed.reason ?? '',
-                })
-              : fill(copy.takenBack, { reason: reversal?.reason ?? '' })}
-          </span>
-        ) : (
-          <span>{textOf(e)}</span>
-        )}
-        {state === 'takingBack' ? (
-          <span className="type-small text-muted-foreground">{copy.reversalWaiting}</span>
+      <tr key={e.id} className={cn('tally-row', gone && 'text-muted-foreground')}>
+        <td className="tally-what">
+          {gone ? (
+            <>
+              <s>{nameOf(e)}</s>
+              <span className="type-small">
+                {reversal?.signed?.byAdmin
+                  ? fill(copy.takenOff, {
+                      name: reversal.signed.by,
+                      reason: reversal.signed.reason ?? '',
+                    })
+                  : fill(copy.takenBack, { reason: reversal?.reason ?? '' })}
+              </span>
+            </>
+          ) : (
+            <span>{nameOf(e)}</span>
+          )}
+        </td>
+        <td className="tally-doctor">{e.doctorName}</td>
+        <td className="tally-status">
+          {gone ? (
+            <Badge variant="neutral">{copy.statusTakenBack}</Badge>
+          ) : (
+            <Badge variant={state === 'waiting' ? 'warning' : 'success'}>
+              {state === 'waiting' ? copy.waiting : copy.signed}
+            </Badge>
+          )}
+          {state === 'takingBack' ? (
+            <span className="type-small text-muted-foreground">{copy.reversalWaiting}</span>
+          ) : null}
+        </td>
+        {money ? (
+          <td className="tally-amount">
+            {typeof e.amountPaise === 'number' ? (
+              gone ? (
+                <s>{formatPaise(e.amountPaise)}</s>
+              ) : (
+                formatPaise(e.amountPaise)
+              )
+            ) : null}
+          </td>
         ) : null}
-        {canWrite && view.open && !e.reversedById ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={fill(copy.reverseTitle, { what: textOf(e) })}
-            onClick={() => setDialog({ entry: e, withoutDoctor: false })}
-          >
-            {copy.reverse}
-          </Button>
-        ) : null}
-        {e.canTakeBack ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={fill(copy.takeOffTitle, { what: textOf(e) })}
-            onClick={() => setDialog({ entry: e, withoutDoctor: true })}
-          >
-            {copy.takeOff}
-          </Button>
-        ) : null}
-      </span>
+        <td className="tally-actions">
+          {e.canTakeBack ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={fill(copy.takeOffTitle, { what: textOf(e) })}
+              onClick={() => ask(e)}
+            >
+              {copy.takeOff}
+            </Button>
+          ) : canWrite && view.open && !e.reversedById ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={fill(e.signed ? copy.askAria : copy.removeAria, { what: textOf(e) })}
+              onClick={() => ask(e)}
+            >
+              {e.signed ? copy.askBack : copy.remove}
+            </Button>
+          ) : null}
+        </td>
+      </tr>
     );
   };
-  const cell = (row: Row, kind: string) => (
-    <div className="stack-tight">{row.entries.filter((e) => e.kind === kind).map(line)}</div>
-  );
+  const dayGroup = (day: Day) => {
+    const live = day.entries.filter((e) => stateOf(e, byId) !== 'takenBack');
+    return (
+      <tbody key={day.date}>
+        <tr className="tally-day">
+          <th scope="rowgroup" colSpan={3} className="tally-day-name">
+            <span>{dayMonth(day.date)}</span>
+            {day.moved ? <span className="type-small">{day.moved}</span> : null}
+          </th>
+          {money ? (
+            <td className="tally-day-total">
+              {live.length > 0 ? (
+                <>
+                  <span className="type-small">{copy.dayTotal}</span>
+                  <span>{formatPaise(total(live))}</span>
+                </>
+              ) : null}
+            </td>
+          ) : null}
+          <td className="tally-day-end" />
+        </tr>
+        {listed(day).map(row)}
+      </tbody>
+    );
+  };
 
   return (
     <div className="section-stack">
@@ -439,55 +572,45 @@ export function TallySection({
             />
           ) : null}
           <IpdCard title={copy.record}>
-            {rows.length === 0 ? (
+            {shownDays.length === 0 ? (
               <p className="type-label">{copy.noEntries}</p>
             ) : (
-              <DataTable<Row>
-                ariaLabel={copy.record}
-                stackOnPhone
-                rows={rows}
-                columns={[
-                  { id: 'date', header: copy.date, nowrap: true, cell: (r) => dayMonth(r.date) },
-                  { id: 'visits', header: copy.visits, cell: (r) => cell(r, VISIT) },
-                  { id: 'procedures', header: copy.procedures, cell: (r) => cell(r, 'PROCEDURE') },
-                  {
-                    id: 'bed',
-                    header: copy.bedChange,
-                    labelOnPhone: true,
-                    cell: (r) => r.bedChange || copy.none,
-                  },
-                  {
-                    id: 'doctor',
-                    header: copy.doctor,
-                    cell: (r) => {
-                      const live = counted(r);
-                      if (live.length === 0) return r.doctor;
-                      const done = live.every((e) => stateOf(e, byId) === 'signed');
-                      return (
-                        <div className="stack-tight">
-                          <span>{r.doctor}</span>
-                          <Badge variant={done ? 'success' : 'warning'}>
-                            {done ? copy.signed : copy.waiting}
-                          </Badge>
-                        </div>
-                      );
-                    },
-                  },
-                  ...(money
-                    ? [
-                        {
-                          id: 'total',
-                          header: copy.dayTotal,
-                          labelOnPhone: true,
-                          align: 'end' as const,
-                          cell: (r: Row) =>
-                            r.entries.length > 0 ? formatPaise(total(counted(r))) : '',
-                        },
-                      ]
-                    : []),
-                ]}
-              />
+              <div className="tally-record">
+                <table className="ui-table tally-table" aria-label={copy.record}>
+                  <thead>
+                    <tr className="tally-head">
+                      <th scope="col">{copy.colWhat}</th>
+                      <th scope="col">{copy.doctor}</th>
+                      <th scope="col">{copy.colStatus}</th>
+                      {money ? (
+                        <th scope="col" className="tally-amount">
+                          {copy.colAmount}
+                        </th>
+                      ) : null}
+                      <th scope="col">
+                        <span className="sr-only">{copy.colActions}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  {shownDays.map(dayGroup)}
+                </table>
+              </div>
             )}
+            {goneCount > 0 ? (
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={showGone}
+                  onClick={() => setShowGone((s) => !s)}
+                >
+                  {showGone
+                    ? copy.hideTakenBack
+                    : fill(copy.showTakenBack, { n: String(goneCount) })}
+                </Button>
+              </div>
+            ) : null}
           </IpdCard>
           <IpdCard title={copy.howTitle}>
             <p className="type-small">{copy.how}</p>
@@ -569,8 +692,9 @@ export function TallySection({
       </div>
       {dialog ? (
         <ReverseEntryDialog
-          entry={dialog.entry}
-          withoutDoctor={dialog.withoutDoctor}
+          entry={byId.get(dialog.entry.id) ?? dialog.entry}
+          // signed while the window was open: whoever may take it off now is offered that
+          direct={dialog.direct || Boolean(byId.get(dialog.entry.id)?.canTakeBack)}
           onClose={() => setDialog(null)}
           onDone={() => void changed()}
         />

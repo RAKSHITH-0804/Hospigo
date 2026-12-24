@@ -296,6 +296,12 @@ a[data-slot='button'] {
   box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
 }
 
+/* a link styled as a button has a real button's weight and shadow; its height stays with its own classes */
+.ui-btn:where(a:not(.ui-btn-link)) {
+  font-weight: 600;
+  box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
+}
+
 /* ---------------------------------------------------------------- tables */
 .data-table,
 .report-table {
@@ -591,6 +597,39 @@ a.kpi-link:focus-visible {
 .calendar-popover .calendar-day {
   min-width: 2.25rem;
   min-height: 2.25rem;
+}
+
+/* Tally record: the day line is a heading in words, not a column name (room names stay as typed). */
+.shell-main table.tally-table tbody th {
+  background: transparent;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--font-size-body);
+  color: var(--foreground);
+}
+/* narrow: an entry is one block, so its cells draw no lines of their own */
+@container tally-record (width < 34rem) {
+  .ui-table.tally-table tbody td,
+  .shell-main table.tally-table tbody td {
+    border-top: 0;
+  }
+  /* one line under the day, not one under each of its cells; no half-row tint under a finger */
+  .shell-main table.tally-table tbody .tally-day > * {
+    border-block-end: 0;
+  }
+  .shell-main table.tally-table tbody tr:hover > * {
+    background: transparent;
+  }
+}
+
+/* Date and time picker: days a finger can hit, and never taller than what the phone really shows. */
+@media (pointer: coarse), (max-width: 40rem) {
+  .calendar-popover.dtp-popover .calendar-day {
+    min-height: var(--size-touch);
+  }
+}
+.calendar-popover.calendar-popover-fixed.dtp-popover {
+  max-height: calc(100dvh - 1rem);
 }
 
 /* Chart labels: the day number, centred, never wider than their bar. */

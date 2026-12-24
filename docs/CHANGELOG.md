@@ -1,5 +1,21 @@
 # Changelog
 
+## 24 Dec 2026 (IPD screens tidy-up and activity log wording; branch feature/ipd-ui-polish, not pushed)
+
+- Bed numbers are square boxes of one size, in IPD setup and in the bed picker (the picker now names each ward or room above its boxes).
+- Row buttons all have a border and are no longer cut off; the Admissions list stacks its rows when the window is too narrow for them.
+- A form that is refused marks the bad boxes, says why under each, and moves to the first one (inpatient forms and the Bill numbers windows). Typing "1.0" as a start number no longer breaks that page.
+- Whole app: tables that ran off their card now stack their rows; links and text buttons have a border; the page name in the top bar is not chopped; the dashboard's % column shows; bed boxes are larger on touch screens. Found and not done: [plans/ui-sweep-followups.md](plans/ui-sweep-followups.md).
+- New admission and Edit details: two buttons, Self-pay and Insurance, instead of the "Insurance patient" tick box. Browser autofill no longer throws a keyboard error.
+- Inpatient date and date-time boxes use one picker (month grid, hour, minute and AM or PM lists, Today and Clear); typing dd-mm-yyyy hh:mm still works. Other pages still have the old boxes (`docs/plans/ui-sweep-followups.md`).
+- Patient file: admission details as bold label and value side by side; "A day is billed after it ends" under Billed days. Six small windows are about 440px wide. Inpatient wording is in sentence case.
+- With a calendar open in a window, a click on the dimmed page closes the calendar only. A hospital's own word that starts with an abbreviation keeps its capitals.
+- Admission details starts with the IP number; on the bed board the waiting card names its two numbers ("IP …", "UHID …").
+- Billing tally: "What was done" and "Done by" are type-to-search lists (Visits, Scans, Lab tests); the record has one row per entry under its day with a day total, and taken-back entries are hidden until asked for.
+- Activity log: a row known only by its route is a plain sentence ("Tried to cancel an admission. Refused: a deposit is held."), for every route that writes. A refused request now keeps the codes of its refusal (API, no migration); older rows and the HQ log say it by the status.
+- Tally: signed entries offer one action, "Take off bill" to whoever may do it directly and "Ask doctor to take back" to everyone else, each with its own window.
+- An unsigned entry is removed ("Remove this entry?"). Windows say a refusal once, on its box. The room total is "Room, fees and visits". "Print admission slip" shows only to logins that see amounts.
+
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 
 - An Admin or Super Admin can take a signed tally charge off the bill when its doctor cannot, with a reason; the log holds who and the IP number.

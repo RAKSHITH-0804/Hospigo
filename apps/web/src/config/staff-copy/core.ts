@@ -312,6 +312,9 @@ export const coreCopy = {
       fieldPlaceholder: 'Type here',
     },
   },
+  searchSelect: {
+    noMatch: 'Nothing matches. Try other words.',
+  },
   calendar: {
     placeholder: 'Choose a date',
     dialogTitle: 'Choose a date',
@@ -330,6 +333,18 @@ export const coreCopy = {
     typedHint: 'Type dd-mm-yyyy or dd/mm/yyyy, or open the calendar.',
     typedInvalid: 'Enter a real date as dd-mm-yyyy or dd/mm/yyyy.',
     typedFuture: 'A date of birth cannot be in the future.',
+    // the date and time picker
+    dateTimeTitle: 'Choose a date and time',
+    openFor: 'Open calendar: {label}',
+    typedDateTimePlaceholder: 'dd-mm-yyyy hh:mm',
+    typedDateTimeWrong: 'Enter the date and time as dd-mm-yyyy hh:mm.',
+    hour: 'Hour',
+    minute: 'Minute',
+    period: 'AM or PM',
+    am: 'AM',
+    pm: 'PM',
+    clearValue: 'Clear',
+    done: 'Done',
   },
   patients: {
     title: 'Patients',
@@ -2742,6 +2757,14 @@ export const coreCopy = {
       startLabel: 'The next number should be',
       reasonLabel: 'Reason',
       startInvalid: 'Type a whole number of 1 or more.',
+      /** The short line under the field that stopped a window (the message above says the whole sentence). */
+      fieldErrors: {
+        startNeeded: 'Start number is needed',
+        startWhole: 'Enter a whole number from 1',
+        startHigher: 'Enter a higher number',
+        startUsed: 'That number is already used',
+        reason: 'Reason is needed',
+      },
       save: 'Save',
       saveStart: 'Raise the count',
       saving: 'Saving…',

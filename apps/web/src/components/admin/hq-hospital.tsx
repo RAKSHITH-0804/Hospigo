@@ -309,6 +309,7 @@ function SuperAdminTab({
       ) : null}
       {list.length > 0 ? (
         <DataTable<HqSuperAdmin>
+          stacksBelow="medium"
           caption={staffCopy.hqUi.users.caption}
           rows={list}
           columns={[
@@ -345,6 +346,7 @@ function SuperAdminTab({
             },
             {
               id: 'last',
+              labelOnPhone: true,
               header: staffCopy.hqUi.users.colLastSignIn,
               cell: (user) =>
                 user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,

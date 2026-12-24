@@ -6,14 +6,23 @@ import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { DataTable } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import {
+  type FieldErrors,
+  oneMessage,
+  refusalOf,
+  useFieldErrors,
+  type Failed,
+  type Refusal,
+} from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { paiseToRupeesText, parseRupeesToPaise, formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdSend, loadSetup } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors, type ConflictMap, type FieldMap } from '@/lib/ipd/errors';
 import type {
   IpdSetup,
   RoomCategory,
@@ -23,7 +32,7 @@ import type {
   WardGender,
 } from '@/lib/ipd/types';
 import type { SeriesRow } from '@/lib/masters/types';
-import { errorMessageFor } from '@/lib/patients/client';
+import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 import { formatDateOnly } from '@/lib/patients/format';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -76,6 +85,8 @@ export function IpdSetupScreen({
   const cat = copy.categories;
   const wardCopy = copy.wards;
   const amountCopy = copy.amounts;
+  const lines = staffCopy.ipd.fieldErrors;
+  const required = staffCopy.ipd.errors.reasons.REQUIRED!;
   const [setup, setSetup] = useState(initial);
   const [loadError, setLoadError] = useState(
     initialErrorCode ? errorMessageFor(initialErrorCode) : null,
@@ -93,6 +104,12 @@ export function IpdSetupScreen({
   /** Which of the two cards' Save buttons was pressed: its errors show there. */
   const [savedFrom, setSavedFrom] = useState<'fees' | 'deposits'>('deposits');
   const messages = useRef<HTMLDivElement>(null);
+  const windowFields = useFieldErrors();
+  const bulkFields = useFieldErrors();
+  // the amount boxes sit in two cards and belong to one form
+  const amountFields = useFieldErrors<HTMLDivElement>(
+    `[form="${AMOUNTS_FORM}"][aria-invalid="true"]`,
+  );
 
   // the answer of a button far down the page is brought into view
   useEffect(() => {
@@ -123,17 +140,69 @@ export function IpdSetupScreen({
     setForm(values);
     setError(null);
     setFlash(null);
+    windowFields.show({});
   }
 
   /** A window stays while its change is being saved, so a late answer cannot close another one. */
   const close = () => {
     if (!busy.current) setDialog(null);
   };
-  const set = (key: string) => (event: { target: { value: string } }) =>
+  const set = (key: string) => (event: { target: { value: string } }) => {
+    windowFields.clear(key);
     setForm((f) => ({ ...f, [key]: event.target.value }));
+  };
+
+  /** A box that must not be empty. */
+  const empty = (value: string | undefined, field: string, line: string) =>
+    !(value ?? '').trim() && ([field, required, line] as const);
+  /** A box that must hold a whole number: text would travel as nothing and be called missing. */
+  const notWhole = (value: string | undefined, field: string, line: string) => {
+    const typed = (value ?? '').trim();
+    if (!typed) return [field, required, line] as const;
+    return (
+      !/^\d+$/.test(typed) &&
+      ([field, staffCopy.ipd.errors.reasons.NOT_A_WHOLE_NUMBER!, lines.wholeNumber] as const)
+    );
+  };
+  /** A box that must hold an amount in rupees. */
+  const notAmount = (value: string | undefined, field: string, line: string) =>
+    parseRupeesToPaise(value ?? '') === null &&
+    // a wrong amount says how to type it, on the box
+    ([field, amountCopy.invalid, (value ?? '').trim() ? amountCopy.invalid : line] as const);
+
+  // which box a refusal of the API is about
+  const windowMap: FieldMap = {
+    name: ['name', lines.name],
+    ratePaise: ['rate', lines.rate],
+    effectiveFrom: ['effectiveFrom', lines.date],
+    categoryId: ['categoryId', lines.category],
+    gender: ['gender', staffCopy.ipd.errors.reasons.CHOICE_INVALID!],
+    beds: ['beds', lines.beds],
+    count: ['count', lines.beds],
+    feePaise: ['fee', lines.fee],
+  };
+  const windowConflicts: ConflictMap = {
+    NAME_USED: ['name', lines.nameUsed],
+    CATEGORY_INACTIVE: ['categoryId', staffCopy.ipd.errors.conflicts.CATEGORY_INACTIVE!],
+    GENDER_IN_USE: ['gender', staffCopy.ipd.errors.conflicts.GENDER_IN_USE!],
+  };
+  const bulkMap: FieldMap = {
+    prefix: ['prefix', lines.prefix],
+    from: ['from', lines.firstNumber],
+    to: ['to', lines.lastNumber],
+    categoryId: ['categoryId', lines.category],
+    beds: ['beds', lines.beds],
+  };
+  const amountMap: FieldMap = Object.fromEntries(
+    AMOUNT_FIELDS.map(([key]) => [key, [key, lines.amount] as const]),
+  );
 
   /** Send one change, once; reload what is shown when it is accepted. */
-  async function send(call: Call, onError: (text: string) => void, done: string = copy.saved) {
+  async function send(
+    call: Call,
+    onError: (text: string, refused: PatientsApiError) => void,
+    done: string = copy.saved,
+  ) {
     if (busy.current) return false;
     busy.current = true;
     setSaving(true);
@@ -142,21 +211,30 @@ export function IpdSetupScreen({
       await reload();
       setFlash(done);
     } else {
-      onError(ipdErrorMessage(result));
+      onError(ipdErrorMessage(result), result);
     }
     busy.current = false;
     setSaving(false);
     return result.ok;
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>, call: Call | string, done?: string) {
+  async function submit(event: FormEvent<HTMLFormElement>, call: Call | Refusal, done?: string) {
     event.preventDefault();
-    if (typeof call === 'string') {
-      setError(call);
+    /** A window says a refusal once: on its box, or at the top when it is about no box. */
+    const say = (marked: FieldErrors, message: string, whole = false) => {
+      const once = oneMessage(marked, message, whole);
+      setError(once.banner);
+      windowFields.show(once.fields);
+    };
+    if ('message' in call) {
+      say(call.fields, call.message);
       return;
     }
     setError(null);
-    if (await send(call, setError, done)) setDialog(null);
+    windowFields.show({});
+    const refused = (text: string, result: PatientsApiError) =>
+      say(ipdFieldErrors(result, windowMap, windowConflicts), text, result.code === 'IPD_CONFLICT');
+    if (await send(call, refused, done)) setDialog(null);
   }
 
   /** A switch or a remove on a card: the answer is shown at the top. */
@@ -198,13 +276,14 @@ export function IpdSetupScreen({
 
   const modal = (
     title: string,
-    call: () => Call | string,
+    call: () => Call | Refusal,
     fields: ReactNode,
     label?: string,
     done?: () => string,
   ) => (
     <Modal narrow form title={title} onClose={close}>
       <form
+        ref={windowFields.box}
         className="section-stack"
         noValidate
         onSubmit={(event) => void submit(event, call(), done?.())}
@@ -222,6 +301,7 @@ export function IpdSetupScreen({
     <SelectField
       label={wardCopy.category}
       value={form.categoryId ?? ''}
+      error={windowFields.errors.categoryId}
       onChange={set('categoryId')}
     >
       {setup.categories
@@ -235,7 +315,12 @@ export function IpdSetupScreen({
   );
 
   const genderSelect = (
-    <SelectField label={wardCopy.gender} value={form.gender ?? 'ANYONE'} onChange={set('gender')}>
+    <SelectField
+      label={wardCopy.gender}
+      value={form.gender ?? 'ANYONE'}
+      error={windowFields.errors.gender}
+      onChange={set('gender')}
+    >
       {GENDERS.map((g) => (
         <option key={g} value={g}>
           {staffCopy.ipd.genders[g]}
@@ -253,13 +338,27 @@ export function IpdSetupScreen({
   const bulkCategory = activeCategories.some((c) => c.id === bulk.categoryId)
     ? bulk.categoryId!
     : (activeCategories[0]?.id ?? '');
-  const setBulkField = (key: string) => (event: { target: { value: string } }) =>
+  const setBulkField = (key: string) => (event: { target: { value: string } }) => {
+    bulkFields.clear(key);
     setBulk((f) => ({ ...f, [key]: event.target.value }));
+  };
 
   async function createMany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBulkError(null);
     setFlash(null);
+    const refusal = refusalOf(
+      empty(bulk.prefix, 'prefix', lines.prefix),
+      notWhole(bulk.from, 'from', lines.firstNumber),
+      notWhole(bulk.to, 'to', lines.lastNumber),
+      notWhole(bulk.beds, 'beds', lines.beds),
+    );
+    if (refusal) {
+      setBulkError(refusal.message);
+      bulkFields.show(refusal.fields);
+      return;
+    }
+    bulkFields.show({});
     const ok = await send(
       {
         method: 'POST',
@@ -273,7 +372,14 @@ export function IpdSetupScreen({
           beds: Number(bulk.beds),
         },
       },
-      setBulkError,
+      (text, result) => {
+        setBulkError(text);
+        bulkFields.show(
+          ipdFieldErrors(result, bulkMap, {
+            CATEGORY_INACTIVE: windowConflicts.CATEGORY_INACTIVE!,
+          }),
+        );
+      },
       fill(wardCopy.created, { n: String(bulkTo - bulkFrom + 1) }),
     );
     if (ok) setBulk(EMPTY_BULK);
@@ -282,17 +388,29 @@ export function IpdSetupScreen({
   function saveAmounts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body: Record<string, number> = {};
+    const bad: Failed[] = [];
     for (const [key] of AMOUNT_FIELDS) {
-      const paise = parseRupeesToPaise(amounts[key] ?? '');
+      const typed = amounts[key] ?? '';
+      const paise = parseRupeesToPaise(typed);
       if (paise === null) {
-        setAmountError(amountCopy.invalid);
-        return;
+        bad.push([key, amountCopy.invalid, typed.trim() ? lines.amountInvalid : lines.amount]);
+      } else {
+        body[key] = paise;
       }
-      body[key] = paise;
+    }
+    const refusal = refusalOf(...bad);
+    if (refusal) {
+      setAmountError(refusal.message);
+      amountFields.show(refusal.fields);
+      return;
     }
     setAmountError(null);
+    amountFields.show({});
     setFlash(null);
-    void send({ method: 'PUT', path: 'settings', body }, setAmountError);
+    void send({ method: 'PUT', path: 'settings', body }, (text, result) => {
+      setAmountError(text);
+      amountFields.show(ipdFieldErrors(result, amountMap));
+    });
   }
 
   const amountField = ([key, label]: (typeof AMOUNT_FIELDS)[number]) => (
@@ -303,7 +421,11 @@ export function IpdSetupScreen({
       inputMode="decimal"
       disabled={saving}
       value={amounts[key] ?? ''}
-      onChange={(e) => setAmounts((a) => ({ ...a, [key]: e.target.value }))}
+      error={amountFields.errors[key]}
+      onChange={(e) => {
+        amountFields.clear(key);
+        setAmounts((a) => ({ ...a, [key]: e.target.value }));
+      }}
     />
   );
 
@@ -319,7 +441,7 @@ export function IpdSetupScreen({
         {dialog === null && error ? <Alert tone="danger">{error}</Alert> : null}
       </div>
 
-      <div className="ipd-with-column">
+      <div ref={amountFields.box} className="ipd-with-column">
         <div className="ipd-side">
           <IpdCard
             title={cat.title}
@@ -340,6 +462,7 @@ export function IpdSetupScreen({
               <DataTable
                 ariaLabel={cat.title}
                 stackOnPhone
+                stacksBelow="tight"
                 rows={setup.categories}
                 columns={[
                   {
@@ -384,7 +507,9 @@ export function IpdSetupScreen({
                     id: 'actions',
                     header: cat.actions,
                     cell: (c) => (
-                      <div className="cluster">
+                      <div
+                        className={`row-actions ${c.wardCount === 0 ? 'row-actions-four' : 'row-actions-three'}`}
+                      >
                         <Button
                           type="button"
                           size="sm"
@@ -411,7 +536,7 @@ export function IpdSetupScreen({
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
+                          variant="outline"
                           disabled={saving}
                           aria-label={`${c.name}: ${c.active ? copy.off : copy.on}`}
                           onClick={() =>
@@ -428,7 +553,7 @@ export function IpdSetupScreen({
                           <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             disabled={saving}
                             aria-label={`${c.name}: ${copy.remove}`}
                             onClick={() => open({ kind: 'removeCategory', category: c })}
@@ -468,6 +593,7 @@ export function IpdSetupScreen({
               <DataTable
                 ariaLabel={wardCopy.title}
                 stackOnPhone
+                stacksBelow="tight"
                 rows={setup.wards}
                 columns={[
                   {
@@ -489,25 +615,31 @@ export function IpdSetupScreen({
                     id: 'beds',
                     header: wardCopy.colBeds,
                     cell: (w) => (
-                      <div className="chip-row">
-                        {w.beds.map((b) => (
-                          <Button
-                            key={b.id}
-                            type="button"
-                            size="sm"
-                            variant={b.active ? 'outline' : 'ghost'}
-                            aria-label={`${bedName(w.name, b.bedNo, w.beds.length)}${b.active ? '' : ` · ${copy.inactive}`}`}
-                            onClick={() => open({ kind: 'bed', ward: w, bed: b })}
-                          >
-                            {b.bedNo}
-                            {b.active ? '' : ` · ${copy.inactive}`}
-                          </Button>
-                        ))}
+                      <div className="bed-chips">
+                        {w.beds.map((b) => {
+                          const name = `${bedName(w.name, b.bedNo, w.beds.length)}${b.active ? '' : ` · ${copy.inactive}`}`;
+                          return (
+                            <Button
+                              key={b.id}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="bed-chip"
+                              data-off={b.active ? undefined : true}
+                              aria-label={name}
+                              title={b.active ? undefined : name}
+                              onClick={() => open({ kind: 'bed', ward: w, bed: b })}
+                            >
+                              {b.bedNo}
+                            </Button>
+                          );
+                        })}
                       </div>
                     ),
                   },
                   {
                     id: 'gender',
+                    labelOnPhone: true,
                     header: wardCopy.gender,
                     cell: (w) => staffCopy.ipd.genders[w.gender],
                   },
@@ -515,7 +647,7 @@ export function IpdSetupScreen({
                     id: 'actions',
                     header: wardCopy.actions,
                     cell: (w) => (
-                      <div className="cluster">
+                      <div className="row-actions row-actions-four">
                         <Button
                           type="button"
                           size="sm"
@@ -542,7 +674,7 @@ export function IpdSetupScreen({
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
+                          variant="outline"
                           disabled={saving}
                           aria-label={`${w.name}: ${w.active ? copy.off : copy.on}`}
                           onClick={() =>
@@ -558,7 +690,7 @@ export function IpdSetupScreen({
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
+                          variant="danger"
                           aria-label={`${w.name}: ${copy.remove}`}
                           onClick={() => open({ kind: 'removeWard', ward: w })}
                         >
@@ -575,29 +707,38 @@ export function IpdSetupScreen({
 
           {activeCategories.length > 0 ? (
             <IpdCard title={wardCopy.addMany} hint={wardCopy.manyHint}>
-              <form className="section-stack" noValidate onSubmit={(e) => void createMany(e)}>
+              <form
+                ref={bulkFields.box}
+                className="section-stack"
+                noValidate
+                onSubmit={(e) => void createMany(e)}
+              >
                 {bulkError ? <Alert tone="danger">{bulkError}</Alert> : null}
                 <fieldset disabled={saving} className="form-grid">
                   <InputField
                     label={wardCopy.prefix}
                     value={bulk.prefix ?? ''}
+                    error={bulkFields.errors.prefix}
                     onChange={setBulkField('prefix')}
                   />
                   <InputField
                     label={wardCopy.from}
                     inputMode="numeric"
                     value={bulk.from ?? ''}
+                    error={bulkFields.errors.from}
                     onChange={setBulkField('from')}
                   />
                   <InputField
                     label={wardCopy.to}
                     inputMode="numeric"
                     value={bulk.to ?? ''}
+                    error={bulkFields.errors.to}
                     onChange={setBulkField('to')}
                   />
                   <SelectField
                     label={wardCopy.category}
                     value={bulkCategory}
+                    error={bulkFields.errors.categoryId}
                     onChange={setBulkField('categoryId')}
                   >
                     {activeCategories.map((c) => (
@@ -621,6 +762,7 @@ export function IpdSetupScreen({
                     label={wardCopy.bedsEach}
                     inputMode="numeric"
                     value={bulk.beds ?? ''}
+                    error={bulkFields.errors.beds}
                     onChange={setBulkField('beds')}
                   />
                 </fieldset>
@@ -678,6 +820,7 @@ export function IpdSetupScreen({
                   },
                   {
                     id: 'fee',
+                    labelOnPhone: true,
                     header: copy.visitFees.fee,
                     align: 'end',
                     cell: (v) => (
@@ -765,29 +908,37 @@ export function IpdSetupScreen({
         ? modal(
             dialog.category ? cat.editTitle : cat.add,
             () => {
+              const noName = empty(form.name, 'name', lines.name);
               if (dialog.category) {
-                return {
-                  method: 'PUT',
-                  path: `categories/${dialog.category.id}`,
-                  body: { name: form.name ?? '' },
-                };
+                return (
+                  refusalOf(noName) ?? {
+                    method: 'PUT',
+                    path: `categories/${dialog.category.id}`,
+                    body: { name: form.name ?? '' },
+                  }
+                );
               }
-              const ratePaise = money('rate');
-              return ratePaise === null
-                ? amountCopy.invalid
-                : {
-                    method: 'POST',
-                    path: 'categories',
-                    body: { name: form.name ?? '', ratePaise },
-                  };
+              return (
+                refusalOf(noName, notAmount(form.rate, 'rate', lines.rate)) ?? {
+                  method: 'POST',
+                  path: 'categories',
+                  body: { name: form.name ?? '', ratePaise: money('rate') },
+                }
+              );
             },
             <>
-              <InputField label={cat.name} value={form.name ?? ''} onChange={set('name')} />
+              <InputField
+                label={cat.name}
+                value={form.name ?? ''}
+                error={windowFields.errors.name}
+                onChange={set('name')}
+              />
               {dialog.category ? null : (
                 <InputField
                   label={cat.rate}
                   inputMode="decimal"
                   value={form.rate ?? ''}
+                  error={windowFields.errors.rate}
                   onChange={set('rate')}
                 />
               )}
@@ -798,29 +949,29 @@ export function IpdSetupScreen({
       {dialog?.kind === 'rate'
         ? modal(
             fill(cat.rateTitle, { name: dialog.category.name }),
-            () => {
-              const ratePaise = money('rate');
-              return ratePaise === null
-                ? amountCopy.invalid
-                : {
-                    method: 'POST',
-                    path: `categories/${dialog.category.id}/rates`,
-                    body: { ratePaise, effectiveFrom: form.effectiveFrom ?? '' },
-                  };
-            },
+            () =>
+              refusalOf(
+                notAmount(form.rate, 'rate', lines.rate),
+                empty(form.effectiveFrom, 'effectiveFrom', lines.date),
+              ) ?? {
+                method: 'POST',
+                path: `categories/${dialog.category.id}/rates`,
+                body: { ratePaise: money('rate'), effectiveFrom: form.effectiveFrom ?? '' },
+              },
             <>
               <InputField
                 label={cat.rate}
                 inputMode="decimal"
                 value={form.rate ?? ''}
+                error={windowFields.errors.rate}
                 onChange={set('rate')}
               />
-              <InputField
+              <DateTimePicker
                 label={cat.from}
-                type="date"
                 min={setup.today}
                 value={form.effectiveFrom ?? ''}
-                onChange={set('effectiveFrom')}
+                error={windowFields.errors.effectiveFrom}
+                onChange={(value) => set('effectiveFrom')({ target: { value } })}
               />
               <p className="type-label-strong">{cat.history}</p>
               <ul className="row-list">
@@ -846,12 +997,22 @@ export function IpdSetupScreen({
                 categoryId: form.categoryId ?? '',
                 gender: form.gender ?? 'ANYONE',
               };
+              const refusal = refusalOf(
+                empty(form.name, 'name', lines.name),
+                !dialog.ward && notWhole(form.beds, 'beds', lines.beds),
+              );
+              if (refusal) return refusal;
               return dialog.ward
                 ? { method: 'PUT', path: `wards/${dialog.ward.id}`, body }
                 : { method: 'POST', path: 'wards', body: { ...body, beds: count('beds') } };
             },
             <>
-              <InputField label={wardCopy.name} value={form.name ?? ''} onChange={set('name')} />
+              <InputField
+                label={wardCopy.name}
+                value={form.name ?? ''}
+                error={windowFields.errors.name}
+                onChange={set('name')}
+              />
               {categorySelect}
               {genderSelect}
               {dialog.ward ? null : (
@@ -859,6 +1020,7 @@ export function IpdSetupScreen({
                   label={wardCopy.beds}
                   inputMode="numeric"
                   value={form.beds ?? ''}
+                  error={windowFields.errors.beds}
                   onChange={set('beds')}
                 />
               )}
@@ -869,29 +1031,29 @@ export function IpdSetupScreen({
       {dialog?.kind === 'visitFee'
         ? modal(
             fill(copy.visitFees.changeTitle, { name: dialog.doctor.name }),
-            () => {
-              const feePaise = money('fee');
-              return feePaise === null
-                ? amountCopy.invalid
-                : {
-                    method: 'PUT',
-                    path: `visit-fees/${dialog.doctor.doctorId}`,
-                    body: { feePaise, effectiveFrom: form.effectiveFrom ?? '' },
-                  };
-            },
+            () =>
+              refusalOf(
+                notAmount(form.fee, 'fee', lines.fee),
+                empty(form.effectiveFrom, 'effectiveFrom', lines.date),
+              ) ?? {
+                method: 'PUT',
+                path: `visit-fees/${dialog.doctor.doctorId}`,
+                body: { feePaise: money('fee'), effectiveFrom: form.effectiveFrom ?? '' },
+              },
             <>
               <InputField
                 label={copy.visitFees.amount}
                 inputMode="decimal"
                 value={form.fee ?? ''}
+                error={windowFields.errors.fee}
                 onChange={set('fee')}
               />
-              <InputField
+              <DateTimePicker
                 label={copy.visitFees.from}
-                type="date"
                 min={setup.today}
                 value={form.effectiveFrom ?? ''}
-                onChange={set('effectiveFrom')}
+                error={windowFields.errors.effectiveFrom}
+                onChange={(value) => set('effectiveFrom')({ target: { value } })}
               />
             </>,
           )
@@ -900,15 +1062,17 @@ export function IpdSetupScreen({
       {dialog?.kind === 'beds'
         ? modal(
             fill(wardCopy.addBedsTitle, { name: dialog.ward.name }),
-            () => ({
-              method: 'POST',
-              path: `wards/${dialog.ward.id}/beds`,
-              body: { count: count('count') },
-            }),
+            () =>
+              refusalOf(notWhole(form.count, 'count', lines.beds)) ?? {
+                method: 'POST',
+                path: `wards/${dialog.ward.id}/beds`,
+                body: { count: count('count') },
+              },
             <InputField
               label={wardCopy.count}
               inputMode="numeric"
               value={form.count ?? ''}
+              error={windowFields.errors.count}
               onChange={set('count')}
             />,
           )
@@ -945,7 +1109,7 @@ export function IpdSetupScreen({
               >
                 {copy.remove}
               </Button>
-              <Button type="button" variant="ghost" disabled={saving} onClick={close}>
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
                 {copy.cancel}
               </Button>
             </div>

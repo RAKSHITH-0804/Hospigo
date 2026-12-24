@@ -579,7 +579,7 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
           onNext={() => setPage((p) => Math.min(pages, p + 1))}
         />
         <div className="flex justify-end">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {copy.close}
           </Button>
         </div>

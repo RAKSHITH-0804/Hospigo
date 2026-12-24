@@ -79,7 +79,7 @@ export function SetupChecklist({
         </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           aria-expanded={open}
           aria-controls="pd-setup-steps"
@@ -89,7 +89,7 @@ export function SetupChecklist({
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={() => {
             writeDismissed(storageKey, signature);

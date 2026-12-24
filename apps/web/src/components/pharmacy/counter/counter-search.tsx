@@ -107,6 +107,7 @@ export function CounterSearch({
           setBlocked(null);
         }}
         onKeyDown={(e) => {
+          if (typeof e.key !== 'string') return;
           if (e.key === 'Enter') {
             e.preventDefault();
             onEnter();

@@ -232,6 +232,7 @@ export function TestsToBill({
               columns={columns}
               rows={asRows(items)}
               ariaLabel={copy.title}
+              stacksBelow="tight"
               selectedId={selectedId ?? undefined}
             />
           ) : null}

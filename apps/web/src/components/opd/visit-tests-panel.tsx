@@ -43,8 +43,18 @@ export function VisitTestsPanel({
   const billColumns: DataTableColumn<BillView>[] = [
     { id: 'bill', header: copy.colBill, cell: (b) => b.billNumber },
     { id: 'date', header: copy.colDate, cell: (b) => formatDateOnly(b.billDate) },
-    { id: 'total', header: copy.colTotal, cell: (b) => formatPaise(b.totalPaise) },
-    { id: 'refunded', header: copy.colRefunded, cell: (b) => formatPaise(b.refundedPaise) },
+    {
+      id: 'total',
+      labelOnPhone: true,
+      header: copy.colTotal,
+      cell: (b) => formatPaise(b.totalPaise),
+    },
+    {
+      id: 'refunded',
+      labelOnPhone: true,
+      header: copy.colRefunded,
+      cell: (b) => formatPaise(b.refundedPaise),
+    },
     {
       id: 'receipt',
       header: copy.print,
@@ -88,7 +98,12 @@ export function VisitTestsPanel({
         {tests.orders.length === 0 ? (
           <EmptyState title={copy.noOrders} />
         ) : (
-          <DataTable columns={orderColumns} rows={tests.orders} ariaLabel={copy.ordersHeading} />
+          <DataTable
+            columns={orderColumns}
+            rows={tests.orders}
+            ariaLabel={copy.ordersHeading}
+            stacksBelow="tight"
+          />
         )}
       </section>
       {tests.bills !== undefined ? (
@@ -97,7 +112,12 @@ export function VisitTestsPanel({
           {bills.length === 0 ? (
             <EmptyState title={copy.noBills} />
           ) : (
-            <DataTable columns={billColumns} rows={bills} ariaLabel={copy.billsHeading} />
+            <DataTable
+              columns={billColumns}
+              rows={bills}
+              ariaLabel={copy.billsHeading}
+              stacksBelow="tight"
+            />
           )}
         </section>
       ) : null}

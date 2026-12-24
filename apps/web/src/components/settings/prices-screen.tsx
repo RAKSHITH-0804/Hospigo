@@ -219,6 +219,7 @@ export function PricesScreen({
     { id: 'type', header: copy.columns.type, cell: (row) => typeText(row), hideOnPhone: true },
     {
       id: 'current',
+      labelOnPhone: true,
       header: copy.columns.current,
       nowrap: true,
       cell: (row) =>
@@ -246,6 +247,7 @@ export function PricesScreen({
     },
     {
       id: 'since',
+      labelOnPhone: true,
       header: copy.columns.since,
       hideOnPhone: true,
       nowrap: true,
@@ -253,6 +255,7 @@ export function PricesScreen({
     },
     {
       id: 'next',
+      labelOnPhone: true,
       header: copy.columns.next,
       hideOnPhone: true,
       cell: (row) =>
@@ -279,7 +282,7 @@ export function PricesScreen({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={`${row.name}: ${copy.history}`}
             onClick={() => void openHistory(row)}
           >
@@ -421,7 +424,7 @@ export function PricesScreen({
             <h3 className="type-label-strong">
               {copy.historyTitle.replace('{name}', historyRow.name)}
             </h3>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setHistoryRow(null)}>
+            <Button type="button" size="sm" variant="outline" onClick={() => setHistoryRow(null)}>
               {copy.close}
             </Button>
           </div>
@@ -485,7 +488,13 @@ export function PricesScreen({
       ) : rows.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : (
-        <DataTable<TableRow> ariaLabel={copy.title} columns={columns} rows={rows} stackOnPhone />
+        <DataTable<TableRow>
+          ariaLabel={copy.title}
+          stacksBelow="snug"
+          columns={columns}
+          rows={rows}
+          stackOnPhone
+        />
       )}
 
       <Pagination

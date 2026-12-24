@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MoneyCharges, useAccount } from '@/components/ipd/money-section';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, lineOf } from '@/test/form-errors';
 import type { AccountCharge, AccountView } from '@/lib/ipd/types';
 
 const get = jest.fn();
@@ -164,11 +165,17 @@ describe('the Money section of a patient file', () => {
     const dialog = screen.getByRole('dialog');
     const submit = () => within(dialog).getByRole('button', { name: copy.addCharge });
     fireEvent.click(submit());
-    expect(within(dialog).getByText(copy.needDescription)).toBeTruthy();
+    // said on the box, and not again at the top
+    expect(banner(dialog)).toBeNull();
+    expect(lineOf(within(dialog).getByLabelText(copy.description))).toBe(
+      staffCopy.ipd.fieldErrors.description,
+    );
     type(copy.description, 'Oxygen');
     type(copy.price, '12.505');
     fireEvent.click(submit());
-    expect(within(dialog).getByText(copy.needAmount)).toBeTruthy();
+    expect(banner(dialog)).toBeNull();
+    // a wrong amount says how to type it
+    expect(lineOf(within(dialog).getByLabelText(copy.price))).toBe(copy.needAmount);
     expect(send).not.toHaveBeenCalled();
     type(copy.price, '125.5');
     type(copy.quantity, '3');
@@ -205,7 +212,10 @@ describe('the Money section of a patient file', () => {
     const dialog = screen.getByRole('dialog');
     const submit = () => within(dialog).getByRole('button', { name: copy.reverse });
     fireEvent.click(submit());
-    expect(within(dialog).getByText(copy.needReason)).toBeTruthy();
+    expect(banner(dialog)).toBeNull();
+    expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
+      staffCopy.ipd.fieldErrors.reason,
+    );
     type(copy.reason, 'Entered twice');
     await act(async () => {
       fireEvent.click(submit());

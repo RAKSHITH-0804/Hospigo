@@ -109,3 +109,17 @@ describe('DataTable on a phone', () => {
     expect(css).toMatch(/\.data-table-stack tr\s*\{[^}]*display: flex/);
   });
 });
+
+describe('DataTable stacksBelow', () => {
+  it('puts the width on the box that the style sheet watches', () => {
+    const { container } = render(
+      <DataTable
+        ariaLabel="Lines"
+        rows={[{ id: '1' }]}
+        columns={[{ id: 'a', header: 'A', cell: () => 'x' }]}
+        stacksBelow="snug"
+      />,
+    );
+    expect(container.firstElementChild?.className).toContain('table-stacks-snug');
+  });
+});

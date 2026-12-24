@@ -344,6 +344,7 @@ export function PrescriptionEditor({
                 value={row.instructions}
                 onChange={(e) => update(row.id, { instructions: e.target.value })}
                 onKeyDown={(e) => {
+                  if (typeof e.key !== 'string') return;
                   // Enter in the last line's last box starts the next line (fast typing).
                   if (e.key === 'Enter' && isLast && rxRowState(row) === 'complete') {
                     e.preventDefault();

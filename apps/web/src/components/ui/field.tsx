@@ -24,7 +24,17 @@ type FieldShellProps = {
   children: ReactNode;
 };
 
-function FieldShell({
+/** The short red line under a field, also for a control that is not one of the fields below. */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="field-hint type-small text-destructive">
+      {children}
+    </p>
+  );
+}
+
+/** Label, hint and error around one control; also for a control made of more than one input. */
+export function FieldShell({
   label,
   hint,
   error,
@@ -58,11 +68,7 @@ function FieldShell({
           {hint}
         </p>
       ) : null}
-      {showError ? (
-        <p id={errorId} role="alert" className="field-hint type-small text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {showError ? <FieldError id={errorId}>{error}</FieldError> : null}
       {showReserve ? (
         <p className="field-hint type-small invisible select-none" aria-hidden="true">
           {'\u00a0'}

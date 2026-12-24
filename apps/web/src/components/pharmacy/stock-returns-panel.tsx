@@ -212,7 +212,7 @@ function NewReturnModal({
       form
       footer={
         <FormActions end>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
@@ -325,7 +325,7 @@ function NewReturnModal({
                 <ItemCell label={f.remove}>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => {
                       touch();
                       setItems((list) => list.filter((i) => i.key !== item.key));
@@ -406,7 +406,7 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
             ]}
           />
           <div className="cluster">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {d.close}
             </Button>
           </div>

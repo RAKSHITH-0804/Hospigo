@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { InputField } from '@/components/ui/field';
+import { refusalOf, type FieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
@@ -16,10 +17,10 @@ import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { ipdGet } from '@/lib/ipd/client';
-import { ipdErrorMessage } from '@/lib/ipd/errors';
+import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { DecidedRefund, RefundList, WaitingRefund } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
-import { errorMessageFor } from '@/lib/patients/client';
+import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
 /** The patient and the IP number, linked to the patient file for who may open it. */
 function Who({ request, link }: { request: DecidedRefund; link: boolean }) {
@@ -37,6 +38,24 @@ function Who({ request, link }: { request: DecidedRefund; link: boolean }) {
   );
 }
 
+/** The box of one payment mode's reference. */
+const referenceBox = (modeCode: string) => `reference:${modeCode}`;
+
+/** The box a refused approval is about: the API names a mode, or `references` with the mode beside it. */
+function approveFields(request: WaitingRefund, refused: PatientsApiError): FieldErrors {
+  if (refused.code !== 'IPD_INVALID') return {};
+  const mode = refused.field === 'references' ? refused.paymentModeCode : refused.field;
+  if (request.lines.some((l) => l.modeCode === mode)) {
+    const needed = refused.reason === 'REQUIRED' || refused.reason === 'REFERENCE_REQUIRED';
+    return {
+      [referenceBox(mode!)]: needed
+        ? staffCopy.ipd.fieldErrors.reference
+        : ipdErrorMessage(refused),
+    };
+  }
+  return ipdFieldErrors(refused, { note: ['note', staffCopy.ipd.errors.reasons.REQUIRED!] });
+}
+
 /** Approve: where the money goes back, with a reference number for each mode that needs one. */
 function ApproveDialog({
   request,
@@ -50,17 +69,26 @@ function ApproveDialog({
   const copy = staffCopy.ipd.approvals;
   const [references, setReferences] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
-  const change = useBedChange(onDone);
+  const change = useBedChange(onDone, (refused) => approveFields(request, refused));
   const close = () => change.close(onClose);
   const title = fill(copy.approveTitle, { amount: formatPaise(request.amountPaise) });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const missing = request.lines.find(
-      (l) => l.requiresReference && !(references[l.modeCode] ?? '').trim(),
+    const refusal = refusalOf(
+      ...request.lines.map(
+        (l) =>
+          l.requiresReference &&
+          !(references[l.modeCode] ?? '').trim() &&
+          ([
+            referenceBox(l.modeCode),
+            fill(copy.needReference, { mode: l.modeName }),
+            staffCopy.ipd.fieldErrors.reference,
+          ] as const),
+      ),
     );
-    if (missing) {
-      change.setError(fill(copy.needReference, { mode: missing.modeName }));
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`refund-requests/${request.id}/approve`, {
@@ -73,7 +101,7 @@ function ApproveDialog({
 
   return (
     <Modal form title={title} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
           {request.patientName} · {request.ipNumber}
@@ -88,14 +116,22 @@ function ApproveDialog({
               label={fill(copy.reference, { mode: l.modeName })}
               value={references[l.modeCode] ?? ''}
               maxLength={64}
-              onChange={(e) => setReferences((r) => ({ ...r, [l.modeCode]: e.target.value }))}
+              error={change.fields.errors[referenceBox(l.modeCode)]}
+              onChange={(e) => {
+                change.fields.clear(referenceBox(l.modeCode));
+                setReferences((r) => ({ ...r, [l.modeCode]: e.target.value }));
+              }}
             />
           ))}
         <InputField
           label={copy.noteOptional}
           value={note}
           maxLength={160}
-          onChange={(e) => setNote(e.target.value)}
+          error={change.fields.errors.note}
+          onChange={(e) => {
+            change.fields.clear('note');
+            setNote(e.target.value);
+          }}
         />
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
@@ -121,14 +157,18 @@ function DeclineDialog({
 }) {
   const copy = staffCopy.ipd.approvals;
   const [note, setNote] = useState('');
-  const change = useBedChange(onDone);
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (refused) =>
+    ipdFieldErrors(refused, { note: ['note', lines.reason] }),
+  );
   const close = () => change.close(onClose);
   const title = fill(copy.declineTitle, { amount: formatPaise(request.amountPaise) });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!note.trim()) {
-      change.setError(copy.needNote);
+    const refusal = refusalOf(!note.trim() && ['note', copy.needNote, lines.reason]);
+    if (refusal) {
+      change.refuse(refusal);
       return;
     }
     void change.send(`refund-requests/${request.id}/reject`, { note: note.trim() });
@@ -136,7 +176,7 @@ function DeclineDialog({
 
   return (
     <Modal form title={title} onClose={close}>
-      <form className="section-stack" noValidate onSubmit={submit}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
           {request.patientName} · {request.ipNumber}
@@ -145,7 +185,11 @@ function DeclineDialog({
           label={copy.declineNote}
           value={note}
           maxLength={160}
-          onChange={(e) => setNote(e.target.value)}
+          error={change.fields.errors.note}
+          onChange={(e) => {
+            change.fields.clear('note');
+            setNote(e.target.value);
+          }}
         />
         <div className="settings-actions">
           <Button type="submit" disabled={change.saving} className="touch-target">
@@ -255,7 +299,7 @@ export function ApprovalsScreen({
                       r.mine ? (
                         <span className="type-small text-muted-foreground">{copy.own}</span>
                       ) : (
-                        <div className="cluster">
+                        <div className="row-actions">
                           <Button
                             type="button"
                             size="sm"

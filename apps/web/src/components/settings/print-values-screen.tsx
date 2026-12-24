@@ -244,6 +244,7 @@ export function PrintValuesScreen({
       ) : (
         <DataTable<PrintValueRow>
           ariaLabel={copy.title}
+          stacksBelow="tight"
           columns={columns}
           rows={rows}
           stackOnPhone

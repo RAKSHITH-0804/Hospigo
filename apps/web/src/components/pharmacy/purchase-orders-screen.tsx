@@ -430,7 +430,7 @@ function OrderFormModal({
       form
       footer={
         <FormActions end>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
@@ -448,7 +448,7 @@ function OrderFormModal({
                 <span className="type-label-strong">
                   {f.supplierChosen.replace('{name}', supplier.name)}
                 </span>
-                <Button type="button" variant="ghost" onClick={() => setSupplier(null)}>
+                <Button type="button" variant="outline" onClick={() => setSupplier(null)}>
                   {f.supplierChange}
                 </Button>
               </FormActions>
@@ -582,7 +582,7 @@ function OrderFormModal({
                 <ItemCell label={f.remove}>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => setItems((list) => list.filter((i) => i.key !== item.key))}
                   >
                     {f.remove}
@@ -682,7 +682,7 @@ function OrderModal({
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setHistory(l.medicineId)}
             >
               {d.priceHistory}
@@ -804,7 +804,7 @@ function OrderModal({
                 {d.print}
               </a>
             ) : null}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {d.close_}
             </Button>
           </div>
@@ -950,7 +950,7 @@ function DeliveryModal({
       form
       footer={
         <FormActions end>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {r.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
@@ -1011,7 +1011,7 @@ function DeliveryModal({
                   {lastRowOf(rows, x.line.id) === index ? (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() => {
                         touch();
@@ -1163,7 +1163,7 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
             />
           )}
           <div className="cluster">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {h.close}
             </Button>
           </div>

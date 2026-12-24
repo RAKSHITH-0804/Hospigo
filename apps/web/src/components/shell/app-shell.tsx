@@ -336,6 +336,8 @@ export function AppShell({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // browser autofill fires keydown events that carry no key
+      if (typeof event.key !== 'string') return;
       const key = event.key.toLowerCase();
       if (key !== 'b' || !(event.ctrlKey || event.metaKey) || event.altKey) {
         return;

@@ -95,6 +95,7 @@ export function Menu({
       return;
     }
     function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (typeof event.key !== 'string') return;
       if (event.key === 'Escape') {
         event.preventDefault();
         setOpen(false);
@@ -151,6 +152,7 @@ export function Menu({
           'aria-controls': open ? popupId : undefined,
           onClick: () => setOpen(!open),
           onKeyDown: (event) => {
+            if (typeof event.key !== 'string') return;
             if (event.key === 'ArrowDown' && !open) {
               event.preventDefault();
               setOpen(true);

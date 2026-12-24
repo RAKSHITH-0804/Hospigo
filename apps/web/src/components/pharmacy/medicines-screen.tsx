@@ -350,6 +350,7 @@ export function MedicinesScreen({
     },
     {
       id: 'gst',
+      labelOnPhone: true,
       header: copy.columns.gst,
       hideOnPhone: true,
       cell: (r) =>
@@ -361,6 +362,7 @@ export function MedicinesScreen({
     },
     {
       id: 'reorder',
+      labelOnPhone: true,
       header: copy.columns.reorder,
       hideOnPhone: true,
       cell: (r) => String(r.reorderLevel),
@@ -536,6 +538,7 @@ export function MedicinesScreen({
         <div aria-busy={loading || undefined}>
           <DataTable<MedicineRow>
             ariaLabel={copy.title}
+            stacksBelow="wide"
             columns={columns}
             rows={data.items}
             stackOnPhone

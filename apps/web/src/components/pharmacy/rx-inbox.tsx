@@ -159,6 +159,7 @@ export function RxInbox({
     },
     {
       id: 'token',
+      labelOnPhone: true,
       header: copy.table.token,
       cell: (r) => (r.token ? r.token : copy.none),
       nowrap: true,
@@ -171,6 +172,7 @@ export function RxInbox({
     },
     {
       id: 'items',
+      labelOnPhone: true,
       header: copy.table.items,
       cell: (r) => `${r.pendingCount} of ${r.lineCount}`,
       nowrap: true,
@@ -272,6 +274,7 @@ export function RxInbox({
           ) : (
             <DataTable
               ariaLabel={copy.table.ariaLabel}
+              stacksBelow="snug"
               columns={inboxColumns}
               rows={data.items.map((row) => ({ ...row, id: row.consultationId }))}
             />
@@ -522,7 +525,7 @@ function RxModal({
                 {copy.detail.print}
               </a>
             ) : null}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {copy.detail.close}
             </Button>
           </div>

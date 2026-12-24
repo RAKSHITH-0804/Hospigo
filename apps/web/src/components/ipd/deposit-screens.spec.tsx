@@ -5,6 +5,7 @@ import { MoneyCharges, useAccount } from '@/components/ipd/money-section';
 import { NewAdmissionScreen } from '@/components/ipd/new-admission';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
+import { banner, banners, lineOf } from '@/test/form-errors';
 import type { AccountView, AdmissionList, DepositOptions } from '@/lib/ipd/types';
 import { billTypeLabel } from '@/lib/opd/bill-type-label';
 import { fill } from '@/lib/opd/clinical-format';
@@ -139,13 +140,17 @@ describe('deposits on a patient file', () => {
     );
     const submit = () => within(dialog).getByRole('button', { name: copy.deposit.submit });
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(copy.money.needAmount);
+    expect(banner(dialog)).toBeNull();
+    expect(lineOf(within(dialog).getByLabelText(copy.deposit.amount))).toBe(
+      copy.fieldErrors.amount,
+    );
     type(copy.deposit.amount, '2500.50');
     type(copy.deposit.mode, 'UPI');
     fireEvent.click(submit());
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      fill(copy.deposit.needReference, { mode: 'UPI' }),
-    );
+    expect(banner(dialog)).toBeNull();
+    const reference = within(dialog).getByLabelText(copy.deposit.reference);
+    expect(lineOf(reference)).toBe(copy.fieldErrors.reference);
+    expect(document.activeElement).toBe(reference);
     type(copy.deposit.reference, ' TXN 7 ');
     await act(async () => {
       fireEvent.click(submit());
@@ -238,7 +243,8 @@ describe('the deposit on New admission', () => {
     await fillIn();
     type(copy.deposit.amount, 'abc');
     await save();
-    expect(screen.getByRole('alert').textContent).toBe(copy.money.needAmount);
+    expect(banner()).toBe(copy.money.needAmount);
+    expect(lineOf(screen.getByLabelText(copy.deposit.amount))).toBe(copy.fieldErrors.amountInvalid);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -267,7 +273,7 @@ describe('the deposit on New admission', () => {
     act(async () => {
       fireEvent.click(screen.getByRole('button', { name: copy.admit.depositRetry }));
     });
-  const alerts = () => screen.getAllByRole('alert').map((a) => a.textContent);
+  const alerts = () => banners();
 
   it('keeps saying it does not know, once a try got no clear answer', async () => {
     send
@@ -286,6 +292,7 @@ describe('the deposit on New admission', () => {
     type(copy.deposit.amount, '');
     await retry();
     expect(alerts()).toEqual([copy.admit.depositUnknown, copy.money.needAmount]);
+    expect(lineOf(screen.getByLabelText(copy.deposit.amount))).toBe(copy.fieldErrors.amount);
     type(copy.deposit.amount, '6000');
     await retry();
     expect(alerts()).toEqual([copy.admit.depositUnknown]);

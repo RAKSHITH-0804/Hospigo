@@ -272,6 +272,35 @@ describe('shell frame', () => {
     expect(window.localStorage.getItem(staffCopy.shell.collapsedStorageKey)).toBe('1');
   });
 
+  it('takes a keydown with no key, as browser autofill sends, without an error', async () => {
+    render(
+      <AppShell
+        title="Demo"
+        items={[{ href: '/app', label: 'Dashboard', icon: 'dashboard' }]}
+        userDisplayName="Ada"
+        userEmail="ada@example.test"
+        roleCodes={['RECEPTIONIST']}
+      >
+        <input aria-label="probe" />
+      </AppShell>,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: staffCopy.shell.collapseSidebar })).toBeTruthy();
+    });
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    // a plain Event of that name has no `key` at all, which is what autofill fires
+    for (const target of [window, document, screen.getByRole('textbox', { name: 'probe' })]) {
+      target.dispatchEvent(new Event('keydown', { bubbles: true }));
+    }
+    window.removeEventListener('error', onError);
+    expect(errors).toEqual([]);
+  });
+
   it('keeps sidebar and top bar fixed with main as the scroll container', () => {
     const { container } = render(
       <AppShell

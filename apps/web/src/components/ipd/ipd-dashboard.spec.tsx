@@ -55,6 +55,10 @@ describe('IPD dashboard', () => {
     expect(within(table).getByText('General')).toBeTruthy();
     expect(within(table).getByText('50%')).toBeTruthy();
     expect(within(table).queryByText('Isolation')).toBeNull();
+    // four columns only: the bar sits with the name, so the % is not pushed off the card
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
+    const bar = within(table).getByRole('progressbar', { name: 'General' });
+    expect(bar.closest('td')?.textContent).toBe('General');
     expect(screen.getByText(fill(copy.waitingLine, { n: '2' }))).toBeTruthy();
     expect(screen.getByText(fill(copy.cleaningLine, { n: '1' }))).toBeTruthy();
   });

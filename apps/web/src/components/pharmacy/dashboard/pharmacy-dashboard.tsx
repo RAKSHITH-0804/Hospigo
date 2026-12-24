@@ -240,7 +240,7 @@ export function PharmacyDashboard({
           action={
             <Link
               href={pharmacyTabHref('stock')}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               {copy.low.action}
             </Link>
@@ -272,7 +272,7 @@ export function PharmacyDashboard({
           action={
             <Link
               href={pharmacyTabHref('stock')}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               {copy.soon.action}
             </Link>
@@ -503,7 +503,7 @@ export function PharmacyDashboard({
               action={
                 <Link
                   href={pharmacyTabHref('inbox')}
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   {fill(copy.waiting.seeAll, { n: data.prescriptions.waiting })}
                 </Link>
@@ -514,6 +514,7 @@ export function PharmacyDashboard({
                 columns={rxColumns}
                 rows={data.prescriptions.items.map((r) => ({ ...r, id: r.consultationId }))}
                 ariaLabel={copy.waiting.title}
+                stackOnPhone
               />
             </ListCard>
           ) : null}

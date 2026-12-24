@@ -72,6 +72,7 @@ export function PhotoCropper({
     }
   }
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (typeof event.key !== 'string') return;
     const step: Record<string, [number, number]> = {
       ArrowLeft: [KEY_MOVE_PX, 0],
       ArrowRight: [-KEY_MOVE_PX, 0],

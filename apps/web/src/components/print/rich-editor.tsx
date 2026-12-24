@@ -149,6 +149,7 @@ export function RichEditor({
         'aria-label': staffCopy.settings.printing.editorAria,
       },
       handleKeyDown: (_view, event) => {
+        if (typeof event.key !== 'string') return false;
         if (event.key === 'Escape') {
           exit.current();
           return true;

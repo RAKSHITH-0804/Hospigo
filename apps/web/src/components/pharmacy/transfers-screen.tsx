@@ -167,7 +167,7 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
               {copy.notices.open}
             </Button>
           ) : null}{' '}
-          <Button type="button" size="sm" variant="ghost" onClick={() => void onRead(n.id)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => void onRead(n.id)}>
             {copy.notices.markRead}
           </Button>
         </Alert>
@@ -307,7 +307,7 @@ function NewTransferModal({
       form
       footer={
         <FormActions end>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSend()} disabled={busy}>
@@ -437,7 +437,7 @@ function NewTransferModal({
                 <ItemCell label={f.remove}>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => {
                       touch();
                       setItems((list) => list.filter((i) => i.key !== item.key));
@@ -614,7 +614,7 @@ function TransferModal({
                 {busy ? d.confirming : d.confirm}
               </Button>
             ) : null}
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {d.close}
             </Button>
           </div>

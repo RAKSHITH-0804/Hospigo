@@ -397,6 +397,7 @@ export function PatientsSearch({
                 columns={columns}
                 rows={result.items}
                 ariaLabel={copy.title}
+                stacksBelow="tight"
                 selectedId={selectedId}
                 onRowSelect={setSelectedId}
               />
@@ -492,7 +493,7 @@ export function PatientsSearch({
                       ) : null}
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         className="touch-target"
                         onClick={() => setSelectedId(undefined)}
                       >
