@@ -79,6 +79,11 @@ export const activityCopy = {
   unknownPerson: 'Not signed in',
   refusedTip: 'Refused: the person had no permission',
   results: { SUCCESS: 'Done', FAILURE: 'Failed' } as Record<string, string>,
+  /** What a line's fixed note says, under its action. */
+  notes: {
+    PROMOTED_NEW_PASSWORD: 'Made an Admin or Super Admin, and asked to set a new password',
+    PROMOTED_PASSWORD_KEPT: 'Made an Admin or Super Admin, and kept their password',
+  } as Record<string, string>,
   /** The plain words of the actions people look for most; any other action is shown from its own name. */
   actions: {
     IPD_CATEGORY_CREATE: 'Room category added',

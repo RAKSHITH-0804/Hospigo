@@ -1691,9 +1691,16 @@ export const coreCopy = {
         saved: 'Saved.',
         ownRolesNote: 'You cannot change your own roles or branches. Ask a Super Admin.',
         ownEmailHint: 'Change your email in My profile.',
-        promoteTitle: 'Send a new activation link to {email}?',
+        promoteTitle: 'Is {email} their email address?',
         promoteBody:
-          '{name} will manage accounts. The present password and links stop working, and a new one is set from this email. Check that the address is theirs.',
+          '{name} will manage accounts and is signed out. Check that the address is theirs.',
+        promoteNewPassword:
+          'Ask them to set a new password (tick this if an Admin created or edited this account)',
+        promoteNewPasswordNote:
+          'The present password and links stop working, and an activation link goes to this address.',
+        promotedKept: 'Saved. Their password is unchanged; they sign in again.',
+        promotedNotActivated:
+          'Saved. They have not set a password yet: press Send activation email again if they need the link.',
         promoteYes: 'Yes, this is their address',
         promoteNo: 'Go back',
         promoted: 'Saved. An activation email was sent to {email}.',

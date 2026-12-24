@@ -133,4 +133,6 @@ export type StaffBody = {
   roles: Array<{ roleId: string; scope?: 'BRANCH' | 'HOSPITAL' }>;
   /** The address typed back when the change makes the person an Admin or Super Admin. */
   confirmEmail?: string;
+  /** With a promotion: end the present password and links, and mail a new activation link. */
+  askNewPassword?: boolean;
 };

@@ -5,6 +5,7 @@
 - A promotion and every new password (activation, reset link, forced change, My profile, Indigo's Super Admin reset) now end the person's earlier access tokens and sessions at once. Before, a token kept working for up to 15 minutes, with the new rights after a promotion.
 - A sign-in, refresh, branch switch, password or email change that was already running during a promotion no longer survives it, and the activation or reset mail goes to the current address.
 - Changing your password in one place now signs your other tabs and devices out at once.
+- Making someone an Admin no longer forces a new password: the Super Admin ticks it when an Admin made or changed the account. The person is signed out either way.
 - **Run the migration** `20261231100000_token_version` (`npm run prisma:migrate -w @hospigo/api`). Nobody is signed out by it.
 
 ## 24 Dec 2026 (protect the Super Admin and Admin, step 1; branch fix/protect-super-admin, not pushed)

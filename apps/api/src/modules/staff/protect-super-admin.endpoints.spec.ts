@@ -686,7 +686,7 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
     });
 
     it.each(['admin', 'superAdmin', 'userManager', 'roleMaker'] as const)(
-      'to %s: old password, session and link stop; an activation link is sent',
+      'to %s without the tick: password and link stay; the person is signed out',
       async (role) => {
         const sa = await person(B, { roleId: B.roles.superAdmin });
         const { desk, refreshToken, link } = await prepared(B);
@@ -695,7 +695,103 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
           'put',
           sa,
           `/staff/${desk.id}`,
-          promote(B, B.roles[role], { confirmEmail: ` ${desk.email.toUpperCase()} ` }),
+          promote(B, B.roles[role], { confirmEmail: desk.email }),
+        );
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ status: 'ACTIVE' });
+        expect(res.body.activationSent).toBeUndefined();
+        expect(mails).toEqual([]);
+        expect((await http().post('/auth/refresh').send({ refreshToken })).status).toBe(401);
+        const old = await send('put', desk, `/staff/${desk.id}`, { phone: '9666666666' });
+        expect(old.status).toBe(401);
+        expect((await login(B, desk.email)).status).toBe(200);
+        expect(
+          (await http().post('/auth/reset-password').send({ token: link, newPassword: PASSWORD }))
+            .status,
+        ).toBe(204);
+        const line = await owner.auditLog.findFirstOrThrow({
+          where: { tenantId: B.tenant, action: 'STAFF_CHANGE', entityId: desk.id },
+        });
+        expect(line.metadata).toMatchObject({ promoted: true, newPassword: false });
+        const feed = await http()
+          .get(`/activity?user=${sa.id}`)
+          .set({ Authorization: `Bearer ${sa.token}` });
+        expect(feed.body.items.find((i: Loose) => i.action === 'STAFF_CHANGE')?.note).toBe(
+          'PROMOTED_PASSWORD_KEPT',
+        );
+      },
+    );
+
+    it('without the tick, a link sent to a previous address is cancelled with the change', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const { desk, link } = await prepared(B);
+      const email = `moved.kept.${stamp}@example.test`;
+      const res = await send(
+        'put',
+        sa,
+        `/staff/${desk.id}`,
+        promote(B, B.roles.admin, { email, confirmEmail: email }),
+      );
+      expect(res.status).toBe(200);
+      expect(
+        (await http().post('/auth/reset-password').send({ token: link, newPassword: PASSWORD }))
+          .status,
+      ).toBe(400);
+      expect((await login(B, email)).status).toBe(200);
+    });
+
+    it('a changed address cancels the links sent to the old one, also before a later promotion', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const { desk, link } = await prepared(B);
+      const email = `corrected.${stamp}@example.test`;
+      expect((await send('put', sa, `/staff/${desk.id}`, { email })).status).toBe(200);
+      expect(
+        (
+          await send(
+            'put',
+            sa,
+            `/staff/${desk.id}`,
+            promote(B, B.roles.admin, { confirmEmail: email }),
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (await http().post('/auth/reset-password').send({ token: link, newPassword: PASSWORD }))
+          .status,
+      ).toBe(400);
+    });
+
+    it('refuses a tick that is not yes or no, and changes nothing', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const desk = await person(B, { roleId: B.roles.desk });
+      const before = await snapshot(B, desk.id);
+      for (const askNewPassword of ['true', 1, null]) {
+        const res = await send(
+          'put',
+          sa,
+          `/staff/${desk.id}`,
+          promote(B, B.roles.admin, { confirmEmail: desk.email, askNewPassword }),
+        );
+        expect(res.status).toBe(400);
+        expect(res.body.field).toBe('askNewPassword');
+      }
+      expect(await snapshot(B, desk.id)).toEqual(before);
+    });
+
+    it.each(['admin', 'superAdmin', 'userManager', 'roleMaker'] as const)(
+      'to %s with the tick: old password, session and link stop; an activation link is sent',
+      async (role) => {
+        const sa = await person(B, { roleId: B.roles.superAdmin });
+        const { desk, refreshToken, link } = await prepared(B);
+        mails.length = 0;
+        const res = await send(
+          'put',
+          sa,
+          `/staff/${desk.id}`,
+          promote(B, B.roles[role], {
+            confirmEmail: ` ${desk.email.toUpperCase()} `,
+            askNewPassword: true,
+          }),
         );
         expect(res.status).toBe(200);
         expect(res.body).toMatchObject({ status: 'INVITED', activationSent: true });
@@ -709,7 +805,7 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
         const line = await owner.auditLog.findFirstOrThrow({
           where: { tenantId: B.tenant, action: 'STAFF_CHANGE', entityId: desk.id },
         });
-        expect(line.metadata).toMatchObject({ promoted: true });
+        expect(line.metadata).toMatchObject({ promoted: true, newPassword: true });
         expect(JSON.stringify(line)).not.toContain(desk.email);
       },
     );
@@ -724,7 +820,7 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
             'put',
             sa,
             `/staff/${desk.id}`,
-            promote(B, B.roles.superAdmin, { confirmEmail: desk.email }),
+            promote(B, B.roles.superAdmin, { confirmEmail: desk.email, askNewPassword: true }),
           )
         ).status,
       ).toBe(200);
@@ -754,7 +850,7 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
         'put',
         sa,
         `/staff/${admin.id}`,
-        promote(B, B.roles.superAdmin, { confirmEmail: admin.email }),
+        promote(B, B.roles.superAdmin, { confirmEmail: admin.email, askNewPassword: true }),
       );
       expect(res.status).toBe(200);
       expect(res.body.activationSent).toBeUndefined();

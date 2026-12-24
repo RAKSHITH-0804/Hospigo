@@ -315,9 +315,10 @@ export class StaffService {
   // ----------------------------------------------------------------------------- update
 
   /**
-   * `confirmEmail` is needed when the change raises the person to Admin or Super Admin: the address
-   * the activation link goes to, typed back by the Super Admin. The person's old password, links and
-   * sessions end, so nothing prepared before the promotion still works.
+   * `confirmEmail` is needed when the change raises the person to Admin or Super Admin: their address,
+   * typed back by the Super Admin. A raised person is signed out. With `askNewPassword` their password
+   * and links end too and an activation link goes to that address (for an account an Admin made or
+   * changed, so nothing prepared before the promotion still works); without it they keep both.
    */
   async update(
     actor: Actor,
@@ -347,9 +348,13 @@ export class StaffService {
       refuse('body', StaffReason.REQUIRED);
     }
     const confirmEmail = typeof body.confirmEmail === 'string' ? body.confirmEmail : '';
+    if (body.askNewPassword !== undefined && typeof body.askNewPassword !== 'boolean') {
+      refuse('askNewPassword', StaffReason.INVALID);
+    }
+    const askNewPassword = body.askNewPassword === true;
     const scope = await this.scope('user.write');
     const readScope = await this.scope('user.read');
-    const passwordHash = assignments ? await this.unknownPasswordHash() : '';
+    const passwordHash = assignments && askNewPassword ? await this.unknownPasswordHash() : '';
 
     const promoted = await this.clash(() =>
       this.tenantDb.withTenant(async (tx) => {
@@ -443,16 +448,22 @@ export class StaffService {
             data: { revokedAt: new Date() },
           });
         }
-        if (raised) {
+        // a link that was mailed to the old address must not open the account any more
+        if (newEmail !== undefined) {
+          await this.cancelUnusedLinks(tx, actor.tenantId, id);
+        }
+        if (raised && askNewPassword) {
           await this.endEarlierAccess(tx, actor.tenantId, id, passwordHash);
+        } else if (raised) {
+          await this.signOutRaised(tx, actor.tenantId, id);
         }
         await this.audit(tx, actor, 'STAFF_CHANGE', id, {
           changed,
           self: isYou,
-          ...(raised ? { promoted: true } : {}),
+          ...(raised ? { promoted: true, newPassword: askNewPassword } : {}),
         });
         // a switched-off person gets no link: it is sent when they are switched on and invited again
-        return raised && target.isActive;
+        return raised && askNewPassword && target.isActive;
       }),
     );
     const activationSent = promoted ? await this.queueActivation(actor.tenantId, id) : undefined;
@@ -603,7 +614,23 @@ export class StaffService {
     return this.passwords.hashTrusted(randomBytes(24).toString('base64url'));
   }
 
-  /** A promotion: the old password, every unused link and every session of the person stop working. */
+  private async cancelUnusedLinks(tx: TenantTx, tenantId: string, userId: string): Promise<void> {
+    await tx.authActionToken.updateMany({
+      where: { tenantId, userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  /** A promotion that keeps the password: what was signed in before it is signed out. */
+  private async signOutRaised(tx: TenantTx, tenantId: string, userId: string): Promise<void> {
+    await tx.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
+    await tx.authSession.updateMany({
+      where: { tenantId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /** A promotion with a new password: the old one, every unused link and every session stop working. */
   private async endEarlierAccess(
     tx: TenantTx,
     tenantId: string,
@@ -620,10 +647,7 @@ export class StaffService {
         tokenVersion: { increment: 1 },
       },
     });
-    await tx.authActionToken.updateMany({
-      where: { tenantId, userId, usedAt: null },
-      data: { usedAt: new Date() },
-    });
+    await this.cancelUnusedLinks(tx, tenantId, userId);
     await tx.authSession.updateMany({
       where: { tenantId, userId, revokedAt: null },
       data: { revokedAt: new Date() },

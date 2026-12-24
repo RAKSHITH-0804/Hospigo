@@ -668,6 +668,52 @@
           ]
         },
         {
+          "name": "Super Admin sends a tick that is not yes or no: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{deskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{deskId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{adminRoleId}}\"}],\"askNewPassword\":\"yes\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 and nothing changes', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().field).to.eql('askNewPassword'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Admin changes their own email here: refused",
           "request": {
             "method": "PUT",

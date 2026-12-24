@@ -25,7 +25,9 @@ The same Admin can also:
    it in any way, or manages the people who hold it. (recommended: yes, or rule 2 has a side door)
 3. **May a Super Admin add, edit and switch off another Super Admin?** (recommended: yes; keep two in each hospital)
 4. **When someone becomes an Admin or Super Admin,** end their old password and links, and send a new activation link to
-   an address the Super Admin confirms on screen? (recommended: yes)
+   an address the Super Admin confirms on screen? (recommended: yes) **Changed 24 December 2026:** the address is still
+   confirmed, but the password and links end only when the Super Admin ticks "Ask them to set a new password", unticked
+   by default.
 5. **Block changing your own email on the Staff screen,** so it happens only in My profile, with the emailed code?
    (recommended: yes)
 6. **Should My profile also ask for the current password** before an email change, and write to the old address?

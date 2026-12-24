@@ -561,13 +561,44 @@ describe('StaffAdmin: protecting the Super Admin and Admin accounts', () => {
     expect(screen.queryByRole('button', { name: /Anita Rao:/ })).toBeNull();
   });
 
-  it('a promotion asks to confirm the address first, and sends it back', async () => {
+  it('a promotion asks to confirm the address first, and keeps the password unless ticked', async () => {
+    updateMock.mockResolvedValue({ ok: true, data: member({ level: 'ADMIN' }) });
+    renderAdmin([member()], withAdminRole());
+    const dialog = promote();
+    expect(updateMock).not.toHaveBeenCalled();
+    const tick = within(dialog).getByRole('checkbox', { name: form.promoteNewPassword });
+    expect((tick as HTMLInputElement).checked).toBe(false);
+    expect(within(dialog).queryByText(form.promoteNewPasswordNote)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: form.promoteYes }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    expect(updateMock.mock.calls[0]![1]).toMatchObject({
+      confirmEmail: 'anita@example.test',
+      askNewPassword: false,
+    });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(form.promotedKept));
+  });
+
+  it('an unticked promotion of a person not yet activated says they still have to', async () => {
+    updateMock.mockResolvedValue({
+      ok: true,
+      data: member({ level: 'ADMIN', status: 'INVITED' }),
+    });
+    renderAdmin([member()], withAdminRole());
+    fireEvent.click(within(promote()).getByRole('button', { name: form.promoteYes }));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(form.promotedNotActivated),
+    );
+  });
+
+  it('a ticked promotion asks for a new password and says where the link went', async () => {
     updateMock.mockResolvedValue({
       ok: true,
       data: { ...member({ level: 'ADMIN', status: 'INVITED' }), activationSent: true },
     });
     renderAdmin([member()], withAdminRole());
     const dialog = promote();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: form.promoteNewPassword }));
+    expect(within(dialog).getByText(form.promoteNewPasswordNote)).toBeTruthy();
     expect(updateMock).not.toHaveBeenCalled();
     expect(within(dialog).getByText(form.promoteBody.replace('{name}', 'Anita Rao'))).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: form.promoteYes }));
@@ -575,6 +606,7 @@ describe('StaffAdmin: protecting the Super Admin and Admin accounts', () => {
     expect(updateMock.mock.calls[0]![1]).toMatchObject({
       email: 'anita@example.test',
       confirmEmail: 'anita@example.test',
+      askNewPassword: true,
     });
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(

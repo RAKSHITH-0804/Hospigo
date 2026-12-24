@@ -17,6 +17,20 @@ count as the second one).
 - Email lookups escape `_` and `%`: the case-insensitive match treated them as wildcards.
 - The safety scan for raw SQL allows the guard's two lock statements.
 
+## Promotion does not force a new password (24 December 2026, changes question 4)
+
+Rakshith: the Super Admin is asked, with a box that is **unticked**: "Ask them to set a new password (tick this if an
+Admin created or edited this account)". The address is still confirmed (`confirmEmail`, 409 `CONFIRM_ADDRESS`).
+
+- Ticked (`askNewPassword: true`): as before, password, links and sessions end and an activation link is sent.
+- Unticked: password and unused links stay. The person is still signed out (their token number goes up), so an old
+  token cannot carry new rights.
+- Changing someone's address cancels their unused links in that save, promotion or not: they went to the old one.
+  (This part of step 3 was brought forward because review found an old link surviving a later promotion.)
+- The log line holds `newPassword` true or false and the screen says which.
+- What this gives up: with the box unticked, an Admin who made the account and knows its password can sign in as the
+  new Admin or Super Admin. The wording on the box is the only guard.
+
 ## Old sign-ins (after step 1)
 
 [Plan](../security/old-token-after-promotion-plan.md), approved 24 December 2026: add the columns, and a new password

@@ -27,16 +27,20 @@ Administration → Staff.
 
 ## 3. As the Super Admin (`ramesh.kulkarni@…`)
 
-| Do                                                     | You should see                                                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Look at Shobha Patil (Admin)                           | Edit, Deactivate and Send password reset link are there                                                                      |
-| Edit Mohammed Irfan, also tick **Admin**, press Save   | A question naming the email address: "Send a new activation link to …?"                                                      |
-| Press **Go back**                                      | Nothing is saved                                                                                                             |
-| Press Save again, then **Yes, this is their address**  | "Saved. An activation email was sent to …"; the row says Waiting to activate                                                 |
-| In a private window, sign in as Mohammed, old password | The usual "wrong details" message                                                                                            |
-| Administration → Activity log, show only Failure       | Lines such as "Tried to change a staff member. Refused: only the Super Admin may change a Super Admin.", with the staff code |
+| Do                                                     | You should see                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Look at Shobha Patil (Admin)                           | Edit, Deactivate and Send password reset link are there                                          |
+| Edit Mohammed Irfan, also tick **Admin**, press Save   | "Is … their email address?" with an **unticked** box "Ask them to set a new password …"          |
+| Press **Go back**                                      | Nothing is saved                                                                                 |
+| Press Save again, leave the box, press **Yes**         | "Saved. Their password is unchanged; they sign in again."                                        |
+| In a private window, sign in as Mohammed, old password | It works                                                                                         |
+| Edit him again, untick **Admin**, save                 | "Saved." (nothing is asked)                                                                      |
+| Tick **Admin**, save, tick the box, press **Yes**      | "Saved. An activation email was sent to …"; the row says Waiting to activate                     |
+| In the private window, sign in with the old password   | The usual "wrong details" message                                                                |
+| Administration → Activity log                          | His lines say "kept their password" for the first promotion, "set a new password" for the second |
+| Show only Failure                                      | Lines such as "Refused: only the Super Admin may change a Super Admin.", with the staff code     |
 
-The fourth row really changes Mohammed Irfan: they must activate again. Do it last, or run `npm run dev:reset`
+The ticked promotion really changes Mohammed Irfan: they must activate again. Do it last, or run `npm run dev:reset`
 afterwards.
 
 ## 4. Not in this step

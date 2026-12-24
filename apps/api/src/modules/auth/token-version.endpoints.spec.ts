@@ -261,6 +261,7 @@ describe('old tokens and sessions after a promotion or a new password (HTTP)', (
       branchIds: [h.main],
       roles: [{ roleId: h.superAdmin }],
       confirmEmail: email,
+      askNewPassword: true,
     });
     expect(res.status).toBe(200);
   }
@@ -316,6 +317,22 @@ describe('old tokens and sessions after a promotion or a new password (HTTP)', (
       expect((await get(fresh.access, '/staff')).status).toBe(200);
       expect((await get(fresh.access, '/roles')).status).toBe(200);
       expect((await refresh(fresh.refresh)).status).toBe(200);
+    });
+
+    it('without a new password still ends what was signed in; the same password signs in', async () => {
+      const sa = await person(A, 'superAdmin');
+      const desk = await person(A, 'desk');
+      const old = await signIn(A, desk);
+      const res = await put(sa.token, `/staff/${desk.id}`, {
+        branchIds: [A.main],
+        roles: [{ roleId: A.superAdmin }],
+        confirmEmail: desk.email,
+      });
+      expect(res.status).toBe(200);
+      expect(await statuses(old.access)).toEqual(allRefused);
+      expect((await refresh(old.refresh)).status).toBe(401);
+      const fresh = await signIn(A, desk);
+      expect((await get(fresh.access, '/staff')).status).toBe(200);
     });
 
     it('leaves other people and the other hospital as they were', async () => {

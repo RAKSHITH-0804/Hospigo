@@ -49,6 +49,8 @@ export function StaffForm({
   const busy = useRef(false);
   /** A promotion waiting for the address to be confirmed. */
   const [promoting, setPromoting] = useState<StaffBody | null>(null);
+  /** The tick on that question; off every time it is asked. */
+  const [askNewPassword, setAskNewPassword] = useState(false);
 
   const limits = options.limits;
   // Only a hospital-wide Admin may choose the scope, and only for roles that are not the fixed system roles.
@@ -73,6 +75,7 @@ export function StaffForm({
     setPromoting(null);
     if (!result.ok && result.reason === 'CONFIRM_ADDRESS' && !body.confirmEmail) {
       // the role became an Admin role after this screen was opened: ask now
+      setAskNewPassword(false);
       setPromoting(body as StaffBody);
       return;
     }
@@ -83,11 +86,17 @@ export function StaffForm({
     const { activationSent, ...staff } = result.data;
     const message = !body.confirmEmail
       ? copy.saved
-      : activationSent === undefined
-        ? copy.promotedInactive
-        : activationSent
-          ? copy.promoted.replace('{email}', staff.email)
-          : copy.promotedNoMail;
+      : !body.askNewPassword
+        ? staff.status === 'ACTIVE'
+          ? copy.promotedKept
+          : staff.status === 'INVITED'
+            ? copy.promotedNotActivated
+            : copy.saved
+        : activationSent === undefined
+          ? copy.promotedInactive
+          : activationSent
+            ? copy.promoted.replace('{email}', staff.email)
+            : copy.promotedNoMail;
     onSaved(staff, message);
   }
 
@@ -140,6 +149,7 @@ export function StaffForm({
         RANK[options.roles.find((r) => r.id === roleId)?.level ?? 'STAFF'] > RANK[member.level],
     );
     if (raised) {
+      setAskNewPassword(false);
       setPromoting(body);
       return;
     }
@@ -263,10 +273,24 @@ export function StaffForm({
           confirmLabel={copy.promoteYes}
           cancelLabel={copy.promoteNo}
           busy={saving}
-          onConfirm={() => void save({ ...promoting, confirmEmail: promoting.email })}
+          onConfirm={() =>
+            void save({ ...promoting, confirmEmail: promoting.email, askNewPassword })
+          }
           onCancel={() => setPromoting(null)}
         >
           <p className="type-label">{copy.promoteBody.replace('{name}', member.name)}</p>
+          <label className="settings-check settings-check-inline">
+            <input
+              type="checkbox"
+              checked={askNewPassword}
+              disabled={saving}
+              onChange={(event) => setAskNewPassword(event.target.checked)}
+            />
+            <span className="type-label">{copy.promoteNewPassword}</span>
+          </label>
+          {askNewPassword ? (
+            <p className="type-small text-muted-foreground">{copy.promoteNewPasswordNote}</p>
+          ) : null}
         </ConfirmDialog>
       ) : null}
       <p

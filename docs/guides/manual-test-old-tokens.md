@@ -26,14 +26,14 @@ followed by `Tmp9!`; change it back in the app, or run `npm run dev:reset`.
 
 Use a normal window and a private window, both at `http://127.0.0.1:3001`, code `nandavana-hubballi`.
 
-| Do                                                                      | You should see                                   |
-| ----------------------------------------------------------------------- | ------------------------------------------------ |
-| Private window: sign in as Mohammed Irfan and open any screen           | It works                                         |
-| Normal window: as Ramesh Kulkarni, Staff, Edit Mohammed, tick **Admin** | The question naming the address; press **Yes**   |
-| Private window: press any menu item, at once                            | The sign-in page. No Admin screen appears        |
-| Private window: sign in as Mohammed with the old password               | The usual "wrong details" message                |
-| Sign in as Anitha in both windows; in one, My profile, change password  | That window signs out                            |
-| In the other window, press any menu item                                | The sign-in page                                 |
-| Sign in with the new password                                           | It works; change it back, or `npm run dev:reset` |
+| Do                                                                      | You should see                                                 |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Private window: sign in as Mohammed Irfan and open any screen           | It works                                                       |
+| Normal window: as Ramesh Kulkarni, Staff, Edit Mohammed, tick **Admin** | The address question; tick the new-password box, press **Yes** |
+| Private window: press any menu item, at once                            | The sign-in page. No Admin screen appears                      |
+| Private window: sign in as Mohammed with the old password               | The usual "wrong details" message                              |
+| Sign in as Anitha in both windows; in one, My profile, change password  | That window signs out                                          |
+| In the other window, press any menu item                                | The sign-in page                                               |
+| Sign in with the new password                                           | It works; change it back, or `npm run dev:reset`               |
 
 The second row really changes Mohammed Irfan: they must activate again. Run `npm run dev:reset` afterwards.
