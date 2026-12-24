@@ -32,7 +32,7 @@ import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import { stayDay } from '@/lib/ipd/stay';
+import { shownBedStart, stayDay } from '@/lib/ipd/stay';
 import type { AccountView, AdmissionChange, AdmissionFile, AdmissionStatus } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -252,11 +252,12 @@ export function PatientFile({
       ? copy.noBed
       : '';
   const day = open ? stayDay(file.admittedAt) : null;
-  const beds: BedRow[] = file.history.map((h) => ({
+  // for the bed history, the room history and the tally's bed lines; the activity list keeps the records
+  const beds: BedRow[] = file.history.map((h, i) => ({
     id: h.id,
     bed: bedName(h.wardName, h.bedNo, h.bedsInWard),
     category: h.categoryName,
-    from: h.from,
+    from: shownBedStart(file, h.from, i),
     to: h.to,
   }));
   const attender = [
