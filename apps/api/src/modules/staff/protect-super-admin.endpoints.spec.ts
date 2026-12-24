@@ -21,6 +21,7 @@ import { makePng } from '../images/image-test.util';
 import { MAIL_PROVIDER, type MailMessage } from '../mail/mail.provider';
 import { STORAGE_SERVICE, type StorageService } from '../storage/storage.service';
 import { RolesController, StaffController } from './staff.controller';
+import * as accountGuard from './account-guard';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -1393,6 +1394,87 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+  });
+
+  describe('the database refuses too, when a route forgets its check', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    /** The guard with its P rule forgotten: the person is read and handed on. */
+    const forgetP = () =>
+      jest.spyOn(accountGuard, 'guardTarget').mockImplementation(async (tx, input) =>
+        tx.user.findFirstOrThrow({
+          where: { id: input.id, tenantId: input.actor.tenantId },
+          include: accountGuard.USER_INCLUDE,
+        }),
+      );
+
+    async function expectOneRefusal(actor: Person, reason: string, call: () => Promise<Loose>) {
+      const lines = (await failures(B, actor)).length;
+      refused(await call(), reason);
+      const after = await failures(B, actor);
+      expect(after).toHaveLength(lines + 1);
+      expect(after[after.length - 1]!.metadata).toMatchObject({ reason });
+      expect(mails).toEqual([]);
+      expect(outbox).toEqual([]);
+    }
+
+    it('an Admin against the Super Admin: the same 409 and one line, nothing changed', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const admin = await person(B, { roleId: B.roles.admin });
+      const spy = forgetP();
+      const writes: Array<[Method, string, unknown]> = [
+        ['put', `/staff/${sa.id}`, { email: `thief2.${stamp}@example.test` }],
+        ['put', `/staff/${sa.id}`, { name: 'Taken Over' }],
+        ['put', `/staff/${sa.id}`, { branchIds: [B.main], roles: [{ roleId: B.roles.desk }] }],
+        ['post', `/staff/${sa.id}/deactivate`, {}],
+      ];
+      const before = await snapshot(B, sa.id);
+      for (const [method, url, body] of writes) {
+        await expectOneRefusal(admin, 'SUPER_ADMIN_PROTECTED', () =>
+          send(method, admin, url, body),
+        );
+      }
+      expect(spy).toHaveBeenCalled();
+      expect(await snapshot(B, sa.id)).toEqual(before);
+    });
+
+    it('an Admin adding or promoting to an Admin', async () => {
+      const admin = await person(B, { roleId: B.roles.admin });
+      const desk = await person(B, { roleId: B.roles.desk });
+      jest.spyOn(accountGuard, 'guardRoles').mockResolvedValue(undefined);
+      const before = await snapshot(B, desk.id);
+      await expectOneRefusal(admin, 'ONLY_SUPER_ADMIN_MAKES_ADMIN', () =>
+        send('post', admin, '/staff', newBody(B, B.roles.userManager)),
+      );
+      await expectOneRefusal(admin, 'ONLY_SUPER_ADMIN_MAKES_ADMIN', () =>
+        send('put', admin, `/staff/${desk.id}`, {
+          branchIds: [B.main],
+          roles: [{ roleId: B.roles.userManager }],
+          confirmEmail: desk.email,
+        }),
+      );
+      expect(await snapshot(B, desk.id)).toEqual(before);
+    });
+
+    it('a role given an Admin power, or an Admin role changed, by someone else', async () => {
+      const actor = await deputy();
+      const ordinary = await newRole(B, ['patients.registry.read']);
+      const adminRole = await newRole(B, ['user.read', 'user.write']);
+      jest.spyOn(accountGuard, 'guardRoleChange').mockImplementation(() => undefined);
+      const before = [await roleRow(ordinary), await roleRow(adminRole)];
+      await expectOneRefusal(actor, 'ONLY_SUPER_ADMIN_MAKES_ADMIN', () =>
+        send('put', actor, `/roles/${ordinary}`, {
+          permissionCodes: ['patients.registry.read', 'user.write'],
+        }),
+      );
+      await expectOneRefusal(actor, 'ADMIN_ROLE_PROTECTED', () =>
+        send('put', actor, `/roles/${adminRole}`, { permissionCodes: ['user.read'] }),
+      );
+      await expectOneRefusal(actor, 'ADMIN_ROLE_PROTECTED', () =>
+        send('post', actor, `/roles/${adminRole}/deactivate`),
+      );
+      expect([await roleRow(ordinary), await roleRow(adminRole)]).toEqual(before);
     });
   });
 

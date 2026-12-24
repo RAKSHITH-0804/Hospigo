@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma';
 import { requireContext } from '../common/request-context';
+import { databaseRefusal } from './db-refusal';
 import { PrismaService } from './prisma.service';
 
 export type TenantTx = Prisma.TransactionClient;
 
 /**
  * The only tenant-scoped database door for feature code.
- * Sets app.tenant_id LOCAL to the transaction from request context.
- * Nothing outside this class may set the tenant session variable.
+ * Sets app.tenant_id LOCAL to the transaction from request context, and app.actor_user_id (the id of
+ * the signed-in person, empty when nobody is) for the account rules of the database.
+ * Nothing outside this class may set these session variables.
  */
 @Injectable()
 export class TenantDb {
@@ -33,10 +35,13 @@ export class TenantDb {
     const requestId = ctx.requestId ?? '';
     const activityModule = ctx.activityModule ?? '';
     const hq = ctx.hqActor;
-    return this.prisma.$transaction(
+    const actorUserId = ctx.userId ?? '';
+    const run = this.prisma.$transaction(
       async (tx) => {
-        // one round trip: the hospital, plus the request id and module that the audit trigger stamps on every line
+        // one round trip: the hospital and who is acting, plus the request id and module that the audit trigger
+        // stamps on every line
         await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true),
+          set_config('app.actor_user_id', ${actorUserId}, true),
           set_config('app.request_id', ${requestId}, true),
           set_config('app.activity_module', ${activityModule}, true),
           set_config('app.hq_actor_id', ${hq?.id ?? ''}, true),
@@ -50,5 +55,11 @@ export class TenantDb {
       },
       options?.timeoutMs ? { timeout: options.timeoutMs, maxWait: 10_000 } : undefined,
     );
+    try {
+      return await run;
+    } catch (error) {
+      // a write the database's own rules refused (also at COMMIT) is answered like the API's refusal
+      throw databaseRefusal(error) ?? error;
+    }
   }
 }
