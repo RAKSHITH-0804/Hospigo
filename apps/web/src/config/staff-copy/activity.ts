@@ -1,5 +1,36 @@
+import {
+  ipdRouteWords,
+  refusalFieldNames,
+  refusalWords,
+  routeTried,
+  silentRouteWords,
+  statusWords,
+} from './activity-routes';
+
 /** Staff copy of the activity log pages (the hospital's own log and the HQ log). staff-copy/index.ts wires it in. */
 export const activityCopy = {
+  // a line known only by its method and route is said in words (lib/activity/wording.ts)
+  routes: { ...ipdRouteWords, ...silentRouteWords },
+  tried: routeTried,
+  unchanged: 'Asked to {what}: nothing changed',
+  refused: 'Tried to {what}. Refused: {why}.',
+  failed: 'Tried to {what}. It failed: {why}.',
+  why: refusalWords,
+  whyStatus: statusWords,
+  fieldNames: refusalFieldNames,
+  missing: '{field} was left empty',
+  // a route with no words yet, and a page that was refused
+  unknownDone: 'Made a change in {module}',
+  unknownTried: 'make a change in {module}',
+  // a logged page with no words of its own, by what was asked of it
+  readTried: {
+    VIEW: 'open a page of {module}',
+    PRINT: 'print from {module}',
+    DOWNLOAD: 'download from {module}',
+    EXPORT: 'export from {module}',
+  } as Record<string, string>,
+  unknownModule: 'the system',
+  refusedResult: 'Refused',
   navLabel: 'Activity log',
   pageTitle: 'Activity log',
   title: 'Activity log',

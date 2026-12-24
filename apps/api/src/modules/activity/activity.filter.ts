@@ -4,6 +4,7 @@ import type { RequestContext } from '../../common/request-context';
 import type { AccessClaims } from '../auth/token.types';
 import { moduleOfPath } from './activity.config';
 import { ActivityService } from './activity.service';
+import { refusalCodes } from './refusal-codes';
 
 type AuthedRequest = {
   method?: string;
@@ -47,6 +48,7 @@ export class ActivityRefusalFilter extends BaseExceptionFilter {
           result: 'FAILURE',
           statusCode: 403,
           source: 'AUTO',
+          metadata: refusalCodes(exception),
         }),
       )
       .catch((error: Error) => {

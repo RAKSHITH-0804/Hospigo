@@ -543,6 +543,17 @@ describe('IPD charges and discounts (hospigo_test)', () => {
     const given = await post(`admissions/${a.id}/discounts`, c.admin, discount(100)).expect(201);
     const cancel = () => post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Wrong patient' });
     expect((await cancel()).body.reason).toBe('HAS_DISCOUNT');
+    // the log line of the refusal keeps why, in codes, so it can be said in words
+    const refused = await owner.auditLog.findFirstOrThrow({
+      where: { action: 'POST /ipd/admissions/:id/cancel', entityId: a.id },
+    });
+    expect(refused).toMatchObject({ result: 'FAILURE', statusCode: 409 });
+    expect(refused.metadata).toEqual({
+      method: 'POST',
+      route: '/ipd/admissions/:id/cancel',
+      errorCode: 'IPD_CONFLICT',
+      reason: 'HAS_DISCOUNT',
+    });
     await post(`discounts/${given.body.id}/reverse`, c.admin, reason()).expect(200);
     expect((await cancel()).body.reason).toBe('HAS_CHARGES');
     // nothing was half done by the refusals

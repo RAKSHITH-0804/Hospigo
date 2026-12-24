@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import 'dotenv/config';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 import { RequestMethod, ValidationPipe, type INestApplication } from '@nestjs/common';
@@ -233,6 +234,18 @@ describe('activity log coverage: every write is logged and every read declares i
       .map((r) => `${r.method} ${r.path}`)
       .sort();
     expect(open).toEqual([...PUBLIC_WRITES].sort());
+  });
+
+  it('every write the log can show by its route has a sentence on the web', () => {
+    const words = readFileSync(
+      path.resolve(__dirname, '../../../../web/src/config/staff-copy/activity-routes.ts'),
+      'utf8',
+    );
+    const unworded = routes
+      .filter((r) => r.method !== 'GET' && !r.isPublic && r.kind !== 'PATIENT')
+      .map((r) => `${r.method} ${r.path}`)
+      .filter((route) => !words.includes(`'${route}':`));
+    expect(unworded).toEqual([]);
   });
 
   it('every other write, called with an empty body and made-up ids, leaves a line in the log (a success, a failure or a refusal)', async () => {

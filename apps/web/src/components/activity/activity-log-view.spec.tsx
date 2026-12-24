@@ -73,9 +73,39 @@ describe('ActivityLogView', () => {
     expect(screen.getByText('S-2627-0007')).toBeTruthy();
     expect(screen.getByText('Pharmacy bill print')).toBeTruthy();
     expect(screen.getByText(copy.actions.ACCESS_REFUSED!)).toBeTruthy();
-    expect(screen.getByText(`${copy.results.FAILURE} 403`)).toBeTruthy();
+    // the reader sees "Refused"; the status number stays on hover
+    expect(screen.getByText(copy.refusedResult).getAttribute('title')).toBe(copy.refusedTip);
     expect(screen.getByRole('columnheader', { name: copy.columns.record })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: copy.columns.branch })).toBeTruthy();
+  });
+
+  it('says a refused request in a sentence, never as a route, with no kind under it', () => {
+    render(
+      <ActivityLogView
+        variant="hospital"
+        endpoint="/api/staff/activity"
+        initialPage={page([
+          item({
+            module: 'IPD',
+            action: 'POST /ipd/admissions/:id/cancel',
+            actionType: 'DELETE',
+            result: 'FAILURE',
+            statusCode: 409,
+            errorCode: 'IPD_CONFLICT',
+            reason: 'HAS_DEPOSIT',
+            entityLabel: '2026/0007',
+          }),
+        ])}
+        filtersData={filters}
+      />,
+    );
+    expect(
+      screen.getByText('Tried to cancel an admission. Refused: a deposit is held.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('table').textContent).not.toContain('/ipd/');
+    expect(screen.queryByText(copy.actionTypes.DELETE!, { selector: 'span' })).toBeNull();
+    expect(screen.getByText('2026/0007')).toBeTruthy();
+    expect(screen.getByText(copy.refusedResult)).toBeTruthy();
   });
 
   it('the HQ view has a Hospital column and no Record column; the HQ person is named HQ', () => {

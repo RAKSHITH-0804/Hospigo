@@ -15,6 +15,12 @@ export type ActivityItem = {
   entityType: string;
   /** Hospital view only: a UHID or a bill number. HQ never receives it. */
   entityLabel?: string | null;
+  /** "METHOD /path" with no ids, when the central log wrote the line. */
+  route?: string | null;
+  /** Why a refused request was refused, in codes (never text). */
+  errorCode?: string;
+  reason?: string;
+  field?: string;
 };
 
 export type ActivityPage = {

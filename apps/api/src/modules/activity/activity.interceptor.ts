@@ -12,6 +12,7 @@ import type { AccessClaims } from '../auth/token.types';
 import { moduleOfPath, type ActivityActionType } from './activity.config';
 import { ACTIVITY_ACTION_KEY, AUDIT_READ_KEY, type AuditReadMeta } from './activity.decorators';
 import { ActivityService } from './activity.service';
+import { refusalCodes, type RefusalCodes } from './refusal-codes';
 
 type AuthedRequest = {
   method?: string;
@@ -27,7 +28,8 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /**
  * THE central log (global, so no route can skip it): every write of a signed-in person writes one activity line,
  * success or failure, and every route marked @AuditRead writes one when a sensitive record is opened. A feature
- * that already wrote its own line for the request is not logged twice. Nothing of the body is ever read.
+ * that already wrote its own line for the request is not logged twice. Nothing of the body is ever read; a
+ * refused request keeps only the codes of its refusal (see refusal-codes).
  * A failed line of a hospital request never breaks the request (it is reported to the server log); a failed
  * line of an HQ request does, like every HQ action.
  */
@@ -64,11 +66,12 @@ export class ActivityInterceptor implements NestInterceptor {
       [context.getHandler(), context.getClass()],
     );
 
-    const log = (result: 'SUCCESS' | 'FAILURE', statusCode: number) =>
+    const log = (result: 'SUCCESS' | 'FAILURE', statusCode: number, why: RefusalCodes = {}) =>
       this.activity.failOpen(ctx, () =>
         this.activity.recordRequest(ctx, facts, {
           result,
           statusCode,
+          metadata: why,
           source: read ? 'READ' : 'AUTO',
           ...(read
             ? { action: read.action, entityType: read.entityType, actionType: read.actionType }
@@ -82,7 +85,9 @@ export class ActivityInterceptor implements NestInterceptor {
       concatMap((value) => from(log('SUCCESS', 200).then(() => value))),
       catchError((error: unknown) => {
         const status = error instanceof HttpException ? error.getStatus() : 500;
-        return from(log('FAILURE', status)).pipe(concatMap(() => throwError(() => error)));
+        return from(log('FAILURE', status, refusalCodes(error))).pipe(
+          concatMap(() => throwError(() => error)),
+        );
       }),
     );
   }
