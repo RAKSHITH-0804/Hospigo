@@ -17,14 +17,34 @@ count as the second one).
 - Email lookups escape `_` and `%`: the case-insensitive match treated them as wildcards.
 - The safety scan for raw SQL allows the guard's two lock statements.
 
+## Old sign-ins (after step 1)
+
+[Plan](../security/old-token-after-promotion-plan.md), approved 24 December 2026: add the columns, and a new password
+ends old tokens too.
+
+- `users.token_version` and `auth_sessions.user_token_version` (migration `20261231100000_token_version`, no grant
+  change). The access token carries the number as `ver`; a token without one counts as 0.
+- The number goes up on a promotion and on every new password, including the Indigo reset of a Super Admin.
+- It is read with the check that lets a person in (the password hash, the session), never later.
+- Every hospital request checks it, inside `AccessService` when the permissions are loaded, **after** the roles. A route
+  that needs only sign-in loads them too. Refused is 401.
+- Writes that were already running (forced change, My profile password and email, `/staff`) save only if the number is
+  unchanged. The activation and reset mail job holds the person while it writes the link.
+- Rule for new code: whatever signs a hospital token or makes a session passes the number it checked; whatever sets a
+  password raises it. Forgetting the first refuses the token; forgetting the second leaves old tokens alive.
+- A duplicate password confirm that arrives after the first one was saved now gets 401, not "code used" (one account
+  test accepts either).
+
 ## Follow-ups (noticed, not built)
 
-1. **An access token issued before a promotion** keeps the new rights on other routes (reading, `/roles`) for up to 15
-   minutes, and on `/staff` again if the real owner activates inside that time. Fix: refuse tokens issued before the
-   promotion, in the sign-in guard. Needs approval (token handling).
-2. **A sign-in or password change already running** while a promotion commits can keep a session, or put back a password.
-   Fix: write only if the password hash is still the one that was checked. Sign-in code, needs approval.
-3. **Step 2:** adding `user.write` or `role.write` to a role that people hold makes them Admins without the promotion
-   rule. Refuse it while people hold the role, or apply the rule to each of them; take the same lock.
-4. **Step 3:** emailed codes already requested are not dropped by a promotion; a queued mail job reads the address
-   before it writes the link.
+1. **Step 2:** adding `user.write` or `role.write` to a role that people hold makes them Admins without the promotion
+   rule, so their old tokens are not ended either. Refuse it while people hold the role, or apply the rule to each of
+   them; take the same lock.
+2. **Step 3:** emailed codes already requested are not dropped by a promotion.
+3. A new password from My profile, the forced change or the Indigo reset leaves that person's unused reset and
+   activation links working, so an older link can still replace the password. Older than this work. Cancel the links in
+   the same write (token handling, needs approval).
+4. A refresh or branch switch at the very moment of a promotion can fail with a server error (a deadlock; nothing
+   opens).
+5. Deactivating and reactivating a person within 15 minutes lets their old access token work again.
+6. HQ and patient sign-ins have no such number.

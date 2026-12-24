@@ -2,11 +2,11 @@
 
 ## CURRENT STATE
 
-### Protect the Super Admin and Admin, step 1 (24 Dec 2026)
+### Protect the Super Admin and Admin, step 1 and old sign-ins (24 Dec 2026)
 
-On `fix/protect-super-admin` (from `develop`, not pushed), no migration and no grant. Plan and the 11 approved answers: [security/protect-super-admin-plan.md](security/protect-super-admin-plan.md); decisions: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md). Every `/staff` write goes through `modules/staff/account-guard.ts`; a new one must too (a test lists the routes). Rule for new email lookups: `sameEmail()` from `common/email-match.ts`.
+On `fix/protect-super-admin` (from `develop`, not pushed). Plans: [step 1](security/protect-super-admin-plan.md), [old sign-ins](security/old-token-after-promotion-plan.md); decisions: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md). Every `/staff` write goes through `modules/staff/account-guard.ts` (a test lists the routes). Rules for new code: email lookups use `sameEmail()`; a hospital token or session is made with the `tokenVersion` that was checked; anything that sets a hospital password raises it. **Migration** `20261231100000_token_version`: run `npm run prisma:migrate -w @hospigo/api` on the dev database.
 
-**Next:** Rakshith's review and manual test ([guide](guides/manual-test-protect-super-admin.md)), then step 2 (roles and doctor screens). Until step 2 a custom role holding `role.write` can strip or add the Admin codes on roles. Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
+**Next:** Rakshith's review and manual tests ([step 1](guides/manual-test-protect-super-admin.md), [old sign-ins](guides/manual-test-old-tokens.md)), then step 2 (roles and doctor screens). Until step 2 a custom role holding `role.write` can strip or add the Admin codes on roles. Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
 
 ### IPD screens tidy-up (24 Dec 2026)
 

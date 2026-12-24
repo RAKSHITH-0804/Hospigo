@@ -9,6 +9,7 @@ Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b
 | Step | Item                                                  | Status            | Notes                                                                       |
 | ---- | ----------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
 | 1    | Close the takeover: guard on `/staff`, promotion rule | Built, not pushed | `fix/protect-super-admin`; no migration; `decisions-protect-super-admin.md` |
+| 1b   | Old sign-ins end on a promotion and a new password    | Built, not pushed | same branch; migration `20261231100000_token_version`                       |
 | 2    | Roles and doctor screens                              | Not started       |                                                                             |
 | 3    | Links, sessions and own email                         | Not started       |                                                                             |
 | 4, 5 | Database rules                                        | Not started       | one migration each                                                          |

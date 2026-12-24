@@ -1,5 +1,12 @@
 # Changelog
 
+## 24 Dec 2026 (old sign-ins stop working; branch fix/protect-super-admin, not pushed)
+
+- A promotion and every new password (activation, reset link, forced change, My profile, Indigo's Super Admin reset) now end the person's earlier access tokens and sessions at once. Before, a token kept working for up to 15 minutes, with the new rights after a promotion.
+- A sign-in, refresh, branch switch, password or email change that was already running during a promotion no longer survives it, and the activation or reset mail goes to the current address.
+- Changing your password in one place now signs your other tabs and devices out at once.
+- **Run the migration** `20261231100000_token_version` (`npm run prisma:migrate -w @hospigo/api`). Nobody is signed out by it.
+
 ## 24 Dec 2026 (protect the Super Admin and Admin, step 1; branch fix/protect-super-admin, not pushed)
 
 - Only a Super Admin can now change a Super Admin or an Admin (anyone whose role can manage accounts or roles), or make someone one. Before, an Admin of the whole hospital could change a Super Admin's email address and take the account.
