@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BranchAccessLookup } from '../../database/branch-access.lookup';
+import { sameEmail } from '../../common/email-match';
 import { runWithContext } from '../../common/request-context';
 import { TenantDb } from '../../database/tenant-db';
 import { MembershipHelper } from './membership.helper';
@@ -81,7 +82,7 @@ export class HospitalLoginHelper {
         const email = input.email.trim().toLowerCase();
         const user = await this.tenantDb.withTenant((tx) =>
           tx.user.findFirst({
-            where: { email: { equals: email, mode: 'insensitive' } },
+            where: { email: sameEmail(email) },
           }),
         );
         if (!user || !user.isActive) {

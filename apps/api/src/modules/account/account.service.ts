@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { sameEmail } from '../../common/email-match';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { PasswordService } from '../auth/password.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
@@ -247,7 +248,7 @@ export class AccountService {
     exceptUserId: string,
   ): Promise<void> {
     const taken = await tx.user.findFirst({
-      where: { tenantId, email: { equals: email, mode: 'insensitive' }, NOT: { id: exceptUserId } },
+      where: { tenantId, email: sameEmail(email), NOT: { id: exceptUserId } },
       select: { id: true },
     });
     if (taken) {

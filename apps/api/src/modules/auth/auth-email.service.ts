@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { ApiEnv } from '../../config/env';
+import { sameEmail } from '../../common/email-match';
 import { runWithContext } from '../../common/request-context';
 import {
   consumeHospitalActionTokenRow,
@@ -163,7 +164,7 @@ export class AuthEmailService {
       async () => {
         const user = await this.tenantDb.withTenant((tx) =>
           tx.user.findFirst({
-            where: { email: { equals: email, mode: 'insensitive' }, isActive: true },
+            where: { email: sameEmail(email), isActive: true },
           }),
         );
         if (!user) {

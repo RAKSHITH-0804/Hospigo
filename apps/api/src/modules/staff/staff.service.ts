@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma';
+import { sameEmail } from '../../common/email-match';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { AuthEmailService } from '../auth/auth-email.service';
@@ -592,7 +593,7 @@ export class StaffService {
     const taken = await tx.user.findFirst({
       where: {
         tenantId,
-        email: { equals: email, mode: 'insensitive' },
+        email: sameEmail(email),
         ...(exceptUserId ? { NOT: { id: exceptUserId } } : {}),
       },
       select: { id: true },
