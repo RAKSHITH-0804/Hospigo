@@ -714,6 +714,39 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
       },
     );
 
+    it('an access token from before the promotion cannot change accounts', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const desk = await person(B, { roleId: B.roles.desk });
+      const other = await person(B, { roleId: B.roles.superAdmin });
+      expect(
+        (
+          await send(
+            'put',
+            sa,
+            `/staff/${desk.id}`,
+            promote(B, B.roles.superAdmin, { confirmEmail: desk.email }),
+          )
+        ).status,
+      ).toBe(200);
+      mails.length = 0;
+      const before = await snapshot(B, other.id);
+      const attempts: Array<[Method, string, unknown]> = [
+        ['post', '/staff', newBody(B, B.roles.superAdmin)],
+        ['post', `/staff/${other.id}/deactivate`, {}],
+        ['put', `/staff/${other.id}`, { email: `mine.${stamp}@example.test` }],
+        ['post', '/account/email/request', { email: `mine.${stamp}@example.test` }],
+        ['post', '/account/email/confirm', { code: '123456' }],
+        ['post', '/account/password/request', { email: desk.email }],
+        ['post', '/account/password/confirm', { code: '123456', newPassword: PASSWORD }],
+      ];
+      for (const [method, url, body] of attempts) {
+        const res = await send(method, desk, url, body);
+        expect({ url, status: res.status }).toEqual({ url, status: 401 });
+      }
+      expect(await snapshot(B, other.id)).toEqual(before);
+      expect(mails).toEqual([]);
+    });
+
     it('from Admin to Super Admin too; a switched-off person gets no link', async () => {
       const sa = await person(B, { roleId: B.roles.superAdmin });
       const admin = await person(B, { roleId: B.roles.admin, isActive: false });

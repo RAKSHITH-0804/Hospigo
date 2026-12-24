@@ -3,6 +3,7 @@ import { sameEmail } from '../../common/email-match';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { PasswordService } from '../auth/password.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
+import { hasNoPasswordOfTheirOwn } from '../staff/account-guard';
 import { STAFF_LIMITS } from '../staff/staff.config';
 import {
   isRecord,
@@ -205,10 +206,10 @@ export class AccountService {
     const row = await this.tenantDb.withTenant((tx) =>
       tx.user.findFirst({
         where: { id: actor.userId, tenantId: actor.tenantId },
-        select: { isActive: true },
+        select: { isActive: true, passwordChangedAt: true, mustChangePassword: true },
       }),
     );
-    if (!row?.isActive) {
+    if (!row?.isActive || hasNoPasswordOfTheirOwn(row)) {
       throw new UnauthorizedException();
     }
   }

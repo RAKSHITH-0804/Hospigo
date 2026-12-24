@@ -12,6 +12,7 @@
  * Writes of one hospital's staff are done one at a time (`openGuard` takes the lock), so a role read
  * here cannot change before the write.
  */
+import { UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import type { TenantTx } from '../../database/tenant-db';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
@@ -97,11 +98,25 @@ export async function isSuperAdmin(tx: TenantTx, actor: Actor): Promise<boolean>
 }
 
 /**
+ * A person with no password of their own: invited, or just promoted. They cannot sign in, so a token
+ * that names them is left over from before, and must not change accounts.
+ */
+export const hasNoPasswordOfTheirOwn = (user: {
+  passwordChangedAt: Date | null;
+  mustChangePassword: boolean;
+}): boolean => user.passwordChangedAt === null && user.mustChangePassword;
+
+/**
  * The start of every write on staff: take the hospital's staff lock (held to the end of the
  * transaction), then read who the caller is. Two writes at once run one after the other.
  */
 export async function openGuard(tx: TenantTx, actor: Actor): Promise<Gate> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`staff|${actor.tenantId}`}, 0))`;
+  const me = await tx.user.findFirst({
+    where: { id: actor.userId, tenantId: actor.tenantId },
+    select: { passwordChangedAt: true, mustChangePassword: true },
+  });
+  if (!me || hasNoPasswordOfTheirOwn(me)) throw new UnauthorizedException();
   return { actorIsSuperAdmin: await isSuperAdmin(tx, actor) };
 }
 
