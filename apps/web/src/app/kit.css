@@ -2058,6 +2058,13 @@ h1.type-heading {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* a smaller laptop: the sidebar already names the hospital, so its crumb makes way for the page's own name */
+@media (width < 80rem) {
+  .shell-topbar-crumbs .kit-breadcrumb li:first-child:nth-last-child(n + 3),
+  .shell-topbar-crumbs .kit-breadcrumb li:first-child:nth-last-child(n + 3) + li::before {
+    display: none;
+  }
+}
 /* a link that stands alone (a name in a table row, a row action) is a 40 px target on a tablet and a phone */
 @media (width <= 48rem), (pointer: coarse) {
   :where(td, th, li, div, span, h3, h4) > a:only-child:not(.ui-btn),
