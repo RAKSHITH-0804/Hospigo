@@ -354,6 +354,7 @@ export function SuppliersScreen({
         <div aria-busy={loading || undefined}>
           <DataTable<SupplierRow>
             ariaLabel={copy.title}
+            stacksBelow="snug"
             columns={columns}
             rows={data.items}
             stackOnPhone

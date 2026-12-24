@@ -292,7 +292,12 @@ export function ModulesMatrix({
       {branches.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.noBranches}</p>
       ) : (
-        <DataTable<ModuleRow> caption={copy.title} rows={rows} columns={columns} />
+        <DataTable<ModuleRow>
+          caption={copy.title}
+          rows={rows}
+          columns={columns}
+          stacksBelow="tight"
+        />
       )}
       {canEdit ? (
         <p className="type-small text-muted-foreground">{copy.hospitalNote}</p>

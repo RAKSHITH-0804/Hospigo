@@ -295,14 +295,13 @@ export function AdmissionsList({
       >
         {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}
         {data && data.items.length > 0 ? (
-          <div className="ipd-admissions-table">
-            <DataTable<AdmissionListItem>
-              ariaLabel={copy.title}
-              columns={columns}
-              rows={data.items}
-              stackOnPhone
-            />
-          </div>
+          <DataTable<AdmissionListItem>
+            ariaLabel={copy.title}
+            columns={columns}
+            rows={data.items}
+            stackOnPhone
+            stacksBelow="wide"
+          />
         ) : null}
         {data && data.total > data.pageSize ? (
           <Pagination

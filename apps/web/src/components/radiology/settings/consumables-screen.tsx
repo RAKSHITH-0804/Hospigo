@@ -395,6 +395,7 @@ export function ConsumablesScreen({
             columns={columns}
             rows={data.items}
             stackOnPhone
+            stacksBelow="tight"
           />
         </div>
       )}

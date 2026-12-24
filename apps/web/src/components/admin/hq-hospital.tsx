@@ -309,6 +309,7 @@ function SuperAdminTab({
       ) : null}
       {list.length > 0 ? (
         <DataTable<HqSuperAdmin>
+          stacksBelow="medium"
           caption={staffCopy.hqUi.users.caption}
           rows={list}
           columns={[

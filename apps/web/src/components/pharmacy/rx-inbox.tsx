@@ -272,6 +272,7 @@ export function RxInbox({
           ) : (
             <DataTable
               ariaLabel={copy.table.ariaLabel}
+              stacksBelow="snug"
               columns={inboxColumns}
               rows={data.items.map((row) => ({ ...row, id: row.consultationId }))}
             />

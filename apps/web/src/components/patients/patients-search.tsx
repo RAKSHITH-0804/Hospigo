@@ -397,6 +397,7 @@ export function PatientsSearch({
                 columns={columns}
                 rows={result.items}
                 ariaLabel={copy.title}
+                stacksBelow="tight"
                 selectedId={selectedId}
                 onRowSelect={setSelectedId}
               />

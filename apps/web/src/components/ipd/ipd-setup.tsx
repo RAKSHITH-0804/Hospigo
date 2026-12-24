@@ -450,6 +450,7 @@ export function IpdSetupScreen({
               <DataTable
                 ariaLabel={cat.title}
                 stackOnPhone
+                stacksBelow="tight"
                 rows={setup.categories}
                 columns={[
                   {
@@ -580,6 +581,7 @@ export function IpdSetupScreen({
               <DataTable
                 ariaLabel={wardCopy.title}
                 stackOnPhone
+                stacksBelow="tight"
                 rows={setup.wards}
                 columns={[
                   {

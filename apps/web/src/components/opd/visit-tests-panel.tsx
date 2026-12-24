@@ -88,7 +88,12 @@ export function VisitTestsPanel({
         {tests.orders.length === 0 ? (
           <EmptyState title={copy.noOrders} />
         ) : (
-          <DataTable columns={orderColumns} rows={tests.orders} ariaLabel={copy.ordersHeading} />
+          <DataTable
+            columns={orderColumns}
+            rows={tests.orders}
+            ariaLabel={copy.ordersHeading}
+            stacksBelow="tight"
+          />
         )}
       </section>
       {tests.bills !== undefined ? (
@@ -97,7 +102,12 @@ export function VisitTestsPanel({
           {bills.length === 0 ? (
             <EmptyState title={copy.noBills} />
           ) : (
-            <DataTable columns={billColumns} rows={bills} ariaLabel={copy.billsHeading} />
+            <DataTable
+              columns={billColumns}
+              rows={bills}
+              ariaLabel={copy.billsHeading}
+              stacksBelow="tight"
+            />
           )}
         </section>
       ) : null}

@@ -239,7 +239,12 @@ export function VisitsPanel({
   ];
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.listAria} />
+      <DataTable
+        columns={columns}
+        rows={tab.data.items}
+        ariaLabel={copy.listAria}
+        stacksBelow="tight"
+      />
       <Pager hrefFor={hrefFor} data={tab.data} />
     </div>
   );
@@ -342,7 +347,12 @@ export function BillsPanel({
   ];
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
-      <DataTable columns={columns} rows={tab.data.items} ariaLabel={copy.billsListAria} />
+      <DataTable
+        columns={columns}
+        rows={tab.data.items}
+        ariaLabel={copy.billsListAria}
+        stacksBelow="tight"
+      />
       <Pager hrefFor={hrefFor} data={tab.data} />
     </div>
   );

@@ -373,6 +373,7 @@ export function ScansScreen({
             columns={columns}
             rows={data.items}
             stackOnPhone
+            stacksBelow="tight"
           />
         </div>
       )}

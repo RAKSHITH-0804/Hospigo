@@ -536,6 +536,7 @@ export function MedicinesScreen({
         <div aria-busy={loading || undefined}>
           <DataTable<MedicineRow>
             ariaLabel={copy.title}
+            stacksBelow="wide"
             columns={columns}
             rows={data.items}
             stackOnPhone

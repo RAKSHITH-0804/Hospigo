@@ -239,6 +239,7 @@ export function PaymentModesScreen({
       ) : (
         <DataTable<PaymentModeRow>
           ariaLabel={copy.title}
+          stacksBelow="tight"
           columns={columns}
           rows={rows}
           stackOnPhone

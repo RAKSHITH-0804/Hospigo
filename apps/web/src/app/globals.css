@@ -4846,42 +4846,96 @@
 }
 
 /*
- * The admissions list has nine columns. When its own box is too narrow for them (a small laptop or a tablet) the rows
- * stack as on a phone, so the Open button never runs off the edge.
+ * A table whose own box is too narrow for its columns stacks each row as on a phone, so no column or button runs off
+ * the edge (DataTable `stacksBelow`). Widths are the box's, not the window's: the menu and side columns take room.
  */
-.ipd-admissions-table {
-  container: ipd-admissions / inline-size;
-}
-@container ipd-admissions (width < 54rem) {
-  .ipd-admissions-table .ui-table,
-  .ipd-admissions-table .ui-table tbody {
+@utility table-rows-stacked {
+  & .ui-table,
+  & .ui-table tbody {
     display: block;
   }
-  .ipd-admissions-table .ui-table thead {
+  & .ui-table thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .ipd-admissions-table .ui-table tr {
+  & .ui-table tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
     padding: var(--space-2) var(--space-3);
   }
-  .ipd-admissions-table .ui-table td {
+  & .ui-table td {
+    position: static;
     display: block;
+    width: auto;
     padding: 0;
     border: 0;
+    box-shadow: none;
+    white-space: normal;
   }
   /* an amount says nothing on its own: it keeps its column name */
-  .ipd-admissions-table .ui-table td.data-table-label:not(:empty)::before {
+  & .ui-table td.data-table-label:not(:empty)::before {
     content: attr(data-label) ': ';
     color: var(--muted-foreground);
   }
-  .ipd-admissions-table .ui-table td:last-child {
+  & .ui-table td:last-child {
     flex: 1 1 100%;
+  }
+  & .ui-table td > .cluster,
+  & .ui-table td > .cluster-end {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+.table-stacks-tight,
+.table-stacks-snug,
+.table-stacks-medium,
+.table-stacks-wide {
+  container: stacking-table / inline-size;
+}
+@container stacking-table (width < 36rem) {
+  .table-stacks-tight {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 42rem) {
+  .table-stacks-snug {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 45rem) {
+  .table-stacks-medium {
+    @apply table-rows-stacked;
+  }
+}
+@container stacking-table (width < 54rem) {
+  .table-stacks-wide {
+    @apply table-rows-stacked;
+  }
+}
+
+/*
+ * Scan status: its own box decides, not only the window. Under 70rem the Doctor and Times columns go (the times sit
+ * under the status) and the actions stand in one column, so Open report and Print copy stay on the screen.
+ */
+.scan-status-table {
+  container: scan-status / inline-size;
+}
+@container scan-status (width < 70rem) {
+  .scan-status-table .data-table-hide-narrow {
+    display: none;
+  }
+  .scan-status-table .scan-status-times {
+    display: block;
+  }
+  .scan-status-table .scan-actions {
+    grid-template-columns: var(--scan-action-slot-w, 6.5rem);
+  }
+  .scan-status-table .scan-actions-slot:empty {
+    display: none;
   }
 }

@@ -202,6 +202,7 @@ export function ReceiptsList({
             columns={columns}
             rows={data.items}
             ariaLabel={copy.title}
+            stacksBelow="medium"
             stackOnPhone
           />
           <Pagination

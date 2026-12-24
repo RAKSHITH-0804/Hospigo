@@ -485,7 +485,13 @@ export function PricesScreen({
       ) : rows.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : (
-        <DataTable<TableRow> ariaLabel={copy.title} columns={columns} rows={rows} stackOnPhone />
+        <DataTable<TableRow>
+          ariaLabel={copy.title}
+          stacksBelow="snug"
+          columns={columns}
+          rows={rows}
+          stackOnPhone
+        />
       )}
 
       <Pagination

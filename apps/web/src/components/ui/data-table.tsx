@@ -34,6 +34,7 @@ export function DataTable<T extends { id: string }>({
   onRowSelect,
   stackOnPhone,
   cardsWhenNarrow,
+  stacksBelow,
 }: {
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -49,12 +50,19 @@ export function DataTable<T extends { id: string }>({
    * under another below 40rem) and the buttons on a line of their own. Every column shows; none is dropped.
    */
   cardsWhenNarrow?: boolean;
+  /**
+   * Stack the rows as on a phone when the table's OWN box is too narrow for its columns, so nothing runs off the
+   * edge. Pick the smallest that is wider than the table needs: `tight` 36rem, `snug` 42rem, `medium` 45rem,
+   * `wide` 54rem.
+   */
+  stacksBelow?: 'tight' | 'snug' | 'medium' | 'wide';
 }) {
   return (
     <div
       className={cn(
         'ui-table-wrap w-full overflow-x-auto',
         cardsWhenNarrow ? 'data-table-fields' : undefined,
+        stacksBelow ? `table-stacks-${stacksBelow}` : undefined,
       )}
     >
       <table

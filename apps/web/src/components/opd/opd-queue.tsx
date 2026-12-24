@@ -383,7 +383,13 @@ export function OpdQueue({
           <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
         )
       ) : (
-        <DataTable columns={columns} rows={shown} ariaLabel={copy.title} stackOnPhone />
+        <DataTable
+          columns={columns}
+          rows={shown}
+          ariaLabel={copy.title}
+          stacksBelow="medium"
+          stackOnPhone
+        />
       )}
     </div>
   );

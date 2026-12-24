@@ -80,6 +80,7 @@ export function HospitalTermsTable({
         </p>
       ) : (
         <DataTable<Row>
+          stacksBelow="tight"
           caption={copy.termsCaption}
           rows={KEYS.map((key) => ({ id: key, key }))}
           columns={columns}
