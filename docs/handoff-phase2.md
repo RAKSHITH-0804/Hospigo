@@ -6,7 +6,7 @@
 
 On `feature/ipd-ui-polish` (from `develop`, web only, not pushed): square bed boxes, bordered row buttons, per-field messages on inpatient forms and Bill numbers. No API, database, permission or role change. Rule for new forms: mark the bad box with the `error` prop of the shared fields and `useFieldErrors` (`components/ui/field-errors.ts`); the message at the top stays.
 
-Noticed and not done: the dashboard's occupancy table is cut off at desktop widths; links styled as outline buttons outside the inpatient screens have no border.
+Then the rest of the app was swept and clear layout breakages fixed. **Open:** [plans/ui-sweep-followups.md](plans/ui-sweep-followups.md) lists bugs found by reading (some involve money) and the forms still without per-field messages. A table that runs off its card takes `stacksBelow` on `DataTable`.
 
 ### IPD (23 Dec 2026)
 
