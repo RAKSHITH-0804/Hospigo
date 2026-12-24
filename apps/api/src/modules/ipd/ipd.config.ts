@@ -55,6 +55,8 @@ export const IPD_AUDIT = {
   refundRequestCreate: 'IPD_REFUND_REQUEST_CREATE',
   refundApprove: 'IPD_REFUND_APPROVE',
   refundReject: 'IPD_REFUND_REJECT',
+  refundDirect: 'IPD_REFUND_DIRECT_CREATE',
+  refundLimitUpdate: 'IPD_REFUND_LIMIT_UPDATE',
   tallyCreate: 'IPD_TALLY_CREATE',
   tallyReverse: 'IPD_TALLY_REVERSE',
   tallySign: 'IPD_TALLY_SIGN_UPDATE',

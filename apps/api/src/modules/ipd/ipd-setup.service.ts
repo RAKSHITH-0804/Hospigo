@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import type { Prisma } from '../../generated/prisma';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { localDate } from '../opd-prices/local-date';
+import { isSuperAdmin } from '../staff/account-guard';
 import type { IpdActor } from './ipd-actor';
 import { conflict, invalid, isUniqueViolation, notFound } from './ipd-errors';
 import { IpdOccupancy, type BedScope } from './ipd-occupancy';
@@ -13,6 +14,7 @@ import {
   parseCategoryCreate,
   parseCategoryUpdate,
   parseRate,
+  parseRefundLimit,
   parseSettings,
   parseWardBulk,
   parseWardCreate,
@@ -91,7 +93,7 @@ export class IpdSetupService {
     const where = { tenantId: actor.tenantId, branchId: actor.branchId };
     return this.tenantDb.withTenant(async (tx) => {
       const today = await this.today(tx, actor.tenantId);
-      const [categories, wards, settings, doctors, fees] = await Promise.all([
+      const [categories, wards, settings, doctors, fees, superAdmin] = await Promise.all([
         tx.ipdRoomCategory.findMany({
           where: { ...where, removedAt: null },
           include: { rates: { orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }] } },
@@ -111,6 +113,7 @@ export class IpdSetupService {
           where,
           orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
         }),
+        isSuperAdmin(tx, actor),
       ]);
       // P2 before P10
       wards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -152,6 +155,11 @@ export class IpdSetupService {
               billAlertPaise: settings.billAlertPaise,
             }
           : NO_SETTINGS,
+        /** The most an Admin may refund alone for one admission; the Super Admin sets it. */
+        refundAloneLimit: {
+          limitPaise: settings?.adminRefundAloneLimitPaise ?? null,
+          canEdit: superAdmin,
+        },
         visitFees: doctors.map((d) => {
           const own = fees
             .filter((f) => f.doctorProfileId === d.id)
@@ -514,6 +522,25 @@ export class IpdSetupService {
       await this.keepFeeRate(tx, actor, input);
       await this.audit(tx, actor, IPD_AUDIT.settingsUpdate, 'ipd_settings', row.id);
       return input;
+    });
+  }
+  /**
+   * The refund alone limit of the branch: null is no limit, 0 is never alone. A Super Admin sets it, and it has
+   * a route of its own, so a blank box of the amounts form can never remove it. The line holds no amount.
+   */
+  async saveRefundLimit(actor: IpdActor, body: unknown) {
+    const { limitPaise } = parseRefundLimit(body);
+    const where = { tenantId: actor.tenantId, branchId: actor.branchId };
+    return this.write(async (tx) => {
+      if (!(await isSuperAdmin(tx, actor))) throw new ForbiddenException();
+      const data = { adminRefundAloneLimitPaise: limitPaise };
+      const row = await tx.ipdSettings.upsert({
+        where: { tenantId_branchId: where },
+        create: { ...where, ...data },
+        update: data,
+      });
+      await this.audit(tx, actor, IPD_AUDIT.refundLimitUpdate, 'ipd_settings', row.id);
+      return { limitPaise };
     });
   }
 }

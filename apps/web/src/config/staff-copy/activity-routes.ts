@@ -63,6 +63,14 @@ export const ipdRouteWords: Words = {
     'Sent a refund refusal again: nothing changed',
     'decline a deposit refund',
   ],
+  'POST /ipd/admissions/:id/refund-now': [
+    'Sent a one-person refund again: nothing changed',
+    'refund a deposit alone',
+  ],
+  'PUT /ipd/settings/refund-limit': [
+    'Saved the refund alone limit again: nothing changed',
+    'change the refund alone limit',
+  ],
   'POST /ipd/admissions/:id/tally': [
     'Sent a tally entry again: nothing changed',
     'write a tally entry',
@@ -333,6 +341,7 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/bed-board': 'open the bed board',
   'GET /ipd/receipts/:id/print': 'print a deposit receipt',
   'GET /ipd/refund-requests': 'open the refund approvals',
+  'GET /ipd/admissions/:id/refund-now': 'open a refund by one person',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
 };
 
@@ -418,6 +427,7 @@ export const refusalWords: Record<string, string> = {
   OWN_REQUEST: 'the person who asked cannot also decide it',
   PATIENT_ALREADY_ADMITTED: 'the patient is already admitted',
   REFUND_ABOVE_REFUNDABLE: 'it is more than can be returned',
+  REFUND_ABOVE_ALONE_LIMIT: 'it is more than one person may refund alone',
   REFUND_PLAN_CHANGED: 'the payment modes had changed meanwhile',
   REQUEST_KEY_REUSED: 'the request had already been sent',
   RULE_REFUSED: 'a safety rule of the records refused it',

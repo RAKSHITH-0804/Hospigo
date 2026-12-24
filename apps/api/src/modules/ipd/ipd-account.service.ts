@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
 import type { IpdCharge, IpdDiscount } from '../../generated/prisma';
 import { ActivityService } from '../activity/activity.service';
 import { localDate } from '../opd-prices/local-date';
@@ -30,9 +31,10 @@ import {
   totalsOf,
   depositTotals,
 } from './ipd-money.shared';
+import { aloneRule } from './ipd-refund-alone';
 import { signableOf } from './ipd-tally-state';
 import { alertAmount, reachesAlert } from './ipd-alert';
-import { IPD_AUDIT } from './ipd.config';
+import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
 /**
  * Anything on the account that stops an admission being cancelled: deposit money still held, a standing
@@ -59,6 +61,7 @@ export class IpdAccountService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly activity: ActivityService,
+    private readonly access: AccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -74,6 +77,12 @@ export class IpdAccountService {
   /** The account as it stands, plus what the finished days would still add. Writes nothing. */
   async view(actor: IpdActor, id: string) {
     const now = this.clock.now();
+    // asked before the transaction: it reads the person's rights on its own
+    const approves = await this.access.can(
+      IPD_PERMISSIONS.refundsApprove,
+      actor.branchId,
+      IPD_MODULE,
+    );
     return this.tenantDb.withTenant(async (tx) => {
       const admission = await readAdmission(tx, actor, id);
       this.activity.label(admission.ipNumber);
@@ -152,6 +161,8 @@ export class IpdAccountService {
       const refundedPaise = sum(refunds);
       const heldPaise = depositPaise - refundedPaise;
       const asked = sum(requests.filter((r) => r.status === 'REQUESTED'));
+      // for the "Refund now" button: only a Super Admin or an Admin gets it
+      const alone = approves ? await aloneRule(tx, actor, id) : null;
       const undone = (
         row: IpdCharge | IpdDiscount | undefined,
         by: string | undefined,
@@ -198,6 +209,20 @@ export class IpdAccountService {
         })),
         // what a new refund request may still ask for
         refundablePaise: Math.max(heldPaise - asked, 0),
+        ...(alone
+          ? {
+              refundAlone: {
+                limitPaise: alone.limitPaise,
+                /** What may be refunded by this person, right now, with no second approval. */
+                maxPaise: Math.min(
+                  Math.max(heldPaise - asked, 0),
+                  alone.leftPaise ?? Number.MAX_SAFE_INTEGER,
+                ),
+                /** Asked for and not decided: that money stays held until another person decides. */
+                waitingPaise: asked,
+              },
+            }
+          : {}),
         refunds: refunds.map((r) => ({
           id: r.id,
           amountPaise: r.amountPaise,
@@ -216,6 +241,7 @@ export class IpdAccountService {
           decidedBy: r.decider?.displayName ?? null,
           decisionNote: r.decisionNote,
           refundNumber: r.refundNumber,
+          direct: r.direct,
         })),
         pending,
         charges: charges

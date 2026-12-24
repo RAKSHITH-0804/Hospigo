@@ -167,3 +167,9 @@ export function parseSettings(body: unknown) {
     billAlertPaise: amount(b, 'billAlertPaise'),
   };
 }
+
+/** The refund alone limit. Null must be sent to remove it: a missing field never does. */
+export function parseRefundLimit(body: unknown): { limitPaise: number | null } {
+  const b = fields(body, ['limitPaise']);
+  return { limitPaise: b.limitPaise === null ? null : amount(b, 'limitPaise') };
+}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RequirePermission } from '../access/permission.decorators';
 import { AuditRead } from '../activity/activity.decorators';
@@ -10,7 +10,7 @@ import { IPD_MODULE, IPD_PERMISSIONS as P } from './ipd.config';
 const REQUEST = [P.refundsRequest, { module: IPD_MODULE }] as const;
 const APPROVE = [P.refundsApprove, { module: IPD_MODULE }] as const;
 
-/** Refunds of deposits: asked for by one person, approved or declined by another. */
+/** Refunds of deposits: asked for by one person and decided by another, or by an Admin alone. */
 @ApiTags('ipd')
 @ApiBearerAuth()
 @Controller('ipd')
@@ -25,6 +25,22 @@ export class IpdRefundsController {
   @ApiOperation({ summary: 'Ask for part of a deposit back, with a reason' })
   request(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
     return this.refunds.request(actorOf(req), idOf(id), body);
+  }
+
+  @Get('admissions/:id/refund-now')
+  @AuditRead('IPD_REFUND_SPLIT_VIEW', 'IPD_ADMISSION')
+  @RequirePermission(...APPROVE)
+  @ApiOperation({ summary: 'How an amount would go back, for a refund by one Admin' })
+  split(@Req() req: HttpReq, @Param('id') id: string, @Query('amountPaise') amount?: string) {
+    return this.refunds.split(actorOf(req), idOf(id), amount);
+  }
+
+  @Post('admissions/:id/refund-now')
+  @HttpCode(201)
+  @RequirePermission(...APPROVE)
+  @ApiOperation({ summary: 'A Super Admin or Admin refunds a deposit alone, in one step' })
+  refundNow(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.refunds.refundNow(actorOf(req), idOf(id), body);
   }
 
   @Get('refund-requests')

@@ -662,21 +662,21 @@ model AuthActionToken {
 
 /// Hospital staff refresh sessions. Store token_hash only; never the raw refresh secret.
 model AuthSession {
-  id           String    @id @default(cuid())
-  tenantId     String    @map("tenant_id")
-  userId       String    @map("user_id")
-  branchId     String    @map("branch_id")
-  tokenHash    String    @map("token_hash")
-  familyId     String    @map("family_id")
-  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
-  replacedById String?   @map("replaced_by_id")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
-  ip           String?
-  userAgent    String?   @map("user_agent")
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  userId           String    @map("user_id")
+  branchId         String    @map("branch_id")
+  tokenHash        String    @map("token_hash")
+  familyId         String    @map("family_id")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById     String?   @map("replaced_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(3)
+  ip               String?
+  userAgent        String?   @map("user_agent")
   /// The person's token version when the session was made; refresh refuses a session whose number is old.
-  userTokenVersion Int   @default(0) @map("user_token_version")
+  userTokenVersion Int       @default(0) @map("user_token_version")
 
   hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user       User          @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
@@ -2317,6 +2317,8 @@ model RefundRequest {
   /// The refund voucher number, only when money is returned.
   refundNumber   String?             @map("refund_number")
   idempotencyKey String              @map("idempotency_key")
+  /// Refunded by one person: the requester is the approver. Set when made, never changed.
+  direct         Boolean             @default(false)
 
   hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   bill      Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
@@ -3986,16 +3988,18 @@ model IpdBed {
 
 /// IPD: the Inpatient amounts of a branch. Only stored now; billing uses them later.
 model IpdSettings {
-  id                    String   @id @default(cuid())
-  tenantId              String   @map("tenant_id")
-  branchId              String   @map("branch_id")
-  nursingChargePaise    Int      @default(0) @map("nursing_charge_paise")
-  dutyDoctorChargePaise Int      @default(0) @map("duty_doctor_charge_paise")
-  depositIpdPaise       Int      @default(0) @map("deposit_ipd_paise")
-  depositSurgeryPaise   Int      @default(0) @map("deposit_surgery_paise")
-  billAlertPaise        Int      @default(0) @map("bill_alert_paise")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                         String   @id @default(cuid())
+  tenantId                   String   @map("tenant_id")
+  branchId                   String   @map("branch_id")
+  nursingChargePaise         Int      @default(0) @map("nursing_charge_paise")
+  dutyDoctorChargePaise      Int      @default(0) @map("duty_doctor_charge_paise")
+  depositIpdPaise            Int      @default(0) @map("deposit_ipd_paise")
+  depositSurgeryPaise        Int      @default(0) @map("deposit_surgery_paise")
+  billAlertPaise             Int      @default(0) @map("bill_alert_paise")
+  /// The most an Admin may refund alone for one admission. Null: no limit; 0: never alone.
+  adminRefundAloneLimitPaise Int?     @map("admin_refund_alone_limit_paise")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -4319,17 +4323,17 @@ model IpdTallyEntry {
 
 /// IPD: the doctor's signature of one tally entry. Append-only.
 model IpdTallySignature {
-  id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
-  branchId     String   @map("branch_id")
-  admissionId  String   @map("admission_id")
-  tallyEntryId String   @map("tally_entry_id")
-  signedBy     String   @map("signed_by")
-  signedAt     DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  branchId       String   @map("branch_id")
+  admissionId    String   @map("admission_id")
+  tallyEntryId   String   @map("tally_entry_id")
+  signedBy       String   @map("signed_by")
+  signedAt       DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
   /// An Admin took a signed entry back without its doctor (only ever on a take back).
-  byAdmin        Boolean @default(false) @map("by_admin")
+  byAdmin        Boolean  @default(false) @map("by_admin")
   reason         String?
-  idempotencyKey String? @map("idempotency_key")
+  idempotencyKey String?  @map("idempotency_key")
 
   hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
