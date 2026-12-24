@@ -115,3 +115,9 @@ describe('bed number boxes', () => {
     );
   });
 });
+
+describe('sign-in fields', () => {
+  it('are outlined in red when they stopped the form', () => {
+    expect(rule(".field-input[aria-invalid='true']")).toContain('border-color: var(--destructive)');
+  });
+});

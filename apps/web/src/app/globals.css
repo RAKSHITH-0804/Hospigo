@@ -770,6 +770,11 @@
     box-shadow: 0 0 0 2px var(--ring);
   }
 
+  /* the sign-in and password boxes: a field that stopped the form is outlined like every other one */
+  .field-input[aria-invalid='true'] {
+    border-color: var(--destructive);
+  }
+
   .touch-target {
     min-height: var(--size-button-height);
   }
