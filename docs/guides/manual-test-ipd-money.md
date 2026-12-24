@@ -31,7 +31,7 @@ npm run prisma:migrate -w @hospigo/api
 1. As Nurse (Kavitha Nayak): the patient file, **Billing tally**. Add one **Consultant visit** by Dr. Vinayak Hegde, and one procedure. No money is shown to the nurse.
 2. As Dr. Vinayak Hegde: IPD wards, **Billing tally**. The day is listed. Press **Sign**. The row goes.
 3. As Receptionist: **Charges and deposits** now shows the visit at ₹500.00 and the procedure at its price.
-4. As Nurse: **Take back** the visit with a reason. As the doctor: **Sign the take back**. The charge is reversed, and the activity list says "Charge reversed: Consultant visit: …".
+4. As Nurse: **Ask doctor to take back** on the visit, with a reason. As the doctor: **Sign the take back**. The charge is reversed, and the activity list says "Charge reversed: Consultant visit: …".
 
 ## 5. Alert, dashboard, cancel (Super Admin)
 
@@ -42,7 +42,8 @@ npm run prisma:migrate -w @hospigo/api
 ## 6. Taking a charge off without the doctor (Nurse, then Super Admin)
 
 1. As Nurse: add one **Consultant visit** by Dr. Vinayak Hegde. As the doctor: **Sign** it.
-2. As Nurse: the entry offers **Take back** only, never **Take off bill**.
-3. As Super Admin: the patient file, **Billing tally**, **Take off bill** beside that visit. Press the button in the window with no reason: it asks for one. Type a reason and press **Take off bill**.
-4. The visit is struck through: "Taken off the bill by …, without the doctor's signature: …". On **Charges and deposits** the charge is reversed. The doctor has nothing to sign for it.
-5. Activity log: **Tally charge taken back without the doctor's signature**, with your name and the IP number.
+2. As Nurse: the signed entry offers **Ask doctor to take back** only, never **Take off bill**.
+3. As Super Admin: the patient file, **Billing tally**, the only button beside that visit is **Take off bill**. Press the button in the window with no reason: it asks for one. Type a reason and press **Take off bill**.
+4. Press **Show taken back**: the visit is struck through, "Taken off the bill by …, without the doctor's signature: …". On **Charges and deposits** the charge is reversed. The doctor has nothing to sign for it.
+5. Activity log: **Tally charge taken back without the doctor's signature**, with your name and the IP number. A refused
+   action reads as a sentence, for example "Tried to cancel an admission. Refused: a deposit is held."

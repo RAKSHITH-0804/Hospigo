@@ -76,15 +76,18 @@ function textOf(e: TallyEntry): string {
   return amount ? fill(staffCopy.ipd.tally.priced, { name: what, price: amount }) : what;
 }
 
-/** Take an entry back with a reason; withoutDoctor is the Admin's way for a charged one. */
+/**
+ * Take an entry back with a reason. Three windows that must not be mistaken for each other: remove an
+ * unsigned entry, ask its doctor to take a signed one back, or (direct: the Admin) take it off the bill now.
+ */
 function ReverseEntryDialog({
   entry,
-  withoutDoctor,
+  direct,
   onClose,
   onDone,
 }: {
   entry: TallyEntry;
-  withoutDoctor: boolean;
+  direct: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -96,10 +99,11 @@ function ReverseEntryDialog({
     ipdFieldErrors(refused, { reason: ['reason', lines.reason] }),
   );
   const close = () => change.close(onClose);
-  const signed = Boolean(entry.signed);
-  const title = signed ? copy.offBillTitle : copy.removeTitle;
-  const line = withoutDoctor ? copy.takeOffLine : signed ? copy.reverseLine : copy.removeLine;
-  const action = withoutDoctor ? copy.takeOff : signed ? copy.reverse : copy.remove;
+  const [title, line, action] = direct
+    ? [copy.offBillTitle, copy.takeOffLine, copy.takeOff]
+    : entry.signed
+      ? [copy.askTitle, copy.askLine, copy.askBack]
+      : [copy.removeTitle, copy.removeLine, copy.remove];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,7 +114,7 @@ function ReverseEntryDialog({
       change.refuse(refusal);
       return;
     }
-    const route = withoutDoctor ? 'take-back' : 'reverse';
+    const route = direct ? 'take-back' : 'reverse';
     void change.send(`tally/${entry.id}/${route}`, { reason, idempotencyKey: key.current });
   }
 
@@ -132,7 +136,13 @@ function ReverseEntryDialog({
           }}
         />
         <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
+          <Button
+            type="submit"
+            // red only for the one that changes the bill at once
+            variant={direct ? 'destructive' : undefined}
+            disabled={change.saving}
+            className="touch-target"
+          >
             {change.saving ? staffCopy.ipd.admit.saving : action}
           </Button>
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
@@ -370,7 +380,7 @@ export function TallySection({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
-  const [dialog, setDialog] = useState<{ entry: TallyEntry; withoutDoctor: boolean } | null>(null);
+  const [dialog, setDialog] = useState<{ entry: TallyEntry; direct: boolean } | null>(null);
   const busy = useRef(false);
   const [showGone, setShowGone] = useState(false);
 
@@ -395,8 +405,9 @@ export function TallySection({
   }
 
   /** Opens the take back window and reads the tally again: the doctor may have signed meanwhile. */
-  function ask(entry: TallyEntry, withoutDoctor: boolean) {
-    setDialog({ entry, withoutDoctor });
+  function ask(entry: TallyEntry) {
+    // who may take it off the bill directly is offered only that
+    setDialog({ entry, direct: Boolean(entry.canTakeBack) });
     void load();
   }
 
@@ -496,26 +507,25 @@ export function TallySection({
           </td>
         ) : null}
         <td className="tally-actions">
-          {canWrite && view.open && !e.reversedById ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label={fill(copy.reverseTitle, { what: textOf(e) })}
-              onClick={() => ask(e, false)}
-            >
-              {copy.reverse}
-            </Button>
-          ) : null}
           {e.canTakeBack ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
               aria-label={fill(copy.takeOffTitle, { what: textOf(e) })}
-              onClick={() => ask(e, true)}
+              onClick={() => ask(e)}
             >
               {copy.takeOff}
+            </Button>
+          ) : canWrite && view.open && !e.reversedById ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={fill(e.signed ? copy.askAria : copy.removeAria, { what: textOf(e) })}
+              onClick={() => ask(e)}
+            >
+              {e.signed ? copy.askBack : copy.remove}
             </Button>
           ) : null}
         </td>
@@ -683,7 +693,8 @@ export function TallySection({
       {dialog ? (
         <ReverseEntryDialog
           entry={byId.get(dialog.entry.id) ?? dialog.entry}
-          withoutDoctor={dialog.withoutDoctor}
+          // signed while the window was open: whoever may take it off now is offered that
+          direct={dialog.direct || Boolean(byId.get(dialog.entry.id)?.canTakeBack)}
           onClose={() => setDialog(null)}
           onDone={() => void changed()}
         />

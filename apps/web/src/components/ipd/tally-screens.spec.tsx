@@ -327,16 +327,62 @@ describe('the billing tally of a patient file', () => {
       ...extra,
     });
 
-  it('warns that a signed entry comes off only when the doctor signs', async () => {
+  const rowOf = (index: number) =>
+    screen.getByRole('table', { name: copy.record }).querySelectorAll('.tally-row')[
+      index
+    ] as HTMLElement;
+  const buttons = (row: HTMLElement) =>
+    within(row)
+      .queryAllByRole('button')
+      .map((b) => b.textContent);
+
+  it('asks the doctor about a signed entry, in a window of its own', async () => {
     await showTally(true, false);
-    const signed = screen
-      .getByRole('table', { name: copy.record })
-      .querySelectorAll('.tally-row')[2]!;
-    fireEvent.click(within(signed as HTMLElement).getByRole('button', { name: /Take back/ }));
+    // signed: ask its doctor; unsigned: remove
+    expect(buttons(rowOf(2))).toEqual([copy.askBack]);
+    expect(buttons(rowOf(0))).toEqual([copy.remove]);
+    fireEvent.click(within(rowOf(2)).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: copy.askTitle })).toBeTruthy();
+    expect(dialog.textContent).toContain('It leaves the bill after the doctor signs.');
+    fireEvent.change(within(dialog).getByLabelText(copy.reason), { target: { value: 'Twice' } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.askBack }));
+    });
+    expect(send.mock.calls[0]![1]).toBe('tally/t-1/reverse');
+  });
+
+  it('offers only "take off bill" to whoever may do it directly', async () => {
+    serve({ ...view, entries: [charged({ canTakeBack: true }), entry('t-2')] });
+    await showTally(true, false);
+    expect(buttons(rowOf(0))).toEqual([copy.takeOff]);
+    expect(buttons(rowOf(1))).toEqual([copy.remove]);
+  });
+
+  it('turns into the direct window when the entry was signed meanwhile and may be taken off', async () => {
+    await showTally(true, false);
+    serve({
+      ...view,
+      entries: view.entries.map((e) =>
+        e.id === 't-2'
+          ? {
+              ...e,
+              canTakeBack: true,
+              signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' },
+            }
+          : e,
+      ),
+    });
+    await act(async () => {
+      fireEvent.click(within(rowOf(0)).getByRole('button'));
+    });
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: copy.offBillTitle })).toBeTruthy();
-    expect(dialog.textContent).toContain('when the doctor signs this.');
-    expect(within(dialog).getByRole('button', { name: copy.reverse })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(copy.reason), { target: { value: 'Twice' } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.takeOff }));
+    });
+    expect(send.mock.calls[0]![1]).toBe('tally/t-2/take-back');
   });
 
   it('tells the truth when the doctor signed while the tab was open', async () => {
@@ -349,12 +395,11 @@ describe('the billing tally of a patient file', () => {
           : e,
       ),
     });
-    const row = screen.getByRole('table', { name: copy.record }).querySelector('.tally-row')!;
     await act(async () => {
-      fireEvent.click(within(row as HTMLElement).getByRole('button', { name: /Take back/ }));
+      fireEvent.click(within(rowOf(0)).getByRole('button', { name: /^Remove/ }));
     });
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: copy.offBillTitle })).toBeTruthy();
+    expect(within(dialog).getByRole('heading', { name: copy.askTitle })).toBeTruthy();
     expect(dialog.textContent).not.toContain('never charged');
   });
 
@@ -421,15 +466,14 @@ describe('the billing tally of a patient file', () => {
     expect(table.textContent).toContain(
       fill(copy.takenOff, { name: 'Anita Menon', reason: 'Doctor has left' }),
     );
-    expect(screen.queryByRole('button', { name: /off the bill|Take back/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /off the bill|take back|^Remove/i })).toBeNull();
   });
 
   it('takes an entry back only with a reason, and offers no signing without the right', async () => {
     await showTally(true, false);
     expect(screen.queryByRole('button', { name: copy.signAll })).toBeNull();
     // an entry that is not signed yet is only removed
-    const waiting = screen.getByRole('table', { name: copy.record }).querySelector('.tally-row')!;
-    fireEvent.click(within(waiting as HTMLElement).getByRole('button', { name: /Take back/ }));
+    fireEvent.click(within(rowOf(0)).getByRole('button', { name: /^Remove/ }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: copy.removeTitle })).toBeTruthy();
     expect(dialog.textContent).toContain('Not signed, so it was never charged.');
