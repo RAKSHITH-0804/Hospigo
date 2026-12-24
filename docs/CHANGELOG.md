@@ -11,6 +11,8 @@
 - Patient file: admission details as bold label and value side by side; "A day is billed after it ends" under Billed days. Six small windows are about 440px wide. Inpatient wording is in sentence case.
 - With a calendar open in a window, a click on the dimmed page closes the calendar only. A hospital's own word that starts with an abbreviation keeps its capitals.
 - Admission details starts with the IP number; on the bed board the waiting card names its two numbers ("IP …", "UHID …").
+- Billing tally: "What was done" and "Done by" are type-to-search lists (Visits, Scans, Lab tests); the record has one row per entry under its day with a day total, and taken-back entries are hidden until asked for.
+- Take back windows ask "Remove this entry?" or "Take this entry off the bill?". Windows say a refusal once, on its box. The room total is "Room, fees and visits". "Print admission slip" shows only to logins that see amounts.
 
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 

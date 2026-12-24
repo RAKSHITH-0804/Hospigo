@@ -651,9 +651,7 @@ describe('Admissions list and patient file', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: copy.file.move }));
     });
-    expect(lineOf(within(dialog).getByLabelText(copy.file.transferAt))).toBe(
-      copy.fieldErrors.halfTime,
-    );
+    expect(lineOf(within(dialog).getByLabelText(copy.file.transferAt))).toBe(copy.admit.halfTime);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -730,7 +728,8 @@ describe('Admissions list and patient file', () => {
     render(view({ canAdmin: true, canEdit: true, canAllot: true }));
     fireEvent.click(button(copy.file.cancel)!);
     fireEvent.click(button(copy.file.cancelConfirm)!);
-    expect(screen.getByText(copy.file.needCancelReason)).toBeTruthy();
+    expect(banner(screen.getByRole('dialog'))).toBeNull();
+    expect(lineOf(screen.getByLabelText(copy.file.cancelReason))).toBe(copy.fieldErrors.reason);
     expect(send).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(copy.file.cancelReason), {
       target: { value: 'Wrong patient' },

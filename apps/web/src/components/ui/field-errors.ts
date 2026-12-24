@@ -22,6 +22,24 @@ export function refusalOf(...checks: ReadonlyArray<Failed | '' | false | null | 
   } as Refusal;
 }
 
+/**
+ * A window says a refusal once: on the box it is about, or at the top when it is about no box.
+ * `whole` puts the full sentence on the box, for a refusal whose short line would say less than it.
+ */
+export function oneMessage(
+  fields: FieldErrors,
+  message: string,
+  whole = false,
+): { banner: string | null; fields: FieldErrors } {
+  const marks = Object.values(fields).some(Boolean);
+  return {
+    banner: marks ? null : message,
+    fields: whole
+      ? Object.fromEntries(Object.entries(fields).map(([box, line]) => [box, line && message]))
+      : fields,
+  };
+}
+
 const BAD = '[aria-invalid="true"]';
 const FOCUSABLE = 'input, select, textarea, button';
 

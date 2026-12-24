@@ -305,7 +305,8 @@ export function PatientFile({
               <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
             ) : null}
             {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
-            {file.cancelled ? null : (
+            {/* the slip speaks of charges: it is for those who may see amounts */}
+            {file.cancelled || !money ? null : (
               <DirectPrintButton
                 path={printPaths.admissionSlip(file.id)}
                 label={copy.printSlip}

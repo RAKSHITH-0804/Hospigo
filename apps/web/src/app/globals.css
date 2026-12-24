@@ -197,6 +197,7 @@
   --size-kv-label: 9rem;
   --size-kv-column: 18rem;
   --size-modal-small: 27.5rem;
+  --size-search-list: 18rem;
   --size-vitals-card: 15rem;
   --size-rx-medicine: 13rem;
   --size-rx-field: 6.5rem;
@@ -3399,6 +3400,222 @@
 
   .modal-panel-small {
     width: min(var(--size-modal-small), 100%);
+  }
+
+  /* A list you can type into (tally: what was done, done by). */
+  .search-select {
+    position: relative;
+    /* when a touch screen brings the box up, it stops below the top bar, its label in view */
+    scroll-margin-block-start: calc(var(--size-header-height) + var(--space-6));
+  }
+
+  .search-select-input {
+    padding-inline-end: var(--space-5);
+  }
+
+  .search-select-mark {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--space-2);
+    width: var(--size-icon-menu);
+    height: var(--size-icon-menu);
+    transform: translateY(-50%);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+
+  .search-select-popup {
+    position: absolute;
+    z-index: 30;
+    inset-inline: 0;
+    inset-block-start: calc(100% + var(--space-1));
+    max-height: var(--size-search-list);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-1);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .search-select-head {
+    padding: var(--space-2) var(--space-2) var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    color: var(--muted-foreground);
+  }
+
+  .search-select-option {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-calendar-day);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    font-size: var(--font-size-body);
+    color: var(--foreground);
+    cursor: pointer;
+  }
+
+  .search-select-option[data-active] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .search-select-option[aria-selected='true'] {
+    font-weight: 700;
+  }
+
+  /* The tally record: one row an entry, the entries of a day under that day. */
+  .tally-record {
+    container: tally-record / inline-size;
+  }
+
+  .tally-table {
+    width: 100%;
+    text-align: start;
+    font-size: var(--font-size-body);
+  }
+
+  .tally-table th,
+  .tally-table td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .tally-table thead th {
+    border-block-end: 1px solid var(--border);
+    font-size: var(--font-size-small);
+    color: var(--muted-foreground);
+  }
+
+  .tally-table .tally-day > th,
+  .tally-table .tally-day > td {
+    padding-block: var(--space-4) var(--space-1);
+    border-block-end: 1px solid var(--border);
+    font-weight: 700;
+  }
+
+  .tally-row {
+    border-block-end: 1px solid var(--border);
+  }
+
+  .tally-day-name > span + span {
+    margin-inline-start: var(--space-3);
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+
+  .tally-what > span,
+  .tally-status > span + span {
+    display: block;
+  }
+
+  .tally-table .tally-amount,
+  .tally-table .tally-day-total {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .tally-day-total > span + span {
+    margin-inline-start: var(--space-2);
+  }
+
+  .tally-actions > button + button {
+    margin-inline-start: var(--space-2);
+  }
+
+  .tally-table .tally-actions {
+    padding-inline-end: 0;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  /* a narrow box (a phone): each entry is a small block, the amount and status at its right */
+  @container tally-record (width < 34rem) {
+    .tally-table,
+    .tally-table tbody {
+      display: block;
+    }
+
+    .tally-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .tally-table .tally-row,
+    .tally-table .tally-day {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--space-3);
+    }
+
+    .tally-table .tally-row {
+      grid-template-areas:
+        'what amount'
+        'doctor status'
+        'actions actions';
+      padding-block: var(--space-2);
+    }
+
+    .tally-table .tally-row > td {
+      padding: var(--space-1) 0;
+    }
+
+    .tally-what {
+      grid-area: what;
+    }
+
+    .tally-doctor {
+      grid-area: doctor;
+    }
+
+    .tally-status {
+      grid-area: status;
+      justify-self: end;
+    }
+
+    .tally-row .tally-amount {
+      grid-area: amount;
+    }
+
+    .tally-table .tally-actions {
+      grid-area: actions;
+      text-align: start;
+    }
+
+    .tally-table .tally-day {
+      border-block-end: 1px solid var(--border);
+    }
+
+    .tally-table .tally-day > th,
+    .tally-table .tally-day > td {
+      padding-inline-end: 0;
+    }
+
+    .tally-day-end {
+      display: none;
+    }
+
+    .tally-day-name > span + span {
+      display: block;
+      margin-inline-start: 0;
+    }
+  }
+
+  .search-select-empty {
+    padding: var(--space-2);
+    color: var(--muted-foreground);
+  }
+
+  @media (pointer: coarse), (max-width: 40rem) {
+    .search-select-option {
+      min-height: var(--size-touch);
+    }
   }
 
   .modal-head {

@@ -5,7 +5,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
-import { refusalOf, useFieldErrors, type FieldErrors } from '@/components/ui/field-errors';
+import {
+  oneMessage,
+  refusalOf,
+  useFieldErrors,
+  type FieldErrors,
+} from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { settingsScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
@@ -40,7 +45,9 @@ const wholeNumber = (typed: string): number =>
 function fieldsOf(error: PatientsApiError): FieldErrors {
   const lines = copy.fieldErrors;
   if (error.code === 'MASTER_INVALID' && error.field === 'startNumber') {
-    return { startNumber: lines.startWhole };
+    // too large is not a matter of typing a whole number: say what the API means
+    const tooLarge = error.reason === 'OUT_OF_RANGE';
+    return { startNumber: tooLarge ? masterErrorMessage(error) : lines.startWhole };
   }
   if (error.code === 'MASTER_INVALID' && error.field === 'reason') {
     return { reason: error.reason === 'REQUIRED' ? lines.reason : masterErrorMessage(error) };
@@ -209,10 +216,11 @@ export function NumberSeriesScreen({
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
-      setDialogError(masterErrorMessage(result));
       // only the start text is a box of this window
       const { prefix } = fieldsOf(result);
-      formatFields.show(prefix ? { prefix } : {});
+      const once = oneMessage(prefix ? { prefix } : {}, masterErrorMessage(result));
+      setDialogError(once.banner);
+      formatFields.show(once.fields);
       return;
     }
     put(result.data);
@@ -263,8 +271,9 @@ export function NumberSeriesScreen({
       ],
     );
     if (refusal) {
-      setDialogError(refusal.message);
-      startFields.show(refusal.fields);
+      const once = oneMessage(refusal.fields, refusal.message);
+      setDialogError(once.banner);
+      startFields.show(once.fields);
       return;
     }
     busy.current = true;
@@ -275,8 +284,13 @@ export function NumberSeriesScreen({
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
-      setDialogError(masterErrorMessage(result));
-      startFields.show(fieldsOf(result));
+      const once = oneMessage(
+        fieldsOf(result),
+        masterErrorMessage(result),
+        result.code === 'MASTER_CONFLICT',
+      );
+      setDialogError(once.banner);
+      startFields.show(once.fields);
       return;
     }
     put(result.data);

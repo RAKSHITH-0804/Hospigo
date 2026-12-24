@@ -140,14 +140,14 @@ describe('deposits on a patient file', () => {
     );
     const submit = () => within(dialog).getByRole('button', { name: copy.deposit.submit });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(copy.money.needAmount);
+    expect(banner(dialog)).toBeNull();
     expect(lineOf(within(dialog).getByLabelText(copy.deposit.amount))).toBe(
       copy.fieldErrors.amount,
     );
     type(copy.deposit.amount, '2500.50');
     type(copy.deposit.mode, 'UPI');
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(fill(copy.deposit.needReference, { mode: 'UPI' }));
+    expect(banner(dialog)).toBeNull();
     const reference = within(dialog).getByLabelText(copy.deposit.reference);
     expect(lineOf(reference)).toBe(copy.fieldErrors.reference);
     expect(document.activeElement).toBe(reference);

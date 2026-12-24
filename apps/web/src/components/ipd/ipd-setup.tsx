@@ -9,7 +9,14 @@ import { Button } from '@/components/ui/button';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { DataTable } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
-import { refusalOf, useFieldErrors, type Failed, type Refusal } from '@/components/ui/field-errors';
+import {
+  type FieldErrors,
+  oneMessage,
+  refusalOf,
+  useFieldErrors,
+  type Failed,
+  type Refusal,
+} from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { paiseToRupeesText, parseRupeesToPaise, formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -160,7 +167,8 @@ export function IpdSetupScreen({
   /** A box that must hold an amount in rupees. */
   const notAmount = (value: string | undefined, field: string, line: string) =>
     parseRupeesToPaise(value ?? '') === null &&
-    ([field, amountCopy.invalid, (value ?? '').trim() ? lines.amountInvalid : line] as const);
+    // a wrong amount says how to type it, on the box
+    ([field, amountCopy.invalid, (value ?? '').trim() ? amountCopy.invalid : line] as const);
 
   // which box a refusal of the API is about
   const windowMap: FieldMap = {
@@ -212,17 +220,20 @@ export function IpdSetupScreen({
 
   async function submit(event: FormEvent<HTMLFormElement>, call: Call | Refusal, done?: string) {
     event.preventDefault();
+    /** A window says a refusal once: on its box, or at the top when it is about no box. */
+    const say = (marked: FieldErrors, message: string, whole = false) => {
+      const once = oneMessage(marked, message, whole);
+      setError(once.banner);
+      windowFields.show(once.fields);
+    };
     if ('message' in call) {
-      setError(call.message);
-      windowFields.show(call.fields);
+      say(call.fields, call.message);
       return;
     }
     setError(null);
     windowFields.show({});
-    const refused = (text: string, result: PatientsApiError) => {
-      setError(text);
-      windowFields.show(ipdFieldErrors(result, windowMap, windowConflicts));
-    };
+    const refused = (text: string, result: PatientsApiError) =>
+      say(ipdFieldErrors(result, windowMap, windowConflicts), text, result.code === 'IPD_CONFLICT');
     if (await send(call, refused, done)) setDialog(null);
   }
 

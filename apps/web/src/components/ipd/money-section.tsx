@@ -297,7 +297,6 @@ export function MoneyCharges({
   const days = daysOf(account.charges);
   const others = account.charges.filter((c) => !isRoomOrFee(c));
   const withVisits = days.some((d) => Object.keys(d.visits).length > 0);
-  const billedDays = days.filter((d) => DAILY.some((kind) => d.amounts[kind])).length;
   const totals = summaryOf(account);
   const log: LogRow[] = [
     ...[...account.charges].reverse().map((c) => ({
@@ -383,9 +382,7 @@ export function MoneyCharges({
                   ]}
                 />
                 <div className="cluster-between">
-                  <strong className="type-label-strong">
-                    {fill(copy.roomFeesDays, { n: String(billedDays) })}
-                  </strong>
+                  <strong className="type-label-strong">{copy.roomFees}</strong>
                   <strong className="type-label-strong">
                     {formatPaise(days.reduce((total, d) => total + d.total, 0))}
                   </strong>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { Alert } from '@/components/ui/alert';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { InputField } from '@/components/ui/field';
 import {
+  oneMessage,
   refusalOf,
   useFieldErrors,
   type FieldErrors,
@@ -52,11 +53,25 @@ export function useBedChange(
   const refused = useRef(false);
   const fields = useFieldErrors();
 
-  /** A check before sending failed. */
-  const refuse = (refusal: Refusal) => {
-    setError(refusal.message);
-    fields.show(refusal.fields);
+  // a box that is not on screen cannot say it: then the top says it after all
+  const onBox = useRef<string | null>(null);
+  useEffect(() => {
+    const message = onBox.current;
+    if (!message) return;
+    onBox.current = null;
+    if (!fields.box.current?.querySelector('[aria-invalid="true"]')) setError(message);
+  });
+
+  /** Show a refusal once (see oneMessage). */
+  const say = (marked: FieldErrors, message: string, whole = false) => {
+    const once = oneMessage(marked, message, whole);
+    onBox.current = once.banner === null ? message : null;
+    setError(once.banner);
+    fields.show(once.fields);
   };
+
+  /** A check before sending failed. */
+  const refuse = (refusal: Refusal) => say(refusal.fields, refusal.message);
 
   async function send(path: string, body: object, method: 'POST' | 'PUT' = 'POST') {
     if (busy.current) return;
@@ -72,8 +87,8 @@ export function useBedChange(
       return;
     }
     refused.current = true;
-    setError(ipdErrorMessage(result));
-    fields.show(fieldsOf?.(result) ?? {});
+    // a clash says more than "choose another": its box takes the whole sentence
+    say(fieldsOf?.(result) ?? {}, ipdErrorMessage(result), result.code === 'IPD_CONFLICT');
     setReloadKey((k) => k + 1);
   }
 
@@ -196,7 +211,7 @@ export function TransferDialog({
     const refusal = refusalOf(
       !bedId && ['bed', staffCopy.ipd.picker.choose, lines.bed],
       !reason.trim() && ['reason', copy.needReason, lines.reason],
-      half.current && ['at', staffCopy.ipd.admit.halfTime, lines.halfTime],
+      half.current && ['at', staffCopy.ipd.admit.halfTime, staffCopy.ipd.admit.halfTime],
     );
     if (refusal) {
       change.refuse(refusal);

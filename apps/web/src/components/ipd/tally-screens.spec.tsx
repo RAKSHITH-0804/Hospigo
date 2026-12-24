@@ -12,6 +12,10 @@ import { fill } from '@/lib/opd/clinical-format';
 const get = jest.fn();
 const send = jest.fn();
 const setupLoad = jest.fn();
+const tests = jest.fn();
+jest.mock('@/lib/opd/tests-client', () => ({
+  searchTests: (...a: unknown[]) => tests(...a),
+}));
 jest.mock('@/lib/ipd/client', () => ({
   loadSetup: () => setupLoad(),
   ipdGet: (...a: unknown[]) => get(...a),
@@ -57,8 +61,9 @@ const view: TallyView = {
 
 const moves = [{ from: '2026-11-22T06:00:00.000Z', bed: 'General, G1' }];
 
-beforeEach(() => {
-  get.mockReset().mockImplementation((path: string) =>
+/** Each address has its own answer; `tally` is what the tally of the admission says. */
+function serve(tally: unknown) {
+  get.mockImplementation((path: string) =>
     Promise.resolve(
       path === 'doctors'
         ? {
@@ -66,12 +71,48 @@ beforeEach(() => {
             data: { items: [{ id: 'doc-1', name: 'Dr. Prakash Rao', department: null }] },
           }
         : path === 'procedures'
-          ? { ok: true, data: { items: [{ id: 'item-ecg', name: 'ECG', pricePaise: 20_000 }] } }
-          : { ok: true, data: view },
+          ? {
+              ok: true,
+              data: {
+                items: [
+                  { id: 'item-ecg', name: 'ECG', pricePaise: 20_000 },
+                  { id: 'item-xray', name: 'X-ray chest', pricePaise: 40_000 },
+                ],
+              },
+            }
+          : { ok: true, data: tally },
     ),
   );
+}
+
+beforeEach(() => {
+  // of the items, only the chest X-ray is a scan
+  tests.mockReset().mockResolvedValue({
+    ok: true,
+    data: { items: [{ id: 'item-xray', code: 'XR1', name: 'X-ray chest', category: 'RADIOLOGY' }] },
+  });
+  get.mockReset();
+  serve(view);
   send.mockReset().mockResolvedValue({ ok: true, data: { id: 'x' } });
 });
+
+const combo = (label: string) => screen.getByRole('combobox', { name: label }) as HTMLInputElement;
+
+/** Type into a search list and tap the row. */
+function pick(label: string, typed: string, row: RegExp) {
+  fireEvent.click(combo(label));
+  fireEvent.change(combo(label), { target: { value: typed } });
+  fireEvent.click(screen.getByRole('option', { name: row }));
+}
+
+/** The lists load after the first paint. */
+const listsRead = () =>
+  waitFor(() => {
+    expect(get.mock.calls.map((c) => c[0])).toEqual(
+      expect.arrayContaining(['doctors', 'procedures']),
+    );
+    expect(tests).toHaveBeenCalled();
+  });
 
 async function showTally(canWrite = true, canSign = true) {
   const onChanged = jest.fn();
@@ -90,21 +131,110 @@ async function showTally(canWrite = true, canSign = true) {
 }
 
 describe('the billing tally of a patient file', () => {
-  it('shows a row for each day with the bed move, signed or waiting, and the totals', async () => {
+  it('shows one row for each entry under its day, with the bed move, status and totals', async () => {
     await showTally();
     const table = screen.getByRole('table', { name: copy.record });
-    expect(within(table).getByText(fill(copy.admittedTo, { bed: 'General, G1' }))).toBeTruthy();
-    expect(within(table).getByText(copy.signed)).toBeTruthy();
-    expect(within(table).getByText(copy.waiting)).toBeTruthy();
+    const days = [...table.querySelectorAll('tbody')];
+    // newest day first; each day's heading says the date, any bed move and the day total
+    expect(
+      days.map((d) => d.querySelector('.tally-day-name')!.firstElementChild!.textContent),
+    ).toEqual(['23 Nov', '22 Nov']);
+    expect(days[1]!.textContent).toContain(fill(copy.admittedTo, { bed: 'General, G1' }));
+    expect(days[0]!.querySelector('.tally-day-total')!.textContent).toBe(
+      `${copy.dayTotal}${formatPaise(50_000)}`,
+    );
+    const rows = [...days[0]!.querySelectorAll('.tally-row')];
+    expect(rows.map((r) => r.querySelector('.tally-what')!.textContent)).toEqual([
+      fill(copy.visitOne, { n: '1' }),
+      'ECG',
+    ]);
+    expect(rows[0]!.textContent).toContain('Dr. Prakash Rao');
+    expect(rows[1]!.querySelector('.tally-amount')!.textContent).toBe(formatPaise(20_000));
+    expect(within(table).getAllByText(copy.signed)).toHaveLength(1);
+    expect(within(table).getAllByText(copy.waiting)).toHaveLength(2);
     const soFar = screen.getByRole('region', { name: copy.soFar });
     expect(soFar.textContent).toContain(`${copy.visitsSigned}${formatPaise(30_000)}`);
     expect(soFar.textContent).toContain(`${copy.waitingAmount}${formatPaise(50_000)}`);
   });
 
+  it('shows no amount at all to someone the API sends none', async () => {
+    serve({ ...view, entries: view.entries.map((e) => ({ ...e, amountPaise: undefined })) });
+    await showTally();
+    const table = screen.getByRole('table', { name: copy.record });
+    expect(within(table).queryByText(copy.colAmount)).toBeNull();
+    expect(table.textContent).not.toContain('₹');
+    expect(table.textContent).not.toContain(copy.dayTotal);
+  });
+
+  it('hides taken-back entries until asked, then strikes them through with the reason', async () => {
+    serve({
+      ...view,
+      entries: [
+        entry('t-1', { reversedById: 't-9', canSign: false }),
+        entry('t-2', { kind: 'PROCEDURE', itemName: 'ECG', amountPaise: 20_000 }),
+        entry('t-9', { reversesId: 't-1', reason: 'Written twice', amountPaise: undefined }),
+      ],
+    });
+    await showTally(true, false);
+    const table = screen.getByRole('table', { name: copy.record });
+    expect(table.textContent).not.toContain('Written twice');
+    expect(table.querySelector('.tally-day-total')!.textContent).toContain(formatPaise(20_000));
+    const show = screen.getByRole('button', { name: fill(copy.showTakenBack, { n: '1' }) });
+    fireEvent.click(show);
+    expect(table.querySelector('s')!.textContent).toBe(fill(copy.visitOne, { n: '1' }));
+    expect(table.textContent).toContain(fill(copy.takenBack, { reason: 'Written twice' }));
+    expect(within(table).getByText(copy.statusTakenBack)).toBeTruthy();
+    // still not counted
+    expect(table.querySelector('.tally-day-total')!.textContent).not.toContain(formatPaise(50_000));
+    fireEvent.click(screen.getByRole('button', { name: copy.hideTakenBack }));
+    expect(table.textContent).not.toContain('Written twice');
+  });
+
+  it('groups the items to pick under Visits, Scans and Lab tests, and narrows them as typed', async () => {
+    await showTally();
+    await listsRead();
+    fireEvent.click(combo(copy.what));
+    const list = screen.getByRole('listbox', { name: copy.what });
+    const groups = () =>
+      within(list)
+        .getAllByRole('group')
+        .map((g) => g.textContent);
+    await waitFor(() =>
+      expect(groups()).toEqual([
+        `${copy.groupVisits}${copy.visit}`,
+        `${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`,
+        `${copy.groupLab}ECG · ${formatPaise(20_000)}`,
+      ]),
+    );
+    fireEvent.change(combo(copy.what), { target: { value: 'chest x' } });
+    expect(groups()).toEqual([`${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`]);
+    fireEvent.change(combo(copy.what), { target: { value: 'zzz' } });
+    expect(within(list).queryAllByRole('option')).toHaveLength(0);
+    expect(screen.getByText(staffCopy.searchSelect.noMatch)).toBeTruthy();
+  });
+
+  it('puts every item under one heading when the test list cannot be read', async () => {
+    tests.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
+    await showTally();
+    await listsRead();
+    fireEvent.click(combo(copy.what));
+    await waitFor(() => expect(screen.getByText(copy.groupTests)).toBeTruthy());
+    expect(screen.queryByText(copy.groupScans)).toBeNull();
+  });
+
   it('writes a procedure with one key and reads the tally again', async () => {
     const onChanged = await showTally();
-    await screen.findByRole('option', { name: /ECG/ });
-    fireEvent.change(screen.getByLabelText(copy.what), { target: { value: 'item-ecg' } });
+    await listsRead();
+    // typed but not picked: nothing is chosen, so nothing can be saved by mistake
+    fireEvent.click(combo(copy.what));
+    fireEvent.change(combo(copy.what), { target: { value: 'ec' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.add }));
+    expect(lineOf(combo(copy.what))).toBe(staffCopy.ipd.fieldErrors.what);
+    expect(send).not.toHaveBeenCalled();
+    // the arrow keys and Enter pick, and Enter does not send the form while the list is up
+    fireEvent.keyDown(combo(copy.what), { key: 'Enter' });
+    expect(combo(copy.what).value).toBe(`ECG · ${formatPaise(20_000)}`);
+    expect(send).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(copy.times), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
     expect(banner(screen.getByRole('region', { name: copy.addTitle }))).toBe(copy.needTimes);
@@ -131,7 +261,7 @@ describe('the billing tally of a patient file', () => {
       .mockResolvedValueOnce({ ok: false, status: 409, reason: 'REQUEST_KEY_REUSED' })
       .mockResolvedValueOnce({ ok: true, data: { id: 'x' } });
     await showTally();
-    await screen.findByRole('option', { name: /ECG/ });
+    await listsRead();
     const press = () =>
       act(async () => {
         fireEvent.click(screen.getByRole('button', { name: copy.add }));
@@ -141,7 +271,7 @@ describe('the billing tally of a patient file', () => {
     await press();
     // read again: the entry may be there
     expect(reads()).toBe(before + 1);
-    fireEvent.change(screen.getByLabelText(copy.what), { target: { value: 'item-ecg' } });
+    pick(copy.what, 'ecg', /ECG/);
     await press();
     expect(screen.getByRole('alert').textContent).toBe(copy.earlierSaved);
     await press();
@@ -165,20 +295,17 @@ describe('the billing tally of a patient file', () => {
   });
 
   it('signs a take back only on its own button, never with the others', async () => {
-    get.mockResolvedValue({
-      ok: true,
-      data: {
-        ...view,
-        entries: [
-          entry('t-1', {
-            signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' },
-            canSign: false,
-            reversedById: 't-9',
-          }),
-          entry('t-2'),
-          entry('t-9', { reversesId: 't-1', reason: 'Wrong patient', amountPaise: undefined }),
-        ],
-      },
+    serve({
+      ...view,
+      entries: [
+        entry('t-1', {
+          signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' },
+          canSign: false,
+          reversedById: 't-9',
+        }),
+        entry('t-2'),
+        entry('t-9', { reversesId: 't-1', reason: 'Wrong patient', amountPaise: undefined }),
+      ],
     });
     await showTally(false, true);
     await act(async () => {
@@ -200,21 +327,58 @@ describe('the billing tally of a patient file', () => {
       ...extra,
     });
 
-  it('lets an Admin take a charged entry off without the doctor, only with a reason', async () => {
-    get.mockResolvedValue({
-      ok: true,
-      data: { ...view, entries: [charged({ canTakeBack: true }), entry('t-2')] },
+  it('warns that a signed entry comes off only when the doctor signs', async () => {
+    await showTally(true, false);
+    const signed = screen
+      .getByRole('table', { name: copy.record })
+      .querySelectorAll('.tally-row')[2]!;
+    fireEvent.click(within(signed as HTMLElement).getByRole('button', { name: /Take back/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: copy.offBillTitle })).toBeTruthy();
+    expect(dialog.textContent).toContain('when the doctor signs this.');
+    expect(within(dialog).getByRole('button', { name: copy.reverse })).toBeTruthy();
+  });
+
+  it('tells the truth when the doctor signed while the tab was open', async () => {
+    await showTally(true, false);
+    serve({
+      ...view,
+      entries: view.entries.map((e) =>
+        e.id === 't-2'
+          ? { ...e, signed: { by: 'Dr. Prakash Rao', at: '2026-11-23T12:00:00.000Z' } }
+          : e,
+      ),
     });
+    const row = screen.getByRole('table', { name: copy.record }).querySelector('.tally-row')!;
+    await act(async () => {
+      fireEvent.click(within(row as HTMLElement).getByRole('button', { name: /Take back/ }));
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: copy.offBillTitle })).toBeTruthy();
+    expect(dialog.textContent).not.toContain('never charged');
+  });
+
+  it('lets an Admin take a charged entry off without the doctor, only with a reason', async () => {
+    serve({ ...view, entries: [charged({ canTakeBack: true }), entry('t-2')] });
     const onChanged = await showTally(false, false);
     // only the charged entry is offered
     const offered = screen.getAllByRole('button', { name: /off the bill/ });
     expect(offered).toHaveLength(1);
     fireEvent.click(offered[0]!);
     const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent).toContain(copy.takeOffText);
+    expect(dialog.textContent).toContain(copy.offBillTitle);
+    expect(dialog.textContent).toContain(
+      fill(copy.takeOffLine, {
+        what: fill(copy.priced, {
+          name: fill(copy.visitOne, { n: '1' }),
+          price: formatPaise(30_000),
+        }),
+        date: '23 Nov',
+      }),
+    );
     const submit = () => within(dialog).getByRole('button', { name: copy.takeOff });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(staffCopy.ipd.money.needReason);
+    expect(banner(dialog)).toBeNull();
     expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
       staffCopy.ipd.fieldErrors.reason,
     );
@@ -233,29 +397,27 @@ describe('the billing tally of a patient file', () => {
   });
 
   it('says who took a charge off without the doctor, and why', async () => {
-    get.mockResolvedValue({
-      ok: true,
-      data: {
-        ...view,
-        entries: [
-          charged({ reversedById: 't-9' }),
-          entry('t-9', {
-            reversesId: 't-1',
-            reason: 'Written twice',
-            amountPaise: undefined,
-            canSign: false,
-            signed: {
-              by: 'Anita Menon',
-              at: '2026-11-24T05:00:00.000Z',
-              byAdmin: true,
-              reason: 'Doctor has left',
-            },
-          }),
-        ],
-      },
+    serve({
+      ...view,
+      entries: [
+        charged({ reversedById: 't-9' }),
+        entry('t-9', {
+          reversesId: 't-1',
+          reason: 'Written twice',
+          amountPaise: undefined,
+          canSign: false,
+          signed: {
+            by: 'Anita Menon',
+            at: '2026-11-24T05:00:00.000Z',
+            byAdmin: true,
+            reason: 'Doctor has left',
+          },
+        }),
+      ],
     });
     await showTally(true, false);
     const table = screen.getByRole('table', { name: copy.record });
+    fireEvent.click(screen.getByRole('button', { name: fill(copy.showTakenBack, { n: '1' }) }));
     expect(table.textContent).toContain(
       fill(copy.takenOff, { name: 'Anita Menon', reason: 'Doctor has left' }),
     );
@@ -265,11 +427,15 @@ describe('the billing tally of a patient file', () => {
   it('takes an entry back only with a reason, and offers no signing without the right', async () => {
     await showTally(true, false);
     expect(screen.queryByRole('button', { name: copy.signAll })).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: /Take back/ })[0]!);
+    // an entry that is not signed yet is only removed
+    const waiting = screen.getByRole('table', { name: copy.record }).querySelector('.tally-row')!;
+    fireEvent.click(within(waiting as HTMLElement).getByRole('button', { name: /Take back/ }));
     const dialog = screen.getByRole('dialog');
-    const submit = () => within(dialog).getByRole('button', { name: copy.reverse });
+    expect(within(dialog).getByRole('heading', { name: copy.removeTitle })).toBeTruthy();
+    expect(dialog.textContent).toContain('Not signed, so it was never charged.');
+    const submit = () => within(dialog).getByRole('button', { name: copy.remove });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(staffCopy.ipd.money.needReason);
+    expect(banner(dialog)).toBeNull();
     expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
       staffCopy.ipd.fieldErrors.reason,
     );
@@ -308,7 +474,7 @@ const unsigned: UnsignedTally = {
 
 describe('the tally a doctor has to sign', () => {
   it('lists patient, bed, day and items, and signs that row', async () => {
-    get.mockResolvedValue({ ok: true, data: { doctor: true, days: [] } });
+    serve({ doctor: true, days: [] });
     render(<TallyToSign initial={unsigned} initialErrorCode={null} canOpenFiles />);
     const table = screen.getByRole('table', { name: copy.toSignTitle });
     expect(table.textContent).toContain('1 visit, ECG');

@@ -110,7 +110,7 @@ export function AddChargeDialog({
         refusalOf(
           !description.trim() && ['description', copy.needDescription, lines.description],
           count < 1 && ['quantity', copy.needQuantity, lines.quantity],
-          !paise && ['price', copy.needAmount, price.trim() ? lines.amountInvalid : lines.price],
+          !paise && ['price', copy.needAmount, price.trim() ? copy.needAmount : lines.price],
           !date && ['date', copy.needDate, lines.date],
         ) ?? { description, quantity: count, unitPricePaise: paise, date }
       }
@@ -195,11 +195,7 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
         const paise = parseRupeesToPaise(amount);
         return (
           refusalOf(
-            !paise && [
-              'amount',
-              copy.needAmount,
-              amount.trim() ? lines.amountInvalid : lines.amount,
-            ],
+            !paise && ['amount', copy.needAmount, amount.trim() ? copy.needAmount : lines.amount],
             !reason.trim() && ['reason', copy.needReason, lines.reason],
           ) ?? { amountPaise: paise, reason }
         );
@@ -305,9 +301,10 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
             fields: { depositAmount: staffCopy.ipd.fieldErrors.amount },
           };
         }
-        return isDepositProblem(body)
-          ? { message: body.message, fields: { [body.field]: body.line } }
-          : body;
+        if (!isDepositProblem(body)) return body;
+        // "Reference number is needed" says enough; the others explain more than their short line
+        const line = body.field === 'depositReference' ? body.line : body.message;
+        return { message: body.message, fields: { [body.field]: line } };
       }}
       fieldsOf={(refused) => ipdFieldErrors(refused, depositFieldMap())}
     >
@@ -351,18 +348,11 @@ export function RefundRequestDialog({
       path={`admissions/${admissionId}/refund-requests`}
       check={() => {
         const paise = parseRupeesToPaise(amount);
+        const above = fill(copy.aboveRefundable, { amount: formatPaise(refundablePaise) });
         return (
           refusalOf(
-            !paise && [
-              'amount',
-              copy.needAmount,
-              amount.trim() ? lines.amountInvalid : lines.amount,
-            ],
-            Boolean(paise && paise > refundablePaise) && [
-              'amount',
-              fill(copy.aboveRefundable, { amount: formatPaise(refundablePaise) }),
-              lines.overRefundable,
-            ],
+            !paise && ['amount', copy.needAmount, amount.trim() ? copy.needAmount : lines.amount],
+            Boolean(paise && paise > refundablePaise) && ['amount', above, above],
             !reason.trim() && ['reason', copy.needReason, lines.reason],
           ) ?? { amountPaise: paise, reason }
         );

@@ -94,6 +94,28 @@ describe('the approvals screen', () => {
     expect(screen.getByText(fill(copy.firstWaiting, { n: '2', total: '150' }))).toBeTruthy();
   });
 
+  it('still says why when the refusal is about a box this window does not show', async () => {
+    send.mockResolvedValue({
+      ok: false,
+      status: 400,
+      code: 'IPD_INVALID',
+      field: 'references',
+      reason: 'REFERENCE_REQUIRED',
+      // cash asked for no reference when the list was read: the window has no box for one
+      paymentModeCode: 'CASH',
+    });
+    render(<ApprovalsScreen initial={list} initialErrorCode={null} />);
+    fireEvent.click(within(row('Suresh Patil')).getByRole('button', { name: copy.approve }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(screen.getByLabelText(fill(copy.reference, { mode: 'UPI' })), {
+      target: { value: 'OUT-9' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: copy.approve }));
+    });
+    expect(banner(dialog)).toBe(staffCopy.ipd.errors.reasons.REFERENCE_REQUIRED);
+  });
+
   it('approves with the reference each mode needs, then reads the list again', async () => {
     render(<ApprovalsScreen initial={list} initialErrorCode={null} />);
     fireEvent.click(within(row('Suresh Patil')).getByRole('button', { name: copy.approve }));
@@ -101,7 +123,7 @@ describe('the approvals screen', () => {
     expect(dialog.textContent).toContain(formatPaise(30_000));
     const submit = () => within(dialog).getByRole('button', { name: copy.approve });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(fill(copy.needReference, { mode: 'UPI' }));
+    expect(banner(dialog)).toBeNull();
     const reference = screen.getByLabelText(fill(copy.reference, { mode: 'UPI' }));
     expect(lineOf(reference)).toBe(staffCopy.ipd.fieldErrors.reference);
     expect(document.activeElement).toBe(reference);
@@ -133,7 +155,7 @@ describe('the approvals screen', () => {
     const dialog = screen.getByRole('dialog');
     const submit = () => within(dialog).getByRole('button', { name: copy.decline });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(copy.needNote);
+    expect(banner(dialog)).toBeNull();
     expect(lineOf(screen.getByLabelText(copy.declineNote))).toBe(staffCopy.ipd.fieldErrors.reason);
     fireEvent.change(screen.getByLabelText(copy.declineNote), { target: { value: 'Not yet' } });
     await act(async () => {
@@ -267,15 +289,16 @@ describe('asking for a deposit refund', () => {
     const submit = () => within(dialog).getByRole('button', { name: money.requestRefund });
     fireEvent.change(amount, { target: { value: '301' } });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(fill(money.aboveRefundable, { amount: formatPaise(30_000) }));
+    expect(banner(dialog)).toBeNull();
     // both bad boxes say so at once, and the first one takes the focus
     const reason = screen.getByLabelText(money.refundReason);
-    expect(lineOf(amount)).toBe(staffCopy.ipd.fieldErrors.overRefundable);
+    // the limit, with its figure, is on the box
+    expect(lineOf(amount)).toBe(fill(money.aboveRefundable, { amount: formatPaise(30_000) }));
     expect(lineOf(reason)).toBe(staffCopy.ipd.fieldErrors.reason);
     expect(document.activeElement).toBe(amount);
     fireEvent.change(amount, { target: { value: '300' } });
     fireEvent.click(submit());
-    expect(banner(dialog)).toBe(money.needReason);
+    expect(banner(dialog)).toBeNull();
     expect(lineOf(amount)).toBeNull();
     expect(document.activeElement).toBe(reason);
     fireEvent.change(screen.getByLabelText(money.refundReason), {

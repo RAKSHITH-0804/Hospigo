@@ -312,6 +312,9 @@ export const coreCopy = {
       fieldPlaceholder: 'Type here',
     },
   },
+  searchSelect: {
+    noMatch: 'Nothing matches. Try other words.',
+  },
   calendar: {
     placeholder: 'Choose a date',
     dialogTitle: 'Choose a date',

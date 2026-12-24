@@ -12,6 +12,12 @@ Found while sweeping the whole app on `feature/ipd-ui-polish`. Nothing here has 
 - **Offers:** a minimum bill like "1,000" is dropped silently, so the offer applies to any bill (`pharmacy/offers-screen.tsx`).
 - **Purchase orders, Receive delivery:** a filled row without a batch number is left out without a word (`pharmacy/purchase-orders-screen.tsx`).
 
+- **Inpatient, "Correct admission time" to an earlier time:** the added days are charged to the first bed without
+  checking that it was free then, so two patients can be charged room rent for one bed and day
+  (`ipd-day-count.ts`, `ipd-admissions.service.ts`). Needs a decision; money review gate.
+- **Inpatient, "Correct admission time" to a later time:** the taken-back days can leave the discounts above the
+  charges; nothing refuses the change, and later money actions are then refused.
+
 ### Wrong data saved
 
 - **New scan order, new patient:** an empty age saves as age 0 (`investigations/new-scan-order.tsx`).

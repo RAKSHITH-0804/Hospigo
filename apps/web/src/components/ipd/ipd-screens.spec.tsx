@@ -272,7 +272,9 @@ describe('IPD setup', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: copy.save }));
     });
     const name = within(dialog).getByLabelText(copy.categories.name);
-    expect(lineOf(name)).toBe(staffCopy.ipd.fieldErrors.nameUsed);
+    // a clash says more than "already used": its box takes the whole sentence, once
+    expect(lineOf(name)).toBe(staffCopy.ipd.errors.conflicts.NAME_USED);
+    expect(banner(dialog)).toBeNull();
     expect(document.activeElement).toBe(name);
     fireEvent.click(within(dialog).getByRole('button', { name: copy.cancel }));
     dialog = openAdd();

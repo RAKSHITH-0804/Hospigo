@@ -197,7 +197,7 @@ describe('NumberSeriesScreen', () => {
     });
     fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: 'abc' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.saveStart }));
-    expect(banner(dialog)).toBe(copy.startInvalid);
+    expect(banner(dialog)).toBeNull();
     // the empty reason is marked in the same go; the first bad box takes the focus
     const start = within(dialog).getByLabelText(copy.startLabel);
     expect(lineOf(start)).toBe(copy.fieldErrors.startWhole);
@@ -230,10 +230,12 @@ describe('NumberSeriesScreen', () => {
     fireEvent.change(within(dialog).getByLabelText(copy.startLabel), { target: { value: '5' } });
     fireEvent.change(within(dialog).getByLabelText(copy.reasonLabel), { target: { value: 'x' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.saveStart }));
-    await waitFor(() => expect(banner(dialog)).toBe(errors.conflicts.NOT_RAISING));
-    expect(lineOf(within(dialog).getByLabelText(copy.startLabel))).toBe(
-      copy.fieldErrors.startHigher,
+    await waitFor(() =>
+      expect(lineOf(within(dialog).getByLabelText(copy.startLabel))).toBe(
+        errors.conflicts.NOT_RAISING,
+      ),
     );
+    expect(banner(dialog)).toBeNull();
   });
 
   it('an empty or half-typed start number is marked, never a crash', () => {
