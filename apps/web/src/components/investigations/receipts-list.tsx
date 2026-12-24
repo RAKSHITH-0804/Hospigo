@@ -139,6 +139,7 @@ export function ReceiptsList({
     },
     {
       id: 'amount',
+      labelOnPhone: true,
       header: copy.columns.amount,
       cell: (r) => (
         <div className="flex flex-col">

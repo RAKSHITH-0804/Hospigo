@@ -301,7 +301,12 @@ export function BillsPanel({
       header: copy.dateCaption,
       cell: (b) => formatDateOnly(b.billDate.slice(0, 10)),
     },
-    { id: 'amount', header: copy.amountCaption, cell: (b) => formatPaise(b.totalPaise) },
+    {
+      id: 'amount',
+      labelOnPhone: true,
+      header: copy.amountCaption,
+      cell: (b) => formatPaise(b.totalPaise),
+    },
     {
       id: 'status',
       header: copy.statusCaption,

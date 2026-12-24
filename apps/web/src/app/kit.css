@@ -2068,10 +2068,17 @@ h1.type-heading {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* a smaller laptop: the sidebar already names the hospital, so its crumb makes way for the page's own name */
+/* a smaller laptop: the open sidebar already names the hospital, so its crumb makes way for the page's own name */
 @media (width < 80rem) {
-  .shell-topbar-crumbs .kit-breadcrumb li:first-child:nth-last-child(n + 3),
-  .shell-topbar-crumbs .kit-breadcrumb li:first-child:nth-last-child(n + 3) + li::before {
+  body:not(:has(.shell-sidebar-title.is-collapsed))
+    .shell-topbar-crumbs
+    .kit-breadcrumb
+    li:first-child:nth-last-child(n + 3),
+  body:not(:has(.shell-sidebar-title.is-collapsed))
+    .shell-topbar-crumbs
+    .kit-breadcrumb
+    li:first-child:nth-last-child(n + 3)
+    + li::before {
     display: none;
   }
 }

@@ -296,6 +296,12 @@ a[data-slot='button'] {
   box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
 }
 
+/* a link styled as a button has a real button's weight and shadow; its height stays with its own classes */
+.ui-btn:where(a:not(.ui-btn-link)) {
+  font-weight: 600;
+  box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
+}
+
 /* ---------------------------------------------------------------- tables */
 .data-table,
 .report-table {

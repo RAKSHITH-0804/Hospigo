@@ -159,6 +159,7 @@ export function RxInbox({
     },
     {
       id: 'token',
+      labelOnPhone: true,
       header: copy.table.token,
       cell: (r) => (r.token ? r.token : copy.none),
       nowrap: true,
@@ -171,6 +172,7 @@ export function RxInbox({
     },
     {
       id: 'items',
+      labelOnPhone: true,
       header: copy.table.items,
       cell: (r) => `${r.pendingCount} of ${r.lineCount}`,
       nowrap: true,

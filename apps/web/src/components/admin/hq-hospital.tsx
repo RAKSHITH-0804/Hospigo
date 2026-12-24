@@ -346,6 +346,7 @@ function SuperAdminTab({
             },
             {
               id: 'last',
+              labelOnPhone: true,
               header: staffCopy.hqUi.users.colLastSignIn,
               cell: (user) =>
                 user.lastLoginAt ? formatDateTime(user.lastLoginAt) : copy.neverSignedIn,

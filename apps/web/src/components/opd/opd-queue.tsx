@@ -215,6 +215,7 @@ export function OpdQueue({
     },
     {
       id: 'vitals',
+      labelOnPhone: true,
       header: copy.colVitals,
       cell: (v) => {
         // A finished visit without vitals is not "pending" any more: nobody recorded them.

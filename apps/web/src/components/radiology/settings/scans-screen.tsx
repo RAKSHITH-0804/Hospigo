@@ -223,6 +223,7 @@ export function ScansScreen({
     },
     {
       id: 'price',
+      labelOnPhone: true,
       header: copy.columns.price,
       cell: (r) => (
         <div className="flex flex-col">

@@ -231,12 +231,14 @@ export function SuppliersScreen({
     },
     {
       id: 'gstin',
+      labelOnPhone: true,
       header: copy.columns.gstin,
       hideOnPhone: true,
       cell: (r) => r.gstin ?? copy.none,
     },
     {
       id: 'licence',
+      labelOnPhone: true,
       header: copy.columns.licence,
       hideOnPhone: true,
       cell: (r) => r.drugLicenceNo ?? copy.none,

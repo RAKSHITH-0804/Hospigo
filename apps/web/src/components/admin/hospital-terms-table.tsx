@@ -53,9 +53,15 @@ export function HospitalTermsTable({
       header: copy.termsColTerm,
       cell: (r) => <span className="font-semibold">{r.key}</span>,
     },
-    { id: 'default', header: copy.termsColDefault, cell: (r) => defaults[r.key] },
+    {
+      id: 'default',
+      labelOnPhone: true,
+      header: copy.termsColDefault,
+      cell: (r) => defaults[r.key],
+    },
     {
       id: 'own',
+      labelOnPhone: true,
       header: copy.termsColOwn,
       cell: (r) =>
         items?.[r.key] ? (

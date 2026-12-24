@@ -627,6 +627,7 @@ export function IpdSetupScreen({
                   },
                   {
                     id: 'gender',
+                    labelOnPhone: true,
                     header: wardCopy.gender,
                     cell: (w) => staffCopy.ipd.genders[w.gender],
                   },
@@ -807,6 +808,7 @@ export function IpdSetupScreen({
                   },
                   {
                     id: 'fee',
+                    labelOnPhone: true,
                     header: copy.visitFees.fee,
                     align: 'end',
                     cell: (v) => (

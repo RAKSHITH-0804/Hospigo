@@ -43,8 +43,18 @@ export function VisitTestsPanel({
   const billColumns: DataTableColumn<BillView>[] = [
     { id: 'bill', header: copy.colBill, cell: (b) => b.billNumber },
     { id: 'date', header: copy.colDate, cell: (b) => formatDateOnly(b.billDate) },
-    { id: 'total', header: copy.colTotal, cell: (b) => formatPaise(b.totalPaise) },
-    { id: 'refunded', header: copy.colRefunded, cell: (b) => formatPaise(b.refundedPaise) },
+    {
+      id: 'total',
+      labelOnPhone: true,
+      header: copy.colTotal,
+      cell: (b) => formatPaise(b.totalPaise),
+    },
+    {
+      id: 'refunded',
+      labelOnPhone: true,
+      header: copy.colRefunded,
+      cell: (b) => formatPaise(b.refundedPaise),
+    },
     {
       id: 'receipt',
       header: copy.print,

@@ -4894,6 +4894,12 @@
     box-shadow: none;
     white-space: normal;
   }
+  /* the first column sticks to the left only while the table scrolls sideways */
+  & .ui-table tbody td:first-child {
+    position: static;
+    background: transparent;
+    box-shadow: none;
+  }
   /* an amount says nothing on its own: it keeps its column name */
   & .ui-table td.data-table-label:not(:empty)::before {
     content: attr(data-label) ': ';

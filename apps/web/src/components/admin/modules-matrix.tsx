@@ -207,6 +207,8 @@ export function ModulesMatrix({
     {
       id: 'hospital',
       header: copy.columnHospital,
+      // stacked on a phone, a bare On/Off switch must say whose it is
+      labelOnPhone: true,
       cell: (row) => {
         const held = draft.held.includes(row.id);
         return (
@@ -224,6 +226,7 @@ export function ModulesMatrix({
     ...branches.map((branch): DataTableColumn<ModuleRow> => ({
       id: `branch-${branch.id}`,
       header: `${branch.name} · ${branch.code}`,
+      labelOnPhone: true,
       cell: (row) => {
         const held = draft.held.includes(row.id);
         const value = on(draft, branch.id, row.id);

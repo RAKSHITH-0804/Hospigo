@@ -219,6 +219,7 @@ export function PricesScreen({
     { id: 'type', header: copy.columns.type, cell: (row) => typeText(row), hideOnPhone: true },
     {
       id: 'current',
+      labelOnPhone: true,
       header: copy.columns.current,
       nowrap: true,
       cell: (row) =>
@@ -246,6 +247,7 @@ export function PricesScreen({
     },
     {
       id: 'since',
+      labelOnPhone: true,
       header: copy.columns.since,
       hideOnPhone: true,
       nowrap: true,
@@ -253,6 +255,7 @@ export function PricesScreen({
     },
     {
       id: 'next',
+      labelOnPhone: true,
       header: copy.columns.next,
       hideOnPhone: true,
       cell: (row) =>

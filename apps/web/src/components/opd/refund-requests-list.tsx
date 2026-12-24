@@ -119,6 +119,7 @@ export function RefundRequestsList({
     },
     {
       id: 'amount',
+      labelOnPhone: true,
       header: copy.colAmount,
       cell: (r) => (
         <div className="flex flex-col">
