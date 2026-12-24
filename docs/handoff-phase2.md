@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Protect the Super Admin and Admin, step 1 (24 Dec 2026)
+
+On `fix/protect-super-admin` (from `develop`, not pushed), no migration and no grant. Plan and the 11 approved answers: [security/protect-super-admin-plan.md](security/protect-super-admin-plan.md); decisions: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md). Every `/staff` write goes through `modules/staff/account-guard.ts`; a new one must too (a test lists the routes). Rule for new email lookups: `sameEmail()` from `common/email-match.ts`.
+
+**Next:** Rakshith's review and manual test ([guide](guides/manual-test-protect-super-admin.md)), then step 2 (roles and doctor screens). Until step 2 a custom role holding `role.write` can strip or add the Admin codes on roles. Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
+
 ### IPD screens tidy-up (24 Dec 2026)
 
 On `feature/ipd-ui-polish` (from `develop`, web only, not pushed): square bed boxes, bordered row buttons, per-field messages on inpatient forms and Bill numbers. No API, database, permission or role change. Rule for new forms: mark the bad box with the `error` prop of the shared fields and `useFieldErrors` (`components/ui/field-errors.ts`); the message at the top stays.

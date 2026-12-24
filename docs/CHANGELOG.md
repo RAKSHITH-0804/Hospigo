@@ -1,5 +1,13 @@
 # Changelog
 
+## 24 Dec 2026 (protect the Super Admin and Admin, step 1; branch fix/protect-super-admin, not pushed)
+
+- Only a Super Admin can now change a Super Admin or an Admin (anyone whose role can manage accounts or roles), or make someone one. Before, an Admin of the whole hospital could change a Super Admin's email address and take the account.
+- Making someone an Admin asks the Super Admin to confirm the email address; the person's old password, links and sessions end and they get an activation link.
+- Your own email is changed in My profile only. The last Super Admin who can sign in cannot be switched off or demoted, also when two people try at once.
+- An address with `_` in it no longer matches other addresses at sign-in, Forgot password or the "already used" check.
+- Activity log: staff refusals are said in words, with the staff code. Before release run [security/go-live-account-check.md](security/go-live-account-check.md).
+
 ## 24 Dec 2026 (IPD screens tidy-up and activity log wording; branch feature/ipd-ui-polish, not pushed)
 
 - Bed numbers are square boxes of one size, in IPD setup and in the bed picker (the picker now names each ward or room above its boxes).
