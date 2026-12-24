@@ -1811,6 +1811,16 @@ h1.type-heading {
 .overview-table .overview-num {
   text-align: end;
 }
+/* on a phone the five columns of Recent visits fit the card */
+@media (width < 40rem) {
+  .overview-table th,
+  .overview-table td {
+    padding-inline: var(--sp-1);
+  }
+  .overview-table th {
+    letter-spacing: normal;
+  }
+}
 .record-view-all {
   margin-top: var(--sp-2);
   padding: 0;

@@ -326,7 +326,13 @@ export function ActivityLogView({
           {filtered ? copy.empty : copy.emptyAll}
         </p>
       ) : (
-        <DataTable<ActivityItem> caption={copy.title} rows={rows} columns={columns} stackOnPhone />
+        <DataTable<ActivityItem>
+          caption={copy.title}
+          rows={rows}
+          columns={columns}
+          stackOnPhone
+          stacksBelow="medium"
+        />
       )}
       <div className="activity-foot">
         <span className="type-small text-muted-foreground" role="status">
