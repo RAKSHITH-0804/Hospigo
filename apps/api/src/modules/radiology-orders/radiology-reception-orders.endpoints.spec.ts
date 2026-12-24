@@ -462,7 +462,8 @@ describe('Radiology: scan order raised at the reception (HTTP)', () => {
 
       const res = await create({ referredByDoctorProfileId: k.A.doctorProfile });
       await bill(res.body.visitId);
-      const day = new Date().toISOString().slice(0, 10);
+      // the hospital's day (IST): the UTC day is still yesterday until 05:30
+      const day = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
       const report = await k
         .http()
         .get(`/opd/reports/daily-collection?date=${day}`)
@@ -475,13 +476,12 @@ describe('Radiology: scan order raised at the reception (HTTP)', () => {
         report.body.byBillType.find((r: Loose) => r.key === 'INVESTIGATION')?.collectedPaise,
       ).toBeGreaterThan(0);
       // the scan orders are not visits and not the doctor's numbers: only the real consultations are counted
-      const ist = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
       const consultations = await k.owner.opdVisit.count({
         where: {
           tenantId: k.A.tenant,
           branchId: k.A.main,
           visitType: { not: 'SCAN_ORDER' },
-          visitDate: new Date(`${ist}T00:00:00.000Z`),
+          visitDate: new Date(`${day}T00:00:00.000Z`),
         },
       });
       expect(report.body.counts.visits).toBe(consultations);
