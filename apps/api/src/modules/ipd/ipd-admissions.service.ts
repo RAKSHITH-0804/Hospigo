@@ -36,6 +36,7 @@ import {
   reverseDailyCharges,
 } from './ipd-bring-up-to-date';
 import { conflict, invalid, ipdError, isUniqueViolation, notFound } from './ipd-errors';
+import { IpdWaitingService } from './ipd-waiting.service';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
 
@@ -159,6 +160,7 @@ export class IpdAdmissionsService {
     private readonly access: AccessService,
     private readonly numbering: NumberSeriesService,
     private readonly activity: ActivityService,
+    private readonly waitingService: IpdWaitingService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -959,11 +961,12 @@ export class IpdAdmissionsService {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
     const may = (code: string) => this.access.can(code, actor.branchId, IPD_MODULE);
     // each extra figure goes only to who may act on it
-    const [seesMoney, approves, writesTally, signsTally] = await Promise.all([
+    const [seesMoney, writesTally, signsTally, waitingFor] = await Promise.all([
       may(IPD_PERMISSIONS.chargesRead),
-      may(IPD_PERMISSIONS.refundsApprove),
       may(IPD_PERMISSIONS.tallyWrite),
       may(IPD_PERMISSIONS.tallySign),
+      // the same numbers as the bell and the Home dashboard
+      this.waitingService.counts(actor),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
       // a doctor who signs is counted their own days, which the signing screen lists; others the branch's
@@ -1016,13 +1019,7 @@ export class IpdAdmissionsService {
         // counts only, no patient
         admissionsByDay: week.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
         ...(seesMoney ? { money: await moneyToday(tx, branch, startOfDay) } : {}),
-        ...(approves
-          ? {
-              refundsToApprove: await tx.refundRequest.count({
-                where: { ...branch, admissionId: { not: null }, status: 'REQUESTED' },
-              }),
-            }
-          : {}),
+        ...waitingFor,
         ...(writesTally || signsTally
           ? {
               tallyDaysToSign: await tallyDaysToSign(tx, branch, own?.id),

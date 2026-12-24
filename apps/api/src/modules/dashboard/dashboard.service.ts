@@ -2,6 +2,7 @@ import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { IpdWaitingService, type IpdWaiting } from '../ipd/ipd-waiting.service';
 import { ownDoctorId } from '../opd-clinical/clinical-visit';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import type { Actor } from '../opd-visits/opd-visits.service';
@@ -44,7 +45,19 @@ export type DashboardSummary = {
   vitals: { waiting: number; recordedToday: number } | null;
   doctor: { myWaiting: number; mySeenToday: number } | null;
   pendingApprovals: number | null;
+  /**
+   * What waits for an Admin in Inpatient, of the ACTIVE branch (also in the all-branches view); null when the
+   * caller may act on none of it.
+   */
+  ipd: IpdWaiting | null;
 };
+
+/** The Home dashboard shows numbers only, never which admissions; null when there is nothing to tell. */
+function countsOnly(waiting: IpdWaiting): IpdWaiting | null {
+  const counts = { ...waiting };
+  delete counts.discountAdmissions;
+  return Object.keys(counts).length > 0 ? counts : null;
+}
 
 /**
  * Step 2.1d: the numbers behind the dashboards. Everything is counted from real rows of the active
@@ -56,6 +69,7 @@ export class DashboardService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
+    private readonly ipdWaiting: IpdWaitingService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -75,11 +89,12 @@ export class DashboardService {
       }
     }
     const inScope = { in: scopeIds };
-    const [money, queue, vitalsRead, approvals] = await Promise.all([
+    const [money, queue, vitalsRead, approvals, ipd] = await Promise.all([
       this.access.can('opd.billing.read', actor.branchId, 'OPD'),
       this.access.can('opd.visits.read', actor.branchId, 'OPD'),
       this.access.can('opd.vitals.read', actor.branchId, 'OPD'),
       this.access.can('opd.refunds.approve', actor.branchId, 'OPD'),
+      this.ipdWaiting.counts(actor),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
       const settings = await tx.opdSettings.findFirst({ where: { tenantId: actor.tenantId } });
@@ -236,6 +251,7 @@ export class DashboardService {
                 ).length,
               },
         pendingApprovals,
+        ipd: countsOnly(ipd),
       };
     });
   }

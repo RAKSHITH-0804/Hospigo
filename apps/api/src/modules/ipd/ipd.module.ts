@@ -17,6 +17,8 @@ import { IpdSetupController } from './ipd-setup.controller';
 import { IpdSetupService } from './ipd-setup.service';
 import { IpdTallyController } from './ipd-tally.controller';
 import { IpdTallyService } from './ipd-tally.service';
+import { IpdWaitingController } from './ipd-waiting.controller';
+import { IpdWaitingService } from './ipd-waiting.service';
 
 /** Inpatient: wards, rooms, beds, room rates and (later steps) admissions. */
 @Module({
@@ -28,6 +30,7 @@ import { IpdTallyService } from './ipd-tally.service';
     IpdDepositsController,
     IpdRefundsController,
     IpdTallyController,
+    IpdWaitingController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -39,6 +42,9 @@ import { IpdTallyService } from './ipd-tally.service';
     IpdDepositsService,
     IpdRefundsService,
     IpdTallyService,
+    IpdWaitingService,
   ],
+  // the Home dashboard shows the same numbers
+  exports: [IpdWaitingService],
 })
 export class IpdModule {}

@@ -342,6 +342,9 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/receipts/:id/print': 'print a deposit receipt',
   'GET /ipd/refund-requests': 'open the refund approvals',
   'GET /ipd/admissions/:id/refund-now': 'open a refund by one person',
+  'GET /ipd/waiting/refunds': 'count the waiting deposit refunds',
+  'GET /ipd/waiting/discounts': 'count the discounts above charges',
+  'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
 };
 
