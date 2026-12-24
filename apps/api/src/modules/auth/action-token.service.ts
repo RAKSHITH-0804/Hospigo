@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { ApiEnv } from '../../config/env';
 import { runWithContext } from '../../common/request-context';
 import { HqPrismaService } from '../../database/hq-prisma.service';
-import { TenantDb } from '../../database/tenant-db';
+import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AuthActionPurpose } from '../../generated/prisma';
 import type { AuthConfig } from './auth.config';
 import { PasswordService } from './password.service';
@@ -50,13 +50,17 @@ export class ActionTokenService {
   /**
    * Create hospital action token. Invalidates earlier unused tokens of the same purpose.
    * Returns the raw token for the email link only (never store or log it).
+   * With `on`, it is written in that transaction (of the same hospital) instead of its own.
    */
-  async createHospitalToken(input: {
-    tenantId: string;
-    userId: string;
-    purpose: AuthActionPurpose;
-    requestId: string;
-  }): Promise<{ rawToken: string }> {
+  async createHospitalToken(
+    input: {
+      tenantId: string;
+      userId: string;
+      purpose: AuthActionPurpose;
+      requestId: string;
+    },
+    on?: TenantTx,
+  ): Promise<{ rawToken: string }> {
     const ttlSec =
       input.purpose === AuthActionPurpose.ACTIVATION
         ? this.auth.activationLinkTtlSec
@@ -67,37 +71,41 @@ export class ActionTokenService {
     const expiresAt = new Date(Date.now() + ttlSec * 1000);
     const rawToken = `h.${input.tenantId}.${tokenId}.${secret}`;
 
-    await runWithContext(
-      {
-        tenantId: input.tenantId,
-        userId: input.userId,
-        kind: 'HOSPITAL',
-        activeBranchId: null,
-        requestId: input.requestId,
-      },
-      async () => {
-        await this.tenantDb.withTenant(async (tx) => {
-          await tx.authActionToken.updateMany({
-            where: {
-              userId: input.userId,
-              purpose: input.purpose,
-              usedAt: null,
-            },
-            data: { usedAt: new Date() },
-          });
-          await tx.authActionToken.create({
-            data: {
-              id: tokenId,
-              tenantId: input.tenantId,
-              userId: input.userId,
-              purpose: input.purpose,
-              tokenHash,
-              expiresAt,
-            },
-          });
-        });
-      },
-    );
+    const write = async (tx: TenantTx): Promise<void> => {
+      await tx.authActionToken.updateMany({
+        where: {
+          userId: input.userId,
+          purpose: input.purpose,
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
+      await tx.authActionToken.create({
+        data: {
+          id: tokenId,
+          tenantId: input.tenantId,
+          userId: input.userId,
+          purpose: input.purpose,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    };
+
+    if (on) {
+      await write(on);
+    } else {
+      await runWithContext(
+        {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          kind: 'HOSPITAL',
+          activeBranchId: null,
+          requestId: input.requestId,
+        },
+        () => this.tenantDb.withTenant(write),
+      );
+    }
 
     return { rawToken };
   }

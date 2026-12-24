@@ -74,28 +74,32 @@ export class MailProcessor implements OnModuleInit, OnModuleDestroy {
         requestId,
       },
       async () => {
-        const user = await this.tenantDb.withTenant((tx) =>
-          tx.user.findFirst({ where: { id: userId, isActive: true } }),
-        );
-        if (!user) {
+        const purpose =
+          kind === 'ACTIVATION' ? AuthActionPurpose.ACTIVATION : AuthActionPurpose.PASSWORD_RESET;
+        // Address and link in ONE transaction that holds the person: a promotion either waits and
+        // cancels this link, or has finished and the address read here is the new one. KEY SHARE, not SHARE:
+        // someone submitting a link holds its row and then saves the person, and must not wait for this.
+        const made = await this.tenantDb.withTenant(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE tenant_id = ${tenantId} AND id = ${userId} FOR KEY SHARE`;
+          const user = await tx.user.findFirst({ where: { id: userId, isActive: true } });
+          if (!user) return null;
+          const { rawToken } = await this.tokens.createHospitalToken(
+            { tenantId, userId, purpose, requestId },
+            tx,
+          );
+          return { email: user.email, rawToken };
+        });
+        if (!made) {
           this.logger.warn(`Mail job skipped missing user userId=${userId}`);
           return;
         }
-        const purpose =
-          kind === 'ACTIVATION' ? AuthActionPurpose.ACTIVATION : AuthActionPurpose.PASSWORD_RESET;
-        const { rawToken } = await this.tokens.createHospitalToken({
-          tenantId,
-          userId,
-          purpose,
-          requestId,
-        });
         const link =
           kind === 'ACTIVATION'
-            ? this.tokens.buildActivationLink(rawToken)
-            : this.tokens.buildResetLink(rawToken);
+            ? this.tokens.buildActivationLink(made.rawToken)
+            : this.tokens.buildResetLink(made.rawToken);
         const content = kind === 'ACTIVATION' ? activationEmail(link) : passwordResetEmail(link);
         await this.mail.send({
-          to: user.email,
+          to: made.email,
           subject: content.subject,
           text: content.text,
           html: content.html,

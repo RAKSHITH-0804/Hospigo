@@ -10,6 +10,10 @@ import path from 'node:path';
  */
 const RAW_SQL_ALLOWLIST = new Map<string, string>([
   [
+    'modules/mail/mail.processor.ts',
+    "Activation and reset mails: FOR KEY SHARE lock of the person's row (tenant and id filtered) while the link is written, values as parameters, on a TenantDb tx",
+  ],
+  [
     'modules/staff/account-guard.ts',
     "Staff writes: one advisory lock per hospital and the FOR UPDATE lock of the person's row (tenant and id filtered), values as parameters, on the caller TenantDb tx",
   ],
