@@ -15,7 +15,7 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
   ],
   [
     'modules/staff/account-guard.ts',
-    "Staff writes: one advisory lock per hospital and the FOR UPDATE lock of the person's row (tenant and id filtered), values as parameters, on the caller TenantDb tx",
+    "Staff and role writes: one advisory lock per hospital, one per person while sign-in links are written or cancelled, and the FOR UPDATE lock of the person's row (tenant and id filtered), values as parameters, on the caller TenantDb tx",
   ],
   [
     'modules/indigo/hq-activity.service.ts',

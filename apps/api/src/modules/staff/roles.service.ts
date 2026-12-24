@@ -3,6 +3,14 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import {
+  guardRoleChange,
+  holdsAdminCode,
+  isSuperAdmin,
+  openGuard,
+  ordinaryHolders,
+  signOutAll,
+} from './account-guard';
+import {
   FLOOR_PERMISSION_CODES,
   ROLE_TEMPLATES,
   STAFF_LIMITS,
@@ -23,6 +31,8 @@ export type RoleView = {
   isActive: boolean;
   permissionCodes: string[];
   assignedCount: number;
+  /** Holds an Admin power and the caller is not a Super Admin: they may not change it. */
+  locked: boolean;
 };
 
 export type CatalogPermission = { code: string; description: string; group: string };
@@ -41,10 +51,15 @@ function slugOf(name: string): string {
 }
 
 /**
- * Roles of a hospital. The two system roles (SuperAdmin, Branch Admin) are read only. A SuperAdmin
- * (hospital-wide `role.write`) makes and changes the hospital's own roles by ticking permissions.
+ * Roles of a hospital. The two system roles (SuperAdmin, Branch Admin) are read only. A person with
+ * hospital-wide `role.write` makes and changes the hospital's own roles by ticking permissions.
  * Nobody can give a permission they do not hold, except the daily-work permissions of the floor
  * (see `FLOOR_PERMISSION_CODES`), which the Admin roles are kept away from on purpose.
+ *
+ * A role that holds an Admin power (`user.write` or `role.write`) is made, changed and switched by a
+ * Super Admin only (`account-guard.ts`). Writes run under the hospital's staff lock, so a role cannot
+ * change while it is being given to someone. Adding an Admin power to a role people hold signs
+ * those people out.
  */
 @Injectable()
 export class RolesService {
@@ -56,10 +71,13 @@ export class RolesService {
   async list(actor: Actor): Promise<{
     items: RoleView[];
     canWrite: boolean;
+    /** Only a Super Admin may tick `user.write` or `role.write`. */
+    canMakeAdminRoles: boolean;
     limits: { nameMax: number; descriptionMax: number; maxCustomRoles: number };
   }> {
     const canWrite = await this.isWide('role.write');
     return this.tenantDb.withTenant(async (tx) => {
+      const superAdmin = await isSuperAdmin(tx, actor);
       const rows = await tx.role.findMany({
         // the retired roles are never shown
         where: { tenantId: actor.tenantId, code: { notIn: [...RETIRED_ROLE_CODES] } },
@@ -67,8 +85,9 @@ export class RolesService {
         orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
       });
       return {
-        items: rows.map(toRoleView),
+        items: rows.map((row) => toRoleView(row, superAdmin)),
         canWrite,
+        canMakeAdminRoles: superAdmin,
         limits: {
           nameMax: STAFF_LIMITS.roleNameMax,
           descriptionMax: STAFF_LIMITS.roleDescriptionMax,
@@ -120,6 +139,8 @@ export class RolesService {
     const permissionCodes = this.readPermissionCodes(body.permissionCodes);
 
     const id = await this.tenantDb.withTenant(async (tx) => {
+      // first, so that an attempt is logged as what it was and not as a name already used
+      guardRoleChange(await openGuard(tx, actor), [], permissionCodes);
       const roles = await tx.role.findMany({
         where: { tenantId: actor.tenantId },
         select: { code: true, name: true, isSystem: true },
@@ -176,7 +197,15 @@ export class RolesService {
     }
 
     await this.tenantDb.withTenant(async (tx) => {
+      const gate = await openGuard(tx, actor);
       const role = await this.customRole(tx, actor, id);
+      const before = await this.codesOfRole(tx, actor.tenantId, id);
+      guardRoleChange(gate, before, permissionCodes ?? before);
+      // the people this change makes into Admins, read while the role still is what it was
+      const raised =
+        permissionCodes && !holdsAdminCode(before) && holdsAdminCode(permissionCodes)
+          ? await ordinaryHolders(tx, actor.tenantId, id)
+          : [];
       if (name !== undefined) {
         const others = await tx.role.findMany({
           where: { tenantId: actor.tenantId, NOT: { id } },
@@ -223,7 +252,10 @@ export class RolesService {
           ...(description !== undefined ? { description } : {}),
         },
       });
+      // what was signed in before must not carry the new powers
+      await signOutAll(tx, actor.tenantId, raised);
       await this.audit(tx, actor, 'ROLE_CHANGE', id, {
+        ...(raised.length > 0 ? { signedOut: raised.length } : {}),
         changed: [
           ...(name !== undefined ? ['name'] : []),
           ...(description !== undefined ? ['description'] : []),
@@ -240,7 +272,9 @@ export class RolesService {
   async setActive(actor: Actor, id: string, active: boolean): Promise<RoleView> {
     await this.requireWide();
     await this.tenantDb.withTenant(async (tx) => {
+      const gate = await openGuard(tx, actor);
       const role = await this.customRole(tx, actor, id);
+      guardRoleChange(gate, await this.codesOfRole(tx, actor.tenantId, id));
       if (!active) {
         const inUse = await tx.roleAssignment.count({
           where: { tenantId: actor.tenantId, roleId: id, isActive: true },
@@ -350,14 +384,13 @@ export class RolesService {
   }
 
   private async one(actor: Actor, id: string): Promise<RoleView> {
-    return this.tenantDb.withTenant(async (tx) =>
-      toRoleView(
-        await tx.role.findFirstOrThrow({
-          where: { id, tenantId: actor.tenantId },
-          include: ROLE_INCLUDE,
-        }),
-      ),
-    );
+    return this.tenantDb.withTenant(async (tx) => {
+      const row = await tx.role.findFirstOrThrow({
+        where: { id, tenantId: actor.tenantId },
+        include: ROLE_INCLUDE,
+      });
+      return toRoleView(row, await isSuperAdmin(tx, actor));
+    });
   }
 
   private async audit(
@@ -381,16 +414,20 @@ export class RolesService {
   }
 }
 
-function toRoleView(row: {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  isSystem: boolean;
-  isActive: boolean;
-  permissions: Array<{ permission: { code: string } }>;
-  _count: { roleAssignments: number };
-}): RoleView {
+function toRoleView(
+  row: {
+    id: string;
+    code: string;
+    name: string;
+    description: string | null;
+    isSystem: boolean;
+    isActive: boolean;
+    permissions: Array<{ permission: { code: string } }>;
+    _count: { roleAssignments: number };
+  },
+  superAdmin: boolean,
+): RoleView {
+  const permissionCodes = row.permissions.map((p) => p.permission.code).sort();
   return {
     id: row.id,
     code: row.code,
@@ -398,7 +435,8 @@ function toRoleView(row: {
     description: row.description,
     isSystem: row.isSystem,
     isActive: row.isActive,
-    permissionCodes: row.permissions.map((p) => p.permission.code).sort(),
+    permissionCodes,
     assignedCount: row._count.roleAssignments,
+    locked: !superAdmin && holdsAdminCode(permissionCodes),
   };
 }

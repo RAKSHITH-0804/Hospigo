@@ -1,6 +1,7 @@
 /**
- * docs/security/protect-super-admin-plan.md, step 1: nobody but a Super Admin changes a Super Admin
- * or an Admin. The existing staff tests never act as a wide Admin against a Super Admin; these do.
+ * docs/security/protect-super-admin-plan.md, steps 1 and 2: nobody but a Super Admin changes a Super
+ * Admin or an Admin, on the Staff, Roles and Doctors screens. The existing staff tests never act as a
+ * wide Admin against a Super Admin; these do.
  */
 import 'reflect-metadata';
 import 'dotenv/config';
@@ -16,7 +17,10 @@ import { ensureSystemRolesForTenant } from '../../../prisma/seeds/reference';
 import { MailProcessor } from '../mail/mail.processor';
 import { MailService } from '../mail/mail.service';
 import { AuthRedisService } from '../auth/auth-redis.service';
-import { StaffController } from './staff.controller';
+import { makePng } from '../images/image-test.util';
+import { MAIL_PROVIDER, type MailMessage } from '../mail/mail.provider';
+import { STORAGE_SERVICE, type StorageService } from '../storage/storage.service';
+import { RolesController, StaffController } from './staff.controller';
 
 loadEnv({ path: path.resolve(process.cwd(), '../../.env') });
 loadEnv({ path: path.resolve(process.cwd(), '.env') });
@@ -70,6 +74,8 @@ type Hospital = {
     admin: string;
     userManager: string;
     roleMaker: string;
+    /** every account and role code, without being the Super Admin */
+    deputy: string;
     desk: string;
   };
 };
@@ -82,6 +88,8 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
   jest.setTimeout(300_000);
   const owner = createOwnerPrisma();
   const mails: Array<{ kind: string; userId: string }> = [];
+  /** what goes straight to a mailbox (the notice of a changed address) */
+  const outbox: MailMessage[] = [];
   let app: INestApplication;
   let tokenService: import('../auth/token.service').TokenService;
   let actionTokens: import('../auth/action-token.service').ActionTokenService;
@@ -114,6 +122,17 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
       include: { branches: true },
     });
     const tenant = hospital.id;
+    const opd = await owner.module.upsert({
+      where: { code: 'OPD' },
+      create: { code: 'OPD', name: 'Outpatient' },
+      update: { isActive: true },
+    });
+    await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId: opd.id } });
+    for (const b of hospital.branches) {
+      await owner.branchModule.create({
+        data: { tenantId: tenant, branchId: b.id, moduleId: opd.id, enabledByIndigo: true },
+      });
+    }
     const system = await ensureSystemRolesForTenant(owner, tenant);
     const custom = async (code: string, codes: string[]): Promise<string> => {
       const role = await owner.role.create({
@@ -137,6 +156,12 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
         admin: system.branchAdminRoleId,
         userManager: await custom('CUSTOM_USERS', ['user.read', 'user.write']),
         roleMaker: await custom('CUSTOM_ROLES', ['role.read', 'role.write']),
+        deputy: await custom('CUSTOM_DEPUTY', [
+          'user.read',
+          'user.write',
+          'role.read',
+          'role.write',
+        ]),
         desk: await custom('CUSTOM_DESK', ['patients.registry.read']),
       },
     };
@@ -219,6 +244,8 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
       })
       .overrideProvider(MailProcessor)
       .useValue({ onModuleInit: () => undefined, onModuleDestroy: async () => undefined })
+      .overrideProvider(MAIL_PROVIDER)
+      .useValue({ send: async (m: MailMessage) => void outbox.push(m) })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
     app.useGlobalPipes(
@@ -243,6 +270,7 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
 
   beforeEach(async () => {
     mails.length = 0;
+    outbox.length = 0;
     await redis.clearPrefixKeys();
   });
 
@@ -917,6 +945,454 @@ describe('protecting the Super Admin and Admin accounts (HTTP)', () => {
       expect(made.status).toBe(201);
       mails.length = 0;
       expect((await login(B, victim.email)).status).toBe(200);
+    });
+  });
+
+  // --------------------------------------------------------------------------------- step 2
+
+  const roleRow = async (roleId: string) => {
+    const row = await owner.role.findUniqueOrThrow({
+      where: { id: roleId },
+      include: { permissions: { where: { isActive: true }, select: { permissionId: true } } },
+    });
+    return {
+      name: row.name,
+      description: row.description,
+      isActive: row.isActive,
+      permissions: row.permissions.map((p) => p.permissionId).sort(),
+    };
+  };
+  const roleCount = (h: Hospital) => owner.role.count({ where: { tenantId: h.tenant } });
+
+  /** A custom role made straight in the database, for one test only. */
+  async function newRole(h: Hospital, codes: string[]): Promise<string> {
+    seq += 1;
+    const role = await owner.role.create({
+      data: { tenantId: h.tenant, code: `CUSTOM_T${seq}`, name: `Test role ${seq}` },
+    });
+    const perms = await owner.permission.findMany({ where: { code: { in: codes } } });
+    await owner.rolePermission.createMany({
+      data: perms.map((p) => ({ tenantId: h.tenant, roleId: role.id, permissionId: p.id })),
+    });
+    return role.id;
+  }
+
+  /** Holds every account and role code in the whole hospital, and is not the Super Admin. */
+  const deputy = () => person(B, { roleId: B.roles.deputy, wholeHospital: true });
+
+  const version = async (userId: string) =>
+    (await owner.user.findUniqueOrThrow({ where: { id: userId } })).tokenVersion;
+
+  /** Another write has reached a lock the open transaction holds. */
+  async function someoneWaits(): Promise<void> {
+    for (let tries = 0; tries < 400; tries += 1) {
+      const [row] = await owner.$queryRaw<Array<{ n: number }>>`
+        SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`;
+      if (row!.n > 0) return;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    throw new Error('nothing waited: the two writes did not overlap');
+  }
+
+  describe('G on /roles: only a Super Admin makes or changes a role with an Admin power', () => {
+    async function refusedWithOneLine(
+      actor: Person,
+      run: () => PromiseLike<Loose>,
+      reason: string,
+    ) {
+      const lines = (await failures(B, actor)).length;
+      refused(await run(), reason);
+      const after = await failures(B, actor);
+      expect(after.length).toBe(lines + 1);
+      expect(after.at(-1)!.metadata).toMatchObject({ reason });
+    }
+
+    it('refuses creating one, also under a name already used, and makes nothing', async () => {
+      const actor = await deputy();
+      const used = (await roleRow(B.roles.desk)).name;
+      for (const code of ['user.write', 'role.write']) {
+        for (const name of [`Helper ${code}`, used]) {
+          const count = await roleCount(B);
+          await refusedWithOneLine(
+            actor,
+            () => send('post', actor, '/roles', { name, permissionCodes: [code] }),
+            'ONLY_SUPER_ADMIN_MAKES_ADMIN',
+          );
+          expect(await roleCount(B)).toBe(count);
+        }
+      }
+    });
+
+    it('refuses every change to a role that holds one, so nobody can strip it', async () => {
+      const actor = await deputy();
+      for (const code of ['user.write', 'role.write']) {
+        const roleId = await newRole(B, [code, 'patients.registry.read']);
+        const held = await person(B, { roleId });
+        for (const [method, url, body] of [
+          ['put', `/roles/${roleId}`, { name: 'Renamed by someone else' }],
+          ['put', `/roles/${roleId}`, { description: 'New words' }],
+          ['put', `/roles/${roleId}`, { permissionCodes: ['patients.registry.read'] }],
+          ['post', `/roles/${roleId}/deactivate`, {}],
+          ['post', `/roles/${roleId}/reactivate`, {}],
+        ] as Array<[Method, string, unknown]>) {
+          const before = await roleRow(roleId);
+          await refusedWithOneLine(
+            actor,
+            () => send(method, actor, url, body),
+            'ADMIN_ROLE_PROTECTED',
+          );
+          expect(await roleRow(roleId)).toEqual(before);
+        }
+        expect(await version(held.id)).toBe(0);
+      }
+      // the person's own Admin role is one of them
+      await refusedWithOneLine(
+        actor,
+        () => send('put', actor, `/roles/${B.roles.deputy}`, { name: 'My own role' }),
+        'ADMIN_ROLE_PROTECTED',
+      );
+    });
+
+    it('refuses adding one to an ordinary role that people hold; nobody is signed out', async () => {
+      const actor = await deputy();
+      const roleId = await newRole(B, ['patients.registry.read']);
+      const holder = await person(B, { roleId });
+      const before = await roleRow(roleId);
+      await refusedWithOneLine(
+        actor,
+        () =>
+          send('put', actor, `/roles/${roleId}`, {
+            permissionCodes: ['patients.registry.read', 'user.write'],
+          }),
+        'ONLY_SUPER_ADMIN_MAKES_ADMIN',
+      );
+      expect(await roleRow(roleId)).toEqual(before);
+      expect(await version(holder.id)).toBe(0);
+    });
+
+    it('lets the same person make, change and switch ordinary roles', async () => {
+      const actor = await deputy();
+      const made = await send('post', actor, '/roles', {
+        name: 'Ward helper',
+        permissionCodes: ['patients.registry.read'],
+      });
+      expect(made.status).toBe(201);
+      const url = `/roles/${made.body.id}`;
+      expect((await send('put', actor, url, { name: 'Ward helper two' })).status).toBe(200);
+      expect((await send('post', actor, `${url}/deactivate`)).status).toBe(200);
+      expect((await send('post', actor, `${url}/reactivate`)).status).toBe(200);
+    });
+
+    it('says which roles are locked, and that only the Super Admin may tick the powers', async () => {
+      const actor = await deputy();
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const read = async (who: Person) =>
+        (
+          await http()
+            .get('/roles')
+            .set({ Authorization: `Bearer ${who.token}` })
+        ).body;
+      const forDeputy = await read(actor);
+      expect(forDeputy.canMakeAdminRoles).toBe(false);
+      const locked = (body: Loose, id: string) =>
+        body.items.find((r: Loose) => r.id === id).locked as boolean;
+      expect(locked(forDeputy, B.roles.userManager)).toBe(true);
+      expect(locked(forDeputy, B.roles.roleMaker)).toBe(true);
+      expect(locked(forDeputy, B.roles.admin)).toBe(true);
+      expect(locked(forDeputy, B.roles.desk)).toBe(false);
+      const forSuper = await read(sa);
+      expect(forSuper.canMakeAdminRoles).toBe(true);
+      expect(forSuper.items.filter((r: Loose) => r.locked)).toEqual([]);
+    });
+
+    it('signs out the people a role edit makes into Admins, and nobody else', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const roleId = await newRole(B, ['patients.registry.read']);
+      const holder = await person(B, { roleId });
+      const already = await person(B, { roleId });
+      await owner.roleAssignment.create({
+        data: {
+          tenantId: B.tenant,
+          userId: already.id,
+          roleId: B.roles.admin,
+          scopeType: 'BRANCH',
+        },
+      });
+      const outsider = await person(B, { roleId: B.roles.desk });
+      const signedIn = await login(B, holder.email);
+      expect(signedIn.status).toBe(200);
+      const meWith = (token: string) =>
+        http()
+          .get('/auth/me')
+          .set({ Authorization: `Bearer ${token}` });
+      expect((await meWith(signedIn.body.accessToken)).status).toBe(200);
+
+      const codes = ['patients.registry.read', 'user.read', 'user.write'];
+      const res = await send('put', sa, `/roles/${roleId}`, { permissionCodes: codes });
+      expect(res.status).toBe(200);
+
+      expect([
+        await version(holder.id),
+        await version(already.id),
+        await version(outsider.id),
+        await version(sa.id),
+      ]).toEqual([1, 0, 0, 0]);
+      expect((await meWith(signedIn.body.accessToken)).status).toBe(401);
+      expect((await meWith(holder.token)).status).toBe(401);
+      expect(
+        (await http().post('/auth/refresh').send({ refreshToken: signedIn.body.refreshToken }))
+          .status,
+      ).toBe(401);
+      // the password is kept: they sign in again and are an Admin now
+      expect((await login(B, holder.email)).status).toBe(200);
+      const line = await owner.auditLog.findFirstOrThrow({
+        where: { tenantId: B.tenant, action: 'ROLE_CHANGE', entityId: roleId },
+      });
+      expect(line.metadata).toMatchObject({ signedOut: 1 });
+
+      // taking the power away again signs nobody out: rights are read on every request
+      const back = await send('put', sa, `/roles/${roleId}`, {
+        permissionCodes: ['patients.registry.read'],
+      });
+      expect(back.status).toBe(200);
+      expect(await version(holder.id)).toBe(1);
+    });
+
+    it('waits for a staff write that is giving the role, and signs that person out too', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const roleId = await newRole(B, ['patients.registry.read']);
+      const late = await person(B, { roleId: B.roles.desk });
+      let pending: Promise<Loose> | undefined;
+      await owner.$transaction(
+        async (tx) => {
+          // what a staff write does: the hospital's lock, then the assignment
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`staff|${B.tenant}`}, 0))`;
+          await tx.roleAssignment.create({
+            data: { tenantId: B.tenant, userId: late.id, roleId, scopeType: 'BRANCH' },
+          });
+          pending = Promise.resolve(
+            send('put', sa, `/roles/${roleId}`, {
+              permissionCodes: ['patients.registry.read', 'role.write'],
+            }),
+          );
+          await someoneWaits();
+        },
+        { timeout: 30_000 },
+      );
+      expect((await pending!).status).toBe(200);
+      expect(await version(late.id)).toBe(1);
+    });
+
+    it('has no write route this file does not know about', () => {
+      const proto = RolesController.prototype as unknown as Record<string, object>;
+      const routes = Object.getOwnPropertyNames(proto)
+        .map((name) => proto[name]!)
+        .filter((handler) => Reflect.hasMetadata(METHOD_METADATA, handler))
+        .map((handler) => ({
+          method: RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as number],
+          path: Reflect.getMetadata(PATH_METADATA, handler) as string,
+        }))
+        .filter((r) => r.method !== 'GET')
+        .map((r) => `${r.method} ${r.path}`)
+        .sort();
+      // a new one belongs here AND behind account-guard.ts, with its refused cases above
+      expect(routes).toEqual(
+        ['POST /', 'PUT :id', 'POST :id/deactivate', 'POST :id/reactivate'].sort(),
+      );
+    });
+  });
+
+  describe("P on the Doctors screen: a Super Admin's or Admin's details and signature", () => {
+    async function doctor(h: Hospital, make: Make): Promise<Person & { profile: string }> {
+      const who = await person(h, make);
+      const profile = await owner.doctorProfile.create({
+        data: { tenantId: h.tenant, userId: who.id, code: `D${seq}-${stamp}`, department: 'ENT' },
+      });
+      return { ...who, profile: profile.id };
+    }
+    const picture = (who: Person, profile: string) =>
+      http()
+        .put(`/doctor-profiles/${profile}/signature`)
+        .set({ Authorization: `Bearer ${who.token}` })
+        .attach('file', makePng(240, 80, 200), { filename: 's.png', contentType: 'image/png' });
+    const stored = (profile: string) =>
+      owner.storedImage.findMany({
+        where: { doctorProfileId: profile },
+        select: { id: true, isCurrent: true },
+        orderBy: { id: 'asc' },
+      });
+    const details = (profile: string) =>
+      owner.doctorProfile.findUniqueOrThrow({ where: { id: profile } });
+
+    it('refuses an Admin every write, with one log line that names nobody', async () => {
+      const sa = await doctor(B, { roleId: B.roles.superAdmin });
+      const otherAdmin = await doctor(B, { roleId: B.roles.admin });
+      const manager = await doctor(B, { roleId: B.roles.userManager });
+      const admin = await person(B, { roleId: B.roles.admin });
+      for (const [target, reason] of [
+        [sa, 'SUPER_ADMIN_PROTECTED'],
+        [otherAdmin, 'ADMIN_PROTECTED'],
+        [manager, 'ADMIN_PROTECTED'],
+      ] as const) {
+        expect((await picture(sa, target.profile)).status).toBe(200);
+        const before = {
+          details: await details(target.profile),
+          pictures: await stored(target.profile),
+        };
+        for (const [what, run] of [
+          [
+            'details',
+            () =>
+              send('put', admin, `/doctor-profiles/${target.profile}`, {
+                printedName: 'Dr. Thief',
+              }),
+          ],
+          ['signature', () => picture(admin, target.profile)],
+          [
+            'remove signature',
+            () => send('post', admin, `/doctor-profiles/${target.profile}/signature/remove`),
+          ],
+        ] as Array<[string, () => PromiseLike<Loose>]>) {
+          const lines = (await failures(B, admin)).length;
+          const res = await run();
+          expect({ what, status: res.status, reason: res.body.reason }).toEqual({
+            what,
+            status: 409,
+            reason,
+          });
+          const after = await failures(B, admin);
+          expect({ what, lines: after.length }).toEqual({ what, lines: lines + 1 });
+          expect(after.at(-1)!).toMatchObject({
+            entityId: target.profile,
+            entityLabel: target.code,
+          });
+          expect(JSON.stringify(after.at(-1))).not.toContain('Thief');
+        }
+        expect(await details(target.profile)).toEqual(before.details);
+        expect(await stored(target.profile)).toEqual(before.pictures);
+      }
+    });
+
+    it('lets the Super Admin, and the doctor, do it; an Admin still manages ordinary doctors', async () => {
+      const sa = await person(B, { roleId: B.roles.superAdmin });
+      const admin = await doctor(B, { roleId: B.roles.admin });
+      const desk = await doctor(B, { roleId: B.roles.desk });
+      for (const [actor, target] of [
+        [sa, admin],
+        [admin, admin],
+        [admin, desk],
+      ] as const) {
+        const url = `/doctor-profiles/${target.profile}`;
+        expect((await send('put', actor, url, { printedName: 'Dr. A. Rao' })).status).toBe(200);
+        expect((await picture(actor, target.profile)).status).toBe(200);
+        expect((await send('post', actor, `${url}/signature/remove`)).status).toBe(200);
+      }
+    });
+
+    it("leaves timings and leave of a protected doctor open to an Admin (that is the clinic's work)", async () => {
+      const sa = await doctor(B, { roleId: B.roles.superAdmin });
+      const admin = await person(B, { roleId: B.roles.admin });
+      const res = await send('put', admin, `/opd/doctors/${sa.profile}/availability/switch`, {
+        availabilityOn: false,
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('marks the locked rows of the list', async () => {
+      const sa = await doctor(B, { roleId: B.roles.superAdmin });
+      const admin = await doctor(B, { roleId: B.roles.admin });
+      const desk = await doctor(B, { roleId: B.roles.desk });
+      const rows = async (who: Person) => {
+        const res = await http()
+          .get('/doctor-profiles')
+          .set({ Authorization: `Bearer ${who.token}` });
+        expect(res.status).toBe(200);
+        return (id: string) => res.body.items.find((d: Loose) => d.id === id).locked as boolean;
+      };
+      const forAdmin = await rows(admin);
+      expect([forAdmin(sa.profile), forAdmin(admin.profile), forAdmin(desk.profile)]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      const forSuper = await rows(sa);
+      expect([forSuper(sa.profile), forSuper(admin.profile), forSuper(desk.profile)]).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it('stays "not found" for a protected doctor of another branch, and logs no code', async () => {
+      const oneBranch = await person(A, { roleId: A.roles.admin });
+      const east = await doctor(A, { roleId: A.roles.admin, branches: [A.east] });
+      const res = await send('put', oneBranch, `/doctor-profiles/${east.profile}`, {
+        printedName: 'Dr. Thief',
+      });
+      expect(res.status).toBe(404);
+      expect((await failures(A, oneBranch)).map((l) => l.entityLabel)).toEqual([null]);
+    });
+
+    it('waits for a staff write that is making the doctor an Admin, and is then refused', async () => {
+      const admin = await person(B, { roleId: B.roles.admin });
+      const target = await doctor(B, { roleId: B.roles.desk });
+      const before = await details(target.profile);
+      let pending: Promise<Loose> | undefined;
+      await owner.$transaction(
+        async (tx) => {
+          // what a staff write does: the hospital's lock, then the assignment
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`staff|${B.tenant}`}, 0))`;
+          await tx.roleAssignment.create({
+            data: {
+              tenantId: B.tenant,
+              userId: target.id,
+              roleId: B.roles.admin,
+              scopeType: 'BRANCH',
+            },
+          });
+          pending = Promise.resolve(
+            send('put', admin, `/doctor-profiles/${target.profile}`, {
+              printedName: 'Dr. Thief',
+            }),
+          );
+          await someoneWaits();
+        },
+        { timeout: 30_000 },
+      );
+      const res = await pending!;
+      expect({ status: res.status, reason: res.body.reason }).toEqual({
+        status: 409,
+        reason: 'ADMIN_PROTECTED',
+      });
+      expect(await details(target.profile)).toEqual(before);
+    });
+
+    it('a doctor made an Admin while the picture is being uploaded keeps theirs', async () => {
+      const admin = await person(B, { roleId: B.roles.admin });
+      const target = await doctor(B, { roleId: B.roles.desk });
+      const storage = app.get<StorageService>(STORAGE_SERVICE);
+      const put = storage.put.bind(storage);
+      const spy = jest.spyOn(storage, 'put').mockImplementation(async (...args) => {
+        await owner.roleAssignment.create({
+          data: {
+            tenantId: B.tenant,
+            userId: target.id,
+            roleId: B.roles.admin,
+            scopeType: 'BRANCH',
+          },
+        });
+        return put(...args);
+      });
+      try {
+        const res = await picture(admin, target.profile);
+        expect({ status: res.status, reason: res.body.reason }).toEqual({
+          status: 409,
+          reason: 'ADMIN_PROTECTED',
+        });
+        expect(await stored(target.profile)).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
