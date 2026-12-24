@@ -103,3 +103,15 @@ describe('slip and register form polish', () => {
     );
   });
 });
+
+describe('bed number boxes', () => {
+  it('are small with a mouse and a full tap target on a touch screen', () => {
+    expect(css).toMatch(/--size-bed-chip:\s*2rem;/);
+    expect(css).toMatch(
+      /@media \(pointer: coarse\)\s*{\s*:root\s*{\s*--size-bed-chip: var\(--size-touch\);/,
+    );
+    expect(rule(".bed-chips > [data-slot='button'].bed-chip")).toContain(
+      'min-height: var(--size-bed-chip)',
+    );
+  });
+});

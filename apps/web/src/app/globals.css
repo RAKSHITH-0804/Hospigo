@@ -197,7 +197,7 @@
   --size-rx-field: 6.5rem;
   --size-rx-instructions: 8rem;
   --size-button-height: 2rem;
-  /* a bed number is a square box of this size on every screen */
+  /* a bed number is a square box of this size (larger on a touch screen, see the end of the file) */
   --size-bed-chip: 2rem;
   --size-touch: 2.75rem;
   /* Patients list row actions: 35px buttons, 16px icons, 6px gap */
@@ -4777,9 +4777,18 @@
   gap: var(--space-2);
   max-inline-size: calc(10 * var(--size-bed-chip) + 9 * var(--space-2));
 }
-/* four boxes wide at least, or a table column would stack them one under another */
+/* a few boxes wide at least, or a table column would stack them one under another */
 .ui-table td > .bed-chips {
   min-inline-size: calc(4 * var(--size-bed-chip) + 3 * var(--space-2));
+}
+/* on a touch screen each box is a full tap target; three across keeps the setup table inside its card */
+@media (pointer: coarse) {
+  :root {
+    --size-bed-chip: var(--size-touch);
+  }
+  .ui-table td > .bed-chips {
+    min-inline-size: calc(3 * var(--size-bed-chip) + 2 * var(--space-2));
+  }
 }
 .bed-chips > [data-slot='button'].bed-chip {
   inline-size: var(--size-bed-chip);
