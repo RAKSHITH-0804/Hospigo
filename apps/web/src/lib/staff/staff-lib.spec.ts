@@ -1,5 +1,7 @@
+import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 import type { PatientsApiError } from '@/lib/patients/client';
+import { confirmEmailChange } from './client';
 import { staffErrorMessage } from './errors';
 
 const copy = staffCopy.staffAdmin.errors;
@@ -138,5 +140,26 @@ describe('the staff help texts', () => {
     expect(account.steps.join(' ')).toContain(a.email.sendCode);
     expect(account.steps.join(' ')).toContain(a.email.confirm);
     expect(account.steps.join(' ')).toContain(a.password.change);
+  });
+});
+
+describe('confirmEmailChange', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it('posts the code where the server sees the refresh cookie, to keep this session', async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    global.fetch = fetchMock;
+    await confirmEmailChange('123456');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/auth/email-change-confirm');
+    expect(url.startsWith(`${sessionConfig.refreshCookiePath}/`)).toBe(true);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ code: '123456' });
   });
 });

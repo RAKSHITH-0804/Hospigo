@@ -319,3 +319,56 @@ describe('CodeFormatCard', () => {
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
   });
 });
+
+describe('roles that manage staff or roles', () => {
+  const powers: CatalogPermission[] = [
+    ...catalog,
+    { code: 'user.write', description: 'Manage staff', group: 'user' },
+  ];
+  const open = (items: RoleView[], canMakeAdminRoles: boolean) =>
+    render(
+      <RolesManager
+        initial={{ items, canWrite: true, canMakeAdminRoles }}
+        catalog={powers}
+        templates={templates}
+        initialErrorCode={null}
+      />,
+    );
+  const box = () => screen.getByRole('checkbox', { name: /Manage staff/ }) as HTMLInputElement;
+
+  it('a locked role has no buttons and says why', () => {
+    open(
+      [
+        role({
+          name: 'Desk lead',
+          permissionCodes: ['user.write'],
+          locked: true,
+          assignedCount: 1,
+        }),
+      ],
+      false,
+    );
+    expect(screen.getByText(copy.lockedNote)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `Desk lead: ${copy.edit}` })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `Desk lead: ${copy.actions.switchOff}` }),
+    ).toBeNull();
+    expect(screen.queryByText(copy.cannotDeactivate)).toBeNull();
+  });
+
+  it('the Admin power cannot be ticked by anyone but the Super Admin', () => {
+    open([role({ locked: false })], false);
+    fireEvent.click(screen.getByRole('button', { name: `Lab clerk: ${copy.edit}` }));
+    expect(box().disabled).toBe(true);
+    expect(screen.getByText(`(${copy.adminOnly})`)).toBeTruthy();
+  });
+
+  it('the Super Admin is warned before a held role turns its people into Admins', () => {
+    open([role({ assignedCount: 2, locked: false })], true);
+    fireEvent.click(screen.getByRole('button', { name: `Lab clerk: ${copy.edit}` }));
+    expect(box().disabled).toBe(false);
+    expect(screen.queryByText(copy.form.becomesAdmin)).toBeNull();
+    fireEvent.click(box());
+    expect(screen.getByText(copy.form.becomesAdmin)).toBeTruthy();
+  });
+});

@@ -87,8 +87,11 @@ export const saveAccount = (body: {
 }): Promise<PatientsApiResult<AccountView>> =>
   patientsApi<AccountView>(STAFF_ROUTES.accountMe, { method: 'PUT', body });
 
-export const requestEmailChange = (email: string): Promise<PatientsApiResult<{ sent: true }>> =>
-  patientsApi(STAFF_ROUTES.emailRequest, { method: 'POST', body: { email } });
+export const requestEmailChange = (
+  email: string,
+  currentPassword: string,
+): Promise<PatientsApiResult<{ sent: true }>> =>
+  patientsApi(STAFF_ROUTES.emailRequest, { method: 'POST', body: { email, currentPassword } });
 
 export const confirmEmailChange = (code: string): Promise<PatientsApiResult<AccountView>> =>
   patientsApi<AccountView>(STAFF_ROUTES.emailConfirm, { method: 'POST', body: { code } });

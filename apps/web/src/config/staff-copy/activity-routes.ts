@@ -436,6 +436,8 @@ export const refusalWords: Record<string, string> = {
   // staff and roles
   SUPER_ADMIN_PROTECTED: 'only the Super Admin may change a Super Admin',
   ADMIN_PROTECTED: 'only the Super Admin may change an Admin',
+  ADMIN_ROLE_PROTECTED: 'only the Super Admin may change a role that manages staff or roles',
+  WRONG_PASSWORD: 'the current password was not right',
   ONLY_SUPER_ADMIN_MAKES_ADMIN: 'only the Super Admin may make someone an Admin',
   OWN_EMAIL_IN_PROFILE: 'their own email is changed in My profile',
   LAST_SUPER_ADMIN: 'the hospital must keep at least one Super Admin',
@@ -473,6 +475,7 @@ export const refusalFieldNames: Record<string, string> = {
   chargeItemId: 'the test or procedure',
   consultantId: 'the consultant',
   count: 'the count',
+  currentPassword: 'the current password',
   date: 'the date',
   description: 'what it was for',
   doctorId: 'the doctor',

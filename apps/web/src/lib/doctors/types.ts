@@ -21,6 +21,8 @@ export type DoctorProfile = {
   missing: Array<'qualifications' | 'speciality' | 'registrationNo'>;
   /** The current signature or stamp picture (Step 7e), or null. */
   signature: ImageMeta | null;
+  /** A Super Admin or Admin, and you are not the Super Admin: details and signature are closed. */
+  locked?: boolean;
 };
 
 export type DoctorLimits = {

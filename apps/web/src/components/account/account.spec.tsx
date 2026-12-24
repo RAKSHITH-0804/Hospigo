@@ -130,8 +130,13 @@ describe('changing the email address', () => {
     fireEvent.change(screen.getByLabelText(copy.email.newEmail), {
       target: { value: ' new@example.test ' },
     });
+    const password = screen.getByLabelText(copy.email.currentPassword) as HTMLInputElement;
+    expect([password.type, password.autocomplete]).toEqual(['password', 'current-password']);
+    fireEvent.change(password, { target: { value: 'typed-now' } });
     fireEvent.click(screen.getByRole('button', { name: copy.email.sendCode }));
-    await waitFor(() => expect(emailRequestMock).toHaveBeenCalledWith('new@example.test'));
+    await waitFor(() =>
+      expect(emailRequestMock).toHaveBeenCalledWith('new@example.test', 'typed-now'),
+    );
     await waitFor(() =>
       expect(block(copy.email.title).getByRole('status').textContent).toBe(
         copy.email.sent.replace('{email}', 'new@example.test'),
@@ -164,6 +169,27 @@ describe('changing the email address', () => {
     );
     expect(screen.getByLabelText(copy.email.code)).toBeTruthy();
     expect(screen.getByText('anita@example.test')).toBeTruthy(); // not changed
+  });
+
+  it('a wrong current password stays on the first step and says so', async () => {
+    emailRequestMock.mockResolvedValue(
+      refused({ field: 'currentPassword', reason: 'WRONG_PASSWORD' }),
+    );
+    renderPage();
+    start();
+    fireEvent.change(screen.getByLabelText(copy.email.newEmail), {
+      target: { value: 'new@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.email.currentPassword), {
+      target: { value: 'not-it' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.email.sendCode }));
+    const errors = staffCopy.settings.settingsErrors;
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(errors.fields.currentPassword),
+    );
+    expect(screen.getByRole('alert').textContent).toContain(errors.reasons.WRONG_PASSWORD);
+    expect(screen.queryByLabelText(copy.email.code)).toBeNull();
   });
 
   it('a refused address (already used) stays on the first step', async () => {

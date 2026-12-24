@@ -19,7 +19,7 @@ import {
 import { pictureErrorMessage } from '@/lib/images/errors';
 import type { DoctorProfile, DoctorsListResponse } from '@/lib/doctors/types';
 import { errorMessageFor } from '@/lib/patients/client';
-import { settingsErrorMessage } from '@/lib/settings/errors';
+import { staffErrorMessage } from '@/lib/staff/errors';
 
 const copy = staffCopy.settings.doctors;
 const pictures = staffCopy.pictures.signature;
@@ -44,8 +44,9 @@ const draftOf = (d: DoctorProfile): Draft => ({
 
 /**
  * The Admin list of doctors with the details that print on a prescription. A Branch Admin gets only
- * the doctors of their own branch from the API. Every save goes through the API, which checks the
- * permission, the branch scope and every value.
+ * the doctors of their own branch from the API. A locked row (a Super Admin or an Admin) has no Edit
+ * for them. Every save goes through the API, which checks the permission, the branch scope and every
+ * value.
  */
 export function DoctorsList({
   initial,
@@ -118,7 +119,7 @@ export function DoctorsList({
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
-      setMessage({ kind: 'error', text: settingsErrorMessage(result) });
+      setMessage({ kind: 'error', text: staffErrorMessage(result) });
       return;
     }
     setItems((rows) => rows.map((r) => (r.id === id ? result.data : r)));
@@ -198,7 +199,7 @@ export function DoctorsList({
                   >
                     {availability.open}
                   </Button>
-                  {canWrite ? (
+                  {canWrite && !doctor.locked ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -212,6 +213,9 @@ export function DoctorsList({
                   ) : null}
                 </div>
               </div>
+              {canWrite && doctor.locked ? (
+                <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
+              ) : null}
               <dl className="settings-doctor-details">
                 <div>
                   <dt className="type-small text-muted-foreground">{copy.columnPrintedAs}</dt>

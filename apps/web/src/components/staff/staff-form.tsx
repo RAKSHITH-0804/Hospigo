@@ -180,7 +180,7 @@ export function StaffForm({
           <InputField
             label={copy.email}
             type="email"
-            hint={locked ? copy.ownEmailHint : member ? undefined : copy.emailHint}
+            hint={locked ? copy.ownEmailHint : member ? copy.emailChangeHint : copy.emailHint}
             readOnly={locked}
             value={email}
             maxLength={limits.emailMax}

@@ -12,11 +12,12 @@ import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
 import { createRole, roleAction, updateRole } from '@/lib/staff/client';
 import { staffErrorMessage } from '@/lib/staff/errors';
-import type {
-  CatalogPermission,
-  RoleTemplate,
-  RoleView,
-  RolesListResponse,
+import {
+  ADMIN_LEVEL_CODES,
+  type CatalogPermission,
+  type RoleTemplate,
+  type RoleView,
+  type RolesListResponse,
 } from '@/lib/staff/types';
 
 const copy = staffCopy.staffAdmin.roles;
@@ -33,7 +34,8 @@ const draftOf = (role: RoleView | null): Draft => ({
 /**
  * The roles of the hospital. A SuperAdmin makes and changes roles by ticking powers (permissions)
  * grouped by area, or by starting from a ready-made role. The two ready-made Admin roles are shown
- * but never edited. A role people still hold cannot be switched off. The API checks everything.
+ * but never edited. A role people still hold cannot be switched off. A role that manages staff or
+ * roles is the Super Admin's to make and change. The API checks everything.
  */
 export function RolesManager({
   initial,
@@ -47,6 +49,7 @@ export function RolesManager({
   initialErrorCode: string | null;
 }) {
   const canWrite = initial?.canWrite ?? false;
+  const canMakeAdmin = initial?.canMakeAdminRoles !== false;
   const [roles, setRoles] = useState(initial?.items ?? []);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [draft, setDraft] = useState<Draft>(draftOf(null));
@@ -231,15 +234,30 @@ export function RolesManager({
                   <input
                     type="checkbox"
                     checked={draft.codes.has(p.code)}
+                    disabled={!canMakeAdmin && ADMIN_LEVEL_CODES.includes(p.code)}
                     onChange={() => toggle(p.code)}
                   />
-                  <span className="type-label">{p.description}</span>
+                  <span className="type-label">
+                    {p.description}
+                    {!canMakeAdmin && ADMIN_LEVEL_CODES.includes(p.code) ? (
+                      <span className="type-small text-muted-foreground"> ({copy.adminOnly})</span>
+                    ) : null}
+                  </span>
                 </label>
               ))}
             </fieldset>
           ))}
         </div>
       </fieldset>
+      {canMakeAdmin &&
+      role &&
+      role.assignedCount > 0 &&
+      !role.permissionCodes.some((c) => ADMIN_LEVEL_CODES.includes(c)) &&
+      ADMIN_LEVEL_CODES.some((c) => draft.codes.has(c)) ? (
+        <p role="note" className="type-label-strong">
+          {copy.form.becomesAdmin}
+        </p>
+      ) : null}
       <div className="settings-actions">
         <Button type="submit" disabled={saving} className="touch-target">
           {saving ? copy.form.saving : copy.form.save}
@@ -308,6 +326,8 @@ export function RolesManager({
               </p>
               {role.isSystem ? (
                 <p className="type-small text-muted-foreground">{copy.fixedNote}</p>
+              ) : role.locked ? (
+                <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
               ) : canWrite ? (
                 <div className="staff-tags">
                   <Button
@@ -344,7 +364,11 @@ export function RolesManager({
                   ) : null}
                 </div>
               ) : null}
-              {!role.isSystem && canWrite && role.isActive && role.assignedCount > 0 ? (
+              {!role.isSystem &&
+              !role.locked &&
+              canWrite &&
+              role.isActive &&
+              role.assignedCount > 0 ? (
                 <p className="type-small text-muted-foreground">{copy.cannotDeactivate}</p>
               ) : null}
             </li>

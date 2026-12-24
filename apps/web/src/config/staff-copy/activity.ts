@@ -139,6 +139,7 @@ export const activityCopy = {
     HQ_STAFF_PASSWORD_RESET: 'Gave an HQ staff member a new one-time password',
     HQ_STAFF_EMAIL_CHANGE: 'Changed the email of an HQ staff member',
     AUTH_ACTIVATION: 'Account activated',
+    AUTH_LINK_REFUSED: 'An old, used or cancelled sign-in link was refused',
     AUTH_BRANCH_SWITCH: 'Switched branch',
     ACCESS_REFUSED: 'Action refused (no permission)',
     ACTIVITY_LOG_VIEW: 'Opened the activity log',

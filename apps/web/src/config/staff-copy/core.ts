@@ -919,6 +919,7 @@ export const coreCopy = {
             'A prescription keeps the details as they were when the doctor completed it. Changing a profile later does not change old prescriptions.',
             'The department decides how the collection report groups doctors.',
             'An Admin sees and corrects only the doctors who work in their own branch.',
+            'Only the Super Admin changes the details and signature of a Super Admin or an Admin. Their timings and leave stay open.',
             'Availability: the switch and leave days stop a doctor being picked; weekly times only warn.',
             'Doctors are added when the hospital is set up, not on this page.',
           ],
@@ -984,6 +985,7 @@ export const coreCopy = {
             'A Lab Clerk role that may only see patients: tick Patients: view, leave everything else empty.',
           good: [
             'Only a Super Admin makes or changes roles. An Admin can only give the roles that already exist.',
+            'A role that manages staff or roles makes its people Admins: only the Super Admin makes or changes it.',
             'Changing a role changes what everyone who holds it may do.',
             'The ready-made roles Super Admin and Admin are fixed and cannot be edited.',
             'A role that people still hold cannot be deactivated. Take it off them first.',
@@ -994,7 +996,7 @@ export const coreCopy = {
           what: 'This is your own page. It shows who you are in Hospigo and lets you keep your details up to date.',
           steps: [
             'Under Your details, change your name or phone number and press Save.',
-            'To change your email address, type the new address and press Send code. Type the code that arrives at the new address and press Confirm.',
+            'To change your email address, type the new address and your current password, then press Send code. Type the code that arrives at the new address and press Confirm.',
             'To change your password, type your email address and press Send code. Type the code, then the new password twice, and press Change password.',
             'After a password change you are signed out everywhere. Sign in again with the new password.',
           ],
@@ -1003,6 +1005,7 @@ export const coreCopy = {
           good: [
             'The code is valid for a few minutes and works once. Ask for a new one if it expires.',
             'Your email address changes only after you confirm the code, so a typing mistake cannot lock you out.',
+            'After an email change the old address is told, and your other devices are signed out.',
             'Your roles and branches are set by an Admin. You cannot change them here.',
           ],
         },
@@ -1275,6 +1278,7 @@ export const coreCopy = {
         prefix: 'the code start',
         code: 'the code',
         newPassword: 'the new password',
+        currentPassword: 'the current password',
       } as Record<string, string>,
       reasons: {
         OUT_OF_RANGE: 'is outside the allowed range.',
@@ -1293,6 +1297,7 @@ export const coreCopy = {
         MISMATCH: 'is not the address of your account.',
         TOO_SHORT: 'is too short.',
         COMMON_PASSWORD: 'is too common. Choose another one.',
+        WRONG_PASSWORD: 'is not right. After several wrong tries, wait a while and try again.',
         UNKNOWN: 'is not a known choice.',
       } as Record<string, string>,
       notFound: 'That item no longer exists. Reload the page.',
@@ -1405,6 +1410,7 @@ export const coreCopy = {
       columnRegistration: 'Registration no.',
       columnSignature: 'Signature or stamp',
       signatureAdded: 'Added',
+      lockedNote: 'Only the Super Admin can change these details and the signature.',
       columnWorksIn: 'Works in',
       notSet: 'Not set',
       missingTag: 'Details missing',
@@ -1665,6 +1671,7 @@ export const coreCopy = {
         name: 'Name',
         email: 'Email address',
         emailHint: 'The activation link is sent here.',
+        emailChangeHint: 'A new address signs them out, and the old address is told.',
         phone: 'Phone',
         branches: 'Works in (for an Admin: the branches this Admin may operate)',
         roles: 'Roles',
@@ -1757,6 +1764,8 @@ export const coreCopy = {
       heldByNone: 'Held by nobody',
       powers: 'Powers: {n}',
       fixedNote: 'Ready-made roles cannot be changed here.',
+      lockedNote: 'Only the Super Admin can change this role: it manages staff or roles.',
+      adminOnly: 'only the Super Admin can tick this',
       form: {
         addTitle: 'Add role',
         editTitle: 'Change {name}',
@@ -1772,6 +1781,8 @@ export const coreCopy = {
         saving: 'Saving…',
         saved: 'Saved.',
         created: 'Role added. You can now give it to staff.',
+        becomesAdmin:
+          'People who hold this role become Admins: they are signed out, and only the Super Admin can change them.',
         cancel: 'Cancel',
       },
       cannotDeactivate:
@@ -1799,6 +1810,7 @@ export const coreCopy = {
         SELF: 'You cannot do that to yourself. Ask a Super Admin.',
         SUPER_ADMIN_PROTECTED: 'Only the Super Admin can change a Super Admin.',
         ADMIN_PROTECTED: 'Only the Super Admin can change an Admin.',
+        ADMIN_ROLE_PROTECTED: 'Only the Super Admin can change a role that manages staff or roles.',
         ONLY_SUPER_ADMIN_MAKES_ADMIN: 'Only the Super Admin can make someone an Admin.',
         OWN_EMAIL_IN_PROFILE: 'Change your own email in My profile.',
         CONFIRM_ADDRESS: 'Confirm the email address the activation link goes to.',
@@ -1880,9 +1892,11 @@ export const coreCopy = {
     },
     email: {
       title: 'Email address',
-      description: 'You sign in with this address. A code is sent to the new address first.',
+      description:
+        'You sign in with this address. A code goes to the new one; the old one is told, and your other devices are signed out.',
       current: 'Current address',
       newEmail: 'New email address',
+      currentPassword: 'Current password',
       sendCode: 'Send code',
       sending: 'Sending…',
       sent: 'A code was sent to {email}. Type it below.',

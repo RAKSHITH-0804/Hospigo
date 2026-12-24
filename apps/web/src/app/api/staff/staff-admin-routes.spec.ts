@@ -5,6 +5,7 @@
 const ACCESS_COOKIE = `h.${Buffer.from(JSON.stringify({ branchId: 'branch-1' })).toString('base64url')}.s`;
 const callStaffApiMock = jest.fn();
 let hasAccessCookie = true;
+let refreshCookie: string | undefined;
 
 jest.mock('@/lib/auth/staff-api', () => ({
   callStaffApi: (...args: unknown[]) => callStaffApiMock(...args),
@@ -12,12 +13,17 @@ jest.mock('@/lib/auth/staff-api', () => ({
 
 jest.mock('next/headers', () => ({
   cookies: async () => ({
-    get: (name: string) =>
-      hasAccessCookie && name === 'hospigo_access' ? { value: ACCESS_COOKIE } : undefined,
+    get: (name: string) => {
+      if (name === 'hospigo_refresh') {
+        return refreshCookie ? { value: refreshCookie } : undefined;
+      }
+      return hasAccessCookie && name === 'hospigo_access' ? { value: ACCESS_COOKIE } : undefined;
+    },
   }),
 }));
 
 import { PUT as putAccountMe } from './account/me/route';
+import { POST as postEmailConfirm } from '../auth/email-change-confirm/route';
 import { POST as postEmail } from './account/email/[step]/route';
 import { POST as postPassword } from './account/password/[step]/route';
 import { GET as getPeople, POST as postPeople } from './people/route';
@@ -141,7 +147,7 @@ const WRITES: Case[] = [
   },
   {
     name: 'email code confirm',
-    call: (r) => postEmail(r, step('confirm')),
+    call: (r) => postEmailConfirm(r),
     method: 'POST',
     path: 'account/email/confirm',
     apiPath: '/account/email/confirm',
@@ -166,6 +172,7 @@ beforeEach(() => {
   callStaffApiMock.mockReset();
   callStaffApiMock.mockResolvedValue({ ok: true, status: 200, data: { done: true } });
   hasAccessCookie = true;
+  refreshCookie = undefined;
 });
 
 describe.each(WRITES)('$name', ({ call, method, path, apiPath }) => {
@@ -227,6 +234,31 @@ describe('the staff list route', () => {
     expect(callStaffApiMock).toHaveBeenCalledWith('/staff', expect.objectContaining({ query: {} }));
     hasAccessCookie = false;
     expect((await getPeople(request('GET', 'people'))).status).toBe(401);
+  });
+});
+
+describe('the email confirm step and the refresh cookie', () => {
+  const confirm = (body: unknown) =>
+    postEmailConfirm(request('POST', 'account/email/confirm', body));
+
+  it('adds the refresh token from the cookie for the API, never one the browser sent', async () => {
+    await confirm({ code: '123456', refreshToken: 'from-the-browser' });
+    expect(callStaffApiMock.mock.calls[0]![1]).toMatchObject({ body: { code: '123456' } });
+    expect(JSON.stringify(callStaffApiMock.mock.calls[0])).not.toContain('from-the-browser');
+
+    refreshCookie = 'h.tenant.session.secret';
+    const res = await confirm({ code: '123456', refreshToken: 'from-the-browser' });
+    expect(callStaffApiMock.mock.calls[1]![1]).toMatchObject({
+      body: { code: '123456', refreshToken: 'h.tenant.session.secret' },
+    });
+    // and it does not come back to the browser
+    expect(await res.text()).not.toContain('h.tenant.session.secret');
+  });
+
+  it('is not a step of the old route any more', async () => {
+    const res = await postEmail(request('POST', 'account/email/confirm', {}), step('confirm'));
+    expect(res.status).toBe(404);
+    expect(callStaffApiMock).not.toHaveBeenCalled();
   });
 });
 

@@ -14,8 +14,9 @@ const copy = staffCopy.account.email;
 type Step = 'idle' | 'typing' | 'code';
 
 /**
- * Change the email address: type the NEW address, a code is sent there, type the code. The old
- * address keeps working until the code is confirmed, so a typing mistake cannot lock anyone out.
+ * Change the email address: type the NEW address and the current password, a code is sent there, type
+ * the code. The old address keeps working until the code is confirmed, so a typing mistake cannot lock
+ * anyone out.
  */
 export function EmailChange({
   account,
@@ -26,6 +27,7 @@ export function EmailChange({
 }) {
   const [step, setStep] = useState<Step>('idle');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [working, setWorking] = useState(false);
@@ -34,6 +36,7 @@ export function EmailChange({
   function reset() {
     setStep('idle');
     setEmail('');
+    setPassword('');
     setCode('');
     setMessage(null);
   }
@@ -45,13 +48,14 @@ export function EmailChange({
     }
     setWorking(true);
     setMessage(null);
-    const result = await requestEmailChange(email.trim());
+    const result = await requestEmailChange(email.trim(), password);
     setWorking(false);
     if (!result.ok) {
       setMessage({ kind: 'error', text: staffErrorMessage(result) });
       return;
     }
     setSentTo(email.trim());
+    setPassword('');
     setStep('code');
     setMessage({ kind: 'ok', text: copy.sent.replace('{email}', email.trim()) });
   }
@@ -102,6 +106,15 @@ export function EmailChange({
                 value={email}
                 autoComplete="off"
                 onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+            <div className="settings-field-medium">
+              <InputField
+                label={copy.currentPassword}
+                type="password"
+                value={password}
+                autoComplete="current-password"
+                onChange={(event) => setPassword(event.target.value)}
               />
             </div>
           </fieldset>

@@ -336,3 +336,32 @@ describe('DoctorsList', () => {
     expect(screen.queryByRole('button', { name: staffCopy.leave.open })).toBeNull();
   });
 });
+
+describe('a locked doctor (a Super Admin or an Admin)', () => {
+  it('has no Edit, says why, and keeps the timings button', () => {
+    renderList(data({ items: [doctor({ locked: true }), full()] }));
+    expect(screen.queryByRole('button', { name: `Login Meena: ${copy.edit}` })).toBeNull();
+    expect(screen.getByText(copy.lockedNote)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Login Anil: ${copy.edit}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: `Login Meena: ${staffCopy.availability.open}`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('says the refusal in words when the person was made an Admin after the page was opened', async () => {
+    saveMock.mockResolvedValue({
+      ok: false,
+      status: 409,
+      code: 'STAFF_CONFLICT',
+      reason: 'ADMIN_PROTECTED',
+    });
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: `Login Meena: ${copy.edit}` }));
+    fireEvent.click(screen.getByRole('button', { name: copy.save }));
+    await waitFor(() =>
+      expect(screen.getByText(staffCopy.staffAdmin.errors.conflicts.ADMIN_PROTECTED!)).toBeTruthy(),
+    );
+  });
+});
