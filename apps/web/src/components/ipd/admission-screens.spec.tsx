@@ -139,6 +139,8 @@ describe('Bed board with patients', () => {
       <BedBoardScreen initial={beds} initialErrorCode={null} canSetup={false} canAllot canRead />,
     );
     expect(screen.getByText(/2026\/0001 · Day \d+/)).toBeTruthy();
+    // the two numbers of a patient waiting for a bed say which is which
+    expect(screen.getByText('IP 2026/0002 · UHID UH2')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Suresh Patil' }).getAttribute('href')).toBe(
       '/app/ipd/admissions/adm-1',
     );
@@ -498,6 +500,10 @@ describe('Admissions list and patient file', () => {
     const { rerender } = render(view());
     expect(screen.getByRole('heading', { level: 1, name: 'Suresh Patil' })).toBeTruthy();
     expect(screen.getByText('Dr. Prakash Rao')).toBeTruthy();
+    // the IP number is the first row of the admission details
+    const first = screen.getByText(copy.admit.ipNumber, { selector: 'dt' });
+    expect(first.closest('.ipd-details')?.querySelector('dt')).toBe(first);
+    expect(first.nextElementSibling?.textContent).toBe(file.ipNumber);
     for (const name of [copy.file.transfer, copy.file.edit, copy.file.cancel]) {
       expect(button(name)).toBeNull();
     }

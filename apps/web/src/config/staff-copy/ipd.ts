@@ -84,6 +84,8 @@ export const ipdCopy = {
     namesNote: 'Patient names show only to people who may open admissions.',
     waitingTitle: 'Waiting for a bed ({n})',
     nobodyWaiting: 'Nobody is waiting for a bed.',
+    // {id} is the UHID: a placeholder named after a word could be swapped for a hospital's own word
+    waitingNumbers: 'IP {ip} · UHID {id}',
     day: 'Day {n}',
     newAdmission: 'New admission',
     emptyTitle: 'No beds yet',

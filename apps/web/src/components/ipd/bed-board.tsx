@@ -299,7 +299,7 @@ export function BedBoardScreen({
                           ) : null}
                         </span>
                         <span className="type-small text-muted-foreground">
-                          {p.ipNumber} · {p.uhid}
+                          {fill(copy.waitingNumbers, { ip: p.ipNumber, id: p.uhid })}
                         </span>
                         <span className="type-small text-muted-foreground">
                           {fill(waitingCopy.since, { date: formatDateAndTime(p.admittedAt) })}

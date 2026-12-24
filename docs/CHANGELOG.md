@@ -10,6 +10,7 @@
 - Inpatient date and date-time boxes use one picker (month grid, hour, minute and AM or PM lists, Today and Clear); typing dd-mm-yyyy hh:mm still works. Other pages still have the old boxes (`docs/plans/ui-sweep-followups.md`).
 - Patient file: admission details as bold label and value side by side; "A day is billed after it ends" under Billed days. Six small windows are about 440px wide. Inpatient wording is in sentence case.
 - With a calendar open in a window, a click on the dimmed page closes the calendar only. A hospital's own word that starts with an abbreviation keeps its capitals.
+- Admission details starts with the IP number; on the bed board the waiting card names its two numbers ("IP …", "UHID …").
 
 ## 23 Dec 2026 (IPD 4h money fixes; branch feature/ipd-p4h-fixes, not pushed)
 

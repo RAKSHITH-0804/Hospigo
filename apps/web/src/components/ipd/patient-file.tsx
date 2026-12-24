@@ -356,6 +356,7 @@ export function PatientFile({
                   <KeyValues
                     paired
                     rows={[
+                      [staffCopy.ipd.admit.ipNumber, file.ipNumber],
                       [copy.source, staffCopy.ipd.sources[file.source]],
                       [copy.consultant, file.consultantName],
                       [copy.reason, file.reason],
