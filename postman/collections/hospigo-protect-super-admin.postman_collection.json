@@ -1,0 +1,896 @@
+{
+  "info": {
+    "name": "Hospigo - protect the Super Admin and Admin (step 1)",
+    "description": "Proves that an Admin cannot touch a Super Admin or another Admin. Every change asked for here is refused or changes nothing, so it can be run again and again on the development data. Environment: baseUrl, superadminPassword, branchAdminPassword. Needs a Super Admin, an Admin and a receptionist in one branch (the defaults are Nandavana). It stops before the first attempt if the Staff list does not show the Super Admin as locked. Guide: docs/guides/manual-test-protect-super-admin.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org"
+    },
+    {
+      "key": "adminEmail",
+      "value": "shobha.patil@nandavana.example.org"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "Sign in as the Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{superEmail}}\",\"password\":\"{{superadminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('the environment holds superadminPassword and branchAdminPassword', () => { pm.expect(pm.variables.get('superadminPassword'), 'superadminPassword').to.be.a('string').and.not.empty; pm.expect(pm.variables.get('branchAdminPassword'), 'branchAdminPassword').to.be.a('string').and.not.empty; });",
+                  "pm.test('login 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\":\"{{branchCode}}\",\"email\":\"{{adminEmail}}\",\"password\":\"{{branchAdminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tAdmin', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin sees the Super Admin row locked (stops the run if not)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff?pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff"
+              ],
+              "query": [
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const items = pm.response.json().items || [];",
+                  "const by = (v) => items.find((s) => s.email === pm.variables.get(v));",
+                  "const sa = by('superEmail'); const me = by('adminEmail'); const desk = by('receptionEmail');",
+                  "const locked = !!sa && sa.protected === true && sa.editable === false && sa.level === 'SUPER_ADMIN';",
+                  "pm.test('the Super Admin is locked for the Admin', () => pm.expect(locked).to.eql(true));",
+                  "pm.test('my own row and the receptionist are open', () => { pm.expect(me.editable).to.eql(true); pm.expect(desk.editable).to.eql(true); });",
+                  "if (!locked || !me || !desk) { pm.execution.setNextRequest(null); }",
+                  "if (sa && me && desk) { pm.collectionVariables.set('saId', sa.id); pm.collectionVariables.set('saCode', sa.code); pm.collectionVariables.set('adminId', me.id); pm.collectionVariables.set('adminName', me.name); pm.collectionVariables.set('deskId', desk.id); pm.collectionVariables.set('branchId', desk.branches[0].id); pm.collectionVariables.set('deskRoleId', desk.roles[0].roleId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The form does not offer the Admin roles to an Admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "options"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const roles = pm.response.json().roles;",
+                  "const admin = roles.find((r) => r.code === 'BRANCH_ADMIN'); const sup = roles.find((r) => r.code === 'SUPER_ADMIN');",
+                  "pm.test('both are locked, with the reason', () => [admin, sup].forEach((r) => { pm.expect(r.assignable).to.eql(false); pm.expect(r.reason).to.eql('SUPER_ADMIN_ONLY'); }));",
+                  "pm.collectionVariables.set('adminRoleId', admin.id); pm.collectionVariables.set('superRoleId', sup.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 An Admin against the Super Admin",
+      "item": [
+        {
+          "name": "Change the name: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Someone Else\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the email address: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"harish.menon@nandavana.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the phone: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phone\":\"98450 00000\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the roles: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{deskRoleId}}\"}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Switch off: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Switch on: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}",
+                "reactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the activation link: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}/resend-invite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}",
+                "resend-invite"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send a password reset link: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}",
+                "reset-password"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUPER_ADMIN_PROTECTED', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SUPER_ADMIN_PROTECTED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Making an Admin, and your own email",
+      "item": [
+        {
+          "name": "Admin adds a new Admin: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Harish Menon\",\"email\":\"harish.menon@nandavana.example.org\",\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{adminRoleId}}\"}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 ONLY_SUPER_ADMIN_MAKES_ADMIN', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('ONLY_SUPER_ADMIN_MAKES_ADMIN'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin promotes the receptionist: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{deskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{deskId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{adminRoleId}}\"}],\"confirmEmail\":\"{{receptionEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 ONLY_SUPER_ADMIN_MAKES_ADMIN', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('ONLY_SUPER_ADMIN_MAKES_ADMIN'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Super Admin promotes without confirming the address: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{deskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{deskId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{adminRoleId}}\"}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 CONFIRM_ADDRESS', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('CONFIRM_ADDRESS'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Super Admin sends a tick that is not yes or no: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{deskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{deskId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchIds\":[\"{{branchId}}\"],\"roles\":[{\"roleId\":\"{{adminRoleId}}\"}],\"askNewPassword\":\"yes\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 and nothing changes', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().field).to.eql('askNewPassword'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin changes their own email here: refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{adminId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"harish.menon@nandavana.example.org\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 OWN_EMAIL_IN_PROFILE', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('OWN_EMAIL_IN_PROFILE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin saves their own name with the same email: accepted",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{adminId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"{{adminName}}\",\"email\":\"{{adminEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, the address unchanged', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().email).to.eql(pm.variables.get('adminEmail')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Super Admin switches themselves off: refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{saId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "{{saId}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SELF', () => { pm.response.to.have.status(409); const j = pm.response.json(); pm.expect(j.code).to.eql('STAFF_CONFLICT'); pm.expect(j.reason).to.eql('SELF'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 The activity log",
+      "item": [
+        {
+          "name": "Each refusal is one line with the staff code and no personal detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?result=FAILURE&module=ADMIN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "result",
+                  "value": "FAILURE"
+                },
+                {
+                  "key": "module",
+                  "value": "ADMIN"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const mine = items.filter((l) => l.reason === 'SUPER_ADMIN_PROTECTED');",
+                  "pm.test('the refusals are there, with the staff code as the record', () => { pm.expect(mine.length).to.be.at.least(8); mine.slice(0, 8).forEach((l) => pm.expect(l.entityLabel).to.eql(pm.variables.get('saCode'))); });",
+                  "pm.test('no email address in any of them', () => pm.expect(JSON.stringify(mine)).to.not.include('harish.menon@'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

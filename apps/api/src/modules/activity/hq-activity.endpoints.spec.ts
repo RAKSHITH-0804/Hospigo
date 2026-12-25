@@ -289,7 +289,9 @@ describe('the HQ activity log never carries patient or money data (HTTP and data
       );
       // the function returns exactly these columns
       const res = await hq.query(
-        `SELECT * FROM hq_activity_feed(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 100)`,
+        // this file's own two hospitals only: other test files write their own lines to the same database
+        `SELECT * FROM hq_activity_feed($1::text[], NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 100)`,
+        [[hospitalA, hospitalB]],
       );
       expect(res.fields.map((f) => f.name)).toEqual([
         'id',
@@ -310,6 +312,9 @@ describe('the HQ activity log never carries patient or money data (HTTP and data
         expect(text).not.toContain(secret);
       }
       expect(res.rows.length).toBeGreaterThan(3);
+      expect(
+        res.rows.filter((r) => r.tenant_id !== hospitalA && r.tenant_id !== hospitalB),
+      ).toEqual([]);
     } finally {
       await hq.end();
     }

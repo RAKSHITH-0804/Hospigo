@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { ActivityService } from '../activity/activity.service';
 import { clinicalError, ClinicalErrorCode } from '../opd-clinical/opd-clinical.errors';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import {
@@ -10,6 +11,7 @@ import {
   type ImageLimitsView,
   type ImageMeta,
 } from '../images/images.service';
+import { guardAccount, openGuard, protectedAmong } from '../staff/account-guard';
 import { DOCTOR_PROFILE_LIMITS, parseDoctorProfile } from './doctor-profile.rules';
 
 type Actor = { tenantId: string; userId: string };
@@ -47,6 +49,8 @@ export type DoctorProfileView = {
   missing: Array<'qualifications' | 'speciality' | 'registrationNo'>;
   /** The current signature or stamp picture, or null. */
   signature: ImageMeta | null;
+  /** A Super Admin or an Admin, and the caller is not a Super Admin: details and signature are closed. */
+  locked: boolean;
 };
 
 type WithLimits = DoctorProfileView & {
@@ -57,6 +61,7 @@ type WithLimits = DoctorProfileView & {
 export function toProfileView(
   row: ProfileRow,
   signature: ImageMeta | null = null,
+  locked = false,
 ): DoctorProfileView {
   const missing: DoctorProfileView['missing'] = [];
   if (!row.qualifications) missing.push('qualifications');
@@ -76,6 +81,7 @@ export function toProfileView(
     branches: row.user.userBranches.map((b) => b.branch.name).sort(),
     missing,
     signature,
+    locked,
   };
 }
 
@@ -85,7 +91,9 @@ const AUDIT = 'DOCTOR_PROFILE_CHANGE';
  * Doctor profile details (Step 7c). A doctor edits their OWN profile (the profile is found from the
  * token's user, never from the request). An Admin lists and corrects doctors: a hospital-wide Admin
  * (SuperAdmin) every doctor of the hospital; a Branch Admin only doctors who work in a branch where
- * they hold the permission. A doctor outside that scope does not exist for the caller (404).
+ * they hold the permission. A doctor outside that scope does not exist for the caller (404). The
+ * details and signature of a doctor who is a Super Admin or an Admin are changed only by a Super
+ * Admin or by the doctor (`account-guard.ts`).
  */
 @Injectable()
 export class DoctorProfilesService {
@@ -93,6 +101,7 @@ export class DoctorProfilesService {
     private readonly tenantDb: TenantDb,
     private readonly access: AccessService,
     private readonly images: ImagesService,
+    private readonly activity: ActivityService,
   ) {}
 
   async me(actor: Actor): Promise<WithLimits> {
@@ -141,8 +150,13 @@ export class DoctorProfilesService {
         actor.tenantId,
         rows.map((r) => r.id),
       );
+      const closed = await protectedAmong(
+        tx,
+        actor,
+        rows.map((r) => r.userId),
+      );
       return {
-        items: rows.map((r) => toProfileView(r, pictures.get(r.id) ?? null)),
+        items: rows.map((r) => toProfileView(r, pictures.get(r.id) ?? null, closed.has(r.userId))),
         limits: DOCTOR_PROFILE_LIMITS,
         images: imageLimitsView(),
         canWrite,
@@ -152,15 +166,9 @@ export class DoctorProfilesService {
 
   async updateByAdmin(actor: Actor, id: string, body: unknown): Promise<DoctorProfileView> {
     const input = parseDoctorProfile(body, { allowDepartment: true });
-    const scope = await this.scope('opd.doctors.write');
+    const guard = await this.adminGuard(actor, id);
     return this.tenantDb.withTenant(async (tx) => {
-      const found = await tx.doctorProfile.findFirst({
-        where: { id, tenantId: actor.tenantId, ...this.inScope(scope) },
-        select: { id: true },
-      });
-      if (!found) {
-        throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
-      }
+      await guard(tx);
       await tx.doctorProfile.update({ where: { id }, data: input });
       await this.audit(tx, actor, id, Object.keys(input), false);
       return this.adminView(tx, actor, id);
@@ -195,28 +203,61 @@ export class DoctorProfilesService {
     id: string,
     bytes: Buffer | undefined,
   ): Promise<DoctorProfileView> {
-    await this.requireInWriteScope(actor, id);
-    await this.images.replace(actor, { purpose: 'DOCTOR_SIGNATURE', doctorProfileId: id }, bytes);
+    const guard = await this.adminGuard(actor, id);
+    // refused before the file is looked at or stored, and again in the transaction that saves it
+    await this.tenantDb.withTenant(guard);
+    await this.images.replace(
+      actor,
+      { purpose: 'DOCTOR_SIGNATURE', doctorProfileId: id },
+      bytes,
+      guard,
+    );
     return this.tenantDb.withTenant((tx) => this.adminView(tx, actor, id));
   }
 
   async removeSignatureByAdmin(actor: Actor, id: string): Promise<DoctorProfileView> {
-    await this.requireInWriteScope(actor, id);
-    await this.images.removeCurrent(actor, { purpose: 'DOCTOR_SIGNATURE', doctorProfileId: id });
+    const guard = await this.adminGuard(actor, id);
+    await this.images.removeCurrent(
+      actor,
+      { purpose: 'DOCTOR_SIGNATURE', doctorProfileId: id },
+      guard,
+    );
     return this.tenantDb.withTenant((tx) => this.adminView(tx, actor, id));
   }
 
-  private async requireInWriteScope(actor: Actor, id: string): Promise<void> {
-    const scope = await this.scope('opd.doctors.write');
-    const found = await this.tenantDb.withTenant((tx) =>
-      tx.doctorProfile.findFirst({
-        where: { id, tenantId: actor.tenantId, ...this.inScope(scope) },
-        select: { id: true },
-      }),
-    );
-    if (!found) {
-      throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
-    }
+  /**
+   * The check of an Admin's write on a doctor, to run inside the writing transaction: under the
+   * hospital's staff lock, first the rule for protected people, then the branch scope.
+   */
+  private async adminGuard(actor: Actor, id: string): Promise<(tx: TenantTx) => Promise<void>> {
+    const writeScope = await this.scope('opd.doctors.write');
+    const readScope = await this.scope('opd.doctors.read');
+    const canRead = readScope.wide || readScope.branches.length > 0;
+    return async (tx) => {
+      const gate = await openGuard(tx, actor, { requireOwnPassword: false });
+      const profile = await tx.doctorProfile.findFirst({
+        where: { id, tenantId: actor.tenantId },
+        select: { userId: true },
+      });
+      if (!profile) {
+        throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
+      }
+      const within = async (scope: { wide: boolean; branches: string[] }) =>
+        (await tx.doctorProfile.count({
+          where: { id, tenantId: actor.tenantId, ...this.inScope(scope) },
+        })) > 0;
+      const staffCode = await guardAccount(tx, {
+        actor,
+        gate,
+        userId: profile.userId,
+        inList: canRead && (await within(readScope)),
+        seen: (code) => this.activity.label(code),
+      });
+      if (!(await within(writeScope))) {
+        throw opdError(404, OpdErrorCode.SETTINGS_NOT_FOUND);
+      }
+      this.activity.label(staffCode);
+    };
   }
 
   private async adminView(tx: TenantTx, actor: Actor, id: string): Promise<DoctorProfileView> {

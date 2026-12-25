@@ -1,5 +1,38 @@
 # Changelog
 
+## 25 Dec 2026 (protect the Super Admin and Admin, steps 4 and 5; branch feature/protect-super-admin-2-5, not pushed)
+
+- The database now holds the same rules as the screens, so a route that forgot its check is still refused: only a Super Admin changes a Super Admin, an Admin or a role that manages staff or roles, and a hospital always keeps one Super Admin who can sign in.
+- The ready-made Super Admin and Admin roles cannot be renamed in code, unmarked or switched off.
+- Nothing changes on screen. No new permission, grant or database role.
+- **Run the migrations** `20261231110000_keep_one_super_admin` and `20261231120000_protected_account_rules` (`npm run prisma:migrate -w @hospigo/api`).
+
+## 24 Dec 2026 (protect the Super Admin and Admin, steps 2 and 3; branch feature/protect-super-admin-2-5, not pushed)
+
+- Only a Super Admin makes or changes a role that can manage staff or roles. Adding that power to a role people hold signs them out.
+- Only a Super Admin (or the doctor) changes the printed details and signature of a Super Admin or an Admin. Timings and leave are unchanged.
+- Changing your own email now asks for your current password, tells the old address and signs your other devices out.
+- A new password, by any route, cancels every older reset and activation link. Switching someone off and on brings back nothing from before.
+- When an Admin changes someone's email, that person is signed out and the old address is told.
+- A used or cancelled sign-in link now shows in the activity log with the staff code.
+- No migration and no new permission.
+
+## 24 Dec 2026 (old sign-ins stop working; branch fix/protect-super-admin, not pushed)
+
+- A promotion and every new password (activation, reset link, forced change, My profile, Indigo's Super Admin reset) now end the person's earlier access tokens and sessions at once. Before, a token kept working for up to 15 minutes, with the new rights after a promotion.
+- A sign-in, refresh, branch switch, password or email change that was already running during a promotion no longer survives it, and the activation or reset mail goes to the current address.
+- Changing your password in one place now signs your other tabs and devices out at once.
+- Making someone an Admin no longer forces a new password: the Super Admin ticks it when an Admin made or changed the account. The person is signed out either way.
+- **Run the migration** `20261231100000_token_version` (`npm run prisma:migrate -w @hospigo/api`). Nobody is signed out by it.
+
+## 24 Dec 2026 (protect the Super Admin and Admin, step 1; branch fix/protect-super-admin, not pushed)
+
+- Only a Super Admin can now change a Super Admin or an Admin (anyone whose role can manage accounts or roles), or make someone one. Before, an Admin of the whole hospital could change a Super Admin's email address and take the account.
+- Making someone an Admin asks the Super Admin to confirm the email address; the person's old password, links and sessions end and they get an activation link.
+- Your own email is changed in My profile only. The last Super Admin who can sign in cannot be switched off or demoted, also when two people try at once.
+- An address with `_` in it no longer matches other addresses at sign-in, Forgot password or the "already used" check.
+- Activity log: staff refusals are said in words, with the staff code. Before release run [security/go-live-account-check.md](security/go-live-account-check.md).
+
 ## 24 Dec 2026 (IPD screens tidy-up and activity log wording; branch feature/ipd-ui-polish, not pushed)
 
 - Bed numbers are square boxes of one size, in IPD setup and in the bed picker (the picker now names each ward or room above its boxes).

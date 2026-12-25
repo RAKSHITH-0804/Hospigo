@@ -32,11 +32,14 @@ export const createStaff = (
 export const updateStaff = (
   id: string,
   body: Partial<StaffBody>,
-): Promise<PatientsApiResult<StaffMember>> =>
-  patientsApi<StaffMember>(`${STAFF_ROUTES.people}/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body,
-  });
+): Promise<PatientsApiResult<StaffMember & { activationSent?: boolean }>> =>
+  patientsApi<StaffMember & { activationSent?: boolean }>(
+    `${STAFF_ROUTES.people}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      body,
+    },
+  );
 
 export type StaffAction = 'deactivate' | 'reactivate' | 'resend-invite' | 'reset-password';
 
@@ -84,8 +87,11 @@ export const saveAccount = (body: {
 }): Promise<PatientsApiResult<AccountView>> =>
   patientsApi<AccountView>(STAFF_ROUTES.accountMe, { method: 'PUT', body });
 
-export const requestEmailChange = (email: string): Promise<PatientsApiResult<{ sent: true }>> =>
-  patientsApi(STAFF_ROUTES.emailRequest, { method: 'POST', body: { email } });
+export const requestEmailChange = (
+  email: string,
+  currentPassword: string,
+): Promise<PatientsApiResult<{ sent: true }>> =>
+  patientsApi(STAFF_ROUTES.emailRequest, { method: 'POST', body: { email, currentPassword } });
 
 export const confirmEmailChange = (code: string): Promise<PatientsApiResult<AccountView>> =>
   patientsApi<AccountView>(STAFF_ROUTES.emailConfirm, { method: 'POST', body: { code } });

@@ -172,6 +172,29 @@ describe('a log line known by its route, in words', () => {
     expect(known.filter((code) => !(code in refusalWords))).toEqual([]);
   });
 
+  it('says a refused staff change in words', () => {
+    expect(
+      routeSentence(
+        line({ action: 'PUT /staff/:id', statusCode: 409, reason: 'SUPER_ADMIN_PROTECTED' }),
+      ),
+    ).toBe(
+      'Tried to change a staff member. Refused: only the Super Admin may change a Super Admin.',
+    );
+  });
+
+  it('has words for every staff and role refusal', () => {
+    const reasons = [
+      ...Object.keys(staffCopy.staffAdmin.errors.conflicts),
+      'NOT_ALLOWED',
+      'DUPLICATE',
+      'INVALID',
+      'UNKNOWN',
+      'SAME',
+      'MISMATCH',
+    ];
+    expect(reasons.filter((code) => !(code in refusalWords))).toEqual([]);
+  });
+
   it('keeps amounts and names out of every sentence', () => {
     const all = [
       ...Object.values(staffCopy.activity.routes).flat(),

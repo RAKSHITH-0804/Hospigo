@@ -7,6 +7,7 @@ import { HqPrismaService } from '../../database/hq-prisma.service';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { ActivityService } from '../activity/activity.service';
+import { cancelUnusedLinks, endSessions, lockLinks } from '../staff/account-guard';
 import type { AuthConfig } from './auth.config';
 import { AuthRedisService } from './auth-redis.service';
 import { authFailed } from './auth.errors';
@@ -150,6 +151,7 @@ export class AuthService {
             userId: result.userId,
             branchId: result.branchId,
             tokenType: 'CHANGE_PASSWORD_HOSPITAL',
+            tokenVersion: result.tokenVersion,
           });
           await this.auditHospital('AUTH_LOGIN_SUCCESS', {
             userId: result.userId,
@@ -167,6 +169,7 @@ export class AuthService {
           tenantId: result.tenantId,
           userId: result.userId,
           branchId: result.branchId,
+          tokenVersion: result.tokenVersion,
           ip: meta.ip,
           userAgent: meta.userAgent,
         });
@@ -395,7 +398,8 @@ export class AuthService {
           const user = await this.tenantDb.withTenant((tx) =>
             tx.user.findFirst({ where: { id: hospitalClaims.userId } }),
           );
-          if (!user || !user.isActive) {
+          // the number the token was made with: a promotion since then ends this change
+          if (!user || !user.isActive || user.tokenVersion !== hospitalClaims.tokenVersion) {
             authFailed();
           }
           const ok = await this.passwords.verify(user.passwordHash, input.currentPassword);
@@ -412,28 +416,36 @@ export class AuthService {
           }
           await this.redis.clearFailures(accountHash, 'cpw');
           const passwordHash = await this.passwords.hash(input.newPassword);
+          const tokenVersion = hospitalClaims.tokenVersion + 1;
           await this.tenantDb.withTenant(async (tx) => {
-            await tx.user.update({
-              where: { id: user.id },
+            await lockLinks(tx, hospitalClaims.tenantId, user.id);
+            // saved only if nothing happened to the account while the passwords were being checked
+            const saved = await tx.user.updateMany({
+              where: { id: user.id, tokenVersion: hospitalClaims.tokenVersion },
               data: {
                 passwordHash,
                 mustChangePassword: false,
                 passwordChangedAt: new Date(),
+                tokenVersion,
               },
             });
-            await tx.authSession.updateMany({
-              where: { userId: user.id, revokedAt: null },
-              data: { revokedAt: new Date() },
-            });
+            if (saved.count !== 1) {
+              authFailed();
+            }
+            await endSessions(tx, hospitalClaims.tenantId, user.id);
+            // an older reset or activation link must not replace the password just set
+            await cancelUnusedLinks(tx, hospitalClaims.tenantId, user.id);
           });
           await this.auditHospital('AUTH_PASSWORD_CHANGE', {
             userId: user.id,
             branchId: hospitalClaims.branchId,
           });
+          // exactly the number written above, never one read again
           return this.createHospitalSession({
             tenantId: hospitalClaims.tenantId,
             userId: user.id,
             branchId: hospitalClaims.branchId,
+            tokenVersion,
             ip: meta.ip,
             userAgent: meta.userAgent,
           });
@@ -477,6 +489,10 @@ export class AuthService {
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.hqPrisma.hqAuthActionToken.updateMany({
+      where: { hqUserId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
     await this.hqAuthLine(user.id, 'AUTH_PASSWORD_CHANGE', 'SUCCESS', 200);
     this.logger.log(`HQ password change userId=${user.id}`);
     return this.createHqSession({
@@ -495,7 +511,10 @@ export class AuthService {
           userId: hospitalClaims.userId,
           kind: 'HOSPITAL',
           activeBranchId: hospitalClaims.branchId,
+          tokenVersion: hospitalClaims.tokenVersion,
           requestId: randomUUID(),
+          // the permissions the guard loaded for this request: one load, not two
+          accessMemo: getContext()?.accessMemo,
         },
         async () => {
           const data = await this.tenantDb.withTenant(async (tx) => {
@@ -560,6 +579,15 @@ export class AuthService {
               .filter((row) => subscribedIds.has(row.moduleId))
               .map((row) => ({ code: row.module.code, name: row.module.name }))
               .sort((a, b) => a.code.localeCompare(b.code));
+
+            // The roles above were read now, so the token's number is checked once more after them.
+            const now = await tx.user.findFirst({
+              where: { id: hospitalClaims.userId },
+              select: { tokenVersion: true },
+            });
+            if (now?.tokenVersion !== hospitalClaims.tokenVersion) {
+              return null;
+            }
 
             return {
               user,
@@ -684,6 +712,8 @@ export class AuthService {
           const hospital = await tx.hospital.findFirst({ where: { id: parts.tenantId } });
           if (
             !user?.isActive ||
+            // a promotion or a new password since the session was made
+            user.tokenVersion !== session.userTokenVersion ||
             !branch?.isActive ||
             !hospital ||
             hospital.status !== 'ACTIVE' ||
@@ -739,6 +769,7 @@ export class AuthService {
               expiresAt: new Date(Date.now() + this.auth.refreshTokenTtlSec * 1000),
               ip: meta.ip,
               userAgent: meta.userAgent,
+              userTokenVersion: session.userTokenVersion,
             },
           });
           const issued = this.tokens.issueRefreshToken({
@@ -761,6 +792,7 @@ export class AuthService {
             branchId: branch.id,
             refreshToken: issued.raw,
             mustChangePassword: user.mustChangePassword,
+            tokenVersion: session.userTokenVersion,
           };
         });
 
@@ -779,6 +811,7 @@ export class AuthService {
           tenantId: parts.tenantId,
           userId: outcome.userId,
           branchId: outcome.branchId,
+          tokenVersion: outcome.tokenVersion,
         });
         return {
           accessToken,
@@ -864,6 +897,7 @@ export class AuthService {
     branchId: string;
     ip: string;
     userAgent: string | undefined;
+    tokenVersion: number;
   }): Promise<TokenPairResponse> {
     const familyId = randomUUID();
     const session = await this.tenantDb.withTenant((tx) =>
@@ -877,6 +911,7 @@ export class AuthService {
           expiresAt: new Date(Date.now() + this.auth.refreshTokenTtlSec * 1000),
           ip: input.ip,
           userAgent: input.userAgent,
+          userTokenVersion: input.tokenVersion,
         },
       }),
     );
@@ -895,6 +930,7 @@ export class AuthService {
       tenantId: input.tenantId,
       userId: input.userId,
       branchId: input.branchId,
+      tokenVersion: input.tokenVersion,
     });
     return {
       accessToken,

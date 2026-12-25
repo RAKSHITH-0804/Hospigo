@@ -33,6 +33,8 @@ export type HospitalAccessClaims = {
   tenantId: string;
   userId: string;
   branchId: string;
+  /** The person's token version when the token was made (claim `ver`, 0 when absent). */
+  tokenVersion: number;
 };
 
 export type HqAccessClaims = {

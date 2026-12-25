@@ -3,15 +3,18 @@
 import { CardHeading } from '@/components/settings/page-title';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { InputField, SelectField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { createStaff, updateStaff } from '@/lib/staff/client';
 import { staffErrorMessage } from '@/lib/staff/errors';
-import type { StaffBody, StaffMember, StaffOptions } from '@/lib/staff/types';
+import type { PersonLevel, StaffBody, StaffMember, StaffOptions } from '@/lib/staff/types';
 
 const copy = staffCopy.staffAdmin.staff.form;
 
 type RoleChoice = { on: boolean; hospital: boolean };
+
+const RANK: Record<PersonLevel, number> = { STAFF: 0, ADMIN: 1, SUPER_ADMIN: 2 };
 
 /**
  * Add or change one staff member. The choices offered come from the API (only the roles and
@@ -44,6 +47,10 @@ export function StaffForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  /** A promotion waiting for the address to be confirmed. */
+  const [promoting, setPromoting] = useState<StaffBody | null>(null);
+  /** The tick on that question; off every time it is asked. */
+  const [askNewPassword, setAskNewPassword] = useState(false);
 
   const limits = options.limits;
   // Only a hospital-wide Admin may choose the scope, and only for roles that are not the fixed system roles.
@@ -54,6 +61,44 @@ export function StaffForm({
     setBranchIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const setRole = (id: string, patch: Partial<RoleChoice>) =>
     setRoles((all) => ({ ...all, [id]: { on: false, hospital: false, ...all[id], ...patch } }));
+
+  async function save(body: Partial<StaffBody>) {
+    if (!member || busy.current) {
+      return;
+    }
+    busy.current = true;
+    setSaving(true);
+    setError(null);
+    const result = await updateStaff(member.id, body);
+    busy.current = false;
+    setSaving(false);
+    setPromoting(null);
+    if (!result.ok && result.reason === 'CONFIRM_ADDRESS' && !body.confirmEmail) {
+      // the role became an Admin role after this screen was opened: ask now
+      setAskNewPassword(false);
+      setPromoting(body as StaffBody);
+      return;
+    }
+    if (!result.ok) {
+      setError(staffErrorMessage(result));
+      return;
+    }
+    const { activationSent, ...staff } = result.data;
+    const message = !body.confirmEmail
+      ? copy.saved
+      : !body.askNewPassword
+        ? staff.status === 'ACTIVE'
+          ? copy.promotedKept
+          : staff.status === 'INVITED'
+            ? copy.promotedNotActivated
+            : copy.saved
+        : activationSent === undefined
+          ? copy.promotedInactive
+          : activationSent
+            ? copy.promoted.replace('{email}', staff.email)
+            : copy.promotedNoMail;
+    onSaved(staff, message);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,16 +114,18 @@ export function StaffForm({
       setError(copy.needRole);
       return;
     }
-    busy.current = true;
-    setSaving(true);
-    setError(null);
-    const contact = { name, email, phone };
+    // your own email is changed in My profile, so it is not sent from here
+    const contact = locked ? { name, phone } : { name, email, phone };
     const body: StaffBody = {
       ...contact,
+      email,
       branchIds,
       roles: chosen.map(([roleId, c]) => (c.hospital ? { roleId, scope: 'HOSPITAL' } : { roleId })),
     };
     if (!member) {
+      busy.current = true;
+      setSaving(true);
+      setError(null);
       const result = await createStaff(body);
       busy.current = false;
       setSaving(false);
@@ -93,14 +140,20 @@ export function StaffForm({
       );
       return;
     }
-    const result = await updateStaff(member.id, locked ? contact : body);
-    busy.current = false;
-    setSaving(false);
-    if (!result.ok) {
-      setError(staffErrorMessage(result));
+    if (locked) {
+      await save(contact);
       return;
     }
-    onSaved(result.data, copy.saved);
+    const raised = chosen.some(
+      ([roleId]) =>
+        RANK[options.roles.find((r) => r.id === roleId)?.level ?? 'STAFF'] > RANK[member.level],
+    );
+    if (raised) {
+      setAskNewPassword(false);
+      setPromoting(body);
+      return;
+    }
+    await save(body);
   }
 
   return (
@@ -127,7 +180,8 @@ export function StaffForm({
           <InputField
             label={copy.email}
             type="email"
-            hint={member ? undefined : copy.emailHint}
+            hint={locked ? copy.ownEmailHint : member ? copy.emailChangeHint : copy.emailHint}
+            readOnly={locked}
             value={email}
             maxLength={limits.emailMax}
             autoComplete="off"
@@ -212,6 +266,32 @@ export function StaffForm({
             ))}
           </div>
         </fieldset>
+      ) : null}
+      {promoting && member ? (
+        <ConfirmDialog
+          title={copy.promoteTitle.replace('{email}', promoting.email.trim())}
+          confirmLabel={copy.promoteYes}
+          cancelLabel={copy.promoteNo}
+          busy={saving}
+          onConfirm={() =>
+            void save({ ...promoting, confirmEmail: promoting.email, askNewPassword })
+          }
+          onCancel={() => setPromoting(null)}
+        >
+          <p className="type-label">{copy.promoteBody.replace('{name}', member.name)}</p>
+          <label className="settings-check settings-check-inline">
+            <input
+              type="checkbox"
+              checked={askNewPassword}
+              disabled={saving}
+              onChange={(event) => setAskNewPassword(event.target.checked)}
+            />
+            <span className="type-label">{copy.promoteNewPassword}</span>
+          </label>
+          {askNewPassword ? (
+            <p className="type-small text-muted-foreground">{copy.promoteNewPasswordNote}</p>
+          ) : null}
+        </ConfirmDialog>
       ) : null}
       <p
         role="alert"

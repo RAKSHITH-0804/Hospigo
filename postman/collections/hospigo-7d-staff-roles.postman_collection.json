@@ -2497,7 +2497,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"email\":\"{{receptionEmail}}\"}",
+       "raw": "{\"email\":\"{{receptionEmail}}\",\"currentPassword\":\"{{staffPassword}}\"}",
        "options": {
         "raw": {
          "language": "json"
@@ -2545,7 +2545,7 @@
       },
       "body": {
        "mode": "raw",
-       "raw": "{\"email\":\"{{superEmail}}\"}",
+       "raw": "{\"email\":\"{{superEmail}}\",\"currentPassword\":\"{{staffPassword}}\"}",
        "options": {
         "raw": {
          "language": "json"

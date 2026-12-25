@@ -24,6 +24,7 @@ type JwtPayload = {
   branchId?: unknown;
   accountId?: unknown;
   sub?: unknown;
+  ver?: unknown;
 };
 
 /** Access/refresh token helpers. Access JWTs are always HS256-only. */
@@ -39,8 +40,10 @@ export class TokenService {
   }
 
   signHospitalAccess(
-    claims: Omit<HospitalAccessClaims, 'tokenType'> & {
+    claims: Omit<HospitalAccessClaims, 'tokenType' | 'tokenVersion'> & {
       tokenType?: 'HOSPITAL' | 'CHANGE_PASSWORD_HOSPITAL';
+      /** The number read together with the check that let the person in. Left out: 0. */
+      tokenVersion?: number;
     },
   ): string {
     const tokenType = claims.tokenType ?? 'HOSPITAL';
@@ -55,6 +58,7 @@ export class TokenService {
         userId: claims.userId,
         branchId: claims.branchId,
         sub: claims.userId,
+        ver: claims.tokenVersion ?? 0,
       },
       this.auth.jwtHospitalAccessSecret,
       { algorithm: 'HS256', expiresIn },
@@ -276,11 +280,16 @@ export class TokenService {
       ) {
         throw new UnauthorizedException('Invalid hospital token claims');
       }
+      const tokenVersion = payload.ver === undefined ? 0 : payload.ver;
+      if (typeof tokenVersion !== 'number' || !Number.isInteger(tokenVersion) || tokenVersion < 0) {
+        throw new UnauthorizedException('Invalid hospital token claims');
+      }
       const hospitalClaims: HospitalAccessClaims = {
         tokenType,
         tenantId: payload.tenantId,
         userId: payload.userId,
         branchId: payload.branchId,
+        tokenVersion,
       };
       return hospitalClaims;
     }

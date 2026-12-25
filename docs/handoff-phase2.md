@@ -2,6 +2,24 @@
 
 ## CURRENT STATE
 
+### Protect the Super Admin and Admin, steps 4 and 5 (25 Dec 2026)
+
+On `feature/protect-super-admin-2-5` (built overnight, not committed or pushed). The account rules are now in the database too: two migrations (`20261231110000_keep_one_super_admin`, `20261231120000_protected_account_rules`), no grant change. `TenantDb` tells the database who is acting and turns its refusals into the same 409 and words. Rules for new code and what the database does not cover: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`.
+
+**Next:** Rakshith's review (migration, permissions and tenant isolation gate), applies the two migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the steps 4 and 5 Postman collection and the [manual test](guides/manual-test-protect-super-admin.md). This closes the five steps of the plan.
+
+### Protect the Super Admin and Admin, steps 2 and 3 (24 Dec 2026)
+
+On `feature/protect-super-admin-2-5` (stacked on `fix/protect-super-admin`, built overnight, not pushed). Roles, doctor details and signature, links, sessions and own email are done; no migration. Decisions and follow-ups: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`. Rules for new code: a write about a protected person or an Admin role goes through `modules/staff/account-guard.ts`; anything that sets a password or changes an address calls `lockLinks` and `cancelUnusedLinks`; do not lock a person's row from a route their own saves also write to.
+
+**Next:** Rakshith's review and [manual test](guides/manual-test-protect-super-admin.md) with the two Postman collections; steps 4 and 5 are built (above).
+
+### Protect the Super Admin and Admin, step 1 and old sign-ins (24 Dec 2026)
+
+On `fix/protect-super-admin` (from `develop`, not pushed). Plans: [step 1](security/protect-super-admin-plan.md), [old sign-ins](security/old-token-after-promotion-plan.md); decisions: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md). Every `/staff` write goes through `modules/staff/account-guard.ts` (a test lists the routes). Rules for new code: email lookups use `sameEmail()`; a hospital token or session is made with the `tokenVersion` that was checked; anything that sets a hospital password raises it. **Migration** `20261231100000_token_version`: run `npm run prisma:migrate -w @hospigo/api` on the dev database.
+
+**Next:** Rakshith's review and manual tests ([step 1](guides/manual-test-protect-super-admin.md), [old sign-ins](guides/manual-test-old-tokens.md)); step 2 is built (above). Before the merge: [go-live check](security/go-live-account-check.md). **Open:** the follow-ups in the decisions file.
+
 ### IPD screens tidy-up (24 Dec 2026)
 
 On `feature/ipd-ui-polish` (from `develop`, web only, not pushed): square bed boxes, bordered row buttons, per-field messages on inpatient forms and Bill numbers. No API, database, permission or role change. Rule for new forms: mark the bad box with the `error` prop of the shared fields and `useFieldErrors` (`components/ui/field-errors.ts`); the message at the top stays.

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { requireContext } from '../../common/request-context';
 import { TenantDb } from '../../database/tenant-db';
 
@@ -23,6 +23,14 @@ type AccessSnapshot = {
 @Injectable()
 export class AccessService {
   constructor(private readonly tenantDb: TenantDb) {}
+
+  /**
+   * 401 unless the request's token was made with the person's current number. Loading the permissions
+   * does it; a route that needs no permission asks here, so its roles are loaded before the check too.
+   */
+  async requireCurrentToken(): Promise<void> {
+    await this.loadSnapshot();
+  }
 
   async can(permissionCode: string, branchId: string, moduleCode?: string): Promise<boolean> {
     const snap = await this.loadSnapshot();
@@ -184,7 +192,7 @@ export class AccessService {
     }
 
     const userId = ctx.userId;
-    const snap = await this.tenantDb.withTenant(async (tx) => {
+    const { stale, snapshot: snap } = await this.tenantDb.withTenant(async (tx) => {
       const hospital = await tx.hospital.findUnique({ where: { id: ctx.tenantId! } });
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: ctx.tenantId! },
@@ -274,14 +282,31 @@ export class AccessService {
         });
       }
 
+      // The token's number, read AFTER the roles above: a promotion that commits in between is seen
+      // here, so an old token can never be paired with new roles. Keep it last.
+      const stale =
+        ctx.tokenVersion !== undefined &&
+        (
+          await tx.user.findFirst({
+            where: { id: userId, tenantId: ctx.tenantId! },
+            select: { tokenVersion: true },
+          })
+        )?.tokenVersion !== ctx.tokenVersion;
+
       return {
-        userActive,
-        hospitalActive,
-        branches: branchMap,
-        permissionBranches,
-        branchModules,
-      } satisfies AccessSnapshot;
+        stale,
+        snapshot: {
+          userActive,
+          hospitalActive,
+          branches: branchMap,
+          permissionBranches,
+          branchModules,
+        } satisfies AccessSnapshot,
+      };
     });
+    if (stale) {
+      throw new UnauthorizedException();
+    }
 
     ctx.accessMemo.set('accessSnapshot', snap);
     return snap;

@@ -79,6 +79,11 @@ export const activityCopy = {
   unknownPerson: 'Not signed in',
   refusedTip: 'Refused: the person had no permission',
   results: { SUCCESS: 'Done', FAILURE: 'Failed' } as Record<string, string>,
+  /** What a line's fixed note says, under its action. */
+  notes: {
+    PROMOTED_NEW_PASSWORD: 'Made an Admin or Super Admin, and asked to set a new password',
+    PROMOTED_PASSWORD_KEPT: 'Made an Admin or Super Admin, and kept their password',
+  } as Record<string, string>,
   /** The plain words of the actions people look for most; any other action is shown from its own name. */
   actions: {
     IPD_CATEGORY_CREATE: 'Room category added',
@@ -134,6 +139,7 @@ export const activityCopy = {
     HQ_STAFF_PASSWORD_RESET: 'Gave an HQ staff member a new one-time password',
     HQ_STAFF_EMAIL_CHANGE: 'Changed the email of an HQ staff member',
     AUTH_ACTIVATION: 'Account activated',
+    AUTH_LINK_REFUSED: 'An old, used or cancelled sign-in link was refused',
     AUTH_BRANCH_SWITCH: 'Switched branch',
     ACCESS_REFUSED: 'Action refused (no permission)',
     ACTIVITY_LOG_VIEW: 'Opened the activity log',

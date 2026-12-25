@@ -17,6 +17,7 @@
 ## TenantDb (Step 4)
 
 - `TenantDb.withTenant(fn)` reads `tenantId` from request context; refuses if missing or `kind === 'HQ'`; opens a transaction; sets `app.tenant_id` LOCAL; passes the tx to `fn`.
+- It also sets `app.actor_user_id` (the signed-in person's id, empty when nobody is) LOCAL, for the account rules of the database (migrations `20261231110000` and `20261231120000`), and turns their refusals (SQLSTATE `HG001`) into the API's 409.
 - `PrismaService` stays inside the database module (not exported). Seeds may use a raw owner client.
 - Safety-net Jest scan of `apps/api/src` (excluding `database/`, specs) fails on raw Prisma / `$transaction` / raw SQL / `set_config` unless allowlisted by exact path with a reason comment.
 

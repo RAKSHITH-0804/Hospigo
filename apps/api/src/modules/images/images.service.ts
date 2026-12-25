@@ -128,11 +128,15 @@ export class ImagesService {
     }
   }
 
-  /** Stores the picture and makes it the current one of its place. */
+  /**
+   * Stores the picture and makes it the current one of its place. `check` is the caller's own rule,
+   * run first in the saving transaction: it refuses by throwing.
+   */
   async replace(
     actor: Actor,
     place: { purpose: ImagePurpose; doctorProfileId: string | null },
     bytes: Buffer | undefined,
+    check?: (tx: TenantTx) => Promise<void>,
   ): Promise<ImageMeta> {
     const sniffed = this.inspect(bytes);
     const data = bytes!;
@@ -141,6 +145,7 @@ export class ImagesService {
     await this.storage.put(actor.tenantId, key, data);
     try {
       return await this.tenantDb.withTenant(async (tx) => {
+        await check?.(tx);
         await tx.storedImage.updateMany({
           where: {
             tenantId: actor.tenantId,
@@ -185,8 +190,10 @@ export class ImagesService {
   async removeCurrent(
     actor: Actor,
     place: { purpose: ImagePurpose; doctorProfileId: string | null },
+    check?: (tx: TenantTx) => Promise<void>,
   ): Promise<void> {
     await this.tenantDb.withTenant(async (tx) => {
+      await check?.(tx);
       const result = await tx.storedImage.updateMany({
         where: {
           tenantId: actor.tenantId,

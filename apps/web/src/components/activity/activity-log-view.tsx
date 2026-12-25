@@ -40,7 +40,9 @@ function ActionCell({ item }: { item: ActivityItem }) {
       <span className="type-label">{humanAction(item.action)}</span>
       {item.result === 'FAILURE' ? null : (
         <span className="type-small text-muted-foreground">
-          {copy.actionTypes[item.actionType] ?? item.actionType}
+          {(item.note ? copy.notes[item.note] : undefined) ??
+            copy.actionTypes[item.actionType] ??
+            item.actionType}
         </span>
       )}
     </div>

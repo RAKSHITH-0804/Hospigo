@@ -14,12 +14,19 @@ export const STAFF_ROUTES = {
   roles: '/api/staff/roles',
   accountMe: '/api/staff/account/me',
   emailRequest: '/api/staff/account/email/request',
-  emailConfirm: '/api/staff/account/email/confirm',
+  // under /api/auth: only there does the server see the refresh cookie, to keep this session
+  emailConfirm: '/api/auth/email-change-confirm',
   passwordRequest: '/api/staff/account/password/request',
   passwordConfirm: '/api/staff/account/password/confirm',
 } as const;
 
 export type StaffStatus = 'ACTIVE' | 'INVITED' | 'INACTIVE';
+
+/** A role that holds one of these makes its people Admins: only the Super Admin makes or changes it. */
+export const ADMIN_LEVEL_CODES: readonly string[] = ['user.write', 'role.write'];
+
+/** What a person is by their roles. A change that raises it needs the address confirmed. */
+export type PersonLevel = 'STAFF' | 'ADMIN' | 'SUPER_ADMIN';
 
 export type StaffRole = {
   assignmentId: string;
@@ -42,6 +49,9 @@ export type StaffMember = {
   roles: StaffRole[];
   doctorCode: string | null;
   lastLoginAt: string | null;
+  level: PersonLevel;
+  /** Closed to you because of what the person is: only the Super Admin changes them. */
+  protected: boolean;
   editable: boolean;
   isYou: boolean;
 };
@@ -66,8 +76,9 @@ export type RoleOption = {
   name: string;
   description: string | null;
   isSystem: boolean;
+  level: PersonLevel;
   assignable: boolean;
-  reason: 'SYSTEM_ROLE' | 'NOT_GRANTABLE' | null;
+  reason: 'SUPER_ADMIN_ONLY' | 'SYSTEM_ROLE' | 'NOT_GRANTABLE' | null;
 };
 
 export type StaffOptions = {
@@ -88,12 +99,16 @@ export type RoleView = {
   isActive: boolean;
   permissionCodes: string[];
   assignedCount: number;
+  /** An Admin role, and you are not the Super Admin: you may not change it. */
+  locked?: boolean;
 };
 
 export type RolesListResponse = {
   items: RoleView[];
   /** The caller is a hospital-wide Admin who may make and change roles. */
   canWrite: boolean;
+  /** Only the Super Admin may tick the Admin powers. */
+  canMakeAdminRoles?: boolean;
 };
 export type CatalogPermission = { code: string; description: string; group: string };
 export type PermissionCatalog = { items: CatalogPermission[] };
@@ -124,4 +139,8 @@ export type StaffBody = {
   phone?: string;
   branchIds: string[];
   roles: Array<{ roleId: string; scope?: 'BRANCH' | 'HOSPITAL' }>;
+  /** The address typed back when the change makes the person an Admin or Super Admin. */
+  confirmEmail?: string;
+  /** With a promotion: end the present password and links, and mail a new activation link. */
+  askNewPassword?: boolean;
 };

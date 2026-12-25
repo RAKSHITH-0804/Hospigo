@@ -21,6 +21,8 @@ export type ActivityItem = {
   errorCode?: string;
   reason?: string;
   field?: string;
+  /** A fixed code that says more about a line than its action does. */
+  note?: string;
 };
 
 export type ActivityPage = {

@@ -4,6 +4,17 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## Protect the Super Admin and Admin (24 Dec 2026)
+
+| Step | Item                                                  | Status            | Notes                                                                       |
+| ---- | ----------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| 1    | Close the takeover: guard on `/staff`, promotion rule | Built, not pushed | `fix/protect-super-admin`; no migration; `decisions-protect-super-admin.md` |
+| 1b   | Old sign-ins end on a promotion and a new password    | Built, not pushed | same branch; migration `20261231100000_token_version`                       |
+| 2    | Roles and doctor screens                              | Built, not pushed | `feature/protect-super-admin-2-5`; no migration                             |
+| 3    | Links, sessions and own email                         | Built, not pushed | same branch; no migration                                                   |
+| 4    | Last Super Admin and ready-made roles in the database | Built, not pushed | same branch; migration `20261231110000_keep_one_super_admin`                |
+| 5    | Rules 1 and 2 in the database                         | Built, not pushed | same branch; migration `20261231120000_protected_account_rules`             |
+
 ## HQ console batch (Batch 3, 18 Dec 2026)
 
 | Part | Item                                                                                       | Status                    | Notes                                                                     |

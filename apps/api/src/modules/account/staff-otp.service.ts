@@ -1,6 +1,7 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { getContext } from '../../common/request-context';
 import type { ApiEnv } from '../../config/env';
 import type { AuthConfig } from '../auth/auth.config';
 import { AuthRateLimitedError, AuthRedisService } from '../auth/auth-redis.service';
@@ -20,6 +21,9 @@ const WHAT: Record<OtpPurpose, string> = {
  * address is changed. Nothing secret goes through the mail queue: the code is made here, only its
  * hash is kept (in Redis, with a time limit), and it goes straight to the mail provider. A code works
  * once, only a few wrong tries are allowed, and requests are limited per person, per hour and per IP.
+ * A code is also tied to the account's token number (after a new password, a promotion or an address
+ * changed by someone else it is dead) and to the address it was sent to: a password code does not
+ * outlive a change of your own address, which leaves the number as it is.
  */
 @Injectable()
 export class StaffOtpService {
@@ -61,6 +65,8 @@ export class StaffOtpService {
       key,
       {
         hmac: this.hmac(args.tenantId, args.userId, args.purpose, code),
+        ver: String(getContext()?.tokenVersion ?? 0),
+        to: this.addressHash(args.to),
         ...(args.pendingEmail ? { pendingEmail: args.pendingEmail } : {}),
       },
       this.auth.otpTtlSec,
@@ -79,16 +85,22 @@ export class StaffOtpService {
     }
   }
 
-  /** Checks the code. It works once; too many wrong tries end it. Returns the pending email if any. */
+  /**
+   * Checks the code. It works once; too many wrong tries end it. With `sentTo`, only a code that was
+   * mailed to that address counts. Returns the pending email if any.
+   */
   async verify(args: {
     tenantId: string;
     userId: string;
     purpose: OtpPurpose;
     code: string;
+    sentTo?: string;
   }): Promise<{ pendingEmail: string | null }> {
     const key = this.keyOf(args.tenantId, args.userId, args.purpose);
     const row = await this.redis.getStaffOtp(key);
-    if (!row?.hmac) {
+    const now = getContext()?.tokenVersion;
+    const elsewhere = args.sentTo !== undefined && row?.to !== this.addressHash(args.sentTo);
+    if (!row?.hmac || (now !== undefined && row.ver !== String(now)) || elsewhere) {
       throw opdError(400, OpdErrorCode.OTP_INVALID, { reason: 'EXPIRED' });
     }
     const attempts = await this.redis.bumpStaffOtpAttempts(key);
@@ -113,6 +125,10 @@ export class StaffOtpService {
 
   private keyOf(tenantId: string, userId: string, purpose: OtpPurpose): string {
     return createHash('sha256').update(`staff|${tenantId}|${userId}|${purpose}`).digest('hex');
+  }
+
+  private addressHash(address: string): string {
+    return createHash('sha256').update(address.toLowerCase()).digest('hex');
   }
 
   private hmac(tenantId: string, userId: string, purpose: OtpPurpose, code: string): string {

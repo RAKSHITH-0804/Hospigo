@@ -28,6 +28,15 @@ function routeOf(metadata: unknown): { route?: string } {
     : {};
 }
 
+/** A fixed code that adds to a line's own words; never anything that was typed. */
+function noteOf(action: string, metadata: unknown): { note?: string } {
+  const meta = metadata as { promoted?: unknown; newPassword?: unknown } | null;
+  if (action !== 'STAFF_CHANGE' || meta?.promoted !== true) return {};
+  return {
+    note: meta.newPassword === false ? 'PROMOTED_PASSWORD_KEPT' : 'PROMOTED_NEW_PASSWORD',
+  };
+}
+
 @Injectable()
 export class ActivityQueryService {
   constructor(
@@ -172,6 +181,7 @@ export class ActivityQueryService {
           entityLabel: r.entityLabel,
           // what was asked and, for a refused one, why: the route's fixed words and codes, nothing else
           ...routeOf(r.metadata),
+          ...noteOf(r.action, r.metadata),
           ...(r.result === 'FAILURE' ? pickCodes(r.metadata, 'errorCode') : {}),
         })),
         nextCursor: rows.length > size && last ? encodeCursor(last.createdAt, last.id) : null,

@@ -570,6 +570,8 @@ model User {
   phone               String?
   /// Set only by the Indigo entry: this user stands for one Indigo person and is hidden from the hospital (Step 2.1b).
   indigoHqUserId      String?            @map("indigo_hq_user_id")
+  /// Raised on a promotion and on every new password. A token or session made with an older number is dead.
+  tokenVersion        Int                @default(0) @map("token_version")
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -673,6 +675,8 @@ model AuthSession {
   lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
   ip           String?
   userAgent    String?   @map("user_agent")
+  /// The person's token version when the session was made; refresh refuses a session whose number is old.
+  userTokenVersion Int   @default(0) @map("user_token_version")
 
   hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user       User          @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)

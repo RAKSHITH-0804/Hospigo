@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../auth/public.decorator';
-import { requireContext } from '../../common/request-context';
+import { getContext, requireContext } from '../../common/request-context';
 import { AccessService } from './access.service';
 import {
   AUTHENTICATED_ONLY_KEY,
@@ -64,7 +64,14 @@ export class PermissionGuard implements CanActivate {
       throw new ForbiddenException(FORBIDDEN_BODY);
     }
 
-    if (isPublic || authenticatedOnly) {
+    if (isPublic) {
+      return true;
+    }
+    // A hospital token made before a promotion or a new password is refused (401) on every route.
+    if (getContext()?.kind === 'HOSPITAL') {
+      await this.access.requireCurrentToken();
+    }
+    if (authenticatedOnly) {
       return true;
     }
 

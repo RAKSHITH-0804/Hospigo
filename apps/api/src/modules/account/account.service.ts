@@ -1,7 +1,19 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { sameEmail } from '../../common/email-match';
+import { requireContext } from '../../common/request-context';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import type { Prisma } from '../../generated/prisma';
+import { AuthEmailService } from '../auth/auth-email.service';
+import { AuthRedisService } from '../auth/auth-redis.service';
 import { PasswordService } from '../auth/password.service';
+import { TokenService } from '../auth/token.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
+import {
+  cancelUnusedLinks,
+  endSessions,
+  hasNoPasswordOfTheirOwn,
+  lockLinks,
+} from '../staff/account-guard';
 import { STAFF_LIMITS } from '../staff/staff.config';
 import {
   isRecord,
@@ -32,6 +44,8 @@ export type AccountView = {
  * "My profile" for every person: name, phone, email and password. The person is found from the
  * token, never from the request. Changing the email address or the password first needs a code sent
  * to the mailbox (the new address for an email change, the own address for a password change).
+ * An email change also asks for the current password, keeps only the session that made it, and tells
+ * the old address. Both changes cancel the person's unused sign-in links.
  */
 @Injectable()
 export class AccountService {
@@ -39,6 +53,9 @@ export class AccountService {
     private readonly tenantDb: TenantDb,
     private readonly otp: StaffOtpService,
     private readonly passwords: PasswordService,
+    private readonly redis: AuthRedisService,
+    private readonly tokens: TokenService,
+    private readonly authEmail: AuthEmailService,
   ) {}
 
   async me(actor: Actor): Promise<AccountView> {
@@ -77,13 +94,17 @@ export class AccountService {
 
   // --------------------------------------------------------------------- email address
 
-  /** Sends a code to the NEW address. The old address keeps working until the code is confirmed. */
+  /**
+   * Sends a code to the NEW address, after the current password. The old address keeps working until
+   * the code is confirmed.
+   */
   async requestEmailChange(actor: Actor, body: unknown, ip: string): Promise<{ sent: true }> {
     await this.requireActive(actor);
     if (!isRecord(body)) {
       refuse('body', StaffReason.REQUIRED);
     }
     const email = readEmail(body.email);
+    await this.requireCurrentPassword(actor, body.currentPassword);
     await this.tenantDb.withTenant(async (tx) => {
       const me = await tx.user.findFirstOrThrow({ where: { id: actor.userId } });
       if (me.email.toLowerCase() === email) {
@@ -114,19 +135,30 @@ export class AccountService {
     if (!pendingEmail) {
       throw opdError(400, OpdErrorCode.OTP_INVALID, { reason: 'EXPIRED' });
     }
-    return this.tenantDb.withTenant(async (tx) => {
+    const refreshToken = (body as Record<string, unknown>).refreshToken;
+    const done = await this.tenantDb.withTenant(async (tx) => {
+      await lockLinks(tx, actor.tenantId, actor.userId);
       await this.requireFreeEmail(tx, actor.tenantId, pendingEmail, actor.userId);
+      const me = await tx.user.findFirstOrThrow({
+        where: { id: actor.userId },
+        select: { email: true },
+      });
       try {
-        await tx.user.update({ where: { id: actor.userId }, data: { email: pendingEmail } });
+        await this.saveIfUnchanged(tx, actor, { email: pendingEmail });
       } catch (error) {
         if ((error as { code?: string }).code === 'P2002') {
           refuse('email', StaffReason.DUPLICATE);
         }
         throw error;
       }
+      const keep = await this.ownSessionFamily(tx, actor, refreshToken);
+      await endSessions(tx, actor.tenantId, actor.userId, keep);
+      await cancelUnusedLinks(tx, actor.tenantId, actor.userId);
       await this.audit(tx, actor, 'ACCOUNT_EMAIL_CHANGE', { changed: ['email'] });
-      return this.view(tx, actor);
+      return { view: await this.view(tx, actor), oldEmail: me.email };
     });
+    this.authEmail.sendEmailChangedNotice(done.oldEmail);
+    return done.view;
   }
 
   // -------------------------------------------------------------------------- password
@@ -173,22 +205,34 @@ export class AccountService {
     if (!check.ok) {
       refuse('newPassword', check.reason);
     }
+    // the code counts only while the address it was sent to is still the account's
+    const own = await this.tenantDb.withTenant((tx) =>
+      tx.user.findFirstOrThrow({ where: { id: actor.userId }, select: { email: true } }),
+    );
     await this.otp.verify({
       tenantId: actor.tenantId,
       userId: actor.userId,
       purpose: 'PASSWORD',
       code,
+      sentTo: own.email,
     });
     const hash = await this.passwords.hash(password);
     await this.tenantDb.withTenant(async (tx) => {
-      await tx.user.update({
-        where: { id: actor.userId },
-        data: { passwordHash: hash, mustChangePassword: false, passwordChangedAt: new Date() },
-      });
-      await tx.authSession.updateMany({
-        where: { tenantId: actor.tenantId, userId: actor.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      await lockLinks(tx, actor.tenantId, actor.userId);
+      await this.saveIfUnchanged(
+        tx,
+        actor,
+        {
+          passwordHash: hash,
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
+          tokenVersion: { increment: 1 },
+        },
+        // an address change that committed since the code was checked
+        { email: own.email },
+      );
+      await endSessions(tx, actor.tenantId, actor.userId);
+      await cancelUnusedLinks(tx, actor.tenantId, actor.userId);
       await this.audit(tx, actor, 'ACCOUNT_PASSWORD_CHANGE', { changed: ['password'] });
     });
     return { changed: true, signedOutEverywhere: true };
@@ -204,10 +248,100 @@ export class AccountService {
     const row = await this.tenantDb.withTenant((tx) =>
       tx.user.findFirst({
         where: { id: actor.userId, tenantId: actor.tenantId },
-        select: { isActive: true },
+        select: { isActive: true, passwordChangedAt: true, mustChangePassword: true },
       }),
     );
-    if (!row?.isActive) {
+    if (!row?.isActive || hasNoPasswordOfTheirOwn(row)) {
+      throw new UnauthorizedException();
+    }
+  }
+
+  /**
+   * Someone at an unlocked computer must not move the account: the current password, with the same
+   * count of wrong tries and the same lock as change-password. 400, never 401: the person stays
+   * signed in.
+   */
+  private async requireCurrentPassword(actor: Actor, value: unknown): Promise<void> {
+    if (typeof value !== 'string' || value.length === 0) {
+      refuse('currentPassword', StaffReason.REQUIRED);
+    }
+    const key = this.redis.changePasswordKeyMaterial('hospital', actor.tenantId, actor.userId);
+    if (await this.redis.isAccountLocked(key, 'cpw')) {
+      await this.passwords.burnVerifyTime();
+      refuse('currentPassword', 'WRONG_PASSWORD');
+    }
+    const row = await this.tenantDb.withTenant((tx) =>
+      tx.user.findFirstOrThrow({ where: { id: actor.userId }, select: { passwordHash: true } }),
+    );
+    if (await this.passwords.verify(row.passwordHash, value)) {
+      await this.redis.clearFailures(key, 'cpw');
+      return;
+    }
+    const { locked } = await this.redis.recordFailure(key, 'cpw');
+    if (locked) {
+      const ctx = requireContext();
+      await this.tenantDb.withTenant((tx) =>
+        tx.auditLog.create({
+          data: {
+            tenantId: actor.tenantId,
+            actorUserId: actor.userId,
+            branchId: ctx.activeBranchId,
+            action: 'AUTH_LOCKOUT',
+            entityType: 'auth',
+            entityId: actor.userId,
+            metadata: { source: 'account-email' },
+          },
+        }),
+      );
+    }
+    refuse('currentPassword', 'WRONG_PASSWORD');
+  }
+
+  /**
+   * The family of the session the caller is signed in with, from the refresh token the web server
+   * adds (it never reaches the browser). It counts only if it is this person's own; without one,
+   * every session ends.
+   */
+  private async ownSessionFamily(
+    tx: TenantTx,
+    actor: Actor,
+    refreshToken: unknown,
+  ): Promise<string | undefined> {
+    const parts =
+      typeof refreshToken === 'string' ? this.tokens.parseRefreshToken(refreshToken) : null;
+    if (parts?.kind !== 'hospital' || parts.tenantId !== actor.tenantId) {
+      return undefined;
+    }
+    const session = await tx.authSession.findFirst({
+      where: { id: parts.sessionId, tenantId: actor.tenantId, userId: actor.userId },
+      select: { familyId: true, tokenHash: true },
+    });
+    return session && this.tokens.verifyRefreshSecret(parts.secret, session.tokenHash)
+      ? session.familyId
+      : undefined;
+  }
+
+  /**
+   * Saves only if the account still has the number this request's token was made with (and matches
+   * `still`). A promotion that commits while the code was being checked must not have its address or
+   * password put back.
+   */
+  private async saveIfUnchanged(
+    tx: TenantTx,
+    actor: Actor,
+    data: Prisma.UserUncheckedUpdateManyInput,
+    still: Prisma.UserWhereInput = {},
+  ): Promise<void> {
+    const saved = await tx.user.updateMany({
+      where: {
+        ...still,
+        id: actor.userId,
+        tenantId: actor.tenantId,
+        tokenVersion: requireContext().tokenVersion ?? 0,
+      },
+      data,
+    });
+    if (saved.count !== 1) {
       throw new UnauthorizedException();
     }
   }
@@ -247,7 +381,7 @@ export class AccountService {
     exceptUserId: string,
   ): Promise<void> {
     const taken = await tx.user.findFirst({
-      where: { tenantId, email: { equals: email, mode: 'insensitive' }, NOT: { id: exceptUserId } },
+      where: { tenantId, email: sameEmail(email), NOT: { id: exceptUserId } },
       select: { id: true },
     });
     if (taken) {
