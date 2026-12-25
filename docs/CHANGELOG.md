@@ -1,5 +1,12 @@
 # Changelog
 
+## 25 Dec 2026 (inpatient order cancel rule; branch feature/billing-module, not pushed)
+
+- Nurses and doctors can no longer cancel a test or scan: they **Ask to cancel** with a reason, and an Admin approves or declines on IPD Approvals (a note is needed to decline). The bell and dashboards count these.
+- Reception cancels a waiting order with a reason (the right to add charges, `ipd.charges.write`); Admins still cancel directly. A started scan cannot be cancelled; Radiology marks it **Not done**.
+- A done scan can be cancelled by nobody: give a discount. A done free scan keeps the admission.
+- **Run the migration** `20261231190000_ipd_order_cancel_requests` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. No new table, grant, role or permission code.
+
 ## 25 Dec 2026 (scans "Not taken", and small follow-ups; branch feature/billing-module, not pushed)
 
 - While Radiology is on, marking a scan **Not taken** at the counter or on the combined bill now needs the scan collecting right (`radiology.bills.collect`), as billing it does. The screen offers a scan neither to bill nor to decline without it. Lab tests are unchanged.

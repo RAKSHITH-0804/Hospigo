@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Inpatient order cancel rule (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. Nurses and doctors ask to cancel an order and an Admin decides; reception cancels a waiting one (`ipd.charges.write`); a done scan is cancelled by nobody. One migration (`20261231190000_ipd_order_cancel_requests`: a nullable order column on `ipd_cancel_requests`, no new grant). Rules for new code: an order is cancelled only through `IpdOrdersService` (which closes or approves its request); anything else that finishes an order must close the request too. Decisions and self-review: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (migration, money and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-ipd-orders` Postman collection (changed, not yet run) and the [manual test](guides/manual-test-inpatient-orders.md). **Open:** the discharge step must close waiting requests and handle waiting orders.
+
 ### Four small follow-ups (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed. (1) The three visiting doctor indexes are declared in `schema.prisma`. (2) New tests: visiting doctor race, quantity 3, Super Admin only linking; pharmacy money on each side of midnight. (3) **Permissions:** marking a scan "Not taken" at the counter or on the combined bill now needs `radiology.bills.collect` while Radiology is on; the counter screen offers it to no one else. (4) Regression checklist and demo script say Billing, Refunds and approvals. No migration, grant or role change.
