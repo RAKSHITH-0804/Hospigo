@@ -93,7 +93,8 @@ export class IpdOrdersController {
   }
 
   @Get('admissions/:id/orders/:orderId/report')
-  @AuditRead('IPD_ORDER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD')
+  // the radiology service writes the report's own line; the admission's line is written as well
+  @AuditRead('IPD_ORDER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD', { ownLine: true })
   @RequirePermission(...READ)
   @ApiOperation({ summary: 'The scan report of one order of this admission (also needs sheets)' })
   async report(

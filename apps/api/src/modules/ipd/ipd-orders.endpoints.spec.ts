@@ -823,7 +823,27 @@ describe('inpatient orders (hospigo_test)', () => {
     ]);
     await owner.rolePermission.createMany({ data: gone });
 
+    const lines = (action: string) =>
+      owner.auditLog.findMany({
+        where: { tenantId: c.h.tenant, action },
+        orderBy: { createdAt: 'desc' },
+      });
+    const opened = (await lines('IPD_ORDER_REPORT_DOWNLOAD')).filter((l) => l.result === 'SUCCESS');
+    const reportLines = (await lines('RADIOLOGY_REPORT_VIEW')).length;
     const file = await get(path, c.wardNurse).expect(200);
+    // "opened a report" with the IP number, beside the report's own line
+    const written = (await lines('IPD_ORDER_REPORT_DOWNLOAD')).filter(
+      (l) => l.result === 'SUCCESS',
+    );
+    expect(written).toHaveLength(opened.length + 1);
+    expect(written[0]).toMatchObject({
+      entityType: 'IPD_ADMISSION',
+      entityId: a.id,
+      entityLabel: a.ipNumber,
+      actionType: 'DOWNLOAD',
+    });
+    expect(Object.keys(written[0]!.metadata as object).sort()).toEqual(['method', 'route']);
+    expect((await lines('RADIOLOGY_REPORT_VIEW')).length).toBe(reportLines + 1);
     expect(file.headers['content-type']).toContain('application/pdf');
     expect((await orderOf(a.id, 'X-ray chest PA view')).reportOpened).toBe(true);
     // the doctor's own opening clears the bell
