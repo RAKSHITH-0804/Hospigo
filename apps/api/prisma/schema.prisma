@@ -4394,6 +4394,7 @@ model IpdDoctorVisitFee {
 
   @@unique([tenantId, id])
   @@index([tenantId, branchId, doctorProfileId, effectiveFrom], map: "ipd_doctor_visit_fees_doctor_idx")
+  @@index([tenantId, branchId, visitingDoctorId, effectiveFrom], map: "ipd_doctor_visit_fees_visiting_idx")
   @@map("ipd_doctor_visit_fees")
 }
 
@@ -4440,6 +4441,7 @@ model IpdTallyEntry {
   @@unique([tenantId, reversesId], map: "ipd_tally_entries_reverses_key")
   @@index([tenantId, admissionId, tallyDate], map: "ipd_tally_entries_admission_idx")
   @@index([tenantId, branchId, doctorProfileId, tallyDate], map: "ipd_tally_entries_doctor_idx")
+  @@index([tenantId, branchId, visitingDoctorId, tallyDate], map: "ipd_tally_entries_visiting_idx")
   @@map("ipd_tally_entries")
 }
 
@@ -4546,6 +4548,7 @@ model IpdVisitFeeOverride {
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "ipd_visit_fee_overrides_idempotency_key")
   @@unique([tenantId, tallyEntryId, number], map: "ipd_visit_fee_overrides_entry_key")
+  @@unique([tenantId, replacesChargeId], map: "ipd_visit_fee_overrides_charge_key")
   @@index([tenantId, admissionId], map: "ipd_visit_fee_overrides_admission_idx")
   @@map("ipd_visit_fee_overrides")
 }
