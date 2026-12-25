@@ -60,7 +60,7 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
     icon: 'refund',
     endpoint: '/api/staff/opd/refund-requests/pending-count',
     readCount: countOf,
-    href: '/app/opd/refunds',
+    href: '/app/billing/refunds',
     permissions: ['opd.refunds.approve'],
     toastOnRise: true,
   },

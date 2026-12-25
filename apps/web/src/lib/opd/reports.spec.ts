@@ -127,14 +127,14 @@ describe('links', () => {
   const base: ReportQuery = { date: '2026-11-20', branch: null, filters: {} };
 
   it('only what is set goes into the address and into the download links', () => {
-    expect(reportHref(base)).toBe('/app/opd/reports?date=2026-11-20');
+    expect(reportHref(base)).toBe('/app/billing/collection?date=2026-11-20');
     const q: ReportQuery = {
       date: '2026-11-20',
       branch: 'ALL',
       filters: { doctor: 'DR2', department: 'General Medicine' },
     };
     expect(reportHref(q)).toBe(
-      '/app/opd/reports?date=2026-11-20&branch=ALL&doctor=DR2&department=General+Medicine',
+      '/app/billing/collection?date=2026-11-20&branch=ALL&doctor=DR2&department=General+Medicine',
     );
     expect(reportFileHref('csv', q)).toBe(
       '/api/staff/opd/reports/daily-collection.csv?date=2026-11-20&branch=ALL&doctor=DR2&department=General+Medicine',

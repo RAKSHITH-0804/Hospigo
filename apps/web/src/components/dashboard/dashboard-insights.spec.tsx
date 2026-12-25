@@ -157,15 +157,40 @@ describe('Clickable blocks and charts', () => {
     await waitFor(() => expect(screen.getByText(copy.visitsToday)).toBeTruthy());
     expect(screen.getByText(copy.visitsToday).closest('a')?.getAttribute('href')).toBe('/app/opd');
     expect(screen.getByText(copy.collection).closest('a')?.getAttribute('href')).toBe(
-      '/app/opd/reports',
+      '/app/billing/collection',
     );
-    expect(document.querySelector('a[href="/app/opd/reports?date=2026-11-10"]')).not.toBeNull();
-    expect(document.querySelector('a[href="/app/opd/reports?paymentMode=CASH"]')).not.toBeNull();
-    expect(document.querySelector('a[href="/app/opd/reports?doctor=d1"]')).not.toBeNull();
+    expect(
+      document.querySelector('a[href="/app/billing/collection?date=2026-11-10"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('a[href="/app/billing/collection?paymentMode=CASH"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('a[href="/app/billing/collection?doctor=d1"]')).not.toBeNull();
     unmount();
     render(<DashboardInsights permissions={[]} />);
     await waitFor(() => expect(screen.getByText(copy.visitsToday)).toBeTruthy());
     expect(screen.getByText(copy.visitsToday).closest('a')).toBeNull();
-    expect(document.querySelector('a[href^="/app/opd/reports"]')).toBeNull();
+    expect(document.querySelector('a[href^="/app/billing/collection"]')).toBeNull();
+  });
+});
+
+describe('a day with more money returned than taken', () => {
+  const originalFetchForRefunds = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetchForRefunds;
+  });
+
+  it('shows the minus sign and draws the point on the baseline, not outside the card', async () => {
+    const body = base();
+    body.trend[13] = { date: '2026-11-23', visits: 1, collectionPaise: -500_000 };
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => body,
+    }) as unknown as typeof fetch;
+    render(<DashboardInsights />);
+    await waitFor(() => expect(screen.getByText('-₹5k')).toBeTruthy());
+    expect(document.querySelector('[data-tip^="23 Nov 2026: -"]')).not.toBeNull();
+    const last = document.querySelector('.chart-line')!.getAttribute('points')!.split(' ').at(-1)!;
+    expect(Number(last.split(',')[1])).toBeLessThanOrEqual(38);
   });
 });

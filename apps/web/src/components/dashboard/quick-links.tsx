@@ -12,9 +12,9 @@ const LINKS: readonly QuickLink[] = [
   { id: 'register', href: '/app/patients/new', permission: 'patients.registry.write' },
   { id: 'patients', href: '/app/patients', permission: 'patients.registry.read' },
   { id: 'queue', href: '/app/opd', permission: 'opd.queue.read' },
-  { id: 'refunds', href: '/app/opd/refunds', permission: 'opd.refunds.approve' },
+  { id: 'refunds', href: '/app/billing/refunds', permission: 'opd.refunds.approve' },
   { id: 'tests', href: '/app/opd/tests', permission: 'opd.investigations.bill' },
-  { id: 'report', href: '/app/opd/reports', permission: 'opd.reports.read' },
+  { id: 'report', href: '/app/billing/collection', permission: 'opd.reports.read' },
   { id: 'settings', href: SETTINGS_BASE_ROUTE, permission: 'hospital.settings.read' },
   { id: 'profile', href: '/app/profile', permission: 'opd.doctors.own' },
 ];

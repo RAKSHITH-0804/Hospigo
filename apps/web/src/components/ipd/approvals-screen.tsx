@@ -215,6 +215,8 @@ export function ApprovalsScreen({
   canOpenFiles = true,
   refunds = true,
   cancellations = null,
+  title,
+  description,
 }: {
   initial: RefundList | null;
   initialErrorCode: string | null;
@@ -224,6 +226,9 @@ export function ApprovalsScreen({
   refunds?: boolean;
   /** ipd.setup.write: the cancellation cards, with what the server read. */
   cancellations?: { initial: CancelList | null; errorCode: string | null } | null;
+  /** Other words for the heading, where the refunds are one section of another page. */
+  title?: string;
+  description?: string;
 }) {
   const copy = staffCopy.ipd.approvals;
   const [list, setList] = useState(initial);
@@ -246,8 +251,10 @@ export function ApprovalsScreen({
   return (
     <div className="section-stack">
       <PageHeader
-        title={copy.title}
-        description={[copy.description, refunds ? copy.refundNote : ''].filter(Boolean).join(' ')}
+        title={title ?? copy.title}
+        description={[description ?? copy.description, refunds ? copy.refundNote : '']
+          .filter(Boolean)
+          .join(' ')}
       />
       {cancellations ? (
         <CancelApprovals

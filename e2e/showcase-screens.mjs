@@ -115,8 +115,8 @@ for (const code of ONLY) {
     if (role === 'SUPER_ADMIN') {
       for (const [name, route] of [
         ['queue', '/app/opd'],
-        ['refunds', '/app/opd/refunds'],
-        ['report', '/app/opd/reports'],
+        ['refunds', '/app/billing/refunds'],
+        ['report', '/app/billing/collection'],
         ['patients', '/app/patients'],
         ['visit-new', '/app/patients/new'],
         ['settings', '/app/settings'],

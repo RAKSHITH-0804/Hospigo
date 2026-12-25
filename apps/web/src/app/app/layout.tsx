@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { notificationIdsFor } from '@/config/notifications';
 import { NotificationsProvider } from '@/components/notifications/notifications-provider';
 import { AppShell } from '@/components/shell/app-shell';
+import { BILLING_HREF, showsBillingMenu } from '@/config/billing';
 import {
   hasInvestigations,
   INVESTIGATIONS_HREF,
@@ -81,7 +82,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   }
   // OPD queue sits right after Patients for every role; then Investigations (lab tests and scans at reception) for
   // the people who bill or look up receipts; the other modules keep their order
-  navItems.push(...modules.filter((item) => item.href === '/app/opd'));
+  // the OPD item leads to the queue: without the queue right there is nothing behind it (refunds and the collection
+  // report are in Billing)
+  if (session.permissions?.includes('opd.queue.read')) {
+    navItems.push(...modules.filter((item) => item.href === '/app/opd'));
+  }
   if (
     hasInvestigations(
       investigationsAccess(
@@ -94,6 +99,18 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       href: INVESTIGATIONS_HREF,
       label: staffCopy.investigations.nav.title,
       icon: 'investigations',
+    });
+  }
+  if (
+    showsBillingMenu(
+      session.permissions,
+      (session.enabledModules ?? []).map((m) => m.code),
+    )
+  ) {
+    navItems.push({
+      href: BILLING_HREF,
+      label: staffCopy.billingArea.nav.title,
+      icon: 'billing',
     });
   }
   navItems.push(...radiologyFlatItems);

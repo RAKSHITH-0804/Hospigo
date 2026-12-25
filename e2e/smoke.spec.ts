@@ -113,7 +113,7 @@ test('reception asks to cancel a visit and an Admin approves it', async ({ brows
   await expect(page.locator('main')).toContainText('Waiting');
 
   const admin = await sharedSession(browser, 'superadmin');
-  await admin.goto('/app/opd/refunds');
+  await admin.goto('/app/billing/refunds');
   const row = admin.getByRole('row').filter({ hasText: patient.name });
   await row.getByRole('button', { name: /Approve the request/ }).click();
   // the screen asks once more before the money goes back
@@ -130,7 +130,7 @@ test('reception asks to cancel a visit and an Admin approves it', async ({ brows
 
 test('the SuperAdmin switches branch and back', async ({ browser }) => {
   const admin = await sharedSession(browser, 'superadmin');
-  await admin.goto('/app/opd/refunds');
+  await admin.goto('/app/billing/refunds');
   const switcher = admin.getByRole('button', { name: 'Switch branch' });
   await expect(switcher).toContainText('Main Branch');
   await switcher.click();

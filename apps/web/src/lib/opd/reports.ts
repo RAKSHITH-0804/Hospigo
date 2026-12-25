@@ -98,7 +98,7 @@ export function queryParams(query: ReportQuery): URLSearchParams {
 }
 
 export function reportHref(query: ReportQuery): string {
-  return `/app/opd/reports?${queryParams(query).toString()}`;
+  return `/app/billing/collection?${queryParams(query).toString()}`;
 }
 
 export type ReportFileKind = 'csv' | 'xlsx';

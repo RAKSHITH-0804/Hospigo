@@ -1,9 +1,12 @@
 import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { CollectionReport } from '@/components/opd/collection-report';
 import { buttonVariants } from '@/components/ui/button';
+import { MONEY_MODULES } from '@/config/billing';
 import { opdWebConfig } from '@/config/opd';
+import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
 import { parseReportQuery, queryParams, reportHref, todayIn } from '@/lib/opd/reports';
@@ -29,7 +32,12 @@ export default async function CollectionReportPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission('opd.reports.read');
+  const session = await requirePermission('opd.reports.read');
+  // any module that takes money is enough (OPD off no longer closes the report)
+  const modules = (session.enabledModules ?? []).map((m) => m.code);
+  if (!MONEY_MODULES.some((code) => modules.includes(code))) {
+    redirect(`${sessionConfig.homeHospital}?notice=module-unavailable`);
+  }
   const today = todayIn(opdWebConfig.reportTimeZone);
   const query = parseReportQuery((await searchParams) ?? {}, today);
 

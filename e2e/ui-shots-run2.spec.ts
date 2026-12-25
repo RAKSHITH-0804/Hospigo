@@ -97,8 +97,8 @@ test('reception pages', async ({ browser }) => {
     ['patient-profile', patientUrl.replace(/^https?:\/\/[^/]+/, '')],
     ['new-visit', `${patientUrl.replace(/^https?:\/\/[^/]+/, '')}/visits/new`],
     ['tests-to-bill', '/app/opd/tests'],
-    ['refunds', '/app/opd/refunds'],
-    ['collections', '/app/opd/reports'],
+    ['refunds', '/app/billing/refunds'],
+    ['collections', '/app/billing/collection'],
     ['receipt', `/app/opd/visits/${visitId}/receipt`],
   ];
   for (const [name, url, widths] of pages) {

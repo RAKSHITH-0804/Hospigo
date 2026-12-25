@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import TestsReceiptPage from '@/app/print/opd/visits/[id]/tests/[billId]/receipt/page';
 import TestsToBillPage from '@/app/app/opd/tests/page';
-import RefundRequestsPage from '@/app/app/opd/refunds/page';
+import RefundRequestsPage from '@/app/app/billing/refunds/page';
 import VisitTestsPage from '@/app/app/opd/visits/[id]/tests/page';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
@@ -72,6 +72,7 @@ const propsOf = (testId: string) =>
 const session = (permissions: string[], hospitalName = 'Lakeshore Hospital') => ({
   kind: 'HOSPITAL',
   permissions,
+  enabledModules: [{ code: 'OPD', name: 'OPD' }],
   hospitalName,
 });
 const RECEPTION = ['opd.investigations.bill', 'opd.billing.collect', 'opd.billing.read'];

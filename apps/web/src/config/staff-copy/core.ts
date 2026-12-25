@@ -615,7 +615,7 @@ export const coreCopy = {
       people: 'Staff and doctors',
       patients: 'Patients',
       opd: 'OPD',
-      billing: 'Billing',
+      billing: 'Prices and numbers',
       ipd: 'Inpatient',
       pharmacy: 'Pharmacy',
       radiology: 'Radiology',

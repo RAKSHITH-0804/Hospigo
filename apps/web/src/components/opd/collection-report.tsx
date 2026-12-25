@@ -137,6 +137,106 @@ function Tile({
   );
 }
 
+const money = staffCopy.billingArea.collection;
+
+function LeftOutNote({ reason }: { reason: string }) {
+  return (
+    <p className="type-label-strong" data-testid="pharmacy-left-out">
+      {money.leftOut[reason]}
+    </p>
+  );
+}
+
+/** The pharmacy money on its own: never mixed into the rows above, which are checked against another ledger. */
+function PharmacySection({ block }: { block: NonNullable<DailyCollectionReport['pharmacy']> }) {
+  if (block.status === 'LEFT_OUT') {
+    return <LeftOutNote reason={block.reason} />;
+  }
+  const { ledger } = block;
+  return (
+    <div className="section-stack" data-testid="pharmacy-block">
+      {block.byMode.length === 0 ? (
+        <p className="type-label text-muted-foreground">{money.pharmacyNone}</p>
+      ) : (
+        <RowsTable title={money.pharmacyTitle} rows={block.byMode} tone="tone-orange" />
+      )}
+      <p className="type-small text-muted-foreground">{money.pharmacyNote}</p>
+      {ledger.matches === false ? (
+        <p role="alert" className="type-label text-destructive">
+          {money.pharmacyLedgerBad}
+        </p>
+      ) : (
+        <p className="type-small text-muted-foreground">
+          {ledger.matches === null ? money.pharmacyLedgerFiltered : money.pharmacyLedgerOk}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const OVERALL_LINES = ['CONSULTATION', 'INVESTIGATION', 'IPD_DEPOSIT'] as const;
+
+/** Each source of money and the total the API worked out. */
+function OverallTable({ report }: { report: DailyCollectionReport }) {
+  const { overall, pharmacy } = report;
+  if (!overall || !pharmacy) return null;
+  const leftOut = pharmacy.status === 'LEFT_OUT';
+  const title = leftOut ? money.overallTitleLeftOut : money.overallTitle;
+  const lines = OVERALL_LINES.flatMap((key) => {
+    const row = report.byBillType.find((r) => r.key === key);
+    return row ? [{ key: key as string, ...pick(row) }] : [];
+  });
+  if (pharmacy.status === 'INCLUDED') {
+    lines.push({ key: 'PHARMACY', ...pick(pharmacy) });
+  }
+  return (
+    <section className="report-section tone-green" aria-label={title}>
+      <h2 className="type-heading font-bold">{title}</h2>
+      {pharmacy.status === 'LEFT_OUT' ? <LeftOutNote reason={pharmacy.reason} /> : null}
+      <div className="report-table-wrap">
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th scope="col">{money.colSource}</th>
+              <th scope="col" className="report-amount">
+                {copy.colCollected}
+              </th>
+              <th scope="col" className="report-amount">
+                {copy.colRefunded}
+              </th>
+              <th scope="col" className="report-amount">
+                {copy.colNet}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...lines, { key: 'TOTAL', ...pick(overall) }].map((line) => (
+              <tr key={line.key} data-testid={`overall-${line.key}`}>
+                <th scope="row">
+                  {line.key !== 'TOTAL'
+                    ? money.lines[line.key]
+                    : leftOut
+                      ? money.totalLeftOut
+                      : money.total}
+                </th>
+                <td className="report-amount">{formatPaise(line.collectedPaise)}</td>
+                <td className="report-amount">{formatPaise(line.refundedPaise)}</td>
+                <td className="report-amount font-semibold">{formatPaise(line.netPaise)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const pick = (r: { collectedPaise: number; refundedPaise: number; netPaise: number }) => ({
+  collectedPaise: r.collectedPaise,
+  refundedPaise: r.refundedPaise,
+  netPaise: r.netPaise,
+});
+
 /**
  * The daily collection report (server component; the page fetches it, the toolbar above it is the
  * only client part). Money is shown from whole paise; refunds have their own column and tile and
@@ -155,8 +255,13 @@ export function CollectionReport({
   today: string;
   weekStart: number;
 }) {
-  const { totals, counts } = report;
-  const empty = totals.payments === 0 && totals.refunds === 0 && counts.visits === 0;
+  const { totals, counts, pharmacy } = report;
+  const showVisits = counts.visits !== null;
+  const pharmacyMoved =
+    pharmacy?.status === 'INCLUDED' && (pharmacy.payments > 0 || pharmacy.refunds > 0);
+  const empty =
+    totals.payments === 0 && totals.refunds === 0 && (counts.visits ?? 0) === 0 && !pharmacyMoved;
+  const depositsHeld = report.overall?.depositsHeldPaise ?? 0;
   const branchNames = report.branches.map((b) => b.name).join(', ');
   const choices = chosenLabels(query, options);
 
@@ -166,7 +271,7 @@ export function CollectionReport({
         <PageHeader
           title={copy.title}
           description={copy.description}
-          actions={<ReportActions query={query} />}
+          actions={<ReportActions query={query} withoutPharmacy={!!pharmacy} />}
         />
       </div>
 
@@ -214,13 +319,15 @@ export function CollectionReport({
               value={formatPaise(totals.netPaise)}
               note={fill(copy.bills, { count: counts.bills })}
             />
-            <Tile
-              testId="tile-visits"
-              tone="tone-violet"
-              label={copy.visits}
-              value={counts.visits}
-              note={fill(copy.visitsCancelled, { count: counts.visitsCancelled })}
-            />
+            {showVisits ? (
+              <Tile
+                testId="tile-visits"
+                tone="tone-violet"
+                label={copy.visits}
+                value={counts.visits!}
+                note={fill(copy.visitsCancelled, { count: counts.visitsCancelled ?? 0 })}
+              />
+            ) : null}
           </div>
 
           {report.ledger.matches === null ? (
@@ -237,9 +344,23 @@ export function CollectionReport({
             </p>
           )}
 
+          {depositsHeld !== 0 ? (
+            <p className="type-label" data-testid="deposits-held">
+              {fill(depositsHeld > 0 ? money.depositsHeld : money.depositsReturned, {
+                amount: formatPaise(Math.abs(depositsHeld)),
+              })}
+            </p>
+          ) : null}
+
           <div className="report-sections">
+            <OverallTable report={report} />
             <RowsTable title={copy.byMode} rows={report.byMode} tone="tone-green" />
-            <RowsTable title={copy.byDoctor} rows={report.byDoctor} showVisits tone="tone-blue" />
+            <RowsTable
+              title={copy.byDoctor}
+              rows={report.byDoctor}
+              showVisits={showVisits}
+              tone="tone-blue"
+            />
             <RowsTable
               title={copy.byDepartment}
               rows={report.byDepartment}
@@ -253,12 +374,16 @@ export function CollectionReport({
               tone="tone-teal"
             />
             {report.combined ? (
-              <RowsTable title={copy.byBranch} rows={report.byBranch} showVisits />
+              <RowsTable title={copy.byBranch} rows={report.byBranch} showVisits={showVisits} />
             ) : null}
             <TestsTable rows={report.byTest} />
           </div>
         </>
       )}
+      {/* left out: the reason sits beside the total; here only when there is no total table */}
+      {pharmacy && (pharmacy.status === 'INCLUDED' || empty || !report.overall) ? (
+        <PharmacySection block={pharmacy} />
+      ) : null}
     </div>
   );
 }

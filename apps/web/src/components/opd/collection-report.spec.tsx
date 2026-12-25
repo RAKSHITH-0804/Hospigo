@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { CollectionReport } from '@/components/opd/collection-report';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -214,5 +214,121 @@ describe('CollectionReport', () => {
     expect(screen.queryByTestId('tile-collected')).toBeNull();
     // the toolbar stays, so the choices can be changed
     expect(screen.getByRole('group', { name: copy.filtersAria })).toBeTruthy();
+  });
+});
+
+describe('visits, pharmacy money and the combined total', () => {
+  const money = staffCopy.billingArea.collection;
+  const noVisits = { visits: null, visitsCancelled: null, bills: 2 };
+  const included = {
+    status: 'INCLUDED' as const,
+    payments: 2,
+    refunds: 0,
+    collectedPaise: 8_000,
+    refundedPaise: 0,
+    netPaise: 8_000,
+    byMode: [row('CASH', 'Cash', 8_000, 0)],
+    ledger: { paymentPaise: 8_000, refundPaise: 0, matches: true },
+  };
+  const overall = {
+    collectedPaise: 158_000,
+    refundedPaise: 50_000,
+    netPaise: 108_000,
+    depositsHeldPaise: 7_000,
+  };
+
+  it('has no Visits card and no visit column when the report says nothing about visits', () => {
+    show(makeReport({ counts: noVisits }));
+    expect(screen.queryByTestId('tile-visits')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: copy.colVisits })).toBeNull();
+  });
+
+  it('shows pharmacy as its own block and the total the API worked out, with deposits held', () => {
+    show(makeReport({ pharmacy: included, overall }));
+    expect(screen.getByTestId('pharmacy-block').textContent).toContain(money.pharmacyLedgerOk);
+    expect(screen.getByTestId('overall-PHARMACY').textContent).toContain(formatPaise(8_000));
+    expect(screen.getByTestId('overall-TOTAL').textContent).toContain(formatPaise(108_000));
+    expect(screen.getByTestId('overall-INVESTIGATION').textContent).toContain(
+      money.lines.INVESTIGATION,
+    );
+    expect(screen.getByTestId('deposits-held').textContent).toBe(
+      money.depositsHeld.replace('{amount}', formatPaise(7_000)),
+    );
+    // the report's own tiles and mode rows are not touched by pharmacy money
+    expect(screen.getByTestId('tile-collected').textContent).toContain(formatPaise(150_000));
+  });
+
+  it.each(['NOT_ALLOWED', 'OTHER_BRANCH', 'FILTER'] as const)(
+    'says pharmacy money is not in the total (%s)',
+    (reason) => {
+      show(makeReport({ pharmacy: { status: 'LEFT_OUT', reason }, overall }));
+      expect(screen.getByTestId('pharmacy-left-out').textContent).toBe(money.leftOut[reason]);
+      expect(screen.queryByTestId('pharmacy-block')).toBeNull();
+      expect(screen.queryByTestId('overall-PHARMACY')).toBeNull();
+    },
+  );
+
+  it.each(['NOT_ALLOWED', 'OTHER_BRANCH', 'FILTER'] as const)(
+    'never calls a total without pharmacy all the money, and says why beside it (%s)',
+    (reason) => {
+      show(makeReport({ pharmacy: { status: 'LEFT_OUT', reason }, overall }));
+      expect(screen.queryByRole('region', { name: money.overallTitle })).toBeNull();
+      const table = screen.getByRole('region', { name: money.overallTitleLeftOut });
+      expect(within(table).getByText(money.leftOut[reason]!)).toBeTruthy();
+      expect(within(table).getByTestId('overall-TOTAL').textContent).toContain(money.totalLeftOut);
+    },
+  );
+
+  it('still says pharmacy is left out on a day with no other money', () => {
+    show(
+      makeReport({
+        totals: { payments: 0, refunds: 0, collectedPaise: 0, refundedPaise: 0, netPaise: 0 },
+        counts: { visits: 0, visitsCancelled: 0, bills: 0 },
+        pharmacy: { status: 'LEFT_OUT', reason: 'FILTER' },
+        overall,
+      }),
+    );
+    expect(screen.getByTestId('pharmacy-left-out').textContent).toBe(money.leftOut.FILTER);
+  });
+
+  it('says deposits were returned, not held, when a later day gives more back than it takes', () => {
+    // an earlier day's 5,000.00 deposit refunded on a day with no new deposit
+    show(makeReport({ overall: { ...overall, depositsHeldPaise: -500_000 } }));
+    const line = screen.getByTestId('deposits-held').textContent;
+    expect(line).toBe(money.depositsReturned.replace('{amount}', formatPaise(500_000)));
+    expect(line).not.toContain('held');
+    expect(line).not.toContain(formatPaise(-500_000));
+  });
+
+  it('says nothing about pharmacy where there is none', () => {
+    show(makeReport({ pharmacy: null, overall }));
+    expect(screen.queryByTestId('pharmacy-left-out')).toBeNull();
+    expect(screen.queryByRole('region', { name: money.overallTitle })).toBeNull();
+  });
+
+  it('is not "empty" on a day with only pharmacy money', () => {
+    show(
+      makeReport({
+        totals: {
+          payments: 0,
+          refunds: 0,
+          collectedPaise: 0,
+          refundedPaise: 0,
+          netPaise: 0,
+        },
+        counts: { visits: 0, visitsCancelled: 0, bills: 0 },
+        pharmacy: included,
+        overall,
+      }),
+    );
+    expect(screen.queryByText(copy.emptyTitle)).toBeNull();
+    expect(screen.getByTestId('pharmacy-block')).toBeTruthy();
+  });
+
+  it('says on the download buttons that the files leave pharmacy out', () => {
+    show(makeReport({ pharmacy: included, overall }));
+    fireEvent.click(screen.getByRole('button', { name: copy.printMenu }));
+    expect(screen.getByText(money.menuCsvNoPharmacy)).toBeTruthy();
+    expect(screen.getByText(money.menuExcelNoPharmacy)).toBeTruthy();
   });
 });

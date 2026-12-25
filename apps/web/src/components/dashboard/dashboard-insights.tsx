@@ -30,6 +30,9 @@ function Kpi({
   return <StatCard label={label} value={value} href={href} />;
 }
 
+/** "₹1.5k"; with a minus sign when more was returned than taken that day. */
+const shortAmount = (paise: number) => `${paise < 0 ? '-' : ''}₹${shortRupees(Math.abs(paise))}`;
+
 const attentionCopy = staffCopy.dashboard.attention;
 
 /** Real things that wait for someone: requests to decide, patients waiting for vitals, long waits. */
@@ -40,7 +43,7 @@ function Attention({ data }: { data: DashboardSummary }) {
     items.push({
       key: 'requests',
       text: attentionCopy.requests.replace('{n}', String(data.pendingApprovals)),
-      href: '/app/opd/refunds',
+      href: '/app/billing/refunds',
       tone: 'tone-rose',
       icon: ShieldAlert,
     });
@@ -143,7 +146,7 @@ export function DashboardInsights({
 }) {
   const can = (code: string) => permissions.includes(code);
   const toQueue = can('opd.queue.read') ? '/app/opd' : undefined;
-  const toReport = can('opd.reports.read') ? '/app/opd/reports' : undefined;
+  const toReport = can('opd.reports.read') ? '/app/billing/collection' : undefined;
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -227,7 +230,7 @@ export function DashboardInsights({
           <Kpi
             label={copy.approvals}
             value={data.pendingApprovals}
-            href={can('opd.refunds.approve') ? '/app/opd/refunds' : undefined}
+            href={can('opd.refunds.approve') ? '/app/billing/refunds' : undefined}
           />
         ) : null}
       </div>
@@ -281,7 +284,7 @@ export function DashboardInsights({
                     values={data.trend.map((t) => t.collectionPaise ?? 0)}
                     labels={days}
                     titles={dates}
-                    valueLabels={data.trend.map((t) => `₹${shortRupees(t.collectionPaise ?? 0)}`)}
+                    valueLabels={data.trend.map((t) => shortAmount(t.collectionPaise ?? 0))}
                     tipValues={data.trend.map((t) => formatPaise(t.collectionPaise ?? 0))}
                     label={copy.collectionTrend}
                     hrefs={data.trend.map((t) =>

@@ -26,8 +26,8 @@ const paging = staffCopy.pagination;
 
 /**
  * Investigations, Receipts: the bills of lab tests and scans (one bill, one receipt each), searched by bill number,
- * receipt number, UHID or name. Print the receipt again; ask for a refund (an administrator decides on the OPD Refund
- * requests screen). A bill with a finished scan says why no refund can be asked. The API checks every call again.
+ * receipt number, UHID or name. Print the receipt again; ask for a refund (an administrator decides in
+ * Billing, Refunds and approvals). A bill with a finished scan says why no refund can be asked. The API checks every call again.
  */
 export function ReceiptsList({
   initial,

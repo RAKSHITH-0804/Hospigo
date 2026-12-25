@@ -108,22 +108,22 @@ describe('every choice opens the report again at once', () => {
     setup({ date: '2026-11-18', branch: 'b-east', filters: { paymentMode: 'UPI' } });
     fireEvent.change(select(copy.doctorLabel), { target: { value: 'DR1' } });
     expect(push).toHaveBeenCalledWith(
-      '/app/opd/reports?date=2026-11-18&branch=b-east&doctor=DR1&paymentMode=UPI',
+      '/app/billing/collection?date=2026-11-18&branch=b-east&doctor=DR1&paymentMode=UPI',
     );
   });
 
   it('choosing "All" for a filter removes it from the address', () => {
     setup({ date: '2026-11-20', branch: null, filters: { doctor: 'DR1', test: 'CBC' } });
     fireEvent.change(select(copy.doctorLabel), { target: { value: '' } });
-    expect(push).toHaveBeenCalledWith('/app/opd/reports?date=2026-11-20&test=CBC');
+    expect(push).toHaveBeenCalledWith('/app/billing/collection?date=2026-11-20&test=CBC');
   });
 
   it('choosing the working branch again means no branch in the address; All branches means ALL', () => {
     setup({ date: '2026-11-20', branch: 'b-east', filters: {} });
     fireEvent.change(select(copy.branchLabel), { target: { value: 'b-main' } });
-    expect(push).toHaveBeenLastCalledWith('/app/opd/reports?date=2026-11-20');
+    expect(push).toHaveBeenLastCalledWith('/app/billing/collection?date=2026-11-20');
     fireEvent.change(select(copy.branchLabel), { target: { value: 'ALL' } });
-    expect(push).toHaveBeenLastCalledWith('/app/opd/reports?date=2026-11-20&branch=ALL');
+    expect(push).toHaveBeenLastCalledWith('/app/billing/collection?date=2026-11-20&branch=ALL');
   });
 
   it('Clear filters appears only with a filter on, and keeps the day and the branch', () => {
@@ -132,7 +132,7 @@ describe('every choice opens the report again at once', () => {
     unmount();
     setup({ date: '2026-11-19', branch: 'ALL', filters: { doctor: 'DR1', paymentMode: 'UPI' } });
     fireEvent.click(screen.getByRole('button', { name: copy.clearFilters }));
-    expect(push).toHaveBeenCalledWith('/app/opd/reports?date=2026-11-19&branch=ALL');
+    expect(push).toHaveBeenCalledWith('/app/billing/collection?date=2026-11-19&branch=ALL');
   });
 });
 
@@ -155,14 +155,14 @@ describe('the calendar', () => {
     setup({ date: '2026-11-20', branch: null, filters: { doctor: 'DR1' } });
     open();
     fireEvent.click(screen.getByRole('button', { name: copy.yesterday }));
-    expect(push).toHaveBeenCalledWith('/app/opd/reports?date=2026-11-19&doctor=DR1');
+    expect(push).toHaveBeenCalledWith('/app/billing/collection?date=2026-11-19&doctor=DR1');
   });
 
   it('Today picks today, and a day after today cannot be picked', () => {
     setup({ date: '2026-11-10', branch: null, filters: {} });
     fireEvent.click(screen.getByLabelText(copy.dateLabel));
     fireEvent.click(screen.getByRole('button', { name: copy.today }));
-    expect(push).toHaveBeenCalledWith('/app/opd/reports?date=2026-11-20');
+    expect(push).toHaveBeenCalledWith('/app/billing/collection?date=2026-11-20');
     push.mockReset();
     fireEvent.click(screen.getByLabelText(copy.dateLabel));
     const tomorrow = screen.getByRole('button', { name: /Saturday, 21 November 2026/ });

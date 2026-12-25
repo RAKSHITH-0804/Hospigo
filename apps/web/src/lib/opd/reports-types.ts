@@ -11,6 +11,20 @@ export type CollectionRow = {
   visits?: number;
 };
 
+/** Pharmacy money of the day: included, or left out with its reason and no amount. */
+export type PharmacyBlock =
+  | {
+      status: 'INCLUDED';
+      payments: number;
+      refunds: number;
+      collectedPaise: number;
+      refundedPaise: number;
+      netPaise: number;
+      byMode: CollectionRow[];
+      ledger: { paymentPaise: number; refundPaise: number; matches: boolean | null };
+    }
+  | { status: 'LEFT_OUT'; reason: 'NOT_ALLOWED' | 'OTHER_BRANCH' | 'FILTER' };
+
 /** Tests billed that day (a test line of an investigations bill): how many and the billed amount. */
 export type TestRow = { key: string; name: string; count: number; billedPaise: number };
 
@@ -26,7 +40,17 @@ export type DailyCollectionReport = {
     refundedPaise: number;
     netPaise: number;
   };
-  counts: { visits: number; visitsCancelled: number; bills: number };
+  /** The visit numbers are null with a bill type, test or payment mode filter. */
+  counts: { visits: number | null; visitsCancelled: number | null; bills: number };
+  /** Null or missing: no pharmacy in the branches of this report. */
+  pharmacy?: PharmacyBlock | null;
+  /** The report's totals plus the pharmacy block when it is included (the API works it out). */
+  overall?: {
+    collectedPaise: number;
+    refundedPaise: number;
+    netPaise: number;
+    depositsHeldPaise: number;
+  };
   byMode: CollectionRow[];
   byDoctor: CollectionRow[];
   byBillType: CollectionRow[];
