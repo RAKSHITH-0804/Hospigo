@@ -1,0 +1,744 @@
+{
+  "info": {
+    "name": "Hospigo Billing area",
+    "description": "The daily collection (visit numbers with filters, pharmacy block, combined total), the dashboard after refunds, and the two new lists: consultation bills and deposit receipts. Reads only, safe to run again. Needs a hospital with OPD and IPD on. Environment: baseUrl, superadminPassword, staffPassword.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "mercy.thomas@nandavana.example.org"
+    },
+    {
+      "key": "tSuper",
+      "value": ""
+    },
+    {
+      "key": "tReception",
+      "value": ""
+    },
+    {
+      "key": "tNurse",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "netPaise",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('today', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Login Receptionist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tReception', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Login Nurse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{nurseEmail}}\", \"password\": \"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tNurse', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Daily collection",
+      "item": [
+        {
+          "name": "1 The whole day: visits, pharmacy and the combined total",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('visit numbers are there', () => pm.expect(b.counts.visits).to.be.a('number'));",
+                  "const p = b.pharmacy && b.pharmacy.status === 'INCLUDED' ? b.pharmacy.netPaise : 0;",
+                  "pm.test('combined net is the report plus pharmacy', () => pm.expect(b.overall.netPaise).to.eql(b.totals.netPaise + p));",
+                  "pm.test('pharmacy matches its ledger', () => { if (b.pharmacy && b.pharmacy.status === 'INCLUDED') pm.expect(b.pharmacy.ledger.matches).to.eql(true); });",
+                  "pm.collectionVariables.set('netPaise', String(b.totals.netPaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 The dashboard takes refunds off and agrees with the report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('collected today is the report net', () => pm.expect(pm.response.json().today.collectionPaise).to.eql(Number(pm.collectionVariables.get('netPaise'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 With a payment mode: no visit numbers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}&paymentMode=CASH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "paymentMode",
+                  "value": "CASH"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('no visit numbers', () => pm.expect(b.counts.visits).to.eql(null));",
+                  "pm.test('no visit column in any row', () => pm.expect(b.byDoctor.every((r) => !('visits' in r))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 With IPD deposit: pharmacy is left out, with no amount",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}&billType=IPD_DEPOSIT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "billType",
+                  "value": "IPD_DEPOSIT"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('no visit numbers', () => pm.expect(b.counts.visits).to.eql(null));",
+                  "pm.test('pharmacy left out for the filter', () => { if (b.pharmacy) pm.expect(b.pharmacy).to.eql({ status: 'LEFT_OUT', reason: 'FILTER' }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 All branches: pharmacy is left out",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}&branch=ALL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "branch",
+                  "value": "ALL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('pharmacy left out', () => { if (b.pharmacy) pm.expect(b.pharmacy).to.eql({ status: 'LEFT_OUT', reason: 'OTHER_BRANCH' }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6 The CSV with a filter has no visit column",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection.csv?date={{today}}&paymentMode=CASH",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection.csv"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "paymentMode",
+                  "value": "CASH"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no visits column', () => pm.expect(pm.response.text().split('\\r\\n')[0]).to.not.include('visits'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 A receptionist has no collection report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tReception}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Bills lists",
+      "item": [
+        {
+          "name": "1 Consultation bills",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tReception}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/consultation-bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "consultation-bills"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('a page of bills', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.pageSize).to.eql(20); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 A search that matches nothing",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tReception}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/consultation-bills?q=zzzz-nothing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "consultation-bills"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "zzzz-nothing"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('empty', () => pm.expect(pm.response.json().total).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 A nurse may not read bills",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/consultation-bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "consultation-bills"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 No sign-in, no bills",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/opd/consultation-bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "consultation-bills"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 Deposit receipts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/deposit-receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "deposit-receipts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('a page of receipts', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.pageSize).to.eql(25); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6 A nurse may not read deposit receipts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/deposit-receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "deposit-receipts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 No sign-in, no receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/deposit-receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "deposit-receipts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

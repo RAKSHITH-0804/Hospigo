@@ -1,5 +1,17 @@
 # Changelog
 
+## 25 Dec 2026 (the Billing area; branch feature/billing-module, not pushed)
+
+- A **Billing** menu item brings the money screens together: Daily collection, Refunds and approvals, Bills, Dues. Each shows only to who may already see it. People who work only in Pharmacy or only in Radiology keep their own menu.
+- The collection report moved to Billing, and OPD refund requests to Refunds and approvals. The old addresses redirect, with their filters. The OPD menu item shows only with the queue right.
+- The daily collection now opens when **OPD, IPD, Radiology or Pharmacy** is on (before: OPD only). Who may read it is unchanged.
+- Pharmacy money is a block of its own with a combined total, for who also has the pharmacy report right, only for your signed-in branch. CSV and Excel do not include it.
+- With a bill type, test or payment mode filter the report no longer shows visit numbers; the bill count follows the payment mode.
+- The dashboard's "Collected today" and 14-day chart now take refunds off.
+- New lists: consultation bills and IPD deposit receipts.
+- The Settings group "Billing" is now "Prices and numbers".
+- No migration, permission, grant or role change.
+
 ## 25 Dec 2026 (visiting doctor, billing type change, one visit's amount; branch feature/visiting-doctor, not pushed)
 
 - **Change billing type** (Self-pay or Insurance) on the patient file, with a required reason. Edit details no longer changes it.

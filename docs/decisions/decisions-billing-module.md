@@ -1,0 +1,87 @@
+# Decisions: the Billing area (25 Dec 2026, branch feature/billing-module)
+
+Plan: [../billing/billing-module-plan.md](../billing/billing-module-plan.md), steps 1 to 5. All ten questions took the
+recommended answer (recorded in `docs/overnight/decisions.md`). Step 6 (money by cashier, inpatient balances) is not
+built.
+
+No table, migration, permission code, module, grant or role change. Money is only read.
+
+## One check was loosened, on purpose (question 3)
+
+The daily collection (`/opd/reports/filters`, `daily-collection`, `.csv`, `.xlsx`) asked for **OPD** to be on for the
+branch. It now asks for **any of OPD, IPD, Radiology or Pharmacy**. The web page asks the same.
+
+Unchanged: the permission `opd.reports.read`, the branch of the token, a named branch only where the person holds the
+right, "all branches" only with hospital-wide access, row level security, the activity line. A branch with none of the
+four on is refused (`MODULE_OFF`), and "all branches" leaves it out. Tests: each module alone, each pair, all four,
+none (with another module on), with and without the right, two branches with different modules.
+
+## Who sees what
+
+A tab, section or list shows to who may already see what is in it; the API decides again on every call.
+
+| Part                      | Module           | Right                                             |
+| ------------------------- | ---------------- | ------------------------------------------------- |
+| Daily collection          | any of the four  | `opd.reports.read`                                |
+| Its pharmacy block        | Pharmacy         | also `pharmacy.reports.read` on that branch       |
+| Refunds: OPD              | OPD              | `opd.billing.read` (deciding: as before)          |
+| Refunds: inpatient        | IPD              | `ipd.refunds.approve`                             |
+| Refunds: pharmacy returns | Pharmacy         | `pharmacy.sales.read`                             |
+| Bills: consultation       | OPD              | `opd.billing.read` (print: `opd.visits.read`)     |
+| Bills: tests and scans    | OPD or Radiology | `opd.billing.read` or `radiology.bills.read`      |
+| Bills: pharmacy           | Pharmacy         | `pharmacy.sales.read`                             |
+| Bills: IPD deposits       | IPD              | `ipd.admissions.read` **and** `ipd.charges.read`  |
+| Dues                      | Pharmacy         | `pharmacy.credit.settle` or `pharmacy.sales.read` |
+
+## Choices the plan left open
+
+- **Menu item:** hidden when every right a person holds is `pharmacy.*`, or every one is `radiology.*`. A person who
+  holds rights of both, and of nothing else, gets it.
+- **Old addresses:** redirects in `next.config.ts`, so they run before any page or module check and Next passes the
+  whole query string on. Checked on a running Next server.
+- **OPD menu item** for who has no queue right: hidden. `/app/opd` itself still says "no access" if typed.
+- **Waiting refunds badge:** moved from the OPD menu item to Billing and its Refunds tab.
+- **Visit numbers** are sent as `null` (not zero) with a bill type, test or payment mode filter; the CSV then has no
+  `visits` column and the workbook no Visits lines.
+- **Bill count with a payment mode:** bills of the day that have a payment in that mode.
+- **Pharmacy left out, the reason shown:** no pharmacy report right anywhere; then another branch or all branches;
+  then a doctor, department, bill type or test filter. No pharmacy on in the report's branches: nothing is said.
+  With no pharmacy money, the combined table is titled "Money of the day without pharmacy" and the reason sits inside
+  it, never "All money of the day".
+- **Deposit line:** the figure is the day's deposits taken less returned (negative when an earlier day's deposit is
+  given back), so the screen says that, and not the approved "of which deposits held".
+- **Pharmacy ledger:** checked (payments and refunds of the day against `pharmacy_ledger_entries`), not only stated as
+  unchecked. With a payment mode filter it is not compared.
+- **Dashboard:** "Collected today" and the 14-day chart take refunds off on the day of the refund. A day can be below
+  zero: the number says so and the chart draws it on the baseline. The **payment mix** card was left as money taken.
+- **Bills tab:** one kind at a time (`?list=`), so only the open list is read.
+- **Two new reads:** `GET /opd/consultation-bills`, `GET /ipd/deposit-receipts`, each with an activity line
+  (`CONSULTATION_BILLS_VIEW`, `IPD_DEPOSIT_RECEIPTS_VIEW`) that holds no name, search word or amount.
+
+## Self-review (money, permissions)
+
+| Attack or break                                  | Result                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| Another branch's or hospital's bills or receipts | Empty (tested)                                               |
+| Pharmacy money added to another branch or to ALL | Left out (tested)                                            |
+| Pharmacy right held only on another branch       | Left out; the test fails without the check                   |
+| No pharmacy right: amounts in the answer         | None, only the reason (tested)                               |
+| Doctor or Nurse reads a list                     | 403 (tested)                                                 |
+| Only one of the two deposit rights               | 403 (tested, each way)                                       |
+| Module off                                       | `MODULE_OFF` or nothing shown (tested)                       |
+| Address asks for a list the person may not see   | The first allowed list opens; the other is not read (tested) |
+| Old, expired or missing sign-in                  | The global guard, unchanged (401 tested for the new routes)  |
+| Odd page numbers and repeated query values       | Clamped or ignored (tested for consultation bills)           |
+| Two requests at once, replay                     | Reads only                                                   |
+
+Verdict: nothing needs a decision before review. The loosened module check is the thing to look at.
+
+## Follow-ups (noticed, not changed)
+
+1. The dashboard's "top doctors" link passes the doctor's record id, but the report filter takes the doctor **code**,
+   so it opens with "something in the choices cannot be used". Older than this work.
+2. A filtered Excel file says "Matches the ledger: No" (the check is not made with a filter). Older.
+3. "Tests billed" ignores the payment mode filter. Older.
+4. The dashboard payment mix does not take refunds off.
+5. Search words of the two new lists travel in the address of the app's own route, as the receipts search already does.
+6. The browser tests in `e2e/` have the new addresses but were not run. Nothing was clicked through in a browser.

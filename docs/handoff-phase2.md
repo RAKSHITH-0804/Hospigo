@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### The Billing area, plan steps 1 to 5 (25 Dec 2026)
+
+On `feature/billing-module` (stacked on `feature/visiting-doctor`, built overnight, not committed or pushed). One Billing menu item made from existing rights; the daily collection moved to `/app/billing/collection` with a pharmacy block and a combined total; Refunds and approvals, Bills and Dues tabs; two new read APIs; visit numbers and the dashboard's refunds corrected. No migration, permission or grant. **One check was loosened:** the daily collection opens with any of OPD, IPD, Radiology or Pharmacy on. Rules for new code: who sees a Billing part is written once in `apps/web/src/config/billing.ts`; pharmacy money is never added to the report's own rows. Decisions, self-review and follow-ups: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).
+
+**Next:** Rakshith's review (money and permissions gate), runs the `hospigo-billing-area` Postman collection and the [manual test](guides/manual-test-billing.md). Step 6 of the [plan](billing/billing-module-plan.md) (money by cashier, inpatient balances) is not built. **Open:** the follow-ups in the decisions file.
+
 ### Visiting doctor, all four steps (25 Dec 2026)
 
 On `feature/visiting-doctor` (stacked on `feature/inpatient-orders`, built overnight, not committed or pushed). Billing type change with a reason; outside doctors as consultant, on the tally and in visit fees; a restricted login linked by the Super Admin; one visit's amount changed by reversal and re-post. Two migrations (`20261231180000`, `20261231180100`) with the grants Rakshith approved. Rules for new code: an IPD row names **one** of a staff or an outside doctor (use `ipd-doctors.ts`: `doctorKey`, `doctorNameOf`, `findDoctor`); a route an outside doctor may reach is marked `@VisitingDoctorRoute()` (everything else refuses him); a tally line may have more than one charge row, only one live. Decisions, grants, self-review and follow-ups: [decisions/decisions-visiting-doctor.md](decisions/decisions-visiting-doctor.md).
