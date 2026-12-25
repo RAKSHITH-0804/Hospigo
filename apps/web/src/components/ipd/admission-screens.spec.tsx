@@ -803,7 +803,7 @@ describe('Admissions list and patient file', () => {
     );
   });
 
-  it('edits the billing type: the recorded one is pressed, and a change is sent', async () => {
+  it('shows the billing type on Edit details without buttons: it has its own window', async () => {
     get.mockImplementation((path: string) =>
       Promise.resolve({ ok: true, data: path === 'doctors' ? { items: [] } : file }),
     );
@@ -812,20 +812,36 @@ describe('Admissions list and patient file', () => {
       fireEvent.click(button(copy.file.edit)!);
     });
     const dialog = screen.getByRole('dialog');
-    const group = within(dialog).getByRole('group', { name: copy.admit.billing });
-    const press = (name: string) => within(group).getByRole('button', { name });
-    expect(press(copy.admit.selfPay).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(press(copy.admit.insurance));
+    expect(within(dialog).queryByRole('group', { name: copy.admit.billing })).toBeNull();
+    expect(within(dialog).getByText(copy.admit.selfPay)).toBeTruthy();
+  });
+
+  it('changes the billing type in its own window, and only with a reason', async () => {
+    get.mockResolvedValue({ ok: true, data: file });
+    render(view({ canBilling: true }));
+    await act(async () => {
+      fireEvent.click(button(staffCopy.ipd.billingChange.action)!);
+    });
+    const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText(copy.admit.insurer), {
       target: { value: 'National Insurance' },
     });
-    await act(async () => {
+    const save = () =>
       fireEvent.click(within(dialog).getByRole('button', { name: copy.setup.save }));
+    await act(async () => {
+      save();
+    });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(staffCopy.ipd.billingChange.reason), {
+      target: { value: 'Card brought in later' },
+    });
+    await act(async () => {
+      save();
     });
     expect(send).toHaveBeenCalledWith(
-      'PUT',
-      'admissions/adm-1/details',
-      expect.objectContaining({ insured: true, insurerName: 'National Insurance' }),
+      'POST',
+      'admissions/adm-1/billing',
+      expect.objectContaining({ insured: true, reason: 'Card brought in later' }),
     );
   });
 

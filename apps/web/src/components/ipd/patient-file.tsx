@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   AskCancelDialog,
+  BillingTypeDialog,
   CancelAdmissionDialog,
   CorrectTimeDialog,
   EditAdmissionDialog,
@@ -184,6 +185,9 @@ function changeLine(change: AdmissionChange['fields'][number]): string {
   const shown = (value: string | boolean | null) => {
     if (value === null || value === '') return copy.blank;
     if (typeof value === 'boolean') return value ? copy.yes : copy.no;
+    if (change.field === 'insured') {
+      return value ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay;
+    }
     if (change.field === 'source') return staffCopy.ipd.sources[value] ?? value;
     if (change.field === 'admittedAt') return formatDateAndTime(value);
     return value;
@@ -202,6 +206,7 @@ export function PatientFile({
   initialErrorCode,
   canAllot,
   canEdit,
+  canBilling = false,
   canAdmin,
   canDeposit = false,
   canAskRefund = false,
@@ -216,6 +221,8 @@ export function PatientFile({
   canAllot: boolean;
   /** ipd.admissions.create */
   canEdit: boolean;
+  /** ipd.insurance.manage */
+  canBilling?: boolean;
   /** ipd.setup.write (Admin and Super Admin): correct the time, cancel. */
   canAdmin: boolean;
   /** ipd.deposits.collect: taking a deposit does not need the right to see the charges. */
@@ -243,6 +250,7 @@ export function PatientFile({
     | 'give'
     | 'transfer'
     | 'edit'
+    | 'billing'
     | 'time'
     | 'cancel'
     | 'askCancel'
@@ -379,6 +387,9 @@ export function PatientFile({
           })}
         </Alert>
       ) : null}
+      {open && file.consultantCannotSign ? (
+        <Alert tone="warning">{staffCopy.ipd.visiting.cannotSignChosen}</Alert>
+      ) : null}
       {cancelRequest && cancelWaiting ? (
         <Alert tone="warning">
           {fill(copy.cancelWaiting, {
@@ -501,7 +512,8 @@ export function PatientFile({
             </div>
             <div className="ipd-side ipd-first">
               {showRefunds ||
-              (open && (canOrder || canAllot || canEdit || canAdmin || canCollect)) ? (
+              (open &&
+                (canOrder || canAllot || canEdit || canBilling || canAdmin || canCollect)) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
                     {open && canOrder ? (
@@ -526,6 +538,11 @@ export function PatientFile({
                         onClick={() => setDialog('transfer')}
                       >
                         {copy.transfer}
+                      </Button>
+                    ) : null}
+                    {open && canBilling ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('billing')}>
+                        {staffCopy.ipd.billingChange.action}
                       </Button>
                     ) : null}
                     {open && canEdit ? (
@@ -664,6 +681,13 @@ export function PatientFile({
         </TabPanel>
       ) : null}
 
+      {dialog === 'billing' ? (
+        <BillingTypeDialog
+          file={file}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
       {dialog === 'edit' ? (
         <EditAdmissionDialog
           file={file}

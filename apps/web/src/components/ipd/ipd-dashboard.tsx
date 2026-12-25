@@ -126,6 +126,13 @@ export function IpdDashboard({
                 open: copy.openAdmissions,
               }),
         },
+        {
+          id: 'tallyNoSigner',
+          n: counts.tallyDaysNoSigner ?? 0,
+          line: staffCopy.ipd.visiting.daysNoSigner,
+          href: canReadAdmissions ? '/app/ipd/admissions' : null,
+          open: copy.openAdmissions,
+        },
       ].filter((t) => t.n > 0)
     : [];
   const money = counts?.money

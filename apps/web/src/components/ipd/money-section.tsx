@@ -338,6 +338,13 @@ export function MoneyCharges({
     <div className="section-stack">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {account.discountAboveCharges ? <Alert tone="warning">{copy.discountAbove}</Alert> : null}
+      {account.insured === undefined ? null : (
+        <p className="type-small text-muted-foreground">
+          {fill(staffCopy.ipd.billingChange.now, {
+            type: account.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay,
+          })}
+        </p>
+      )}
       {account.billAlert ? (
         <Alert tone="warning">
           {fill(copy.alertReached, { amount: formatPaise(account.billAlertPaise) })}
@@ -467,7 +474,10 @@ export function MoneyCharges({
                           formatDate(u.date),
                           u.reversal ? fill(copy.reversalOf, { what: counted }) : counted,
                           u.doctorName,
-                        ].join(' · ')}
+                          u.cannotSign ? staffCopy.ipd.visiting.cannotSign : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </li>
                   );

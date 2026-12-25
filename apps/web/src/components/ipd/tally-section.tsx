@@ -11,7 +11,7 @@ import { InputField } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { SearchSelect, type SearchOption } from '@/components/ui/search-select';
-import { formatPaise } from '@/config/money';
+import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, dayMonth, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
@@ -142,6 +142,92 @@ function ReverseEntryDialog({
             className="touch-target"
           >
             {change.saving ? staffCopy.ipd.admit.saving : action}
+          </Button>
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Another amount for one visit of a visiting doctor, with why. */
+function VisitAmountDialog({
+  entry,
+  onClose,
+  onDone,
+}: {
+  entry: TallyEntry;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const copy = staffCopy.ipd.feeChange;
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const key = useRef(newIdempotencyKey());
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useBedChange(onDone, (refused) =>
+    ipdFieldErrors(refused, {
+      pricePaise: ['amount', lines.amount],
+      reason: ['reason', lines.reason],
+    }),
+  );
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const pricePaise = parseRupeesToPaise(amount);
+    const refusal = refusalOf(
+      !pricePaise && ['amount', copy.needAmount, lines.amount],
+      !reason.trim() && ['reason', copy.needReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
+      return;
+    }
+    void change.send(`tally/${entry.id}/fee`, {
+      pricePaise,
+      // the amount of one time as this window showed it (none yet: 0)
+      previousPricePaise: (entry.amountPaise ?? 0) / entry.quantity,
+      reason,
+      idempotencyKey: key.current,
+    });
+  }
+
+  return (
+    <Modal form size="small" title={copy.title} onClose={close}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">
+          {[textOf(entry), dayMonth(entry.date), entry.doctorName].join(' · ')}
+        </p>
+        <p className="type-small text-muted-foreground">
+          {entry.signed ? copy.signedNote : copy.unsignedNote}
+        </p>
+        <InputField
+          label={copy.amount}
+          inputMode="decimal"
+          value={amount}
+          error={change.fields.errors.amount}
+          onChange={(e) => {
+            change.fields.clear('amount');
+            setAmount(e.target.value);
+          }}
+        />
+        <InputField
+          label={copy.reason}
+          value={reason}
+          maxLength={160}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
+        />
+        <div className="settings-actions">
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.action}
           </Button>
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
@@ -357,6 +443,7 @@ export function TallySection({
   const [dialog, setDialog] = useState<{ entry: TallyEntry; direct: boolean } | null>(null);
   const busy = useRef(false);
   const [showGone, setShowGone] = useState(false);
+  const [amountOf, setAmountOf] = useState<TallyEntry | null>(null);
 
   const load = useCallback(async () => {
     const result = await ipdGet<TallyView>(`admissions/${admissionId}/tally`);
@@ -374,6 +461,7 @@ export function TallySection({
 
   async function changed() {
     setDialog(null);
+    setAmountOf(null);
     await load();
     onChanged();
   }
@@ -455,6 +543,16 @@ export function TallySection({
           ) : (
             <span>{nameOf(e)}</span>
           )}
+          {e.feeChange && !gone ? (
+            <span className="type-small text-muted-foreground">
+              {fill(staffCopy.ipd.feeChange.changed, {
+                from: formatPaise(e.feeChange.fromPaise),
+                name: e.feeChange.by,
+                date: dayMonth(dayInZone(new Date(e.feeChange.at), hospitalTimeZone())),
+                reason: e.feeChange.reason,
+              })}
+            </span>
+          ) : null}
         </td>
         <td className="tally-doctor">{e.doctorName}</td>
         <td className="tally-status">
@@ -467,6 +565,11 @@ export function TallySection({
           )}
           {state === 'takingBack' ? (
             <span className="type-small text-muted-foreground">{copy.reversalWaiting}</span>
+          ) : null}
+          {state === 'waiting' && e.cannotSign ? (
+            <span className="type-small text-muted-foreground">
+              {staffCopy.ipd.visiting.cannotSign}
+            </span>
           ) : null}
         </td>
         {money ? (
@@ -481,6 +584,17 @@ export function TallySection({
           </td>
         ) : null}
         <td className="tally-actions">
+          {e.canChangeFee ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={fill(staffCopy.ipd.feeChange.actionTitle, { what: textOf(e) })}
+              onClick={() => setAmountOf(e)}
+            >
+              {staffCopy.ipd.feeChange.action}
+            </Button>
+          ) : null}
           {e.canTakeBack ? (
             <Button
               type="button"
@@ -664,6 +778,13 @@ export function TallySection({
           ) : null}
         </div>
       </div>
+      {amountOf ? (
+        <VisitAmountDialog
+          entry={amountOf}
+          onClose={() => setAmountOf(null)}
+          onDone={() => void changed()}
+        />
+      ) : null}
       {dialog ? (
         <ReverseEntryDialog
           entry={byId.get(dialog.entry.id) ?? dialog.entry}

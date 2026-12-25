@@ -5,6 +5,7 @@ import { IpNumberCard } from '@/components/ipd/ip-number-card';
 import { ProcedureItems } from '@/components/ipd/procedure-items';
 import { RefundLimitCard } from '@/components/ipd/refund-limit-card';
 import { IpdCard } from '@/components/ipd/ipd-ui';
+import { VisitingDoctorsCard } from '@/components/ipd/visiting-doctors';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -818,7 +819,21 @@ export function IpdSetupScreen({
                 stackOnPhone
                 rows={(setup.visitFees ?? []).map((v) => ({ ...v, id: v.doctorId }))}
                 columns={[
-                  { id: 'doctor', header: copy.visitFees.doctor, cell: (v) => v.name },
+                  {
+                    id: 'doctor',
+                    header: copy.visitFees.doctor,
+                    cell: (v) => (
+                      <>
+                        {v.name}
+                        {v.cannotSign ? (
+                          <span className="type-small text-muted-foreground">
+                            {' '}
+                            {staffCopy.ipd.visiting.cannotSign}
+                          </span>
+                        ) : null}
+                      </>
+                    ),
+                  },
                   {
                     id: 'department',
                     header: copy.visitFees.department,
@@ -874,6 +889,10 @@ export function IpdSetupScreen({
           </IpdCard>
 
           {procedures === undefined ? null : <ProcedureItems initial={procedures} />}
+
+          {setup.hasVisitingDoctors ? (
+            <VisitingDoctorsCard onChanged={() => void reload()} />
+          ) : null}
 
           <IpdCard title={copy.counting.title}>
             <div className="form-grid">

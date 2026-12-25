@@ -10,6 +10,7 @@ export const IPD_API = {
   refundRequests: '/ipd/refund-requests',
   cancellationRequests: '/ipd/cancellation-requests',
   unsignedTally: '/ipd/tally/unsigned',
+  visitingPatients: '/ipd/tally/patients',
   procedureItems: '/ipd/procedure-items',
   admissions: '/ipd/admissions',
 } as const;
@@ -56,6 +57,7 @@ export type IpdSetup = {
   wards: SetupWard[];
   settings: IpdAmounts;
   visitFees: VisitFee[];
+  hasVisitingDoctors?: boolean;
   /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
   refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
 };
@@ -67,6 +69,8 @@ export type VisitFee = {
   department: string | null;
   feePaise: number | null;
   next: { feePaise: number; effectiveFrom: string } | null;
+  visiting?: true;
+  cannotSign?: true;
 };
 
 export type BoardBed = {
@@ -148,6 +152,8 @@ export type IpdCounts = {
   visitsWithoutFee?: number;
   /** Only for who may write or sign the tally. */
   tallyDaysToSign?: number;
+  /** Days of outside doctors who cannot sign here (not in the number above). */
+  tallyDaysNoSigner?: number;
   /** True when those are the days of the signing doctor who asks, not of the whole branch. */
   tallyDaysMine?: boolean;
 };
@@ -157,7 +163,44 @@ export type RoomRates = {
   items: { categoryId: string; name: string; ratePaise: number | null }[];
 };
 
-export type IpdDoctor = { id: string; name: string; department: string | null };
+export type IpdDoctor = {
+  id: string;
+  name: string;
+  department: string | null;
+  /** An outside doctor of the hospital's list. */
+  visiting?: true;
+  /** Outside doctor with no working login: nothing written for them can be signed. */
+  cannotSign?: true;
+};
+
+/** The hospital's outside doctors, as IPD setup lists them. */
+export type VisitingDoctorList = {
+  /** Set-up right in every branch: may switch a doctor off or on. */
+  canEdit: boolean;
+  /** Super Admin: may link and unlink a login. */
+  canLink: boolean;
+  logins: { userId: string; name: string; email: string }[];
+  items: {
+    id: string;
+    name: string;
+    phone: string;
+    registrationNo: string | null;
+    active: boolean;
+    login: { userId: string; name: string; email: string } | null;
+    canSignHere: boolean;
+  }[];
+};
+
+/** The patients of an outside doctor's own login. */
+export type VisitingPatients = {
+  items: {
+    admissionId: string;
+    ipNumber: string;
+    patientName: string;
+    bed: BedPlace | null;
+    consultant: boolean;
+  }[];
+};
 
 export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED' | 'CANCELLED';
 
@@ -213,6 +256,8 @@ export type AccountCharge = {
 /** The money account of an admission. All amounts are integer paise. */
 export type AccountView = {
   open: boolean;
+  /** The billing type in force now. */
+  insured?: boolean;
   admittedOn: string;
   today: string;
   postedPaise: number;
@@ -247,6 +292,7 @@ export type AccountView = {
     doctorName: string;
     quantity: number;
     reversal: boolean;
+    cannotSign?: true;
   }[];
   pending: { date: string; kind: string; amountPaise: number }[];
   charges: AccountCharge[];
@@ -294,6 +340,11 @@ export type TallyEntry = {
   canTakeBack?: boolean;
   /** Only for who may see charges; null when no fee or price is set. */
   amountPaise?: number | null;
+  cannotSign?: true;
+  /** A visit of an outside doctor whose amount may be set by who approves discounts. */
+  canChangeFee?: true;
+  /** Only for who may see charges: the latest change of this visit's amount. */
+  feeChange?: { fromPaise: number; toPaise: number; by: string; at: string; reason: string };
 };
 
 export type TallyView = {
@@ -527,6 +578,7 @@ export type AdmissionFile = {
   };
   consultantId: string;
   consultantName: string;
+  consultantCannotSign?: true;
   bed: BedPlace | null;
   history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];
 };

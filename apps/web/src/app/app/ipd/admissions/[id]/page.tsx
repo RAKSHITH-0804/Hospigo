@@ -37,6 +37,7 @@ export default async function PatientFilePage({
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
       canAllot={permissions.includes('ipd.beds.allot')}
       canEdit={permissions.includes('ipd.admissions.create')}
+      canBilling={permissions.includes('ipd.insurance.manage')}
       canAdmin={permissions.includes('ipd.setup.write')}
       canDeposit={permissions.includes('ipd.deposits.collect')}
       canAskRefund={permissions.includes('ipd.refunds.request')}
