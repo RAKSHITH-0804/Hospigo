@@ -3,7 +3,8 @@
 25 December 2026.
 
 **Decided (Rakshith, 25 December 2026): all 12 recommended answers below are accepted.** Version 1 is built without
-pinning.
+pinning. **Built** the same day:
+[decisions](../decisions/decisions-earlier-results.md).
 
 In short: this can be built now for **scans** (the report opens from the inpatient file). For **lab tests** it can only show that the test was ordered (and paid, at the counter), because Hospigo stores no lab result yet. The first version needs **no pinning, no new table, no migration and no new grant**.
 

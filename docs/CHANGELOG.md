@@ -1,5 +1,12 @@
 # Changelog
 
+## 25 Dec 2026 (results from before an admission; branch feature/billing-module, not pushed)
+
+- A patient file has a new read only tab, **Earlier results**: the patient's own tests and scans of this branch from the last 30 days before admission (paid at OPD or the counter, or raised on an earlier admission). Scan reports open there; lab tests say that no result is stored.
+- Nurses can now open the reports of those earlier scans, on the same rule as this admission's own reports.
+- **Settings, Inpatient setup:** how many days back (1 to 365), one number for the hospital, changed only with the set-up right in every branch.
+- No migration, grant, role or permission code.
+
 ## 25 Dec 2026 (deposit numbers and look-back days; branch feature/billing-module, not pushed)
 
 - The daily collection shows **Deposits taken**, **Deposits returned** and **Held now** (what can still be returned to patients still admitted, as of now) instead of one sentence; the CSV and Excel files too.

@@ -1,0 +1,1265 @@
+{
+  "info": {
+    "name": "Hospigo: results from before an admission",
+    "description": "The list and the report route of \"Results from before this admission\" and its look-back days (docs/ipd/earlier-results-plan.md). Environment: baseUrl, superadminPassword, staffPassword. Needs Inpatient, Outpatient and Radiology. Each run adds one MT- patient, a consultation bill, a test bill and a typed report (money rows stay), cancels its admission and puts the days back.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org"
+    },
+    {
+      "key": "receptionEmail",
+      "value": "anitha.gowda@nandavana.example.org"
+    },
+    {
+      "key": "nurseEmail",
+      "value": "mercy.thomas@nandavana.example.org"
+    },
+    {
+      "key": "doctorEmail",
+      "value": "vinayak.hegde@nandavana.example.org"
+    },
+    {
+      "key": "technicianEmail",
+      "value": "ganesh.hiremath@nandavana.example.org"
+    },
+    {
+      "key": "radiologistEmail",
+      "value": "anand.joshi@nandavana.example.org"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "phone",
+      "value": ""
+    },
+    {
+      "key": "doctorId",
+      "value": ""
+    },
+    {
+      "key": "patientId",
+      "value": ""
+    },
+    {
+      "key": "scanItemId",
+      "value": ""
+    },
+    {
+      "key": "labItemId",
+      "value": ""
+    },
+    {
+      "key": "visitFee",
+      "value": ""
+    },
+    {
+      "key": "visitPayments",
+      "value": ""
+    },
+    {
+      "key": "visitId",
+      "value": ""
+    },
+    {
+      "key": "scanOrderId",
+      "value": ""
+    },
+    {
+      "key": "labOrderId",
+      "value": ""
+    },
+    {
+      "key": "admissionId",
+      "value": ""
+    },
+    {
+      "key": "studyId",
+      "value": ""
+    },
+    {
+      "key": "oldDays",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('runId', run);",
+                  "pm.collectionVariables.set('phone', '9' + String(Date.now()).slice(-9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Login Receptionist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{receptionEmail}}\", \"password\": \"{{staffPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tRecv', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Login Nurse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{nurseEmail}}\", \"password\": \"{{staffPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tNurse', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 Login Doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{doctorEmail}}\", \"password\": \"{{staffPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tDoc', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 Login Radiology Technician",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{technicianEmail}}\", \"password\": \"{{staffPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tTech', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6 Login Radiologist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/hospital/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{radiologistEmail}}\", \"password\": \"{{staffPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tRad', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The doctor's own profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              }
+            ],
+            "url": "{{baseUrl}}/doctor-profiles/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('doctorId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A new patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/patients",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"MT-{{runId}} Patient\", \"gender\": \"M\", \"dateOfBirth\": \"1968-02-10\", \"phone\": \"{{phone}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('patientId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A scan from the hospital's own list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/investigations/tests?category=RADIOLOGY"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().items;",
+                  "pm.test('the hospital has one', () => pm.expect(list.length).to.be.above(0));",
+                  "pm.collectionVariables.set('scanItemId', list[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A lab test from the hospital's own list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/investigations/tests?category=LAB"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().items;",
+                  "pm.test('the hospital has one', () => pm.expect(list.length).to.be.above(0));",
+                  "pm.collectionVariables.set('labItemId', list[0].id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 An outpatient scan and lab test, paid, with a report",
+      "item": [
+        {
+          "name": "Preview the visit fee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits/preview",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"doctorProfileId\": \"{{doctorId}}\", \"visitType\": \"NEW\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('done', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('visitFee', String(pm.response.json().totalPaise));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create the visit and take the fee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"doctorProfileId\": \"{{doctorId}}\", \"visitType\": \"NEW\", \"idempotencyKey\": \"er-visit-{{runId}}\", \"expectedTotalPaise\": {{visitFee}}, \"payments\": {{visitPayments}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const fee = Number(pm.collectionVariables.get('visitFee'));",
+                  "pm.collectionVariables.set('visitPayments', JSON.stringify(fee > 0 ? [{ paymentModeCode: 'CASH', amountPaise: fee }] : []));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('done', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('visitId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The doctor starts the consultation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits/{{visitId}}/start"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('done', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The doctor orders both",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits/{{visitId}}/investigations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"chargeItemIds\": [\"{{scanItemId}}\", \"{{labItemId}}\"]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The two order ids",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits/{{visitId}}/investigations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const orders = pm.response.json().orders;",
+                  "const of = (id) => orders.find((o) => o.chargeItemId === pm.collectionVariables.get(id)).id;",
+                  "pm.collectionVariables.set('scanOrderId', of('scanItemId'));",
+                  "pm.collectionVariables.set('labOrderId', of('labItemId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admit the patient, waiting for a bed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patientId\": \"{{patientId}}\", \"source\": \"OPD\", \"consultantId\": \"{{doctorId}}\", \"reason\": \"Observation\", \"mlc\": false, \"insured\": false, \"idempotencyKey\": \"er-adm-{{runId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('admissionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpaid tests are not listed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('nothing yet', () => pm.expect(pm.response.json().items).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bill the scan at the counter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/radiology/investigations/{{visitId}}/bills",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{scanOrderId}}\"], \"confirmAdmitted\": true, \"idempotencyKey\": \"er-scan-{{runId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bill the lab test at the counter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/opd/visits/{{visitId}}/investigation-bills",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderIds\": [\"{{labOrderId}}\"], \"confirmAdmitted\": true, \"idempotencyKey\": \"er-lab-{{runId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The technician finds the scan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              }
+            ],
+            "url": "{{baseUrl}}/radiology/studies?q=MT-{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const list = body.items || body.studies || body;",
+                  "const study = list[0];",
+                  "pm.test('the scan is on the work list', () => pm.expect(study).to.be.an('object'));",
+                  "pm.collectionVariables.set('studyId', study.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The technician marks it done",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tTech}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/radiology/studies/{{studyId}}/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('done', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The radiologist types the report",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRad}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/radiology/studies/{{studyId}}/report/typed",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"findings\": \"No abnormality seen.\", \"impression\": \"Normal study.\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Reading the earlier results",
+      "item": [
+        {
+          "name": "The nurse sees both, with no amounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const view = pm.response.json();",
+                  "const scan = view.items.find((i) => i.id === pm.collectionVariables.get('scanOrderId'));",
+                  "const lab = view.items.find((i) => i.id === pm.collectionVariables.get('labOrderId'));",
+                  "pm.test('the scan has its report', () => pm.expect(scan.result).to.eql('REPORT'));",
+                  "pm.test('the lab test says no result is stored', () => pm.expect(lab.result).to.eql('PAID_NO_RESULT'));",
+                  "pm.test('no amounts or bill numbers', () => pm.expect(pm.response.text()).to.not.match(/paise|price|amount|total|refund|bill/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The doctor sees the same, with no amounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tDoc}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const view = pm.response.json();",
+                  "const scan = view.items.find((i) => i.id === pm.collectionVariables.get('scanOrderId'));",
+                  "const lab = view.items.find((i) => i.id === pm.collectionVariables.get('labOrderId'));",
+                  "pm.test('both rows', () => { pm.expect(scan).to.be.ok; pm.expect(lab).to.be.ok; });",
+                  "pm.test('no amounts', () => pm.expect(pm.response.text()).to.not.match(/paise|price|amount/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The nurse opens the report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results/{{scanOrderId}}/report"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a PDF, never cached', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A lab test has no report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results/{{labOrderId}}/report"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An order that is not listed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results/not-a-listed-order/report"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reception may not read the list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reception may not open a report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tRecv}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results/{{scanOrderId}}/report"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 How far back",
+      "item": [
+        {
+          "name": "The saved number (Super Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/setup"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json().earlierResults;",
+                  "pm.test('between 1 and 365, and theirs to change', () => { pm.expect(s.days).to.be.within(1, 365); pm.expect(s.canEdit).to.eql(true); });",
+                  "pm.collectionVariables.set('oldDays', String(s.days));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A nurse cannot change it",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/settings/earlier-results",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"days\": 60}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nothing above 365",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/settings/earlier-results",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"days\": 366}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nothing below 1",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/settings/earlier-results",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"days\": 0}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Super Admin sets 45 days",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/settings/earlier-results",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"days\": 45}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The list says 45 days",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('45 days', () => pm.expect(pm.response.json().days).to.eql(45));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Put the old number back",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/settings/earlier-results",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"days\": {{oldDays}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 Clean up",
+      "item": [
+        {
+          "name": "Cancel the admission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/cancel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Made by the collection\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A cancelled admission shows nothing",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tNurse}}"
+              }
+            ],
+            "url": "{{baseUrl}}/ipd/admissions/{{admissionId}}/earlier-results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const view = pm.response.json();",
+                  "pm.test('empty', () => { pm.expect(view.cancelled).to.eql(true); pm.expect(view.items).to.have.lengthOf(0); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

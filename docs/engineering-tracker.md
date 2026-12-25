@@ -337,5 +337,6 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Inpatient order cancel rule: ask to cancel, reception cancels      | Built, not pushed | `feature/billing-module`; migration `20261231190000`; `decisions-inpatient-orders.md` |
 | Daily collection: deposits taken, returned, held now               | Built, not pushed | `feature/billing-module`; `decisions-billing-module.md`                               |
 | Lab test look-back days as a hospital setting                      | Built, not pushed | `feature/billing-module`; migration `20261231210000`; `decisions-inpatient-orders.md` |
+| Results from before an admission (read only, version 1)            | Built, not pushed | `feature/billing-module`; no migration; `decisions-earlier-results.md`                |
 | Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`            |
 | Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                       |

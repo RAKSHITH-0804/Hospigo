@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Results from before an admission (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. Read only tab **Earlier results** on the patient file; `GET ipd/admissions/:id/earlier-results` and `.../:orderId/report`; days in `hospital_settings` (`ipd.earlier_results_days`, default 30). No migration or grant. Rule for new code: the report route and the list share one filter (`IpdEarlierResultsService.rows`), change them together. Decisions: [earlier results](decisions/decisions-earlier-results.md).
+
+**Next:** Rakshith's review (it widens who can read scan reports), [manual test](guides/manual-test-earlier-results.md) and the `hospigo-ipd-earlier-results` collection (not run on the dev database, screens not clicked through).
+
 ### Deposit numbers and look-back days (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed. The daily collection shows Deposits taken, returned and **Held now**; a hospital sets in OPD rules how many days a lab test is remembered between the counter and the ward (default 1, 1 to 30). One migration (`20261231210000_counter_test_lookback`, one column of `opd_settings`, no grant). Rule for new code: read the days with `testLookbackMs` (`database/open-admission.ts`). Decisions: [billing module](decisions/decisions-billing-module.md), [inpatient orders](decisions/decisions-inpatient-orders.md).
