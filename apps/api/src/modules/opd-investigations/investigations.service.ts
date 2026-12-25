@@ -4,7 +4,7 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { lockVisit, ownDoctorId } from '../opd-clinical/clinical-visit';
 import { NumberSeriesService } from '../numbering/number-series.service';
-import { RADIOLOGY_MODULE_CODE } from '../radiology-core/radiology.config';
+import { RADIOLOGY_MODULE_CODE, RADIOLOGY_PERMISSION } from '../radiology-core/radiology.config';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import {
   allocateBillingNumber,
@@ -19,7 +19,12 @@ import {
   type Actor,
   type BillView,
 } from '../opd-visits/opd-visits.service';
-import type { BillInvestigationsDto, SaveOrdersDto } from './dto/investigations.dto';
+import type {
+  BillInvestigationsDto,
+  MarkNotTakenDto,
+  NotTakenDto,
+  SaveOrdersDto,
+} from './dto/investigations.dto';
 import { OPD_INVESTIGATIONS_CONFIG as C } from './opd-investigations.config';
 
 /**
@@ -109,6 +114,22 @@ export class InvestigationsService {
       : 'ALL';
   }
 
+  /**
+   * What "Not taken" may act on: what the Investigations page lists for this person. With Radiology on, a scan order
+   * can be declined only by a person who may see scan orders.
+   */
+  async notTakenScope(actor: Actor): Promise<TestScope> {
+    const on = await this.access.moduleEnabled(actor.branchId, RADIOLOGY_MODULE_CODE);
+    const scansHidden =
+      on &&
+      !(await this.access.can(
+        RADIOLOGY_PERMISSION.ordersRead,
+        actor.branchId,
+        RADIOLOGY_MODULE_CODE,
+      ));
+    return scansHidden ? 'LAB_ONLY' : 'ALL';
+  }
+
   // ------------------------------------------------------------------------ tests list
 
   /** Active tests of the hospital matching a text (name or code). No prices: doctors never see money. */
@@ -173,22 +194,6 @@ export class InvestigationsService {
       if (visit.status !== 'IN_CONSULTATION') {
         throw opdError(409, OpdErrorCode.VISIT_NOT_IN_CONSULTATION, { status: visit.status });
       }
-      const items =
-        ids.length === 0
-          ? []
-          : await tx.chargeItem.findMany({
-              where: {
-                tenantId: actor.tenantId,
-                id: { in: ids },
-                kind: 'INVESTIGATION',
-                active: true,
-              },
-              select: { id: true, code: true, name: true },
-            });
-      if (items.length !== ids.length) {
-        throw opdError(404, OpdErrorCode.TEST_NOT_FOUND);
-      }
-
       const existing = await tx.investigationOrder.findMany({
         where: { tenantId: actor.tenantId, visitId },
         select: { id: true, chargeItemId: true, status: true },
@@ -196,7 +201,24 @@ export class InvestigationsService {
       const wanted = new Set(ids);
       const drop = existing.filter((o) => o.status === 'ORDERED' && !wanted.has(o.chargeItemId));
       const have = new Set(existing.map((o) => o.chargeItemId));
-      const add = items.filter((i) => !have.has(i.id));
+      // only what is newly added is checked: a test already on the visit may since have been switched off
+      // or moved to inpatient procedures, and must not block adding another
+      const fresh = ids.filter((id) => !have.has(id));
+      const add =
+        fresh.length === 0
+          ? []
+          : await tx.chargeItem.findMany({
+              where: {
+                tenantId: actor.tenantId,
+                id: { in: fresh },
+                kind: 'INVESTIGATION',
+                active: true,
+              },
+              select: { id: true, code: true, name: true },
+            });
+      if (add.length !== fresh.length) {
+        throw opdError(404, OpdErrorCode.TEST_NOT_FOUND);
+      }
       if (existing.length - drop.length + add.length > C.maxTestsPerVisit) {
         throw opdError(400, OpdErrorCode.TOO_MANY_TESTS, { max: C.maxTestsPerVisit });
       }
@@ -628,20 +650,7 @@ export class InvestigationsService {
         unitPricePaise: l.unit,
       });
     }
-    for (const d of declined) {
-      const moved = await tx.investigationOrder.updateMany({
-        where: { id: d.orderId, tenantId, status: 'ORDERED' },
-        data: {
-          status: 'NOT_TAKEN',
-          notTakenReason: d.reason.trim(),
-          resolvedBy: userId,
-          resolvedAt: now,
-        },
-      });
-      if (moved.count !== 1) {
-        throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
-      }
-    }
+    await this.declineInTx(tx, actor, declined, now);
 
     const paid: Array<{ id: string; modeCode: string; amountPaise: number }> = [];
     if (plan.length > 0) {
@@ -692,17 +701,7 @@ export class InvestigationsService {
       },
     });
     if (declined.length > 0) {
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId: userId,
-          branchId,
-          action: OPD_AUDIT.testsNotTaken,
-          entityType: 'opd_visit',
-          entityId: visitId,
-          metadata: { count: declined.length },
-        },
-      });
+      await this.auditNotTaken(tx, actor, visitId, declined.length);
     }
     for (const p of paid) {
       await tx.auditLog.create({
@@ -730,6 +729,89 @@ export class InvestigationsService {
       );
     }
     return this.resultInTx(tx, actor, visitId, bill.id, false);
+  }
+
+  // ------------------------------------------------------------------ reception: not taken
+
+  /**
+   * Marks ordered tests the patient will not take, with a reason and no bill: the only test of a visit could not
+   * be cleared otherwise, and a waiting order blocks moving that test to inpatient procedures.
+   */
+  async markNotTaken(visitId: string, input: MarkNotTakenDto, actor: Actor, scope: TestScope) {
+    const ids = input.notTaken.map((d) => d.orderId);
+    if (new Set(ids).size !== ids.length) {
+      throw opdError(400, OpdErrorCode.TEST_DUPLICATE);
+    }
+    const { tenantId, branchId } = actor;
+    return this.tenantDb.withTenant(async (tx) => {
+      // a visit of another branch or hospital is simply "not found"
+      const visit = await tx.opdVisit.findFirst({
+        where: { id: visitId, tenantId, branchId },
+        select: { id: true },
+      });
+      if (!visit) {
+        throw opdError(404, OpdErrorCode.VISIT_NOT_FOUND);
+      }
+      const waiting = await tx.investigationOrder.count({
+        where: {
+          tenantId,
+          branchId,
+          visitId,
+          id: { in: ids },
+          status: 'ORDERED',
+          ...scopeWhere(scope),
+        },
+      });
+      if (waiting !== ids.length) {
+        throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
+      }
+      await this.declineInTx(tx, actor, input.notTaken, this.clock.now());
+      await this.auditNotTaken(tx, actor, visitId, ids.length);
+      return { visitId, orders: await this.ordersInTx(tx, actor, visitId) };
+    });
+  }
+
+  /** ORDERED to NOT_TAKEN, each once: an order billed or declined meanwhile refuses the whole request. */
+  private async declineInTx(
+    tx: TenantTx,
+    actor: Actor,
+    declined: readonly NotTakenDto[],
+    now: Date,
+  ): Promise<void> {
+    for (const d of declined) {
+      const moved = await tx.investigationOrder.updateMany({
+        where: { id: d.orderId, tenantId: actor.tenantId, status: 'ORDERED' },
+        data: {
+          status: 'NOT_TAKEN',
+          notTakenReason: d.reason.trim(),
+          resolvedBy: actor.userId,
+          resolvedAt: now,
+        },
+      });
+      if (moved.count !== 1) {
+        throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
+      }
+    }
+  }
+
+  /** How many, never which and never why. */
+  private async auditNotTaken(
+    tx: TenantTx,
+    actor: Actor,
+    visitId: string,
+    count: number,
+  ): Promise<void> {
+    await tx.auditLog.create({
+      data: {
+        tenantId: actor.tenantId,
+        actorUserId: actor.userId,
+        branchId: actor.branchId,
+        action: OPD_AUDIT.testsNotTaken,
+        entityType: 'opd_visit',
+        entityId: visitId,
+        metadata: { count },
+      },
+    });
   }
 
   // ------------------------------------------------------------------------ helpers

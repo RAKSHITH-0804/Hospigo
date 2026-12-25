@@ -3,6 +3,7 @@ import { CLOCK, SystemClock } from '../../common/clock';
 import { AccessModule } from '../access/access.module';
 import { AuthModule } from '../auth/auth.module';
 import { NumberingModule } from '../numbering/numbering.module';
+import { OpdPricesModule } from '../opd-prices/opd-prices.module';
 import { IpdAccountController } from './ipd-account.controller';
 import { IpdAccountService } from './ipd-account.service';
 import { IpdAdmissionsController } from './ipd-admissions.controller';
@@ -11,6 +12,8 @@ import { IpdBoardService } from './ipd-board.service';
 import { IpdDepositsController } from './ipd-deposits.controller';
 import { IpdDepositsService } from './ipd-deposits.service';
 import { IpdOccupancy } from './ipd-occupancy';
+import { IpdProceduresController } from './ipd-procedures.controller';
+import { IpdProceduresService } from './ipd-procedures.service';
 import { IpdRefundsController } from './ipd-refunds.controller';
 import { IpdRefundsService } from './ipd-refunds.service';
 import { IpdSetupController } from './ipd-setup.controller';
@@ -22,7 +25,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
 
 /** Inpatient: wards, rooms, beds, room rates and (later steps) admissions. */
 @Module({
-  imports: [AuthModule, AccessModule, NumberingModule],
+  imports: [AuthModule, AccessModule, NumberingModule, OpdPricesModule],
   controllers: [
     IpdSetupController,
     IpdAdmissionsController,
@@ -31,6 +34,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdRefundsController,
     IpdTallyController,
     IpdWaitingController,
+    IpdProceduresController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -43,6 +47,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdRefundsService,
     IpdTallyService,
     IpdWaitingService,
+    IpdProceduresService,
   ],
   // the Home dashboard shows the same numbers
   exports: [IpdWaitingService],

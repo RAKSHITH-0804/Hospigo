@@ -130,6 +130,10 @@ const RAW_SQL_ALLOWLIST = new Map<string, string>([
     'Price list (lateral joins, tenant filtered) and the FOR UPDATE row locks use $queryRaw on TenantDb tx, values as parameters',
   ],
   [
+    'modules/ipd/ipd-procedures.service.ts',
+    'Procedure items: the FOR UPDATE row lock of the item (tenant and id filtered, values as parameters) before a rename, price or move, on the caller TenantDb tx; a lighter lock would let a first use slip past the rename check',
+  ],
+  [
     'modules/opd-clinical/clinical-visit.ts',
     'Visit row lock (SELECT ... FOR UPDATE, filtered by tenant, branch and doctor) on the caller TenantDb tx',
   ],

@@ -17,7 +17,7 @@ import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
 import type { Actor } from '../opd-visits/opd-visits.service';
-import { BillInvestigationsDto, SaveOrdersDto } from './dto/investigations.dto';
+import { BillInvestigationsDto, MarkNotTakenDto, SaveOrdersDto } from './dto/investigations.dto';
 import { InvestigationsService } from './investigations.service';
 import { OPD_INVESTIGATIONS_CONFIG as C } from './opd-investigations.config';
 import { AuditRead, NotSensitive } from '../activity/activity.decorators';
@@ -101,6 +101,23 @@ export class OpdInvestigationsController {
     @Query('withCategory') withCategory?: string,
   ) {
     return this.investigations.getForVisit(id, actorOf(req), withCategory === 'true');
+  }
+
+  @Post('opd/visits/:id/investigations/not-taken')
+  @HttpCode(200)
+  @RequirePermission('opd.investigations.bill', { module: 'OPD' })
+  @ApiOperation({
+    summary:
+      'Mark ordered tests as not taken, each with a reason, without a bill (also the only test of a visit). With Radiology on, a scan needs radiology.orders.read.',
+  })
+  async notTaken(@Req() req: HttpReq, @Param('id') id: string, @Body() body: MarkNotTakenDto) {
+    const actor = actorOf(req);
+    return this.investigations.markNotTaken(
+      id,
+      body,
+      actor,
+      await this.investigations.notTakenScope(actor),
+    );
   }
 
   @Post('opd/visits/:id/investigation-bills')

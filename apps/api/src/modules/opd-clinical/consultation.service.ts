@@ -633,24 +633,26 @@ export class ConsultationService {
         const wantedTests = [...new Set(body.addTestIds ?? [])];
         let testsAdded = 0;
         if (wantedTests.length > 0) {
-          const items = await tx.chargeItem.findMany({
-            where: {
-              tenantId: actor.tenantId,
-              id: { in: wantedTests },
-              kind: 'INVESTIGATION',
-              active: true,
-            },
-            select: { id: true, code: true, name: true },
-          });
-          if (items.length !== wantedTests.length) {
-            throw opdError(404, OpdErrorCode.TEST_NOT_FOUND);
-          }
           const existing = await tx.investigationOrder.findMany({
             where: { tenantId: actor.tenantId, visitId: visit.id },
             select: { chargeItemId: true },
           });
           const have = new Set(existing.map((o) => o.chargeItemId));
-          const add = items.filter((i) => !have.has(i.id));
+          // only what is newly added is checked (a test already on the visit may since have been switched off
+          // or moved to inpatient procedures)
+          const fresh = wantedTests.filter((id) => !have.has(id));
+          const add = await tx.chargeItem.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              id: { in: fresh },
+              kind: 'INVESTIGATION',
+              active: true,
+            },
+            select: { id: true, code: true, name: true },
+          });
+          if (add.length !== fresh.length) {
+            throw opdError(404, OpdErrorCode.TEST_NOT_FOUND);
+          }
           if (existing.length + add.length > INVESTIGATIONS_C.maxTestsPerVisit) {
             throw opdError(400, OpdErrorCode.TOO_MANY_TESTS, {
               max: INVESTIGATIONS_C.maxTestsPerVisit,

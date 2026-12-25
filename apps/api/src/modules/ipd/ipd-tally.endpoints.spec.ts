@@ -149,7 +149,7 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
       expect(res.body).toMatchObject({ field, reason });
     }
     expect((await get('procedures', c.nurse).expect(200)).body.items).toEqual([
-      { id: c.ecg, name: 'ECG' },
+      { id: c.ecg, name: 'ECG', group: 'LAB' },
     ]);
     expect((await get('procedures', c.admin).expect(200)).body.items[0]).toMatchObject({
       pricePaise: ECG,

@@ -107,6 +107,41 @@ describe('Investigations: lab tests and scans together (HTTP)', () => {
     expect(await k.owner.radiologyStudy.count({ where: { visitId } })).toBe(0);
   });
 
+  it('not taken without a bill: a scan order needs the right to see scan orders while Radiology is on', async () => {
+    const { visitId, ids } = await mixedVisit();
+    const notTaken = (h: typeof k.A, who: string, visit: string, orderIds: string[]) =>
+      k.post(h, who, `/opd/visits/${visit}/investigations/not-taken`, {
+        notTaken: orderIds.map((orderId) => ({ orderId, reason: 'Done elsewhere' })),
+      });
+    const statuses = async (visit: string) =>
+      Object.fromEntries(
+        (
+          await k.owner.investigationOrder.findMany({
+            where: { visitId: visit },
+            select: { codeSnapshot: true, status: true },
+          })
+        ).map((o) => [o.codeSnapshot, o.status]),
+      );
+
+    // without the scan code: not the scan alone, and not the scan slipped in beside the lab test
+    for (const orderIds of [[ids['XR-CHEST']!], [ids.INVA!, ids['XR-CHEST']!]]) {
+      const refused = await notTaken(k.A, 'recvLab', visitId, orderIds);
+      expect(refused.status).toBe(409);
+      expect(refused.body.code).toBe('ORDERS_NOT_AVAILABLE');
+    }
+    expect(await statuses(visitId)).toEqual({ INVA: 'ORDERED', 'XR-CHEST': 'ORDERED' });
+    // the lab test stays open to that person, the scan to a person who sees scans
+    expect((await notTaken(k.A, 'recvLab', visitId, [ids.INVA!])).status).toBe(200);
+    expect((await notTaken(k.A, 'recv', visitId, [ids['XR-CHEST']!])).status).toBe(200);
+    expect(await statuses(visitId)).toEqual({ INVA: 'NOT_TAKEN', 'XR-CHEST': 'NOT_TAKEN' });
+
+    // without Radiology a scan is a test like any other
+    const v = await k.consulting(k.C);
+    expect((await k.order(k.C, v.id, [k.C.items.xray!])).status).toBe(200);
+    const own = await k.orderIdsOf(k.C, v.id);
+    expect((await notTaken(k.C, 'recvLab', v.id, [own['XR-CHEST']!])).status).toBe(200);
+  });
+
   it('the scan-only counter cannot use the Investigations bill (no OPD code); the scan bill route still works for it', async () => {
     const { visitId, ids } = await mixedVisit();
     const res = await k.post(k.A, 'radCounter', `/radiology/investigations/${visitId}/bills`, {

@@ -10,7 +10,7 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { CLOCK, FakeClock } from '../../common/clock';
-import { createOwnerPrisma } from '../../database/db-test.util';
+import { createOwnerPrisma, createPgClient } from '../../database/db-test.util';
 import { ensureSystemRolesForTenant } from '../../../prisma/seeds/reference';
 import { localDate } from '../opd-prices/local-date';
 import { IMPORT_LIMITS } from './import.config';
@@ -855,6 +855,48 @@ describe('Excel upload of the masters (HTTP, hospigo_test)', () => {
         (p) => p.amountPaise,
       ),
     ).toEqual([10_000]);
+  });
+
+  it('tests: an upload saved while its test is being moved to a procedure waits, then changes nothing', async () => {
+    const code = uniq('T');
+    const item = await owner.chargeItem.create({
+      data: { tenantId: A.tenant, code, name: 'Dressing', kind: 'INVESTIGATION' },
+    });
+    // switching off writes no price, so only the item row itself can stop it
+    const batch = await uploaded(
+      A.tokens.admin,
+      'TESTS',
+      await testsFile([[code, 'Renamed by upload', '', '', 'No']]),
+    );
+    expect(batch).toMatchObject({ validRows: 1, exceptionRows: 0 });
+    await http().post(`/imports/${batch.id}/approve`).set(auth(A.tokens.admin)).expect(200);
+
+    const mover = createPgClient('owner');
+    await mover.connect();
+    try {
+      await mover.query('BEGIN');
+      await mover.query(`SELECT set_config('app.tenant_id', $1, true)`, [A.tenant]);
+      await mover.query(`UPDATE charge_items SET kind = 'PROCEDURE' WHERE id = $1`, [item.id]);
+      await http().post(`/imports/${batch.id}/post`).set(auth(A.tokens.admin)).expect(202);
+      let waiting = 0;
+      for (let tries = 0; tries < 100 && waiting === 0; tries += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const [row] = await owner.$queryRaw<Array<{ n: number }>>`
+          SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`;
+        waiting = row!.n;
+      }
+      expect(waiting).toBeGreaterThan(0);
+      await mover.query('COMMIT');
+      await imports.idle();
+    } finally {
+      await mover.end();
+    }
+
+    expect(await owner.chargeItem.findUniqueOrThrow({ where: { id: item.id } })).toMatchObject({
+      kind: 'PROCEDURE',
+      name: 'Dressing',
+      active: true,
+    });
   });
 
   // ------------------------------------------------------------------ doctor fees

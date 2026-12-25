@@ -23,7 +23,7 @@ import { assertDiscountsCovered, assertOpen, auditAdmission, moneyWrite } from '
 import { OVER_STATUSES } from './ipd-occupancy';
 import { priceBook } from './ipd-tally-prices';
 import { parseSigning, parseTallyEntry } from './ipd-tally.rules';
-import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
+import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS, TALLY_ITEM_KINDS } from './ipd.config';
 
 /** The most entries the doctor's list shows. */
 const UNSIGNED_SHOWN = 500;
@@ -38,6 +38,9 @@ const INCLUDE = {
 type Entry = Prisma.IpdTallyEntryGetPayload<{ include: typeof INCLUDE }>;
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+/** The heading an item is picked under. */
+const groupOf = (item: { kind: string; category: string }) =>
+  item.kind === 'PROCEDURE' ? 'PROCEDURE' : item.category === 'RADIOLOGY' ? 'SCAN' : 'LAB';
 /** The price in force now of prices oldest first; 0 when none has started. */
 const priceNow = (prices: readonly { amountPaise: number; effectiveFrom: Date }[], now: Date) =>
   prices.filter((p) => p.effectiveFrom <= now).at(-1)?.amountPaise ?? 0;
@@ -90,7 +93,7 @@ export class IpdTallyService {
     return (written: boolean) => signs && (writes || written);
   }
 
-  /** The items a procedure can be: the hospital's priced test items. */
+  /** What a tally entry can be besides a visit: the priced procedures, scans and lab tests, each with its group. */
   async procedures(actor: IpdActor) {
     const money = await this.seesMoney(actor);
     const now = this.clock.now();
@@ -98,7 +101,7 @@ export class IpdTallyService {
       const rows = await tx.chargeItem.findMany({
         where: {
           tenantId: actor.tenantId,
-          kind: 'INVESTIGATION',
+          kind: { in: TALLY_ITEM_KINDS },
           active: true,
         },
         include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },
@@ -109,7 +112,8 @@ export class IpdTallyService {
         items: rows.flatMap((r) => {
           const price = priceNow(r.prices, now);
           if (price <= 0) return [];
-          return [{ id: r.id, name: r.name, ...(money ? { pricePaise: price } : {}) }];
+          const item = { id: r.id, name: r.name, group: groupOf(r) };
+          return [money ? { ...item, pricePaise: price } : item];
         }),
       };
     });
@@ -235,7 +239,7 @@ export class IpdTallyService {
           where: {
             id: input.chargeItemId,
             tenantId: actor.tenantId,
-            kind: 'INVESTIGATION',
+            kind: { in: TALLY_ITEM_KINDS },
             active: true,
           },
           include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },

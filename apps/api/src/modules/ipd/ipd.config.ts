@@ -1,3 +1,6 @@
+import type { ChargeItemKind } from '../../generated/prisma';
+import type { PriceItemRule } from '../opd-prices/opd-prices.config';
+
 /** IPD: fixed codes and limits in one place. */
 export const IPD_MODULE = 'IPD';
 
@@ -25,6 +28,13 @@ export const IPD_LIMITS = {
   bedsPerWardMax: 100,
   bulkWardsMax: 100,
   bulkNumberMax: 9999,
+  /** A procedure's code and name, as for the codes and names of the tests list. */
+  codeMax: 40,
+  itemNameMax: 150,
+  codePattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  /** How many lab tests the move window offers at once. */
+  movableShown: 20,
+  searchMax: 60,
   idPattern: /^[A-Za-z0-9_-]{5,60}$/,
 } as const;
 
@@ -62,4 +72,19 @@ export const IPD_AUDIT = {
   tallySign: 'IPD_TALLY_SIGN_UPDATE',
   tallyAdminReverse: 'IPD_TALLY_ADMIN_REVERSE',
   visitFee: 'IPD_VISIT_FEE_UPDATE',
+  procedureCreate: 'IPD_PROCEDURE_CREATE',
+  procedureUpdate: 'IPD_PROCEDURE_UPDATE',
+  procedurePrice: 'IPD_PROCEDURE_PRICE_UPDATE',
+  procedureMove: 'IPD_PROCEDURE_MOVE',
 } as const;
+
+/** The priced items a tally entry can be: inpatient procedures, and the tests and scans of OPD. */
+export const TALLY_ITEM_KINDS: ChargeItemKind[] = ['PROCEDURE', 'INVESTIGATION'];
+
+/** The price writer's rule for a procedure: that type only, and no amount in the activity line. */
+export const PROCEDURE_PRICES: PriceItemRule = {
+  kinds: ['PROCEDURE'],
+  action: IPD_AUDIT.procedurePrice,
+  amountsInLog: false,
+  codeAsLabel: true,
+};

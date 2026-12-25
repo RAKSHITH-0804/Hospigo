@@ -10,6 +10,14 @@ import { csvRow, paiseToRupees } from './csv.util';
 import { OPD_REPORTS_CONFIG as C, OPD_REPORT_AUDIT } from './opd-reports.config';
 import { parseSections, type ReportSection } from './report-sections';
 
+/**
+ * What the test filter offers: the tests, and a test since moved to inpatient procedures that has past bills (they
+ * keep their code). A procedure that was never billed in OPD is not a test here.
+ */
+const REPORT_TEST_ITEMS = {
+  OR: [{ kind: 'INVESTIGATION' }, { kind: 'PROCEDURE', billLines: { some: {} } }],
+} satisfies Prisma.ChargeItemWhereInput;
+
 export type CollectionRow = {
   key: string;
   name: string;
@@ -193,7 +201,7 @@ export class DailyCollectionService {
           orderBy: { name: 'asc' },
         }),
         tx.chargeItem.findMany({
-          where: { tenantId: actor.tenantId, kind: 'INVESTIGATION' },
+          where: { tenantId: actor.tenantId, ...REPORT_TEST_ITEMS },
           select: { code: true, name: true },
           orderBy: { name: 'asc' },
           take: C.maxTestOptions,
@@ -282,7 +290,7 @@ export class DailyCollectionService {
     }
     if (query.test) {
       const test = await tx.chargeItem.findFirst({
-        where: { tenantId, kind: 'INVESTIGATION', code: query.test },
+        where: { tenantId, code: query.test, ...REPORT_TEST_ITEMS },
         select: { code: true },
       });
       if (!test) refuse();

@@ -109,6 +109,19 @@ export const ipdRouteWords: Words = {
     'change the inpatient amounts',
   ],
   'PUT /ipd/visit-fees/:id': ['Saved a visit fee again: nothing changed', 'change a visit fee'],
+  'POST /ipd/procedure-items': ['Sent a procedure again: nothing changed', 'add a procedure'],
+  'PUT /ipd/procedure-items/:id': [
+    'Saved a procedure again: nothing changed',
+    'change a procedure',
+  ],
+  'POST /ipd/procedure-items/:id/prices': [
+    'Saved a procedure price again: nothing changed',
+    'change a procedure price',
+  ],
+  'POST /ipd/procedure-items/:id/move': [
+    'Sent a move to procedures again: nothing changed',
+    'move a lab test to procedures',
+  ],
 };
 
 /**
@@ -247,6 +260,7 @@ export const routeTried: Record<string, string> = {
   'POST /opd/visits/:id/consultation/ink/:field/convert': 'turn handwriting into text',
   'POST /opd/visits/:id/investigation-bills': 'bill tests',
   'PUT /opd/visits/:id/investigations': 'save test orders',
+  'POST /opd/visits/:id/investigations/not-taken': 'mark tests as not taken',
   'PUT /opd/visits/:id/prescription': 'save a prescription',
   'PUT /opd/visits/:id/reception-symptoms': 'save symptoms told at reception',
   'POST /opd/visits/:id/start': 'start a consultation',
@@ -436,6 +450,16 @@ export const refusalWords: Record<string, string> = {
   RULE_REFUSED: 'a safety rule of the records refused it',
   SAME_BED: 'the patient is already in that bed',
   TALLY_CHARGE: 'tally charges are reversed from the tally',
+  CODE_INVALID: 'the code held characters that are not allowed',
+  CODE_USED: 'the code is already used',
+  DATE_TOO_FAR: 'the date is too far ahead',
+  DATE_BEFORE_LATEST: 'a price from a later date is already set',
+  VERSION_EXISTS: 'a price already starts on that date',
+  ITEM_USED: 'it has been used, so its name stays',
+  ITEM_SWITCHED_OFF: 'it is switched off',
+  NOT_MOVABLE: 'only a lab test can be moved to procedures',
+  ORDERS_WAITING: 'outpatient orders are still waiting for it',
+  ORDERS_NOT_AVAILABLE: 'those tests were no longer waiting',
 
   // a "not allowed" that has a reason of its own
   SELF_APPROVAL_FORBIDDEN: 'the person who asked cannot also approve it',
@@ -486,6 +510,7 @@ export const refusalFieldNames: Record<string, string> = {
   beds: 'the number of beds',
   categoryId: 'the room category',
   chargeItemId: 'the test or procedure',
+  code: 'the code',
   consultantId: 'the consultant',
   count: 'the count',
   currentPassword: 'the current password',
@@ -503,6 +528,7 @@ export const refusalFieldNames: Record<string, string> = {
   patientId: 'the patient',
   paymentModeCode: 'the payment mode',
   prefix: 'the prefix',
+  pricePaise: 'the price',
   quantity: 'the quantity',
   ratePaise: 'the rate',
   reason: 'the reason',

@@ -1033,7 +1033,10 @@ export class ImportsService {
       };
     }
 
-    // TESTS: the item first, then its price.
+    // TESTS: the item first, then its price. The row is locked before it is read, so a test being moved to
+    // the inpatient procedures is waited for and then seen as a procedure.
+    await tx.$queryRaw`SELECT id FROM charge_items
+      WHERE tenant_id = ${tenantId} AND code = ${data.code} FOR UPDATE`;
     let item = await tx.chargeItem.findUnique({
       where: { tenantId_code: { tenantId, code: data.code } },
     });

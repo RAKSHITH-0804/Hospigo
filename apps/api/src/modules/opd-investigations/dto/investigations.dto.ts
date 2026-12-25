@@ -40,8 +40,20 @@ export class NotTakenDto {
   @ApiProperty({ description: 'Why the patient will not take this test' })
   @IsString()
   @MinLength(1)
+  @Matches(/\S/)
   @MaxLength(C.reasonMaxLength)
   reason!: string;
+}
+
+/** Ordered tests the patient will not take, marked without a bill and without money. */
+export class MarkNotTakenDto {
+  @ApiProperty({ type: [NotTakenDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(C.maxTestsPerVisit)
+  @ValidateNested({ each: true })
+  @Type(() => NotTakenDto)
+  notTaken!: NotTakenDto[];
 }
 
 /**

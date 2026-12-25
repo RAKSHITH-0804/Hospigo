@@ -98,8 +98,14 @@ export class IndigoImportsService {
             tx.user.count({ where: { tenantId: hospitalId, isActive: true } }),
             tx.doctorProfile.count({ where: { tenantId: hospitalId } }),
             tx.doctorFee.count({ where: { tenantId: hospitalId } }),
+            // inpatient procedures are added by hand in IPD set-up, never uploaded as tests
             tx.chargeItem.count({
-              where: { tenantId: hospitalId, active: true, category: { not: 'RADIOLOGY' } },
+              where: {
+                tenantId: hospitalId,
+                active: true,
+                category: { not: 'RADIOLOGY' },
+                kind: { not: 'PROCEDURE' },
+              },
             }),
             tx.chargeItem.count({
               where: { tenantId: hospitalId, active: true, category: 'RADIOLOGY' },
