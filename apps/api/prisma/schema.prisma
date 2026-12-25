@@ -1230,6 +1230,8 @@ enum ChargeItemKind {
   CONSULTATION
   REGISTRATION
   INVESTIGATION
+  /// Inpatient only: Injection, Dressing, Nebulisation. Never ordered or billed in OPD.
+  PROCEDURE
 
   @@map("charge_item_kind")
 }
