@@ -3,6 +3,9 @@ import { SetMetadata } from '@nestjs/common';
 export const REQUIRE_PERMISSION_KEY = 'access:requirePermission';
 export const AUTHENTICATED_ONLY_KEY = 'access:authenticatedOnly';
 
+/** See VisitingDoctorRoute. Not an access marker: the route keeps its own one. */
+export const VISITING_DOCTOR_ROUTE_KEY = 'access:visitingDoctorRoute';
+
 export type RequirePermissionOptions = {
   /** Optional module code checked via AccessService.can(..., moduleCode). */
   module?: string;
@@ -34,6 +37,13 @@ export const RequirePermission = (
  */
 export const AuthenticatedOnly = (): MethodDecorator & ClassDecorator =>
   SetMetadata(AUTHENTICATED_ONLY_KEY, true);
+
+/**
+ * The login of an outside (visiting) doctor is refused by every route except those marked with this: his own
+ * sign-in and account, and his own tally. Everything else is closed to him, whatever its access marker.
+ */
+export const VisitingDoctorRoute = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(VISITING_DOCTOR_ROUTE_KEY, true);
 
 /**
  * Like RequirePermission, but the caller needs only ONE of the listed permissions (each checked with its

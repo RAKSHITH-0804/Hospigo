@@ -12,6 +12,7 @@ import { AccessService } from './access.service';
 import {
   AUTHENTICATED_ONLY_KEY,
   REQUIRE_PERMISSION_KEY,
+  VISITING_DOCTOR_ROUTE_KEY,
   type RequirePermissionMeta,
 } from './permission.decorators';
 
@@ -69,7 +70,18 @@ export class PermissionGuard implements CanActivate {
     }
     // A hospital token made before a promotion or a new password is refused (401) on every route.
     if (getContext()?.kind === 'HOSPITAL') {
-      await this.access.requireCurrentToken();
+      const visitingOnly = await this.access.requireCurrentToken();
+      // an outside doctor's login reaches only its own few routes, permission or not
+      if (
+        visitingOnly &&
+        !this.reflector.getAllAndOverride<boolean>(VISITING_DOCTOR_ROUTE_KEY, [
+          context.getHandler(),
+          context.getClass(),
+        ])
+      ) {
+        this.logger.warn('Route is closed to a visiting doctor login');
+        throw new ForbiddenException(FORBIDDEN_BODY);
+      }
     }
     if (authenticatedOnly) {
       return true;

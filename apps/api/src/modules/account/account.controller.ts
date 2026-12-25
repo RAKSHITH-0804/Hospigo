@@ -10,7 +10,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { AuthenticatedOnly } from '../access/permission.decorators';
+import { AuthenticatedOnly, VisitingDoctorRoute } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
@@ -32,6 +32,7 @@ function actorOf(req: HttpReq) {
 @Controller('account')
 @TokenKinds('HOSPITAL')
 @AuthenticatedOnly()
+@VisitingDoctorRoute()
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class AccountController {

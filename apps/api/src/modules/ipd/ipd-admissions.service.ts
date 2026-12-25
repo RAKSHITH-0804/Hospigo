@@ -15,6 +15,7 @@ import {
   notBefore,
   parseAdmission,
   parseAllot,
+  parseBilling,
   parseCancel,
   parseDetails,
   parseTimeCorrection,
@@ -23,6 +24,16 @@ import {
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
+import {
+  DOCTOR_NAMES,
+  doctorKey,
+  doctorNameOf,
+  findDoctor,
+  staffName,
+  visitingName,
+  visitingSigners,
+} from './ipd-doctors';
+import type { OutsideDoctor } from './ipd-visiting.rules';
 import { assertCancellable } from './ipd-account.service';
 import { orderFigures, pendingOrderWhere } from './ipd-order-counts';
 import { BED_INCLUDE, bedView } from './ipd-bed-view';
@@ -36,7 +47,14 @@ import {
   liveCharges,
   reverseDailyCharges,
 } from './ipd-bring-up-to-date';
-import { conflict, invalid, ipdError, isUniqueViolation, notFound } from './ipd-errors';
+import {
+  conflict,
+  invalid,
+  IpdErrorCode,
+  ipdError,
+  isUniqueViolation,
+  notFound,
+} from './ipd-errors';
 import { IpdWaitingService } from './ipd-waiting.service';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
@@ -72,13 +90,15 @@ async function moneyToday(tx: TenantTx, branch: Branch, since: Date) {
   };
 }
 
-/** Days of a patient and doctor with something a doctor can still sign; of one doctor when given. */
-async function tallyDaysToSign(tx: TenantTx, branch: Branch, doctorId?: string): Promise<number> {
+/**
+ * Days of a patient and doctor with something waiting for a signature: those a doctor can sign (only his own
+ * when `doctorId` is given), and apart from them those of outside doctors who cannot sign here.
+ */
+async function tallyDaysToSign(tx: TenantTx, actor: IpdActor, branch: Branch, doctorId?: string) {
   const days = await tx.ipdTallyEntry.groupBy({
-    by: ['admissionId', 'doctorProfileId', 'tallyDate'],
+    by: ['admissionId', 'doctorProfileId', 'visitingDoctorId', 'tallyDate'],
     where: {
       ...branch,
-      ...(doctorId ? { doctorProfileId: doctorId } : {}),
       signatures: { none: {} },
       admission: { status: active() },
       OR: [
@@ -87,7 +107,14 @@ async function tallyDaysToSign(tx: TenantTx, branch: Branch, doctorId?: string):
       ],
     },
   });
-  return days.length;
+  const signers = await visitingSigners(tx, actor, [
+    ...new Set(days.flatMap((d) => d.visitingDoctorId ?? [])),
+  ]);
+  const stuck = days.filter((d) => d.visitingDoctorId && !signers.has(d.visitingDoctorId)).length;
+  const toSign = doctorId
+    ? days.filter((d) => d.doctorProfileId === doctorId).length
+    : days.length - stuck;
+  return { tallyDaysToSign: toSign, ...(stuck > 0 ? { tallyDaysNoSigner: stuck } : {}) };
 }
 
 /** Deposit money held for the patients in the hospital of this branch now. */
@@ -105,7 +132,7 @@ const admittedTime = (a: { admittedAt: Date; correctedAdmittedAt: Date | null })
   a.correctedAdmittedAt ?? a.admittedAt;
 
 /** The stored column of a detail, under the name the history and the screens use. */
-const DETAIL_NAMES: Record<keyof AdmissionDetails, string> = {
+const DETAIL_NAMES: Record<Exclude<keyof AdmissionDetails, 'outsideDoctor'>, string> = {
   source: 'source',
   consultantId: 'consultant',
   reason: 'reason',
@@ -135,12 +162,23 @@ export type AdmissionFilter = {
 /** The open bed of an admission, with what a screen needs to name it. */
 const PEOPLE = {
   patient: true,
-  consultant: { include: { user: { select: { displayName: true } } } },
+  consultant: DOCTOR_NAMES.doctor,
+  visitingConsultant: DOCTOR_NAMES.visitingDoctor,
 } satisfies Prisma.IpdAdmissionInclude;
 
 type PeopleRow = Prisma.IpdAdmissionGetPayload<{ include: typeof PEOPLE }>;
 
-const consultantName = (c: PeopleRow['consultant']) => c.printedName ?? c.user.displayName;
+const consultantName = (a: Pick<PeopleRow, 'consultant' | 'visitingConsultant'>) =>
+  doctorNameOf({ doctor: a.consultant, visitingDoctor: a.visitingConsultant });
+
+/** The one id of an admission's consultant, staff or outside. */
+const consultantKey = (a: { consultantId: string | null; visitingConsultantId: string | null }) =>
+  doctorKey({ doctorProfileId: a.consultantId, visitingDoctorId: a.visitingConsultantId });
+
+const columnsOf = (d: { doctorProfileId: string | null; visitingDoctorId: string | null }) => ({
+  consultantId: d.doctorProfileId,
+  visitingConsultantId: d.visitingDoctorId,
+});
 
 /** A bed is found by its ward or room name, or as the lists name it ("Male general, bed 3"). */
 function bedSearch(q: string): Prisma.IpdBedWhereInput[] {
@@ -198,7 +236,7 @@ export class IpdAdmissionsService {
     }
   }
 
-  /** Active doctors of the branch, to choose the admitting consultant. */
+  /** Active doctors of the branch and saved outside doctors, to choose the admitting consultant. */
   async doctors(actor: IpdActor) {
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await tx.doctorProfile.findMany({
@@ -213,12 +251,27 @@ export class IpdAdmissionsService {
         include: { user: { select: { displayName: true } } },
         orderBy: { code: 'asc' },
       });
+      const outside = await tx.ipdVisitingDoctor.findMany({
+        where: { tenantId: actor.tenantId, active: true },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      const signers = await visitingSigners(
+        tx,
+        actor,
+        outside.map((d) => d.id),
+      );
       return {
-        items: rows.map((d) => ({
-          id: d.id,
-          name: consultantName(d),
-          department: d.department,
-        })),
+        items: [
+          ...rows.map((d) => ({ id: d.id, name: staffName(d), department: d.department })),
+          ...outside.map((d) => ({
+            id: d.id,
+            name: visitingName(d.name),
+            department: null,
+            visiting: true,
+            ...(signers.has(d.id) ? {} : { cannotSign: true }),
+          })),
+        ],
       };
     });
   }
@@ -312,21 +365,45 @@ export class IpdAdmissionsService {
     return this.result(found);
   }
 
-  /** An active doctor who works in this branch, or a refusal. */
-  private async needDoctor(tx: TenantTx, actor: IpdActor, id: string): Promise<void> {
-    const doctor = await tx.doctorProfile.findFirst({
-      where: {
-        id,
-        tenantId: actor.tenantId,
-        active: true,
-        user: {
-          isActive: true,
-          userBranches: { some: { branchId: actor.branchId, isActive: true } },
-        },
-      },
-      select: { id: true },
+  /** An active doctor who may be chosen here, staff or outside, or a refusal. */
+  private async needDoctor(tx: TenantTx, actor: IpdActor, id: string) {
+    const doctor = await findDoctor(tx, actor, id);
+    return doctor ?? invalid('consultantId', 'DOCTOR_UNKNOWN');
+  }
+
+  /** A phone number of an active outside doctor: refused, naming the one to choose instead. */
+  private async refuseSamePhone(tx: TenantTx, actor: IpdActor, phone: string): Promise<void> {
+    const found = await tx.ipdVisitingDoctor.findFirst({
+      where: { tenantId: actor.tenantId, phone, active: true },
+      select: { id: true, name: true },
     });
-    if (!doctor) invalid('consultantId', 'DOCTOR_UNKNOWN');
+    if (found) {
+      throw ipdError(409, IpdErrorCode.CONFLICT, {
+        reason: 'VISITING_PHONE_TAKEN',
+        doctorId: found.id,
+        doctorName: visitingName(found.name),
+      });
+    }
+  }
+
+  /** Save a new outside doctor in the same transaction as the admission, so a retry saves him once. */
+  private async addOutside(tx: TenantTx, actor: IpdActor, input: OutsideDoctor, now: Date) {
+    await this.refuseSamePhone(tx, actor, input.phone);
+    const row = await tx.ipdVisitingDoctor.create({
+      data: { ...input, tenantId: actor.tenantId, createdBy: actor.userId, createdAt: now },
+    });
+    await tx.auditLog.create({
+      data: {
+        tenantId: actor.tenantId,
+        actorUserId: actor.userId,
+        branchId: actor.branchId,
+        action: IPD_AUDIT.visitingDoctorCreate,
+        entityType: 'ipd_visiting_doctor',
+        entityId: row.id,
+        metadata: {},
+      },
+    });
+    return { doctorProfileId: null, visitingDoctorId: row.id };
   }
 
   private async hasActive(tx: TenantTx, tenantId: string, patientId: string): Promise<boolean> {
@@ -340,7 +417,8 @@ export class IpdAdmissionsService {
   /** Admit a patient, with a bed or on the waiting list. The IP number is given here and only here. */
   async admit(actor: IpdActor, body: unknown) {
     const now = this.clock.now();
-    const { bedId, admittedAt, idempotencyKey, ...input } = parseAdmission(body, now);
+    const { bedId, admittedAt, idempotencyKey, outsideDoctor, consultantId, ...input } =
+      parseAdmission(body, now);
     if (bedId) await this.needBedPermission(actor);
     const at = admittedAt ?? now;
     try {
@@ -352,18 +430,20 @@ export class IpdAdmissionsService {
             where: { id: input.patientId, tenantId: actor.tenantId, isActive: true },
           });
           if (!patient) return invalid('patientId', 'PATIENT_UNKNOWN');
-          await this.needDoctor(tx, actor, input.consultantId);
+          const chosen = consultantId ? await this.needDoctor(tx, actor, consultantId) : null;
           if (await this.hasActive(tx, actor.tenantId, patient.id)) {
             return conflict('PATIENT_ALREADY_ADMITTED');
           }
           const taken = bedId
             ? await takeBed(tx, actor, { bedId, gender: patient.gender, from: at, now })
             : null;
+          const doctor = chosen ?? (await this.addOutside(tx, actor, outsideDoctor!, now));
           // last: the number series row is held until this transaction ends
           const number = await this.allocate(tx, actor.tenantId, now);
           const row = await tx.ipdAdmission.create({
             data: {
               ...input,
+              ...columnsOf(doctor),
               tenantId: actor.tenantId,
               branchId: actor.branchId,
               ipNumber: number,
@@ -402,6 +482,7 @@ export class IpdAdmissionsService {
         if (await this.hasActive(tx, actor.tenantId, input.patientId)) {
           return conflict('PATIENT_ALREADY_ADMITTED');
         }
+        if (outsideDoctor) await this.refuseSamePhone(tx, actor, outsideDoctor.phone);
         return conflict('BED_TAKEN');
       });
     }
@@ -569,23 +650,72 @@ export class IpdAdmissionsService {
   async edit(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const { version, details } = parseDetails(body);
+    const { outsideDoctor, consultantId, ...rest } = details;
+    const phone = outsideDoctor?.phone;
+    const run = () =>
+      this.tenantDb.withTenant(async (tx) => {
+        const admission = await this.lockActive(tx, actor, id);
+        if (admission.detailsVersion !== version) return conflict('DETAILS_CHANGED');
+        // the billing type has its own window, which asks why
+        if (rest.isInsured !== admission.isInsured) return conflict('BILLING_TYPE_ELSEWHERE');
+        const current = consultantKey(admission);
+        // a doctor who has since left stays on the admission; only a new choice is checked
+        const doctor = outsideDoctor
+          ? await this.addOutside(tx, actor, outsideDoctor, now)
+          : consultantId === current
+            ? null
+            : await this.needDoctor(tx, actor, consultantId!);
+        const before = { ...admission, consultantId: current };
+        const after = { ...rest, consultantId: doctor ? doctorKey(doctor) : current };
+        const changes: Change[] = (Object.keys(DETAIL_NAMES) as (keyof typeof DETAIL_NAMES)[])
+          .filter((key) => before[key] !== after[key])
+          .map((key) => ({ field: DETAIL_NAMES[key], old: before[key], new: after[key] }));
+        if (changes.length === 0) return invalid('version', 'NOTHING_TO_CHANGE');
+        await tx.ipdAdmission.update({
+          where: { id },
+          data: {
+            ...rest,
+            ...(doctor ? columnsOf(doctor) : {}),
+            detailsVersion: { increment: 1 },
+          },
+        });
+        await this.record(tx, actor, id, changes, null, now);
+        await this.audit(tx, actor, IPD_AUDIT.admissionUpdate, admission, {
+          fields: changes.map((c) => c.field),
+        });
+        return { id };
+      });
+    try {
+      return await run();
+    } catch (error) {
+      if (!isUniqueViolation(error) || !phone) throw error;
+      await this.tenantDb.withTenant((tx) => this.refuseSamePhone(tx, actor, phone));
+      throw error;
+    }
+  }
+
+  /**
+   * Change the billing type after admission, with why. No charge depends on the type today, so nothing is
+   * posted or reversed; the discharge day will follow the type in force at discharge.
+   */
+  async changeBilling(actor: IpdActor, id: string, body: unknown) {
+    const now = this.clock.now();
+    const { version, billing, reason } = parseBilling(body);
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
       if (admission.detailsVersion !== version) return conflict('DETAILS_CHANGED');
-      const changes: Change[] = (Object.keys(DETAIL_NAMES) as (keyof AdmissionDetails)[])
-        .filter((key) => admission[key] !== details[key])
-        .map((key) => ({ field: DETAIL_NAMES[key], old: admission[key], new: details[key] }));
-      if (changes.length === 0) return invalid('version', 'NOTHING_TO_CHANGE');
-      // a doctor who has since left stays on the admission; only a new choice is checked
-      if (details.consultantId !== admission.consultantId) {
-        await this.needDoctor(tx, actor, details.consultantId);
+      if (billing.isInsured === admission.isInsured) {
+        return invalid('insured', 'NOTHING_TO_CHANGE');
       }
+      const changes: Change[] = (Object.keys(billing) as (keyof typeof billing)[])
+        .filter((key) => admission[key] !== billing[key])
+        .map((key) => ({ field: DETAIL_NAMES[key], old: admission[key], new: billing[key] }));
       await tx.ipdAdmission.update({
         where: { id },
-        data: { ...details, detailsVersion: { increment: 1 } },
+        data: { ...billing, detailsVersion: { increment: 1 } },
       });
-      await this.record(tx, actor, id, changes, null, now);
-      await this.audit(tx, actor, IPD_AUDIT.admissionUpdate, admission, {
+      await this.record(tx, actor, id, changes, reason, now);
+      await this.audit(tx, actor, IPD_AUDIT.billingChange, admission, {
         fields: changes.map((c) => c.field),
       });
       return { id };
@@ -799,7 +929,18 @@ export class IpdAdmissionsService {
       branchId: actor.branchId,
       ...(filter.status === 'in' ? { status: active() } : {}),
       ...(filter.status === 'discharged' ? { status: 'DISCHARGED' } : {}),
-      ...(filter.consultantId ? { consultantId: filter.consultantId } : {}),
+      ...(filter.consultantId
+        ? {
+            AND: [
+              {
+                OR: [
+                  { consultantId: filter.consultantId },
+                  { visitingConsultantId: filter.consultantId },
+                ],
+              },
+            ],
+          }
+        : {}),
       ...(filter.insured === null ? {} : { isInsured: filter.insured }),
       ...(filter.categoryId
         ? { assignments: { some: { ...open, categoryId: filter.categoryId } } }
@@ -863,7 +1004,7 @@ export class IpdAdmissionsService {
           ipNumber: r.ipNumber,
           patientName: r.patient.name,
           uhid: r.patient.uhid,
-          consultantName: consultantName(r.consultant),
+          consultantName: consultantName(r),
           admittedAt: admittedTime(r),
           status: r.status,
           insured: r.isInsured,
@@ -910,13 +1051,26 @@ export class IpdAdmissionsService {
       const doctorIds = changes
         .flatMap((c) => c.list.filter((x) => x.field === 'consultant'))
         .flatMap((x) => [String(x.old), String(x.new)]);
-      const doctors = doctorIds.length
-        ? await tx.doctorProfile.findMany({
-            where: { tenantId: actor.tenantId, id: { in: doctorIds } },
-            include: { user: { select: { displayName: true } } },
-          })
-        : [];
-      const doctorNames = new Map(doctors.map((d) => [d.id, consultantName(d)]));
+      const [doctors, outside] = doctorIds.length
+        ? await Promise.all([
+            tx.doctorProfile.findMany({
+              where: { tenantId: actor.tenantId, id: { in: doctorIds } },
+              include: { user: { select: { displayName: true } } },
+            }),
+            tx.ipdVisitingDoctor.findMany({
+              where: { tenantId: actor.tenantId, id: { in: doctorIds } },
+              select: { id: true, name: true },
+            }),
+          ])
+        : [[], []];
+      const doctorNames = new Map([
+        ...doctors.map((d) => [d.id, staffName(d)] as const),
+        ...outside.map((d) => [d.id, visitingName(d.name)] as const),
+      ]);
+      const visiting = row.visitingConsultantId;
+      const cannotSign = visiting
+        ? !(await visitingSigners(tx, actor, [visiting])).has(visiting)
+        : false;
       const shown = (x: Change, value: Change['old']) =>
         x.field === 'consultant' ? (doctorNames.get(String(value)) ?? null) : value;
       return {
@@ -986,8 +1140,10 @@ export class IpdAdmissionsService {
             : null,
           phone: row.patient.phone,
         },
-        consultantId: row.consultantId,
-        consultantName: consultantName(row.consultant),
+        consultantId: consultantKey(row),
+        consultantName: consultantName(row),
+        // an outside consultant with no working login: his visits cannot be signed or billed
+        ...(cannotSign ? { consultantCannotSign: true } : {}),
         bed: current ? bedView(current) : null,
         history: row.assignments.map((a) => ({
           ...bedView(a),
@@ -1076,7 +1232,7 @@ export class IpdAdmissionsService {
         })),
         ...(writesTally || signsTally
           ? {
-              tallyDaysToSign: await tallyDaysToSign(tx, branch, own?.id),
+              ...(await tallyDaysToSign(tx, actor, branch, own?.id)),
               tallyDaysMine: own !== null,
             }
           : {}),

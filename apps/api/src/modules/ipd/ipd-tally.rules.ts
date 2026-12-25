@@ -1,7 +1,7 @@
 /** The billing tally: what may be written, signed and charged. Pure parsers; money is integer paise. */
 import { invalid } from './ipd-errors';
 import { keyOf, MONEY_LIMITS } from './ipd-money.rules';
-import { date, fields, idField, oneOf, whole } from './ipd-setup.rules';
+import { date, fields, idField, oneOf, text, whole } from './ipd-setup.rules';
 import { IPD_LIMITS } from './ipd.config';
 
 /** As many entries as the doctor's list shows. */
@@ -48,5 +48,19 @@ export function parseVisitFee(body: unknown) {
     // a doctor whose visits are not billed has no fee at all: a fee of zero could never be charged
     feePaise: whole(b, 'feePaise', 1, IPD_LIMITS.amountMax),
     effectiveFrom: date(b, 'effectiveFrom'),
+  };
+}
+
+/**
+ * A different amount for one visit, with why. Never zero: to waive a visit it is taken off. The amount the
+ * caller saw (0: no fee yet) is sent with it, so a change made from an old screen is refused.
+ */
+export function parseFeeChange(body: unknown) {
+  const b = fields(body, ['pricePaise', 'previousPricePaise', 'reason', 'idempotencyKey']);
+  return {
+    pricePaise: whole(b, 'pricePaise', 1, IPD_LIMITS.amountMax),
+    previousPricePaise: whole(b, 'previousPricePaise', 0, IPD_LIMITS.amountMax),
+    reason: text(b, 'reason', MONEY_LIMITS.reasonMax),
+    idempotencyKey: keyOf(b),
   };
 }

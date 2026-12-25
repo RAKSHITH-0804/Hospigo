@@ -197,7 +197,8 @@ export class IpdOrdersService {
         ...base,
         canRaise: true,
         doctors: doctors.map((d) => ({ id: d.id, name: doctorName(d) })),
-        consultantId: admission.consultantId,
+        // an outside consultant orders no test: a staff doctor is chosen
+        consultantId: admission.consultantId ?? '',
         myDoctorId: own?.id ?? null,
         /** Outpatient tests not yet billed, which may be moved to the admission. */
         waitingOpd: waiting.map((w) => ({

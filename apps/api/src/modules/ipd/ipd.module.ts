@@ -25,6 +25,8 @@ import { IpdSetupController } from './ipd-setup.controller';
 import { IpdSetupService } from './ipd-setup.service';
 import { IpdTallyController } from './ipd-tally.controller';
 import { IpdTallyService } from './ipd-tally.service';
+import { IpdVisitingController } from './ipd-visiting.controller';
+import { IpdVisitingService } from './ipd-visiting.service';
 import { IpdWaitingController } from './ipd-waiting.controller';
 import { IpdWaitingService } from './ipd-waiting.service';
 
@@ -42,6 +44,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdProceduresController,
     IpdCancelRequestsController,
     IpdOrdersController,
+    IpdVisitingController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -57,6 +60,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdProceduresService,
     IpdCancelRequestsService,
     IpdOrdersService,
+    IpdVisitingService,
   ],
   // the Home dashboard shows the same numbers
   exports: [IpdWaitingService],

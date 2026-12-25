@@ -36,7 +36,7 @@ import { AuthMeResponseDto } from './dto/auth-me.dto';
 import { ActivateDto, ResetPasswordDto } from './dto/reset-activate.dto';
 import { SwitchableBranchDto, SwitchBranchDto } from './dto/switch-branch.dto';
 import { TokenResponseDto } from './dto/token-response.dto';
-import { AuthenticatedOnly } from '../access/permission.decorators';
+import { AuthenticatedOnly, VisitingDoctorRoute } from '../access/permission.decorators';
 import { Public } from './public.decorator';
 import { TokenKinds } from './token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from './token.types';
@@ -114,6 +114,7 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(200)
   @AuthenticatedOnly()
+  @VisitingDoctorRoute()
   @TokenKinds('HOSPITAL', 'HQ', 'CHANGE_PASSWORD_HOSPITAL', 'CHANGE_PASSWORD_HQ')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change password; revokes other sessions; returns fresh tokens' })
@@ -134,6 +135,7 @@ export class AuthController {
   @Get('me')
   @NotSensitive()
   @AuthenticatedOnly()
+  @VisitingDoctorRoute()
   @TokenKinds('HOSPITAL', 'HQ')
   @ApiBearerAuth()
   @ApiOperation({
@@ -151,6 +153,7 @@ export class AuthController {
   @Get('switchable-branches')
   @NotSensitive()
   @AuthenticatedOnly()
+  @VisitingDoctorRoute()
   @TokenKinds('HOSPITAL')
   @ApiBearerAuth()
   @ApiOperation({
@@ -167,6 +170,7 @@ export class AuthController {
   @Post('switch-branch')
   @HttpCode(200)
   @AuthenticatedOnly()
+  @VisitingDoctorRoute()
   @TokenKinds('HOSPITAL')
   @ApiBearerAuth()
   @ApiOperation({

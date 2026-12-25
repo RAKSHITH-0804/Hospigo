@@ -69,6 +69,7 @@ const BY_TEMPLATE: Record<string, readonly string[]> = {
     'ipd.orders.raise',
     'ipd.discharge',
   ],
+  VISITING_DOCTOR: ['ipd.tally.sign'],
 };
 
 const isIpd = (code: string) => code.startsWith('ipd.');

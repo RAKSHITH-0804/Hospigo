@@ -1969,6 +1969,51 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       }),
     ]);
     sampleB.ipd_tally_signatures = signature.id;
+    const outside = await prisma.ipdVisitingDoctor.create({
+      data: {
+        tenantId: inpatient.tenantId,
+        name: 'isolation',
+        phone: '9000000001',
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_visiting_doctors = outside.id;
+    const link = await prisma.ipdVisitingLogin.create({
+      data: {
+        tenantId: inpatient.tenantId,
+        visitingDoctorId: outside.id,
+        userId: sampleB.users!,
+        createdBy: sampleB.users!,
+      },
+    });
+    sampleB.ipd_visiting_logins = link.id;
+    const visit = await prisma.ipdTallyEntry.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyDate: new Date('2026-01-01'),
+        kind: 'VISIT',
+        visitingDoctorId: outside.id,
+        quantity: 1,
+        idempotencyKey: `iso-visiting-${stamp}`,
+        createdBy: sampleB.users!,
+      },
+    });
+    const change = await prisma.ipdVisitFeeOverride.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        tallyEntryId: visit.id,
+        number: 1,
+        previousPricePaise: 0,
+        pricePaise: 1,
+        reason: 'isolation',
+        idempotencyKey: `iso-fee-${stamp}`,
+        createdBy: sampleB.users!,
+        createdAt: new Date(),
+      },
+    });
+    sampleB.ipd_visit_fee_overrides = change.id;
   });
 
   afterAll(async () => {

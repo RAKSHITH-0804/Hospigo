@@ -20,6 +20,21 @@ export const IPD_PERMISSIONS = {
   tallySign: 'ipd.tally.sign',
   ordersRaise: 'ipd.orders.raise',
   sheetsRead: 'ipd.sheets.read',
+  insuranceManage: 'ipd.insurance.manage',
+  /** Held by the Super Admin only; needed, with setupWrite, to link an outside doctor's login. */
+  roleWrite: 'role.write',
+} as const;
+
+/** The only permission of the ready-made "Visiting doctor" role. */
+export const VISITING_PERMISSION_CODE = 'ipd.tally.sign';
+
+/** Written after an outside doctor's name wherever Inpatient shows it. */
+export const VISITING_SUFFIX = ' (visiting)';
+
+export const VISITING_LIMITS = {
+  nameMax: 80,
+  registrationMax: 40,
+  reasonMax: 160,
 } as const;
 
 export const IPD_LIMITS = {
@@ -78,6 +93,12 @@ export const IPD_AUDIT = {
   tallySign: 'IPD_TALLY_SIGN_UPDATE',
   tallyAdminReverse: 'IPD_TALLY_ADMIN_REVERSE',
   visitFee: 'IPD_VISIT_FEE_UPDATE',
+  visitFeeChange: 'IPD_VISIT_FEE_CHANGE',
+  billingChange: 'IPD_BILLING_TYPE_CHANGE',
+  visitingDoctorCreate: 'IPD_VISITING_DOCTOR_CREATE',
+  visitingDoctorUpdate: 'IPD_VISITING_DOCTOR_UPDATE',
+  visitingLoginCreate: 'IPD_VISITING_LOGIN_CREATE',
+  visitingLoginEnd: 'IPD_VISITING_LOGIN_END',
   procedureCreate: 'IPD_PROCEDURE_CREATE',
   procedureUpdate: 'IPD_PROCEDURE_UPDATE',
   procedurePrice: 'IPD_PROCEDURE_PRICE_UPDATE',

@@ -142,6 +142,14 @@ export class IpdAdmissionsController {
     return this.admissions.edit(actorOf(req), idOf(id), body);
   }
 
+  @Post('admissions/:id/billing')
+  @HttpCode(200)
+  @RequirePermission(P.insuranceManage, { module: IPD_MODULE })
+  @ApiOperation({ summary: 'Change the billing type after admission, with a reason' })
+  changeBilling(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.admissions.changeBilling(actorOf(req), idOf(id), body);
+  }
+
   @Post('admissions/:id/admitted-time')
   @HttpCode(200)
   @RequirePermission(...ADMIN)

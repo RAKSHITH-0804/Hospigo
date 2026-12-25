@@ -17,6 +17,10 @@ export const ipdRouteWords: Words = {
     'Sent a bed transfer again: nothing changed',
     'move a patient to another bed',
   ],
+  'POST /ipd/admissions/:id/billing': [
+    'Saved a billing type again: nothing changed',
+    'change a billing type',
+  ],
   'PUT /ipd/admissions/:id/details': [
     'Saved admission details again: nothing changed',
     'change admission details',
@@ -91,6 +95,22 @@ export const ipdRouteWords: Words = {
   'POST /ipd/tally/:id/reverse': [
     'Sent a take back again: nothing changed',
     'take back a tally entry',
+  ],
+  'POST /ipd/tally/:id/fee': [
+    'Sent a visit amount again: nothing changed',
+    'change the amount of a visit',
+  ],
+  'POST /ipd/visiting-doctors/:id/active': [
+    'Switched a visiting doctor again: nothing changed',
+    'switch a visiting doctor off or on',
+  ],
+  'POST /ipd/visiting-doctors/:id/login': [
+    'Linked a login again: nothing changed',
+    'link a login to a visiting doctor',
+  ],
+  'POST /ipd/visiting-doctors/:id/login/end': [
+    'Ended a login link again: nothing changed',
+    'end a visiting doctor login link',
   ],
   'POST /ipd/tally/:id/take-back': [
     'Sent a removal from the bill again: nothing changed',
@@ -391,6 +411,8 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/waiting/discounts': 'count the discounts above charges',
   'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
+  'GET /ipd/tally/patients': 'open their own patients',
+  'GET /ipd/visiting-doctors': 'open the visiting doctors',
   'GET /ipd/admissions/:id/orders': 'see inpatient orders',
   'GET /ipd/admissions/:id/order-items': 'open the order window',
   'GET /ipd/admissions/:id/orders/:orderId/report': 'open a report from a patient file',
@@ -463,6 +485,7 @@ export const refusalWords: Record<string, string> = {
   ALREADY_DECIDED: 'it had already been decided',
   ALREADY_IN_A_BED: 'the patient already has a bed',
   ALREADY_REVERSED: 'it was already reversed',
+  AMOUNT_CHANGED: 'the amount had changed meanwhile',
   BED_BEING_CLEANED: 'the bed is being cleaned',
   BED_CHANGED: 'the patient had moved meanwhile',
   BED_NOT_FREE_THEN: 'the bed was not free at that time',
@@ -491,6 +514,17 @@ export const refusalWords: Record<string, string> = {
   NOT_SIGNED: 'the entry is not signed',
   NOT_YOUR_ENTRY: 'the entry belongs to another doctor',
   NO_DOCTOR_PROFILE: 'only a doctor can sign',
+  VISITING_PHONE_TAKEN: 'a visiting doctor with that phone number is already saved',
+  BILLING_TYPE_ELSEWHERE: 'the billing type is changed in its own window',
+  CANNOT_SIGN: 'that login cannot sign here now',
+  NOT_A_VISIT: 'only a visit has an amount to change',
+  STAFF_VISIT: "only a visiting doctor's visit has an amount to change",
+  ALREADY_LINKED: 'that doctor already has a login',
+  LOGIN_IN_USE: 'that login is linked to another doctor',
+  LOGIN_IS_STAFF_DOCTOR: 'that login belongs to a doctor of the hospital',
+  LOGIN_NOT_VISITING_ONLY: 'that login holds more than the Visiting doctor role',
+  VISITING_SWITCHED_OFF: 'that doctor is switched off',
+  NOT_LINKED: 'that doctor has no login',
   NO_PROCEDURE_PRICE: 'the test or procedure has no price',
   NO_VISIT_FEE: 'the doctor has no visit fee set',
   NUMBER_SERIES_NOT_CONFIGURED: 'the numbering is not set up',

@@ -33,6 +33,7 @@ import {
 } from './ipd-money.shared';
 import { aloneRule } from './ipd-refund-alone';
 import { signableOf } from './ipd-tally-state';
+import { DOCTOR_NAMES, doctorNameOf, visitingSigners } from './ipd-doctors';
 import { alertAmount, reachesAlert } from './ipd-alert';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
@@ -96,12 +97,17 @@ export class IpdAccountService {
         where: { tenantId: actor.tenantId, admissionId: id, signatures: { none: {} } },
         include: {
           chargeItem: { select: { name: true } },
-          doctor: { include: { user: { select: { displayName: true } } } },
+          ...DOCTOR_NAMES,
         },
         orderBy: [{ tallyDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
       // shown on the pending bill as "not signed, not counted"
       const waiting = await signableOf(tx, actor.tenantId, unsigned);
+      const signers = await visitingSigners(
+        tx,
+        actor,
+        waiting.flatMap((e) => e.visitingDoctorId ?? []),
+      );
       const [charges, discounts, due, payments, refunds, requests] = await Promise.all([
         chargesOf(tx, actor.tenantId, id),
         discountsOf(tx, actor.tenantId, id),
@@ -178,6 +184,8 @@ export class IpdAccountService {
           : null;
       return {
         open: !isOver(admission),
+        /** The billing type in force now. */
+        insured: admission.isInsured,
         admittedOn: localDate(admission.correctedAdmittedAt ?? admission.admittedAt, zone),
         today: localDate(now, zone),
         postedPaise: posted,
@@ -208,7 +216,9 @@ export class IpdAccountService {
           date: e.tallyDate.toISOString().slice(0, 10),
           kind: e.kind,
           itemName: e.chargeItem?.name ?? null,
-          doctorName: e.doctor.printedName ?? e.doctor.user.displayName,
+          doctorName: doctorNameOf(e),
+          // an outside doctor with no working login: nobody can sign this, so it stays off the bill
+          ...(e.visitingDoctorId && !signers.has(e.visitingDoctorId) ? { cannotSign: true } : {}),
           quantity: e.quantity,
           reversal: e.reversesId !== null,
         })),

@@ -154,7 +154,10 @@ async function visitsWithoutFee(tx: TenantTx, actor: IpdActor, now: Date): Promi
       branchId: actor.branchId,
       kind: 'VISIT',
       // the doctors IPD setup can set a fee for, so the number can always be cleared there
-      doctor: branchDoctorWhere(actor),
+      OR: [
+        { doctor: { is: branchDoctorWhere(actor) } },
+        { visitingDoctor: { is: { active: true } } },
+      ],
       // neither a take back nor an entry already taken back
       reversesId: null,
       reversal: { is: null },
@@ -163,8 +166,10 @@ async function visitsWithoutFee(tx: TenantTx, actor: IpdActor, now: Date): Promi
       admission: { status: { notIn: [...OVER_STATUSES] } },
     },
     select: {
+      id: true,
       kind: true,
       doctorProfileId: true,
+      visitingDoctorId: true,
       chargeItemId: true,
       tallyDate: true,
       quantity: true,
