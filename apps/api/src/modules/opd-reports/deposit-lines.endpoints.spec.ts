@@ -67,6 +67,9 @@ describe('Deposit lines of the daily collection (HTTP, hospigo_test)', () => {
       reason: 'Going home',
       idempotencyKey: key(),
     });
+  /** "Deposits held" on the admissions list: the same branch, the same number as "Held now". */
+  const tile = async (c: IpdCast) =>
+    (await get('/ipd/admissions', c.reception).expect(200)).body.depositsHeldPaise as number;
   const giveBack = async (c: IpdCast, admissionId: string, amountPaise: number) => {
     const asked = (await ask(c, admissionId, amountPaise).expect(201)).body;
     await post(`refund-requests/${asked.id}/approve`, c.approver, {
@@ -148,6 +151,7 @@ describe('Deposit lines of the daily collection (HTTP, hospigo_test)', () => {
       takenPaise: 129_000,
       heldNowPaise: 124_000,
     });
+    expect(await tile(c)).toBe(124_000);
     // the other branch's own report holds none of it, and may not ask for this branch
     expect((await report(east)).deposits).toMatchObject({ takenPaise: 0, heldNowPaise: 0 });
     await get(`/opd/reports/daily-collection?date=${TODAY}&branch=${c.h.main}`, east).expect(403);
@@ -174,7 +178,13 @@ describe('Deposit lines of the daily collection (HTTP, hospigo_test)', () => {
       },
     });
     await ask(c, a.id, 1).expect(409);
-    expect((await report(books)).deposits).toMatchObject({ takenPaise: 50_000, heldNowPaise: 0 });
+    // another admission, so that the two places agree on a number that is not zero
+    await take(c, (await admit(c, 0, 1)).id, 7_000);
+    expect((await report(books)).deposits).toMatchObject({
+      takenPaise: 57_000,
+      heldNowPaise: 7_000,
+    });
+    expect(await tile(c)).toBe(7_000);
   });
 
   it('refuses a refund above what is held, in the API and in the database', async () => {

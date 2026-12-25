@@ -57,6 +57,7 @@ import {
 } from './ipd-errors';
 import { IpdWaitingService } from './ipd-waiting.service';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
+import { returnableDeposits } from './ipd-deposits-held';
 import { OVER_STATUSES } from './ipd-occupancy';
 
 const active = () => ({ notIn: [...OVER_STATUSES] });
@@ -115,16 +116,6 @@ async function tallyDaysToSign(tx: TenantTx, actor: IpdActor, branch: Branch, do
     ? days.filter((d) => d.doctorProfileId === doctorId).length
     : days.length - stuck;
   return { tallyDaysToSign: toSign, ...(stuck > 0 ? { tallyDaysNoSigner: stuck } : {}) };
-}
-
-/** Deposit money held for the patients in the hospital of this branch now. */
-async function depositsHeld(tx: TenantTx, tenantId: string, branchId: string): Promise<number> {
-  const where = { tenantId, branchId, admission: { status: active() } };
-  const [paid, back] = await Promise.all([
-    tx.payment.aggregate({ where, _sum: { amountPaise: true } }),
-    tx.refund.aggregate({ where, _sum: { amountPaise: true } }),
-  ]);
-  return (paid._sum.amountPaise ?? 0) - (back._sum.amountPaise ?? 0);
 }
 
 /** When the patient was admitted: the correction, else what was recorded. */
@@ -996,7 +987,7 @@ export class IpdAdmissionsService {
         total,
         insuredInHospital,
         ...(money
-          ? { depositsHeldPaise: await depositsHeld(tx, actor.tenantId, actor.branchId) }
+          ? { depositsHeldPaise: await returnableDeposits(tx, actor.tenantId, [actor.branchId]) }
           : {}),
         page: filter.page,
         pageSize: ADMISSION_LIMITS.pageSize,

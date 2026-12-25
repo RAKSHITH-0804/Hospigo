@@ -146,3 +146,15 @@ returned** (the day, with the filters) and **Held now** (as of now; no date or f
 Covered by tests: a return on a later day; filters; discharged, discharge requested, another branch, another
 hospital, no report right; discounts above charges; one paisa above held refused by the API and by the database;
 CSV and Excel. Not covered: deposit applied to a bill (nothing writes it yet).
+
+## One "held now" and the mode filter on tests billed (25 December 2026)
+
+- **Deposits held on the admissions list is Held now** of the active branch: both call `returnableDeposits`
+  (`apps/api/src/modules/ipd/ipd-deposits-held.ts`). The tile used to add every open admission's deposits less
+  refunds.
+- **Discounts above charges:** such an admission takes no refund until a discount is taken back, so it counts nothing
+  in either place. A number called "held" never includes money that cannot be returned now. The money is still on the
+  admission: its own row in the list and its account show what was taken, so the tile can be less than the sum of the
+  rows.
+- **Tests billed follows the payment mode filter** as the bill count does: it lists the tests of bills that have money
+  in that mode. A bill paid in two modes is counted whole under each.
