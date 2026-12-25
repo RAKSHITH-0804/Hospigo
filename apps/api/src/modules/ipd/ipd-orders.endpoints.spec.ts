@@ -1369,6 +1369,63 @@ describe('inpatient orders (hospigo_test)', () => {
       expect((await ask(cbc).expect(409)).body.reason).toBe('ORDER_CLOSED');
     });
 
+    /** Waits until another connection of this database is held up by a lock (at most five seconds). */
+    async function somethingWaits(db: Client) {
+      for (let tries = 0; tries < 100; tries += 1) {
+        const { rows } = await db.query(
+          `SELECT 1 FROM pg_locks l JOIN pg_stat_activity s ON s.pid = l.pid
+            WHERE NOT l.granted AND s.datname = current_database()`,
+        );
+        if (rows.length > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('nothing waited for a lock');
+    }
+
+    it('closes a request that is still being written when the scan is finished', async () => {
+      const { a, ids } = await ordered('xray');
+      const [scan] = ids as [string];
+      const study = await studyOf(a.id, c.items.xray);
+      await appDb.query('BEGIN');
+      let finishing: Promise<{ status: number }>;
+      try {
+        await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+        await appDb.query(
+          `INSERT INTO ipd_cancel_requests (id, tenant_id, branch_id, admission_id, ipd_order_id,
+             reason, requested_by, requested_at, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, 'why', $6, now(), $1)`,
+          [`slow-${a.id}`, c.h.tenant, c.h.main, a.id, scan, c.wardNurseId],
+        );
+        finishing = send(`/radiology/studies/${study.id}/complete`, c.tech, {}).then((r) => r);
+        // the finish waits for the request: it cannot miss it
+        await somethingWaits(appDb);
+      } finally {
+        await appDb.query('COMMIT');
+      }
+      expect((await finishing).status).toBe(200);
+      expect((await requests(scan)).map((r) => r.status)).toEqual(['CLOSED']);
+    });
+
+    it('takes no request from who asks while the scan is being finished', async () => {
+      const { a, ids } = await ordered('xray');
+      const [scan] = ids as [string];
+      const study = await studyOf(a.id, c.items.xray);
+      await appDb.query('BEGIN');
+      let asking: Promise<{ status: number; body: { reason?: string } }>;
+      try {
+        await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+        await appDb.query('SELECT 1 FROM ipd_admissions WHERE id = $1 FOR NO KEY UPDATE', [a.id]);
+        asking = ask(scan).then((r) => r);
+        await somethingWaits(appDb);
+        await send(`/radiology/studies/${study.id}/complete`, c.tech, {}).expect(200);
+      } finally {
+        await appDb.query('COMMIT');
+      }
+      const answer = await asking;
+      expect([answer.status, answer.body.reason]).toEqual([409, 'SCAN_DONE']);
+      expect(await requests(scan)).toEqual([]);
+    });
+
     it('keeps one answer when two things happen at once', async () => {
       for (let round = 0; round < 3; round += 1) {
         const { a, ids } = await ordered('xray', 'cbc');
