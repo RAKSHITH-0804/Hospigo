@@ -123,7 +123,17 @@ export async function buildReportXlsx(
     ['Collected', rupees(report.totals.collectedPaise)],
     ['Refunded', rupees(report.totals.refundedPaise)],
     ['Net', rupees(report.totals.netPaise)],
-    ['Matches the ledger', text(report.ledger.matches ? 'Yes' : 'No')],
+    // null: with a filter on there is nothing to compare, which is not the same as a mismatch
+    [
+      'Matches the ledger',
+      text(
+        report.ledger.matches === null
+          ? 'Not checked with a filter'
+          : report.ledger.matches
+            ? 'Yes'
+            : 'No',
+      ),
+    ],
     ...(hasDeposits(report)
       ? ([
           ['Deposits taken', rupees(report.deposits.takenPaise)],

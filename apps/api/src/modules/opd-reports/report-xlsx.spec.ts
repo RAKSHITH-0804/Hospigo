@@ -127,6 +127,12 @@ describe('buildReportXlsx', () => {
         [],
       ),
     );
+    const filtered = await open(
+      await buildReportXlsx(
+        makeReport({ ledger: { paymentPaise: 1, refundPaise: 0, matches: null } }),
+        [],
+      ),
+    );
     const find = (book: ExcelJS.Workbook) => {
       let out = '';
       book.getWorksheet('Summary')!.eachRow((r) => {
@@ -136,6 +142,7 @@ describe('buildReportXlsx', () => {
     };
     expect(find(yes)).toBe('Yes');
     expect(find(no)).toBe('No');
+    expect(find(filtered)).toBe('Not checked with a filter');
   });
 
   it('a name that looks like a formula stays plain text and can never run', async () => {
