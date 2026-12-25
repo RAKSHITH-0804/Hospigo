@@ -850,6 +850,11 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       }).expect(400);
       expect(twice.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
     }
+    // a year of three or two digits is older than any limit, not later than it
+    for (const at of ['0999-01-01T10:00:00Z', '0099-12-31T10:00:00Z']) {
+      const ancient = await post(corrected, c.admin, { version: 0, at, reason: 'x' }).expect(400);
+      expect(ancient.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    }
     // five days before the day it was entered, at any time of that day
     clock.set(new Date(NOW.getTime() + 2 * 86_400_000));
     await post(corrected, c.admin, { version: 0, at: ago(6), reason: 'x' }).expect(400);

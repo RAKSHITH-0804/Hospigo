@@ -1,5 +1,5 @@
 import type { IpdAdmissionSource } from '../../generated/prisma';
-import { localDate } from '../opd-prices/local-date';
+import { localDate, startOfLocalDay } from '../opd-prices/local-date';
 import { invalid, ipdError, IpdErrorCode } from './ipd-errors';
 import { fields, flag, idField, oneOf, optionalText, text } from './ipd-setup.rules';
 import { parseOutsideDoctor } from './ipd-visiting.rules';
@@ -53,7 +53,8 @@ export function withinBackDays(field: string, at: Date | null, from: Date, days:
 export function withinCorrectionDays(at: Date, enteredAt: Date, days: number, zone: string): void {
   const entered = Date.parse(localDate(enteredAt, zone));
   const earliest = new Date(entered - days * 86_400_000).toISOString().slice(0, 10);
-  if (localDate(at, zone) < earliest) {
+  // compared as instants: a year below 1000 would sort after this one as text
+  if (at < startOfLocalDay(earliest, zone)) {
     throw ipdError(400, IpdErrorCode.INVALID, {
       field: 'at',
       reason: 'CORRECTION_TOO_EARLY',
