@@ -85,9 +85,14 @@ export const billingCopy = {
     } as Record<string, string>,
     total: 'Total',
     totalLeftOut: 'Total without pharmacy',
-    // the day's movement, not the deposits the branch is holding
-    depositsHeld: 'The net includes {amount} of deposits (taken less returned)',
-    depositsReturned: 'The net includes {amount} of deposits returned, more than was taken',
+    depositsTitle: 'Inpatient deposits',
+    depositsTaken: 'Deposits taken',
+    depositsReturned: 'Deposits returned',
+    depositsNoteDay: 'On this day, with the filters above',
+    depositsHeldNow: 'Held now',
+    depositsNoteNow: 'As of now, open admissions. The date and filters do not change it.',
+    depositsRule:
+      'Held now is the most that can still be returned. Admissions with discounts above charges are not counted.',
     menuCsvNoPharmacy: 'Download CSV (without pharmacy)',
     menuExcelNoPharmacy: 'Download Excel (without pharmacy)',
   },

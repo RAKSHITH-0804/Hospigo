@@ -101,7 +101,8 @@ describe('Pharmacy money in the daily collection (HTTP, hospigo_test)', () => {
     expect(body.totals).toMatchObject({ collectedPaise: 0, netPaise: 0 });
     expect(body.byMode).toEqual([]);
     expect(body.ledger.matches).toBe(true);
-    expect(body.overall).toEqual({ ...MONEY, depositsHeldPaise: 0 });
+    expect(body.overall).toEqual(MONEY);
+    expect(body.deposits).toMatchObject({ takenPaise: 0, returnedPaise: 0, heldNowPaise: 0 });
     const lines = await k.owner.auditLog.findMany({
       where: { tenantId: k.A.tenant, action: 'OPD_REPORT_VIEW' },
     });

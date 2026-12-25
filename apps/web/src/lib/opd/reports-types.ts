@@ -49,7 +49,13 @@ export type DailyCollectionReport = {
     collectedPaise: number;
     refundedPaise: number;
     netPaise: number;
-    depositsHeldPaise: number;
+  };
+  /** Inpatient deposits: taken and returned on the report's day, and what can still be returned now. */
+  deposits?: {
+    takenPaise: number;
+    returnedPaise: number;
+    heldNowPaise: number;
+    heldAsOf: string;
   };
   byMode: CollectionRow[];
   byDoctor: CollectionRow[];

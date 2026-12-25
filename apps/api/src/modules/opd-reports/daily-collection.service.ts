@@ -96,8 +96,16 @@ export type DailyCollectionReport = {
     collectedPaise: number;
     refundedPaise: number;
     netPaise: number;
-    /** The day's inpatient deposits inside `netPaise`: taken less returned (negative on a day of more returns). */
-    depositsHeldPaise: number;
+  };
+  /** Inpatient deposits, all three never negative. */
+  deposits: {
+    /** Taken and returned on the report's day, with its filters. */
+    takenPaise: number;
+    returnedPaise: number;
+    /** What can still be given back now, to patients still admitted in these branches. No date or filter. */
+    heldNowPaise: number;
+    /** When `heldNowPaise` was read. */
+    heldAsOf: string;
   };
   byMode: CollectionRow[];
   byDoctor: CollectionRow[];
@@ -121,6 +129,22 @@ export type DailyCollectionReport = {
 
 type SumRow = { key: string; name: string; n: number; amt: bigint | number };
 type Dimension = 'MODE' | 'DOCTOR' | 'DEPARTMENT' | 'BILL_TYPE' | 'BRANCH';
+
+/** A branch with no deposit money at all says nothing about deposits, on the screen and in the files. */
+export function hasDeposits({ deposits }: Pick<DailyCollectionReport, 'deposits'>): boolean {
+  return deposits.takenPaise > 0 || deposits.returnedPaise > 0 || deposits.heldNowPaise > 0;
+}
+
+/** The name of "held now" in a file, which is read later: it says when it was read, in the hospital's time. */
+export function heldNowLabel(report: Pick<DailyCollectionReport, 'deposits' | 'timezone'>): string {
+  const at = new Intl.DateTimeFormat('en-CA', {
+    timeZone: report.timezone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(new Date(report.deposits.heldAsOf));
+  return `Deposits held now (open admissions, as of ${at.replace(',', '')})`;
+}
 
 /** What a doctor without a department is called in the report (the screens show their own words). */
 export const NO_DEPARTMENT_KEY = '(none)';
@@ -690,6 +714,8 @@ export class DailyCollectionService {
     const added =
       pharmacy?.status === 'INCLUDED' ? pharmacy : { collectedPaise: 0, refundedPaise: 0 };
     const byBillType = merge(payType, refType);
+    const deposits = byBillType.find((r) => r.key === C.depositGroup.key);
+    const heldNowPaise = await this.depositsHeldNow(tx, tenantId, branchIds);
 
     return {
       date,
@@ -726,9 +752,45 @@ export class DailyCollectionService {
         collectedPaise: collectedPaise + added.collectedPaise,
         refundedPaise: refundedPaise + added.refundedPaise,
         netPaise: collectedPaise + added.collectedPaise - refundedPaise - added.refundedPaise,
-        depositsHeldPaise: byBillType.find((r) => r.key === C.depositGroup.key)?.netPaise ?? 0,
+      },
+      deposits: {
+        takenPaise: deposits?.collectedPaise ?? 0,
+        returnedPaise: deposits?.refundedPaise ?? 0,
+        heldNowPaise,
+        heldAsOf: this.clock.now().toISOString(),
       },
     };
+  }
+
+  /**
+   * The most that can still be returned now: admission by admission (admitted or waiting to leave), deposits less
+   * refunds less what was applied to a bill, never below zero, as the refund rules count it (the database's
+   * `ipd_deposit_left`). An admission whose discounts are above its charges takes no refund, so it counts nothing.
+   * A refund request still waiting does not lower it: approving it is one of the ways the money goes back.
+   */
+  private async depositsHeldNow(tx: TenantTx, tenantId: string, branchIds: string[]) {
+    /** The standing rows of an account: not a reversal, and not reversed. */
+    const standing = (table: Prisma.Sql, type: string) => Prisma.sql`
+      (SELECT coalesce(sum(e.amount_paise::bigint), 0) FROM ${table} e
+        WHERE e.tenant_id = a.tenant_id AND e.admission_id = a.id AND e.entry_type::text = ${type}
+          AND NOT EXISTS (SELECT 1 FROM ${table} r
+                           WHERE r.tenant_id = e.tenant_id AND r.reverses_id = e.id))`;
+    const money = (table: Prisma.Sql, extra: Prisma.Sql = Prisma.empty) => Prisma.sql`
+      (SELECT coalesce(sum(m.amount_paise::bigint), 0) FROM ${table} m
+        WHERE m.tenant_id = a.tenant_id AND m.admission_id = a.id ${extra})`;
+    const rows = await tx.$queryRaw<Array<{ amt: bigint | number }>>(Prisma.sql`
+      SELECT coalesce(sum(greatest(
+               ${money(Prisma.sql`payments`)}
+               - ${money(Prisma.sql`refunds`)}
+               - ${money(Prisma.sql`ledger_entries`, Prisma.sql`AND m.entry_type::text = 'DEPOSIT_APPLIED'`)},
+               0)), 0)::bigint AS amt
+        FROM ipd_admissions a
+       WHERE a.tenant_id = ${tenantId}
+         AND a.branch_id IN (${Prisma.join(branchIds)})
+         AND a.status::text IN ('ADMITTED', 'DISCHARGE_REQUESTED')
+         AND ${standing(Prisma.sql`ipd_discounts`, 'DISCOUNT')}
+             <= ${standing(Prisma.sql`ipd_charges`, 'CHARGE')}`);
+    return Number(rows[0]?.amt ?? 0);
   }
 
   /**
@@ -883,6 +945,29 @@ export class DailyCollectionService {
         r.count,
         paiseToRupees(r.billedPaise),
       ]);
+    // the deposit lines of the screen, each in the money column that says what it is
+    const deposit = (key: string, name: string, money: [string, string, string]) =>
+      csvRow([
+        report.date,
+        scope,
+        'DEPOSITS',
+        key,
+        name,
+        '',
+        '',
+        ...money,
+        ...visitCell(''),
+        '',
+        '',
+      ]);
+    const { takenPaise, returnedPaise, heldNowPaise } = report.deposits;
+    const depositLines = hasDeposits(report)
+      ? [
+          deposit('taken', 'Deposits taken', [paiseToRupees(takenPaise), '', '']),
+          deposit('returned', 'Deposits returned', ['', paiseToRupees(returnedPaise), '']),
+          deposit('held_now', heldNowLabel(report), ['', '', paiseToRupees(heldNowPaise)]),
+        ]
+      : [];
     const rows: Record<ReportSection, string[]> = {
       MODE: report.byMode.map((r) => line('MODE', r)),
       DOCTOR: report.byDoctor.map((r) => line('DOCTOR', r)),
@@ -903,6 +988,7 @@ export class DailyCollectionService {
         netPaise: report.totals.netPaise,
         visits: report.counts.visits,
       }),
+      ...depositLines,
       ...sections.flatMap((section) => rows[section]),
     ];
     return `${C.csvBom}${lines.join('\r\n')}\r\n`;

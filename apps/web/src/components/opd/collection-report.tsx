@@ -139,6 +139,42 @@ function Tile({
 
 const money = staffCopy.billingArea.collection;
 
+/** Deposits taken and returned on the day, and what can still be returned now. Nothing where there are none. */
+function DepositTiles({ deposits }: { deposits: DailyCollectionReport['deposits'] }) {
+  if (!deposits) return null;
+  const { takenPaise, returnedPaise, heldNowPaise } = deposits;
+  if (takenPaise === 0 && returnedPaise === 0 && heldNowPaise === 0) return null;
+  return (
+    <section className="section-stack" aria-label={money.depositsTitle}>
+      <h2 className="type-heading font-bold">{money.depositsTitle}</h2>
+      <div className="report-tiles">
+        <Tile
+          testId="deposits-taken"
+          tone="tone-teal"
+          label={money.depositsTaken}
+          value={formatPaise(takenPaise)}
+          note={money.depositsNoteDay}
+        />
+        <Tile
+          testId="deposits-returned"
+          tone="tone-rose"
+          label={money.depositsReturned}
+          value={formatPaise(returnedPaise)}
+          note={money.depositsNoteDay}
+        />
+        <Tile
+          testId="deposits-held-now"
+          tone="tone-violet"
+          label={money.depositsHeldNow}
+          value={formatPaise(heldNowPaise)}
+          note={money.depositsNoteNow}
+        />
+      </div>
+      <p className="type-small text-muted-foreground">{money.depositsRule}</p>
+    </section>
+  );
+}
+
 function LeftOutNote({ reason }: { reason: string }) {
   return (
     <p className="type-label-strong" data-testid="pharmacy-left-out">
@@ -261,7 +297,6 @@ export function CollectionReport({
     pharmacy?.status === 'INCLUDED' && (pharmacy.payments > 0 || pharmacy.refunds > 0);
   const empty =
     totals.payments === 0 && totals.refunds === 0 && (counts.visits ?? 0) === 0 && !pharmacyMoved;
-  const depositsHeld = report.overall?.depositsHeldPaise ?? 0;
   const branchNames = report.branches.map((b) => b.name).join(', ');
   const choices = chosenLabels(query, options);
 
@@ -344,14 +379,6 @@ export function CollectionReport({
             </p>
           )}
 
-          {depositsHeld !== 0 ? (
-            <p className="type-label" data-testid="deposits-held">
-              {fill(depositsHeld > 0 ? money.depositsHeld : money.depositsReturned, {
-                amount: formatPaise(Math.abs(depositsHeld)),
-              })}
-            </p>
-          ) : null}
-
           <div className="report-sections">
             <OverallTable report={report} />
             <RowsTable title={copy.byMode} rows={report.byMode} tone="tone-green" />
@@ -380,6 +407,8 @@ export function CollectionReport({
           </div>
         </>
       )}
+      {/* outside the "nothing this day" choice: money held now does not depend on the day */}
+      <DepositTiles deposits={report.deposits} />
       {/* left out: the reason sits beside the total; here only when there is no total table */}
       {pharmacy && (pharmacy.status === 'INCLUDED' || empty || !report.overall) ? (
         <PharmacySection block={pharmacy} />

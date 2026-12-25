@@ -55,7 +55,12 @@ function makeReport(overrides: Partial<DailyCollectionReport> = {}): DailyCollec
       collectedPaise: 150_005,
       refundedPaise: 50_000,
       netPaise: 100_005,
-      depositsHeldPaise: 0,
+    },
+    deposits: {
+      takenPaise: 0,
+      returnedPaise: 0,
+      heldNowPaise: 0,
+      heldAsOf: '2026-11-18T06:30:00Z',
     },
     ...overrides,
   };

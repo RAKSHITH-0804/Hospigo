@@ -24,7 +24,8 @@ Import `postman/collections/hospigo-billing-area.postman_collection.json`, choos
 | Do                               | You should see                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
 | No filter                        | Visits tile; a **Pharmacy** table; **All money of the day** with a total                  |
-| Under the ledger line            | "The net includes ... of deposits (taken less returned)"                                  |
+| Under the tables                 | **Deposits taken**, **Deposits returned** (the day) and **Held now** (as of now)          |
+| Choose an earlier day            | Taken and returned change; **Held now** stays the same                                    |
 | Choose payment mode Cash         | No Visits tile or column; pharmacy shows its cash only                                    |
 | Choose a doctor or a bill type   | "Pharmacy money is not in this total: it cannot be split…"                                |
 | Choose the other branch          | "…added only for the branch you are signed in to"                                         |

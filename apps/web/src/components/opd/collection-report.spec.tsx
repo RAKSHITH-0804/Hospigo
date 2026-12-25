@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CollectionReport } from '@/components/opd/collection-report';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -234,7 +234,12 @@ describe('visits, pharmacy money and the combined total', () => {
     collectedPaise: 158_000,
     refundedPaise: 50_000,
     netPaise: 108_000,
-    depositsHeldPaise: 7_000,
+  };
+  const deposits = {
+    takenPaise: 0,
+    returnedPaise: 500_000,
+    heldNowPaise: 7_000,
+    heldAsOf: '2026-11-18T06:30:00Z',
   };
 
   it('has no Visits card and no visit column when the report says nothing about visits', () => {
@@ -243,16 +248,13 @@ describe('visits, pharmacy money and the combined total', () => {
     expect(screen.queryByRole('columnheader', { name: copy.colVisits })).toBeNull();
   });
 
-  it('shows pharmacy as its own block and the total the API worked out, with deposits held', () => {
+  it('shows pharmacy as its own block and the total the API worked out', () => {
     show(makeReport({ pharmacy: included, overall }));
     expect(screen.getByTestId('pharmacy-block').textContent).toContain(money.pharmacyLedgerOk);
     expect(screen.getByTestId('overall-PHARMACY').textContent).toContain(formatPaise(8_000));
     expect(screen.getByTestId('overall-TOTAL').textContent).toContain(formatPaise(108_000));
     expect(screen.getByTestId('overall-INVESTIGATION').textContent).toContain(
       money.lines.INVESTIGATION,
-    );
-    expect(screen.getByTestId('deposits-held').textContent).toBe(
-      money.depositsHeld.replace('{amount}', formatPaise(7_000)),
     );
     // the report's own tiles and mode rows are not touched by pharmacy money
     expect(screen.getByTestId('tile-collected').textContent).toContain(formatPaise(150_000));
@@ -291,13 +293,32 @@ describe('visits, pharmacy money and the combined total', () => {
     expect(screen.getByTestId('pharmacy-left-out').textContent).toBe(money.leftOut.FILTER);
   });
 
-  it('says deposits were returned, not held, when a later day gives more back than it takes', () => {
+  it('shows deposits as three numbers, none negative, on a day that returns more than it takes', () => {
     // an earlier day's 5,000.00 deposit refunded on a day with no new deposit
-    show(makeReport({ overall: { ...overall, depositsHeldPaise: -500_000 } }));
-    const line = screen.getByTestId('deposits-held').textContent;
-    expect(line).toBe(money.depositsReturned.replace('{amount}', formatPaise(500_000)));
-    expect(line).not.toContain('held');
-    expect(line).not.toContain(formatPaise(-500_000));
+    show(makeReport({ overall, deposits }));
+    for (const [id, label, paise] of [
+      ['deposits-taken', money.depositsTaken, 0],
+      ['deposits-returned', money.depositsReturned, 500_000],
+      ['deposits-held-now', money.depositsHeldNow, 7_000],
+    ] as const) {
+      const tile = screen.getByTestId(id).textContent;
+      expect(tile).toContain(label);
+      expect(tile).toContain(formatPaise(paise));
+    }
+    expect(screen.getByTestId('deposits-held-now').textContent).toContain(money.depositsNoteNow);
+    expect(document.body.textContent).not.toContain(formatPaise(-500_000));
+  });
+
+  it('keeps what is held now on a day with no money, and says nothing without any deposit', () => {
+    const quiet = {
+      totals: { payments: 0, refunds: 0, collectedPaise: 0, refundedPaise: 0, netPaise: 0 },
+      counts: { visits: 0, visitsCancelled: 0, bills: 0 },
+    };
+    show(makeReport({ ...quiet, deposits: { ...deposits, returnedPaise: 0 } }));
+    expect(screen.getByTestId('deposits-held-now').textContent).toContain(formatPaise(7_000));
+    cleanup();
+    show(makeReport({ deposits: { ...deposits, returnedPaise: 0, heldNowPaise: 0 } }));
+    expect(screen.queryByTestId('deposits-held-now')).toBeNull();
   });
 
   it('says nothing about pharmacy where there is none', () => {

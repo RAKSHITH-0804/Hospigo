@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { CollectionRow, DailyCollectionReport, TestRow } from './daily-collection.service';
-import { NO_DEPARTMENT_KEY } from './daily-collection.service';
+import { hasDeposits, heldNowLabel, NO_DEPARTMENT_KEY } from './daily-collection.service';
 import { paiseToRupees } from './csv.util';
 import type { ReportSection } from './report-sections';
 
@@ -124,11 +124,18 @@ export async function buildReportXlsx(
     ['Refunded', rupees(report.totals.refundedPaise)],
     ['Net', rupees(report.totals.netPaise)],
     ['Matches the ledger', text(report.ledger.matches ? 'Yes' : 'No')],
+    ...(hasDeposits(report)
+      ? ([
+          ['Deposits taken', rupees(report.deposits.takenPaise)],
+          ['Deposits returned', rupees(report.deposits.returnedPaise)],
+          [heldNowLabel(report), rupees(report.deposits.heldNowPaise)],
+        ] as Array<[string, ExcelJS.CellValue]>)
+      : []),
   ];
   for (const [label, value] of info) {
     const row = summary.addRow([label, value]);
     row.getCell(1).font = { bold: true };
-    if (['Collected', 'Refunded', 'Net'].includes(label)) {
+    if (['Collected', 'Refunded', 'Net'].includes(label) || label.startsWith('Deposits ')) {
       row.getCell(2).numFmt = MONEY_FORMAT;
     }
     row.getCell(2).alignment = { horizontal: 'left' };
