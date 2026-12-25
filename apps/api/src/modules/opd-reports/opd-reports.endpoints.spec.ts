@@ -582,6 +582,15 @@ describe('OPD daily collection report (HTTP)', () => {
       expect(tests.reduce((s, t) => s + t.billedPaise, 0)).toBe(50_000);
     });
 
+    it('a payment mode narrows the tests billed to the bills with money in that mode', async () => {
+      // the tests bill was paid in cash only
+      const upi = await report(R, 'adminMain', today, '&paymentMode=UPI');
+      expect(upi.body.byTest).toEqual([]);
+      const cash = await report(R, 'adminMain', today, '&paymentMode=CASH');
+      expect(cash.body.byTest).toHaveLength(2);
+      expect((cash.body.byTest as Loose[]).reduce((s, t) => s + t.billedPaise, 0)).toBe(50_000);
+    });
+
     describe('filters: pick one value and the whole report narrows to it', () => {
       const codeOfDoctor = async (id: string) =>
         (await owner.doctorProfile.findUniqueOrThrow({ where: { id } })).code;

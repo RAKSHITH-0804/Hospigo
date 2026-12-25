@@ -4,6 +4,7 @@ import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { BILLING_MODULE_CODE } from '../access/billing-module';
+import { returnableDeposits } from '../ipd/ipd-deposits-held';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { localDate, type Actor } from '../opd-visits/opd-visits.service';
@@ -461,6 +462,12 @@ export class DailyCollectionService {
     const forMode = filters.modeId
       ? Prisma.sql`AND x.payment_mode_id = ${filters.modeId}`
       : Prisma.empty;
+    // a bill (b) with money of the chosen mode: what narrows the bill count and the tests billed
+    const forBillMode = filters.modeId
+      ? Prisma.sql`AND EXISTS (SELECT 1 FROM payments fm
+                                WHERE fm.tenant_id = b.tenant_id AND fm.bill_id = b.id
+                                  AND fm.payment_mode_id = ${filters.modeId})`
+      : Prisma.empty;
     const filtered = Object.keys(filters.asked).length > 0;
 
     const sums = async (kind: 'PAYMENT' | 'REFUND', dim: Dimension): Promise<SumRow[]> => {
@@ -642,14 +649,7 @@ export class DailyCollectionService {
           LEFT JOIN doctor_profiles d ON d.tenant_id = v.tenant_id AND d.id = v.doctor_profile_id
          WHERE b.tenant_id = ${tenantId} AND ${inBranches(Prisma.sql`b.branch_id`)}
            AND b.bill_date >= ${start} AND b.bill_date < ${end}
-           ${forDoctor} ${forDepartment} ${forBillType} ${forTest}
-           ${
-             filters.modeId
-               ? Prisma.sql`AND EXISTS (SELECT 1 FROM payments fm
-                                         WHERE fm.tenant_id = b.tenant_id AND fm.bill_id = b.id
-                                           AND fm.payment_mode_id = ${filters.modeId})`
-               : Prisma.empty
-           }`),
+           ${forDoctor} ${forDepartment} ${forBillType} ${forTest} ${forBillMode}`),
       tx.$queryRaw<Array<{ kind: string; amt: bigint | number }>>(Prisma.sql`
         SELECT entry_type::text AS kind, coalesce(sum(amount_paise), 0)::bigint AS amt
           FROM ledger_entries
@@ -676,7 +676,7 @@ export class DailyCollectionService {
          WHERE bl.tenant_id = ${tenantId} AND ${inBranches(Prisma.sql`b.branch_id`)}
            AND bl.kind::text = 'INVESTIGATION'
            AND b.bill_date >= ${start} AND b.bill_date < ${end}
-           ${forDoctor} ${forDepartment} ${forBillType}
+           ${forDoctor} ${forDepartment} ${forBillType} ${forBillMode}
            ${filters.test ? Prisma.sql`AND bl.code_snapshot = ${filters.test}` : Prisma.empty}
          GROUP BY bl.code_snapshot, bl.description_snapshot`),
     ]);
@@ -715,7 +715,7 @@ export class DailyCollectionService {
       pharmacy?.status === 'INCLUDED' ? pharmacy : { collectedPaise: 0, refundedPaise: 0 };
     const byBillType = merge(payType, refType);
     const deposits = byBillType.find((r) => r.key === C.depositGroup.key);
-    const heldNowPaise = await this.depositsHeldNow(tx, tenantId, branchIds);
+    const heldNowPaise = await returnableDeposits(tx, tenantId, branchIds);
 
     return {
       date,
@@ -760,37 +760,6 @@ export class DailyCollectionService {
         heldAsOf: this.clock.now().toISOString(),
       },
     };
-  }
-
-  /**
-   * The most that can still be returned now: admission by admission (admitted or waiting to leave), deposits less
-   * refunds less what was applied to a bill, never below zero, as the refund rules count it (the database's
-   * `ipd_deposit_left`). An admission whose discounts are above its charges takes no refund, so it counts nothing.
-   * A refund request still waiting does not lower it: approving it is one of the ways the money goes back.
-   */
-  private async depositsHeldNow(tx: TenantTx, tenantId: string, branchIds: string[]) {
-    /** The standing rows of an account: not a reversal, and not reversed. */
-    const standing = (table: Prisma.Sql, type: string) => Prisma.sql`
-      (SELECT coalesce(sum(e.amount_paise::bigint), 0) FROM ${table} e
-        WHERE e.tenant_id = a.tenant_id AND e.admission_id = a.id AND e.entry_type::text = ${type}
-          AND NOT EXISTS (SELECT 1 FROM ${table} r
-                           WHERE r.tenant_id = e.tenant_id AND r.reverses_id = e.id))`;
-    const money = (table: Prisma.Sql, extra: Prisma.Sql = Prisma.empty) => Prisma.sql`
-      (SELECT coalesce(sum(m.amount_paise::bigint), 0) FROM ${table} m
-        WHERE m.tenant_id = a.tenant_id AND m.admission_id = a.id ${extra})`;
-    const rows = await tx.$queryRaw<Array<{ amt: bigint | number }>>(Prisma.sql`
-      SELECT coalesce(sum(greatest(
-               ${money(Prisma.sql`payments`)}
-               - ${money(Prisma.sql`refunds`)}
-               - ${money(Prisma.sql`ledger_entries`, Prisma.sql`AND m.entry_type::text = 'DEPOSIT_APPLIED'`)},
-               0)), 0)::bigint AS amt
-        FROM ipd_admissions a
-       WHERE a.tenant_id = ${tenantId}
-         AND a.branch_id IN (${Prisma.join(branchIds)})
-         AND a.status::text IN ('ADMITTED', 'DISCHARGE_REQUESTED')
-         AND ${standing(Prisma.sql`ipd_discounts`, 'DISCOUNT')}
-             <= ${standing(Prisma.sql`ipd_charges`, 'CHARGE')}`);
-    return Number(rows[0]?.amt ?? 0);
   }
 
   /**
