@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { EarlierDaysCard } from '@/components/ipd/earlier-days-card';
 import { IpNumberCard } from '@/components/ipd/ip-number-card';
 import { ProcedureItems } from '@/components/ipd/procedure-items';
 import { RefundLimitCard } from '@/components/ipd/refund-limit-card';
@@ -912,6 +913,9 @@ export function IpdSetupScreen({
           {numberSeriesHref ? <IpNumberCard initial={ipSeries} href={numberSeriesHref} /> : null}
           {setup.refundAloneLimit ? (
             <RefundLimitCard limit={setup.refundAloneLimit} onSaved={() => void reload()} />
+          ) : null}
+          {setup.earlierResults ? (
+            <EarlierDaysCard setting={setup.earlierResults} onSaved={() => void reload()} />
           ) : null}
           <IpdCard title={amountCopy.title} hint={amountCopy.hint}>
             <form id={AMOUNTS_FORM} className="section-stack" noValidate onSubmit={saveAmounts}>

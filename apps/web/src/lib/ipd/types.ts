@@ -60,6 +60,28 @@ export type IpdSetup = {
   hasVisitingDoctors?: boolean;
   /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
   refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
+  /** How far back "Results from before this admission" looks: one number for the hospital. */
+  earlierResults?: { days: number; minDays: number; maxDays: number; canEdit: boolean };
+};
+
+/** One earlier test or scan of the patient. It holds no amount. */
+export type EarlierResultRow = {
+  id: string;
+  name: string;
+  group: 'SCAN' | 'LAB';
+  orderedAt: string;
+  doctorName: string | null;
+  /** The earlier admission it was raised on; null: outpatient or counter. */
+  fromIpNumber: string | null;
+  result: string;
+  report: { at: string; replaced: boolean } | null;
+};
+
+export type EarlierResultsView = {
+  days: number;
+  cancelled: boolean;
+  more: boolean;
+  items: EarlierResultRow[];
 };
 
 /** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
