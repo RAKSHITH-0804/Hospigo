@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Approvals step 2, cancel requests (25 Dec 2026)
+
+On `feature/approvals-cancel` (built overnight, not committed or pushed). Who may admit asks to cancel an admission; who may cancel approves or declines on IPD Approvals; an Admin still cancels in one step and a waiting request is then closed. One migration (`20261231160000_ipd_cancel_requests`) with the grant Rakshith approved for that table only. Rules for new code: write only the status and decision columns of `ipd_cancel_requests`; name actions and routes "cancellation", not "cancel"; a cancel goes through `IpdAdmissionsService.cancelLocked`. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md).
+
+**Next:** Rakshith's review (migration, grant and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** the discharge step must close a waiting request.
+
 ### Inpatient procedure items, all six steps (25 Dec 2026)
 
 On `feature/procedure-items` (stacked on `feature/approvals`, built overnight, not committed or pushed). Procedures are a new item type `PROCEDURE`, managed in Inpatient setup, picked and charged on the tally, and left out of every outpatient list; a lab test can be moved there for good; reception can mark a test not taken without a bill. Two migrations (`20261231150000`, `20261231150100`), no grant or permission change. Rules for new code: a list of outpatient tests asks for `kind: 'INVESTIGATION'`; the price writer takes the types a call may touch (default: never a procedure); only a lab test with no waiting order may become a procedure. Decisions, self-review and follow-ups: [decisions/decisions-procedure-items.md](decisions/decisions-procedure-items.md).
@@ -10,9 +16,9 @@ On `feature/procedure-items` (stacked on `feature/approvals`, built overnight, n
 
 ### Approvals, steps 1, 3 and 4 (25 Dec 2026)
 
-On `feature/approvals` (built overnight on top of money guards, not committed or pushed). What waits for an Admin is counted by one function and shown in the bell and both dashboards; a Super Admin or Admin can refund a deposit alone (`refund_requests.direct`, checked again by the database), within a limit the Super Admin sets for each branch. Two migrations, no grant change. **Step 2 (cancel requests) is blocked:** its new table needs a grant that is not approved. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md). Rule for new code: who may refund alone is written in `ipd-refund-alone.ts` and twice in SQL; change them together.
+On `feature/approvals` (built overnight on top of money guards, not committed or pushed). What waits for an Admin is counted by one function and shown in the bell and both dashboards; a Super Admin or Admin can refund a deposit alone (`refund_requests.direct`, checked again by the database), within a limit the Super Admin sets for each branch. Two migrations, no grant change. Step 2 (cancel requests) followed on `feature/approvals-cancel` (above). Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md). Rule for new code: who may refund alone is written in `ipd-refund-alone.ts` and twice in SQL; change them together.
 
-**Next:** Rakshith's review (money, permissions and migration gate), applies the three migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** approve the grant for step 2 or drop it; whether the database should also check who is signed in for a direct row and who sets the limit.
+**Next:** Rakshith's review (money, permissions and migration gate), applies the three migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** whether the database should also check who is signed in for a direct row and who sets the limit.
 
 ### Money guards, all five steps (25 Dec 2026)
 

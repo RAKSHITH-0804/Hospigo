@@ -50,6 +50,18 @@ Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one ope
 
 Postman: `postman/collections/hospigo-ipd-screen-fields.postman_collection.json`.
 
+## Asking to cancel, and what waits
+
+| Call                                             | Permission              | Body and result                                                                                                     |
+| ------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `POST /ipd/admissions/:id/cancellation-requests` | `ipd.admissions.create` | `{reason, idempotencyKey}`. 409 `HAS_DEPOSIT`, `HAS_DISCOUNT`, `HAS_CHARGES`, `CANCELLATION_ALREADY_ASKED`          |
+| `GET /ipd/cancellation-requests`                 | `ipd.setup.write`       | Waiting (bed, daily charges with `ipd.charges.read`, unsigned tally entries, `mine`) and decided in the last 7 days |
+| `POST /ipd/cancellation-requests/:id/approve`    | `ipd.setup.write`       | `{note?}`. Cancels, with the checks of the one-step cancel. 409 `OWN_REQUEST`, `ALREADY_DECIDED`                    |
+| `POST /ipd/cancellation-requests/:id/reject`     | `ipd.setup.write`       | `{note}`                                                                                                            |
+| `GET /ipd/waiting/cancellations`                 | `ipd.setup.write`       | `{count}` of the requests others made in this branch                                                                |
+
+The patient file also gives `cancelRequests`, the latest first.
+
 ## Cancel and correct
 
 | Call                                     | Permission              | Body and result                                                                                     |

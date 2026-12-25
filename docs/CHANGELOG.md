@@ -1,5 +1,14 @@
 # Changelog
 
+## 25 Dec 2026 (approvals, step 2: cancel requests; branch feature/approvals-cancel, not pushed)
+
+- Who may admit but not cancel has **Ask to cancel** on the patient file, with a reason. If a deposit, discount or charge already stops a cancel, it says so at once.
+- An Admin approves or declines it on **IPD Approvals**, which shows what approving undoes. Nobody decides their own request. Approving runs the same checks as cancelling.
+- An Admin may still cancel in one step; a waiting request is then closed.
+- The bell, the IPD dashboard and the Home dashboard count the requests others made in this branch.
+- A new table `ipd_cancel_requests`: the application may add a row and write its decision, never delete. No other grant or role change.
+- **Run the migration** `20261231160000_ipd_cancel_requests` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
 ## 25 Dec 2026 (inpatient procedure items; branch feature/procedure-items, not pushed)
 
 - Injections, dressings and the like are now **procedures**, added in Settings, Inpatient setup (name, code, price, start date, on or off, price history, no delete). Outpatient lists never show them. Only someone who sets up every branch may change them.

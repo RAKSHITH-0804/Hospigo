@@ -1,6 +1,6 @@
 # Plan: approvals for cancellations and refunds, and one list of what waits for an Admin
 
-24 December 2026. **Steps 1, 3 and 4 were built on 25 December 2026** (step 0 before them; step 2 is blocked), see
+24 December 2026. **All steps were built on 25 December 2026** (step 2 last, with its grant approved), see
 [decisions](../decisions/decisions-approvals.md). The text below is the plan as approved. Read "Answer these first", then say
 "approved" or what to change.
 

@@ -1,4 +1,4 @@
-# Manual test: approvals (what waits for an Admin, one-person refund, limit)
+# Manual test: approvals (what waits for an Admin, one-person refund, limit, asking to cancel)
 
 On your development data (hospital Nandavana). First apply the migrations, then start the API and the web:
 `npm run prisma:migrate -w @hospigo/api`. Open `http://127.0.0.1:3001`. Passwords: the variables named in
@@ -8,7 +8,8 @@ On your development data (hospital Nandavana). First apply the migrations, then 
 
 Import `postman/collections/hospigo-approvals.postman_collection.json`, choose the environment "Hospigo Local"
 (`superadminPassword`, `branchAdminPassword`, `staffPassword`) and press **Run collection**. All green. It adds two
-`AP-` patients, refunds what it took, cancels the admissions and puts the refund alone limit back.
+`AP-` patients for the refunds and two for asking to cancel, refunds what it took, cancels the admissions and puts
+the refund alone limit back.
 
 ## 2. What waits (as the Admin, Shobha Patil)
 
@@ -50,7 +51,25 @@ appears only for an account that was already in that state.
 
 Then empty the limit box and save: it shows "No limit" to the Admin.
 
-## 5. Phone and tablet width
+## 5. Ask to cancel
 
-The Refund now window, the Actions card of the patient file, the limit box and the dashboard "Waiting for action"
+| Do                                                                    | You should see                                                                |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| As the receptionist, admit a patient into a bed and open the file     | **Ask to cancel** (no "Cancel admission")                                     |
+| Press it, type a reason, **Send the request**                         | A yellow line "... asked on ... to cancel"; the button is gone                |
+| Move the patient to another bed                                       | Works: nothing is blocked while it waits                                      |
+| As the Admin, open the bell (wait up to 20 seconds) and the dashboard | **Admissions to cancel: 1**; the same number on the IPD and Home dashboards   |
+| Open **Approvals**                                                    | The request with reason, who asked, and bed, daily charges, unsigned entries  |
+| Press **Decline** and send it empty, then with a note                 | The note box is marked; then saved                                            |
+| As the receptionist, open the file                                    | "... declined the request to cancel" with the note, and **Ask to cancel**     |
+| Ask again; as the Admin press **Approve**, **Approve and cancel**     | Saved; the file says Cancelled; the bed is being cleaned                      |
+| On another patient, ask; then take a deposit and approve              | "A deposit is held. Refund it first."; the request still waits                |
+| On a patient with a deposit, press **Ask to cancel** and send         | The same words at once, and no request                                        |
+| Ask as the receptionist, then as the Admin press **Cancel admission** | Cancelled in one step; on Approvals the request shows **Cancelled directly**  |
+| As the Admin on a patient file, look for **Ask to cancel**            | Not there: an Admin cancels                                                   |
+| Open the Activity log                                                 | "Asked to cancel an admission", "... approved", "Admission cancelled", IP no. |
+
+## 6. Phone and tablet width
+
+The Approvals tables and windows for cancellations, the Refund now window, the Actions card of the patient file, the limit box and the dashboard "Waiting for action"
 table stay readable, nothing runs off the side.
