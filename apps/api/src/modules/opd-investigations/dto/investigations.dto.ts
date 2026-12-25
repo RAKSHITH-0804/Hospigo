@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -69,6 +70,22 @@ export class BillInvestigationsDto {
   @MaxLength(V.idempotencyKeyMaxLength)
   @Matches(V.idempotencyKeyPattern)
   idempotencyKey!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The patient is admitted and these tests are still to be billed at the counter (refused without this)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmAdmitted?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'A test billed here is already charged to the admission by an inpatient order (refused without this)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOrdered?: boolean;
 
   @ApiProperty({ type: [String], description: 'Order ids the patient will take (billed)' })
   @IsArray()

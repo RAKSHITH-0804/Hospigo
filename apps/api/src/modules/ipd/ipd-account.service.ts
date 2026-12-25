@@ -51,6 +51,11 @@ export async function assertCancellable(
   if ((await depositTotals(tx, tenantId, admissionId)).heldPaise > 0) conflict('HAS_DEPOSIT');
   const discounts = await discountsOf(tx, tenantId, admissionId);
   if (liveDiscounts(discounts).length > 0) conflict('HAS_DISCOUNT');
+  // a test or scan still ordered (also a free one, which has no charge): cancel the orders first
+  const ordered = await tx.ipdOrder.count({
+    where: { tenantId, admissionId, status: 'ORDERED' },
+  });
+  if (ordered > 0) conflict('HAS_ORDERS');
   const charges = await chargesOf(tx, tenantId, admissionId);
   if (liveCharges(charges).some((c) => c.source !== 'DAILY')) conflict('HAS_CHARGES');
 }
@@ -349,6 +354,8 @@ export class IpdAccountService {
       if (found.source === 'DAILY') return conflict('DAILY_CHARGE');
       // a tally charge goes back only through a reversal entry the doctor signs
       if (found.source === 'TALLY') return conflict('TALLY_CHARGE');
+      // an order's charge goes back only when the order is cancelled or not done
+      if (found.source === 'ORDER') return conflict('ORDER_CHARGE');
       const totals = await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
       if (totals.charges - found.amountPaise < totals.discounts) {
         return conflict('DISCOUNT_ABOVE_CHARGES');

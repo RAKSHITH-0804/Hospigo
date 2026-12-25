@@ -18,6 +18,8 @@ export const IPD_PERMISSIONS = {
   refundsApprove: 'ipd.refunds.approve',
   tallyWrite: 'ipd.tally.write',
   tallySign: 'ipd.tally.sign',
+  ordersRaise: 'ipd.orders.raise',
+  sheetsRead: 'ipd.sheets.read',
 } as const;
 
 export const IPD_LIMITS = {
@@ -80,10 +82,28 @@ export const IPD_AUDIT = {
   procedureUpdate: 'IPD_PROCEDURE_UPDATE',
   procedurePrice: 'IPD_PROCEDURE_PRICE_UPDATE',
   procedureMove: 'IPD_PROCEDURE_MOVE',
+  orderCreate: 'IPD_ORDER_CREATE',
+  orderMove: 'IPD_ORDER_MOVE_CREATE',
+  orderDone: 'IPD_ORDER_DONE_UPDATE',
+  // "cancellation", not "cancel": the database files an action with the word CANCEL as a removal
+  orderCancellation: 'IPD_ORDER_CANCELLATION',
+  scanNotDone: 'IPD_SCAN_NOT_DONE_UPDATE',
 } as const;
 
-/** The priced items a tally entry can be: inpatient procedures, and the tests and scans of OPD. */
-export const TALLY_ITEM_KINDS: ChargeItemKind[] = ['PROCEDURE', 'INVESTIGATION'];
+/** The priced items a tally entry can be. Tests and scans are ordered (Orders), never written in the tally. */
+export const TALLY_ITEM_KINDS: ChargeItemKind[] = ['PROCEDURE'];
+
+export const IPD_ORDER_LIMITS = {
+  itemsAtOnce: 20,
+  noteMax: 300,
+  /** Order rows one admission's list shows. */
+  listed: 500,
+  /** How long a "not done" scan is counted on the dashboard. */
+  notDoneHours: 24,
+} as const;
+
+/** The reason stored on an outpatient test that was moved to the admission. */
+export const movedReason = (ipNumber: string): string => `Moved to admission ${ipNumber}`;
 
 /** The price writer's rule for a procedure: that type only, and no amount in the activity line. */
 export const PROCEDURE_PRICES: PriceItemRule = {

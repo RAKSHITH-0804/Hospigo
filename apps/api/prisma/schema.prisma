@@ -499,7 +499,7 @@ model Branch {
   radiologyStudies         RadiologyStudy[]
   radiologyReceptionOrders RadiologyReceptionOrder[]
   ipdAdmissionChanges      IpdAdmissionChange[]
-  ipdCancelRequests      IpdCancelRequest[]
+  ipdCancelRequests        IpdCancelRequest[]
   ipdDailyFeeRates         IpdDailyFeeRate[]
   ipdCharges               IpdCharge[]
   ipdDiscounts             IpdDiscount[]
@@ -636,6 +636,9 @@ model User {
   ipdVisitFeesSet           IpdDoctorVisitFee[]    @relation("IpdVisitFeeSetBy")
   ipdTallyEntries           IpdTallyEntry[]        @relation("IpdTallyEnteredBy")
   ipdTallySignatures        IpdTallySignature[]    @relation("IpdTallySignedBy")
+  ipdOrdersRaised           IpdOrder[]             @relation("IpdOrderRaisedBy")
+  ipdOrdersDone             IpdOrder[]             @relation("IpdOrderDoneBy")
+  ipdOrdersCancelled        IpdOrder[]             @relation("IpdOrderCancelledBy")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1302,6 +1305,7 @@ model DoctorProfile {
   radiologyReceptionOrders RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderDoctor")
   ipdVisitFees             IpdDoctorVisitFee[]
   ipdTallyEntries          IpdTallyEntry[]
+  ipdOrders                IpdOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -1925,6 +1929,8 @@ model OpdVisit {
   radiologyStudies RadiologyStudy[]
   receptionOrder   RadiologyReceptionOrder?
 
+  ipdOrders IpdOrder[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@index([tenantId, branchId, doctorProfileId, status, queuedAt], map: "opd_visits_doctor_queue_idx")
@@ -2246,6 +2252,8 @@ enum InvestigationOrderStatus {
   ORDERED
   BILLED
   NOT_TAKEN
+  /// Raised from an inpatient file: charged to the admission, never billed at the counter.
+  ON_ADMISSION
 
   @@map("investigation_order_status")
 }
@@ -2293,6 +2301,7 @@ model InvestigationOrder {
   resolver   User?          @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
 
   radiologyStudy RadiologyStudy?
+  ipdOrder       IpdOrder?
 
   @@unique([tenantId, id])
   @@unique([tenantId, visitId, chargeItemId], map: "investigation_orders_visit_test_key")
@@ -3587,15 +3596,16 @@ model RadiologyStudy {
   visitId          String    @map("visit_id")
   patientId        String    @map("patient_id")
   orderId          String    @map("order_id")
-  billId           String    @map("bill_id")
-  billLineId       String    @map("bill_line_id")
+  /// Null only for the scan of an inpatient order: it is charged to the admission, not billed.
+  billId           String?   @map("bill_id")
+  billLineId       String?   @map("bill_line_id")
   chargeItemId     String    @map("charge_item_id")
   codeSnapshot     String    @map("code_snapshot")
   nameSnapshot     String    @map("name_snapshot")
   /// The kind of scan when it was billed (XRAY, USG, CT, ...).
   modality         String?
   contrastPossible Boolean   @default(false) @map("contrast_possible")
-  /// BILLED, IN_PROGRESS, DONE or REPORTED (a database check).
+  /// BILLED, IN_PROGRESS, DONE, REPORTED, or NOT_DONE for an inpatient order (a database check).
   status           String    @default("BILLED")
   technicianId     String?   @map("technician_id")
   startedAt        DateTime? @map("started_at") @db.Timestamptz(3)
@@ -3615,8 +3625,8 @@ model RadiologyStudy {
   visit      OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   patient    Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
   order      InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  bill       Bill               @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  billLine   BillLine           @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  bill       Bill?              @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  billLine   BillLine?          @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
   chargeItem ChargeItem         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
   technician User?              @relation("RadiologyStudyTechnician", fields: [tenantId, technicianId], references: [tenantId, id], onDelete: Restrict)
 
@@ -4086,6 +4096,7 @@ model IpdAdmission {
   refunds         Refund[]
   tallyEntries    IpdTallyEntry[]
   tallySignatures IpdTallySignature[]
+  orders          IpdOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -4161,6 +4172,7 @@ enum IpdChargeKind {
   CONSULTANT_VISIT
   PROCEDURE
   OTHER
+  INVESTIGATION
 
   @@map("ipd_charge_kind")
 }
@@ -4169,6 +4181,7 @@ enum IpdChargeSource {
   DAILY
   TALLY
   MANUAL
+  ORDER
 
   @@map("ipd_charge_source")
 }
@@ -4207,6 +4220,50 @@ model IpdDailyFeeRate {
 }
 
 /// IPD: one charge of an admission, or the reversal of one. Append-only, integer paise.
+/// A test or scan raised from an inpatient file (docs/ipd/orders-plan.md). The test row is an
+/// investigation order of status ON_ADMISSION on a finished SCAN_ORDER visit; the price is copied here.
+model IpdOrder {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  branchId       String    @map("branch_id")
+  admissionId    String    @map("admission_id")
+  visitId        String    @map("visit_id")
+  orderId        String    @map("order_id")
+  chargeItemId   String    @map("charge_item_id")
+  doctorId       String    @map("doctor_profile_id")
+  /// The note of the written order; required when the ordering doctor is not the one who raised it.
+  note           String?
+  emergency      Boolean   @default(false)
+  /// ORDERED, DONE (a lab test), NOT_DONE or CANCELLED (a database check).
+  status         String    @default("ORDERED")
+  pricePaise     Int       @map("price_paise")
+  orderedBy      String    @map("ordered_by")
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key")
+  doneBy         String?   @map("done_by")
+  doneAt         DateTime? @map("done_at") @db.Timestamptz(3)
+  cancelledBy    String?   @map("cancelled_by")
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason   String?   @map("cancel_reason")
+
+  admission IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visit     OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order     InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  doctor    DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
+  orderer   User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  doer      User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
+  canceller User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, admissionId])
+  @@unique([tenantId, orderId], map: "ipd_orders_order_key")
+  @@unique([tenantId, idempotencyKey, chargeItemId], map: "ipd_orders_idempotency_key")
+  @@index([tenantId, admissionId, createdAt], map: "ipd_orders_admission_idx")
+  @@index([tenantId, branchId, status], map: "ipd_orders_branch_idx")
+  @@index([tenantId, visitId], map: "ipd_orders_visit_idx")
+  @@map("ipd_orders")
+}
+
 model IpdCharge {
   id                  String          @id @default(cuid())
   tenantId            String          @map("tenant_id")
@@ -4222,6 +4279,8 @@ model IpdCharge {
   descriptionSnapshot String          @map("description_snapshot")
   bedAssignmentId     String?         @map("bed_assignment_id")
   tallyEntryId        String?         @map("tally_entry_id")
+  /// The inpatient order this charge is for (source ORDER).
+  ipdOrderId          String?         @map("ipd_order_id")
   reversesId          String?         @map("reverses_id")
   reversedBySystem    Boolean         @default(false) @map("reversed_by_system")
   revision            Int             @default(1)

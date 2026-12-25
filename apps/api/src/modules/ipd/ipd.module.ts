@@ -4,6 +4,7 @@ import { AccessModule } from '../access/access.module';
 import { AuthModule } from '../auth/auth.module';
 import { NumberingModule } from '../numbering/numbering.module';
 import { OpdPricesModule } from '../opd-prices/opd-prices.module';
+import { RadiologyReportsModule } from '../radiology-reports/radiology-reports.module';
 import { IpdAccountController } from './ipd-account.controller';
 import { IpdAccountService } from './ipd-account.service';
 import { IpdAdmissionsController } from './ipd-admissions.controller';
@@ -14,6 +15,8 @@ import { IpdCancelRequestsService } from './ipd-cancel-requests.service';
 import { IpdDepositsController } from './ipd-deposits.controller';
 import { IpdDepositsService } from './ipd-deposits.service';
 import { IpdOccupancy } from './ipd-occupancy';
+import { IpdOrdersController } from './ipd-orders.controller';
+import { IpdOrdersService } from './ipd-orders.service';
 import { IpdProceduresController } from './ipd-procedures.controller';
 import { IpdProceduresService } from './ipd-procedures.service';
 import { IpdRefundsController } from './ipd-refunds.controller';
@@ -27,7 +30,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
 
 /** Inpatient: wards, rooms, beds, room rates and (later steps) admissions. */
 @Module({
-  imports: [AuthModule, AccessModule, NumberingModule, OpdPricesModule],
+  imports: [AuthModule, AccessModule, NumberingModule, OpdPricesModule, RadiologyReportsModule],
   controllers: [
     IpdSetupController,
     IpdAdmissionsController,
@@ -38,6 +41,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdWaitingController,
     IpdProceduresController,
     IpdCancelRequestsController,
+    IpdOrdersController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -52,6 +56,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdWaitingService,
     IpdProceduresService,
     IpdCancelRequestsService,
+    IpdOrdersService,
   ],
   // the Home dashboard shows the same numbers
   exports: [IpdWaitingService],

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { openAdmissionOf, orderedOnAdmission } from '../../database/open-admission';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { lockVisit, ownDoctorId } from '../opd-clinical/clinical-visit';
@@ -361,10 +362,27 @@ export class InvestigationsService {
       const settings = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
       const prefix = settings?.tokenPrefix ?? OPD_SETTINGS_DEFAULTS.tokenPrefix;
 
+      // patients of these visits who are in this branch's beds or waiting for one
+      const admitted = new Map(
+        (
+          await tx.ipdAdmission.findMany({
+            where: {
+              tenantId: actor.tenantId,
+              branchId: actor.branchId,
+              status: { in: ['ADMITTED', 'DISCHARGE_REQUESTED'] },
+              patientId: { in: [...new Set(rows.map((r) => r.visit.patient.id))] },
+            },
+            select: { id: true, patientId: true, ipNumber: true },
+          })
+        ).map((a) => [a.patientId, { admissionId: a.id, ipNumber: a.ipNumber }]),
+      );
+
       const byVisit = new Map<
         string,
         {
           visitId: string;
+          /** Set when the patient is admitted: billing here must be confirmed, or the tests moved. */
+          inpatient?: { admissionId: string; ipNumber: string };
           visitStatus: string;
           token: string | null;
           patient: { id: string; uhid: string; name: string };
@@ -380,10 +398,19 @@ export class InvestigationsService {
             orderedAt: string;
             modality?: string | null;
             category?: string;
+            /** Already charged to the patient's admission by an inpatient order. */
+            onAdmission?: boolean;
           }>;
           totalPaise: number;
         }
       >();
+      const charged = await orderedOnAdmission(
+        tx,
+        actor.tenantId,
+        [...new Set([...admitted.values()].map((a) => a.admissionId))],
+        [...new Set(rows.map((r) => r.chargeItemId))],
+        this.clock.now(),
+      );
       for (const r of rows) {
         let entry = byVisit.get(r.visitId);
         if (!entry) {
@@ -395,6 +422,9 @@ export class InvestigationsService {
             visitStatus: r.visit.status,
             token: r.visit.tokenNo === null ? null : `${prefix}${r.visit.tokenNo}`,
             patient: r.visit.patient,
+            ...(admitted.has(r.visit.patient.id)
+              ? { inpatient: admitted.get(r.visit.patient.id)! }
+              : {}),
             doctor: r.visit.doctor
               ? { code: r.visit.doctor.code, name: r.visit.doctor.user.displayName }
               : null,
@@ -421,6 +451,9 @@ export class InvestigationsService {
           name: r.nameSnapshot,
           pricePaise: price,
           orderedAt: r.createdAt.toISOString(),
+          ...(entry.inpatient && charged.has(`${entry.inpatient.admissionId}:${r.chargeItemId}`)
+            ? { onAdmission: true }
+            : {}),
           ...(scope === 'RADIOLOGY_ONLY' || withCategory
             ? {
                 modality:
@@ -538,6 +571,16 @@ export class InvestigationsService {
     if (visit.status !== 'IN_CONSULTATION' && visit.status !== 'COMPLETED') {
       throw opdError(409, OpdErrorCode.VISIT_NOT_BILLABLE, { status: visit.status });
     }
+    // an admitted patient: the counter takes the admission's lock, the one an inpatient order takes, and asks
+    // before billing what could be moved to the admission instead
+    const admitted = await openAdmissionOf(
+      tx,
+      { tenantId, branchId, patientId: visit.patientId },
+      { lock: now },
+    );
+    if (admitted && !input.confirmAdmitted) {
+      throw opdError(409, OpdErrorCode.PATIENT_ADMITTED, { ipNumber: admitted.ipNumber });
+    }
 
     const declined = input.notTaken ?? [];
     const allIds = [...input.orderIds, ...declined.map((d) => d.orderId)];
@@ -560,6 +603,24 @@ export class InvestigationsService {
       throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
     }
     const billedOrders = orders.filter((o) => input.orderIds.includes(o.id));
+    // the same item already charged to the admission: a second charge needs its own yes
+    if (admitted && !input.confirmOrdered) {
+      const charged = await orderedOnAdmission(
+        tx,
+        tenantId,
+        [admitted.id],
+        billedOrders.map((o) => o.chargeItemId),
+        now,
+      );
+      if (charged.size > 0) {
+        throw opdError(409, OpdErrorCode.ORDERED_ON_ADMISSION, {
+          ipNumber: admitted.ipNumber,
+          items: billedOrders
+            .filter((o) => charged.has(`${admitted.id}:${o.chargeItemId}`))
+            .map((o) => o.nameSnapshot),
+        });
+      }
+    }
 
     // ---- prices (never taken from the request)
     const items = await tx.chargeItem.findMany({

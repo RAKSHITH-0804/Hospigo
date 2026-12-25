@@ -24,6 +24,7 @@ import {
 import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
 import { assertCancellable } from './ipd-account.service';
+import { orderFigures, pendingOrderWhere } from './ipd-order-counts';
 import { BED_INCLUDE, bedView } from './ipd-bed-view';
 import { alertedAdmissions } from './ipd-alert';
 import { assertDiscountsStillCovered, heldByAdmission, totalsOf } from './ipd-money.shared';
@@ -899,6 +900,9 @@ export class IpdAdmissionsService {
       if (!row) return notFound();
       this.activity.label(row.ipNumber);
       const today = localDate(this.clock.now(), await this.zone(tx, actor.tenantId));
+      const pendingOrders = await tx.ipdOrder.count({
+        where: pendingOrderWhere({ tenantId: actor.tenantId, admissionId: id }),
+      });
       const born = row.patient.dateOfBirth;
       const [year, month, day] = today.split('-').map(Number) as [number, number, number];
       const current = row.assignments.find((a) => a.toAt === null);
@@ -922,6 +926,7 @@ export class IpdAdmissionsService {
         admittedAt: admittedTime(row),
         recordedAdmittedAt: row.correctedAdmittedAt ? row.admittedAt : null,
         version: row.detailsVersion,
+        ...(pendingOrders > 0 ? { pendingOrders } : {}),
         cancelled: row.cancelledAt
           ? {
               at: row.cancelledAt,
@@ -1000,13 +1005,17 @@ export class IpdAdmissionsService {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
     const may = (code: string) => this.access.can(code, actor.branchId, IPD_MODULE);
     // each extra figure goes only to who may act on it
-    const [seesMoney, writesTally, signsTally, waitingFor] = await Promise.all([
-      may(IPD_PERMISSIONS.chargesRead),
-      may(IPD_PERMISSIONS.tallyWrite),
-      may(IPD_PERMISSIONS.tallySign),
-      // the same numbers as the bell and the Home dashboard
-      this.waitingService.counts(actor),
-    ]);
+    const [seesMoney, writesTally, signsTally, waitingFor, raises, reads, sheets] =
+      await Promise.all([
+        may(IPD_PERMISSIONS.chargesRead),
+        may(IPD_PERMISSIONS.tallyWrite),
+        may(IPD_PERMISSIONS.tallySign),
+        // the same numbers as the bell and the Home dashboard
+        this.waitingService.counts(actor),
+        may(IPD_PERMISSIONS.ordersRaise),
+        may(IPD_PERMISSIONS.admissionsRead),
+        may(IPD_PERMISSIONS.sheetsRead),
+      ]);
     return this.tenantDb.withTenant(async (tx) => {
       // a doctor who signs is counted their own days, which the signing screen lists; others the branch's
       const own = signsTally
@@ -1059,6 +1068,12 @@ export class IpdAdmissionsService {
         admissionsByDay: week.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
         ...(seesMoney ? { money: await moneyToday(tx, branch, startOfDay) } : {}),
         ...waitingFor,
+        ...(await orderFigures(tx, branch, this.clock.now(), {
+          raises,
+          // the files are named only for who may open them
+          links: reads,
+          reports: reads && sheets,
+        })),
         ...(writesTally || signsTally
           ? {
               tallyDaysToSign: await tallyDaysToSign(tx, branch, own?.id),

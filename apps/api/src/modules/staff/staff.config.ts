@@ -190,6 +190,8 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'ipd.sheets.write',
       'ipd.sheets.sign',
       'ipd.tally.sign',
+      // order tests and scans from the patient's file (charged to the admission)
+      'ipd.orders.raise',
       'ipd.discharge',
     ],
   },

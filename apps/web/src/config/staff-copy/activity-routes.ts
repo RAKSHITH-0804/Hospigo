@@ -134,6 +134,23 @@ export const ipdRouteWords: Words = {
     'Sent a move to procedures again: nothing changed',
     'move a lab test to procedures',
   ],
+  'POST /ipd/admissions/:id/orders': [
+    'Sent an inpatient order again: nothing changed',
+    'raise an inpatient order',
+  ],
+  'POST /ipd/admissions/:id/orders/move': [
+    'Sent a move to the admission again: nothing changed',
+    'move a waiting test to the admission',
+  ],
+  'POST /ipd/orders/:id/done': ['Marked a test done again: nothing changed', 'mark a test done'],
+  'POST /ipd/orders/:id/cancellation': [
+    'Sent an order cancellation again: nothing changed',
+    'cancel an inpatient order',
+  ],
+  'POST /ipd/scans/:id/not-done': [
+    'Marked a scan not done again: nothing changed',
+    'mark a scan not done',
+  ],
 };
 
 /**
@@ -374,6 +391,9 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/waiting/discounts': 'count the discounts above charges',
   'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
+  'GET /ipd/admissions/:id/orders': 'see inpatient orders',
+  'GET /ipd/admissions/:id/order-items': 'open the order window',
+  'GET /ipd/admissions/:id/orders/:orderId/report': 'open a report from a patient file',
 };
 
 /** Why something was refused, completing "Refused: …". By the API's reason code or error code. */
@@ -381,6 +401,25 @@ export const refusalWords: Record<string, string> = {
   NO_PERMISSION: 'no permission',
   MODULE_OFF: 'this module is switched off for the branch',
   IPD_NOT_FOUND: 'the record was not found',
+  ALREADY_ORDERED: 'it is already ordered for this patient',
+  CANCEL_NEEDS_ADMIN: 'only an Admin can cancel that order',
+  DONE_ON_WORK_LIST: 'a scan is marked done on the scan work list',
+  HAS_ORDERS: 'tests or scans are still ordered',
+  IN_TALLY: 'it is also written in the billing tally',
+  ITEM_UNKNOWN: 'that test or scan is not available',
+  NO_PRICE: 'there is no price for it today',
+  OPD_ORDER_NOT_WAITING: 'the outpatient test was no longer waiting',
+  ORDER_CHARGE: 'a charge of an order goes back with the order',
+  ORDER_CLOSED: 'the order was already finished or cancelled',
+  PAID_AT_COUNTER: 'it is already paid at the counter',
+  WAITING_AT_OPD: 'it is waiting to be billed from an outpatient visit',
+  PATIENT_ADMITTED: 'the patient is admitted',
+  ORDERED_ON_ADMISSION: 'it is already charged to the admission',
+  SCAN_DONE: 'the scan is already done',
+  SCAN_PAID_AT_COUNTER: 'the scan is already paid at the counter',
+  SCAN_PART_REFUNDED: 'the scan was paid on a partly refunded bill',
+  SCAN_STARTED: 'the scan had already started',
+  SHEETS_NEEDED: 'no permission to read reports from the file',
   MASTER_NOT_FOUND: 'the record was not found',
 
   // what was sent

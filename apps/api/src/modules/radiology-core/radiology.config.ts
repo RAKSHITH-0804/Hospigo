@@ -121,7 +121,8 @@ export const RADIOLOGY_AUDIT = {
 } as const;
 
 /** The steps of a scan, in order. The database also refuses going back (radiology_studies_guard). */
-export const STUDY_STATUSES = ['BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED'] as const;
+/** NOT_DONE: an inpatient order's scan that will not be done (final, and on no list of work). */
+export const STUDY_STATUSES = ['BILLED', 'IN_PROGRESS', 'DONE', 'REPORTED', 'NOT_DONE'] as const;
 export type StudyStatus = (typeof STUDY_STATUSES)[number];
 
 /**

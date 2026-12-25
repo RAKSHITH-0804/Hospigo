@@ -148,11 +148,13 @@ export class RadiologyReportsService {
    * typed report is made into a PDF with the hospital's letterhead. A doctor opening it marks their own "new report" notice
    * as seen.
    */
-  async open(actor: RadiologyActor, reportId: string) {
+  async open(actor: RadiologyActor, reportId: string, options: { anyDoctor?: boolean } = {}) {
     const opened = await this.tenantDb.withTenant(async (tx) => {
       // a doctor opens only the reports of their own visits; anything else answers as if it did not exist
-      const scope = await studyScope(tx, this.access, actor);
-      const only = scopeFilter(scope);
+      // (the inpatient file has already decided, from the admission's own order: see IpdOrdersService.report)
+      const only: ReturnType<typeof scopeFilter> = options.anyDoctor
+        ? {}
+        : scopeFilter(await studyScope(tx, this.access, actor));
       if (!only) {
         return notFound();
       }
@@ -201,7 +203,9 @@ export class RadiologyReportsService {
         },
       });
       await this.markSeen(tx, actor, row.id);
-      const content = typed ? await loadReportContent(tx, this.access, actor, row.id) : null;
+      const content = typed
+        ? await loadReportContent(tx, this.access, actor, row.id, options)
+        : null;
       if (typed && !content) {
         return notFound();
       }

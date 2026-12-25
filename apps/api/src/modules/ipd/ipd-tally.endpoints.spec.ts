@@ -38,10 +38,10 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
     await owner.$disconnect();
   });
 
-  /** A priced test item, as a procedure. */
+  /** A priced procedure (tests and scans are ordered, not written in the tally). */
   async function item(c: IpdCast, code: string, paise: number | null, extra: object = {}) {
     const row = await owner.chargeItem.create({
-      data: { tenantId: c.h.tenant, code, name: code, kind: 'INVESTIGATION', ...extra },
+      data: { tenantId: c.h.tenant, code, name: code, kind: 'PROCEDURE', ...extra },
     });
     if (paise !== null) {
       await owner.chargeItemPrice.create({
@@ -149,7 +149,7 @@ describe('IPD billing tally and visit fees (hospigo_test)', () => {
       expect(res.body).toMatchObject({ field, reason });
     }
     expect((await get('procedures', c.nurse).expect(200)).body.items).toEqual([
-      { id: c.ecg, name: 'ECG', group: 'LAB' },
+      { id: c.ecg, name: 'ECG', group: 'PROCEDURE' },
     ]);
     expect((await get('procedures', c.admin).expect(200)).body.items[0]).toMatchObject({
       pricePaise: ECG,

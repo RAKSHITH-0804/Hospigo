@@ -1823,6 +1823,56 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.ipd_cancel_requests = cancelRequest.id;
+    // an inpatient order is written with its visit and test row, together (the database checks at commit)
+    sampleB.ipd_orders = await prisma.$transaction(async (tx) => {
+      const test = await tx.chargeItem.create({
+        data: {
+          tenantId: tenantB,
+          code: `ISO-ORD-${stamp}`,
+          name: 'Isolation blood count',
+          kind: 'INVESTIGATION',
+        },
+      });
+      const visit = await tx.opdVisit.create({
+        data: {
+          ...inpatient,
+          patientId: sampleB.patients!,
+          doctorProfileId: sampleB.doctor_profiles!,
+          visitType: 'SCAN_ORDER',
+          visitDate: new Date(),
+          status: 'COMPLETED',
+          completedAt: new Date(),
+          createdBy: sampleB.users!,
+        },
+      });
+      const row = await tx.investigationOrder.create({
+        data: {
+          ...inpatient,
+          visitId: visit.id,
+          doctorProfileId: sampleB.doctor_profiles!,
+          chargeItemId: test.id,
+          codeSnapshot: test.code,
+          nameSnapshot: test.name,
+          status: 'ON_ADMISSION',
+          orderedBy: sampleB.users!,
+        },
+      });
+      const order = await tx.ipdOrder.create({
+        data: {
+          ...inpatient,
+          admissionId: admission.id,
+          visitId: visit.id,
+          orderId: row.id,
+          chargeItemId: test.id,
+          doctorId: sampleB.doctor_profiles!,
+          pricePaise: 0,
+          orderedBy: sampleB.users!,
+          createdAt: new Date(),
+          idempotencyKey: `iso-order-${stamp}`,
+        },
+      });
+      return order.id;
+    });
     const feeRate = await prisma.ipdDailyFeeRate.create({
       data: {
         ...inpatient,

@@ -285,6 +285,19 @@ export class IpdProceduresService {
         _count: { _all: true },
       });
       const byItem = new Map(waiting.map((w) => [w.chargeItemId, w._count._all]));
+      // a test waiting on an inpatient file counts too
+      const inpatient = await tx.ipdOrder.groupBy({
+        by: ['chargeItemId'],
+        where: {
+          tenantId: actor.tenantId,
+          status: 'ORDERED',
+          chargeItemId: { in: rows.map((r) => r.id) },
+        },
+        _count: { _all: true },
+      });
+      for (const w of inpatient) {
+        byItem.set(w.chargeItemId, (byItem.get(w.chargeItemId) ?? 0) + w._count._all);
+      }
       return {
         items: rows.map((r) => ({
           id: r.id,
@@ -310,9 +323,9 @@ export class IpdProceduresService {
       if (item.kind === 'PROCEDURE') return { id };
       if (item.kind !== 'INVESTIGATION' || item.category !== 'LAB') return conflict('NOT_MOVABLE');
       // read under the lock: an order being written has either finished or waits
-      const waiting = await tx.investigationOrder.count({
-        where: { tenantId: actor.tenantId, chargeItemId: id, status: 'ORDERED' },
-      });
+      const where = { tenantId: actor.tenantId, chargeItemId: id, status: 'ORDERED' } as const;
+      const waiting =
+        (await tx.investigationOrder.count({ where })) + (await tx.ipdOrder.count({ where }));
       if (waiting > 0) {
         throw ipdError(409, IpdErrorCode.CONFLICT, { reason: 'ORDERS_WAITING', waiting });
       }

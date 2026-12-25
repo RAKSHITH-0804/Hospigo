@@ -892,6 +892,8 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       // cancel checks these: see assertCancellable
       'ipd_charges',
       'ipd_discounts',
+      // a test or scan still ordered stops a cancel
+      'ipd_orders',
       // tally entries do not stop a cancel: a signed one has a tally charge, which does, and an unsigned one
       // can no longer be signed on a cancelled admission
       'ipd_tally_entries',

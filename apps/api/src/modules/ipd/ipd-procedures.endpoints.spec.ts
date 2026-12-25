@@ -461,11 +461,8 @@ describe('inpatient procedure items (hospigo_test)', () => {
     const registration = await item(c, 'REG', 'Registration', { kind: 'REGISTRATION' });
     const id = await add(c, 'INJ');
     const picks = (await get('procedures', c.admin).expect(200)).body.items;
-    expect(picks).toEqual([
-      { id: lab, name: 'Complete blood count', group: 'LAB', pricePaise: PRICE },
-      { id, name: 'INJ injection', group: 'PROCEDURE', pricePaise: PRICE },
-      { id: scan, name: 'X-ray chest', group: 'SCAN', pricePaise: PRICE },
-    ]);
+    // tests and scans are ordered from the file now, so the tally offers procedures only
+    expect(picks).toEqual([{ id, name: 'INJ injection', group: 'PROCEDURE', pricePaise: PRICE }]);
 
     // unused: it may be renamed; the same name again writes nothing
     await put(`procedure-items/${id}`, c.admin, { name: 'Injection' }).expect(200);
@@ -485,6 +482,9 @@ describe('inpatient procedure items (hospigo_test)', () => {
       400,
     );
     expect(refused.body.reason).toBe('PROCEDURE_UNKNOWN');
+    for (const test of [lab, scan]) {
+      await post(`admissions/${a.id}/tally`, c.nurse, entry(test)).expect(400);
+    }
     const written = await post(`admissions/${a.id}/tally`, c.nurse, entry(id)).expect(201);
     await post('tally/sign', c.doctor, { entryIds: [written.body.id] }).expect(200);
     expect(
@@ -503,7 +503,7 @@ describe('inpatient procedure items (hospigo_test)', () => {
     await put(`procedure-items/${id}`, c.admin, { active: false }).expect(200);
     expect(
       (await get('procedures', c.nurse).expect(200)).body.items.map((p: { id: string }) => p.id),
-    ).toEqual([lab, scan]);
+    ).toEqual([]);
     const off = await post(`admissions/${a.id}/tally`, c.nurse, entry(id)).expect(400);
     expect(off.body.reason).toBe('PROCEDURE_UNKNOWN');
     const priceOff = await post(`procedure-items/${id}/prices`, c.admin, {
@@ -637,14 +637,28 @@ describe('inpatient procedure items (hospigo_test)', () => {
 
     // an entry written while it was a lab test still signs afterwards
     const a = await admit(c, 2);
-    const written = await post(`admissions/${a.id}/tally`, c.nurse, {
-      date: '2026-11-23',
-      kind: 'PROCEDURE',
-      chargeItemId: shot,
-      doctorId: c.doctorId,
-      quantity: 1,
-      idempotencyKey: key(),
-    }).expect(201);
+    // such lines can no longer be written; this one stands for those written before
+    const [, , old] = await owner.$transaction([
+      owner.$executeRawUnsafe(`ALTER TABLE ipd_tally_entries DISABLE TRIGGER USER`),
+      owner.$executeRawUnsafe(`SELECT 1`),
+      owner.ipdTallyEntry.create({
+        data: {
+          tenantId: c.h.tenant,
+          branchId: c.h.main,
+          admissionId: a.id,
+          tallyDate: new Date('2026-11-23'),
+          kind: 'PROCEDURE',
+          doctorProfileId: c.doctorId,
+          quantity: 1,
+          chargeItemId: shot,
+          idempotencyKey: key(),
+          createdBy: c.nurseId,
+          createdAt: NOW,
+        },
+      }),
+      owner.$executeRawUnsafe(`ALTER TABLE ipd_tally_entries ENABLE TRIGGER USER`),
+    ]);
+    const written = { body: { id: old.id } };
 
     const twice = await Promise.all([
       post(`procedure-items/${shot}/move`, c.admin),

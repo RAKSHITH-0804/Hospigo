@@ -38,9 +38,6 @@ const INCLUDE = {
 type Entry = Prisma.IpdTallyEntryGetPayload<{ include: typeof INCLUDE }>;
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
-/** The heading an item is picked under. */
-const groupOf = (item: { kind: string; category: string }) =>
-  item.kind === 'PROCEDURE' ? 'PROCEDURE' : item.category === 'RADIOLOGY' ? 'SCAN' : 'LAB';
 /** The price in force now of prices oldest first; 0 when none has started. */
 const priceNow = (prices: readonly { amountPaise: number; effectiveFrom: Date }[], now: Date) =>
   prices.filter((p) => p.effectiveFrom <= now).at(-1)?.amountPaise ?? 0;
@@ -93,7 +90,7 @@ export class IpdTallyService {
     return (written: boolean) => signs && (writes || written);
   }
 
-  /** What a tally entry can be besides a visit: the priced procedures, scans and lab tests, each with its group. */
+  /** What a tally entry can be besides a visit: the priced procedures. Tests and scans are ordered instead. */
   async procedures(actor: IpdActor) {
     const money = await this.seesMoney(actor);
     const now = this.clock.now();
@@ -112,7 +109,7 @@ export class IpdTallyService {
         items: rows.flatMap((r) => {
           const price = priceNow(r.prices, now);
           if (price <= 0) return [];
-          const item = { id: r.id, name: r.name, group: groupOf(r) };
+          const item = { id: r.id, name: r.name, group: 'PROCEDURE' as const };
           return [money ? { ...item, pricePaise: price } : item];
         }),
       };

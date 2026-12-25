@@ -47,8 +47,11 @@ export async function loadReportContent(
   access: AccessService,
   actor: RadiologyActor,
   reportId: string,
+  options: { anyDoctor?: boolean } = {},
 ): Promise<ReportContent | null> {
-  const only = scopeFilter(await studyScope(tx, access, actor));
+  const only: ReturnType<typeof scopeFilter> = options.anyDoctor
+    ? {}
+    : scopeFilter(await studyScope(tx, access, actor));
   if (!only) {
     return null;
   }
