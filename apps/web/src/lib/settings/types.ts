@@ -11,6 +11,8 @@ export type OpdRules = {
   handwritingConversion?: boolean;
   /** Let a mouse write on the pen page of a computer. */
   penAllowMouse?: boolean;
+  /** Days a lab test is remembered between the counter and the ward. */
+  counterTestLookbackDays?: number;
   /** false when no handwriting model is installed on the server. */
   handwritingEngineAvailable?: boolean;
   paperChoices?: readonly ('A4' | 'A5')[];
@@ -18,6 +20,7 @@ export type OpdRules = {
   limits: {
     followUpFreeDays: { min: number; max: number };
     repeatVisitFreeHours: { min: number; max: number };
+    counterTestLookbackDays?: { min: number; max: number };
   };
 };
 

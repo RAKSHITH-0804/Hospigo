@@ -549,6 +549,73 @@ describe('inpatient orders (hospigo_test)', () => {
     }
   });
 
+  it('the hospital says how long a lab test is remembered, at the counter and on the ward', async () => {
+    const days = (counterTestLookbackDays: number) =>
+      owner.opdSettings.update({
+        where: { tenantId: c.h.tenant },
+        data: { counterTestLookbackDays },
+      });
+    const later = (hours: number) => clock.set(new Date(NOW.getTime() + hours * 3_600_000));
+    const admitFrom = async (patientId: string, hours: number) =>
+      (
+        await post('admissions', c.reception, {
+          patientId,
+          source: 'OPD',
+          consultantId: c.doctorId,
+          reason: 'Observation',
+          mlc: false,
+          insured: false,
+          idempotencyKey: key(),
+          admittedAt: new Date(NOW.getTime() + hours * 3_600_000).toISOString(),
+        }).expect(201)
+      ).body as { id: string };
+    const fresh = async () => {
+      const before = await admit(c, 0, null);
+      await post(`admissions/${before.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
+      return { patientId: before.patientId, opd: await opdOrders(before.patientId, [c.items.cbc]) };
+    };
+    try {
+      // paid at the counter two days before the admission: forgotten after one day, warned within three.
+      // The database dates a bill with its own clock, so the admission is placed from that moment.
+      const paid = await fresh();
+      await counterBill(paid.opd.visitId, [paid.opd.orders[c.items.cbc]!]).expect(201);
+      const { createdAt } = await owner.bill.findFirstOrThrow({
+        where: { visitId: paid.opd.visitId, billType: 'INVESTIGATION' },
+      });
+      const after = (createdAt.getTime() - NOW.getTime()) / 3_600_000 + 48;
+      later(after);
+      const a = await admitFrom(paid.patientId, after);
+      await days(3);
+      const warned = await raise(a.id, [c.items.cbc]).expect(409);
+      expect(warned.body.reason).toBe('PAID_AT_COUNTER');
+      await days(1);
+      await raise(a.id, [c.items.cbc]).expect(201);
+
+      // marked done on the ward two days ago: the counter still asks within three days, not after one
+      later(0);
+      const done = await fresh();
+      const b = await admitFrom(done.patientId, 0);
+      await raise(b.id, [c.items.cbc], { confirm: true }).expect(201);
+      const order = await orderOf(b.id, 'Complete blood count');
+      await post(`orders/${order.id}/done`, c.wardNurse).expect(200);
+      later(48);
+      const ids = [done.opd.orders[c.items.cbc]!];
+      await days(3);
+      const refused = await counterBill(done.opd.visitId, ids, { confirmAdmitted: true }).expect(
+        409,
+      );
+      expect(refused.body.code).toBe('ORDERED_ON_ADMISSION');
+      await days(1);
+      await counterBill(done.opd.visitId, ids, { confirmAdmitted: true }).expect(201);
+    } finally {
+      clock.set(NOW);
+      await days(1);
+    }
+    // the database holds the same limits
+    await expect(days(0)).rejects.toThrow(/opd_settings_counter_test_lookback_chk/);
+    await expect(days(31)).rejects.toThrow(/opd_settings_counter_test_lookback_chk/);
+  });
+
   it('reception raises no scan order for an admitted patient of its branch', async () => {
     const a = await patient();
     const refused = await send('/radiology/orders/reception', c.counter, {

@@ -148,6 +148,29 @@ describe('OpdRulesForm', () => {
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
   });
 
+  it('shows the days a lab test is remembered, checks them, and sends them only when changed', async () => {
+    const initial = rules({
+      counterTestLookbackDays: 1,
+      limits: { ...rules().limits, counterTestLookbackDays: { min: 1, max: 30 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: { ...initial, counterTestLookbackDays: 3 } });
+    render(<OpdRulesForm initial={initial} canWrite />);
+    expect(input(copy.lookbackLabel).value).toBe('1');
+    type(copy.lookbackLabel, '31');
+    save();
+    expect(
+      screen.getByText(copy.rangeError.replace('{min}', '1').replace('{max}', '30')),
+    ).toBeTruthy();
+    expect(saveMock).not.toHaveBeenCalled();
+    type(copy.lookbackLabel, '3');
+    save();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(saveMock.mock.calls[0]![0]).toMatchObject({ counterTestLookbackDays: 3 });
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1]![0]).not.toHaveProperty('counterTestLookbackDays');
+  });
+
   it('without the write permission it is for looking only', () => {
     render(<OpdRulesForm initial={rules()} canWrite={false} />);
     expect(screen.getByText(copy.readOnly)).toBeTruthy();

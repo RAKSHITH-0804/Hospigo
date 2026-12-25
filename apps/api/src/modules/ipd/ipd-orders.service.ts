@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { testLookbackMs } from '../../database/open-admission';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import type { Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
@@ -631,8 +632,8 @@ export class IpdOrdersService {
       }
     }
     for (const t of tally) out.get(t.chargeItemId!)!.inTally = true;
-    // a day before the admission: the bill of the visit that led to it
-    const since = new Date(admitted.getTime() - 86_400_000);
+    // the hospital's look-back days before the admission: the bill of the visit that led to it
+    const since = new Date(admitted.getTime() - (await testLookbackMs(tx, actor.tenantId)));
     for (const p of paid) {
       const bill = p.billLine?.bill;
       if (!bill) continue;

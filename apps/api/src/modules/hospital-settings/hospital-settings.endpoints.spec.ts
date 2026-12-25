@@ -359,6 +359,27 @@ describe('hospital settings (HTTP)', () => {
       expect(after).toEqual(before);
     });
 
+    it('remembers a lab test for one day until the hospital says otherwise, within 1 to 30', async () => {
+      const shown = await get(A, 'admin', '/settings/opd-rules');
+      expect(shown.body).toMatchObject({
+        counterTestLookbackDays: 1,
+        limits: { counterTestLookbackDays: { min: 1, max: 30 } },
+      });
+      for (const bad of [0, 31, 1.5, '3', null]) {
+        invalid(
+          await call('put', A, 'admin', '/settings/opd-rules', { counterTestLookbackDays: bad }),
+          'counterTestLookbackDays',
+          'OUT_OF_RANGE',
+        );
+      }
+      const saved = await call('put', A, 'admin', '/settings/opd-rules', {
+        counterTestLookbackDays: 3,
+      });
+      expect(saved.body.counterTestLookbackDays).toBe(3);
+      const trail = await audits(A, 'OPD_RULES_CHANGE');
+      expect(trail.at(-1)!.metadata).toEqual({ changed: ['counterTestLookbackDays'] });
+    });
+
     it('does not let the body choose the hospital', async () => {
       const res = await call('put', B, 'admin', '/settings/opd-rules', {
         followUpFreeDays: 5,

@@ -17,7 +17,11 @@ export const saveOpdRules = (
   body: Partial<
     Pick<
       OpdRules,
-      'followUpFreeDays' | 'repeatVisitFreeHours' | 'defaultPrintPaper' | 'patientCardAutoPrint'
+      | 'followUpFreeDays'
+      | 'repeatVisitFreeHours'
+      | 'defaultPrintPaper'
+      | 'patientCardAutoPrint'
+      | 'counterTestLookbackDays'
     >
   >,
 ): Promise<PatientsApiResult<OpdRules>> =>

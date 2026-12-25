@@ -1785,26 +1785,28 @@ model PaymentMode {
 }
 
 model OpdSettings {
-  id                    String   @id @default(cuid())
-  tenantId              String   @map("tenant_id")
-  followUpFreeDays      Int      @default(7) @map("follow_up_free_days")
-  repeatVisitFreeHours  Int      @default(0) @map("repeat_visit_free_hours")
-  tokenPrefix           String   @default("T") @map("token_prefix")
-  timezone              String   @default("Asia/Kolkata")
-  taxEnabled            Boolean  @default(false) @map("tax_enabled")
-  taxName               String?  @map("tax_name")
-  taxRegistrationNo     String?  @map("tax_registration_no")
-  taxInclusive          Boolean  @default(false) @map("tax_inclusive")
+  id                      String   @id @default(cuid())
+  tenantId                String   @map("tenant_id")
+  followUpFreeDays        Int      @default(7) @map("follow_up_free_days")
+  repeatVisitFreeHours    Int      @default(0) @map("repeat_visit_free_hours")
+  tokenPrefix             String   @default("T") @map("token_prefix")
+  timezone                String   @default("Asia/Kolkata")
+  taxEnabled              Boolean  @default(false) @map("tax_enabled")
+  taxName                 String?  @map("tax_name")
+  taxRegistrationNo       String?  @map("tax_registration_no")
+  taxInclusive            Boolean  @default(false) @map("tax_inclusive")
   /// Default paper of new slip, receipt, prescription and report templates (A4 or A5).
-  defaultPrintPaper     String   @default("A5") @map("default_print_paper")
+  defaultPrintPaper       String   @default("A5") @map("default_print_paper")
   /// Print the patient card (label) automatically after payment (off by default).
-  patientCardAutoPrint  Boolean  @default(false) @map("patient_card_auto_print")
+  patientCardAutoPrint    Boolean  @default(false) @map("patient_card_auto_print")
   /// Convert pen writing to text on the hospital's own server (on by default; off when the engine is not installed).
-  handwritingConversion Boolean  @default(true) @map("handwriting_conversion")
+  handwritingConversion   Boolean  @default(true) @map("handwriting_conversion")
   /// Let a mouse write on the pen page of a computer (off by default; only a pen writes on a tablet).
-  penAllowMouse         Boolean  @default(false) @map("pen_allow_mouse")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  penAllowMouse           Boolean  @default(false) @map("pen_allow_mouse")
+  /// Days a lab test is remembered between the counter and the ward (1 to 30).
+  counterTestLookbackDays Int      @default(1) @map("counter_test_lookback_days")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

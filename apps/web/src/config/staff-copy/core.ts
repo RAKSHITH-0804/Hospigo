@@ -1248,6 +1248,7 @@ export const coreCopy = {
         body: 'the request',
         followUpFreeDays: 'free follow-up days',
         repeatVisitFreeHours: 'free repeat-visit hours',
+        counterTestLookbackDays: 'days a lab test is remembered',
         label: 'the name',
         dataType: 'the type',
         section: 'the section',
@@ -1306,7 +1307,11 @@ export const coreCopy = {
     },
     opdRules: {
       title: 'OPD rules',
-      description: 'Rules that decide when a repeat visit has no consultation fee.',
+      description:
+        'When a repeat visit has no consultation fee, and how long a lab test is remembered.',
+      lookbackLabel: 'Remember a lab test for (days)',
+      lookbackHint:
+        'The ward is warned about a test billed at the counter within these days before admission, and the counter asks about a test marked done on the ward within them. 1 is the standard.',
       followUpLabel: 'Free follow-up days',
       followUpHint:
         'A visit to the same doctor within this many days of a completed visit is a free follow-up. 0 turns it off.',

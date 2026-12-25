@@ -11,6 +11,8 @@ import {
   OPD_REPEAT_VISIT_FREE_HOURS_MAX,
   OPD_REPEAT_VISIT_FREE_HOURS_MIN,
   OPD_SETTINGS_DEFAULTS,
+  OPD_TEST_LOOKBACK_DAYS_MAX,
+  OPD_TEST_LOOKBACK_DAYS_MIN,
 } from './opd-settings.defaults';
 
 export type OpdRules = {
@@ -24,6 +26,8 @@ export type OpdRules = {
   handwritingConversion: boolean;
   /** Let a mouse write on the pen page of a computer (off by default; only the pen writes on a tablet). */
   penAllowMouse: boolean;
+  /** Days a lab test is remembered between the counter and the ward. */
+  counterTestLookbackDays: number;
 };
 
 export type OpdRulesView = OpdRules & {
@@ -32,6 +36,7 @@ export type OpdRulesView = OpdRules & {
   limits: {
     followUpFreeDays: { min: number; max: number };
     repeatVisitFreeHours: { min: number; max: number };
+    counterTestLookbackDays: { min: number; max: number };
   };
   paperChoices: readonly ('A4' | 'A5')[];
   /** false when no handwriting model is installed on the server: the conversion switch cannot work then. */
@@ -44,6 +49,7 @@ const LIMITS = {
     min: OPD_REPEAT_VISIT_FREE_HOURS_MIN,
     max: OPD_REPEAT_VISIT_FREE_HOURS_MAX,
   },
+  counterTestLookbackDays: { min: OPD_TEST_LOOKBACK_DAYS_MIN, max: OPD_TEST_LOOKBACK_DAYS_MAX },
 };
 
 const PAPER_CHOICES = ['A4', 'A5'] as const;
@@ -87,6 +93,8 @@ export class OpdRulesService {
         patientCardAutoPrint: row?.patientCardAutoPrint ?? false,
         handwritingConversion: row?.handwritingConversion ?? true,
         penAllowMouse: row?.penAllowMouse ?? false,
+        counterTestLookbackDays:
+          row?.counterTestLookbackDays ?? OPD_SETTINGS_DEFAULTS.counterTestLookbackDays,
         handwritingEngineAvailable: engineAvailable,
         persisted: row !== null,
         limits: LIMITS,
@@ -104,6 +112,10 @@ export class OpdRulesService {
     const repeatVisitFreeHours = readWholeNumber(
       input.repeatVisitFreeHours,
       'repeatVisitFreeHours',
+    );
+    const counterTestLookbackDays = readWholeNumber(
+      input.counterTestLookbackDays,
+      'counterTestLookbackDays',
     );
     let defaultPrintPaper: 'A4' | 'A5' | undefined;
     if (input.defaultPrintPaper !== undefined) {
@@ -130,6 +142,7 @@ export class OpdRulesService {
     }
     if (
       followUpFreeDays === undefined &&
+      counterTestLookbackDays === undefined &&
       flags.handwritingConversion === undefined &&
       flags.penAllowMouse === undefined &&
       repeatVisitFreeHours === undefined &&
@@ -149,6 +162,7 @@ export class OpdRulesService {
             ...(repeatVisitFreeHours !== undefined ? { repeatVisitFreeHours } : {}),
             ...(defaultPrintPaper !== undefined ? { defaultPrintPaper } : {}),
             ...(patientCardAutoPrint !== undefined ? { patientCardAutoPrint } : {}),
+            ...(counterTestLookbackDays !== undefined ? { counterTestLookbackDays } : {}),
             ...flags,
           },
         });
@@ -163,6 +177,7 @@ export class OpdRulesService {
             timezone: OPD_SETTINGS_DEFAULTS.timezone,
             ...(defaultPrintPaper !== undefined ? { defaultPrintPaper } : {}),
             ...(patientCardAutoPrint !== undefined ? { patientCardAutoPrint } : {}),
+            ...(counterTestLookbackDays !== undefined ? { counterTestLookbackDays } : {}),
             ...flags,
           },
         });
@@ -181,6 +196,7 @@ export class OpdRulesService {
               ...(repeatVisitFreeHours !== undefined ? ['repeatVisitFreeHours'] : []),
               ...(defaultPrintPaper !== undefined ? ['defaultPrintPaper'] : []),
               ...(patientCardAutoPrint !== undefined ? ['patientCardAutoPrint'] : []),
+              ...(counterTestLookbackDays !== undefined ? ['counterTestLookbackDays'] : []),
               ...Object.keys(flags),
             ],
           },
