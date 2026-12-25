@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { BILLING_MODULE } from '@/config/billing';
 import { FormGrid } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,10 @@ export function OnboardHospital({
     { code: 'MAIN', name: 'Main Branch', accessCode: '' },
   ]);
   const [mainIndex, setMainIndex] = useState(0);
-  const [modules, setModules] = useState<string[]>(['OPD']);
+  // ticked to start with: Outpatient, and Billing where the catalog has it
+  const startModules = () =>
+    moduleCatalog.some((m) => m.code === BILLING_MODULE) ? ['OPD', BILLING_MODULE] : ['OPD'];
+  const [modules, setModules] = useState<string[]>(startModules);
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -72,7 +76,7 @@ export function OnboardHospital({
     setName('');
     setBranches([{ code: 'MAIN', name: 'Main Branch', accessCode: '' }]);
     setMainIndex(0);
-    setModules(['OPD']);
+    setModules(startModules());
     setAdminName('');
     setAdminEmail('');
     setStep(1);

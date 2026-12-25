@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { notificationIdsFor } from '@/config/notifications';
 import { NotificationsProvider } from '@/components/notifications/notifications-provider';
 import { AppShell } from '@/components/shell/app-shell';
-import { BILLING_HREF, showsBillingMenu } from '@/config/billing';
+import {
+  BILLING_HREF,
+  OPD_REFUNDS_OUTSIDE_BILLING_HREF,
+  opdRefundsOutsideBilling,
+  showsBillingMenu,
+} from '@/config/billing';
 import {
   hasInvestigations,
   INVESTIGATIONS_HREF,
@@ -111,6 +116,19 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       href: BILLING_HREF,
       label: staffCopy.billingArea.nav.title,
       icon: 'billing',
+    });
+  }
+  // without the Billing module the OPD refund requests keep a menu entry of their own
+  if (
+    opdRefundsOutsideBilling(
+      session.permissions,
+      (session.enabledModules ?? []).map((m) => m.code),
+    )
+  ) {
+    navItems.push({
+      href: OPD_REFUNDS_OUTSIDE_BILLING_HREF,
+      label: staffCopy.billingArea.nav.refunds,
+      icon: 'refunds',
     });
   }
   navItems.push(...radiologyFlatItems);

@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { quickLinksFor } from '@/components/dashboard/quick-links';
 import { BarChart, Donut, LineChart, sliceClass } from '@/components/dashboard/charts';
+import { BILLING_MODULE } from '@/config/billing';
 import { formatPaise } from '@/config/money';
 import { dayMonth, dayMonthYear } from '@/lib/format-datetime';
 import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
@@ -139,14 +140,17 @@ const shortDay = (d: string) => dayMonth(d);
 export function DashboardInsights({
   allBranches = false,
   permissions = [],
+  billingOn = true,
 }: {
   allBranches?: boolean;
+  /** The Billing module is on for the branch: without it nothing links to the daily collection. */
+  billingOn?: boolean;
   /** What the person may open: a block or chart is a link only when its screen is open to them. */
   permissions?: readonly string[];
 }) {
   const can = (code: string) => permissions.includes(code);
   const toQueue = can('opd.queue.read') ? '/app/opd' : undefined;
-  const toReport = can('opd.reports.read') ? '/app/billing/collection' : undefined;
+  const toReport = billingOn && can('opd.reports.read') ? '/app/billing/collection' : undefined;
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -193,7 +197,7 @@ export function DashboardInsights({
   const dates = data.trend.map((t) => dayMonthYear(t.date));
   const mixTotal = data.paymentMix.reduce((a, m) => a + m.amountPaise, 0);
   const hasVisits = data.trend.some((t) => t.visits > 0);
-  const quickLinks = quickLinksFor(permissions);
+  const quickLinks = quickLinksFor(permissions, billingOn ? [BILLING_MODULE] : []);
   return (
     <section className="dash-insights" aria-label={copy.title}>
       <div className="kit-card-grid">

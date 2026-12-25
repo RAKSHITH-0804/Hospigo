@@ -3,6 +3,7 @@ export const billingCopy = {
   nav: {
     title: 'Billing',
     label: 'Billing sections',
+    refunds: 'Refunds',
   },
   tabs: {
     collection: 'Daily collection',

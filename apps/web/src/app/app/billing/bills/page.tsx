@@ -6,7 +6,7 @@ import { ReceiptsList } from '@/components/investigations/receipts-list';
 import { BillsScreen } from '@/components/pharmacy/bills-screen';
 import { buttonVariants } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { BILL_LISTS, billingAccess, billingTabHref } from '@/config/billing';
+import { BILL_LISTS, billingAccess, billingNotice, billingTabHref } from '@/config/billing';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -38,13 +38,11 @@ export default async function BillingBillsPage({
   const session = await requireKind('HOSPITAL');
   const permissions = session.permissions ?? [];
   const may = (code: string) => permissions.includes(code);
-  const show = billingAccess(
-    permissions,
-    (session.enabledModules ?? []).map((m) => m.code),
-  ).bills;
+  const modules = (session.enabledModules ?? []).map((m) => m.code);
+  const show = billingAccess(permissions, modules).bills;
   const lists = BILL_LISTS.filter((list) => show[list]);
   if (lists.length === 0) {
-    redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
+    redirect(`${sessionConfig.homeHospital}?notice=${billingNotice(modules)}`);
   }
   const asked = (await searchParams)?.list;
   const open = lists.find((list) => list === asked) ?? lists[0]!;

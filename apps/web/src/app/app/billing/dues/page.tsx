@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { DuesScreen } from '@/components/pharmacy/dues-screen';
 import { PageHeader } from '@/components/ui/page-header';
-import { billingAccess } from '@/config/billing';
+import { billingAccess, billingNotice } from '@/config/billing';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -22,7 +22,7 @@ export default async function BillingDuesPage() {
   const permissions = session.permissions ?? [];
   const modules = (session.enabledModules ?? []).map((m) => m.code);
   if (!billingAccess(permissions, modules).dues) {
-    redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
+    redirect(`${sessionConfig.homeHospital}?notice=${billingNotice(modules)}`);
   }
   const dues = await fetchStaffOnServer<Paged<DueRow>>(apiPath('dues'));
   return (

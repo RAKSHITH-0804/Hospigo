@@ -72,7 +72,10 @@ const propsOf = (testId: string) =>
 const session = (permissions: string[], hospitalName = 'Lakeshore Hospital') => ({
   kind: 'HOSPITAL',
   permissions,
-  enabledModules: [{ code: 'OPD', name: 'OPD' }],
+  enabledModules: [
+    { code: 'OPD', name: 'OPD' },
+    { code: 'BILLING', name: 'Billing' },
+  ],
   hospitalName,
 });
 const RECEPTION = ['opd.investigations.bill', 'opd.billing.collect', 'opd.billing.read'];

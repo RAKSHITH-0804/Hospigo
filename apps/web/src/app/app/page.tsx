@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { DashboardInsights } from '@/components/dashboard/dashboard-insights';
 import { AllBranchesToggle } from '@/components/shell/all-branches-toggle';
 import { QuickLinks } from '@/components/dashboard/quick-links';
+import { BILLING_MODULE } from '@/config/billing';
 import { isVisitingDoctorOnly } from '@/config/modules/ipd';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -41,7 +42,11 @@ export default async function StaffDashboardPage({
         hospitalName={session.hospitalName?.trim() || staffCopy.brand}
       />
       {session.canSwitchBranch === true ? <AllBranchesToggle href="/app" active={all} /> : null}
-      <DashboardInsights allBranches={all} permissions={session.permissions ?? []} />
+      <DashboardInsights
+        allBranches={all}
+        permissions={session.permissions ?? []}
+        billingOn={(session.enabledModules ?? []).some((m) => m.code === BILLING_MODULE)}
+      />
     </div>
   );
 }

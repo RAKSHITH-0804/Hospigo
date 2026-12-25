@@ -16,6 +16,7 @@ import {
   Rocket,
   ScanLine,
   Settings,
+  Undo2,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   lab: FlaskConical,
   investigations: FlaskConical,
   billing: ReceiptText,
+  refunds: Undo2,
   radiology: ScanLine,
   'radiology-worklist': ClipboardList,
   'radiology-reports': FileText,

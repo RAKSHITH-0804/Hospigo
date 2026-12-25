@@ -5,6 +5,7 @@ import BillingDuesPage from '@/app/app/billing/dues/page';
 import BillingLayout from '@/app/app/billing/layout';
 import BillingPage from '@/app/app/billing/page';
 import BillingRefundsPage from '@/app/app/billing/refunds/page';
+import OpdRefundRequestsPage from '@/app/app/opd/refund-requests/page';
 import StaffLayout from '@/app/app/layout';
 import { ConsultationBillList, DepositReceiptList } from '@/components/billing/bill-lists';
 import { formatPaise } from '@/config/money';
@@ -45,7 +46,7 @@ jest.mock('@/lib/terminology/server', () => ({
 jest.mock('@/lib/terminology/terms-server', () => ({ enterTerms: () => {} }));
 
 const copy = staffCopy.billingArea;
-const ALL_ON = ['OPD', 'IPD', 'PHARMACY', 'RADIOLOGY'];
+const ALL_ON = ['OPD', 'IPD', 'PHARMACY', 'RADIOLOGY', 'BILLING'];
 const ok = (data: unknown) => ({ status: 'ok', data });
 const empty = { items: [], total: 0, page: 1, pageSize: 20 };
 
@@ -173,7 +174,7 @@ describe('Dues', () => {
     render(await BillingDuesPage());
     expect(asked()).toEqual(['/pharmacy/dues']);
     fetchMock.mockClear();
-    signIn(['pharmacy.credit.settle'], ['OPD']);
+    signIn(['pharmacy.credit.settle'], ['OPD', 'BILLING']);
     await expect(BillingDuesPage()).rejects.toThrow('REDIRECT:/app?notice=no-permission');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -200,6 +201,80 @@ describe('the sidebar', () => {
     expect(admin).toContain('/app/billing');
     expect(admin).not.toContain('/app/opd');
     expect(await menu(['opd.queue.read'])).toContain('/app/opd');
+  });
+});
+
+describe('a branch without the Billing module', () => {
+  const OFF = ALL_ON.filter((code) => code !== 'BILLING');
+  const none = () => Promise.resolve({});
+  const everything = [
+    'opd.billing.read',
+    'opd.reports.read',
+    'opd.refunds.approve',
+    'ipd.refunds.approve',
+    'ipd.admissions.read',
+    'ipd.charges.read',
+    'pharmacy.sales.read',
+  ];
+
+  it('opens no Billing screen and reads nothing', async () => {
+    signIn(['pharmacy.sales.read', 'opd.reports.read'], OFF);
+    const gone = 'REDIRECT:/app?notice=module-unavailable';
+    await expect(BillingLayout({ children: null })).rejects.toThrow(gone);
+    await expect(BillingPage()).rejects.toThrow(gone);
+    await expect(BillingBillsPage({ searchParams: none() })).rejects.toThrow(gone);
+    await expect(BillingDuesPage()).rejects.toThrow(gone);
+    await expect(BillingRefundsPage({ searchParams: none() })).rejects.toThrow(gone);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends every Billing address of an OPD person to their refund requests, with the query', async () => {
+    signIn(everything, OFF);
+    await expect(BillingPage()).rejects.toThrow('REDIRECT:/app/opd/refund-requests');
+    await expect(
+      BillingRefundsPage({ searchParams: Promise.resolve({ status: 'ALL', branch: 'ALL' }) }),
+    ).rejects.toThrow('REDIRECT:/app/opd/refund-requests?status=ALL&branch=ALL');
+    await expect(BillingBillsPage({ searchParams: none() })).rejects.toThrow(
+      'REDIRECT:/app?notice=module-unavailable',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the OPD refund requests there, to be decided, and only those', async () => {
+    signIn(everything, OFF);
+    render(await OpdRefundRequestsPage({ searchParams: none() }));
+    expect(asked()).toEqual(['/opd/refund-requests']);
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ status: 'REQUESTED' });
+    expect(screen.getByRole('region', { name: copy.refunds.opdTitle })).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('href')!)
+        .filter((h) => h.includes('status='))
+        .every((h) => h.startsWith('/app/opd/refund-requests?status=')),
+    ).toBe(true);
+  });
+
+  it('has that address go to Billing when Billing is on, and closed without the right', async () => {
+    signIn(everything);
+    await expect(
+      OpdRefundRequestsPage({ searchParams: Promise.resolve({ status: 'APPROVED' }) }),
+    ).rejects.toThrow('REDIRECT:/app/billing/refunds?status=APPROVED');
+    signIn(['opd.queue.read'], OFF);
+    await expect(OpdRefundRequestsPage({ searchParams: none() })).rejects.toThrow(
+      'REDIRECT:/app?notice=no-permission',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('has a Refunds menu item instead of Billing', async () => {
+    signIn(everything, OFF);
+    pathname = '/app';
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
+    render(await StaffLayout({ children: <div /> }));
+    const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href')!);
+    expect(hrefs).toContain('/app/opd/refund-requests');
+    expect(hrefs).not.toContain('/app/billing');
   });
 });
 

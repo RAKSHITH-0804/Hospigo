@@ -172,6 +172,16 @@ describe('Clickable blocks and charts', () => {
     expect(screen.getByText(copy.visitsToday).closest('a')).toBeNull();
     expect(document.querySelector('a[href^="/app/billing/collection"]')).toBeNull();
   });
+
+  it('links nothing to the daily collection where the Billing module is off', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => base(),
+    }) as unknown as typeof fetch;
+    render(<DashboardInsights permissions={['opd.reports.read']} billingOn={false} />);
+    await waitFor(() => expect(screen.getByText(copy.visitsToday)).toBeTruthy());
+    expect(document.querySelector('a[href^="/app/billing/collection"]')).toBeNull();
+  });
 });
 
 describe('a day with more money returned than taken', () => {

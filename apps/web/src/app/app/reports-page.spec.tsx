@@ -80,7 +80,10 @@ beforeEach(() => {
   sessionMock.mockResolvedValue({
     id: 'u1',
     permissions: ['opd.reports.read'],
-    enabledModules: [{ code: 'OPD', name: 'OPD' }],
+    enabledModules: [
+      { code: 'OPD', name: 'OPD' },
+      { code: 'BILLING', name: 'Billing' },
+    ],
   });
 });
 
@@ -96,7 +99,10 @@ describe('the collection report page', () => {
     async (code) => {
       sessionMock.mockResolvedValue({
         permissions: ['opd.reports.read'],
-        enabledModules: [{ code, name: code }],
+        enabledModules: [
+          { code, name: code },
+          { code: 'BILLING', name: 'Billing' },
+        ],
       });
       route({ '/opd/reports/filters': ok(options), '/opd/reports/daily-collection': ok(report) });
       render(await page());
@@ -107,7 +113,19 @@ describe('the collection report page', () => {
   it('does not open with no money module on, and reads nothing', async () => {
     sessionMock.mockResolvedValue({
       permissions: ['opd.reports.read'],
-      enabledModules: [{ code: 'LAB', name: 'Lab' }],
+      enabledModules: [
+        { code: 'LAB', name: 'Lab' },
+        { code: 'BILLING', name: 'Billing' },
+      ],
+    });
+    await expect(page()).rejects.toThrow('REDIRECT:/app?notice=module-unavailable');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not open without the Billing module, whatever money modules are on', async () => {
+    sessionMock.mockResolvedValue({
+      permissions: ['opd.reports.read'],
+      enabledModules: ['OPD', 'IPD', 'RADIOLOGY', 'PHARMACY'].map((code) => ({ code, name: code })),
     });
     await expect(page()).rejects.toThrow('REDIRECT:/app?notice=module-unavailable');
     expect(fetchMock).not.toHaveBeenCalled();

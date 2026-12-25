@@ -3,11 +3,11 @@
  */
 import { ROLE_TEMPLATES } from '../../../api/src/modules/staff/staff.config';
 import nextConfig from '../../next.config';
-import { billingAccess, billingTabs, showsBillingMenu } from './billing';
+import { billingAccess, billingTabs, opdRefundsOutsideBilling, showsBillingMenu } from './billing';
 import { notificationIdsFor, NOTIFICATION_SOURCES } from './notifications';
 import { staffCopy } from './staff-copy';
 
-const ALL_ON = ['OPD', 'IPD', 'PHARMACY', 'RADIOLOGY'];
+const ALL_ON = ['OPD', 'IPD', 'PHARMACY', 'RADIOLOGY', 'BILLING'];
 const tabs = (permissions: readonly string[], modules: string[] = ALL_ON) =>
   billingTabs(billingAccess(permissions, modules));
 const template = (key: string) => ROLE_TEMPLATES.find((t) => t.key === key)!.permissions;
@@ -41,12 +41,12 @@ describe('who sees what in Billing', () => {
       'radiology.bills.read',
     ];
     expect(tabs(everything, [])).toEqual([]);
-    expect(billingAccess(everything, ['IPD']).refunds).toEqual({
+    expect(billingAccess(everything, ['IPD', 'BILLING']).refunds).toEqual({
       opd: false,
       ipd: true,
       pharmacy: false,
     });
-    expect(billingAccess(everything, ['RADIOLOGY']).bills).toEqual({
+    expect(billingAccess(everything, ['RADIOLOGY', 'BILLING']).bills).toEqual({
       consultation: false,
       tests: true,
       pharmacy: false,
@@ -57,10 +57,32 @@ describe('who sees what in Billing', () => {
   it.each(['OPD', 'IPD', 'RADIOLOGY', 'PHARMACY'])(
     'opens the daily collection with only %s on, and not without a money module',
     (code) => {
-      expect(tabs(['opd.reports.read'], [code])).toEqual(['collection']);
-      expect(tabs(['opd.reports.read'], ['LAB'])).toEqual([]);
+      expect(tabs(['opd.reports.read'], [code, 'BILLING'])).toEqual(['collection']);
+      expect(tabs(['opd.reports.read'], ['LAB', 'BILLING'])).toEqual([]);
     },
   );
+
+  it('opens nothing at all without the Billing module, whatever else is on', () => {
+    const rights = [
+      'opd.reports.read',
+      'opd.billing.read',
+      'ipd.refunds.approve',
+      'pharmacy.sales.read',
+    ];
+    const without = ALL_ON.filter((code) => code !== 'BILLING');
+    expect(tabs(rights, without)).toEqual([]);
+    expect(showsBillingMenu(rights, without)).toBe(false);
+    expect(tabs(rights, ['BILLING'])).toEqual([]);
+  });
+
+  it.each([
+    ['OPD on, Billing off', ['opd.billing.read'], ['OPD'], true],
+    ['Billing on', ['opd.billing.read'], ['OPD', 'BILLING'], false],
+    ['OPD off', ['opd.billing.read'], ['IPD'], false],
+    ['no right', ['opd.queue.read'], ['OPD'], false],
+  ])('keeps OPD refund requests outside Billing: %s', (_, permissions, modules, expected) => {
+    expect(opdRefundsOutsideBilling(permissions, modules)).toBe(expected);
+  });
 
   it('shows the menu item to Admins and reception, not to doctors, nurses or one-module people', () => {
     const shown = (key: string) => showsBillingMenu(template(key), ALL_ON);

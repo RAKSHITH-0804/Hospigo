@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CollectionReport } from '@/components/opd/collection-report';
 import { buttonVariants } from '@/components/ui/button';
-import { MONEY_MODULES } from '@/config/billing';
+import { BILLING_MODULE, MONEY_MODULES } from '@/config/billing';
 import { opdWebConfig } from '@/config/opd';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -33,9 +33,9 @@ export default async function CollectionReportPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await requirePermission('opd.reports.read');
-  // any module that takes money is enough (OPD off no longer closes the report)
+  // Billing, and any one module that takes money (OPD off does not close the report)
   const modules = (session.enabledModules ?? []).map((m) => m.code);
-  if (!MONEY_MODULES.some((code) => modules.includes(code))) {
+  if (!modules.includes(BILLING_MODULE) || !MONEY_MODULES.some((code) => modules.includes(code))) {
     redirect(`${sessionConfig.homeHospital}?notice=module-unavailable`);
   }
   const today = todayIn(opdWebConfig.reportTimeZone);
