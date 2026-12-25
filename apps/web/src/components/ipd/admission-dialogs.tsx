@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AdmissionFields,
   AttenderFields,
@@ -20,6 +20,7 @@ import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { AdmissionFile, IpdDoctor } from '@/lib/ipd/types';
+import { newIdempotencyKey } from '@/lib/opd/client';
 import { fill } from '@/lib/opd/clinical-format';
 
 type Props = { file: AdmissionFile; onClose: () => void; onDone: () => void };
@@ -187,6 +188,61 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
           }}
         />
         <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
+      </form>
+    </Modal>
+  );
+}
+
+/** Who may admit but not cancel asks an Admin; one key, so a second press makes no second request. */
+export function AskCancelDialog({ file, onClose, onDone }: Props) {
+  const copy = staffCopy.ipd.file;
+  const [reason, setReason] = useState('');
+  const key = useRef(newIdempotencyKey());
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useDialogSave(onDone, (result) =>
+    ipdFieldErrors(result, { reason: ['reason', lines.reason] }),
+  );
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const refusal = refusalOf(!reason.trim() && ['reason', copy.needCancelReason, lines.reason]);
+    if (refusal) {
+      change.refuse(refusal);
+      return;
+    }
+    void change.send(`admissions/${file.id}/cancellation-requests`, {
+      reason,
+      idempotencyKey: key.current,
+    });
+  }
+
+  return (
+    <Modal
+      size="small"
+      form
+      title={fill(copy.askCancelTitle, { name: file.patient.name })}
+      onClose={close}
+    >
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">{copy.askCancelText}</p>
+        <InputField
+          label={copy.cancelReason}
+          value={reason}
+          maxLength={160}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
+        />
+        <Actions
+          saving={change.saving}
+          label={copy.askCancelSubmit}
+          close={close}
+          dismiss={copy.keep}
+        />
       </form>
     </Modal>
   );

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useBedChange } from '@/components/ipd/bed-dialogs';
+import { CancelApprovals } from '@/components/ipd/cancel-approvals';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +19,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
-import type { DecidedRefund, RefundList, WaitingRefund } from '@/lib/ipd/types';
+import type { CancelList, DecidedRefund, RefundList, WaitingRefund } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
@@ -204,16 +205,25 @@ function DeclineDialog({
   );
 }
 
-/** Deposit refunds that wait for a decision, and those decided in the last 7 days. */
+/**
+ * What waits for a decision, each kind only for who may decide it: cancellations of admissions, and deposit
+ * refunds, with those decided in the last 7 days.
+ */
 export function ApprovalsScreen({
   initial,
   initialErrorCode,
   canOpenFiles = true,
+  refunds = true,
+  cancellations = null,
 }: {
   initial: RefundList | null;
   initialErrorCode: string | null;
   /** ipd.admissions.read: without it the IP number is not a link. */
   canOpenFiles?: boolean;
+  /** ipd.refunds.approve: the refund cards. */
+  refunds?: boolean;
+  /** ipd.setup.write: the cancellation cards, with what the server read. */
+  cancellations?: { initial: CancelList | null; errorCode: string | null } | null;
 }) {
   const copy = staffCopy.ipd.approvals;
   const [list, setList] = useState(initial);
@@ -235,9 +245,19 @@ export function ApprovalsScreen({
 
   return (
     <div className="section-stack">
-      <PageHeader title={copy.title} description={copy.description} />
+      <PageHeader
+        title={copy.title}
+        description={[copy.description, refunds ? copy.refundNote : ''].filter(Boolean).join(' ')}
+      />
+      {cancellations ? (
+        <CancelApprovals
+          initial={cancellations.initial}
+          initialErrorCode={cancellations.errorCode}
+          canOpenFiles={canOpenFiles}
+        />
+      ) : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {!list ? (
+      {!refunds ? null : !list ? (
         error ? null : (
           <Alert tone="danger">{copy.loadError}</Alert>
         )

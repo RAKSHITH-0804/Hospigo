@@ -363,13 +363,19 @@ describe('what waits, on the dashboards and in the bell', () => {
         vitals: null,
         doctor: null,
         pendingApprovals: null,
-        ipd: { refundsToApprove: 2, discountsAboveCharges: 1, visitsWithoutFee: 3 },
+        ipd: {
+          refundsToApprove: 2,
+          cancellationsToApprove: 4,
+          discountsAboveCharges: 1,
+          visitsWithoutFee: 3,
+        },
       }),
     }) as unknown as typeof fetch;
     const copy = staffCopy.dashboard.attention;
     render(<DashboardInsights />);
     for (const [text, href] of [
       [copy.depositRefunds.replace('{n}', '2'), '/app/ipd/refunds'],
+      [copy.cancellations.replace('{n}', '4'), '/app/ipd/refunds'],
       [copy.discountsAbove.replace('{n}', '1'), '/app/ipd'],
       [copy.visitsWithoutFee.replace('{n}', '3'), IPD_SETUP_HREF],
     ] as const) {
@@ -383,6 +389,7 @@ describe('what waits, on the dashboards and in the bell', () => {
     const all = ['ipd.refunds.approve', 'ipd.discounts.approve', 'ipd.setup.write'];
     expect(notificationIdsFor(all, ['IPD'])).toEqual([
       'ipdRefunds',
+      'ipdCancellations',
       'ipdDiscounts',
       'ipdVisitFees',
     ]);

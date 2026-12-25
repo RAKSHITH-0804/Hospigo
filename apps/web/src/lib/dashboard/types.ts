@@ -24,6 +24,7 @@ export type DashboardSummary = {
   /** What waits for an Admin in Inpatient, of the active branch. */
   ipd?: {
     refundsToApprove?: number;
+    cancellationsToApprove?: number;
     discountsAboveCharges?: number;
     visitsWithoutFee?: number;
   } | null;

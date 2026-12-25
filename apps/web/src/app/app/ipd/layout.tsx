@@ -28,7 +28,7 @@ export default async function IpdLayout({ children }: { children: ReactNode }) {
   if (permissions.includes('ipd.tally.sign')) {
     items.push({ href: '/app/ipd/tally', label: tabs.tally });
   }
-  if (permissions.includes('ipd.refunds.approve')) {
+  if (permissions.includes('ipd.refunds.approve') || permissions.includes('ipd.setup.write')) {
     items.push({ href: '/app/ipd/refunds', label: tabs.approvals });
   }
   // the dashboard, board and list carry their own "New admission" button; the tab is only for someone with none

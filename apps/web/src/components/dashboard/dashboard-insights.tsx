@@ -55,6 +55,13 @@ function Attention({ data }: { data: DashboardSummary }) {
       ShieldAlert,
     ],
     [
+      'ipdCancellations',
+      data.ipd?.cancellationsToApprove,
+      attentionCopy.cancellations,
+      '/app/ipd/refunds',
+      ShieldAlert,
+    ],
+    [
       'ipdDiscounts',
       data.ipd?.discountsAboveCharges,
       attentionCopy.discountsAbove,

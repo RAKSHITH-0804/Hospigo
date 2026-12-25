@@ -10,10 +10,16 @@ import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
  */
 
 export type NotificationId =
-  'refunds' | 'leave' | 'scanReports' | 'ipdRefunds' | 'ipdDiscounts' | 'ipdVisitFees';
+  | 'refunds'
+  | 'leave'
+  | 'scanReports'
+  | 'ipdRefunds'
+  | 'ipdCancellations'
+  | 'ipdDiscounts'
+  | 'ipdVisitFees';
 
 /** The picture in the panel (the bell component maps each name to an icon). */
-export type NotificationIcon = 'refund' | 'leave' | 'report' | 'discount' | 'fee';
+export type NotificationIcon = 'refund' | 'leave' | 'report' | 'cancel' | 'discount' | 'fee';
 
 export type NotificationSource = {
   id: NotificationId;
@@ -76,6 +82,16 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
     readCount: countOf,
     href: '/app/ipd/refunds',
     permissions: ['ipd.refunds.approve'],
+    module: 'IPD',
+    toastOnRise: true,
+  },
+  {
+    id: 'ipdCancellations',
+    icon: 'cancel',
+    endpoint: '/api/staff/ipd/waiting/cancellations',
+    readCount: countOf,
+    href: '/app/ipd/refunds',
+    permissions: ['ipd.setup.write'],
     module: 'IPD',
     toastOnRise: true,
   },

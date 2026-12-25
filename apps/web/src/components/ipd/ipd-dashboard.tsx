@@ -80,6 +80,13 @@ export function IpdDashboard({
           open: copy.openApprovals,
         },
         {
+          id: 'cancellations',
+          n: counts.cancellationsToApprove ?? 0,
+          line: copy.cancellationsLine,
+          href: '/app/ipd/refunds',
+          open: copy.openApprovals,
+        },
+        {
           id: 'discounts',
           n: counts.discountsAboveCharges ?? 0,
           line: copy.discountsLine,

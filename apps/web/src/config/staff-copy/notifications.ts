@@ -25,6 +25,11 @@ export const notificationsCopy = {
       line: '{count} waiting for approval',
       toast: 'A deposit refund is waiting for your approval.',
     },
+    ipdCancellations: {
+      title: 'Admissions to cancel',
+      line: '{count} waiting for your decision',
+      toast: 'A request to cancel an admission is waiting for you.',
+    },
     ipdDiscounts: {
       title: 'Discounts above charges',
       line: '{count} to put right: no money can be taken or returned on them',

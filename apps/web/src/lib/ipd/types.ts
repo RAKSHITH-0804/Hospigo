@@ -8,6 +8,7 @@ export const IPD_API = {
   roomRates: '/ipd/room-rates',
   receipts: '/ipd/receipts',
   refundRequests: '/ipd/refund-requests',
+  cancellationRequests: '/ipd/cancellation-requests',
   unsignedTally: '/ipd/tally/unsigned',
   procedureItems: '/ipd/procedure-items',
   admissions: '/ipd/admissions',
@@ -130,6 +131,8 @@ export type IpdCounts = {
   money?: { depositsPaise: number; refundsPaise: number; discountsPaise: number };
   /** Only for who may approve refunds: requests that someone else made. */
   refundsToApprove?: number;
+  /** Only for who may cancel: admissions that another person asked to have cancelled. */
+  cancellationsToApprove?: number;
   /** Only for who may approve discounts: admissions whose discounts are more than their charges. */
   discountsAboveCharges?: number;
   /** The first of those admissions. */
@@ -435,6 +438,50 @@ export type AdmissionChange = {
   fields: { field: string; old: string | boolean | null; new: string | boolean | null }[];
 };
 
+export type CancelRequestStatus = 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'CLOSED';
+
+export type AdmissionCancelRequest = {
+  id: string;
+  status: CancelRequestStatus;
+  reason: string;
+  at: string;
+  by: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  note: string | null;
+};
+
+export type DecidedCancel = {
+  id: string;
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  reason: string;
+  status: CancelRequestStatus;
+  requestedAt: string;
+  requestedBy: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+};
+
+export type WaitingCancel = DecidedCancel & {
+  /** Asked for by the caller, who therefore cannot decide it. */
+  mine: boolean;
+  bed: BedPlace | null;
+  /** Only for who may see charges: what approving takes back. */
+  dailyChargesPaise?: number;
+  /** Tally entries no doctor can sign once the admission is cancelled. */
+  unsignedTally: number;
+};
+
+export type CancelList = {
+  counts: { waiting: number; approvedThisMonth: number; declinedThisMonth: number };
+  waiting: WaitingCancel[];
+  decided: DecidedCancel[];
+  moreDecided?: boolean;
+};
+
 export type AdmissionFile = {
   id: string;
   ipNumber: string;
@@ -445,6 +492,8 @@ export type AdmissionFile = {
   /** Sent back with an edit: one made from an old screen is refused. */
   version: number;
   cancelled: { at: string; by: string; reason: string } | null;
+  /** Requests to cancel, the latest first. */
+  cancelRequests?: AdmissionCancelRequest[];
   changes: AdmissionChange[];
   source: string;
   reason: string;

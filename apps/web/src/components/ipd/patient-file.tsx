@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {
+  AskCancelDialog,
   CancelAdmissionDialog,
   CorrectTimeDialog,
   EditAdmissionDialog,
@@ -85,6 +86,19 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
         : fill(copy.eventChanged, { fields: c.fields.map((f) => fieldLabel(f.field)).join(', ') }),
     })),
   ];
+  for (const r of file.cancelRequests ?? []) {
+    const what = fill(copy.eventCancelAsked, { reason: r.reason });
+    events.push({ id: r.id, at: r.at, by: r.by, what });
+    // an approved or closed one is told by the cancel itself
+    if (r.status === 'DECLINED' && r.decidedAt) {
+      events.push({
+        id: `${r.id}-decided`,
+        at: r.decidedAt,
+        by: r.decidedBy ?? '',
+        what: fill(copy.eventCancelDeclined, { note: r.note ?? '' }),
+      });
+    }
+  }
   if (file.cancelled) {
     events.push({
       id: 'cancelled',
@@ -219,7 +233,16 @@ export function PatientFile({
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
   const [dialog, setDialog] = useState<
-    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | 'refund' | 'refundNow' | null
+    | 'give'
+    | 'transfer'
+    | 'edit'
+    | 'time'
+    | 'cancel'
+    | 'askCancel'
+    | 'deposit'
+    | 'refund'
+    | 'refundNow'
+    | null
   >(null);
   const [tab, setTab] = useState('overview');
   const accountState = useAccount({
@@ -252,6 +275,11 @@ export function PatientFile({
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const canCollect = canDeposit && open;
+  // the latest request to cancel: waiting, or the answer to who asked
+  const cancelRequest = open ? file.cancelRequests?.[0] : undefined;
+  const cancelWaiting = cancelRequest?.status === 'REQUESTED';
+  // who may admit but not cancel asks; who may cancel does it in one step
+  const canAskCancel = open && canEdit && !canAdmin && !cancelWaiting;
   // what can still go back comes from the account, so it needs the right to see the charges
   const account = money ? accountState.account : null;
   const refundable = account?.refundablePaise ?? 0;
@@ -337,6 +365,24 @@ export function PatientFile({
             name: file.cancelled.by,
             time: formatDateAndTime(file.cancelled.at),
             reason: file.cancelled.reason,
+          })}
+        </Alert>
+      ) : null}
+      {cancelRequest && cancelWaiting ? (
+        <Alert tone="warning">
+          {fill(copy.cancelWaiting, {
+            name: cancelRequest.by,
+            time: formatDateAndTime(cancelRequest.at),
+            reason: cancelRequest.reason,
+          })}
+        </Alert>
+      ) : null}
+      {cancelRequest?.status === 'DECLINED' && cancelRequest.decidedAt ? (
+        <Alert tone="info">
+          {fill(copy.cancelDeclined, {
+            name: cancelRequest.decidedBy ?? '',
+            time: formatDateAndTime(cancelRequest.decidedAt),
+            note: cancelRequest.note ?? '',
           })}
         </Alert>
       ) : null}
@@ -483,6 +529,15 @@ export function PatientFile({
                         {copy.cancel}
                       </Button>
                     ) : null}
+                    {canAskCancel ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setDialog('askCancel')}
+                      >
+                        {copy.askCancel}
+                      </Button>
+                    ) : null}
                   </div>
                 </IpdCard>
               ) : null}
@@ -587,6 +642,9 @@ export function PatientFile({
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />
+      ) : null}
+      {dialog === 'askCancel' ? (
+        <AskCancelDialog file={file} onClose={() => setDialog(null)} onDone={() => void reload()} />
       ) : null}
       {dialog === 'give' ? (
         <GiveBedDialog
