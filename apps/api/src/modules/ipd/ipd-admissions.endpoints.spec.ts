@@ -830,10 +830,35 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     }).expect(400);
     expect(move.body.reason).toBe('DATE_TOO_OLD');
 
-    // the correction is counted from the recorded time, which is four days ago
+    // the correction is counted from the day the admission was entered (today), not from its date four days ago
     const path = `admissions/${a.id}/admitted-time`;
     const far = await post(path, c.admin, { version: 0, at: ago(10), reason: 'x' }).expect(400);
     expect(far.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+
+    // back-dating it the full number again (twice over in all) is refused; the edge day is allowed
+    const later = await post(
+      'admissions',
+      c.reception,
+      body(c, await patient(c), { admittedAt: ago(5) }),
+    ).expect(201);
+    const corrected = `admissions/${(later.body as { id: string }).id}/admitted-time`;
+    for (const days of [10, 6]) {
+      const twice = await post(corrected, c.admin, {
+        version: 0,
+        at: ago(days),
+        reason: 'x',
+      }).expect(400);
+      expect(twice.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    }
+    // five days before the day it was entered, at any time of that day
+    clock.set(new Date(NOW.getTime() + 2 * 86_400_000));
+    await post(corrected, c.admin, { version: 0, at: ago(6), reason: 'x' }).expect(400);
+    await post(corrected, c.admin, {
+      version: 0,
+      at: new Date(Date.parse(ago(5)) - 60_000).toISOString(),
+      reason: 'x',
+    }).expect(200);
+    clock.set(NOW);
 
     // a press repeated after the number was lowered still gets its admission
     clock.set(new Date(NOW.getTime() + 1000));

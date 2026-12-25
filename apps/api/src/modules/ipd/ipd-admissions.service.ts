@@ -22,6 +22,7 @@ import {
   parseTimeCorrection,
   parseTransfer,
   withinBackDays,
+  withinCorrectionDays,
   type AdmissionDetails,
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
@@ -457,6 +458,7 @@ export class IpdAdmissionsService {
               admittedAt: taken?.from ?? at,
               idempotencyKey,
               createdBy: actor.userId,
+              createdAt: now,
             },
           });
           if (bedId && taken) {
@@ -776,8 +778,8 @@ export class IpdAdmissionsService {
 
   /**
    * Say when the patient was really admitted. The recorded time and the bed history stay as they are;
-   * the correction may not pass the first bed move, nor go far before the recorded time, nor charge a bed
-   * another patient had, nor take charges away from under the discounts given.
+   * the correction may not pass the first bed move, nor go back further than the hospital's days before the
+   * admission was entered, nor charge a bed another patient had, nor take charges away from under the discounts given.
    */
   async correctTime(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
@@ -788,7 +790,8 @@ export class IpdAdmissionsService {
       const before = admittedTime(admission);
       let at = notBefore(input.at, admission.admittedAt);
       const days = await readHospitalNumber(tx, actor.tenantId, BACKDATE_DAYS);
-      withinBackDays('at', at, admission.admittedAt, days, 'CORRECTION_TOO_EARLY');
+      const zone = await this.zone(tx, actor.tenantId);
+      withinCorrectionDays(at, admission.createdAt, days, zone);
       if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
       const first = await tx.ipdBedAssignment.findFirst({
         where: { tenantId: actor.tenantId, admissionId: id },
@@ -806,7 +809,7 @@ export class IpdAdmissionsService {
       }
       if (first?.toAt && at > first.toAt) return invalid('at', 'AFTER_FIRST_MOVE');
       // a charge a person or the tally dated cannot end up before the admission
-      const from = localDate(at, await this.zone(tx, actor.tenantId));
+      const from = localDate(at, zone);
       const charges = liveCharges(await chargesOf(tx, actor.tenantId, id));
       if (
         charges.some((c) => c.source !== 'DAILY' && c.chargeDate.toISOString().slice(0, 10) < from)

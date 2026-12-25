@@ -12,8 +12,11 @@ touch bed-day counting, tax, the financial year or the IP number format.
   Each change is a new row. The limits are held by the API; a saved value outside them reads as the default. The
   database holds no back-dating limit of its own.
 - **One number for the hospital,** not per branch.
-- **Back-dating** covers admitting, giving a bed, moving and correcting the admission time (counted from the recorded
-  time, as before). A repeated press of an admission already made is answered, even if the number was lowered since.
+- **Back-dating** covers admitting, giving a bed, moving and correcting the admission time. The first three are counted
+  from the moment of entry (periods of 24 hours). A correction is counted from the day the admission was **entered**
+  (the row's `created_at`), in days of the hospital's calendar, never from the admission time itself: an admission
+  dated 30 days back cannot be corrected a further 30 (owner's decision, 25 December 2026). Bed moves and giving a bed
+  never had that doubling. A repeated press of an admission already made is answered, even if the number was lowered since.
   It does not change which days are charged.
 - **The long wait** replaces the deployment-wide `DASHBOARD_LONG_WAIT_MINUTES` environment variable.
 

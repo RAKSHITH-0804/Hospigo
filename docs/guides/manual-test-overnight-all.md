@@ -131,19 +131,20 @@ Do not add the report yet. Step 4.6 needs it missing first.
 
 ## Part 4. Admission and earlier results
 
-| #    | Tick | Who         | Do                                                                                                                  | You should see                                                                               |
-| ---- | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 4.1  | [ ]  | Reception   | IPD wards, **New admission**: Suma, consultant Dr. Vinayak Hegde, a reason, a Female general bed, deposit 2000 Cash | An IP number; the file opens                                                                 |
-| 4.2  | [ ]  | Reception   | Look at the tabs of her file                                                                                        | No **Earlier results** tab                                                                   |
-| 4.3  | [ ]  | Reception   | On **Charges and deposits**, **Take a deposit** 1000 by UPI with no reference                                       | It asks for the reference. Type one and save: held ₹3,000.00                                 |
-| 4.4  | [ ]  | Reception   | **Print receipt** on a deposit                                                                                      | A receipt page                                                                               |
-| 4.5  | [ ]  | Nurse       | Her file, tab **Earlier results**                                                                                   | "last 45 days". X-ray "Report not ready", CBC "Paid. No result is stored here". No amounts   |
-| 4.6  | [ ]  | Radiologist | Radiology, **Scan reports**, **Upload report** (a small PDF) or **Type report** for the X-ray                       | Saved                                                                                        |
-| 4.7  | [ ]  | Nurse       | Same tab again, **Open report**                                                                                     | The report opens; the row shows its date                                                     |
-| 4.8  | [ ]  | Radiologist | **New version** of that report, with a reason                                                                       | "The older version is kept."                                                                 |
-| 4.9  | [ ]  | Doctor      | Her file, **Earlier results**                                                                                       | It says replaced report; **Open report** shows the new version                               |
-| 4.10 | [ ]  | Super       | Administration, Activity log                                                                                        | "Saw results from before an admission", "Changed how far back earlier results go"            |
-| 4.11 | [ ]  | Reception   | New admission for Ravi Jadhav, date it 10 days ago, after setting back-dating to 5 as Super                         | "That date is more than 5 days ago." Change to today and admit. Super puts back-dating to 30 |
+| #    | Tick | Who         | Do                                                                                                                  | You should see                                                                                 |
+| ---- | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 4.1  | [ ]  | Reception   | IPD wards, **New admission**: Suma, consultant Dr. Vinayak Hegde, a reason, a Female general bed, deposit 2000 Cash | An IP number; the file opens                                                                   |
+| 4.2  | [ ]  | Reception   | Look at the tabs of her file                                                                                        | No **Earlier results** tab                                                                     |
+| 4.3  | [ ]  | Reception   | On **Charges and deposits**, **Take a deposit** 1000 by UPI with no reference                                       | It asks for the reference. Type one and save: held ₹3,000.00                                   |
+| 4.4  | [ ]  | Reception   | **Print receipt** on a deposit                                                                                      | A receipt page                                                                                 |
+| 4.5  | [ ]  | Nurse       | Her file, tab **Earlier results**                                                                                   | "last 45 days". X-ray "Report not ready", CBC "Paid. No result is stored here". No amounts     |
+| 4.6  | [ ]  | Radiologist | Radiology, **Scan reports**, **Upload report** (a small PDF) or **Type report** for the X-ray                       | Saved                                                                                          |
+| 4.7  | [ ]  | Nurse       | Same tab again, **Open report**                                                                                     | The report opens; the row shows its date                                                       |
+| 4.8  | [ ]  | Radiologist | **New version** of that report, with a reason                                                                       | "The older version is kept."                                                                   |
+| 4.9  | [ ]  | Doctor      | Her file, **Earlier results**                                                                                       | It says replaced report; **Open report** shows the new version                                 |
+| 4.10 | [ ]  | Super       | Administration, Activity log                                                                                        | "Saw results from before an admission", "Changed how far back earlier results go"              |
+| 4.11 | [ ]  | Reception   | New admission for Ravi Jadhav, date it 10 days ago, after setting back-dating to 5 as Super                         | "That date is more than 5 days ago." Change to today and admit. Super puts back-dating to 30   |
+| 4.12 | [ ]  | Super       | With back-dating at 5: admit a patient dated 5 days ago, then **Correct admission time** to 6 days ago, then 5      | 6: "That is more than 5 days before the day this admission was entered." 5: saved. Put back 30 |
 
 ## Part 5. Orders from the ward, and the counter
 

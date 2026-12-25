@@ -7,6 +7,8 @@ No migration. Restart the API and the web app. Dev logins: [dev-accounts.md](dev
 | 1   | Super Admin  | Settings, Inpatient setup, **Back-dating an admission**: type 0, then 91, then 5 | 0 and 91 are refused; 5 is saved                                            |
 | 2   | Receptionist | Inpatient, admit a test patient with a date 10 days ago                          | Under the date: "That date is more than 5 days ago."                        |
 | 3   | Receptionist | Change the date to 2 days ago and admit                                          | Admitted                                                                    |
+| 3a  | Super Admin  | Open that admission, **Correct admission time**, type a date 6 days ago          | "That is more than 5 days before the day this admission was entered."       |
+| 3b  | Super Admin  | The same window, type a date 5 days ago                                          | Saved                                                                       |
 | 4   | Super Admin  | Put the card back to 30                                                          | Saved                                                                       |
 | 5   | Super Admin  | Settings, OPD rules, **A wait is long after (minutes)**: type 4, then 5, Save    | 4 is refused; 5 is saved                                                    |
 | 6   | Receptionist | Make a paid OPD visit and wait six minutes                                       | Queue: the patient is waiting                                               |

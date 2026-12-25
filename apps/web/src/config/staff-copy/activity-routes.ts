@@ -466,7 +466,7 @@ export const refusalWords: Record<string, string> = {
   BEFORE_LAST_MOVE: 'the time is before the admission or the last move',
   CHARGES_BEFORE_TIME: 'a charge is dated before the new time',
   CHOICE_INVALID: 'a choice was not one of those offered',
-  CORRECTION_TOO_EARLY: 'the new time is too far before the recorded one',
+  CORRECTION_TOO_EARLY: 'the new time is too far before the day of entry',
   DATE_INVALID: 'a date was not a real date',
   DATE_IN_FUTURE: 'the date is in the future',
   DATE_IN_PAST: 'the date is in the past',
