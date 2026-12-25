@@ -4,7 +4,7 @@
 
 - **Fixed:** a scan report opened from the Orders tab now writes "Opened a report" in the Activity log with the admission's IP number, beside the report's own view line.
 - **Changed:** a corrected admission time counts periods of 24 hours from when the admission was entered, as admit and bed move do. The refusal and the setting's hint say so.
-- **Fixed:** the admissions search hint fits a 320px screen ("Name, IP or bed"); the box keeps its full name for screen readers.
+- **Fixed:** the admissions and New admission search hints fit a 320px screen ("Name, IP or bed", "UHID, name, phone"); each box keeps its full name for screen readers.
 - **Postman:** the Radiology run completes its own consultation, so the free Report review is always raised (it failed with 409 on a freshly filled database).
 - No migration, grant, role or permission code.
 

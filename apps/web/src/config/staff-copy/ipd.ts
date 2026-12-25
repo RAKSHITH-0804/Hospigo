@@ -379,6 +379,7 @@ export const ipdCopy = {
     description: 'Choose the patient, fill in the details and give a bed.',
     patient: 'Patient',
     search: 'Find by UHID, name or phone',
+    searchHint: 'UHID, name, phone',
     searchFailed: 'The search did not work. Try again.',
     noMatch: 'No patient found.',
     register: 'New patient',

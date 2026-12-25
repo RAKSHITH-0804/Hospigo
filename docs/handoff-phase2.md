@@ -6,7 +6,7 @@
 
 On `feature/billing-module`, committed, not pushed: the Orders tab report route writes its own Activity line (`ownLine`), a corrected admission time counts 24-hour periods from `created_at` (`withinBackDays`, one rule for admit, move and correction), the admissions search hint fits 320px, and the radiology collection completes its own consultation before the Report review (191 assertions, 0 failed, twice on `hospigo_test` with the showcase fill). No migration or grant.
 
-**Next:** Rakshith's review and the hand test. **Open:** at 320px the patient search of **New admission** also cuts its hint ("Find by UHID, name or phone"); not changed.
+**Next:** Rakshith's review and the hand test. The New admission search hint is shortened too ("UHID, name, phone", measured 129px in 144px at 320px).
 
 ### Owner's decisions on the overnight work (25 Dec 2026)
 
