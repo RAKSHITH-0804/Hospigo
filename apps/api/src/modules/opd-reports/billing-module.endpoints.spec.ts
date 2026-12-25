@@ -91,6 +91,32 @@ describe('Billing module (HTTP, hospigo_test)', () => {
     }
   });
 
+  it('is refused the same way when the hospital itself restricts Billing for the branch', async () => {
+    const restrict = async (on: boolean) => {
+      const mod = await owner.module.findUniqueOrThrow({ where: { code: 'BILLING' } });
+      await owner.branchModule.update({
+        where: {
+          tenantId_branchId_moduleId: {
+            tenantId: c.h.tenant,
+            branchId: c.h.main,
+            moduleId: mod.id,
+          },
+        },
+        data: { restrictedByHospital: on },
+      });
+    };
+    await restrict(true);
+    try {
+      for (const url of BILLING_READS) {
+        const res = await get(url, books).expect(403);
+        expect([url, res.body.code, res.body.module]).toEqual([url, 'MODULE_OFF', 'BILLING']);
+      }
+    } finally {
+      await restrict(false);
+    }
+    await get('/opd/reports/filters', books).expect(200);
+  });
+
   it('gives no right of its own: with Billing on, a person without the right is still refused', async () => {
     const nobody = (
       await kit.person(c.h, 'plain', [c.h.main], {

@@ -114,15 +114,15 @@ codes** (LAB has none either), so no grant or role change. The HQ screens list i
 - **Test setups changed:** the shared hospital kit, the Radiology kit and two specs with their own hospitals now
   switch Billing on; web specs that sign in to Billing pages list it.
 
-| Attack or break                                   | Result                                                              |
-| ------------------------------------------------- | ------------------------------------------------------------------- |
-| Billing off, call a Billing read directly         | 403 `MODULE_OFF` (tested for all six)                               |
-| Billing on, no right                              | 403 (tested)                                                        |
-| Another branch without Billing, by name or in ALL | Refused or left out (tested)                                        |
-| Billing off, decide an OPD refund                 | Works (tested)                                                      |
-| Migration run by a role held back by RLS          | Stops (tested)                                                      |
-| Migration run twice, hospital with no such module | Nothing changes (tested)                                            |
-| Hospital's own restriction of Billing             | Same rule as every module (`restricted_by_hospital`), untested here |
+| Attack or break                                   | Result                                     |
+| ------------------------------------------------- | ------------------------------------------ |
+| Billing off, call a Billing read directly         | 403 `MODULE_OFF` (tested for all six)      |
+| Billing on, no right                              | 403 (tested)                               |
+| Another branch without Billing, by name or in ALL | Refused or left out (tested)               |
+| Billing off, decide an OPD refund                 | Works (tested)                             |
+| Migration run by a role held back by RLS          | Stops (tested)                             |
+| Migration run twice, hospital with no such module | Nothing changes (tested)                   |
+| Hospital's own restriction of Billing             | Refused like a module that is off (tested) |
 
 Verdict: needs Rakshith's review (migration and permissions gate).
 
