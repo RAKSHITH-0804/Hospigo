@@ -330,5 +330,6 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Approvals step 1: waiting items in the bell and dashboards         | Built, not pushed | `feature/approvals`; no migration; `decisions-approvals.md`                      |
 | Approvals step 2: cancel requests                                  | Built, not pushed | `feature/approvals-cancel`; migration `20261231160000_ipd_cancel_requests`       |
 | Inpatient orders: scans and lab tests from the patient file        | Built, not pushed | `feature/inpatient-orders`; migrations `20261231170000`, `20261231170100`        |
+| Visiting doctor, billing type change, visit amount change          | Built, not pushed | `feature/visiting-doctor`; migrations `20261231180000`, `20261231180100`         |
 | Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`       |
 | Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                  |

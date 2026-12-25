@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Visiting doctor, all four steps (25 Dec 2026)
+
+On `feature/visiting-doctor` (stacked on `feature/inpatient-orders`, built overnight, not committed or pushed). Billing type change with a reason; outside doctors as consultant, on the tally and in visit fees; a restricted login linked by the Super Admin; one visit's amount changed by reversal and re-post. Two migrations (`20261231180000`, `20261231180100`) with the grants Rakshith approved. Rules for new code: an IPD row names **one** of a staff or an outside doctor (use `ipd-doctors.ts`: `doctorKey`, `doctorNameOf`, `findDoctor`); a route an outside doctor may reach is marked `@VisitingDoctorRoute()` (everything else refuses him); a tally line may have more than one charge row, only one live. Decisions, grants, self-review and follow-ups: [decisions/decisions-visiting-doctor.md](decisions/decisions-visiting-doctor.md).
+
+**Next:** Rakshith's review (migration, money, grant and permissions gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-visiting-doctor` Postman collection and the [manual test](guides/manual-test-visiting-doctor.md). **Open:** the follow-ups in the decisions file.
+
 ### Inpatient orders, all four steps (25 Dec 2026)
 
 On `feature/inpatient-orders` (stacked on `feature/approvals-cancel`, built overnight, not committed or pushed). Tests and scans are ordered from the patient file, charged to the admission when raised, and reversed on cancel or "not done"; the Radiology work list, reports, bell, counter, tally, dashboard and totals know about them. Two migrations (`20261231170000`, `20261231170100`) with the grant Rakshith approved for `ipd_orders` only; the ready-made Doctor role gained `ipd.orders.raise`. Rules for new code: a scan's work item may have **no bill** (`billId` null = inpatient order); Radiology never writes `ipd_orders`; an order is written only by `IpdOrdersService`; lab module work must read `ON_ADMISSION` rows as well as paid ones; a counter path that bills tests must go through `billInvestigations` (it takes the admission lock). Decisions, self-review and follow-ups: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).

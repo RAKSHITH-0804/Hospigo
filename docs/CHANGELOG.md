@@ -1,5 +1,15 @@
 # Changelog
 
+## 25 Dec 2026 (visiting doctor, billing type change, one visit's amount; branch feature/visiting-doctor, not pushed)
+
+- **Change billing type** (Self-pay or Insurance) on the patient file, with a required reason. Edit details no longer changes it.
+- **Outside consultants:** added while admitting (name, phone, registration number), shown as "Name (visiting)". One list for the hospital; each branch sets the visit fee.
+- A new ready-made role **Visiting doctor** (sign the tally, nothing else). Only the Super Admin links such a login to an outside doctor. He sees only his own patients and lines, with no amounts, and every other page is closed to him.
+- Visits of a doctor who cannot sign wait, stay off the bill, and are flagged on the tally, the charges and the dashboard.
+- An Admin may **change the amount of one visit** of an outside doctor. After signing, the old charge is reversed and a new one added; nothing is edited or deleted.
+- Three new tables; no other grant or role change.
+- **Run the migrations** `20261231180000_ipd_visiting_doctors` and `20261231180100_ipd_visit_fee_overrides` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
 ## 25 Dec 2026 (inpatient orders: scans and lab tests from the patient file; branch feature/inpatient-orders, not pushed)
 
 - Nurses and doctors **order** tests and scans from an admitted patient's file. Each is charged to the admission at once, at today's price. A new **Orders** tab shows where each stands.
