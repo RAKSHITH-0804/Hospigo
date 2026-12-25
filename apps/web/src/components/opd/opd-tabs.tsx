@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { PendingBadge } from '@/components/opd/pending-approvals';
 import { buttonVariants } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
@@ -10,7 +9,7 @@ import { cn } from '@/lib/utils';
 export type OpdTabItem = { href: string; label: string };
 
 /**
- * The OPD sections a person may open (Queue, Tests to bill, Refund requests), as plain links. It
+ * The OPD sections a person may open (refunds and the collection report live in Billing), as plain links. It
  * shows only on those top-level pages (never on a consultation, vitals or receipt page) and only
  * when there is something to choose: two or more sections, or a single section to move to from a
  * page that is not one of them (for example an Admin on the empty queue page).
@@ -40,7 +39,6 @@ export function OpdTabs({ items }: { items: OpdTabItem[] }) {
           )}
         >
           {item.label}
-          {item.href === '/app/opd/refunds' ? <PendingBadge /> : null}
         </Link>
       ))}
     </nav>

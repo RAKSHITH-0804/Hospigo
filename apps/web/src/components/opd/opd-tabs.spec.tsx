@@ -97,31 +97,15 @@ describe('OPD layout', () => {
     return out;
   }
 
-  it('gives each role only its own sections', async () => {
-    // reception: queue (read only) and refund requests (read); Tests to bill moved to the Investigations page
-    expect(
-      await sectionsFor([
-        'opd.queue.read',
-        'opd.investigations.bill',
-        'opd.billing.collect',
-        'opd.billing.read',
-      ]),
-    ).toEqual([nav.queue, nav.refunds]);
-    // a doctor or nurse: the queue only, so no strip at all
-    expect(await sectionsFor(['opd.queue.read', 'opd.notes.read'])).toEqual([]);
-    // an Admin: refund requests, offered from the page they land on
-    expect(await sectionsFor(['opd.billing.read', 'opd.refunds.approve'])).toEqual([nav.refunds]);
-    // billing tests also needs the permission to take money
-    expect(await sectionsFor(['opd.queue.read', 'opd.investigations.bill'])).toEqual([]);
-    expect(await sectionsFor([])).toEqual([]);
-  });
-
-  it('shows the collection report only to those who may read it', async () => {
-    expect(await sectionsFor(['opd.billing.read', 'opd.reports.read'])).toEqual([
-      nav.refunds,
-      nav.reports,
-    ]);
-    expect(await sectionsFor(['opd.reports.read'])).toEqual([nav.reports]);
-    expect(await sectionsFor(['opd.billing.read'])).toEqual([nav.refunds]);
+  it('has the queue only: refunds and the collection report are in Billing', async () => {
+    // one section on its own page is no strip at all, whatever else the person holds
+    for (const permissions of [
+      ['opd.queue.read', 'opd.billing.read', 'opd.reports.read', 'opd.refunds.approve'],
+      ['opd.queue.read', 'opd.notes.read'],
+      ['opd.billing.read', 'opd.reports.read'],
+      [],
+    ]) {
+      expect(await sectionsFor(permissions)).toEqual([]);
+    }
   });
 });

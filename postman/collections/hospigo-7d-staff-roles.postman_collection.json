@@ -316,7 +316,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?q=superadmin&status=ACTIVE",
+       "raw": "{{baseUrl}}/staff?q={{superEmail}}&status=ACTIVE",
        "host": [
         "{{baseUrl}}"
        ],
@@ -326,7 +326,7 @@
        "query": [
         {
          "key": "q",
-         "value": "superadmin"
+         "value": "{{superEmail}}"
         },
         {
          "key": "status",
@@ -343,7 +343,7 @@
         "exec": [
          "pm.test('200', () => pm.response.to.have.status(200));",
          "const j = pm.response.json();",
-         "pm.test('only matching active people', () => { pm.expect(j.items.length).to.be.at.least(1); j.items.forEach(s => { pm.expect(s.status).to.eql('ACTIVE'); pm.expect((s.name + s.email + s.code).toLowerCase()).to.include('superadmin'); }); });"
+         "pm.test('only matching active people', () => { pm.expect(j.items.length).to.be.at.least(1); j.items.forEach(s => { pm.expect(s.status).to.eql('ACTIVE'); pm.expect((s.name + s.email + s.code).toLowerCase()).to.include(pm.variables.replaceIn('{{superEmail}}').toLowerCase()); }); });"
         ]
        }
       }
@@ -1183,7 +1183,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?q=pm7d.test",
+       "raw": "{{baseUrl}}/staff?q=farhan.sheikh",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1193,7 +1193,7 @@
        "query": [
         {
          "key": "q",
-         "value": "pm7d.test"
+         "value": "farhan.sheikh"
         }
        ]
       }
@@ -1824,7 +1824,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?q=superadmin@lakeshore",
+       "raw": "{{baseUrl}}/staff?q={{superEmail}}",
        "host": [
         "{{baseUrl}}"
        ],
@@ -1834,7 +1834,7 @@
        "query": [
         {
          "key": "q",
-         "value": "superadmin@lakeshore"
+         "value": "{{superEmail}}"
         }
        ]
       }
@@ -2101,7 +2101,7 @@
        }
       ],
       "url": {
-       "raw": "{{baseUrl}}/staff?status=INACTIVE&q=pm7d.test",
+       "raw": "{{baseUrl}}/staff?status=INACTIVE&q=farhan.sheikh",
        "host": [
         "{{baseUrl}}"
        ],
@@ -2115,7 +2115,7 @@
         },
         {
          "key": "q",
-         "value": "pm7d.test"
+         "value": "farhan.sheikh"
         }
        ]
       }

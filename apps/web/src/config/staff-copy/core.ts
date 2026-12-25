@@ -615,7 +615,7 @@ export const coreCopy = {
       people: 'Staff and doctors',
       patients: 'Patients',
       opd: 'OPD',
-      billing: 'Billing',
+      billing: 'Prices and numbers',
       ipd: 'Inpatient',
       pharmacy: 'Pharmacy',
       radiology: 'Radiology',
@@ -753,7 +753,7 @@ export const coreCopy = {
             'Press Save profile. New bills use it at once.',
           ],
           example:
-            'Legal name: Nandavana Pharmacy. Address: 12 Station Road, Hubballi. GST number: as on the registration certificate.',
+            'Legal name: the name on the drug licence. Address: door number, street, town and PIN code. GST number: as on the registration certificate.',
           good: [
             'Bills that are already made keep the details they were made with.',
             'Drug licence numbers are added on the next page and are printed on the bill too.',
@@ -1248,6 +1248,8 @@ export const coreCopy = {
         body: 'the request',
         followUpFreeDays: 'free follow-up days',
         repeatVisitFreeHours: 'free repeat-visit hours',
+        counterTestLookbackDays: 'days a lab test is remembered',
+        longWaitMinutes: 'minutes before a wait is long',
         label: 'the name',
         dataType: 'the type',
         section: 'the section',
@@ -1306,7 +1308,16 @@ export const coreCopy = {
     },
     opdRules: {
       title: 'OPD rules',
-      description: 'Rules that decide when a repeat visit has no consultation fee.',
+      description:
+        'When a repeat visit has no consultation fee, how long a lab test is remembered, and when a wait is long.',
+      lookbackLabel: 'Remember a lab test for (days)',
+      lookbackHint:
+        'The ward is warned about a test billed at the counter within these days before admission, and the counter asks about a test marked done on the ward within them. 1 is the standard.',
+      longWaitLabel: 'A wait is long after (minutes)',
+      longWaitHint:
+        'The dashboard lists patients waiting longer than this under Attention required. 30 is the standard.',
+      longWaitReadOnly:
+        'One number for the whole hospital: only someone who sets up OPD in every branch changes it.',
       followUpLabel: 'Free follow-up days',
       followUpHint:
         'A visit to the same doctor within this many days of a completed visit is a free follow-up. 0 turns it off.',
@@ -1509,11 +1520,10 @@ export const coreCopy = {
       vitals: '{n} patients waiting for vitals',
       longWaits: '{n} patients waiting more than {minutes} minutes',
       depositRefunds: '{n} deposit refunds to approve in this branch',
-      cancellations: '{n} requests to cancel an admission in this branch',
+      cancellations: '{n} requests to cancel in this branch',
       discountsAbove: '{n} admissions in this branch with discounts above their charges',
       visitsWithoutFee: '{n} waiting visits in this branch have no visit fee set',
       open: 'Open',
-      minutes: 30,
     },
     nothingYet: 'Nothing to start from yet. Ask an Admin for access.',
     insights: {

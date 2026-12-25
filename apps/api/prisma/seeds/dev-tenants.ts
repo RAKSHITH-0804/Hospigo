@@ -75,8 +75,8 @@ export async function seedDevTenants(prisma: PrismaClient): Promise<void> {
 
   /** Distinct enabled module codes so hospital sidebars differ in the exit demo. */
   const HOSPITAL_MODULE_CODES: Record<string, readonly string[]> = {
-    LAKESHORE: ['OPD', 'IPD', 'PHARMACY'],
-    GREENFIELD: ['OPD', 'LAB'],
+    LAKESHORE: ['OPD', 'IPD', 'PHARMACY', 'BILLING'],
+    GREENFIELD: ['OPD', 'LAB', 'BILLING'],
   };
 
   const hospitals = FIXTURE_HOSPITALS;

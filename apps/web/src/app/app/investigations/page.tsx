@@ -146,6 +146,7 @@ export default async function InvestigationsPage({
         refreshSeconds={opdWebConfig.pendingRefreshSeconds}
         mode={combined ? 'combined' : 'scans'}
         wording={combined ? undefined : staffCopy.radiology.billPanel}
+        scansLocked={session.permissions?.includes(R.billsCollect) !== true}
         canCreateScanOrder={
           session.permissions?.includes(R.ordersCreate) === true &&
           (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')

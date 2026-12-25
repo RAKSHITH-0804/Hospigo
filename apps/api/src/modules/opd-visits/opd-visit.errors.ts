@@ -60,6 +60,8 @@ export const OpdErrorCode = {
   // ---- Step 7b: settings screens
   SETTINGS_INVALID: 'SETTINGS_INVALID',
   SETTINGS_NOT_FOUND: 'SETTINGS_NOT_FOUND',
+  /** A number of the whole hospital, sent by someone who does not hold the right in every branch. */
+  BRANCH_SCOPE_FORBIDDEN: 'BRANCH_SCOPE_FORBIDDEN',
   // ---- Step 7d: staff, roles and the account page
   STAFF_CONFLICT: 'STAFF_CONFLICT',
   OTP_INVALID: 'OTP_INVALID',

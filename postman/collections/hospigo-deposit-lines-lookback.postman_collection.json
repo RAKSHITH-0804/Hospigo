@@ -1,0 +1,374 @@
+{
+  "info": {
+    "name": "Hospigo: deposit lines and test look-back",
+    "description": "Safe to run again: the one setting it changes is put back. Needs a Super Admin of a branch with Billing and OPD on. Environment: baseUrl, superadminPassword.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org"
+    },
+    {
+      "key": "tSuper",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "heldNow",
+      "value": ""
+    },
+    {
+      "key": "lookbackBefore",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('today', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Deposit lines",
+      "item": [
+        {
+          "name": "1 Daily collection has the three deposit numbers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('opens', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().deposits;",
+                  "pm.test('taken, returned and held now are whole and never negative', () => {",
+                  "  for (const v of [d.takenPaise, d.returnedPaise, d.heldNowPaise]) {",
+                  "    pm.expect(Number.isInteger(v) && v >= 0).to.eql(true);",
+                  "  }",
+                  "});",
+                  "pm.collectionVariables.set('heldNow', d.heldNowPaise);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Held now does not change with the date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date=2026-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-01-01"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('same held now on an earlier day', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().deposits.heldNowPaise).to.eql(Number(pm.collectionVariables.get('heldNow')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Look-back setting",
+      "item": [
+        {
+          "name": "1 Read the OPD rules",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/opd-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "opd-rules"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('opens', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('days a lab test is remembered, with its limits', () => {",
+                  "  pm.expect(r.counterTestLookbackDays).to.be.within(1, 30);",
+                  "  pm.expect(r.limits.counterTestLookbackDays).to.eql({ min: 1, max: 30 });",
+                  "});",
+                  "pm.collectionVariables.set('lookbackBefore', r.counterTestLookbackDays);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Zero days is refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/opd-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "opd-rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"counterTestLookbackDays\": 0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Set 3 days",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/opd-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "opd-rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"counterTestLookbackDays\": 3}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('saved', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().counterTestLookbackDays).to.eql(3); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 Put back what it was",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/opd-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "opd-rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"counterTestLookbackDays\": {{lookbackBefore}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('put back', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().counterTestLookbackDays).to.eql(Number(pm.collectionVariables.get('lookbackBefore'))); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

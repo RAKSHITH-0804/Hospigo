@@ -236,7 +236,7 @@ test('Modules: hospital save, at least one stays on, per-branch save, starter tw
   // the branch view knows about it at once (no reload): Pharmacy is now a switch for the main branch
   await expect(page.getByRole('switch', { name: 'Pharmacy, Main Branch' })).toBeEnabled();
   // all of them off: nothing can be saved (at least one stays on), and every off asks first
-  for (const name of ['Pharmacy', 'Laboratory', 'Outpatient']) {
+  for (const name of ['Pharmacy', 'Laboratory', 'Outpatient', 'Billing']) {
     await page.getByRole('switch', { name: `${name}, whole hospital` }).click();
     await page.getByRole('button', { name: mx.confirmOff }).click();
   }

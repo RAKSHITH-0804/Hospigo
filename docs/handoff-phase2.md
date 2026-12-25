@@ -2,6 +2,54 @@
 
 ## CURRENT STATE
 
+### Four open items (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed: the Orders tab report route writes its own Activity line (`ownLine`), a corrected admission time counts 24-hour periods from `created_at` (`withinBackDays`, one rule for admit, move and correction), the admissions search hint fits 320px, and the radiology collection completes its own consultation before the Report review (191 assertions, 0 failed, twice on `hospigo_test` with the showcase fill). No migration or grant.
+
+**Next:** Rakshith's review and the hand test. The New admission search hint is shortened too ("UHID, name, phone", measured 129px in 144px at 320px).
+
+### Owner's decisions on the overnight work (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed: the earlier report's Activity line (`@AuditRead` option `ownLine`), the correction limit counted from `created_at` (in hospital days then, 24-hour periods now), the long wait needing every branch, and folder 13 of `hospigo-radiology` (needs `superadminPassword`). Run with newman on `hospigo_test`: folder 13 green. No migration or grant.
+
+**Next:** Rakshith's review (permission gate: long wait; activity log). The items open here are closed: see the section above.
+
+### Results from before an admission (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. Read only tab **Earlier results** on the patient file; `GET ipd/admissions/:id/earlier-results` and `.../:orderId/report`; days in `hospital_settings` (`ipd.earlier_results_days`, default 30). No migration or grant. Rule for new code: the report route and the list share one filter (`IpdEarlierResultsService.rows`), change them together. Decisions: [earlier results](decisions/decisions-earlier-results.md).
+
+**Next:** Rakshith's review (it widens who can read scan reports), [manual test](guides/manual-test-earlier-results.md) and the `hospigo-ipd-earlier-results` collection (not run on the dev database, screens not clicked through).
+
+### Deposit numbers and look-back days (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. The daily collection shows Deposits taken, returned and **Held now**; a hospital sets in OPD rules how many days a lab test is remembered between the counter and the ward (default 1, 1 to 30). One migration (`20261231210000_counter_test_lookback`, one column of `opd_settings`, no grant). Rule for new code: read the days with `testLookbackMs` (`database/open-admission.ts`). Decisions: [billing module](decisions/decisions-billing-module.md), [inpatient orders](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (money and migration gate), applies the migration to the dev database **before starting the API**, runs the `hospigo-deposit-lines-lookback` Postman collection (not yet run) and looks at the daily collection and OPD rules screens (not yet clicked through). **Open:** the "Deposits held" tile on the IPD admissions list does not leave out an admission whose discounts are above its charges.
+
+### Billing is a module (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. `BILLING` is switched per hospital and branch; the Billing menu, pages and reads need it; with it off, OPD refund requests live at `/app/opd/refund-requests`. One migration (`20261231200000_billing_module`, backfills Billing on; no grant or policy change). Rule for new code: a new Billing screen or read asks for the module (`billingAccess` in the web, `@RequireModule(BILLING_MODULE_CODE)` in the API) and a test hospital needs it switched on. Decisions and self-review: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).
+
+**Next:** Rakshith's review (migration and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-billing-module` Postman collection and section 6 of the [manual test](guides/manual-test-billing.md) (not yet run or clicked through).
+
+### Inpatient order cancel rule (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. Nurses and doctors ask to cancel an order and an Admin decides; reception cancels a waiting one (`ipd.charges.write`); a done scan is cancelled by nobody. One migration (`20261231190000_ipd_order_cancel_requests`: a nullable order column on `ipd_cancel_requests`, no new grant). Rules for new code: an order is cancelled only through `IpdOrdersService` (which closes or approves its request); anything else that finishes an order must close the request too. Decisions and self-review: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (migration, money and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-ipd-orders` Postman collection (changed, not yet run) and the [manual test](guides/manual-test-inpatient-orders.md). **Open:** the discharge step must close waiting requests and handle waiting orders.
+
+### Four small follow-ups (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. (1) The three visiting doctor indexes are declared in `schema.prisma`. (2) New tests: visiting doctor race, quantity 3, Super Admin only linking; pharmacy money on each side of midnight. (3) **Permissions:** marking a scan "Not taken" at the counter or on the combined bill now needs `radiology.bills.collect` while Radiology is on; the counter screen offers it to no one else. (4) Regression checklist and demo script say Billing, Refunds and approvals. No migration, grant or role change.
+
+**Next:** Rakshith's review of (3). **Open:** `prisma migrate diff` would still drop `ipd_charges_order_idx` (inpatient orders), `charge_items_category_idx`, `radiology_studies_emergency_idx` and 36 pharmacy indexes, and rewrite many foreign keys and index names: never accept a `prisma migrate dev` script unread. Pharmacy money is dated by the database clock, not the app clock.
+
+### The Billing area, plan steps 1 to 5 (25 Dec 2026)
+
+On `feature/billing-module` (stacked on `feature/visiting-doctor`, built overnight, not committed or pushed). One Billing menu item made from existing rights; the daily collection moved to `/app/billing/collection` with a pharmacy block and a combined total; Refunds and approvals, Bills and Dues tabs; two new read APIs; visit numbers and the dashboard's refunds corrected. No migration, permission or grant. **One check was loosened:** the daily collection opens with any of OPD, IPD, Radiology or Pharmacy on. Rules for new code: who sees a Billing part is written once in `apps/web/src/config/billing.ts`; pharmacy money is never added to the report's own rows. Decisions, self-review and follow-ups: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).
+
+**Next:** Rakshith's review (money and permissions gate), runs the `hospigo-billing-area` Postman collection and the [manual test](guides/manual-test-billing.md). Step 6 of the [plan](billing/billing-module-plan.md) (money by cashier, inpatient balances) is not built. **Open:** the follow-ups in the decisions file.
+
 ### Visiting doctor, all four steps (25 Dec 2026)
 
 On `feature/visiting-doctor` (stacked on `feature/inpatient-orders`, built overnight, not committed or pushed). Billing type change with a reason; outside doctors as consultant, on the tally and in visit fees; a restricted login linked by the Super Admin; one visit's amount changed by reversal and re-post. Two migrations (`20261231180000`, `20261231180100`) with the grants Rakshith approved. Rules for new code: an IPD row names **one** of a staff or an outside doctor (use `ipd-doctors.ts`: `doctorKey`, `doctorNameOf`, `findDoctor`); a route an outside doctor may reach is marked `@VisitingDoctorRoute()` (everything else refuses him); a tally line may have more than one charge row, only one live. Decisions, grants, self-review and follow-ups: [decisions/decisions-visiting-doctor.md](decisions/decisions-visiting-doctor.md).

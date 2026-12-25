@@ -366,7 +366,7 @@ export function NewAdmissionScreen({
                 <div className="kit-toolbar">
                   <SearchBox
                     label={copy.search}
-                    placeholder={copy.search}
+                    placeholder={copy.searchHint}
                     value={query}
                     aria-invalid={patientError ? true : undefined}
                     aria-describedby={patientError ? patientErrorId : undefined}

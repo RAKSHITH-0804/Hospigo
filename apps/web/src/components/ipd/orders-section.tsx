@@ -366,12 +366,15 @@ function MoveDialog({
   );
 }
 
+/** Cancel the order, or (for who may only order) ask an Admin to. */
 function CancelDialog({
   order,
+  ask,
   onClose,
   onDone,
 }: {
   order: IpdOrderRow;
+  ask: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -382,8 +385,9 @@ function CancelDialog({
     ipdFieldErrors(refused, { reason: ['reason', lines.reason] }),
   );
   const close = () => change.close(onClose);
+  const key = useRef(newIdempotencyKey());
   return (
-    <Modal form size="small" title={words.cancelTitle} onClose={close}>
+    <Modal form size="small" title={ask ? words.askTitle : words.cancelTitle} onClose={close}>
       <form
         ref={change.fields.box}
         className="section-stack"
@@ -394,11 +398,18 @@ function CancelDialog({
             !reason.trim() && ['reason', staffCopy.ipd.money.needReason, lines.reason],
           );
           if (refusal) change.refuse(refusal);
-          else void change.send(`orders/${order.id}/cancellation`, { reason });
+          else if (ask) {
+            void change.send(`orders/${order.id}/cancellation-requests`, {
+              reason,
+              idempotencyKey: key.current,
+            });
+          } else void change.send(`orders/${order.id}/cancellation`, { reason });
         }}
       >
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <p className="type-label">{fill(words.cancelLine, { name: order.name })}</p>
+        <p className="type-label">
+          {fill(ask ? words.askLine : words.cancelLine, { name: order.name })}
+        </p>
         <InputField
           label={words.reason}
           value={reason}
@@ -412,11 +423,11 @@ function CancelDialog({
         <div className="settings-actions">
           <Button
             type="submit"
-            variant="destructive"
+            variant={ask ? 'default' : 'destructive'}
             disabled={change.saving}
             className="touch-target"
           >
-            {change.saving ? words.saving : words.cancelConfirm}
+            {change.saving ? words.saving : ask ? words.askSubmit : words.cancelConfirm}
           </Button>
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {words.cancelWindow}
@@ -444,7 +455,7 @@ export function OrdersSection({
   const [view, setView] = useState<OrdersView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [move, setMove] = useState<{ orderId: string; name: string } | null>(null);
-  const [cancel, setCancel] = useState<IpdOrderRow | null>(null);
+  const [cancel, setCancel] = useState<{ order: IpdOrderRow; ask: boolean } | null>(null);
   const [done, setDone] = useState<IpdOrderRow | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -528,6 +539,22 @@ export function OrdersSection({
                     {o.hasReport && !o.reportOpened ? (
                       <Badge variant="info">{words.newReport}</Badge>
                     ) : null}
+                    {o.cancelRequest?.status === 'REQUESTED' ? (
+                      <span className="type-small text-muted-foreground">
+                        {fill(words.askedBy, {
+                          name: o.cancelRequest.by,
+                          reason: o.cancelRequest.reason,
+                        })}
+                      </span>
+                    ) : null}
+                    {o.cancelRequest?.status === 'DECLINED' && o.status !== 'CANCELLED' ? (
+                      <span className="type-small text-muted-foreground">
+                        {fill(words.askDeclined, {
+                          name: o.cancelRequest.decidedBy ?? '',
+                          note: o.cancelRequest.note ?? '',
+                        })}
+                      </span>
+                    ) : null}
                     {o.cancelled ? (
                       <span className="type-small text-muted-foreground">
                         {fill(words.cancelledBy, {
@@ -577,10 +604,23 @@ export function OrdersSection({
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => setCancel(o)}
+                        onClick={() => setCancel({ order: o, ask: false })}
                       >
                         {words.cancel}
                       </Button>
+                    ) : null}
+                    {o.canAskCancel ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCancel({ order: o, ask: true })}
+                      >
+                        {words.ask}
+                      </Button>
+                    ) : null}
+                    {o.doneScanNoCancel ? (
+                      <span className="type-small text-muted-foreground">{words.doneScan}</span>
                     ) : null}
                   </span>
                 ),
@@ -617,7 +657,8 @@ export function OrdersSection({
       ) : null}
       {cancel ? (
         <CancelDialog
-          order={cancel}
+          order={cancel.order}
+          ask={cancel.ask}
           onClose={() => setCancel(null)}
           onDone={() => void changed()}
         />

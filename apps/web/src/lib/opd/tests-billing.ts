@@ -27,11 +27,12 @@ export type BillingPlan = {
  * Turns the receptionist's choices into what is sent. A test the patient will take is billed at
  * the price shown; one that is unticked is declined and needs a reason; a test with no price set
  * cannot be billed: it is declined when a reason is typed, else left on the list. All arithmetic is
- * integer paise.
+ * integer paise. A `locked` order is one this person may not decide: it is neither billed nor declined.
  */
 export function planBilling(
   orders: PendingOrder[],
   choices: Record<string, TestChoice | undefined>,
+  locked: (order: PendingOrder) => boolean = () => false,
 ): BillingPlan {
   const orderIds: string[] = [];
   const notTaken: NotTakenPayload[] = [];
@@ -40,6 +41,9 @@ export function planBilling(
   let reasonMissing = false;
 
   for (const order of orders) {
+    if (locked(order)) {
+      continue;
+    }
     const choice = choices[order.id] ?? DEFAULT_CHOICE;
     if (order.pricePaise === null) {
       const why = choice.reason.trim();

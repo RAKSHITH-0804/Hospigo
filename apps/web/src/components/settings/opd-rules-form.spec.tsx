@@ -28,6 +28,21 @@ const save = () => fireEvent.click(screen.getByRole('button', { name: copy.save 
 beforeEach(() => saveMock.mockReset());
 
 describe('OpdRulesForm', () => {
+  it('shows the long wait read only to someone without the right in every branch', async () => {
+    const limited = rules({
+      longWaitMinutes: 30,
+      canEditLongWait: false,
+      limits: { ...rules().limits, longWaitMinutes: { min: 5, max: 240 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: limited });
+    render(<OpdRulesForm initial={limited} canWrite />);
+    expect(input(copy.longWaitLabel).readOnly).toBe(true);
+    expect(screen.getByText(copy.longWaitReadOnly)).toBeTruthy();
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(saveMock).toHaveBeenCalledWith({ followUpFreeDays: 7, repeatVisitFreeHours: 0 });
+  });
+
   it('shows the saved values, and says so when they are only the standard ones', () => {
     const { unmount } = render(<OpdRulesForm initial={rules()} canWrite />);
     expect(input(copy.followUpLabel).value).toBe('7');
@@ -148,11 +163,58 @@ describe('OpdRulesForm', () => {
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
   });
 
+  it('shows the days a lab test is remembered, checks them, and sends them only when changed', async () => {
+    const initial = rules({
+      counterTestLookbackDays: 1,
+      limits: { ...rules().limits, counterTestLookbackDays: { min: 1, max: 30 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: { ...initial, counterTestLookbackDays: 3 } });
+    render(<OpdRulesForm initial={initial} canWrite />);
+    expect(input(copy.lookbackLabel).value).toBe('1');
+    type(copy.lookbackLabel, '31');
+    save();
+    expect(
+      screen.getByText(copy.rangeError.replace('{min}', '1').replace('{max}', '30')),
+    ).toBeTruthy();
+    expect(saveMock).not.toHaveBeenCalled();
+    type(copy.lookbackLabel, '3');
+    save();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(saveMock.mock.calls[0]![0]).toMatchObject({ counterTestLookbackDays: 3 });
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1]![0]).not.toHaveProperty('counterTestLookbackDays');
+  });
+
   it('without the write permission it is for looking only', () => {
     render(<OpdRulesForm initial={rules()} canWrite={false} />);
     expect(screen.getByText(copy.readOnly)).toBeTruthy();
     expect(input(copy.followUpLabel).matches(':disabled')).toBe(true);
     expect(input(copy.repeatLabel).matches(':disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
+  });
+});
+
+describe('OpdRulesForm: when a wait is long', () => {
+  it('checks the minutes and sends them only when changed', async () => {
+    const initial = rules({
+      longWaitMinutes: 30,
+      limits: { ...rules().limits, longWaitMinutes: { min: 5, max: 240 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: { ...initial, longWaitMinutes: 45 } });
+    render(<OpdRulesForm initial={initial} canWrite />);
+    type(copy.longWaitLabel, '4');
+    save();
+    expect(
+      screen.getByText(copy.rangeError.replace('{min}', '5').replace('{max}', '240')),
+    ).toBeTruthy();
+    expect(saveMock).not.toHaveBeenCalled();
+    type(copy.longWaitLabel, '45');
+    save();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(saveMock.mock.calls[0]![0]).toMatchObject({ longWaitMinutes: 45 });
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1]![0]).not.toHaveProperty('longWaitMinutes');
   });
 });

@@ -56,3 +56,13 @@ describe('the Inpatient calls a browser may make', () => {
     expect(isAllowedIpdCall(method, segments)).toBeNull();
   });
 });
+
+describe('the deposit receipts list', () => {
+  it('passes only the search and the page, and only for reading', () => {
+    expect(isAllowedIpdCall('GET', ['deposit-receipts'])).toEqual({
+      path: '/ipd/deposit-receipts',
+      query: ['q', 'page'],
+    });
+    expect(isAllowedIpdCall('POST', ['deposit-receipts'])).toBeNull();
+  });
+});

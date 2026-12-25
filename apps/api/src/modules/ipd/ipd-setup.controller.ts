@@ -139,6 +139,16 @@ export class IpdSetupController {
     return this.setup.saveRefundLimit(actorOf(req), body);
   }
 
+  @Put('settings/backdate-days')
+  @RequirePermission(...SETUP)
+  @ApiOperation({
+    summary:
+      'How many days back an admission or a move may be dated (set-up right in every branch)',
+  })
+  saveBackDays(@Req() req: HttpReq, @Body() body: unknown) {
+    return this.setup.saveBackDays(actorOf(req), body);
+  }
+
   @Put('visit-fees/:id')
   @RequirePermission(...SETUP)
   @ApiOperation({ summary: "A doctor's inpatient visit fee from a date" })

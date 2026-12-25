@@ -75,7 +75,7 @@ model HqUserHospital {
   hqUser   HqUser   @relation(fields: [hqUserId], references: [id], onDelete: Cascade)
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([hqUserId, tenantId])
+  @@unique([hqUserId, tenantId], map: "hq_user_hospitals_pair_key")
   @@map("hq_user_hospitals")
 }
 
@@ -86,7 +86,7 @@ model HqUserPermission {
   permission String
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([hqUserId, permission])
+  @@unique([hqUserId, permission], map: "hq_user_permissions_pair_key")
   @@map("hq_user_permissions")
 }
 
@@ -111,7 +111,7 @@ model HqActivityLog {
   requestId  String?  @map("request_id")
   source     String   @default("EXPLICIT")
 
-  @@index([createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)], map: "hq_activity_log_created_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "hq_activity_log_created_id_idx")
   @@index([tenantId, createdAt(sort: Desc)], map: "hq_activity_log_tenant_created_idx")
   @@index([hqUserId, createdAt(sort: Desc)], map: "hq_activity_log_user_created_idx")
@@ -129,8 +129,8 @@ model IndigoAccessLog {
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
-  @@index([tenantId, createdAt(sort: Desc)])
-  @@index([hqUserId, createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)], map: "indigo_access_log_tenant_idx")
+  @@index([hqUserId, createdAt(sort: Desc)], map: "indigo_access_log_person_idx")
   @@map("indigo_access_log")
 }
 
@@ -1103,7 +1103,7 @@ model ImportType {
   name      String
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   batches ImportBatch[]
 
@@ -1176,7 +1176,7 @@ model ImportBatch {
   undoneAt           DateTime?         @map("undone_at") @db.Timestamptz(3)
   undoReason         String?           @map("undo_reason")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital   Hospital          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   importType ImportType        @relation(fields: [importTypeId], references: [id], onDelete: Restrict)
@@ -1206,7 +1206,7 @@ model ImportBatchRow {
   resultEntityId   String?          @map("result_entity_id")
   previousValues   Json?            @map("previous_values")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital   Hospital          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   batch      ImportBatch       @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Cascade)
@@ -1340,7 +1340,7 @@ model DoctorTiming {
   branch   Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
-  @@index([tenantId, doctorProfileId, branchId])
+  @@index([tenantId, doctorProfileId, branchId], map: "doctor_timings_tenant_doctor_branch_idx")
   @@map("doctor_timings")
 }
 
@@ -1358,7 +1358,7 @@ model DoctorLeave {
   doctor   DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, id])
-  @@index([tenantId, doctorProfileId])
+  @@index([tenantId, doctorProfileId], map: "doctor_leave_tenant_doctor_idx")
   @@map("doctor_leave")
 }
 
@@ -1434,6 +1434,7 @@ model ChargeItem {
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId])
+  @@index([tenantId, category], map: "charge_items_category_idx")
   @@map("charge_items")
 }
 
@@ -1454,8 +1455,8 @@ model ChargeItemPrice {
   creator    User?      @relation("ChargeItemPriceCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
-  @@unique([tenantId, chargeItemId, effectiveFrom])
-  @@index([tenantId, chargeItemId, effectiveFrom])
+  @@unique([tenantId, chargeItemId, effectiveFrom], map: "charge_item_prices_tenant_item_from_key")
+  @@index([tenantId, chargeItemId, effectiveFrom], map: "charge_item_prices_lookup_idx")
   @@map("charge_item_prices")
 }
 
@@ -1618,7 +1619,8 @@ model PharmacyGoodsReceipt {
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
-  @@unique([tenantId, supplierId, invoiceNoKey, financialYear])
+  @@unique([tenantId, supplierId, invoiceNoKey, financialYear], map: "pharmacy_goods_receipts_invoice_fy_key")
+  @@index([tenantId, branchId, receivedDate(sort: Desc)], map: "pharmacy_goods_receipts_branch_date_idx")
   @@map("pharmacy_goods_receipts")
 }
 
@@ -1647,7 +1649,7 @@ model PharmacyStockBatch {
   lines     PharmacyGoodsReceiptLine[]
 
   @@unique([tenantId, id])
-  @@unique([tenantId, branchId, medicineId, batchNumber])
+  @@unique([tenantId, branchId, medicineId, batchNumber], map: "pharmacy_stock_batches_identity_key")
   @@unique([tenantId, id, branchId, medicineId])
   @@map("pharmacy_stock_batches")
 }
@@ -1681,6 +1683,8 @@ model PharmacyStockMovement {
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, batchId, createdAt, id], map: "pharmacy_stock_movements_batch_idx")
+  @@index([tenantId, receiptId], map: "pharmacy_stock_movements_receipt_idx")
   @@map("pharmacy_stock_movements")
 }
 
@@ -1715,8 +1719,9 @@ model PharmacyGoodsReceiptLine {
   medicine Medicine             @relation(fields: [tenantId, medicineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
-  @@unique([tenantId, receiptId, lineNo])
-  @@unique([tenantId, movementId])
+  @@unique([tenantId, receiptId, lineNo], map: "pharmacy_goods_receipt_lines_receipt_line_key")
+  @@unique([tenantId, movementId], map: "pharmacy_goods_receipt_lines_movement_key")
+  @@index([tenantId, batchId], map: "pharmacy_goods_receipt_lines_batch_idx")
   @@map("pharmacy_goods_receipt_lines")
 }
 
@@ -1785,26 +1790,28 @@ model PaymentMode {
 }
 
 model OpdSettings {
-  id                    String   @id @default(cuid())
-  tenantId              String   @map("tenant_id")
-  followUpFreeDays      Int      @default(7) @map("follow_up_free_days")
-  repeatVisitFreeHours  Int      @default(0) @map("repeat_visit_free_hours")
-  tokenPrefix           String   @default("T") @map("token_prefix")
-  timezone              String   @default("Asia/Kolkata")
-  taxEnabled            Boolean  @default(false) @map("tax_enabled")
-  taxName               String?  @map("tax_name")
-  taxRegistrationNo     String?  @map("tax_registration_no")
-  taxInclusive          Boolean  @default(false) @map("tax_inclusive")
+  id                      String   @id @default(cuid())
+  tenantId                String   @map("tenant_id")
+  followUpFreeDays        Int      @default(7) @map("follow_up_free_days")
+  repeatVisitFreeHours    Int      @default(0) @map("repeat_visit_free_hours")
+  tokenPrefix             String   @default("T") @map("token_prefix")
+  timezone                String   @default("Asia/Kolkata")
+  taxEnabled              Boolean  @default(false) @map("tax_enabled")
+  taxName                 String?  @map("tax_name")
+  taxRegistrationNo       String?  @map("tax_registration_no")
+  taxInclusive            Boolean  @default(false) @map("tax_inclusive")
   /// Default paper of new slip, receipt, prescription and report templates (A4 or A5).
-  defaultPrintPaper     String   @default("A5") @map("default_print_paper")
+  defaultPrintPaper       String   @default("A5") @map("default_print_paper")
   /// Print the patient card (label) automatically after payment (off by default).
-  patientCardAutoPrint  Boolean  @default(false) @map("patient_card_auto_print")
+  patientCardAutoPrint    Boolean  @default(false) @map("patient_card_auto_print")
   /// Convert pen writing to text on the hospital's own server (on by default; off when the engine is not installed).
-  handwritingConversion Boolean  @default(true) @map("handwriting_conversion")
+  handwritingConversion   Boolean  @default(true) @map("handwriting_conversion")
   /// Let a mouse write on the pen page of a computer (off by default; only a pen writes on a tablet).
-  penAllowMouse         Boolean  @default(false) @map("pen_allow_mouse")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  penAllowMouse           Boolean  @default(false) @map("pen_allow_mouse")
+  /// Days a lab test is remembered between the counter and the ward (1 to 30).
+  counterTestLookbackDays Int      @default(1) @map("counter_test_lookback_days")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1826,7 +1833,7 @@ model NumberSeriesSettings {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
-  @@unique([tenantId, series])
+  @@unique([tenantId, series], map: "number_series_settings_tenant_series_key")
   @@map("number_series_settings")
 }
 
@@ -2250,7 +2257,7 @@ model PatientRegistrationFee {
   billLine BillLine @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
-  @@unique([tenantId, billLineId])
+  @@unique([tenantId, billLineId], map: "patient_registration_fees_line_key")
   @@map("patient_registration_fees")
 }
 
@@ -2484,9 +2491,9 @@ model ConsultationVersion {
 
   inks ConsultationNoteInk[]
 
-  @@unique([tenantId, consultationId, versionNo])
-  @@unique([tenantId, consultationId, id])
-  @@index([tenantId, visitId])
+  @@unique([tenantId, consultationId, versionNo], map: "consultation_versions_number_key")
+  @@unique([tenantId, consultationId, id], map: "consultation_versions_tenant_consultation_id_key")
+  @@index([tenantId, visitId], map: "consultation_versions_visit_idx")
   @@map("consultation_versions")
 }
 
@@ -2535,7 +2542,7 @@ model ConsultationNoteInk {
   consultation Consultation         @relation(fields: [tenantId, consultationId, visitId, branchId], references: [tenantId, id, visitId, branchId], onDelete: Restrict)
   version      ConsultationVersion? @relation(fields: [tenantId, consultationId, versionId], references: [tenantId, consultationId, id], onDelete: Restrict)
 
-  @@index([tenantId, visitId])
+  @@index([tenantId, visitId], map: "consultation_note_inks_visit_idx")
   @@map("consultation_note_inks")
 }
 
@@ -2553,8 +2560,8 @@ model PatientViewLog {
   viewer   User     @relation("PatientViewLogViewer", fields: [tenantId, viewerUserId], references: [tenantId, id], onDelete: Restrict)
   patient  Patient  @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
 
-  @@index([tenantId, patientId, createdAt(sort: Desc)])
-  @@index([tenantId, viewerUserId, patientId, createdAt(sort: Desc)])
+  @@index([tenantId, patientId, createdAt(sort: Desc)], map: "patient_view_log_patient_idx")
+  @@index([tenantId, viewerUserId, patientId, createdAt(sort: Desc)], map: "patient_view_log_viewer_idx")
   @@map("patient_view_log")
 }
 
@@ -2693,7 +2700,7 @@ model TerminologyOverride {
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, key])
+  @@unique([tenantId, key], map: "terminology_overrides_key_key")
   @@map("terminology_overrides")
 }
 
@@ -2762,6 +2769,7 @@ model PharmacyOpeningImport {
   rows     PharmacyOpeningImportRow[]
 
   @@unique([tenantId, id])
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_opening_imports_branch_idx")
   @@map("pharmacy_opening_imports")
 }
 
@@ -2823,6 +2831,8 @@ model PharmacyRxViewLog {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_rx_view_log_branch_idx")
+  @@index([tenantId, consultationId, createdAt(sort: Desc)], map: "pharmacy_rx_view_log_consultation_idx")
   @@map("pharmacy_rx_view_log")
 }
 
@@ -2846,6 +2856,8 @@ model PharmacyTransfer {
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "pharmacy_transfers_key_key")
+  @@index([tenantId, fromBranchId, sentAt(sort: Desc)], map: "pharmacy_transfers_from_idx")
+  @@index([tenantId, toBranchId, sentAt(sort: Desc)], map: "pharmacy_transfers_to_idx")
   @@map("pharmacy_transfers")
 }
 
@@ -2889,6 +2901,7 @@ model PharmacyNotice {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_notices_branch_idx")
   @@map("pharmacy_notices")
 }
 
@@ -2920,6 +2933,8 @@ model PharmacyPurchaseOrder {
   @@unique([tenantId, id])
   @@unique([tenantId, number], map: "pharmacy_purchase_orders_number_key")
   @@unique([tenantId, idempotencyKey], map: "pharmacy_purchase_orders_idempotency_key")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_purchase_orders_branch_idx")
+  @@index([tenantId, supplierId], map: "pharmacy_purchase_orders_supplier_idx")
   @@map("pharmacy_purchase_orders")
 }
 
@@ -2957,6 +2972,7 @@ model PharmacyPoReceiptLine {
 
   @@unique([tenantId, id])
   @@unique([tenantId, receiptLineId], map: "pharmacy_po_receipt_lines_receipt_key")
+  @@index([tenantId, poLineId], map: "pharmacy_po_receipt_lines_po_line_idx")
   @@map("pharmacy_po_receipt_lines")
 }
 
@@ -2992,6 +3008,7 @@ model PharmacySupplierReturn {
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "pharmacy_supplier_returns_key_key")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_supplier_returns_branch_idx")
   @@map("pharmacy_supplier_returns")
 }
 
@@ -3011,6 +3028,7 @@ model PharmacySupplierReturnLine {
 
   @@unique([tenantId, id])
   @@unique([tenantId, returnId, lineNo], map: "pharmacy_supplier_return_lines_line_key")
+  @@unique([tenantId, returnId, batchId], map: "pharmacy_supplier_return_lines_batch_key")
   @@map("pharmacy_supplier_return_lines")
 }
 
@@ -3035,6 +3053,7 @@ model PharmacyStockAudit {
   lines    PharmacyStockAuditLine[]
 
   @@unique([tenantId, id])
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_stock_audits_branch_idx")
   @@map("pharmacy_stock_audits")
 }
 
@@ -3058,6 +3077,7 @@ model PharmacyStockAuditLine {
 
   @@unique([tenantId, id])
   @@unique([tenantId, auditId, lineNo], map: "pharmacy_stock_audit_lines_line_key")
+  @@unique([tenantId, auditId, batchId], map: "pharmacy_stock_audit_lines_batch_key")
   @@map("pharmacy_stock_audit_lines")
 }
 
@@ -3081,7 +3101,7 @@ model PharmacyBusinessProfile {
   footerText             String?  @map("footer_text")
   active                 Boolean  @default(true)
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -3104,6 +3124,7 @@ model PharmacyDrugLicence {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
+  @@unique([tenantId, profileId, number], map: "pharmacy_drug_licences_number_key")
   @@map("pharmacy_drug_licences")
 }
 
@@ -3185,6 +3206,7 @@ model PharmacySale {
   @@unique([tenantId, id, branchId], map: "pharmacy_sales_tenant_id_id_branch_key")
   @@unique([tenantId, profileId, saleNumber], map: "pharmacy_sales_number_key")
   @@unique([tenantId, idempotencyKey], map: "pharmacy_sales_idempotency_key")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_sales_branch_date_idx")
   @@map("pharmacy_sales")
 }
 
@@ -3229,6 +3251,8 @@ model PharmacySaleLine {
 
   @@unique([tenantId, id])
   @@unique([tenantId, saleId, lineNo], map: "pharmacy_sale_lines_line_key")
+  @@index([tenantId, medicineId], map: "pharmacy_sale_lines_medicine_idx")
+  @@index([tenantId, batchId], map: "pharmacy_sale_lines_batch_idx")
   @@map("pharmacy_sale_lines")
 }
 
@@ -3249,6 +3273,8 @@ model PharmacySalePayment {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, saleId], map: "pharmacy_sale_payments_sale_idx")
+  @@index([tenantId, branchId, paidAt], map: "pharmacy_sale_payments_branch_paid_idx")
   @@map("pharmacy_sale_payments")
 }
 
@@ -3268,6 +3294,8 @@ model PharmacyLedgerEntry {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, saleId], map: "pharmacy_ledger_entries_sale_idx")
+  @@index([tenantId, branchId, postedAt], map: "pharmacy_ledger_entries_branch_posted_idx")
   @@map("pharmacy_ledger_entries")
 }
 
@@ -3294,6 +3322,7 @@ model PharmacyScheduleRegisterEntry {
 
   @@unique([tenantId, id])
   @@unique([tenantId, saleLineId], map: "pharmacy_schedule_register_line_key")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_schedule_register_branch_idx")
   @@map("pharmacy_schedule_register")
 }
 
@@ -3317,6 +3346,7 @@ model PharmacyDueReceipt {
   @@unique([tenantId, id])
   @@unique([tenantId, profileId, receiptNumber], map: "pharmacy_due_receipts_number_key")
   @@unique([tenantId, idempotencyKey], map: "pharmacy_due_receipts_idempotency_key")
+  @@index([tenantId, customerId, createdAt(sort: Desc)], map: "pharmacy_due_receipts_customer_idx")
   @@map("pharmacy_due_receipts")
 }
 
@@ -3373,6 +3403,7 @@ model PharmacyOfferRedemption {
 
   @@unique([tenantId, id])
   @@unique([tenantId, saleId], map: "pharmacy_offer_redemptions_sale_key")
+  @@index([tenantId, offerId, customerId], map: "pharmacy_offer_redemptions_offer_idx")
   @@map("pharmacy_offer_redemptions")
 }
 
@@ -3402,6 +3433,8 @@ model PharmacyReturn {
   @@unique([tenantId, id])
   @@unique([tenantId, profileId, creditNoteNumber], map: "pharmacy_returns_number_key")
   @@unique([tenantId, idempotencyKey], map: "pharmacy_returns_idempotency_key")
+  @@index([tenantId, saleId], map: "pharmacy_returns_sale_idx")
+  @@index([tenantId, branchId, createdAt(sort: Desc)], map: "pharmacy_returns_branch_date_idx")
   @@map("pharmacy_returns")
 }
 
@@ -3425,6 +3458,7 @@ model PharmacyReturnLine {
 
   @@unique([tenantId, id])
   @@unique([tenantId, returnId, lineNo], map: "pharmacy_return_lines_line_key")
+  @@index([tenantId, saleLineId], map: "pharmacy_return_lines_sale_line_idx")
   @@map("pharmacy_return_lines")
 }
 
@@ -3445,6 +3479,8 @@ model PharmacyReturnRefund {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@index([tenantId, returnId], map: "pharmacy_return_refunds_return_idx")
+  @@index([tenantId, branchId, createdAt], map: "pharmacy_return_refunds_branch_idx")
   @@map("pharmacy_return_refunds")
 }
 
@@ -3460,6 +3496,7 @@ model PharmacyCounter {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId], map: "pharmacy_counters_tenant_id_id_branch_key")
   @@map("pharmacy_counters")
 }
 
@@ -3480,6 +3517,8 @@ model PharmacyShift {
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
+  @@unique([tenantId, id, branchId], map: "pharmacy_shifts_tenant_id_id_branch_key")
+  @@index([tenantId, branchId, openedAt(sort: Desc)], map: "pharmacy_shifts_branch_idx")
   @@map("pharmacy_shifts")
 }
 
@@ -3654,6 +3693,7 @@ model RadiologyStudy {
   @@index([tenantId, billId], map: "radiology_studies_bill_idx")
   @@index([tenantId, visitId], map: "radiology_studies_visit_idx")
   @@index([tenantId, patientId], map: "radiology_studies_patient_idx")
+  @@index([tenantId, branchId, status, emergency, createdAt], map: "radiology_studies_emergency_idx")
   @@map("radiology_studies")
 }
 
@@ -4156,6 +4196,8 @@ model IpdCancelRequest {
   tenantId       String                 @map("tenant_id")
   branchId       String                 @map("branch_id")
   admissionId    String                 @map("admission_id")
+  /// Set when the request is about one order, empty when it is about the admission.
+  ipdOrderId     String?                @map("ipd_order_id")
   reason         String
   status         IpdCancelRequestStatus @default(REQUESTED)
   requestedBy    String                 @map("requested_by")
@@ -4168,11 +4210,13 @@ model IpdCancelRequest {
   hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order     IpdOrder?    @relation(fields: [tenantId, ipdOrderId, admissionId], references: [tenantId, id, admissionId], onDelete: Restrict)
   requester User         @relation("IpdCancelRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
   decider   User?        @relation("IpdCancelDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "ipd_cancel_requests_idempotency_key")
+  @@index([tenantId, ipdOrderId], map: "ipd_cancel_requests_order_idx")
   @@index([tenantId, branchId, status, requestedAt], map: "ipd_cancel_requests_list_idx")
   @@index([tenantId, admissionId, requestedAt], map: "ipd_cancel_requests_admission_idx")
   @@map("ipd_cancel_requests")
@@ -4259,13 +4303,14 @@ model IpdOrder {
   cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
   cancelReason   String?   @map("cancel_reason")
 
-  admission IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  visit     OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  order     InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  doctor    DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
-  orderer   User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
-  doer      User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
-  canceller User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  admission      IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visit          OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order          InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  doctor         DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
+  orderer        User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  doer           User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
+  canceller      User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  cancelRequests IpdCancelRequest[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, admissionId])
@@ -4313,6 +4358,7 @@ model IpdCharge {
   @@unique([tenantId, reversesId], map: "ipd_charges_reverses_key")
   @@unique([tenantId, idempotencyKey], map: "ipd_charges_idempotency_key")
   @@index([tenantId, admissionId, chargeDate], map: "ipd_charges_admission_idx")
+  @@index([tenantId, ipdOrderId], map: "ipd_charges_order_idx")
   @@map("ipd_charges")
 }
 
@@ -4394,6 +4440,7 @@ model IpdDoctorVisitFee {
 
   @@unique([tenantId, id])
   @@index([tenantId, branchId, doctorProfileId, effectiveFrom], map: "ipd_doctor_visit_fees_doctor_idx")
+  @@index([tenantId, branchId, visitingDoctorId, effectiveFrom], map: "ipd_doctor_visit_fees_visiting_idx")
   @@map("ipd_doctor_visit_fees")
 }
 
@@ -4440,6 +4487,7 @@ model IpdTallyEntry {
   @@unique([tenantId, reversesId], map: "ipd_tally_entries_reverses_key")
   @@index([tenantId, admissionId, tallyDate], map: "ipd_tally_entries_admission_idx")
   @@index([tenantId, branchId, doctorProfileId, tallyDate], map: "ipd_tally_entries_doctor_idx")
+  @@index([tenantId, branchId, visitingDoctorId, tallyDate], map: "ipd_tally_entries_visiting_idx")
   @@map("ipd_tally_entries")
 }
 
@@ -4546,6 +4594,7 @@ model IpdVisitFeeOverride {
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "ipd_visit_fee_overrides_idempotency_key")
   @@unique([tenantId, tallyEntryId, number], map: "ipd_visit_fee_overrides_entry_key")
+  @@unique([tenantId, replacesChargeId], map: "ipd_visit_fee_overrides_charge_key")
   @@index([tenantId, admissionId], map: "ipd_visit_fee_overrides_admission_idx")
   @@map("ipd_visit_fee_overrides")
 }

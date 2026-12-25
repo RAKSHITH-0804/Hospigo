@@ -1,14 +1,25 @@
+import { OPD_SETTINGS_DEFAULTS } from '../modules/opd-masters/opd-settings.defaults';
 import type { TenantTx } from './tenant-db';
 
 /** The statuses of a patient who is still in hospital. */
 const IN_HOSPITAL = ['ADMITTED', 'DISCHARGE_REQUESTED'] as const;
 
-/** How long a test marked done still counts as charged, when the counter is about to bill the same one. */
-const DONE_STILL_ASKS_MS = 86_400_000;
+/**
+ * How long a lab test is remembered between the counter and the ward, as the hospital set it: a test billed this
+ * long before an admission, and an inpatient test marked done this long ago.
+ */
+export async function testLookbackMs(tx: TenantTx, tenantId: string): Promise<number> {
+  const row = await tx.opdSettings.findUnique({
+    where: { tenantId },
+    select: { counterTestLookbackDays: true },
+  });
+  const days = row?.counterTestLookbackDays ?? OPD_SETTINGS_DEFAULTS.counterTestLookbackDays;
+  return days * 86_400_000;
+}
 
 /**
  * Of these items, those an inpatient order has already charged to the admission: waiting (or a scan, whose order
- * stays ORDERED), or marked done in the last day. Keys are `${admissionId}:${chargeItemId}`.
+ * stays ORDERED), or marked done within the hospital's look-back days. Keys are `${admissionId}:${chargeItemId}`.
  */
 export async function orderedOnAdmission(
   tx: TenantTx,
@@ -18,6 +29,7 @@ export async function orderedOnAdmission(
   now: Date,
 ): Promise<Set<string>> {
   if (admissionIds.length === 0) return new Set();
+  const lookbackMs = await testLookbackMs(tx, tenantId);
   const rows = await tx.ipdOrder.findMany({
     where: {
       tenantId,
@@ -25,7 +37,7 @@ export async function orderedOnAdmission(
       chargeItemId: { in: chargeItemIds },
       OR: [
         { status: 'ORDERED' },
-        { status: 'DONE', doneAt: { gte: new Date(now.getTime() - DONE_STILL_ASKS_MS) } },
+        { status: 'DONE', doneAt: { gte: new Date(now.getTime() - lookbackMs) } },
       ],
     },
     select: { admissionId: true, chargeItemId: true },

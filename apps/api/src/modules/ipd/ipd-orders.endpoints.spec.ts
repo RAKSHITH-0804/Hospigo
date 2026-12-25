@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { FakeClock } from '../../common/clock';
-import { createOwnerPrisma } from '../../database/db-test.util';
+import type { Client } from 'pg';
+import { createOwnerPrisma, createPgClient } from '../../database/db-test.util';
 import { bootApp, createKit, prepareTestEnv } from '../../database/hospital-test-kit';
 import { ipdKit } from '../../database/ipd-test-kit';
 import { TECHNICIAN_PERMISSIONS, RADIOLOGIST_PERMISSIONS } from '../radiology-core/radiology-roles';
@@ -102,6 +103,7 @@ describe('inpatient orders (hospigo_test)', () => {
       xray: await item('XR1', 'X-ray chest PA view', XRAY, true),
       knee: await item('XR2', 'X-ray knee', 50_000, true),
       free: await item('FRE', 'Camp blood group', 0),
+      freeScan: await item('XR0', 'X-ray camp screening', 0, true),
       unpriced: await item('UNP', 'Serum ferritin', null),
     };
     const person = (name: string, permissions: string[], branch = c.h.main) =>
@@ -547,6 +549,73 @@ describe('inpatient orders (hospigo_test)', () => {
     }
   });
 
+  it('the hospital says how long a lab test is remembered, at the counter and on the ward', async () => {
+    const days = (counterTestLookbackDays: number) =>
+      owner.opdSettings.update({
+        where: { tenantId: c.h.tenant },
+        data: { counterTestLookbackDays },
+      });
+    const later = (hours: number) => clock.set(new Date(NOW.getTime() + hours * 3_600_000));
+    const admitFrom = async (patientId: string, hours: number) =>
+      (
+        await post('admissions', c.reception, {
+          patientId,
+          source: 'OPD',
+          consultantId: c.doctorId,
+          reason: 'Observation',
+          mlc: false,
+          insured: false,
+          idempotencyKey: key(),
+          admittedAt: new Date(NOW.getTime() + hours * 3_600_000).toISOString(),
+        }).expect(201)
+      ).body as { id: string };
+    const fresh = async () => {
+      const before = await admit(c, 0, null);
+      await post(`admissions/${before.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
+      return { patientId: before.patientId, opd: await opdOrders(before.patientId, [c.items.cbc]) };
+    };
+    try {
+      // paid at the counter two days before the admission: forgotten after one day, warned within three.
+      // The database dates a bill with its own clock, so the admission is placed from that moment.
+      const paid = await fresh();
+      await counterBill(paid.opd.visitId, [paid.opd.orders[c.items.cbc]!]).expect(201);
+      const { createdAt } = await owner.bill.findFirstOrThrow({
+        where: { visitId: paid.opd.visitId, billType: 'INVESTIGATION' },
+      });
+      const after = (createdAt.getTime() - NOW.getTime()) / 3_600_000 + 48;
+      later(after);
+      const a = await admitFrom(paid.patientId, after);
+      await days(3);
+      const warned = await raise(a.id, [c.items.cbc]).expect(409);
+      expect(warned.body.reason).toBe('PAID_AT_COUNTER');
+      await days(1);
+      await raise(a.id, [c.items.cbc]).expect(201);
+
+      // marked done on the ward two days ago: the counter still asks within three days, not after one
+      later(0);
+      const done = await fresh();
+      const b = await admitFrom(done.patientId, 0);
+      await raise(b.id, [c.items.cbc], { confirm: true }).expect(201);
+      const order = await orderOf(b.id, 'Complete blood count');
+      await post(`orders/${order.id}/done`, c.wardNurse).expect(200);
+      later(48);
+      const ids = [done.opd.orders[c.items.cbc]!];
+      await days(3);
+      const refused = await counterBill(done.opd.visitId, ids, { confirmAdmitted: true }).expect(
+        409,
+      );
+      expect(refused.body.code).toBe('ORDERED_ON_ADMISSION');
+      await days(1);
+      await counterBill(done.opd.visitId, ids, { confirmAdmitted: true }).expect(201);
+    } finally {
+      clock.set(NOW);
+      await days(1);
+    }
+    // the database holds the same limits
+    await expect(days(0)).rejects.toThrow(/opd_settings_counter_test_lookback_chk/);
+    await expect(days(31)).rejects.toThrow(/opd_settings_counter_test_lookback_chk/);
+  });
+
   it('reception raises no scan order for an admitted patient of its branch', async () => {
     const a = await patient();
     const refused = await send('/radiology/orders/reception', c.counter, {
@@ -754,7 +823,27 @@ describe('inpatient orders (hospigo_test)', () => {
     ]);
     await owner.rolePermission.createMany({ data: gone });
 
+    const lines = (action: string) =>
+      owner.auditLog.findMany({
+        where: { tenantId: c.h.tenant, action },
+        orderBy: { createdAt: 'desc' },
+      });
+    const opened = (await lines('IPD_ORDER_REPORT_DOWNLOAD')).filter((l) => l.result === 'SUCCESS');
+    const reportLines = (await lines('RADIOLOGY_REPORT_VIEW')).length;
     const file = await get(path, c.wardNurse).expect(200);
+    // "opened a report" with the IP number, beside the report's own line
+    const written = (await lines('IPD_ORDER_REPORT_DOWNLOAD')).filter(
+      (l) => l.result === 'SUCCESS',
+    );
+    expect(written).toHaveLength(opened.length + 1);
+    expect(written[0]).toMatchObject({
+      entityType: 'IPD_ADMISSION',
+      entityId: a.id,
+      entityLabel: a.ipNumber,
+      actionType: 'DOWNLOAD',
+    });
+    expect(Object.keys(written[0]!.metadata as object).sort()).toEqual(['method', 'route']);
+    expect((await lines('RADIOLOGY_REPORT_VIEW')).length).toBe(reportLines + 1);
     expect(file.headers['content-type']).toContain('application/pdf');
     expect((await orderOf(a.id, 'X-ray chest PA view')).reportOpened).toBe(true);
     // the doctor's own opening clears the bell
@@ -828,27 +917,37 @@ describe('inpatient orders (hospigo_test)', () => {
 
   // ------------------------------------------------------------------------------ cancel, not done
 
-  it('cancels a waiting scan by who may order, and a lab test only by an Admin', async () => {
+  it('cancels a waiting order by reception or an Admin, and a test marked done only by an Admin', async () => {
     const a = await patient();
     await raise(a.id, [c.items.xray, c.items.cbc], { confirm: true }).expect(201);
     const scan = await orderOf(a.id, 'X-ray chest PA view');
     const lab = await orderOf(a.id, 'Complete blood count');
-    const nurseView = await listed(a.id, c.wardNurse);
-    expect(
+    const may = async (token: string) =>
       Object.fromEntries(
-        nurseView.orders.map((o: { id: string; canCancel: boolean }) => [o.id, o.canCancel]),
-      ),
-    ).toEqual({ [scan.id]: true, [lab.id]: false });
-    await post(`orders/${scan.id}/cancellation`, c.wardNurse, {}).expect(400);
-    await post(`orders/${scan.id}/cancellation`, c.counter, { reason: 'No' }).expect(403);
-    await post(`orders/${scan.id}/cancellation`, other.wardNurse, { reason: 'No' }).expect(404);
-    const refused = await post(`orders/${lab.id}/cancellation`, c.wardNurse, {
-      reason: 'Wrong patient',
-    }).expect(403);
-    expect(refused.body.reason).toBe('CANCEL_NEEDS_ADMIN');
+        (await listed(a.id, token)).orders.map(
+          (o: { id: string; canCancel: boolean; canAskCancel: boolean }) => [
+            o.id,
+            [o.canCancel, o.canAskCancel],
+          ],
+        ),
+      );
+    for (const token of [c.wardNurse, c.orderDoctor]) {
+      expect(await may(token)).toEqual({ [scan.id]: [false, true], [lab.id]: [false, true] });
+    }
+    for (const token of [c.counter, c.admin]) {
+      expect((await may(token))[scan.id][0]).toBe(true);
+      expect((await may(token))[lab.id][0]).toBe(true);
+    }
+    // a nurse or doctor is refused outright, for a scan and for a test
+    for (const token of [c.wardNurse, c.orderDoctor, c.tech]) {
+      await post(`orders/${scan.id}/cancellation`, token, { reason: 'No' }).expect(403);
+      await post(`orders/${lab.id}/cancellation`, token, { reason: 'No' }).expect(403);
+    }
+    await post(`orders/${scan.id}/cancellation`, c.counter, {}).expect(400);
+    await post(`orders/${scan.id}/cancellation`, other.counter, { reason: 'No' }).expect(404);
 
-    await post(`orders/${scan.id}/cancellation`, c.wardNurse, { reason: 'Not needed' }).expect(200);
-    await post(`orders/${scan.id}/cancellation`, c.wardNurse, { reason: 'Not needed' }).expect(200);
+    await post(`orders/${scan.id}/cancellation`, c.counter, { reason: 'Not needed' }).expect(200);
+    await post(`orders/${scan.id}/cancellation`, c.counter, { reason: 'Not needed' }).expect(200);
     await post(`orders/${scan.id}/cancellation`, c.admin, { reason: 'Again' }).expect(409);
     const study = await studyOf(a.id, c.items.xray);
     expect(study.status).toBe('NOT_DONE');
@@ -864,6 +963,11 @@ describe('inpatient orders (hospigo_test)', () => {
     await post(`orders/${lab.id}/done`, c.wardNurse).expect(200);
     await post(`orders/${lab.id}/done`, c.wardNurse).expect(200);
     expect((await orderOf(a.id, 'Complete blood count')).status).toBe('DONE');
+    // reception cancels only what still waits
+    const done = await post(`orders/${lab.id}/cancellation`, c.counter, {
+      reason: 'Sample lost',
+    }).expect(403);
+    expect(done.body.reason).toBe('CANCEL_NEEDS_ADMIN');
     await post(`orders/${lab.id}/cancellation`, c.admin, { reason: 'Sample lost' }).expect(200);
     expect(await live(a.id)).toEqual([]);
     const all = await listed(a.id);
@@ -895,7 +999,7 @@ describe('inpatient orders (hospigo_test)', () => {
       const scan = await orderOf(a.id, 'X-ray chest PA view');
       const study = await studyOf(a.id, c.items.xray);
       const [cancelled, started] = await Promise.all([
-        post(`orders/${scan.id}/cancellation`, c.wardNurse, { reason: 'Not needed' }),
+        post(`orders/${scan.id}/cancellation`, c.counter, { reason: 'Not needed' }),
         send(`/radiology/studies/${study.id}/start`, c.tech, { contrastUsed: false }),
       ]);
       expect([cancelled.status, started.status].sort()).toEqual([200, 409]);
@@ -968,7 +1072,13 @@ describe('inpatient orders (hospigo_test)', () => {
       expect(desk).not.toHaveProperty(figure);
       expect(desk).not.toHaveProperty(`${figure}Files`);
     }
-    await post(`orders/${scan.id}/cancellation`, c.nurseEast, { reason: 'No' }).expect(404);
+    const eastDesk = await kit.person(c.h, 'eastdesk', [c.h.east], {
+      scope: 'BRANCH',
+      permissions: template('RECEPTIONIST'),
+    });
+    await post(`orders/${scan.id}/cancellation`, eastDesk.token(c.h.east), { reason: 'No' }).expect(
+      404,
+    );
     await post(`orders/${lab.id}/done`, c.nurseEast).expect(404);
     const radiology = await owner.module.findUniqueOrThrow({ where: { code: 'RADIOLOGY' } });
     await owner.branchModule.create({
@@ -1021,5 +1131,429 @@ describe('inpatient orders (hospigo_test)', () => {
       note: 'x',
       idempotencyKey: key(),
     }).expect(403);
+  });
+
+  // ------------------------------------------------------------------------------ asking to cancel
+
+  describe('asking to cancel an order', () => {
+    let appDb: Client;
+    beforeAll(async () => {
+      appDb = createPgClient('app');
+      await appDb.connect();
+    });
+    afterAll(async () => {
+      await appDb.end();
+    });
+
+    const ask = (orderId: string, token = c.wardNurse, extra: object = {}) =>
+      post(`orders/${orderId}/cancellation-requests`, token, {
+        reason: 'Ordered by mistake',
+        idempotencyKey: key(),
+        ...extra,
+      });
+    const approve = (id: string, token = c.admin, body: object = {}) =>
+      post(`cancellation-requests/${id}/approve`, token, body);
+    const reject = (id: string, token = c.admin) =>
+      post(`cancellation-requests/${id}/reject`, token, { note: 'It is needed' });
+    const requests = (orderId: string) =>
+      owner.ipdCancelRequest.findMany({
+        where: { ipdOrderId: orderId },
+        orderBy: { requestedAt: 'asc' },
+      });
+    const count = async (token = c.admin) =>
+      (await get('waiting/cancellations', token).expect(200)).body.count as number;
+    const person = (name: string, permissions: string[]) =>
+      kit.person(c.h, name, [c.h.main], { scope: 'BRANCH', permissions });
+
+    /** A new admission with one order of each item. */
+    async function ordered(...names: Array<keyof Cast['items']>) {
+      const a = await patient();
+      await raise(
+        a.id,
+        names.map((n) => c.items[n]),
+        { confirm: true },
+      ).expect(201);
+      const rows = await owner.ipdOrder.findMany({ where: { admissionId: a.id } });
+      return {
+        a,
+        ids: names.map((n) => rows.find((r) => r.chargeItemId === c.items[n])!.id),
+      };
+    }
+
+    /** One application-login transaction of this hospital. */
+    async function appTx(sql: string, values: unknown[]) {
+      await appDb.query('BEGIN');
+      try {
+        await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+        await appDb.query(sql, values);
+        await appDb.query('COMMIT');
+      } catch (error) {
+        await appDb.query('ROLLBACK');
+        throw error;
+      }
+    }
+
+    it('takes a request from a nurse or doctor, once, and approving cancels with one reversal', async () => {
+      const before = await count();
+      const { a, ids } = await ordered('cbc', 'xray');
+      const [lab, scan] = ids as [string, string];
+      await ask(scan, c.counter).expect(403);
+      await ask(scan, c.tech).expect(403);
+      await ask(scan, c.nurseEast).expect(404);
+      await ask(scan, other.wardNurse).expect(404);
+      await ask(scan, c.wardNurse, { reason: ' ' }).expect(400);
+
+      const press = { reason: 'Ordered by mistake', idempotencyKey: key() };
+      const made = await ask(scan, c.wardNurse, press).expect(201);
+      expect((await ask(scan, c.wardNurse, press).expect(201)).body.id).toBe(made.body.id);
+      expect((await ask(scan, c.orderDoctor).expect(409)).body.reason).toBe(
+        'CANCELLATION_ALREADY_ASKED',
+      );
+      expect((await ask(lab, c.wardNurse, press).expect(409)).body.reason).toBe(
+        'REQUEST_KEY_REUSED',
+      );
+      // nothing changed yet, and nothing is blocked
+      expect((await live(a.id)).sort()).toEqual([LAB, XRAY]);
+      expect(await count()).toBe(before + 1);
+      const seen = (await listed(a.id, c.wardNurse)).orders.find(
+        (o: { id: string }) => o.id === scan,
+      );
+      expect(seen).toMatchObject({
+        canAskCancel: false,
+        cancelRequest: { status: 'REQUESTED', reason: 'Ordered by mistake' },
+      });
+      const shown = (await get('cancellation-requests', c.admin).expect(200)).body.waiting.find(
+        (r: { id: string }) => r.id === made.body.id,
+      );
+      expect(shown).toMatchObject({
+        orderName: 'X-ray chest PA view',
+        orderPricePaise: XRAY,
+        bed: null,
+        mine: false,
+      });
+      // the admission's own list of requests does not take it over
+      const file = (await get(`admissions/${a.id}`, c.admin).expect(200)).body;
+      expect(file.cancelRequests).toEqual([]);
+
+      await approve(made.body.id, c.wardNurse).expect(403);
+      await approve(made.body.id, other.admin).expect(404);
+      await approve(made.body.id).expect(200);
+      await approve(made.body.id).expect(200);
+      expect(await live(a.id)).toEqual([LAB]);
+      const reversals = await owner.ipdCharge.count({
+        where: { ipdOrderId: scan, entryType: 'REVERSAL' },
+      });
+      expect(reversals).toBe(1);
+      expect((await studyOf(a.id, c.items.xray)).status).toBe('NOT_DONE');
+      const row = await owner.ipdOrder.findUniqueOrThrow({ where: { id: scan } });
+      expect(row).toMatchObject({
+        status: 'CANCELLED',
+        cancelReason: 'Ordered by mistake',
+        cancelledBy: c.adminId,
+      });
+      expect((await requests(scan))[0]).toMatchObject({
+        status: 'APPROVED',
+        decidedBy: c.adminId,
+      });
+      expect(await count()).toBe(before);
+      // the log names the act and the IP number, never the test
+      const lines = await owner.auditLog.findMany({
+        where: {
+          tenantId: c.h.tenant,
+          entityId: a.id,
+          action: { startsWith: 'IPD_ORDER_CANCELLATION' },
+        },
+      });
+      expect(lines.map((l) => l.action).sort()).toEqual([
+        'IPD_ORDER_CANCELLATION',
+        'IPD_ORDER_CANCELLATION_APPROVE',
+        'IPD_ORDER_CANCELLATION_REQUEST_CREATE',
+      ]);
+      expect(lines.every((l) => l.entityLabel === a.ipNumber)).toBe(true);
+    });
+
+    it('declines with a note, never by who asked, and may be asked again', async () => {
+      const { a, ids } = await ordered('cbc');
+      const [lab] = ids as [string];
+      // holds both the right to order and the Admin's right: may ask, never decide their own
+      const both = await person('headnurse', [
+        'ipd.admissions.read',
+        'ipd.orders.raise',
+        'ipd.discounts.approve',
+      ]);
+      const mine = await ask(lab, both.token(c.h.main)).expect(201);
+      for (const answer of [approve, reject]) {
+        const own = await answer(mine.body.id, both.token(c.h.main)).expect(409);
+        expect(own.body.reason).toBe('OWN_REQUEST');
+      }
+      await post(`cancellation-requests/${mine.body.id}/reject`, c.admin, {}).expect(400);
+      await reject(mine.body.id).expect(200);
+      expect(await live(a.id)).toEqual([LAB]);
+      expect((await approve(mine.body.id).expect(409)).body.reason).toBe('ALREADY_DECIDED');
+      const seen = (await listed(a.id, c.wardNurse)).orders[0];
+      expect(seen).toMatchObject({
+        canAskCancel: true,
+        cancelRequest: { status: 'DECLINED', note: 'It is needed' },
+      });
+      await ask(lab).expect(201);
+    });
+
+    it('gives each right only its own kind of request', async () => {
+      const { ids } = await ordered('cbc');
+      const order = (await ask(ids[0]!).expect(201)).body.id as string;
+      const stay = await patient();
+      const admission = (
+        await post(`admissions/${stay.id}/cancellation-requests`, c.reception, {
+          reason: 'Wrong patient',
+          idempotencyKey: key(),
+        }).expect(201)
+      ).body.id as string;
+      const setup = (await person('setuponly', ['ipd.setup.write'])).token(c.h.main);
+      const money = (await person('discountonly', ['ipd.discounts.approve'])).token(c.h.main);
+      const waiting = async (token: string) =>
+        (await get('cancellation-requests', token).expect(200)).body.waiting.map(
+          (r: { id: string }) => r.id,
+        ) as string[];
+      expect(await waiting(setup)).toContain(admission);
+      expect(await waiting(setup)).not.toContain(order);
+      expect(await waiting(money)).toContain(order);
+      expect(await waiting(money)).not.toContain(admission);
+      expect((await count(setup)) + (await count(money))).toBe(await count());
+      await approve(order, setup).expect(403);
+      await reject(order, setup).expect(403);
+      await approve(admission, money).expect(403);
+      await reject(admission, money).expect(403);
+      await reject(order, money).expect(200);
+      await reject(admission, setup).expect(200);
+    });
+
+    it('runs the checks of a direct cancel at asking and at approval, and waits when refused', async () => {
+      const { a, ids } = await ordered('knee');
+      const [knee] = ids as [string];
+      const made = (await ask(knee).expect(201)).body.id as string;
+      await post(`admissions/${a.id}/discounts`, c.admin, {
+        amountPaise: 50_000,
+        reason: 'Concession',
+        idempotencyKey: key(),
+      }).expect(201);
+      expect((await approve(made).expect(409)).body.reason).toBe('DISCOUNT_ABOVE_CHARGES');
+      expect((await requests(knee))[0]!.status).toBe('REQUESTED');
+      expect((await studyOf(a.id, c.items.knee)).status).toBe('BILLED');
+      await reject(made).expect(200);
+      expect((await ask(knee).expect(409)).body.reason).toBe('DISCOUNT_ABOVE_CHARGES');
+    });
+
+    it('cannot cancel a started scan, and closes the request when the scan is done', async () => {
+      const { a, ids } = await ordered('xray');
+      const [scan] = ids as [string];
+      const made = (await ask(scan).expect(201)).body.id as string;
+      const study = await studyOf(a.id, c.items.xray);
+      await send(`/radiology/studies/${study.id}/start`, c.tech, { contrastUsed: false }).expect(
+        200,
+      );
+      for (const token of [c.counter, c.admin]) {
+        const refused = await post(`orders/${scan}/cancellation`, token, { reason: 'No' });
+        expect(refused.body.reason).toBe('SCAN_STARTED');
+      }
+      expect((await approve(made).expect(409)).body.reason).toBe('SCAN_STARTED');
+      expect((await requests(scan))[0]!.status).toBe('REQUESTED');
+
+      await send(`/radiology/studies/${study.id}/complete`, c.tech, {}).expect(200);
+      expect((await requests(scan))[0]!.status).toBe('CLOSED');
+      expect((await approve(made).expect(409)).body.reason).toBe('ALREADY_DECIDED');
+      // a scan already done is cancelled by nobody, and takes no request
+      for (const token of [c.counter, c.admin]) {
+        const refused = await post(`orders/${scan}/cancellation`, token, { reason: 'No' });
+        expect(refused.body.reason).toBe('SCAN_DONE');
+      }
+      expect((await ask(scan).expect(409)).body.reason).toBe('SCAN_DONE');
+      expect(await live(a.id)).toEqual([XRAY]);
+      const seen = (await listed(a.id, c.counter)).orders[0];
+      expect(seen).toMatchObject({ canCancel: false, doneScanNoCancel: true });
+    });
+
+    it('closes the request when the order is cancelled, marked done or marked not done', async () => {
+      const { a, ids } = await ordered('cbc', 'sugar', 'knee');
+      const [cbc, sugar, knee] = ids as [string, string, string];
+      const made = [];
+      for (const id of ids) made.push((await ask(id).expect(201)).body.id as string);
+      await post(`orders/${cbc}/cancellation`, c.counter, { reason: 'Not needed' }).expect(200);
+      await post(`orders/${sugar}/done`, c.wardNurse).expect(200);
+      const study = await studyOf(a.id, c.items.knee);
+      await post(`scans/${study.id}/not-done`, c.tech, { reason: 'No show' }).expect(200);
+      for (const id of [cbc, sugar, knee]) {
+        expect((await requests(id))[0]!.status).toBe('CLOSED');
+      }
+      expect((await approve(made[1]!).expect(409)).body.reason).toBe('ALREADY_DECIDED');
+      expect((await ask(sugar).expect(409)).body.reason).toBe('ORDER_CLOSED');
+      expect((await ask(cbc).expect(409)).body.reason).toBe('ORDER_CLOSED');
+    });
+
+    /** Waits until another connection of this database is held up by a lock (at most five seconds). */
+    async function somethingWaits(db: Client) {
+      for (let tries = 0; tries < 100; tries += 1) {
+        const { rows } = await db.query(
+          `SELECT 1 FROM pg_locks l JOIN pg_stat_activity s ON s.pid = l.pid
+            WHERE NOT l.granted AND s.datname = current_database()`,
+        );
+        if (rows.length > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('nothing waited for a lock');
+    }
+
+    it('closes a request that is still being written when the scan is finished', async () => {
+      const { a, ids } = await ordered('xray');
+      const [scan] = ids as [string];
+      const study = await studyOf(a.id, c.items.xray);
+      await appDb.query('BEGIN');
+      let finishing: Promise<{ status: number }>;
+      try {
+        await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+        await appDb.query(
+          `INSERT INTO ipd_cancel_requests (id, tenant_id, branch_id, admission_id, ipd_order_id,
+             reason, requested_by, requested_at, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, 'why', $6, now(), $1)`,
+          [`slow-${a.id}`, c.h.tenant, c.h.main, a.id, scan, c.wardNurseId],
+        );
+        finishing = send(`/radiology/studies/${study.id}/complete`, c.tech, {}).then((r) => r);
+        // the finish waits for the request: it cannot miss it
+        await somethingWaits(appDb);
+      } finally {
+        await appDb.query('COMMIT');
+      }
+      expect((await finishing).status).toBe(200);
+      expect((await requests(scan)).map((r) => r.status)).toEqual(['CLOSED']);
+    });
+
+    it('takes no request from who asks while the scan is being finished', async () => {
+      const { a, ids } = await ordered('xray');
+      const [scan] = ids as [string];
+      const study = await studyOf(a.id, c.items.xray);
+      await appDb.query('BEGIN');
+      let asking: Promise<{ status: number; body: { reason?: string } }>;
+      try {
+        await appDb.query(`SELECT set_config('app.tenant_id', $1, true)`, [c.h.tenant]);
+        await appDb.query('SELECT 1 FROM ipd_admissions WHERE id = $1 FOR NO KEY UPDATE', [a.id]);
+        asking = ask(scan).then((r) => r);
+        await somethingWaits(appDb);
+        await send(`/radiology/studies/${study.id}/complete`, c.tech, {}).expect(200);
+      } finally {
+        await appDb.query('COMMIT');
+      }
+      const answer = await asking;
+      expect([answer.status, answer.body.reason]).toEqual([409, 'SCAN_DONE']);
+      expect(await requests(scan)).toEqual([]);
+    });
+
+    it('keeps one answer when two things happen at once', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const { a, ids } = await ordered('xray', 'cbc');
+        const [scan, lab] = ids as [string, string];
+        const asked = await Promise.all([ask(scan), ask(scan, c.orderDoctor)]);
+        expect(asked.map((r) => r.status).sort()).toEqual([201, 409]);
+        const made = asked.find((r) => r.status === 201)!.body.id as string;
+        const study = await studyOf(a.id, c.items.xray);
+        const [approved, done] = await Promise.all([
+          approve(made),
+          send(`/radiology/studies/${study.id}/complete`, c.tech, {}),
+        ]);
+        expect([approved.status, done.status].sort()).toEqual([200, 409]);
+        const [request] = await requests(scan);
+        expect(request!.status).toBe(approved.status === 200 ? 'APPROVED' : 'CLOSED');
+
+        const test = (await ask(lab).expect(201)).body.id as string;
+        const [one, two] = await Promise.all([
+          approve(test),
+          post(`orders/${lab}/cancellation`, c.counter, { reason: 'Not needed' }),
+        ]);
+        expect([one.status, two.status].sort()).toEqual([200, 409]);
+        expect(await live(a.id)).toEqual(approved.status === 200 ? [] : [XRAY]);
+      }
+    });
+
+    it('keeps the admission and its orders from contradicting each other', async () => {
+      const { a, ids } = await ordered('cbc');
+      const made = (await ask(ids[0]!).expect(201)).body.id as string;
+      // the admission cannot be cancelled, nor asked about, over a waiting order
+      const asked = await post(`admissions/${a.id}/cancellation-requests`, c.reception, {
+        reason: 'Wrong patient',
+        idempotencyKey: key(),
+      }).expect(409);
+      expect(asked.body.reason).toBe('HAS_ORDERS');
+      await approve(made).expect(200);
+      await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Error' }).expect(200);
+    });
+
+    it('refuses to cancel an admission with a finished free scan, with or without a work item', async () => {
+      const { a } = await ordered('freeScan');
+      const study = await studyOf(a.id, c.items.freeScan);
+      await send(`/radiology/studies/${study.id}/complete`, c.tech, {}).expect(200);
+      expect(await charges(a.id)).toEqual([]);
+      const refused = await post(`admissions/${a.id}/cancel`, c.admin, { reason: 'Error' });
+      expect([refused.status, refused.body.reason]).toEqual([409, 'HAS_ORDERS']);
+
+      const off = { tenantId: c.h.tenant, module: { code: 'RADIOLOGY' } };
+      await owner.branchModule.updateMany({ where: off, data: { enabledByIndigo: false } });
+      try {
+        const b = await ordered('freeScan', 'xray');
+        for (const id of b.ids) await post(`orders/${id}/done`, c.wardNurse).expect(200);
+        for (const token of [c.counter, c.admin]) {
+          for (const id of b.ids) {
+            const late = await post(`orders/${id}/cancellation`, token, { reason: 'No' });
+            expect([late.status, late.body.reason]).toEqual([409, 'SCAN_DONE']);
+          }
+        }
+        expect(await live(b.a.id)).toEqual([XRAY]);
+        const [seen] = (await listed(b.a.id, c.admin)).orders;
+        expect(seen).toMatchObject({ canCancel: false, doneScanNoCancel: true });
+        const kept = await post(`admissions/${b.a.id}/cancel`, c.admin, { reason: 'Error' });
+        expect(kept.body.reason).toBe('HAS_ORDERS');
+        // the database holds it too
+        await expect(
+          appTx(
+            `UPDATE ipd_orders SET status = 'CANCELLED', cancelled_by = $2, cancelled_at = now(),
+               cancel_reason = 'x' WHERE id = $1`,
+            [b.ids[0], c.adminId],
+          ),
+        ).rejects.toThrow(/a scan already done is not cancelled/);
+      } finally {
+        await owner.branchModule.updateMany({ where: off, data: { enabledByIndigo: true } });
+      }
+    });
+
+    it('holds the rules of a request in the database too', async () => {
+      const { a, ids } = await ordered('cbc', 'xray');
+      const [lab, scan] = ids as [string, string];
+      let n = 0;
+      const insert = (orderId: string) =>
+        appTx(
+          `INSERT INTO ipd_cancel_requests (id, tenant_id, branch_id, admission_id, ipd_order_id,
+             reason, requested_by, requested_at, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, 'why', $6, now(), $1)`,
+          [`raw-${a.id}-${(n += 1)}`, c.h.tenant, c.h.main, a.id, orderId, c.wardNurseId],
+        );
+      await insert(lab);
+      await expect(insert(lab)).rejects.toThrow(/ipd_cancel_requests_one_waiting_order_key/);
+      const study = await studyOf(a.id, c.items.xray);
+      await send(`/radiology/studies/${study.id}/start`, c.tech, { contrastUsed: false }).expect(
+        200,
+      );
+      await expect(insert(scan)).rejects.toThrow(/only a waiting order takes a cancel request/);
+
+      const [request] = await requests(lab);
+      const set = (values: string) =>
+        appTx(
+          `UPDATE ipd_cancel_requests SET ${values}, decided_by = $2, decided_at = now()
+            WHERE id = $1`,
+          [request!.id, c.adminId],
+        );
+      await expect(set(`status = 'APPROVED'`)).rejects.toThrow(/must leave the order cancelled/);
+      await expect(set(`status = 'CLOSED'`)).rejects.toThrow(/no longer waits/);
+      // the order of a request never changes, also for the owner
+      await expect(
+        owner.ipdCancelRequest.update({ where: { id: request!.id }, data: { ipdOrderId: scan } }),
+      ).rejects.toThrow(/what was asked is never changed/);
+    });
   });
 });

@@ -26,6 +26,13 @@ const nextConfig: NextConfig = {
   devIndicators: {
     position: 'bottom-right',
   },
+  /** The money screens moved to Billing. The old addresses still work and keep the whole query string. */
+  async redirects() {
+    return [
+      { source: '/app/opd/reports', destination: '/app/billing/collection', permanent: false },
+      { source: '/app/opd/refunds', destination: '/app/billing/refunds', permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: '/forgot-password', headers: AUTH_LINK_HEADERS },

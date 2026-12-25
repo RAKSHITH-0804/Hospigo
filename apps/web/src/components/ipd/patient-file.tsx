@@ -15,6 +15,7 @@ import {
   RefundNowDialog,
   RefundRequestDialog,
 } from '@/components/ipd/money-dialogs';
+import { EarlierResults } from '@/components/ipd/earlier-results';
 import {
   BedHistory,
   chargeLabel,
@@ -211,6 +212,7 @@ export function PatientFile({
   canDeposit = false,
   canAskRefund = false,
   canOrder = false,
+  canSheets = false,
   initialTab = 'overview',
   money = null,
   tally = null,
@@ -231,6 +233,8 @@ export function PatientFile({
   canAskRefund?: boolean;
   /** ipd.orders.raise */
   canOrder?: boolean;
+  /** ipd.sheets.read: the results from before this admission. */
+  canSheets?: boolean;
   /** The tab a link may open the file on. */
   initialTab?: string;
   /** Present with ipd.tally.write, ipd.tally.sign or ipd.charges.read. */
@@ -333,6 +337,7 @@ export function PatientFile({
   const tabs = [
     { value: 'overview', label: copy.tabOverview },
     { value: 'orders', label: copy.tabOrders },
+    ...(canSheets ? [{ value: 'earlier', label: copy.tabEarlier }] : []),
     ...(money ? [{ value: 'charges', label: copy.tabCharges }] : []),
     ...(tally ? [{ value: 'tally', label: staffCopy.ipd.tally.tab }] : []),
   ];
@@ -616,6 +621,12 @@ export function PatientFile({
             onOrder={() => setDialog('order')}
             onChanged={() => void reload()}
           />
+        </TabPanel>
+      ) : null}
+
+      {canSheets && tab === 'earlier' ? (
+        <TabPanel when="earlier" value={tab} idBase="ipd-file">
+          <EarlierResults admissionId={file.id} />
         </TabPanel>
       ) : null}
 

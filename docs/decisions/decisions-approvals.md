@@ -126,6 +126,11 @@ Not covered, because the database cannot know it (**for Rakshith to accept**, th
 Verdict: safe to approve. It needs the migration and both servers restarted together: an API started before the
 migration has no table, and one running the old code would cancel without closing a request.
 
+## Later: requests about one order
+
+The same table now also carries requests to cancel one inpatient order:
+[the cancel rule](decisions-inpatient-orders.md). The Approvals screen also opens for `ipd.discounts.approve`.
+
 ## Follow-ups (noticed, not fixed)
 
 - Unsigned tally entries of a doctor who is switched off or has left the branch can never be signed (only the

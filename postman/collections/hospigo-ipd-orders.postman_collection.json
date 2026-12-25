@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo inpatient orders",
-    "description": "Run the whole collection in order. A nurse orders a lab test and a scan from a patient file, each charged to the admission; the double-bill stops; cancel, done and not done; every charge is reversed and the admission cancelled at the end. Needs a hospital with OPD, IPD and Radiology on, a priced lab test and a priced scan, and a nurse who holds ipd.orders.raise. Environment: baseUrl, superadminPassword, staffPassword.",
+    "description": "Run the whole collection in order. A nurse orders a lab test and a scan from a patient file, each charged to the admission; the double-bill stops; asking to cancel and approving it, a cancel at the desk, done and not done; every charge is reversed and the admission cancelled at the end. Needs the receptionist to hold ipd.charges.write (the ready-made role does). Needs a hospital with OPD, IPD and Radiology on, a priced lab test and a priced scan, and a nurse who holds ipd.orders.raise. Environment: baseUrl, superadminPassword, staffPassword.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -87,6 +87,14 @@
     },
     {
       "key": "studyId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "deskOrderId",
       "value": ""
     }
   ],
@@ -1018,56 +1026,7 @@
       "name": "2 Cancel, done, not done",
       "item": [
         {
-          "name": "A nurse cannot cancel a lab test",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{rNurse}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{labOrderId}}/cancellation",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "ipd",
-                "orders",
-                "{{labOrderId}}",
-                "cancellation"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\"reason\": \"Not needed\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
-                  "pm.test('says why', () => pm.expect(pm.response.json().reason).to.eql('CANCEL_NEEDS_ADMIN'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "The nurse cancels the waiting scan",
+          "name": "A nurse cannot cancel an order",
           "request": {
             "method": "POST",
             "header": [
@@ -1094,12 +1053,181 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"reason\": \"Not needed\"}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+              "raw": "{\"reason\": \"Not needed\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
               }
+            }
+          ]
+        },
+        {
+          "name": "The nurse asks to cancel the scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{scanOrderId}}",
+                "cancellation-requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Ordered by mistake\", \"idempotencyKey\": \"ord-ask-{{runId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('requestId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One request waits for an order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{scanOrderId}}",
+                "cancellation-requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Ordered by mistake\", \"idempotencyKey\": \"ord-ask2-{{runId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('says why', () => pm.expect(pm.response.json().reason).to.eql('CANCELLATION_ALREADY_ASKED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The nurse cannot approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "cancellation-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Super Admin approves, and the scan is cancelled",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rSuper}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "cancellation-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
             }
           },
           "event": [
@@ -1163,6 +1291,50 @@
           ]
         },
         {
+          "name": "Reception cannot cancel a test already done",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/orders/{{labOrderId}}/cancellation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{labOrderId}}",
+                "cancellation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Sample lost\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('says why', () => pm.expect(pm.response.json().reason).to.eql('CANCEL_NEEDS_ADMIN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "The Super Admin cancels the lab test",
           "request": {
             "method": "POST",
@@ -1196,6 +1368,98 @@
                   "language": "json"
                 }
               }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Order the scan again, for the desk to cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rNurse}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/admissions/{{admissionId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "admissions",
+                "{{admissionId}}",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [\"{{scanId}}\"], \"doctorId\": \"{{doctorId}}\", \"note\": \"Written on the ward round\", \"idempotencyKey\": \"ord-d-{{runId}}\", \"confirm\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('deskOrderId', pm.response.json().ids[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reception cancels the waiting scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rRecv}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/orders/{{deskOrderId}}/cancellation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{deskOrderId}}",
+                "cancellation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Patient refused\"}"
             }
           },
           "event": [

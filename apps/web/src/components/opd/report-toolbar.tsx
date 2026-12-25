@@ -149,13 +149,30 @@ export function ReportToolbar({
  * The buttons that go beside the report title: clear the filters, and the ONE Print menu (print, save
  * as PDF, CSV, Excel). They live in the page header so the filters need one row less.
  */
-export function ReportActions({ query }: { query: ReportQuery }) {
+export function ReportActions({
+  query,
+  withoutPharmacy = false,
+}: {
+  query: ReportQuery;
+  /** The screen shows pharmacy money, which the files do not carry: their buttons say so. */
+  withoutPharmacy?: boolean;
+}) {
   const router = useRouter();
   const actions: MenuAction[] = [
     { id: 'print', label: copy.menuPrint, onSelect: () => window.print() },
     { id: 'pdf', label: copy.menuPdf, onSelect: () => window.print() },
-    { id: 'csv', label: copy.menuCsv, href: reportFileHref('csv', query) },
-    { id: 'xlsx', label: copy.menuExcel, href: reportFileHref('xlsx', query) },
+    {
+      id: 'csv',
+      label: withoutPharmacy ? staffCopy.billingArea.collection.menuCsvNoPharmacy : copy.menuCsv,
+      href: reportFileHref('csv', query),
+    },
+    {
+      id: 'xlsx',
+      label: withoutPharmacy
+        ? staffCopy.billingArea.collection.menuExcelNoPharmacy
+        : copy.menuExcel,
+      href: reportFileHref('xlsx', query),
+    },
   ];
 
   return (

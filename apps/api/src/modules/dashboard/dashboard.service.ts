@@ -1,10 +1,11 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { readHospitalNumber } from '../../database/hospital-number';
 import { TenantDb } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
 import { IpdWaitingService, type IpdWaiting } from '../ipd/ipd-waiting.service';
 import { ownDoctorId } from '../opd-clinical/clinical-visit';
-import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
+import { OPD_LONG_WAIT, OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import type { Actor } from '../opd-visits/opd-visits.service';
 
 /** The trend charts show this many days; the payment mix and top doctors use the longer window. */
@@ -12,8 +13,6 @@ export const DASHBOARD_TREND_DAYS = 14;
 export const DASHBOARD_WINDOW_DAYS = 30;
 const DAY_MS = 86_400_000;
 const OPEN_STATUSES = ['WAITING', 'IN_CONSULTATION'];
-/** A patient who has been waiting longer than this (minutes) is listed under "Attention required". */
-export const DASHBOARD_LONG_WAIT_MINUTES = Number(process.env.DASHBOARD_LONG_WAIT_MINUTES ?? 30);
 
 export type DashboardSummary = {
   branchId: string;
@@ -33,15 +32,17 @@ export type DashboardSummary = {
     visits: number;
     waiting: number;
     completed: number;
-    /** Waiting longer than DASHBOARD_LONG_WAIT_MINUTES (null when the caller may not see the queue). */
+    /** Waiting longer than `longWaitMinutes` (null when the caller may not see the queue). */
     longWaiting: number | null;
+    /** The hospital's own number of minutes after which a wait is long. */
+    longWaitMinutes: number;
     collectionPaise: number | null;
   };
   trend: Array<{ date: string; visits: number; collectionPaise: number | null }>;
   /** `code` is the payment mode code, for the click-through to the report. */
   paymentMix: Array<{ mode: string; code: string; amountPaise: number }>;
   /** `doctorId` is the doctor profile, for the click-through to the report. */
-  topDoctors: Array<{ doctor: string; doctorId: string; visits: number }>;
+  topDoctors: Array<{ doctor: string; doctorCode: string; visits: number }>;
   vitals: { waiting: number; recordedToday: number } | null;
   doctor: { myWaiting: number; mySeenToday: number } | null;
   pendingApprovals: number | null;
@@ -99,6 +100,7 @@ export class DashboardService {
     return this.tenantDb.withTenant(async (tx) => {
       const settings = await tx.opdSettings.findFirst({ where: { tenantId: actor.tenantId } });
       const timeZone = settings?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
+      const longWaitMinutes = await readHospitalNumber(tx, actor.tenantId, OPD_LONG_WAIT);
       const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone });
       const now = this.clock.now();
       const today = dayKey(now);
@@ -127,7 +129,7 @@ export class DashboardService {
               status: true,
               queuedAt: true,
               doctorProfileId: true,
-              doctor: { select: { user: { select: { displayName: true } } } },
+              doctor: { select: { code: true, user: { select: { displayName: true } } } },
             },
           })
         : [];
@@ -155,6 +157,13 @@ export class DashboardService {
             },
           })
         : [];
+      // money given back comes off the day it was given back, as in the collection report
+      const refunds = money
+        ? await tx.refund.findMany({
+            where: { tenantId: actor.tenantId, branchId: inScope, refundedAt: { gte: since } },
+            select: { amountPaise: true, refundedAt: true },
+          })
+        : [];
       const collectionByDay = new Map<string, number>();
       const mix = new Map<string, { name: string; amountPaise: number }>();
       for (const p of payments) {
@@ -167,14 +176,20 @@ export class DashboardService {
         });
       }
 
+      for (const r of refunds) {
+        const key = dayKey(r.refundedAt);
+        collectionByDay.set(key, (collectionByDay.get(key) ?? 0) - r.amountPaise);
+      }
+
+      // keyed by the doctor code: it is what the collection report filters by
       const perDoctor = new Map<string, { name: string; visits: number }>();
       for (const v of visits) {
         if (!v.doctorProfileId || !v.doctor) {
           continue;
         }
-        perDoctor.set(v.doctorProfileId, {
+        perDoctor.set(v.doctor.code, {
           name: v.doctor.user.displayName,
-          visits: (perDoctor.get(v.doctorProfileId)?.visits ?? 0) + 1,
+          visits: (perDoctor.get(v.doctor.code)?.visits ?? 0) + 1,
         });
       }
 
@@ -221,9 +236,10 @@ export class DashboardService {
                 (v) =>
                   v.status === 'WAITING' &&
                   v.queuedAt !== null &&
-                  now.getTime() - v.queuedAt.getTime() > DASHBOARD_LONG_WAIT_MINUTES * 60_000,
+                  now.getTime() - v.queuedAt.getTime() > longWaitMinutes * 60_000,
               ).length
             : null,
+          longWaitMinutes,
           collectionPaise: money ? (collectionByDay.get(today) ?? 0) : null,
         },
         trend: keys.map((date) => ({
@@ -235,7 +251,7 @@ export class DashboardService {
           .map(([code, m]) => ({ mode: m.name, code, amountPaise: m.amountPaise }))
           .sort((a, b) => b.amountPaise - a.amountPaise),
         topDoctors: [...perDoctor]
-          .map(([doctorId, d]) => ({ doctor: d.name, doctorId, visits: d.visits }))
+          .map(([doctorCode, d]) => ({ doctor: d.name, doctorCode, visits: d.visits }))
           .sort((a, b) => b.visits - a.visits)
           .slice(0, 5),
         vitals,

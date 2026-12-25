@@ -9,6 +9,7 @@ import { StockPicker } from '@/components/pharmacy/stock-picker';
 import { formatPaise } from '@/config/money';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
+import { hospitalTodayIso } from '@/lib/dates/calendar';
 import { newIdempotencyKey } from '@/lib/opd/client';
 import { listMedicines } from '@/lib/pharmacy/client';
 import {
@@ -28,29 +29,24 @@ import type { PreviewResponse, ReceiptResult } from '@/lib/pharmacy/stock-types'
 
 const copy = staffCopy.pharmacy.stock.receive;
 
-/** Today as YYYY-MM-DD in the browser's day (the API refuses a future date in the hospital's day). */
-function todayText(): string {
-  const d = new Date();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${month}-${day}`;
-}
-
 /**
  * Receive goods: supplier, invoice number, then one item per medicine and batch. The totals under the
  * items come from the API preview (the same arithmetic as the save), so what is shown is what is saved.
  * One key per open form: a double click or a retry after a network error can never add stock twice.
  */
 export function ReceiveGoodsModal({
+  today,
   onClose,
   onSaved,
 }: {
+  /** The hospital's business day as the stock API says it (never the device's date). */
+  today?: string;
   onClose: () => void;
   onSaved: (result: ReceiptResult) => void;
 }) {
   const [supplier, setSupplier] = useState<SupplierRow | null>(null);
   const [invoice, setInvoice] = useState('');
-  const [receivedOn, setReceivedOn] = useState(todayText);
+  const [receivedOn, setReceivedOn] = useState(() => today ?? hospitalTodayIso());
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
@@ -214,7 +210,8 @@ export function ReceiveGoodsModal({
               label={copy.receivedOn}
               type="date"
               value={receivedOn}
-              max={todayText()}
+              // the preview's day is newer than the page's when the form stays open over midnight
+              max={preview?.today ?? today ?? hospitalTodayIso()}
               onChange={(event) => setReceivedOn(event.target.value)}
             />
           </div>

@@ -24,6 +24,7 @@ import type { Crumb } from '@/components/ui/breadcrumb';
 import { Drawer } from '@/components/ui/drawer';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip } from '@/components/ui/tooltip';
+import { BILLING_HREF, OPD_REFUNDS_OUTSIDE_BILLING_HREF } from '@/config/billing';
 import { RAIL_SCREEN_QUERY, WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
@@ -200,7 +201,9 @@ function NavLinks({
                   <span className={cn('shell-nav-label', collapsed && 'visually-hidden')}>
                     {item.label}
                   </span>
-                  {item.href === '/app/opd' ? <PendingBadge /> : null}
+                  {item.href === BILLING_HREF || item.href === OPD_REFUNDS_OUTSIDE_BILLING_HREF ? (
+                    <PendingBadge />
+                  ) : null}
                   {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
                   {item.icon === 'administration' ? <PendingLeaveBadge /> : null}
                 </Link>

@@ -372,14 +372,12 @@ describe('Indigo library, terminology, branch modules and starter (HTTP, hospigo
   });
 
   it('a module switch for ONE branch changes only that branch; OPD may be off; empty modules refused; an Employee cannot', async () => {
-    const mods = await owner.module.findMany({
-      where: { isActive: true },
+    // named, not "the first other one": the kit gives every hospital OPD and Billing, and below
+    // hospital B must NOT hold the extra module
+    const extra = await owner.module.findUniqueOrThrow({
+      where: { code: 'IPD' },
       select: { id: true, code: true },
     });
-    const extra = mods.find((m) => m.code !== 'OPD');
-    if (!extra) {
-      return;
-    }
     await http()
       .put(`/indigo/hospitals/${A.tenant}/modules`)
       .set(o())

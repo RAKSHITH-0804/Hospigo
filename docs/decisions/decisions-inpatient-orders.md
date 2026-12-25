@@ -22,13 +22,21 @@ recommended answers. There is no Phase 7 text: design board 20 was followed.
 ## Fixes after the independent review (25 December 2026)
 
 - **Ordered first, billed second.** The counter refuses (409 `ORDERED_ON_ADMISSION`, naming the tests) a test already
-  charged to the admission (waiting, or marked done in the last day) unless the bill carries `confirmOrdered: true`.
+  charged to the admission (waiting, or marked done within the hospital's look-back days, see below) unless the bill carries `confirmOrdered: true`.
   The "Tests to bill" panel shows the names and asks for a second tick.
 - **Waiting at an outpatient visit.** Ordering the same item from the file asks first (`WAITING_AT_OPD`) and points to
   Move.
 - A signed tally line whose take-back is not yet signed still counts as "in the tally".
 - A doctor without `ipd.admissions.read` and `ipd.sheets.read` gets inpatient reports in the ordinary scan bell, and a
   list of them on the OPD page that opens each report directly.
+
+## The look-back days are a hospital setting (25 December 2026)
+
+Settings, OPD rules, "Remember a lab test for (days)": `opd_settings.counter_test_lookback_days`, 1 to 30, default 1
+(what the fixed number did), migration `20261231210000`. One number for both: the ward's "paid at the counter"
+warning, and the counter's refusal of a test marked done. No new grant, role, permission or route: it is read and
+saved with the other OPD rules (`hospital.settings.read`, `opd.settings.write`). It starts at 1, not 0, so a hospital
+can lengthen the protection but never switch it off. Paid and waiting scans, and waiting orders, have no window.
 
 ## Grants and roles (the owner's approval, nothing else)
 
@@ -50,8 +58,8 @@ upgrade script was run.
 
 - **Note:** required when the person raising is not the chosen ordering doctor.
 - **"Already ordered":** a waiting order of the same item on this admission, or one raised today.
-- **"Paid at the counter" for a test:** a billed order of this branch with no work item, on a bill made from one day
-  before the admission, not wholly refunded. A paid scan is refused while its work item is waiting and nothing was
+- **"Paid at the counter" for a test:** a billed order of this branch with no work item, on a bill made within the
+  look-back days before the admission, not wholly refunded. A paid scan is refused while its work item is waiting and nothing was
   refunded. On a partly refunded bill nothing records whose money went back, so it is asked instead
   (`SCAN_PART_REFUNDED`, "Order anyway"), naming the bill.
 - **Counter confirm:** the bill request carries `confirmAdmitted: true`; without it 409 `PATIENT_ADMITTED`.
@@ -85,3 +93,45 @@ Not covered, or left as it is:
 - A report of an inpatient scan is sent to the patient like any other when automatic sending is on.
 - The patient's Reports tab does not yet say "Inpatient order" beside such a scan.
 - `radiology-worklist` "Not done" is shown to who may perform scans; the API also checks it.
+
+## The cancel rule (25 December 2026, `feature/billing-module`)
+
+It replaces "a waiting scan: who may order, or an Admin" and `CANCEL_NEEDS_ADMIN` for a nurse above.
+
+| Who                                                     | A waiting test or scan | A lab test marked done | A started scan | A done scan |
+| ------------------------------------------------------- | ---------------------- | ---------------------- | -------------- | ----------- |
+| Nurse, doctor (`ipd.orders.raise`)                      | Asks                   | No                     | No             | No          |
+| Reception (`ipd.charges.write`)                         | Cancels                | No                     | No             | No          |
+| Admin, Super Admin (`ipd.discounts.approve`)            | Cancels, decides       | Cancels                | No             | No          |
+| Radiology staff (`radiology.scan.perform`) **Not done** | Yes                    |                        | Yes            | No          |
+
+- **The code for reception is `ipd.charges.write`**: it is the right to add and reverse charges, which is what a cancel
+  does. The ready-made Receptionist, Admin and Super Admin hold it; the ready-made Nurse, Doctor, Visiting doctor,
+  Radiology and Pharmacy roles do not. A hospital's own role holding it can cancel too. No role or code was changed.
+- **Asking** uses `ipd_cancel_requests` with a new nullable `ipd_order_id` (`20261231190000`): no new table or grant.
+  One waiting request for an order, apart from the one for the admission. The person who asked never decides.
+- **Deciding** an order request needs `ipd.discounts.approve`; an admission request still needs `ipd.setup.write`. Each
+  person sees, counts and decides only their own kind. The bell, both dashboards and the Approvals screen take both.
+- **Approving** runs the same code as a direct cancel: one reversal, or the same refusal and the request still waits.
+  So an approval of a started scan is refused; it can be declined, or the scan marked not done.
+- **Closed** by itself when the order stops waiting: cancelled, marked done, not done, or the scan finished. A scan is
+  finished in Radiology code, so a database trigger closes its request (with the rights the login already has).
+- **Asking is for a waiting order only.** A lab test already marked done takes no request; tell an Admin.
+- **A done scan is cancelled by nobody**, also one marked done with no work item (Radiology off): the API, and a
+  database rule. The screen says to give a discount.
+- **A done free scan keeps the admission**, with or without a work item.
+
+### Self-review of the cancel rule
+
+Covered by tests: nurse, doctor and technician refused a direct cancel; reception and counter refused asking; another
+hospital and branch; the same press twice; two asks at once; own request; approve against scan completion and against a
+direct cancel; a started and a done scan; a discount above charges at asking and approving; each right and its own
+kind; and in the database the one-waiting index, the waiting-order rule, both commit checks and the frozen order.
+
+Not covered, or left as it is:
+
+- As for admission requests, the application's database login can write a request or decision under any user id.
+- The database does not check that whoever cancels directly holds the right: the API does.
+- A request closed by a finished scan is shown as decided by the scan's technician (who started it).
+- A hospital whose Receptionist role was made without `ipd.charges.write` gives reception no cancel button until the
+  right is ticked.

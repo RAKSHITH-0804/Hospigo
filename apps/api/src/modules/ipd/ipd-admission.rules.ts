@@ -1,5 +1,5 @@
 import type { IpdAdmissionSource } from '../../generated/prisma';
-import { invalid } from './ipd-errors';
+import { invalid, ipdError, IpdErrorCode } from './ipd-errors';
 import { fields, flag, idField, oneOf, optionalText, text } from './ipd-setup.rules';
 import { parseOutsideDoctor } from './ipd-visiting.rules';
 
@@ -20,8 +20,6 @@ export const ADMISSION_LIMITS = {
   policyMax: 40,
   searchMax: 60,
   pageSize: 25,
-  /** How long ago an admission or a move may be dated, in days. */
-  backDays: 30,
   /** How far a device clock may run ahead of the server. */
   aheadMinutes: 5,
   keyPattern: /^[A-Za-z0-9_-]{8,60}$/,
@@ -32,11 +30,26 @@ export const ADMISSION_LIMITS = {
 export function moment(body: Record<string, unknown>, field: string, now: Date): Date | null {
   const value = body[field];
   if (value === undefined || value === null || value === '') return null;
-  const at = instant(value, field, now);
-  if (at.getTime() < now.getTime() - ADMISSION_LIMITS.backDays * 86_400_000) {
-    return invalid(field, 'DATE_TOO_OLD');
+  return instant(value, field, now);
+}
+
+/**
+ * Refuses a time more than the hospital's number of days (periods of 24 hours) before `from`; the refusal says
+ * how many days that is. A new admission and a bed move count from now. A corrected admission time counts from
+ * when the admission was ENTERED, so it reaches no further back than a new admission could have then. Never
+ * from the admission time itself, which may already be back-dated: that would allow twice the number.
+ */
+export function withinBackDays(
+  field: string,
+  at: Date | null,
+  from: Date,
+  days: number,
+  reason: 'DATE_TOO_OLD' | 'CORRECTION_TOO_EARLY' = 'DATE_TOO_OLD',
+): void {
+  // compared as instants, so a year below 1000 is older than any limit
+  if (at && at.getTime() < from.getTime() - days * 86_400_000) {
+    throw ipdError(400, IpdErrorCode.INVALID, { field, reason, maxDays: days });
   }
-  return at;
 }
 
 /** An ISO instant with its zone that is not in the future. */

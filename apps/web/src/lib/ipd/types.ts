@@ -51,6 +51,9 @@ export type IpdAmounts = {
   billAlertPaise: number;
 };
 
+/** A number of days that is the hospital's own, with its limits and whether this person changes it. */
+export type HospitalDays = { days: number; minDays: number; maxDays: number; canEdit: boolean };
+
 export type IpdSetup = {
   today: string;
   categories: RoomCategory[];
@@ -60,6 +63,30 @@ export type IpdSetup = {
   hasVisitingDoctors?: boolean;
   /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
   refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
+  /** How far back "Results from before this admission" looks: one number for the hospital. */
+  earlierResults?: HospitalDays;
+  /** How far back an admission or a bed move may be dated. */
+  backDates?: HospitalDays;
+};
+
+/** One earlier test or scan of the patient. It holds no amount. */
+export type EarlierResultRow = {
+  id: string;
+  name: string;
+  group: 'SCAN' | 'LAB';
+  orderedAt: string;
+  doctorName: string | null;
+  /** The earlier admission it was raised on; null: outpatient or counter. */
+  fromIpNumber: string | null;
+  result: string;
+  report: { at: string; replaced: boolean } | null;
+};
+
+export type EarlierResultsView = {
+  days: number;
+  cancelled: boolean;
+  more: boolean;
+  items: EarlierResultRow[];
 };
 
 /** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
@@ -521,6 +548,8 @@ export type DecidedCancel = {
   decidedAt: string | null;
   decidedBy: string | null;
   decisionNote: string | null;
+  /** The test or scan asked about; null when it is the admission. */
+  orderName: string | null;
 };
 
 export type WaitingCancel = DecidedCancel & {
@@ -529,6 +558,8 @@ export type WaitingCancel = DecidedCancel & {
   bed: BedPlace | null;
   /** Only for who may see charges: what approving takes back. */
   dailyChargesPaise?: number;
+  /** An order request, for who may see charges: what comes off. */
+  orderPricePaise?: number;
   /** Tally entries no doctor can sign once the admission is cancelled. */
   unsignedTally: number;
 };
@@ -605,6 +636,20 @@ export type IpdOrderRow = {
   cancelled: { by: string; at: string; reason: string } | null;
   canMarkDone: boolean;
   canCancel: boolean;
+  /** Who orders does not cancel: they ask, and an Admin decides. */
+  canAskCancel: boolean;
+  /** A finished scan, shown to who could otherwise cancel or ask. */
+  doneScanNoCancel: boolean;
+  /** The latest request to cancel this order. */
+  cancelRequest: {
+    status: CancelRequestStatus;
+    reason: string;
+    by: string;
+    at: string;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    note: string | null;
+  } | null;
   hasReport: boolean;
   reportOpened: boolean;
 };

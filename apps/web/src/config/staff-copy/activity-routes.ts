@@ -39,11 +39,15 @@ export const ipdRouteWords: Words = {
   ],
   'POST /ipd/cancellation-requests/:id/approve': [
     'Sent a cancellation approval again: nothing changed',
-    'approve a request to cancel an admission',
+    'approve a request to cancel',
   ],
   'POST /ipd/cancellation-requests/:id/reject': [
     'Sent a cancellation refusal again: nothing changed',
-    'decline a request to cancel an admission',
+    'decline a request to cancel',
+  ],
+  'POST /ipd/orders/:id/cancellation-requests': [
+    'Sent a request to cancel an order again: nothing changed',
+    'ask to cancel an inpatient order',
   ],
   'POST /ipd/beds/:id/cleaned': [
     'Marked a bed cleaned again: nothing changed',
@@ -141,6 +145,14 @@ export const ipdRouteWords: Words = {
     'change the inpatient amounts',
   ],
   'PUT /ipd/visit-fees/:id': ['Saved a visit fee again: nothing changed', 'change a visit fee'],
+  'PUT /ipd/settings/earlier-results': [
+    'Saved the days of earlier results again: nothing changed',
+    'change how far back earlier results go',
+  ],
+  'PUT /ipd/settings/backdate-days': [
+    'Saved the back-dating days again: nothing changed',
+    'change how far back an admission may be dated',
+  ],
   'POST /ipd/procedure-items': ['Sent a procedure again: nothing changed', 'add a procedure'],
   'PUT /ipd/procedure-items/:id': [
     'Saved a procedure again: nothing changed',
@@ -407,7 +419,7 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/cancellation-requests': 'open the cancellation requests',
   'GET /ipd/admissions/:id/refund-now': 'open a refund by one person',
   'GET /ipd/waiting/refunds': 'count the waiting deposit refunds',
-  'GET /ipd/waiting/cancellations': 'count the requests to cancel an admission',
+  'GET /ipd/waiting/cancellations': 'count the requests to cancel',
   'GET /ipd/waiting/discounts': 'count the discounts above charges',
   'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
@@ -416,6 +428,8 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/admissions/:id/orders': 'see inpatient orders',
   'GET /ipd/admissions/:id/order-items': 'open the order window',
   'GET /ipd/admissions/:id/orders/:orderId/report': 'open a report from a patient file',
+  'GET /ipd/admissions/:id/earlier-results': 'see results from before an admission',
+  'GET /ipd/admissions/:id/earlier-results/:orderId/report': 'open an earlier report',
 };
 
 /** Why something was refused, completing "Refused: …". By the API's reason code or error code. */
@@ -452,7 +466,7 @@ export const refusalWords: Record<string, string> = {
   BEFORE_LAST_MOVE: 'the time is before the admission or the last move',
   CHARGES_BEFORE_TIME: 'a charge is dated before the new time',
   CHOICE_INVALID: 'a choice was not one of those offered',
-  CORRECTION_TOO_EARLY: 'the new time is too far before the recorded one',
+  CORRECTION_TOO_EARLY: 'the new time is too far before the day of entry',
   DATE_INVALID: 'a date was not a real date',
   DATE_IN_FUTURE: 'the date is in the future',
   DATE_IN_PAST: 'the date is in the past',

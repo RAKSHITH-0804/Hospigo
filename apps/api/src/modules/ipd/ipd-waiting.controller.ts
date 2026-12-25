@@ -1,11 +1,11 @@
 import { Controller, Get, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
 import { NotSensitive } from '../activity/activity.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, type HttpReq } from './ipd-actor';
 import { IpdWaitingService, WAITING_PERMISSION } from './ipd-waiting.service';
-import { IPD_MODULE } from './ipd.config';
+import { IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
 /** The numbers the bell asks for: one address for each kind of thing that waits, counts only. */
 @ApiTags('ipd')
@@ -27,8 +27,11 @@ export class IpdWaitingController {
 
   @Get('cancellations')
   @NotSensitive()
-  @RequirePermission(WAITING_PERMISSION.cancellations, { module: IPD_MODULE })
-  @ApiOperation({ summary: 'Cancellations of admissions waiting that someone else asked for' })
+  @RequireAnyPermission([
+    { code: WAITING_PERMISSION.cancellations, module: IPD_MODULE },
+    { code: IPD_PERMISSIONS.discountsApprove, module: IPD_MODULE },
+  ])
+  @ApiOperation({ summary: 'Cancellations of admissions and orders waiting that others asked for' })
   async cancellations(@Req() req: HttpReq) {
     const found = await this.waiting.counts(actorOf(req), ['cancellations']);
     return { count: found.cancellationsToApprove ?? 0 };

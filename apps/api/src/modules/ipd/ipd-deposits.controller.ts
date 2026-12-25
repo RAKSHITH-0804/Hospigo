@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { BILLING_MODULE_CODE } from '../access/billing-module';
+import { RequireModule, RequirePermission } from '../access/permission.decorators';
 import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, idOf, type HttpReq } from './ipd-actor';
@@ -17,6 +18,23 @@ const COLLECT = [P.depositsCollect, { module: IPD_MODULE }] as const;
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class IpdDepositsController {
   constructor(private readonly deposits: IpdDepositsService) {}
+
+  @Get('deposit-receipts')
+  @RequireModule(BILLING_MODULE_CODE)
+  @AuditRead('IPD_DEPOSIT_RECEIPTS_VIEW', 'IPD_ADMISSION')
+  @RequirePermission(P.admissionsRead, { module: IPD_MODULE })
+  @ApiOperation({
+    summary:
+      'Deposit receipts of the active branch across patients, newest first (needs ipd.charges.read too)',
+  })
+  receipts(
+    @Req() req: HttpReq,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.deposits.receipts(actorOf(req), { q, page, pageSize });
+  }
 
   @Get('deposit-options')
   @NotSensitive()

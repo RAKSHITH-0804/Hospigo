@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { CollectionRow, DailyCollectionReport, TestRow } from './daily-collection.service';
-import { NO_DEPARTMENT_KEY } from './daily-collection.service';
+import { hasDeposits, heldNowLabel, NO_DEPARTMENT_KEY } from './daily-collection.service';
 import { paiseToRupees } from './csv.util';
 import type { ReportSection } from './report-sections';
 
@@ -111,20 +111,41 @@ export async function buildReportXlsx(
     ['Date', text(report.date)],
     ['Branches', text(report.branches.map((b) => b.name).join(', '))],
     ['Time zone', text(report.timezone)],
-    ['Visits', report.counts.visits],
-    ['Visits cancelled', report.counts.visitsCancelled],
+    ...(report.counts.visits === null
+      ? []
+      : ([
+          ['Visits', report.counts.visits],
+          ['Visits cancelled', report.counts.visitsCancelled ?? 0],
+        ] as Array<[string, ExcelJS.CellValue]>)),
     ['Bills', report.counts.bills],
     ['Payments', report.totals.payments],
     ['Refunds', report.totals.refunds],
     ['Collected', rupees(report.totals.collectedPaise)],
     ['Refunded', rupees(report.totals.refundedPaise)],
     ['Net', rupees(report.totals.netPaise)],
-    ['Matches the ledger', text(report.ledger.matches ? 'Yes' : 'No')],
+    // null: with a filter on there is nothing to compare, which is not the same as a mismatch
+    [
+      'Matches the ledger',
+      text(
+        report.ledger.matches === null
+          ? 'Not checked with a filter'
+          : report.ledger.matches
+            ? 'Yes'
+            : 'No',
+      ),
+    ],
+    ...(hasDeposits(report)
+      ? ([
+          ['Deposits taken', rupees(report.deposits.takenPaise)],
+          ['Deposits returned', rupees(report.deposits.returnedPaise)],
+          [heldNowLabel(report), rupees(report.deposits.heldNowPaise)],
+        ] as Array<[string, ExcelJS.CellValue]>)
+      : []),
   ];
   for (const [label, value] of info) {
     const row = summary.addRow([label, value]);
     row.getCell(1).font = { bold: true };
-    if (['Collected', 'Refunded', 'Net'].includes(label)) {
+    if (['Collected', 'Refunded', 'Net'].includes(label) || label.startsWith('Deposits ')) {
       row.getCell(2).numFmt = MONEY_FORMAT;
     }
     row.getCell(2).alignment = { horizontal: 'left' };
@@ -132,6 +153,7 @@ export async function buildReportXlsx(
   summary.getColumn(1).width = 22;
   summary.getColumn(2).width = 36;
 
+  const withVisits = report.counts.visits !== null;
   for (const section of sections) {
     switch (section) {
       case 'MODE':
@@ -142,7 +164,7 @@ export async function buildReportXlsx(
         break;
       case 'DOCTOR':
         addRowsSheet(book, SHEET_NAME.DOCTOR, report.byDoctor, {
-          visits: true,
+          visits: withVisits,
           name: (r) => r.name,
         });
         break;
@@ -164,7 +186,7 @@ export async function buildReportXlsx(
       case 'BRANCH':
         if (report.combined) {
           addRowsSheet(book, SHEET_NAME.BRANCH, report.byBranch, {
-            visits: true,
+            visits: withVisits,
             name: (r) => r.name,
           });
         }

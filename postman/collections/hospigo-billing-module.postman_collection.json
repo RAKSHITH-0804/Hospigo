@@ -1,0 +1,420 @@
+{
+  "info": {
+    "name": "Hospigo: Billing module",
+    "description": "Reads only, safe to run again. Run it as it is (Billing on), then switch Billing off for the branch in the Indigo console, run it again, and switch it back on. Every run checks what it should for the state it finds. Environment: baseUrl, superadminPassword.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "branchCode",
+      "value": "nandavana-hubballi"
+    },
+    {
+      "key": "superEmail",
+      "value": "ramesh.kulkarni@nandavana.example.org"
+    },
+    {
+      "key": "tSuper",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "billingOn",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "1 Login Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/hospital/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "hospital",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"accessCode\": \"{{branchCode}}\", \"email\": \"{{superEmail}}\", \"password\": \"{{superadminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('today', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tSuper', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1 Is Billing on for this branch",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "const on = (pm.response.json().enabledModules || []).some((m) => m.code === 'BILLING');",
+                  "pm.collectionVariables.set('billingOn', on ? 'yes' : 'no');",
+                  "console.log('Billing is ' + (on ? 'on' : 'off') + ' for this branch');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Billing reads",
+      "item": [
+        {
+          "name": "1 Report choices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "filters"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const on = pm.collectionVariables.get('billingOn') === 'yes';",
+                  "pm.test(on ? 'Billing on: opens' : 'Billing off: refused, naming the module', () => {",
+                  "  pm.response.to.have.status(on ? 200 : 403);",
+                  "  if (!on) {",
+                  "    pm.expect(pm.response.json().code).to.eql('MODULE_OFF');",
+                  "    pm.expect(pm.response.json().module).to.eql('BILLING');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Daily collection",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const on = pm.collectionVariables.get('billingOn') === 'yes';",
+                  "pm.test(on ? 'Billing on: opens' : 'Billing off: refused, naming the module', () => {",
+                  "  pm.response.to.have.status(on ? 200 : 403);",
+                  "  if (!on) {",
+                  "    pm.expect(pm.response.json().code).to.eql('MODULE_OFF');",
+                  "    pm.expect(pm.response.json().module).to.eql('BILLING');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 Daily collection CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/reports/daily-collection.csv?date={{today}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "reports",
+                "daily-collection.csv"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const on = pm.collectionVariables.get('billingOn') === 'yes';",
+                  "pm.test(on ? 'Billing on: opens' : 'Billing off: refused, naming the module', () => {",
+                  "  pm.response.to.have.status(on ? 200 : 403);",
+                  "  if (!on) {",
+                  "    pm.expect(pm.response.json().code).to.eql('MODULE_OFF');",
+                  "    pm.expect(pm.response.json().module).to.eql('BILLING');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 Consultation bills",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/consultation-bills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "consultation-bills"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const on = pm.collectionVariables.get('billingOn') === 'yes';",
+                  "pm.test(on ? 'Billing on: opens' : 'Billing off: refused, naming the module', () => {",
+                  "  pm.response.to.have.status(on ? 200 : 403);",
+                  "  if (!on) {",
+                  "    pm.expect(pm.response.json().code).to.eql('MODULE_OFF');",
+                  "    pm.expect(pm.response.json().module).to.eql('BILLING');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 Deposit receipts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/deposit-receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "deposit-receipts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const on = pm.collectionVariables.get('billingOn') === 'yes';",
+                  "pm.test(on ? 'Billing on: opens' : 'Billing off: refused, naming the module', () => {",
+                  "  pm.response.to.have.status(on ? 200 : 403);",
+                  "  if (!on) {",
+                  "    pm.expect(pm.response.json().code).to.eql('MODULE_OFF');",
+                  "    pm.expect(pm.response.json().module).to.eql('BILLING');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Outside Billing",
+      "item": [
+        {
+          "name": "1 OPD refund requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/refund-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "refund-requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('works with Billing on or off', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 Inpatient refund requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tSuper}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ipd/refund-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "refund-requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('works with Billing on or off', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

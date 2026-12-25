@@ -34,6 +34,8 @@ export type ActivityLine = {
   module?: string;
   /** Field names or codes only, never content. */
   metadata?: Record<string, unknown>;
+  /** Write this line even when a feature already wrote one of its own for the request. */
+  ownLine?: boolean;
 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -194,7 +196,7 @@ export class ActivityService {
     const tenantId = ctx.tenantId;
     await runWithContext(ctx, () =>
       this.tenantDb.withTenant(async (tx) => {
-        if (line.source !== 'AUTH' && line.result === 'SUCCESS') {
+        if (line.source !== 'AUTH' && line.result === 'SUCCESS' && !line.ownLine) {
           // a feature already wrote its own, richer line for this request (a write, or the opening of a record):
           // no second line for the same action
           const own = await tx.auditLog.findFirst({

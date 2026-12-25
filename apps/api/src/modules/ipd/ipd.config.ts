@@ -52,6 +52,11 @@ export const IPD_LIMITS = {
   /** How many lab tests the move window offers at once. */
   movableShown: 20,
   searchMax: 60,
+  /** The list of deposit receipts across patients. */
+  receiptsPageSize: 25,
+  receiptsMaxSize: 100,
+  receiptsMaxPage: 100_000,
+  receiptsSearchLength: 60,
   idPattern: /^[A-Za-z0-9_-]{5,60}$/,
 } as const;
 
@@ -73,6 +78,9 @@ export const IPD_AUDIT = {
   cancellationRequest: 'IPD_CANCELLATION_REQUEST_CREATE',
   cancellationApprove: 'IPD_CANCELLATION_APPROVE',
   cancellationReject: 'IPD_CANCELLATION_REJECT',
+  orderCancellationRequest: 'IPD_ORDER_CANCELLATION_REQUEST_CREATE',
+  orderCancellationApprove: 'IPD_ORDER_CANCELLATION_APPROVE',
+  orderCancellationReject: 'IPD_ORDER_CANCELLATION_REJECT',
   bedAssignCreate: 'IPD_BED_ASSIGN_CREATE',
   transferCreate: 'IPD_TRANSFER_CREATE',
   bedCleanedUpdate: 'IPD_BED_CLEANED_UPDATE',
@@ -109,6 +117,32 @@ export const IPD_AUDIT = {
   // "cancellation", not "cancel": the database files an action with the word CANCEL as a removal
   orderCancellation: 'IPD_ORDER_CANCELLATION',
   scanNotDone: 'IPD_SCAN_NOT_DONE_UPDATE',
+  earlierResultsDaysUpdate: 'IPD_EARLIER_RESULTS_DAYS_UPDATE',
+  backDaysUpdate: 'IPD_BACKDATE_DAYS_UPDATE',
+} as const;
+
+/**
+ * "Results from before this admission" (docs/ipd/earlier-results-plan.md): how far back it looks, one number for
+ * the whole hospital (a `hospital_settings` key, each change a new row), and how many rows one "Show more" adds.
+ */
+export const EARLIER_RESULTS = {
+  settingKey: 'ipd.earlier_results_days',
+  defaultDays: 30,
+  minDays: 1,
+  maxDays: 365,
+  pageSize: 25,
+  maxPages: 40,
+} as const;
+
+/**
+ * How many days back an admission, a bed move or a corrected admission time may be dated: one number for the
+ * whole hospital (a `hospital_settings` key).
+ */
+export const BACKDATE_DAYS = {
+  key: 'ipd.backdate_days',
+  defaultValue: 30,
+  min: 1,
+  max: 90,
 } as const;
 
 /** The priced items a tally entry can be. Tests and scans are ordered (Orders), never written in the tally. */

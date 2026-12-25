@@ -93,7 +93,9 @@ export function LineChart({
   const max = Math.max(1, ...values);
   const peak = values.indexOf(Math.max(...values));
   const step = W / Math.max(1, values.length - 1);
-  const pts = values.map((v, i) => `${i * step},${H - 2 - (v / max) * (H - 6)}`);
+  // a value below zero is drawn on the baseline (the card clips anything lower); its words keep the real number
+  const drawn = values.map((v) => Math.max(0, v));
+  const pts = drawn.map((v, i) => `${i * step},${H - 2 - (v / max) * (H - 6)}`);
   return (
     <div className="chart-line-box" role="img" aria-label={label}>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" preserveAspectRatio="none" aria-hidden>
@@ -104,11 +106,11 @@ export function LineChart({
         data-dense={values.length > 10 ? 'true' : undefined}
         style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
       >
-        {values.map((v, i) => (
+        {drawn.map((v, i) => (
           <Wrap
             key={labels[i] ?? i}
             href={hrefs?.[i]}
-            title={`${titles?.[i] ?? labels[i]}: ${tipValues?.[i] ?? v}`}
+            title={`${titles?.[i] ?? labels[i]}: ${tipValues?.[i] ?? values[i]}`}
           >
             <span
               className="chart-dot-point"

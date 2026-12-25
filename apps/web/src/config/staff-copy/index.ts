@@ -1,5 +1,6 @@
 import { withTerms } from '@/lib/terminology/terms-core';
 import { activityCopy } from './activity';
+import { billingCopy } from './billing';
 import { coreCopy } from './core';
 import { investigationsCopy } from './investigations';
 import { ipdCopy } from './ipd';
@@ -15,6 +16,7 @@ import { radiologyCopy } from './radiology';
 const baseCopy = {
   ...coreCopy,
   activity: activityCopy,
+  billingArea: billingCopy,
   opd: opdCopy,
   investigations: investigationsCopy,
   notifications: notificationsCopy,

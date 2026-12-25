@@ -36,8 +36,8 @@ Excel upload.
 - **Where "Not taken" may act:** any ordered test of a visit of the active branch, whatever the visit's state. With
   Radiology on for the branch, a scan order also needs `radiology.orders.read` (the rule of the Investigations list);
   without it the request is refused (409) and nothing changes. The scan-only desk (Radiology rights) has no such
-  button. **To confirm (permission gate):** is `radiology.orders.read` enough, or should declining a scan need
-  `radiology.bills.collect`?
+  button. **Decided later (25 Dec 2026):** declining a scan also needs `radiology.bills.collect` (see "Declining a
+  scan" below).
 - **A test with no price** also gets a reason box, so it can be cleared (it would block a move for ever).
 - **A move sent twice** answers 200 and writes one line. **The same code** in another letter case is refused.
 - **A switched-off procedure** takes no new price (switch it on first), as for tests.
@@ -47,6 +47,16 @@ Excel upload.
 - **Raw SQL allowlist:** the new service needs a `FOR UPDATE` row lock, so it was added to
   `tenant-db-safety-net.spec.ts` with its reason. A lighter lock would let a first tally entry slip past the rename
   check.
+
+## Declining a scan (25 Dec 2026)
+
+- While Radiology is on for the branch, a scan order is marked not taken only with `radiology.bills.collect`: on
+  `not-taken` and on the `notTaken` list of the combined bill alike. 403 `SCAN_BILLING_NOT_ALLOWED`, the whole request
+  refused. Without Radiology, and for lab tests, nothing changed.
+- The counter screen shows such a scan unticked and locked: neither billed nor declined, so the lab tests of the same
+  visit can still be billed. (Billing it was already refused by the API.)
+- The other path that sets a scan order `NOT_TAKEN` is moving a waiting outpatient order to an admission
+  (`IpdOrdersService`). It is not a bill or counter action and is unchanged.
 
 ## Self-review (adversarial pass)
 
@@ -66,9 +76,6 @@ Not covered, or left as it is:
 ## Follow-ups noticed, not changed
 
 - `POST /opd/prices/items/:id` has no all-branches check, although test prices are shared by all branches.
-- The combined bill (`POST /radiology/investigations/:visitId/bills`) checks `radiology.bills.collect` only for the
-  scans being billed: its "not taken" list can still decline a scan for a person with no Radiology right (older than
-  this work).
 - Declining through a bill also needs `opd.billing.collect`; the new "not taken" route needs only
   `opd.investigations.bill`, as the plan says.
 - The HQ readiness count of "tests" includes the registration item.

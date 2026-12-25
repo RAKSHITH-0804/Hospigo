@@ -10,6 +10,8 @@ export const investigationsCopy = {
   },
   /** The small tag on a scan in a list of lab tests and scans. */
   scanTag: 'Scan',
+  scanNeedsRight:
+    'Only a person who collects scan payments can bill this scan or mark it not taken.',
   /** The patient of a test to bill is in hospital: it may belong on the admission instead. */
   admitted: {
     line: 'This patient is admitted ({ip}). These tests can be moved to the admission from the patient file.',

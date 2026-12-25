@@ -142,6 +142,51 @@ describe('Investigations: lab tests and scans together (HTTP)', () => {
     expect((await notTaken(k.C, 'recvLab', v.id, [own['XR-CHEST']!])).status).toBe(200);
   });
 
+  it('not taken needs the scan collecting right, without a bill and on the combined bill alike', async () => {
+    const { visitId, ids } = await mixedVisit();
+    const scan = ids['XR-CHEST']!;
+    const declineOf = (orderId: string) => ({ orderId, reason: 'Done elsewhere' });
+    const notTaken = (who: string, orderIds: string[]) =>
+      k.post(k.A, who, `/opd/visits/${visitId}/investigations/not-taken`, {
+        notTaken: orderIds.map(declineOf),
+      });
+    const combined = (who: string) =>
+      k.post(k.A, who, `/radiology/investigations/${visitId}/bills`, {
+        orderIds: [ids.INVA],
+        notTaken: [declineOf(scan)],
+        idempotencyKey: k.uniq('KEY-NT'),
+      });
+    const untouched = async () => {
+      const orders = await k.owner.investigationOrder.findMany({ where: { visitId } });
+      expect(orders.map((o) => o.status)).toEqual(['ORDERED', 'ORDERED']);
+      expect(await k.owner.bill.count({ where: { visitId, billType: 'INVESTIGATION' } })).toBe(0);
+    };
+
+    for (const orderIds of [[scan], [ids.INVA!, scan]]) {
+      const refused = await notTaken('recvSee', orderIds);
+      expect(refused.status).toBe(403);
+      expect(refused.body.reason).toBe('SCAN_BILLING_NOT_ALLOWED');
+    }
+    await untouched();
+    // the older list on the combined bill: with or without the right to see the scan
+    for (const who of ['recvSee', 'recvLab']) {
+      expect((await combined(who)).status).toBe(403);
+    }
+    await untouched();
+    // the lab test stays that counter's own decision
+    expect((await notTaken('recvSee', [ids.INVA!])).status).toBe(200);
+    expect((await notTaken('recv', [scan])).status).toBe(200);
+
+    const other = await mixedVisit();
+    const res = await k.post(k.A, 'recv', `/radiology/investigations/${other.visitId}/bills`, {
+      orderIds: [other.ids.INVA],
+      notTaken: [declineOf(other.ids['XR-CHEST']!)],
+      idempotencyKey: k.uniq('KEY-NT'),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.scans).toEqual([]);
+  });
+
   it('the scan-only counter cannot use the Investigations bill (no OPD code); the scan bill route still works for it', async () => {
     const { visitId, ids } = await mixedVisit();
     const res = await k.post(k.A, 'radCounter', `/radiology/investigations/${visitId}/bills`, {

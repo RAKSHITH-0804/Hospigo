@@ -102,6 +102,11 @@ export async function bootRadiologyKit(prefix: string) {
     create: { code: 'OPD', name: 'Outpatient' },
     update: { isActive: true },
   });
+  const billing = await owner.module.upsert({
+    where: { code: 'BILLING' },
+    create: { code: 'BILLING', name: 'Billing' },
+    update: { isActive: true },
+  });
   const radiologyModule = await owner.module.findUniqueOrThrow({
     where: { code: RADIOLOGY_MODULE_CODE },
   });
@@ -166,7 +171,10 @@ export async function bootRadiologyKit(prefix: string) {
     const tenant = hospitalRow.id;
     const main = hospitalRow.branches.find((b) => b.code === 'MAIN')!.id;
     const east = hospitalRow.branches.find((b) => b.code === 'EAST')!.id;
-    const modules = [{ id: opd.id, branches: [main, east] }];
+    const modules = [
+      { id: opd.id, branches: [main, east] },
+      { id: billing.id, branches: [main, east] },
+    ];
     if (o.radiology) {
       modules.push({
         id: radiologyModule.id,
@@ -296,6 +304,8 @@ export async function bootRadiologyKit(prefix: string) {
     }
     await makeUser('recv', [...RECEPTION_PERMS, ...RADIOLOGY_COUNTER_PERMISSIONS], [main]);
     await makeUser('recvLab', RECEPTION_PERMS, [main]);
+    // a counter that sees the scan orders and collects only the OPD money
+    await makeUser('recvSee', [...RECEPTION_PERMS, RADIOLOGY_PERMISSION.ordersRead], [main]);
     // the real Receptionist starting set: no work-list, upload or totals code, so the scope rule is what lets them open a report
     await makeUser('reception', REAL_RECEPTIONIST_PERMS, [main]);
     // the counter of Radiology with NO OPD code at all: bills scans with radiology.bills.collect alone

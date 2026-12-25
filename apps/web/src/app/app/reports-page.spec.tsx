@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import CollectionReportPage from '@/app/app/opd/reports/page';
+import CollectionReportPage from '@/app/app/billing/collection/page';
 import { staffCopy } from '@/config/staff-copy';
 
 const sessionMock = jest.fn();
@@ -77,13 +77,57 @@ const page = (params: Record<string, string | string[]> = {}) =>
 beforeEach(() => {
   sessionMock.mockReset();
   fetchMock.mockReset();
-  sessionMock.mockResolvedValue({ id: 'u1', permissions: ['opd.reports.read'] });
+  sessionMock.mockResolvedValue({
+    id: 'u1',
+    permissions: ['opd.reports.read'],
+    enabledModules: [
+      { code: 'OPD', name: 'OPD' },
+      { code: 'BILLING', name: 'Billing' },
+    ],
+  });
 });
 
 describe('the collection report page', () => {
   it('needs opd.reports.read and reads nothing without it', async () => {
     sessionMock.mockResolvedValue({ id: 'u1', permissions: ['opd.billing.read'] });
     await expect(page()).rejects.toThrow('REDIRECT:/app?notice=no-permission');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['OPD', 'IPD', 'RADIOLOGY', 'PHARMACY'])(
+    'opens with only the %s module on',
+    async (code) => {
+      sessionMock.mockResolvedValue({
+        permissions: ['opd.reports.read'],
+        enabledModules: [
+          { code, name: code },
+          { code: 'BILLING', name: 'Billing' },
+        ],
+      });
+      route({ '/opd/reports/filters': ok(options), '/opd/reports/daily-collection': ok(report) });
+      render(await page());
+      expect(screen.getByTestId('tile-collected')).toBeTruthy();
+    },
+  );
+
+  it('does not open with no money module on, and reads nothing', async () => {
+    sessionMock.mockResolvedValue({
+      permissions: ['opd.reports.read'],
+      enabledModules: [
+        { code: 'LAB', name: 'Lab' },
+        { code: 'BILLING', name: 'Billing' },
+      ],
+    });
+    await expect(page()).rejects.toThrow('REDIRECT:/app?notice=module-unavailable');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not open without the Billing module, whatever money modules are on', async () => {
+    sessionMock.mockResolvedValue({
+      permissions: ['opd.reports.read'],
+      enabledModules: ['OPD', 'IPD', 'RADIOLOGY', 'PHARMACY'].map((code) => ({ code, name: code })),
+    });
+    await expect(page()).rejects.toThrow('REDIRECT:/app?notice=module-unavailable');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -130,7 +174,7 @@ describe('the collection report page', () => {
     render(await page({ doctor: 'nobody' }));
     expect(screen.getByRole('alert').textContent).toBe(copy.invalidQuery);
     expect(screen.getByRole('link', { name: copy.backToBranch }).getAttribute('href')).toMatch(
-      /^\/app\/opd\/reports\?date=\d{4}-\d{2}-\d{2}$/,
+      /^\/app\/billing\/collection\?date=\d{4}-\d{2}-\d{2}$/,
     );
   });
 

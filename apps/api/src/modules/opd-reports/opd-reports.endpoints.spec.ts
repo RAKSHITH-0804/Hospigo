@@ -114,6 +114,11 @@ describe('OPD daily collection report (HTTP)', () => {
       create: { code: 'OPD', name: 'Outpatient' },
       update: { isActive: true },
     });
+    const billing = await owner.module.upsert({
+      where: { code: 'BILLING' },
+      create: { code: 'BILLING', name: 'Billing' },
+      update: { isActive: true },
+    });
     const hospital = await owner.hospital.create({
       data: {
         code: `RP_${label}_${stamp}`,
@@ -131,11 +136,13 @@ describe('OPD daily collection report (HTTP)', () => {
     const tenant = hospital.id;
     const main = hospital.branches.find((b) => b.code === 'MAIN')!.id;
     const east = hospital.branches.find((b) => b.code === 'EAST')!.id;
-    await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId: opd.id } });
-    for (const branchId of [main, east]) {
-      await owner.branchModule.create({
-        data: { tenantId: tenant, branchId, moduleId: opd.id, enabledByIndigo: true },
-      });
+    for (const moduleId of [opd.id, billing.id]) {
+      await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId } });
+      for (const branchId of [main, east]) {
+        await owner.branchModule.create({
+          data: { tenantId: tenant, branchId, moduleId, enabledByIndigo: true },
+        });
+      }
     }
     await owner.opdSettings.create({
       data: { tenantId: tenant, followUpFreeDays: 7, tokenPrefix: 'T', timezone },
@@ -573,6 +580,15 @@ describe('OPD daily collection report (HTTP)', () => {
       expect(tests.every((t) => t.count === 1)).toBe(true);
       // the two tests of the tests bill: 50,000 paise in all (a refund does not change what was billed)
       expect(tests.reduce((s, t) => s + t.billedPaise, 0)).toBe(50_000);
+    });
+
+    it('a payment mode narrows the tests billed to the bills with money in that mode', async () => {
+      // the tests bill was paid in cash only
+      const upi = await report(R, 'adminMain', today, '&paymentMode=UPI');
+      expect(upi.body.byTest).toEqual([]);
+      const cash = await report(R, 'adminMain', today, '&paymentMode=CASH');
+      expect(cash.body.byTest).toHaveLength(2);
+      expect((cash.body.byTest as Loose[]).reduce((s, t) => s + t.billedPaise, 0)).toBe(50_000);
     });
 
     describe('filters: pick one value and the whole report narrows to it', () => {

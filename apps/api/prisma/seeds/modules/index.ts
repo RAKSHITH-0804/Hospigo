@@ -1,4 +1,5 @@
 /** Part of the reference catalog (see ./index.ts). One file per module, so two developers never edit the same list. */
+import * as billing from './billing';
 import * as core from './core';
 import * as ipd from './ipd';
 import * as opd from './opd';
@@ -14,6 +15,7 @@ export const MODULES: readonly CatalogModule[] = [
   ...pharmacy.modules,
   ...core.modules,
   ...radiology.modules,
+  ...billing.modules,
 ];
 
 export const PERMISSIONS: readonly CatalogPermission[] = [

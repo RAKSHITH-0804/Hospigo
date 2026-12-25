@@ -312,24 +312,31 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 
 ## IPD (23 Dec 2026)
 
-| Item                                                               | Status            | Notes                                                                            |
-| ------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------- |
-| Phase 1: permissions, IP number series, words, menu                | Built, not pushed | `feature/ipd-p1-foundations`                                                     |
-| Phase 2: room categories and rates, wards, beds, bed board         | Built, not pushed | `feature/ipd-p2-wards-beds`; migration `20261226100000_ipd_wards_beds`           |
-| Phase 3: admission, waiting list, transfers, patient file, slip    | Built, not pushed | `feature/ipd-p3-admissions`; migration `20261226110000_ipd_admissions`           |
-| Phase 3B: cancel, edit details, corrected admission time           | Built, not pushed | `feature/ipd-p3b-admission-fixes`; migrations `20261227100000`, `20261227100100` |
-| Phase 3C: IPD setup moved to Settings                              | Built, not pushed | `feature/ipd-p3c-setup-move`                                                     |
-| Phase 4a to 4c: day count, daily charges, other charges, discounts | Built, not pushed | `feature/ipd-p4a-charges`; migration `20261228100000_ipd_charges`                |
-| Phase 4d: deposits on the shared money tables                      | Built, not pushed | `feature/ipd-p4d-deposits`; migrations `20261229100000` to `20261229100400`      |
-| Phase 4e: deposit refunds and approvals                            | Built, not pushed | `feature/ipd-p4e-refunds`                                                        |
-| Phase 4f: billing tally, signatures, visit fees                    | Built, not pushed | `feature/ipd-p4f-tally`; migrations `20261229110000` to `20261229110200`         |
-| Phase 4g: bill alert, IPD money and waiting work on dashboard      | Built, not pushed | `feature/ipd-p4g-alerts`                                                         |
-| Phase 4h: Admin take back of a tally charge, cancel guard          | Built, not pushed | `feature/ipd-p4h-fixes`; migrations `20261230100000`, `20261230110000`           |
-| IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                   |
-| IPD screens tidy-up: bed boxes, row buttons, field errors          | Built, not pushed | `feature/ipd-ui-polish`; web only                                                |
-| Approvals step 1: waiting items in the bell and dashboards         | Built, not pushed | `feature/approvals`; no migration; `decisions-approvals.md`                      |
-| Approvals step 2: cancel requests                                  | Built, not pushed | `feature/approvals-cancel`; migration `20261231160000_ipd_cancel_requests`       |
-| Inpatient orders: scans and lab tests from the patient file        | Built, not pushed | `feature/inpatient-orders`; migrations `20261231170000`, `20261231170100`        |
-| Visiting doctor, billing type change, visit amount change          | Built, not pushed | `feature/visiting-doctor`; migrations `20261231180000`, `20261231180100`         |
-| Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`       |
-| Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                  |
+| Item                                                               | Status            | Notes                                                                                 |
+| ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------- |
+| Phase 1: permissions, IP number series, words, menu                | Built, not pushed | `feature/ipd-p1-foundations`                                                          |
+| Phase 2: room categories and rates, wards, beds, bed board         | Built, not pushed | `feature/ipd-p2-wards-beds`; migration `20261226100000_ipd_wards_beds`                |
+| Phase 3: admission, waiting list, transfers, patient file, slip    | Built, not pushed | `feature/ipd-p3-admissions`; migration `20261226110000_ipd_admissions`                |
+| Phase 3B: cancel, edit details, corrected admission time           | Built, not pushed | `feature/ipd-p3b-admission-fixes`; migrations `20261227100000`, `20261227100100`      |
+| Phase 3C: IPD setup moved to Settings                              | Built, not pushed | `feature/ipd-p3c-setup-move`                                                          |
+| Phase 4a to 4c: day count, daily charges, other charges, discounts | Built, not pushed | `feature/ipd-p4a-charges`; migration `20261228100000_ipd_charges`                     |
+| Phase 4d: deposits on the shared money tables                      | Built, not pushed | `feature/ipd-p4d-deposits`; migrations `20261229100000` to `20261229100400`           |
+| Phase 4e: deposit refunds and approvals                            | Built, not pushed | `feature/ipd-p4e-refunds`                                                             |
+| Phase 4f: billing tally, signatures, visit fees                    | Built, not pushed | `feature/ipd-p4f-tally`; migrations `20261229110000` to `20261229110200`              |
+| Phase 4g: bill alert, IPD money and waiting work on dashboard      | Built, not pushed | `feature/ipd-p4g-alerts`                                                              |
+| Phase 4h: Admin take back of a tally charge, cancel guard          | Built, not pushed | `feature/ipd-p4h-fixes`; migrations `20261230100000`, `20261230110000`                |
+| IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                        |
+| IPD screens tidy-up: bed boxes, row buttons, field errors          | Built, not pushed | `feature/ipd-ui-polish`; web only                                                     |
+| Approvals step 1: waiting items in the bell and dashboards         | Built, not pushed | `feature/approvals`; no migration; `decisions-approvals.md`                           |
+| Approvals step 2: cancel requests                                  | Built, not pushed | `feature/approvals-cancel`; migration `20261231160000_ipd_cancel_requests`            |
+| Inpatient orders: scans and lab tests from the patient file        | Built, not pushed | `feature/inpatient-orders`; migrations `20261231170000`, `20261231170100`             |
+| Visiting doctor, billing type change, visit amount change          | Built, not pushed | `feature/visiting-doctor`; migrations `20261231180000`, `20261231180100`              |
+| Billing area: the money screens in one place (plan steps 1 to 5)   | Built, not pushed | `feature/billing-module`; no migration; `decisions-billing-module.md`                 |
+| Billing is a module (per hospital and branch)                      | Built, not pushed | `feature/billing-module`; 1 migration; `decisions-billing-module.md`                  |
+| Scan "Not taken" needs the collecting right; small follow-ups      | Built, not pushed | `feature/billing-module`; no migration; `decisions-procedure-items.md`                |
+| Inpatient order cancel rule: ask to cancel, reception cancels      | Built, not pushed | `feature/billing-module`; migration `20261231190000`; `decisions-inpatient-orders.md` |
+| Daily collection: deposits taken, returned, held now               | Built, not pushed | `feature/billing-module`; `decisions-billing-module.md`                               |
+| Lab test look-back days as a hospital setting                      | Built, not pushed | `feature/billing-module`; migration `20261231210000`; `decisions-inpatient-orders.md` |
+| Results from before an admission (read only, version 1)            | Built, not pushed | `feature/billing-module`; no migration; `decisions-earlier-results.md`                |
+| Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`            |
+| Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                       |

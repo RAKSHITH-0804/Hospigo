@@ -21,6 +21,7 @@ export default async function IpdPage() {
     if (permissions.includes('ipd.refunds.approve')) redirect('/app/ipd/refunds');
     if (permissions.includes('ipd.tally.sign')) redirect('/app/ipd/tally');
     if (permissions.includes('ipd.setup.write')) redirect(IPD_SETUP_HREF);
+    if (permissions.includes('ipd.discounts.approve')) redirect('/app/ipd/refunds');
     return <ComingLater title={staffCopy.pageTitles.ipd} />;
   }
   // occupancy by category needs the rooms list, which the API gives to admissions readers and allotters only

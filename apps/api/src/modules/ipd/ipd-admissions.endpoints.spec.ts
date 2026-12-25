@@ -773,6 +773,115 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     ]);
   });
 
+  it('dates an admission, a move and a correction back only as far as the hospital says', async () => {
+    const c = await hospital('BD');
+    const elsewhere = await hospital('BE');
+    const setup = async (token: string) => (await get('setup', token).expect(200)).body.backDates;
+    const save = (token: string, sent: object) =>
+      http().put('/ipd/settings/backdate-days').set(auth(token)).send(sent);
+    const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+    const branchSetup = await kit.person(c.h, 'bsetup', [c.h.main], {
+      permissions: ['ipd.setup.write', 'ipd.board.read'],
+      scope: 'BRANCH',
+    });
+
+    expect(await setup(c.admin)).toEqual({ days: 30, minDays: 1, maxDays: 90, canEdit: true });
+    expect(await setup(branchSetup.token(c.h.main))).toMatchObject({ canEdit: false });
+    const refused = await save(branchSetup.token(c.h.main), { days: 5 }).expect(403);
+    expect(refused.body.code).toBe('BRANCH_SCOPE_FORBIDDEN');
+    await save(c.reception, { days: 5 }).expect(403);
+    for (const bad of [{}, { days: 0 }, { days: 91 }, { days: 1.5 }, { days: '7' }]) {
+      await save(c.admin, bad).expect(400);
+    }
+    await save(c.admin, { days: 5, tenantId: elsewhere.h.tenant }).expect(400);
+    await save(c.admin, { days: 5 }).expect(200);
+    expect(await setup(c.admin)).toMatchObject({ days: 5 });
+    expect(await setup(elsewhere.admin)).toMatchObject({ days: 30 });
+    expect(
+      await owner.auditLog.count({
+        where: { tenantId: c.h.tenant, action: 'IPD_BACKDATE_DAYS_UPDATE' },
+      }),
+    ).toBe(1);
+
+    const patientId = await patient(c);
+    const old = await post(
+      'admissions',
+      c.reception,
+      body(c, patientId, { admittedAt: ago(6) }),
+    ).expect(400);
+    expect(old.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    const sent = body(c, patientId, { admittedAt: ago(4) });
+    const a = (await post('admissions', c.reception, sent).expect(201)).body as { id: string };
+
+    const bed = await post(`admissions/${a.id}/bed`, c.reception, {
+      bedId: c.beds.open[0],
+      at: ago(6),
+    }).expect(400);
+    expect(bed.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    await post(`admissions/${a.id}/bed`, c.reception, {
+      bedId: c.beds.open[0],
+      at: ago(3),
+    }).expect(200);
+    const move = await post(`admissions/${a.id}/transfer`, c.reception, {
+      bedId: c.beds.open[1],
+      fromBedId: c.beds.open[0],
+      at: ago(6),
+      reason: 'x',
+    }).expect(400);
+    expect(move.body.reason).toBe('DATE_TOO_OLD');
+
+    // the correction is counted from when the admission was entered (now), not from its date four days ago
+    const path = `admissions/${a.id}/admitted-time`;
+    const far = await post(path, c.admin, { version: 0, at: ago(10), reason: 'x' }).expect(400);
+    expect(far.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+
+    // back-dating it the full number again (twice over in all) is refused; the exact edge is allowed
+    const later = await post(
+      'admissions',
+      c.reception,
+      body(c, await patient(c), { admittedAt: ago(4) }),
+    ).expect(201);
+    const corrected = `admissions/${(later.body as { id: string }).id}/admitted-time`;
+    for (const days of [10, 6]) {
+      const twice = await post(corrected, c.admin, {
+        version: 0,
+        at: ago(days),
+        reason: 'x',
+      }).expect(400);
+      expect(twice.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    }
+    // a year of three or two digits is older than any limit, not later than it
+    for (const at of ['0999-01-01T10:00:00Z', '0099-12-31T10:00:00Z']) {
+      const ancient = await post(corrected, c.admin, { version: 0, at, reason: 'x' }).expect(400);
+      expect(ancient.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    }
+    // five periods of 24 hours before it was entered, as for a new admission; later days do not move the edge
+    clock.set(new Date(NOW.getTime() + 2 * 86_400_000));
+    const beyond = new Date(Date.parse(ago(5)) - 60_000).toISOString();
+    const over = await post(corrected, c.admin, { version: 0, at: beyond, reason: 'x' }).expect(
+      400,
+    );
+    expect(over.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    await post(corrected, c.admin, { version: 0, at: ago(5), reason: 'x' }).expect(200);
+    clock.set(NOW);
+    // a new admission has the very same edge when it is entered
+    const early = await post(
+      'admissions',
+      c.reception,
+      body(c, await patient(c), { admittedAt: beyond }),
+    ).expect(400);
+    expect(early.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    await post('admissions', c.reception, body(c, await patient(c), { admittedAt: ago(5) })).expect(
+      201,
+    );
+
+    // a press repeated after the number was lowered still gets its admission
+    clock.set(new Date(NOW.getTime() + 1000));
+    await save(c.admin, { days: 1 }).expect(200);
+    await post('admissions', c.reception, sent).expect(201);
+    clock.set(NOW);
+  });
+
   it('only an administrator corrects the admission time, with a reason, within limits', async () => {
     const c = await hospital('CE');
     const a = await admit(c, await patient(c), c.beds.open[0]!);

@@ -74,7 +74,12 @@ export class ActivityInterceptor implements NestInterceptor {
           metadata: why,
           source: read ? 'READ' : 'AUTO',
           ...(read
-            ? { action: read.action, entityType: read.entityType, actionType: read.actionType }
+            ? {
+                action: read.action,
+                entityType: read.entityType,
+                actionType: read.actionType,
+                ownLine: read.ownLine,
+              }
             : kind
               ? { actionType: kind }
               : {}),

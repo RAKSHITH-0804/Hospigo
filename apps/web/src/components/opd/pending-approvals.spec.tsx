@@ -92,7 +92,7 @@ describe('pending approvals', () => {
     const bell = screen.getByRole('button', { name: '4 new notifications' });
     fireEvent.click(bell);
     const link = screen.getByRole('link', { name: /Refund requests/ });
-    expect(link.getAttribute('href')).toBe('/app/opd/refunds');
+    expect(link.getAttribute('href')).toBe('/app/billing/refunds');
     expect(link.textContent).toContain('4 waiting for approval');
   });
 

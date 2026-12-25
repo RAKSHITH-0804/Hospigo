@@ -42,6 +42,7 @@ export default async function PatientFilePage({
       canDeposit={permissions.includes('ipd.deposits.collect')}
       canAskRefund={permissions.includes('ipd.refunds.request')}
       canOrder={permissions.includes('ipd.orders.raise')}
+      canSheets={permissions.includes('ipd.sheets.read')}
       initialTab={tab}
       tally={
         ['ipd.tally.write', 'ipd.tally.sign', 'ipd.charges.read'].some((code) =>

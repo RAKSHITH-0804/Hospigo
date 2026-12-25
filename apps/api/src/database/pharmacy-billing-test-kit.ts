@@ -247,6 +247,7 @@ export async function bootBillingKit(prefix: string) {
     as,
     tag,
     stamp,
+    kit,
     modes,
     rx,
     /** a person who may sell but holds no price-change, credit, discount or department right */

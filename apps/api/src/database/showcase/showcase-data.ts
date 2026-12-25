@@ -252,7 +252,7 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { code: 'HUBBALLI', name: 'Hubballi Main', accessCode: 'nandavana-hubballi', isMain: true },
       { code: 'DHARWAD', name: 'Dharwad Clinic', accessCode: 'nandavana-dharwad', isMain: false },
     ],
-    moduleCodes: ['OPD', 'IPD', 'LAB', 'RADIOLOGY', 'PHARMACY'],
+    moduleCodes: ['OPD', 'IPD', 'LAB', 'RADIOLOGY', 'PHARMACY', 'BILLING'],
     pharmacyPeople: [
       { name: 'Lakshmi Prabhu', role: 'PHARMACIST' },
       { name: 'Mahesh Shetty', role: 'PHARMACY_ADMIN' },
@@ -328,7 +328,7 @@ export const SHOWCASE_HOSPITALS: ShowcaseHospital[] = [
       { code: 'UDUPI', name: 'Udupi Clinic', accessCode: 'sagarika-udupi', isMain: false },
     ],
     superAdmin: 'Lakshmi Prabhu',
-    moduleCodes: ['OPD'],
+    moduleCodes: ['OPD', 'BILLING'],
     pharmacyPeople: [],
     radiologyPeople: [],
     suppliers: [],

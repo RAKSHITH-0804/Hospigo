@@ -64,6 +64,7 @@ export function TestsBillPanel({
   onDeclined,
   printPath = printPaths.testsReceipt,
   wording,
+  scansLocked = false,
 }: {
   visit: PendingVisit;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
@@ -79,6 +80,8 @@ export function TestsBillPanel({
   printPath?: (visitId: string, billId: string) => string;
   /** Words that differ (scans instead of tests); the rest are the OPD words. */
   wording?: Partial<Words>;
+  /** Without the scan collecting right a scan is neither billed nor marked not taken here. */
+  scansLocked?: boolean;
 }) {
   const copy: Words = wording ? { ...baseCopy, ...wording } : baseCopy;
   const [choices, setChoices] = useState<Record<string, TestChoice | undefined>>({});
@@ -92,7 +95,9 @@ export function TestsBillPanel({
   const keyRef = useRef<string | null>(null);
   const inFlight = useRef(false);
 
-  const plan = planBilling(visit.orders, choices);
+  const isLocked = (order: PendingVisit['orders'][number]) =>
+    scansLocked && order.category === 'RADIOLOGY';
+  const plan = planBilling(visit.orders, choices, isLocked);
   // ticked tests that an inpatient order has already charged to the admission
   const twice = visit.orders.filter((o) => o.onAdmission && plan.orderIds.includes(o.id));
   const pay = usePaymentRows({
@@ -178,13 +183,15 @@ export function TestsBillPanel({
           formatPaise(plan.totalPaise),
         )
       : copy.createFree;
-  const problem = declining
-    ? null
-    : plan.problem === 'NONE_TAKEN'
-      ? copy.noneTaken
-      : plan.problem === 'REASON_MISSING'
-        ? copy.reasonNeeded
-        : null;
+  // only scans this person cannot decide: the line under each says why, so no other message
+  const problem =
+    declining || visit.orders.every(isLocked)
+      ? null
+      : plan.problem === 'NONE_TAKEN'
+        ? copy.noneTaken
+        : plan.problem === 'REASON_MISSING'
+          ? copy.reasonNeeded
+          : null;
   const unconfirmed =
     Boolean(visit.inpatient) && (!atCounter || (twice.length > 0 && !chargeAgain));
   const payBlocked =
@@ -288,14 +295,15 @@ export function TestsBillPanel({
           {visit.orders.map((order) => {
             const choice = choices[order.id] ?? DEFAULT_CHOICE;
             const unpriced = order.pricePaise === null;
+            const locked = isLocked(order);
             return (
               <li key={order.id} className="flex flex-col gap-[var(--space-1)]">
                 <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
                   <label className="flex items-center gap-[var(--space-2)]">
                     <input
                       type="checkbox"
-                      checked={!unpriced && choice.taken}
-                      disabled={unpriced || submitting}
+                      checked={!unpriced && !locked && choice.taken}
+                      disabled={unpriced || locked || submitting}
                       aria-label={fill(copy.takeLabel, { name: order.name })}
                       onChange={(e) => choose(order.id, { taken: e.target.checked })}
                     />
@@ -307,7 +315,11 @@ export function TestsBillPanel({
                     <span className="type-label">{formatPaise(order.pricePaise!)}</span>
                   )}
                 </div>
-                {unpriced || !choice.taken ? (
+                {locked ? (
+                  <p className="type-small text-muted-foreground">
+                    {staffCopy.investigations.scanNeedsRight}
+                  </p>
+                ) : unpriced || !choice.taken ? (
                   <InputField
                     label={fill(unpriced ? copy.unpricedReasonLabel : copy.reasonLabel, {
                       name: order.name,

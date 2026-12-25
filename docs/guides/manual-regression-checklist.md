@@ -30,8 +30,8 @@ Tick a line only when you saw the result. If a line fails, write the line number
 8. **Cancel and refund.** Cancel a visit that is still **waiting**, from the patient's Visits tab: a pop-up opens (the table does not move) with the amount to return (the whole fee unless you change it) and a reason; **Send request**. The visit stays in the queue and shows **Waiting** until an Admin **who did not ask for it** approves the refund; then the row leaves the queue and the patient's visit list shows the token as **"T7 cancelled"**. Create the next visit: its token is the next number, never the cancelled one. Do the same from the **OPD queue** page (the Cancel visit button on a waiting row opens the same pop-up). An Admin cannot approve their own request.
 9. OPD, Queue: the **Doctor** drop-down lists only doctors that have visits in the queue; choosing one shows only their visits; All doctors shows all again. A cancelled visit is not in the queue.
 10. **Tests to bill:** the tests a doctor ordered are listed; bill them with Cash (and with a reference mode): a test bill and receipt are made, the list updates, the bill number follows the Bill numbers format. A test can be refunded like a visit (a request first; money returns only after approval).
-11. **Refund requests** page: pending, approved and rejected requests with the amount and reason; you see only your branch's requests. A rejected request leaves the visit and money unchanged.
-12. **Collection report** (if you hold the permission): the day's money by payment mode, with refunds shown on their own line, for the chosen day and branch; filters work; **Excel**, **CSV** and **Print** produce the same totals as the screen.
+11. **Billing, Refunds and approvals** (the OPD refund requests): pending, approved and rejected requests with the amount and reason; you see only your branch's requests. A rejected request leaves the visit and money unchanged.
+12. **Billing, Daily collection** (if you hold the permission): the day's money by payment mode, with refunds shown on their own line, for the chosen day and branch; filters work; **Excel**, **CSV** and **Print** produce the same totals as the screen.
 13. **Patient numbers (UHID):** a new patient gets the next number in the set format (prefix, year, digits); two patients never share one; a number is never reused after a patient is deactivated. Registering the same person twice (same name and date of birth) shows a duplicate warning and asks you to confirm.
 14. Open Settings by typing `/app/settings` in the address bar: you are refused or sent back, never shown an Admin screen. Try `/app/settings/payment-modes` and `/app/settings/prices`: refused.
 
@@ -93,7 +93,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 
 **Bill numbers**
 
-10. Settings, Billing, Bill numbers: a card for Bill, Receipt and Refund numbers with the next number. **Change format** (pop-up): change the start text, year style, separator and digits; the preview changes while you type; save; the **next** bill gets the new look, old bills keep theirs.
+10. Settings, Prices and numbers, Bill numbers: a card for Bill, Receipt and Refund numbers with the next number. **Change format** (pop-up): change the start text, year style, separator and digits; the preview changes while you type; save; the **next** bill gets the new look, old bills keep theirs.
 11. Once a number exists the count rule and the financial year start are locked, with a note. **Set start number** can only raise the count (a lower number is refused with a clear message, the same number does nothing). It asks for a reason.
 
 **Patients**
@@ -124,7 +124,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 **Other**
 
 25. Settings, Staff, Roles, Logo: open each, add or edit in a pop-up, saved messages appear. Create a role with chosen permissions and give it to a person; deactivate it.
-26. Reports: the collection report shows the day's totals for any branch you choose; refund requests can be approved by an Admin who did not ask for them. Approve a request someone else asked: the money returns, the visit is cancelled, the token shows cancelled.
+26. Billing: Daily collection shows the day's totals for any branch you choose; in Refunds and approvals, requests can be approved by an Admin who did not ask for them. Approve a request someone else asked: the money returns, the visit is cancelled, the token shows cancelled.
 27. Sign out and sign in as an Admin of the other hospital (`vikram.singh@greenfield.example.org`): none of the values, templates, leave requests, payment modes, fees or patients of Lakeshore Hospital show.
 
 ## H. Phase 2.1a (quick wins)
@@ -159,7 +159,7 @@ Tick a line only when you saw the result. If a line fails, write the line number
 ## K. Phase 2.1c (approvals badge)
 
 1. Reception: ask for a refund or a visit cancellation (Refund request on a bill, Cancel visit on a waiting visit).
-2. As the SuperAdmin or Admin (leave the page open, do not refresh): within about 20 seconds a number appears next to **OPD queue** and on the **Refund requests** tab, the bell in the top bar shows the number, and a short message says a request is waiting.
+2. As the SuperAdmin or Admin (leave the page open, do not refresh): within about 20 seconds a number appears next to **Billing** in the menu and on its **Refunds and approvals** tab, the bell in the top bar shows the number, and a short message says a request is waiting.
 3. Approve or reject it: within 20 seconds the number goes down, and disappears at zero.
 4. As the receptionist or a nurse there is no bell and no number.
 
@@ -201,7 +201,7 @@ Start: stop the servers, `npm run dev:reset` (several minutes), start both dev s
 
 **HQ Staff** (`divya.menon@indigo.example.org`) 7. The menu has no Onboard, HQ Staff or Activity log. Only the assigned hospitals are listed, no access codes. Tabs without a tick show no buttons (for example Super Admin has no reset button, Print has disabled buttons).
 
-**Super Admin** (Nandavana `ramesh.kulkarni@nandavana.example.org`) 8. Dashboard: "Good morning/afternoon/evening, Ramesh Kulkarni", KPI cards, **Attention required** (requests, vitals, waits over 30 minutes), charts. The link **All my branches** shows the combined numbers; **Only this branch** goes back. 9. OPD queue: a **Wait time** column; **All my branches** adds the branch name under each patient. Refund requests: **All my branches** adds a Branch column; approve a request of another branch: it is decided in that branch. 10. Settings: there is no "Indigo access" page. Staff: open an Admin: the box "Works in" says it is the branches this Admin may operate; give two branches and save.
+**Super Admin** (Nandavana `ramesh.kulkarni@nandavana.example.org`) 8. Dashboard: "Good morning/afternoon/evening, Ramesh Kulkarni", KPI cards, **Attention required** (requests, vitals, waits over 30 minutes), charts. The link **All my branches** shows the combined numbers; **Only this branch** goes back. 9. OPD queue: a **Wait time** column; **All my branches** adds the branch name under each patient. Billing, Refunds and approvals: **All my branches** adds a Branch column; approve a request of another branch: it is decided in that branch. 10. Settings: there is no "Indigo access" page. Staff: open an Admin: the box "Works in" says it is the branches this Admin may operate; give two branches and save.
 
 **Admin** (`shobha.patil@nandavana.example.org`) 11. With two branches: the branch switcher and the **All my branches** links work; an Admin with one branch has neither. An Admin never sees a branch that was not ticked.
 
@@ -238,7 +238,7 @@ Start with `npm run dev:reset`, then both servers.
 
 **Dashboard (every role)**
 
-12. No tiles with module names. The small blocks are links: Visits today and Waiting go to the OPD queue, Collected to the Collection report, Requests waiting to Refund requests (only when the role may open them). Attention required is compact. The bars of "Visits, last 14 days" and the points of the money line open the report of that day; a payment mode or a doctor in the lists opens the report filtered. Resize the window: the charts grow and shrink with it.
+12. No tiles with module names. The small blocks are links: Visits today and Waiting go to the OPD queue, Collected to Billing, Daily collection, Requests waiting to Billing, Refunds and approvals (only when the role may open them). Attention required is compact. The bars of "Visits, last 14 days" and the points of the money line open the report of that day; a payment mode or a doctor in the lists opens the report filtered. Resize the window: the charts grow and shrink with it.
 
 **Collapsed menu:** press the menu button in the sidebar: icons stay centred and the "6" sits on the OPD icon's corner.
 

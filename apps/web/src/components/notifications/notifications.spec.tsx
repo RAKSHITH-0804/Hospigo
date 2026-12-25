@@ -87,7 +87,7 @@ describe('the bell', () => {
     expect(bell.getAttribute('aria-expanded')).toBe('true');
     const rows = screen.getAllByRole('link');
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
-      '/app/opd/refunds',
+      '/app/billing/refunds',
       '/app/administration/doctors',
       '/app/opd',
     ]);

@@ -1,5 +1,75 @@
 # Changelog
 
+## 25 Dec 2026 (four open items; branch feature/billing-module, not pushed)
+
+- **Fixed:** a scan report opened from the Orders tab now writes "Opened a report" in the Activity log with the admission's IP number, beside the report's own view line.
+- **Changed:** a corrected admission time counts periods of 24 hours from when the admission was entered, as admit and bed move do. The refusal and the setting's hint say so.
+- **Fixed:** the admissions and New admission search hints fit a 320px screen ("Name, IP or bed", "UHID, name, phone"); each box keeps its full name for screen readers.
+- **Postman:** the Radiology run completes its own consultation, so the free Report review is always raised (it failed with 409 on a freshly filled database).
+- No migration, grant, role or permission code.
+
+## 25 Dec 2026 (owner's decisions on the overnight work; branch feature/billing-module, not pushed)
+
+- **Fixed:** "Opened an earlier report" now appears in the Activity log with the admission's IP number, beside the report's own view line.
+- **Changed:** a corrected admission time is limited from the day the admission was **entered**, not from its (possibly back-dated) admission time.
+- **Changed:** the hospital's long-wait minutes need `opd.settings.write` in every branch; with the right in one branch the field is read only and the other OPD rules still save.
+- **Postman:** folder 13 of the Radiology collection proves the "Not taken" refusal of a scan (403 `SCAN_BILLING_NOT_ALLOWED`).
+- No migration, grant, role or permission code.
+
+## 25 Dec 2026 (two more hospital settings, two fixed values; branch feature/billing-module, not pushed)
+
+- **Settings, Inpatient setup, Back-dating an admission:** how many days back an admission, a bed move or a corrected admission time may be dated, 1 to 90, default 30, one number for the hospital, changed only with the set-up right in every branch. The refusal now says the number.
+- **Settings, OPD rules, A wait is long after (minutes):** 5 to 240, default 30, used by "Attention required" on the dashboard. The `DASHBOARD_LONG_WAIT_MINUTES` environment variable is no longer read.
+- **Pharmacy, Receive goods:** "today" is the hospital's day, not the device's.
+- The help text of the pharmacy bill profile no longer names a pharmacy or a town.
+- No migration, grant, role or permission code.
+
+## 25 Dec 2026 (results from before an admission; branch feature/billing-module, not pushed)
+
+- A patient file has a new read only tab, **Earlier results**: the patient's own tests and scans of this branch from the last 30 days before admission (paid at OPD or the counter, or raised on an earlier admission). Scan reports open there; lab tests say that no result is stored.
+- Nurses can now open the reports of those earlier scans, on the same rule as this admission's own reports.
+- **Settings, Inpatient setup:** how many days back (1 to 365), one number for the hospital, changed only with the set-up right in every branch.
+- No migration, grant, role or permission code.
+
+## 25 Dec 2026 (deposit numbers and look-back days; branch feature/billing-module, not pushed)
+
+- The daily collection shows **Deposits taken**, **Deposits returned** and **Held now** (what can still be returned to patients still admitted, as of now) instead of one sentence; the CSV and Excel files too.
+- **Settings, OPD rules:** "Remember a lab test for (days)", 1 to 30, default 1: how long the ward is warned about a test billed at the counter, and the counter asks about a test marked done on the ward.
+- **Run the migration** `20261231210000_counter_test_lookback` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. One column; no new table, grant, role or permission.
+
+## 25 Dec 2026 (Billing is a module; branch feature/billing-module, not pushed)
+
+- **Billing** is now a module like OPD, IPD, Radiology and Pharmacy: Indigo switches it for a hospital and for each branch. New hospitals have it ticked.
+- The Billing menu and pages, the daily collection and its files, the consultation bills list and the IPD deposit receipts list need it. The daily collection still also needs one of OPD, IPD, Radiology or Pharmacy.
+- With Billing off, OPD refund requests stay available under OPD (a **Refunds** menu item, `/app/opd/refund-requests`). Investigations, IPD Approvals and the Pharmacy screens do not change.
+- **Run the migration** `20261231200000_billing_module` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. It switches Billing on wherever one of those four modules is on. No new table, grant, role or permission code.
+
+## 25 Dec 2026 (inpatient order cancel rule; branch feature/billing-module, not pushed)
+
+- Nurses and doctors can no longer cancel a test or scan: they **Ask to cancel** with a reason, and an Admin approves or declines on IPD Approvals (a note is needed to decline). The bell and dashboards count these.
+- Reception cancels a waiting order with a reason (the right to add charges, `ipd.charges.write`); Admins still cancel directly. A started scan cannot be cancelled; Radiology marks it **Not done**.
+- A done scan can be cancelled by nobody: give a discount. A done free scan keeps the admission.
+- **Run the migration** `20261231190000_ipd_order_cancel_requests` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. No new table, grant, role or permission code.
+
+## 25 Dec 2026 (scans "Not taken", and small follow-ups; branch feature/billing-module, not pushed)
+
+- While Radiology is on, marking a scan **Not taken** at the counter or on the combined bill now needs the scan collecting right (`radiology.bills.collect`), as billing it does. The screen offers a scan neither to bill nor to decline without it. Lab tests are unchanged.
+- The visiting doctor indexes are now declared in the Prisma schema.
+- Tests added for the visiting doctor and for pharmacy money around midnight; the regression checklist and demo script point to Billing.
+- No migration, permission, grant or role change.
+
+## 25 Dec 2026 (the Billing area; branch feature/billing-module, not pushed)
+
+- A **Billing** menu item brings the money screens together: Daily collection, Refunds and approvals, Bills, Dues. Each shows only to who may already see it. People who work only in Pharmacy or only in Radiology keep their own menu.
+- The collection report moved to Billing, and OPD refund requests to Refunds and approvals. The old addresses redirect, with their filters. The OPD menu item shows only with the queue right.
+- The daily collection now opens when **OPD, IPD, Radiology or Pharmacy** is on (before: OPD only). Who may read it is unchanged.
+- Pharmacy money is a block of its own with a combined total, for who also has the pharmacy report right, only for your signed-in branch. CSV and Excel do not include it.
+- With a bill type, test or payment mode filter the report no longer shows visit numbers; the bill count follows the payment mode.
+- The dashboard's "Collected today" and 14-day chart now take refunds off.
+- New lists: consultation bills and IPD deposit receipts.
+- The Settings group "Billing" is now "Prices and numbers".
+- No migration, permission, grant or role change.
+
 ## 25 Dec 2026 (visiting doctor, billing type change, one visit's amount; branch feature/visiting-doctor, not pushed)
 
 - **Change billing type** (Self-pay or Insurance) on the patient file, with a required reason. Edit details no longer changes it.

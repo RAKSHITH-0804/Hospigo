@@ -12,7 +12,9 @@ export function ipdErrorMessage(error: PatientsApiError): string {
   }
   if (error.code === 'IPD_INVALID' || error.code === 'IPD_CONFLICT') {
     const map = error.code === 'IPD_INVALID' ? copy.reasons : copy.conflicts;
-    return (error.reason ? map[error.reason] : undefined) ?? copy.fallback;
+    const line = (error.reason ? map[error.reason] : undefined) ?? copy.fallback;
+    // the hospital's own number of days, sent with a date that is too far back
+    return line.replace('{maxDays}', String(error.maxDays ?? ''));
   }
   return error.status === 400 ? copy.fallback : errorMessageFor(error.code);
 }

@@ -83,12 +83,15 @@ export function RefundRequestsList({
   hrefFor,
   canDecide,
   currentUserId,
+  title = copy.title,
 }: {
   data: RefundListResponse;
   filter: RefundFilter;
   hrefFor: (filter: RefundFilter, page: number) => string;
   canDecide: boolean;
   currentUserId: string | null;
+  /** The heading where the list is one section among others. */
+  title?: string;
 }) {
   const columns: DataTableColumn<RefundRequestView>[] = [
     { id: 'when', header: copy.colRequested, cell: (r) => formatDateOnly(r.requestedAt) },
@@ -168,7 +171,7 @@ export function RefundRequestsList({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
-        title={copy.title}
+        title={title}
         description={canDecide ? copy.descriptionDecide : copy.descriptionRead}
       />
       <nav aria-label={copy.filterLabel} className="flex flex-wrap gap-[var(--space-2)]">

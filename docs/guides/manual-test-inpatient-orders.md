@@ -43,15 +43,26 @@ and cancels its admission; every charge it makes is reversed.
 | As the nurse, **Open report**                        | The report opens; the dashboard no longer counts it                        |
 | Order another scan, as technician press **Not done** | A reason box; after it the scan leaves the list and its charge is reversed |
 
-## 4. Cancel and done
+## 4. Cancel, ask to cancel, and done
 
-| Do                                                  | You should see                                  |
-| --------------------------------------------------- | ----------------------------------------------- |
-| Nurse: **Cancel order** on a waiting scan, a reason | **Cancelled** with your name and reason         |
-| Nurse: look at a lab test                           | **Done** but no **Cancel order**                |
-| Nurse: **Done**, **Mark done**                      | **Done**                                        |
-| Admin: **Cancel order** on it                       | **Cancelled**; the charge is reversed           |
-| Give a discount equal to the charges, then cancel   | "The discounts would be more than the charges." |
+Nurses and doctors do not cancel: they ask. Reception (the right to add charges) cancels a waiting order. An Admin
+cancels too, and decides the requests.
+
+| Do                                                           | You should see                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Nurse: look at a waiting scan and lab test                   | **Ask to cancel** on each, no **Cancel order**                             |
+| **Ask to cancel**, send with no reason, then with one        | The reason is asked for; then "... asked to cancel: ..." and no second ask |
+| Admin: the bell, and IPD, **Approvals**                      | "Requests to cancel"; a row naming the test or scan and its charge         |
+| **Decline** with no note, then with one                      | A note is needed; on the file "... declined to cancel: ..."                |
+| Nurse asks again; Admin **Approve**                          | **Cancelled**; one reversal on **Charges and deposits**                    |
+| Reception: **Cancel order** on a waiting order, a reason     | **Cancelled** with the name and reason                                     |
+| Nurse: **Done**, **Mark done** on a lab test                 | **Done**; reception has no **Cancel order** on it, Admin has               |
+| Ask to cancel a scan, then the technician presses **Done**   | The request is closed by itself; "A done scan cannot be cancelled..."      |
+| Admin: look at that done scan                                | No **Cancel order**: give a discount instead                               |
+| Technician **Start** on a scan with a request; Admin approve | "The scan has already started." The request still waits                    |
+| Technician: **Not done** on it, a reason                     | The charge is reversed and the request closed                              |
+| Give a discount equal to the charges, then cancel            | "The discounts would be more than the charges."                            |
+| Admin: **Cancel admission** with a done free scan            | Refused: a done scan keeps the admission                                   |
 
 ## 5. The counter
 
@@ -64,8 +75,9 @@ and cancels its admission; every charge it makes is reversed.
 
 ## 6. Activity log and visits
 
-"Raised an inpatient order", "Cancelled an inpatient order", "Marked a scan not done", "Marked a test done", "Moved a
-waiting test to the admission", "Saw inpatient orders", "Opened a report": the IP number, never a test name or amount.
+"Raised an inpatient order", "Asked to cancel an inpatient order", "Request to cancel an inpatient order approved"
+(or "declined"), "Cancelled an inpatient order", "Marked a scan not done", "Marked a test done", "Moved a waiting test
+to the admission", "Saw inpatient orders", "Opened a report": the IP number, never a test name or amount.
 The patient's Visits tab shows "Inpatient order, IP ...".
 
 Check the Order window, the Orders tab and the work list at phone and desktop widths.

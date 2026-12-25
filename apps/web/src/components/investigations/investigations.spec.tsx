@@ -6,6 +6,7 @@ import { TestsToBill } from '@/components/opd/tests-to-bill';
 import { hasInvestigations, investigationsAccess } from '@/config/investigations';
 import { staffCopy } from '@/config/staff-copy';
 import { clearClientRefreshLatchForTests, setClientActiveBranch } from '@/lib/auth/client-session';
+import { fill } from '@/lib/opd/clinical-format';
 import type { PendingTestsResponse } from '@/lib/opd/tests-types';
 import type { ReceiptRow } from '@/lib/radiology/types';
 
@@ -190,6 +191,42 @@ describe('Investigations: tests to bill (lab tests and scans together, one recei
     clearClientRefreshLatchForTests();
     setClientActiveBranch('branch-1');
     global.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  it('offers a scan neither to bill nor as not taken without the scan collecting right', async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    render(
+      <TestsToBill
+        initial={pending}
+        paymentModes={modes}
+        refreshSeconds={0}
+        mode="combined"
+        scansLocked
+      />,
+    );
+    const panel = staffCopy.opd.tests.reception;
+    fireEvent.click(
+      screen.getByRole('button', { name: fill(panel.openLabel, { name: 'Asha Rao' }) }),
+    );
+    const take = (name: string) =>
+      screen.getByRole('checkbox', { name: fill(panel.takeLabel, { name }) }) as HTMLInputElement;
+    expect([take('X-ray chest PA view').disabled, take('X-ray chest PA view').checked]).toEqual([
+      true,
+      false,
+    ]);
+    expect(screen.getByText(copy.scanNeedsRight)).toBeTruthy();
+    // declining the lab test sends the lab test alone
+    fireEvent.click(take('Blood sugar fasting'));
+    fireEvent.change(
+      screen.getByLabelText(fill(panel.reasonLabel, { name: 'Blood sugar fasting' })),
+      { target: { value: 'Done elsewhere' } },
+    );
+    expect(
+      screen.queryByLabelText(fill(panel.reasonLabel, { name: 'X-ray chest PA view' })),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: panel.markNotTaken }));
+    const body = JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body)) as object;
+    expect(body).toEqual({ notTaken: [{ orderId: 'o1', reason: 'Done elsewhere' }] });
   });
 
   it('lists the lab test and the scan of one patient, the scan tagged', () => {

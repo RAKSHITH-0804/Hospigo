@@ -49,6 +49,19 @@ function makeReport(overrides: Partial<DailyCollectionReport> = {}): DailyCollec
     ],
     byBranch: [row('MAIN', 'Main Branch', 150_005, 50_000, 4)],
     ledger: { paymentPaise: 150_005, refundPaise: 50_000, matches: true },
+    filters: {},
+    pharmacy: null,
+    overall: {
+      collectedPaise: 150_005,
+      refundedPaise: 50_000,
+      netPaise: 100_005,
+    },
+    deposits: {
+      takenPaise: 0,
+      returnedPaise: 0,
+      heldNowPaise: 0,
+      heldAsOf: '2026-11-18T06:30:00Z',
+    },
     ...overrides,
   };
 }
@@ -114,6 +127,12 @@ describe('buildReportXlsx', () => {
         [],
       ),
     );
+    const filtered = await open(
+      await buildReportXlsx(
+        makeReport({ ledger: { paymentPaise: 1, refundPaise: 0, matches: null } }),
+        [],
+      ),
+    );
     const find = (book: ExcelJS.Workbook) => {
       let out = '';
       book.getWorksheet('Summary')!.eachRow((r) => {
@@ -123,6 +142,7 @@ describe('buildReportXlsx', () => {
     };
     expect(find(yes)).toBe('Yes');
     expect(find(no)).toBe('No');
+    expect(find(filtered)).toBe('Not checked with a filter');
   });
 
   it('a name that looks like a formula stays plain text and can never run', async () => {

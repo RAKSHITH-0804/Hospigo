@@ -359,6 +359,149 @@ describe('hospital settings (HTTP)', () => {
       expect(after).toEqual(before);
     });
 
+    it('remembers a lab test for one day until the hospital says otherwise, within 1 to 30', async () => {
+      const shown = await get(A, 'admin', '/settings/opd-rules');
+      expect(shown.body).toMatchObject({
+        counterTestLookbackDays: 1,
+        limits: { counterTestLookbackDays: { min: 1, max: 30 } },
+      });
+      for (const bad of [0, 31, 1.5, '3', null]) {
+        invalid(
+          await call('put', A, 'admin', '/settings/opd-rules', { counterTestLookbackDays: bad }),
+          'counterTestLookbackDays',
+          'OUT_OF_RANGE',
+        );
+      }
+      const saved = await call('put', A, 'admin', '/settings/opd-rules', {
+        counterTestLookbackDays: 3,
+      });
+      expect(saved.body.counterTestLookbackDays).toBe(3);
+      const trail = await audits(A, 'OPD_RULES_CHANGE');
+      expect(trail.at(-1)!.metadata).toEqual({ changed: ['counterTestLookbackDays'] });
+    });
+
+    it('calls a wait long after 30 minutes until the hospital says otherwise, within 5 to 240', async () => {
+      const shown = await get(A, 'admin', '/settings/opd-rules');
+      expect(shown.body).toMatchObject({
+        longWaitMinutes: 30,
+        limits: { longWaitMinutes: { min: 5, max: 240 } },
+      });
+      for (const bad of [4, 241, 7.5, '45', null]) {
+        invalid(
+          await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: bad }),
+          'longWaitMinutes',
+          'OUT_OF_RANGE',
+        );
+      }
+      const rows = await owner.opdSettings.findUnique({ where: { tenantId: A.tenant } });
+      const saved = await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: 45 });
+      expect(saved.body.longWaitMinutes).toBe(45);
+      // saved alone it leaves the OPD settings row as it was
+      expect(await owner.opdSettings.findUnique({ where: { tenantId: A.tenant } })).toEqual(rows);
+      expect((await get(B, 'admin', '/settings/opd-rules')).body.longWaitMinutes).toBe(30);
+      const trail = await audits(A, 'OPD_RULES_CHANGE');
+      expect(trail.at(-1)!.metadata).toEqual({ changed: ['longWaitMinutes'] });
+
+      // the dashboard counts with the hospital's number: 40 minutes is long after 30, not after 45
+      const now = clock.now();
+      const patient = await owner.patient.create({
+        data: {
+          tenantId: A.tenant,
+          uhid: `LW-${A.tenant}`.slice(0, 40),
+          registeredBranchId: A.main,
+          name: 'Ramesh Kumar',
+          createdBy: A.users.admin!,
+        },
+      });
+      const doctor = await owner.doctorProfile.create({
+        data: { tenantId: A.tenant, userId: A.users.nobody!, code: 'DR_WAIT' },
+      });
+      // a visit is born awaiting payment
+      const visit = await owner.opdVisit.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: A.main,
+          patientId: patient.id,
+          doctorProfileId: doctor.id,
+          visitType: 'NEW',
+          visitDate: new Date(
+            `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T00:00:00.000Z`,
+          ),
+          createdBy: A.users.admin!,
+        },
+      });
+      // put straight into the queue: the bill and its payment are not what this test is about
+      await owner.$transaction([
+        owner.$executeRawUnsafe('ALTER TABLE opd_visits DISABLE TRIGGER USER'),
+        owner.opdVisit.update({
+          where: { id: visit.id },
+          data: {
+            status: 'WAITING',
+            tokenNo: 1,
+            tokenDate: new Date(
+              `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T00:00:00.000Z`,
+            ),
+            queuedAt: new Date(now.getTime() - 40 * 60_000),
+          },
+        }),
+        owner.$executeRawUnsafe('ALTER TABLE opd_visits ENABLE TRIGGER USER'),
+      ]);
+      const summary = async () => (await get(A, 'reception', '/dashboard/summary')).body.today;
+      expect(await summary()).toMatchObject({ longWaitMinutes: 45, longWaiting: 0 });
+      // a later instant than the first save, so the newer row is the one in force
+      clock.set(new Date(now.getTime() + 1000));
+      await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: 30 });
+      expect(await summary()).toMatchObject({ longWaitMinutes: 30, longWaiting: 1 });
+      clock.set(now);
+    });
+
+    it('lets only the right in every branch change the long wait; one branch saves the other rules', async () => {
+      const W = await seedHospital('W');
+      const put = (body: object) => call('put', W, 'admin', '/settings/opd-rules', body);
+      const shown = () => get(W, 'admin', '/settings/opd-rules');
+      const rows = () =>
+        owner.hospitalSetting.count({
+          where: { tenantId: W.tenant, key: 'opd.long_wait_minutes' },
+        });
+      // one branch in the hospital: its holder covers every branch
+      expect((await shown()).body.canEditLongWait).toBe(true);
+      expect((await put({ longWaitMinutes: 40 })).status).toBe(200);
+
+      // a second branch this person has no right in
+      const east = await owner.branch.create({
+        data: {
+          tenantId: W.tenant,
+          name: 'East',
+          code: 'EAST',
+          accessCode: `hs-east-${stamp}`,
+        },
+      });
+      const opd = await owner.module.findUniqueOrThrow({ where: { code: 'OPD' } });
+      await owner.branchModule.create({
+        data: { tenantId: W.tenant, branchId: east.id, moduleId: opd.id, enabledByIndigo: true },
+      });
+      expect((await shown()).body).toMatchObject({ canEditLongWait: false, longWaitMinutes: 40 });
+      const saved = await rows();
+
+      const refused = await put({ longWaitMinutes: 45, followUpFreeDays: 9 });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'BRANCH_SCOPE_FORBIDDEN',
+        field: 'longWaitMinutes',
+      });
+      // nothing of a refused save is kept
+      expect((await shown()).body.followUpFreeDays).not.toBe(9);
+
+      const other = await put({ longWaitMinutes: 40, followUpFreeDays: 9 });
+      expect(other.status).toBe(200);
+      expect(other.body).toMatchObject({ followUpFreeDays: 9, longWaitMinutes: 40 });
+      expect((await audits(W, 'OPD_RULES_CHANGE')).at(-1)!.metadata).toEqual({
+        changed: ['followUpFreeDays'],
+      });
+      expect((await put({ longWaitMinutes: 40 })).status).toBe(200);
+      expect(await rows()).toBe(saved);
+    });
+
     it('does not let the body choose the hospital', async () => {
       const res = await call('put', B, 'admin', '/settings/opd-rules', {
         followUpFreeDays: 5,

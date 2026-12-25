@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { BILLING_MODULE_CODE } from '../access/billing-module';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { localDate, type Actor } from '../opd-visits/opd-visits.service';
@@ -29,6 +30,24 @@ export type CollectionRow = {
   /** Visits of the day (only on the doctor and branch rows). */
   visits?: number;
 };
+
+/**
+ * Pharmacy money of the day, apart from the rows above it (those are checked against the OPD and IPD ledger). It is
+ * added only when it matches what the report covers; otherwise only the reason is sent, never an amount.
+ */
+export type PharmacyBlock =
+  | {
+      status: 'INCLUDED';
+      payments: number;
+      refunds: number;
+      collectedPaise: number;
+      refundedPaise: number;
+      netPaise: number;
+      byMode: CollectionRow[];
+      /** The pharmacy's own ledger for the same day and branch; `matches` is null with a payment mode filter. */
+      ledger: { paymentPaise: number; refundPaise: number; matches: boolean | null };
+    }
+  | { status: 'LEFT_OUT'; reason: 'NOT_ALLOWED' | 'OTHER_BRANCH' | 'FILTER' };
 
 /** Tests billed that day (a test line of an investigations bill), not money collected: a payment pays a whole bill. */
 export type TestRow = { key: string; name: string; count: number; billedPaise: number };
@@ -68,7 +87,26 @@ export type DailyCollectionReport = {
     refundedPaise: number;
     netPaise: number;
   };
-  counts: { visits: number; visitsCancelled: number; bills: number };
+  /** `visits` and `visitsCancelled` are null with a bill type, test or payment mode filter: a visit has none. */
+  counts: { visits: number | null; visitsCancelled: number | null; bills: number };
+  /** Null when no branch of the report has Pharmacy on, and in the CSV and Excel files (they leave it out). */
+  pharmacy: PharmacyBlock | null;
+  /** The money of the day: the report's own totals, plus the pharmacy block when it is included. */
+  overall: {
+    collectedPaise: number;
+    refundedPaise: number;
+    netPaise: number;
+  };
+  /** Inpatient deposits, all three never negative. */
+  deposits: {
+    /** Taken and returned on the report's day, with its filters. */
+    takenPaise: number;
+    returnedPaise: number;
+    /** What can still be given back now, to patients still admitted in these branches. No date or filter. */
+    heldNowPaise: number;
+    /** When `heldNowPaise` was read. */
+    heldAsOf: string;
+  };
   byMode: CollectionRow[];
   byDoctor: CollectionRow[];
   byBillType: CollectionRow[];
@@ -92,6 +130,22 @@ export type DailyCollectionReport = {
 type SumRow = { key: string; name: string; n: number; amt: bigint | number };
 type Dimension = 'MODE' | 'DOCTOR' | 'DEPARTMENT' | 'BILL_TYPE' | 'BRANCH';
 
+/** A branch with no deposit money at all says nothing about deposits, on the screen and in the files. */
+export function hasDeposits({ deposits }: Pick<DailyCollectionReport, 'deposits'>): boolean {
+  return deposits.takenPaise > 0 || deposits.returnedPaise > 0 || deposits.heldNowPaise > 0;
+}
+
+/** The name of "held now" in a file, which is read later: it says when it was read, in the hospital's time. */
+export function heldNowLabel(report: Pick<DailyCollectionReport, 'deposits' | 'timezone'>): string {
+  const at = new Intl.DateTimeFormat('en-CA', {
+    timeZone: report.timezone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(new Date(report.deposits.heldAsOf));
+  return `Deposits held now (open admissions, as of ${at.replace(',', '')})`;
+}
+
 /** What a doctor without a department is called in the report (the screens show their own words). */
 export const NO_DEPARTMENT_KEY = '(none)';
 /** The same word as an SQL literal (a constant, not user input), so SELECT and GROUP BY hold the identical expression. */
@@ -104,6 +158,42 @@ function isRealDate(text: string): boolean {
   const [y, m, d] = text.split('-').map(Number);
   const date = new Date(Date.UTC(y!, m! - 1, d!));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m! - 1 && date.getUTCDate() === d;
+}
+
+/**
+ * The most that can still be returned now: admission by admission (admitted or waiting to leave), deposits less
+ * refunds less what was applied to a bill, never below zero, as the refund rules count it (the database's
+ * `ipd_deposit_left`). An admission whose discounts are above its charges takes no refund, so it counts nothing.
+ * A refund request still waiting does not lower it: approving it is one of the ways the money goes back.
+ * The one rule of "held now" and of the "Deposits held" tile of the admissions list, so they cannot disagree.
+ */
+export async function returnableDeposits(
+  tx: TenantTx,
+  tenantId: string,
+  branchIds: string[],
+): Promise<number> {
+  /** The standing rows of an account: not a reversal, and not reversed. */
+  const standing = (table: Prisma.Sql, type: string) => Prisma.sql`
+    (SELECT coalesce(sum(e.amount_paise::bigint), 0) FROM ${table} e
+      WHERE e.tenant_id = a.tenant_id AND e.admission_id = a.id AND e.entry_type::text = ${type}
+        AND NOT EXISTS (SELECT 1 FROM ${table} r
+                         WHERE r.tenant_id = e.tenant_id AND r.reverses_id = e.id))`;
+  const money = (table: Prisma.Sql, extra: Prisma.Sql = Prisma.empty) => Prisma.sql`
+    (SELECT coalesce(sum(m.amount_paise::bigint), 0) FROM ${table} m
+      WHERE m.tenant_id = a.tenant_id AND m.admission_id = a.id ${extra})`;
+  const rows = await tx.$queryRaw<Array<{ amt: bigint | number }>>(Prisma.sql`
+    SELECT coalesce(sum(greatest(
+             ${money(Prisma.sql`payments`)}
+             - ${money(Prisma.sql`refunds`)}
+             - ${money(Prisma.sql`ledger_entries`, Prisma.sql`AND m.entry_type::text = 'DEPOSIT_APPLIED'`)},
+             0)), 0)::bigint AS amt
+      FROM ipd_admissions a
+     WHERE a.tenant_id = ${tenantId}
+       AND a.branch_id IN (${Prisma.join(branchIds)})
+       AND a.status::text IN ('ADMITTED', 'DISCHARGE_REQUESTED')
+       AND ${standing(Prisma.sql`ipd_discounts`, 'DISCOUNT')}
+           <= ${standing(Prisma.sql`ipd_charges`, 'CHARGE')}`);
+  return Number(rows[0]?.amt ?? 0);
 }
 
 /**
@@ -132,10 +222,10 @@ export class DailyCollectionService {
     const combined = query.branch === C.allBranches;
     let branchIds: string[];
     if (combined) {
-      branchIds = await this.access.hospitalWideBranches('opd.reports.read', 'OPD');
+      branchIds = await this.reportBranches('hospitalWide');
     } else if (query.branch && query.branch !== actor.branchId) {
       // Another named branch: only one the caller holds the report permission on.
-      const permitted = await this.access.permittedBranches('opd.reports.read', 'OPD');
+      const permitted = await this.reportBranches('permitted');
       branchIds = permitted.includes(query.branch) ? [query.branch] : [];
     } else {
       branchIds = [actor.branchId];
@@ -143,6 +233,9 @@ export class DailyCollectionService {
     if (branchIds.length === 0) {
       throw opdError(403, OpdErrorCode.REPORT_SCOPE_FORBIDDEN);
     }
+    // asked before the transaction below; the files leave pharmacy out
+    const pharmacy =
+      format === 'VIEW' ? await this.pharmacyScope(actor, combined, branchIds, query) : null;
     return this.tenantDb.withTenant(async (tx) => {
       const settings = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
       const timezone = settings?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
@@ -157,6 +250,7 @@ export class DailyCollectionService {
         branchIds,
         combined,
         filters,
+        pharmacy,
       );
       // Looking at the money of the hospital is itself recorded (who, which day, which scope).
       await tx.auditLog.create({
@@ -173,6 +267,7 @@ export class DailyCollectionService {
             combined,
             branches: branchIds.length,
             filtered: Object.keys(filters.asked),
+            pharmacy: report.pharmacy?.status === 'INCLUDED',
           },
         },
       });
@@ -180,10 +275,51 @@ export class DailyCollectionService {
     });
   }
 
+  /**
+   * The branches this person may report on: those where the report right holds, Billing is on and a money module
+   * is on.
+   */
+  private async reportBranches(scope: 'permitted' | 'hospitalWide'): Promise<string[]> {
+    const where = (module: string) =>
+      scope === 'permitted'
+        ? this.access.permittedBranches('opd.reports.read', module)
+        : this.access.hospitalWideBranches('opd.reports.read', module);
+    const [billing, ...lists] = await Promise.all([BILLING_MODULE_CODE, ...C.modules].map(where));
+    const money = new Set(lists.flat());
+    return billing!.filter((id) => money.has(id));
+  }
+
+  /**
+   * Whether pharmacy money goes into this report. It is one branch's money with no doctor, department, bill type or
+   * test, so it is added only for the signed-in branch with none of those filters (the payment mode filter applies
+   * to it too), and only for who holds the pharmacy report right. Null: there is no pharmacy to speak of.
+   */
+  private async pharmacyScope(
+    actor: Actor,
+    combined: boolean,
+    branchIds: string[],
+    query: ReportFilters,
+  ): Promise<'INCLUDE' | Extract<PharmacyBlock, { status: 'LEFT_OUT' }> | null> {
+    const on = await Promise.all(
+      branchIds.map((id) => this.access.moduleEnabled(id, C.pharmacyModule)),
+    );
+    if (!on.some(Boolean)) return null;
+    const leftOut = (reason: 'NOT_ALLOWED' | 'OTHER_BRANCH' | 'FILTER') => ({
+      status: 'LEFT_OUT' as const,
+      reason,
+    });
+    const anywhere = await this.access.permittedBranches(C.pharmacyPermission, C.pharmacyModule);
+    if (anywhere.length === 0) return leftOut('NOT_ALLOWED');
+    if (combined || branchIds[0] !== actor.branchId) return leftOut('OTHER_BRANCH');
+    if (query.doctor || query.department || query.billType || query.test) return leftOut('FILTER');
+    const here = await this.access.can(C.pharmacyPermission, actor.branchId, C.pharmacyModule);
+    return here ? 'INCLUDE' : leftOut('NOT_ALLOWED');
+  }
+
   /** The lists for the dropdowns of the report screen: only this hospital's own values. */
   async filterOptions(actor: Actor): Promise<ReportFilterOptions> {
-    const permitted = await this.access.permittedBranches('opd.reports.read', 'OPD');
-    const wide = await this.access.hospitalWideBranches('opd.reports.read', 'OPD');
+    const permitted = await this.reportBranches('permitted');
+    const wide = await this.reportBranches('hospitalWide');
     return this.tenantDb.withTenant(async (tx) => {
       const [branches, doctors, modes, tests, deposit] = await Promise.all([
         tx.branch.findMany({
@@ -326,6 +462,7 @@ export class DailyCollectionService {
       billType?: string;
       test?: string;
     },
+    pharmacyScope: Awaited<ReturnType<DailyCollectionService['pharmacyScope']>>,
   ): Promise<DailyCollectionReport> {
     // The day as exact moments: midnight to midnight in the hospital's own time zone.
     const start = Prisma.sql`(${date}::date::timestamp AT TIME ZONE ${timezone})`;
@@ -359,6 +496,12 @@ export class DailyCollectionService {
       : Prisma.empty;
     const forMode = filters.modeId
       ? Prisma.sql`AND x.payment_mode_id = ${filters.modeId}`
+      : Prisma.empty;
+    // a bill (b) with money of the chosen mode: what narrows the bill count and the tests billed
+    const forBillMode = filters.modeId
+      ? Prisma.sql`AND EXISTS (SELECT 1 FROM payments fm
+                                WHERE fm.tenant_id = b.tenant_id AND fm.bill_id = b.id
+                                  AND fm.payment_mode_id = ${filters.modeId})`
       : Prisma.empty;
     const filtered = Object.keys(filters.asked).length > 0;
 
@@ -471,15 +614,19 @@ export class DailyCollectionService {
       );
     };
 
-    const visitRows = await tx.$queryRaw<
-      Array<{
-        doctor_code: string;
-        doctor_name: string;
-        branch_code: string;
-        total: number;
-        cancelled: number;
-      }>
-    >(Prisma.sql`
+    // a visit has no bill type, test or payment mode: with such a filter the report says nothing about visits
+    const withVisits = !filters.billType && !filters.test && !filters.modeId;
+    const visitRows = !withVisits
+      ? []
+      : await tx.$queryRaw<
+          Array<{
+            doctor_code: string;
+            doctor_name: string;
+            branch_code: string;
+            total: number;
+            cancelled: number;
+          }>
+        >(Prisma.sql`
       SELECT d.code AS doctor_code, u.display_name AS doctor_name, br.code AS branch_code,
              count(*)::int AS total,
              (count(*) FILTER (WHERE v.status = 'CANCELLED'))::int AS cancelled
@@ -537,7 +684,7 @@ export class DailyCollectionService {
           LEFT JOIN doctor_profiles d ON d.tenant_id = v.tenant_id AND d.id = v.doctor_profile_id
          WHERE b.tenant_id = ${tenantId} AND ${inBranches(Prisma.sql`b.branch_id`)}
            AND b.bill_date >= ${start} AND b.bill_date < ${end}
-           ${forDoctor} ${forDepartment} ${forBillType} ${forTest}`),
+           ${forDoctor} ${forDepartment} ${forBillType} ${forTest} ${forBillMode}`),
       tx.$queryRaw<Array<{ kind: string; amt: bigint | number }>>(Prisma.sql`
         SELECT entry_type::text AS kind, coalesce(sum(amount_paise), 0)::bigint AS amt
           FROM ledger_entries
@@ -564,16 +711,18 @@ export class DailyCollectionService {
          WHERE bl.tenant_id = ${tenantId} AND ${inBranches(Prisma.sql`b.branch_id`)}
            AND bl.kind::text = 'INVESTIGATION'
            AND b.bill_date >= ${start} AND b.bill_date < ${end}
-           ${forDoctor} ${forDepartment} ${forBillType}
+           ${forDoctor} ${forDepartment} ${forBillType} ${forBillMode}
            ${filters.test ? Prisma.sql`AND bl.code_snapshot = ${filters.test}` : Prisma.empty}
          GROUP BY bl.code_snapshot, bl.description_snapshot`),
     ]);
 
     // Doctors with visits but no money that day take their name from the visit rows.
-    const byDoctor = merge(payDoctor, refDoctor, visitsByDoctor).map((r) => ({
-      ...r,
-      name: r.name === r.key ? (doctorNames.get(r.key) ?? r.key) : r.name,
-    }));
+    const byDoctor = merge(payDoctor, refDoctor, withVisits ? visitsByDoctor : undefined).map(
+      (r) => ({
+        ...r,
+        name: r.name === r.key ? (doctorNames.get(r.key) ?? r.key) : r.name,
+      }),
+    );
     const byMode = merge(payMode, refMode);
     const sumOf = (
       rows: CollectionRow[],
@@ -593,6 +742,16 @@ export class DailyCollectionService {
       ? null
       : ledger.paymentPaise === collectedPaise && ledger.refundPaise === refundedPaise;
 
+    const pharmacy =
+      pharmacyScope === 'INCLUDE'
+        ? await this.pharmacyMoney(tx, tenantId, branchIds[0]!, start, end, filters.modeId)
+        : pharmacyScope;
+    const added =
+      pharmacy?.status === 'INCLUDED' ? pharmacy : { collectedPaise: 0, refundedPaise: 0 };
+    const byBillType = merge(payType, refType);
+    const deposits = byBillType.find((r) => r.key === C.depositGroup.key);
+    const heldNowPaise = await returnableDeposits(tx, tenantId, branchIds);
+
     return {
       date,
       timezone,
@@ -605,17 +764,121 @@ export class DailyCollectionService {
         refundedPaise,
         netPaise: collectedPaise - refundedPaise,
       },
-      counts: { visits, visitsCancelled, bills: billCount[0]?.n ?? 0 },
+      counts: {
+        visits: withVisits ? visits : null,
+        visitsCancelled: withVisits ? visitsCancelled : null,
+        bills: billCount[0]?.n ?? 0,
+      },
       byMode,
       byDoctor,
-      byBillType: merge(payType, refType),
+      byBillType,
       byDepartment: merge(payDept, refDept),
       byTest: testRows
         .map((t) => ({ key: t.key, name: t.name, count: t.n, billedPaise: Number(t.amt) }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key)),
-      byBranch: branchRows.length > 1 ? merge(payBranch, refBranch, visitsByBranch) : [],
+      byBranch:
+        branchRows.length > 1
+          ? merge(payBranch, refBranch, withVisits ? visitsByBranch : undefined)
+          : [],
       ledger,
       filters: filters.asked,
+      pharmacy,
+      overall: {
+        collectedPaise: collectedPaise + added.collectedPaise,
+        refundedPaise: refundedPaise + added.refundedPaise,
+        netPaise: collectedPaise + added.collectedPaise - refundedPaise - added.refundedPaise,
+      },
+      deposits: {
+        takenPaise: deposits?.collectedPaise ?? 0,
+        returnedPaise: deposits?.refundedPaise ?? 0,
+        heldNowPaise,
+        heldAsOf: this.clock.now().toISOString(),
+      },
+    };
+  }
+
+  /**
+   * One branch's pharmacy money of the day: payments (of sales and of dues) less refunds, by payment mode. A sale on
+   * credit is money only when it is paid, and a due receipt is already among the payments.
+   */
+  private async pharmacyMoney(
+    tx: TenantTx,
+    tenantId: string,
+    branchId: string,
+    start: Prisma.Sql,
+    end: Prisma.Sql,
+    modeId: string | undefined,
+  ): Promise<Extract<PharmacyBlock, { status: 'INCLUDED' }>> {
+    const byMode = async (table: Prisma.Sql, when: Prisma.Sql) =>
+      tx.$queryRaw<SumRow[]>(Prisma.sql`
+        SELECT pm.code AS key, pm.name AS name, count(*)::int AS n,
+               coalesce(sum(x.amount_paise), 0)::bigint AS amt
+          FROM ${table}
+          JOIN payment_modes pm ON pm.tenant_id = x.tenant_id AND pm.id = x.payment_mode_id
+         WHERE x.tenant_id = ${tenantId} AND x.branch_id = ${branchId}
+           AND ${when} >= ${start} AND ${when} < ${end}
+           ${modeId ? Prisma.sql`AND x.payment_mode_id = ${modeId}` : Prisma.empty}
+         GROUP BY pm.code, pm.name`);
+    const [paid, back, books] = await Promise.all([
+      byMode(Prisma.sql`pharmacy_sale_payments x`, Prisma.sql`x.paid_at`),
+      byMode(Prisma.sql`pharmacy_return_refunds x`, Prisma.sql`x.created_at`),
+      tx.$queryRaw<Array<{ kind: string; amt: bigint | number }>>(Prisma.sql`
+        SELECT entry_type AS kind, coalesce(sum(amount_paise), 0)::bigint AS amt
+          FROM pharmacy_ledger_entries
+         WHERE tenant_id = ${tenantId} AND branch_id = ${branchId}
+           AND entry_type IN ('PAYMENT', 'REFUND')
+           AND posted_at >= ${start} AND posted_at < ${end}
+         GROUP BY entry_type`),
+    ]);
+    const rows = new Map<string, CollectionRow>();
+    const row = (r: SumRow): CollectionRow => {
+      let out = rows.get(r.key);
+      if (!out) {
+        out = {
+          key: r.key,
+          name: r.name,
+          payments: 0,
+          refunds: 0,
+          collectedPaise: 0,
+          refundedPaise: 0,
+          netPaise: 0,
+        };
+        rows.set(r.key, out);
+      }
+      return out;
+    };
+    for (const r of paid) {
+      const out = row(r);
+      out.payments += r.n;
+      out.collectedPaise += Number(r.amt);
+    }
+    for (const r of back) {
+      const out = row(r);
+      out.refunds += r.n;
+      out.refundedPaise += Number(r.amt);
+    }
+    const list = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const r of list) r.netPaise = r.collectedPaise - r.refundedPaise;
+    const total = (field: 'payments' | 'refunds' | 'collectedPaise' | 'refundedPaise') =>
+      list.reduce((sum, r) => sum + r[field], 0);
+    const booked = (kind: string) => Number(books.find((b) => b.kind === kind)?.amt ?? 0);
+    const collectedPaise = total('collectedPaise');
+    const refundedPaise = total('refundedPaise');
+    return {
+      status: 'INCLUDED',
+      payments: total('payments'),
+      refunds: total('refunds'),
+      collectedPaise,
+      refundedPaise,
+      netPaise: collectedPaise - refundedPaise,
+      byMode: list,
+      ledger: {
+        paymentPaise: booked('PAYMENT'),
+        refundPaise: booked('REFUND'),
+        matches: modeId
+          ? null
+          : booked('PAYMENT') === collectedPaise && booked('REFUND') === refundedPaise,
+      },
     };
   }
 
@@ -629,6 +892,8 @@ export class DailyCollectionService {
     sections: readonly ReportSection[] = parseSections(undefined),
   ): string {
     const scope = report.branches.map((b) => b.code).join(' ');
+    const withVisits = report.counts.visits !== null;
+    const visitCell = (value: string | number) => (withVisits ? [value] : []);
     const head = [
       'date',
       'branches',
@@ -640,7 +905,7 @@ export class DailyCollectionService {
       'collected_rupees',
       'refunded_rupees',
       'net_rupees',
-      'visits',
+      ...visitCell('visits'),
       'tests_billed',
       'billed_rupees',
     ];
@@ -650,7 +915,7 @@ export class DailyCollectionService {
         CollectionRow,
         'key' | 'name' | 'payments' | 'refunds' | 'collectedPaise' | 'refundedPaise' | 'netPaise'
       > & {
-        visits?: number;
+        visits?: number | null;
       },
     ) =>
       csvRow([
@@ -664,7 +929,7 @@ export class DailyCollectionService {
         paiseToRupees(r.collectedPaise),
         paiseToRupees(r.refundedPaise),
         paiseToRupees(r.netPaise),
-        r.visits ?? '',
+        ...visitCell(r.visits ?? ''),
         '',
         '',
       ]);
@@ -680,10 +945,33 @@ export class DailyCollectionService {
         '',
         '',
         '',
-        '',
+        ...visitCell(''),
         r.count,
         paiseToRupees(r.billedPaise),
       ]);
+    // the deposit lines of the screen, each in the money column that says what it is
+    const deposit = (key: string, name: string, money: [string, string, string]) =>
+      csvRow([
+        report.date,
+        scope,
+        'DEPOSITS',
+        key,
+        name,
+        '',
+        '',
+        ...money,
+        ...visitCell(''),
+        '',
+        '',
+      ]);
+    const { takenPaise, returnedPaise, heldNowPaise } = report.deposits;
+    const depositLines = hasDeposits(report)
+      ? [
+          deposit('taken', 'Deposits taken', [paiseToRupees(takenPaise), '', '']),
+          deposit('returned', 'Deposits returned', ['', paiseToRupees(returnedPaise), '']),
+          deposit('held_now', heldNowLabel(report), ['', '', paiseToRupees(heldNowPaise)]),
+        ]
+      : [];
     const rows: Record<ReportSection, string[]> = {
       MODE: report.byMode.map((r) => line('MODE', r)),
       DOCTOR: report.byDoctor.map((r) => line('DOCTOR', r)),
@@ -704,6 +992,7 @@ export class DailyCollectionService {
         netPaise: report.totals.netPaise,
         visits: report.counts.visits,
       }),
+      ...depositLines,
       ...sections.flatMap((section) => rows[section]),
     ];
     return `${C.csvBom}${lines.join('\r\n')}\r\n`;

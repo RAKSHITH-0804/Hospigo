@@ -33,6 +33,9 @@ const row = (id: string, extra: Partial<IpdOrderRow> = {}): IpdOrderRow => ({
   cancelled: null,
   canMarkDone: false,
   canCancel: false,
+  canAskCancel: false,
+  doneScanNoCancel: false,
+  cancelRequest: null,
   hasReport: false,
   reportOpened: false,
   ...extra,
@@ -226,7 +229,71 @@ describe('the Orders tab', () => {
     await waitFor(() => expect(send).toHaveBeenCalledWith('POST', 'orders/ord-2/done'));
   });
 
+  it('offers who only orders "Ask to cancel", and sends the reason with one key', async () => {
+    get.mockResolvedValue({
+      ok: true,
+      data: { ...view, orders: [row('ord-1', { canAskCancel: true })] },
+    });
+    const onChanged = await show();
+    expect(screen.queryByRole('button', { name: copy.cancel })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: copy.ask }));
+    const dialog = screen.getByRole('dialog', { name: copy.askTitle });
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.askSubmit }));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: copy.reason }), {
+      target: { value: 'Wrong patient' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.askSubmit }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(send).toHaveBeenCalledWith('POST', 'orders/ord-1/cancellation-requests', {
+      reason: 'Wrong patient',
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it('shows a waiting or declined request, and says a done scan takes a discount instead', async () => {
+    const asked = {
+      reason: 'Wrong patient',
+      by: 'Kavitha Nayak',
+      at: '2026-11-24T05:00:00Z',
+      decidedBy: null,
+      decidedAt: null,
+      note: null,
+    };
+    get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...view,
+        orders: [
+          row('ord-1', { cancelRequest: { ...asked, status: 'REQUESTED' } }),
+          row('ord-2', {
+            canAskCancel: true,
+            cancelRequest: {
+              ...asked,
+              status: 'DECLINED',
+              decidedBy: 'Asha Rao',
+              note: 'It is needed',
+            },
+          }),
+          row('ord-3', { status: 'DONE', doneScanNoCancel: true }),
+        ],
+      },
+    });
+    await show();
+    expect(
+      screen.getByText(fill(copy.askedBy, { name: 'Kavitha Nayak', reason: 'Wrong patient' })),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(fill(copy.askDeclined, { name: 'Asha Rao', note: 'It is needed' })),
+    ).toBeTruthy();
+    expect(screen.getAllByText(copy.doneScan)).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: copy.ask })).toHaveLength(1);
+  });
+
   it('forwards only the listed order calls through the web server', () => {
+    expect(
+      isAllowedIpdCall('POST', ['orders', 'ord-12345', 'cancellation-requests']),
+    ).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['admissions', 'adm-12345', 'orders'])).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['orders', 'ord-12345', 'cancellation'])).not.toBeNull();
     expect(isAllowedIpdCall('POST', ['scans', 'study-12345', 'not-done'])).not.toBeNull();

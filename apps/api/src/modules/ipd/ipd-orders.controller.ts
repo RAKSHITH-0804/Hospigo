@@ -74,8 +74,9 @@ export class IpdOrdersController {
 
   @Post('orders/:id/cancellation')
   @HttpCode(200)
+  // reception (who holds the charges right) and Admin; who only orders asks instead
   @RequireAnyPermission([
-    { code: P.ordersRaise, module: IPD_MODULE },
+    { code: P.chargesWrite, module: IPD_MODULE },
     { code: P.discountsApprove, module: IPD_MODULE },
   ])
   @ApiOperation({ summary: 'Cancel an order with a reason and take its charge off' })
@@ -92,7 +93,8 @@ export class IpdOrdersController {
   }
 
   @Get('admissions/:id/orders/:orderId/report')
-  @AuditRead('IPD_ORDER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD')
+  // the radiology service writes the report's own line; the admission's line is written as well
+  @AuditRead('IPD_ORDER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD', { ownLine: true })
   @RequirePermission(...READ)
   @ApiOperation({ summary: 'The scan report of one order of this admission (also needs sheets)' })
   async report(

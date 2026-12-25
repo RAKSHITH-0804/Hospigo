@@ -17,6 +17,9 @@ export const OPD_VISITS_CONFIG = {
   idMaxLength: 64,
   listDefaultPageSize: 20,
   listMaxPageSize: 100,
+  /** Furthest page a list is asked for (a bigger number would overflow the database offset). */
+  listMaxPage: 100_000,
+  listSearchMaxLength: 60,
   /** One retry when another request charged the same patient's registration fee at the same moment. */
   createMaxAttempts: 2,
   msPerDay: 24 * 60 * 60 * 1000,

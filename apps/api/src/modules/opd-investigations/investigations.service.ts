@@ -13,6 +13,7 @@ import {
   planPayments,
 } from '../opd-visits/billing-helpers';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
+import { forbidden } from '../radiology-core/radiology-errors';
 import { OPD_AUDIT } from '../opd-visits/opd-visits.config';
 import {
   BILL_INCLUDE,
@@ -129,6 +130,38 @@ export class InvestigationsService {
         RADIOLOGY_MODULE_CODE,
       ));
     return scansHidden ? 'LAB_ONLY' : 'ALL';
+  }
+
+  /**
+   * Declining a scan is the scan counter's decision, like billing it: radiology.bills.collect while Radiology is on.
+   * Without Radiology a scan is a test like any other.
+   */
+  private async mayDeclineScans(actor: Actor): Promise<boolean> {
+    if (!(await this.access.moduleEnabled(actor.branchId, RADIOLOGY_MODULE_CODE))) return true;
+    return this.access.can(
+      RADIOLOGY_PERMISSION.billsCollect,
+      actor.branchId,
+      RADIOLOGY_MODULE_CODE,
+    );
+  }
+
+  /** The whole request is refused when one of the orders to decline is a scan and the person may not. */
+  private async assertMayDecline(
+    tx: TenantTx,
+    actor: Actor,
+    orderIds: readonly string[],
+    mayScans: boolean,
+  ): Promise<void> {
+    if (mayScans || orderIds.length === 0) return;
+    const scans = await tx.investigationOrder.count({
+      where: {
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        id: { in: [...orderIds] },
+        chargeItem: { category: 'RADIOLOGY' },
+      },
+    });
+    if (scans > 0) forbidden('SCAN_BILLING_NOT_ALLOWED');
   }
 
   // ------------------------------------------------------------------------ tests list
@@ -488,9 +521,10 @@ export class InvestigationsService {
     if (!collects) {
       throw opdError(403, OpdErrorCode.FORBIDDEN);
     }
+    const mayDecline = !input.notTaken?.length || (await this.mayDeclineScans(actor));
     try {
       return await this.tenantDb.withTenant((tx) =>
-        this.billInTx(tx, visitId, input, actor, scope, hooks),
+        this.billInTx(tx, visitId, input, actor, scope, hooks, mayDecline),
       );
     } catch (error) {
       // The same key sent at the same moment (double click): the other request won and has
@@ -548,6 +582,7 @@ export class InvestigationsService {
     actor: Actor,
     scope: TestScope,
     hooks: BillHooks,
+    mayDecline: boolean,
   ): Promise<BillInvestigationsResult> {
     const replay = await this.replayInTx(tx, visitId, input, actor);
     if (replay) {
@@ -602,6 +637,12 @@ export class InvestigationsService {
     if (orders.length !== allIds.length) {
       throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
     }
+    await this.assertMayDecline(
+      tx,
+      actor,
+      declined.map((d) => d.orderId),
+      mayDecline,
+    );
     const billedOrders = orders.filter((o) => input.orderIds.includes(o.id));
     // the same item already charged to the admission: a second charge needs its own yes
     if (admitted && !input.confirmOrdered) {
@@ -804,6 +845,7 @@ export class InvestigationsService {
       throw opdError(400, OpdErrorCode.TEST_DUPLICATE);
     }
     const { tenantId, branchId } = actor;
+    const mayDecline = await this.mayDeclineScans(actor);
     return this.tenantDb.withTenant(async (tx) => {
       // a visit of another branch or hospital is simply "not found"
       const visit = await tx.opdVisit.findFirst({
@@ -826,6 +868,7 @@ export class InvestigationsService {
       if (waiting !== ids.length) {
         throw opdError(409, OpdErrorCode.ORDERS_NOT_AVAILABLE);
       }
+      await this.assertMayDecline(tx, actor, ids, mayDecline);
       await this.declineInTx(tx, actor, input.notTaken, this.clock.now());
       await this.auditNotTaken(tx, actor, visitId, ids.length);
       return { visitId, orders: await this.ordersInTx(tx, actor, visitId) };

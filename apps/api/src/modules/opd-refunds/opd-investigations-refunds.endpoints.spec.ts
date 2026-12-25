@@ -132,6 +132,11 @@ describe('OPD tests ordering, investigations bill, refunds and cancellation (HTT
       create: { code: 'OPD', name: 'Outpatient' },
       update: { isActive: true },
     });
+    const billing = await owner.module.upsert({
+      where: { code: 'BILLING' },
+      create: { code: 'BILLING', name: 'Billing' },
+      update: { isActive: true },
+    });
     const hospital = await owner.hospital.create({
       data: {
         code: `IR_${label}_${stamp}`,
@@ -149,11 +154,13 @@ describe('OPD tests ordering, investigations bill, refunds and cancellation (HTT
     const tenant = hospital.id;
     const main = hospital.branches.find((b) => b.code === 'MAIN')!.id;
     const east = hospital.branches.find((b) => b.code === 'EAST')!.id;
-    await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId: opd.id } });
-    for (const branchId of [main, east]) {
-      await owner.branchModule.create({
-        data: { tenantId: tenant, branchId, moduleId: opd.id, enabledByIndigo: true },
-      });
+    for (const moduleId of [opd.id, billing.id]) {
+      await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId } });
+      for (const branchId of [main, east]) {
+        await owner.branchModule.create({
+          data: { tenantId: tenant, branchId, moduleId, enabledByIndigo: true },
+        });
+      }
     }
     await owner.opdSettings.create({
       data: { tenantId: tenant, followUpFreeDays: 7, tokenPrefix: 'T', timezone: 'Asia/Kolkata' },

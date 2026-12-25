@@ -67,6 +67,7 @@ export function TestsToBill({
   mode = 'opd',
   wording,
   canCreateScanOrder = false,
+  scansLocked = false,
 }: {
   initial: PendingTestsResponse;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
@@ -76,6 +77,8 @@ export function TestsToBill({
   wording?: ComponentProps<typeof TestsBillPanel>['wording'];
   /** Shows "New scan order" (the reception raises a scan without a consultation). */
   canCreateScanOrder?: boolean;
+  /** The person does not hold the scan collecting right. */
+  scansLocked?: boolean;
 }) {
   const { load: loadPending, submit: submitBill, notTaken, print: printPath } = MODES[mode];
   const [items, setItems] = useState<PendingVisit[]>(initial.items);
@@ -253,6 +256,7 @@ export function TestsToBill({
               }}
               printPath={printPath}
               wording={wording}
+              scansLocked={scansLocked}
               onClose={() => {
                 setSelectedId(null);
                 setBilledVisit(null);
