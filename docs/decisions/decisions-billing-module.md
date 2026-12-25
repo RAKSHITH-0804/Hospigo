@@ -158,3 +158,14 @@ CSV and Excel. Not covered: deposit applied to a bill (nothing writes it yet).
   rows.
 - **Tests billed follows the payment mode filter** as the bill count does: it lists the tests of bills that have money
   in that mode. A bill paid in two modes is counted whole under each.
+
+## The Prisma schema and the indexes (25 December 2026)
+
+- Every plain index of the migrations is now declared in `schema.prisma` with its real name, so `prisma migrate dev`
+  proposes no index to drop or rename, and no column default to drop. No database object changed and there is no
+  migration.
+- Partial and expression indexes cannot be written in Prisma. It does not see them, so it does not propose to drop
+  them. They are listed by name in `apps/api/src/database/schema-indexes.spec.ts`, which fails when one is added or
+  removed, or when a plain index is missing from the schema.
+- **Still not safe to accept unread:** many foreign keys (composite tenant keys and others) exist only in SQL, and
+  `prisma migrate dev` still proposes to drop or rename them. Declaring them means adding relations to the models.
