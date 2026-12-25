@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Billing is a module (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. `BILLING` is switched per hospital and branch; the Billing menu, pages and reads need it; with it off, OPD refund requests live at `/app/opd/refund-requests`. One migration (`20261231200000_billing_module`, backfills Billing on; no grant or policy change). Rule for new code: a new Billing screen or read asks for the module (`billingAccess` in the web, `@RequireModule(BILLING_MODULE_CODE)` in the API) and a test hospital needs it switched on. Decisions and self-review: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).
+
+**Next:** Rakshith's review (migration and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-billing-module` Postman collection and section 6 of the [manual test](guides/manual-test-billing.md) (not yet run or clicked through).
+
 ### Inpatient order cancel rule (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed. Nurses and doctors ask to cancel an order and an Admin decides; reception cancels a waiting one (`ipd.charges.write`); a done scan is cancelled by nobody. One migration (`20261231190000_ipd_order_cancel_requests`: a nullable order column on `ipd_cancel_requests`, no new grant). Rules for new code: an order is cancelled only through `IpdOrdersService` (which closes or approves its request); anything else that finishes an order must close the request too. Decisions and self-review: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).

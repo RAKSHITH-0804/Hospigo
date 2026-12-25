@@ -332,6 +332,7 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Inpatient orders: scans and lab tests from the patient file        | Built, not pushed | `feature/inpatient-orders`; migrations `20261231170000`, `20261231170100`             |
 | Visiting doctor, billing type change, visit amount change          | Built, not pushed | `feature/visiting-doctor`; migrations `20261231180000`, `20261231180100`              |
 | Billing area: the money screens in one place (plan steps 1 to 5)   | Built, not pushed | `feature/billing-module`; no migration; `decisions-billing-module.md`                 |
+| Billing is a module (per hospital and branch)                      | Built, not pushed | `feature/billing-module`; 1 migration; `decisions-billing-module.md`                  |
 | Scan "Not taken" needs the collecting right; small follow-ups      | Built, not pushed | `feature/billing-module`; no migration; `decisions-procedure-items.md`                |
 | Inpatient order cancel rule: ask to cancel, reception cancels      | Built, not pushed | `feature/billing-module`; migration `20261231190000`; `decisions-inpatient-orders.md` |
 | Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`            |

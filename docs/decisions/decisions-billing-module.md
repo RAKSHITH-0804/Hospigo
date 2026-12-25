@@ -4,7 +4,8 @@ Plan: [../billing/billing-module-plan.md](../billing/billing-module-plan.md), st
 recommended answer (recorded in `docs/overnight/decisions.md`). Step 6 (money by cashier, inpatient balances) is not
 built.
 
-No table, migration, permission code, module, grant or role change. Money is only read.
+No table, migration, permission code, module, grant or role change. Money is only read. (Billing became a module
+later the same day: see the last section.)
 
 ## One check was loosened, on purpose (question 3)
 
@@ -88,3 +89,39 @@ Verdict: nothing needs a decision before review. The loosened module check is th
 4. The dashboard payment mix does not take refunds off.
 5. Search words of the two new lists travel in the address of the app's own route, as the receipts search already does.
 6. The browser tests in `e2e/` have the new addresses but were not run. Nothing was clicked through in a browser.
+
+## Billing is a module (25 Dec 2026)
+
+`BILLING` in the module catalogue, switched per hospital and per branch like the others. It has **no permission
+codes** (LAB has none either), so no grant or role change. The HQ screens list it from the catalogue.
+
+- **Asks for it:** the Billing menu and `/app/billing` pages; `/opd/reports/*` (filters, daily collection, CSV, Excel);
+  `/opd/consultation-bills`; `/ipd/deposit-receipts`. In the API: `@RequireModule('BILLING')` beside the permission
+  (`MODULE_OFF`, naming BILLING).
+- **Does not ask:** inpatient approvals, OPD refund requests, investigation receipts, pharmacy bills, returns and dues.
+- **Daily collection keeps its "any of OPD, IPD, Radiology, Pharmacy" check too:** with none of them there is no money
+  to report. The combined and named-branch reports leave out branches without Billing.
+- **OPD refunds with Billing off:** a new address `/app/opd/refund-requests` (the old `/app/opd/refunds` still
+  redirects to Billing, which sends on to the new one). A **Refunds** menu item with the waiting number shows to who
+  has `opd.billing.read`. With Billing on the new address goes to Billing.
+- **Migration** `20261231200000_billing_module`: adds the module row and switches Billing on for every hospital with
+  one of the four on, and for every branch where one of them is on (active, enabled by Indigo, not restricted). It
+  only inserts (`ON CONFLICT DO NOTHING`). The module tables have forced row level security, so it first checks that
+  the running role bypasses it (`hospigo_owner` does) and stops loudly otherwise, instead of silently doing nothing.
+  A test runs its statements on fresh hospitals inside a rolled-back transaction.
+- **New hospitals:** the onboarding form has OPD and Billing ticked. Untick is allowed.
+- **Activity log:** no new write route. The Billing reads keep their words and their module (OPD, IPD).
+- **Test setups changed:** the shared hospital kit, the Radiology kit and two specs with their own hospitals now
+  switch Billing on; web specs that sign in to Billing pages list it.
+
+| Attack or break                                   | Result                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| Billing off, call a Billing read directly         | 403 `MODULE_OFF` (tested for all six)                               |
+| Billing on, no right                              | 403 (tested)                                                        |
+| Another branch without Billing, by name or in ALL | Refused or left out (tested)                                        |
+| Billing off, decide an OPD refund                 | Works (tested)                                                      |
+| Migration run by a role held back by RLS          | Stops (tested)                                                      |
+| Migration run twice, hospital with no such module | Nothing changes (tested)                                            |
+| Hospital's own restriction of Billing             | Same rule as every module (`restricted_by_hospital`), untested here |
+
+Verdict: needs Rakshith's review (migration and permissions gate).

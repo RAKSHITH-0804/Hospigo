@@ -1,6 +1,6 @@
 # Manual test: the Billing area
 
-On your development data. No migration. Start the API and the web, open `http://127.0.0.1:3001`. Passwords: the
+On your development data. Apply the migration `20261231200000_billing_module` first (`npm run prisma:migrate -w @hospigo/api`). Start the API and the web, open `http://127.0.0.1:3001`. Passwords: the
 variables named in [dev-accounts.md](dev-accounts.md). Before you start, have today: one paid OPD visit, one inpatient
 deposit and one pharmacy sale.
 
@@ -49,3 +49,22 @@ Import `postman/collections/hospigo-billing-area.postman_collection.json`, choos
 | Radiology Technician | Only the Radiology menu, as before                                        |
 
 Check the daily collection, Bills and Refunds at a phone, a tablet and a wide width.
+
+## 6. Billing as a module
+
+Import `postman/collections/hospigo-billing-module.postman_collection.json` (`superadminPassword`) and run it: all
+green with Billing on.
+
+| Do                                                                 | You should see                                                               |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Indigo console, the hospital, Modules                              | A **Billing** row, already on for every branch that had a money module       |
+| Before you switch it off, ask for one OPD refund as a Receptionist | A request that waits                                                         |
+| Switch Billing off for one branch, sign in again as Super Admin    | No **Billing** item; a **Refunds** item instead, with the waiting number     |
+| Open Refunds and reject or approve the request                     | It works as it did                                                           |
+| Click the bell item for the refunds                                | The same OPD refund requests page                                            |
+| Type `/app/billing/collection`                                     | You are sent home: this area is not available                                |
+| Home dashboard                                                     | No link to the daily collection                                              |
+| Investigations, IPD Approvals, Pharmacy bills and dues             | All open as before                                                           |
+| Daily collection on the other branch, All branches                 | The branch without Billing is left out                                       |
+| Run the Postman collection again                                   | Green: the Billing reads are refused (`MODULE_OFF`), refund lists still work |
+| Switch Billing on again                                            | The Billing item is back; `/app/opd/refund-requests` goes to Billing         |

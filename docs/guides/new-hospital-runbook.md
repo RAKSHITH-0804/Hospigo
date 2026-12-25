@@ -9,7 +9,7 @@ There is **no tool that creates a hospital** (HQ hospital creation is parked and
 | 1   | A `hospitals` row: unique `code`, `name`, `status ACTIVE`, `isTest false`                                                               | The script finds the hospital by its code                 |
 | 2   | The two system roles of the hospital (SuperAdmin, Branch Admin) with their permissions                                                  | Staff, roles and screens depend on them                   |
 | 3   | At least one `branches` row with `isMain true` and a unique **access code** per branch                                                  | The access code is part of the sign-in                    |
-| 4   | Module subscriptions for the hospital and its branches (OPD switched on)                                                                | The sidebar and API guards need the OPD module            |
+| 4   | Module subscriptions for the hospital and its branches (OPD and Billing switched on)                                                    | The sidebar and API guards need the OPD module            |
 | 5   | The first **SuperAdmin user** (code, email, name, password hash), with a membership of the main branch and the SuperAdmin hospital role | Prices, the UHID format and the audit need a real user id |
 
 The script **checks** items 1, 3 and 5 and stops with a plain message if one is missing. It does not create them.
@@ -21,7 +21,7 @@ There is no script for it. The test fixture seed (`apps/api/prisma/seeds/dev-ten
 1. `hospital.create` (real hospital: `isTest: false`).
 2. `ensureSystemRolesForTenant(prisma, hospitalId)` from `prisma/seeds/reference.ts` (SuperAdmin and Branch Admin with their permission lists).
 3. `branch.create` for each branch with a real access code (never a `dev-placeholder` code; the audit found those on the demo branches).
-4. The module subscriptions and branch modules (`hospitalModuleSubscription`, `branchModule`), OPD on.
+4. The module subscriptions and branch modules (`hospitalModuleSubscription`, `branchModule`), OPD and Billing on.
 5. The first SuperAdmin user with a password hash, then the staff activation mail (`apps/api/scripts/send-activation.ts`) so the person sets their own password. Never type a real password into a script or a chat.
 
 Run it with the **owner** login (`DATABASE_URL_OWNER`), never from the application server. Check the result by signing in with the access code.

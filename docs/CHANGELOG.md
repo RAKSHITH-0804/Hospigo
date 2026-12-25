@@ -1,5 +1,12 @@
 # Changelog
 
+## 25 Dec 2026 (Billing is a module; branch feature/billing-module, not pushed)
+
+- **Billing** is now a module like OPD, IPD, Radiology and Pharmacy: Indigo switches it for a hospital and for each branch. New hospitals have it ticked.
+- The Billing menu and pages, the daily collection and its files, the consultation bills list and the IPD deposit receipts list need it. The daily collection still also needs one of OPD, IPD, Radiology or Pharmacy.
+- With Billing off, OPD refund requests stay available under OPD (a **Refunds** menu item, `/app/opd/refund-requests`). Investigations, IPD Approvals and the Pharmacy screens do not change.
+- **Run the migration** `20261231200000_billing_module` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. It switches Billing on wherever one of those four modules is on. No new table, grant, role or permission code.
+
 ## 25 Dec 2026 (inpatient order cancel rule; branch feature/billing-module, not pushed)
 
 - Nurses and doctors can no longer cancel a test or scan: they **Ask to cancel** with a reason, and an Admin approves or declines on IPD Approvals (a note is needed to decline). The bell and dashboards count these.
