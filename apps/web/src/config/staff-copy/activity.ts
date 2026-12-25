@@ -118,6 +118,8 @@ export const activityCopy = {
     IPD_ADMISSION_SLIP_PRINT: 'Admission slip printed',
     IPD_DEPOSIT_CREATE: 'Deposit taken',
     IPD_DEPOSIT_RECEIPT_PRINT: 'Deposit receipt printed',
+    IPD_DEPOSIT_RECEIPTS_VIEW: 'Deposit receipts list opened',
+    CONSULTATION_BILLS_VIEW: 'Consultation bills list opened',
     IPD_REFUND_REQUEST_CREATE: 'Deposit refund asked for',
     IPD_REFUND_APPROVE: 'Deposit refund approved',
     IPD_REFUND_REJECT: 'Deposit refund declined',

@@ -52,6 +52,11 @@ export const IPD_LIMITS = {
   /** How many lab tests the move window offers at once. */
   movableShown: 20,
   searchMax: 60,
+  /** The list of deposit receipts across patients. */
+  receiptsPageSize: 25,
+  receiptsMaxSize: 100,
+  receiptsMaxPage: 100_000,
+  receiptsSearchLength: 60,
   idPattern: /^[A-Za-z0-9_-]{5,60}$/,
 } as const;
 

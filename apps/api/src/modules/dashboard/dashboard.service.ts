@@ -155,6 +155,13 @@ export class DashboardService {
             },
           })
         : [];
+      // money given back comes off the day it was given back, as in the collection report
+      const refunds = money
+        ? await tx.refund.findMany({
+            where: { tenantId: actor.tenantId, branchId: inScope, refundedAt: { gte: since } },
+            select: { amountPaise: true, refundedAt: true },
+          })
+        : [];
       const collectionByDay = new Map<string, number>();
       const mix = new Map<string, { name: string; amountPaise: number }>();
       for (const p of payments) {
@@ -165,6 +172,11 @@ export class DashboardService {
           name: p.paymentMode.name,
           amountPaise: (mix.get(code)?.amountPaise ?? 0) + p.amountPaise,
         });
+      }
+
+      for (const r of refunds) {
+        const key = dayKey(r.refundedAt);
+        collectionByDay.set(key, (collectionByDay.get(key) ?? 0) - r.amountPaise);
       }
 
       const perDoctor = new Map<string, { name: string; visits: number }>();

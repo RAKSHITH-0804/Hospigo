@@ -49,6 +49,14 @@ function makeReport(overrides: Partial<DailyCollectionReport> = {}): DailyCollec
     ],
     byBranch: [row('MAIN', 'Main Branch', 150_005, 50_000, 4)],
     ledger: { paymentPaise: 150_005, refundPaise: 50_000, matches: true },
+    filters: {},
+    pharmacy: null,
+    overall: {
+      collectedPaise: 150_005,
+      refundedPaise: 50_000,
+      netPaise: 100_005,
+      depositsHeldPaise: 0,
+    },
     ...overrides,
   };
 }

@@ -1,6 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
+import type { Prisma } from '../../generated/prisma';
+import { AccessService } from '../access/access.service';
 import { ActivityService } from '../activity/activity.service';
 import { NumberSeriesService } from '../numbering/number-series.service';
 import { billedByText } from '../opd-visits/opd-visits.service';
@@ -9,7 +11,7 @@ import { lockAdmission } from './ipd-bring-up-to-date';
 import { conflict, invalid, notFound } from './ipd-errors';
 import { parseDeposit } from './ipd-money.rules';
 import { assertDiscountsCovered, assertOpen, auditAdmission, moneyWrite } from './ipd-money.shared';
-import { IPD_AUDIT } from './ipd.config';
+import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS as P } from './ipd.config';
 
 /**
  * Deposits of an admission. A deposit is a receipt and one payment of the shared money tables, with the
@@ -21,8 +23,89 @@ export class IpdDepositsService {
     private readonly tenantDb: TenantDb,
     private readonly activity: ActivityService,
     private readonly numbering: NumberSeriesService,
+    private readonly access: AccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
+
+  /**
+   * The list names inpatients and shows amounts, so it needs BOTH rights: the route asks the admissions one, this
+   * asks the money one. Without either, nothing is read.
+   */
+  async receipts(actor: IpdActor, query: { q?: string; page?: string; pageSize?: string }) {
+    if (!(await this.access.can(P.chargesRead, actor.branchId, IPD_MODULE))) {
+      throw new ForbiddenException();
+    }
+    const whole = (raw: unknown, fallback: number, max: number) => {
+      const n = Number(raw);
+      return typeof raw !== 'string' || !Number.isInteger(n) || n < 1 ? fallback : Math.min(n, max);
+    };
+    const page = whole(query.page, 1, IPD_LIMITS.receiptsMaxPage);
+    const pageSize = whole(query.pageSize, IPD_LIMITS.receiptsPageSize, IPD_LIMITS.receiptsMaxSize);
+    const q = (typeof query.q === 'string' ? query.q : '')
+      .trim()
+      .slice(0, IPD_LIMITS.receiptsSearchLength);
+    const match = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.ReceiptWhereInput = {
+      tenantId: actor.tenantId,
+      branchId: actor.branchId,
+      admissionId: { not: null },
+      ...(q
+        ? {
+            OR: [
+              { receiptNumber: match },
+              { admission: { ipNumber: match } },
+              { admission: { patient: { name: match } } },
+              { admission: { patient: { uhid: match } } },
+            ],
+          }
+        : {}),
+    };
+    return this.tenantDb.withTenant(async (tx) => {
+      const [total, rows] = await Promise.all([
+        tx.receipt.count({ where }),
+        tx.receipt.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          select: {
+            id: true,
+            receiptNumber: true,
+            createdAt: true,
+            totalPaise: true,
+            admissionId: true,
+            admission: {
+              select: { ipNumber: true, patient: { select: { uhid: true, name: true } } },
+            },
+            payments: {
+              select: {
+                paymentMode: { select: { name: true } },
+                refunds: { select: { amountPaise: true } },
+              },
+            },
+          },
+        }),
+      ]);
+      return {
+        items: rows.map((r) => ({
+          id: r.id,
+          receiptNumber: r.receiptNumber,
+          createdAt: r.createdAt.toISOString(),
+          admissionId: r.admissionId!,
+          ipNumber: r.admission!.ipNumber,
+          patient: { uhid: r.admission!.patient.uhid, name: r.admission!.patient.name },
+          amountPaise: r.totalPaise,
+          refundedPaise: r.payments
+            .flatMap((p) => p.refunds)
+            .reduce((sum, refund) => sum + refund.amountPaise, 0),
+          modes: r.payments.map((p) => p.paymentMode.name),
+        })),
+        total,
+        page,
+        pageSize,
+      };
+    });
+  }
 
   /** What the deposit box needs: the hospital's payment modes and the suggested amounts (0 means none). */
   async options(actor: IpdActor) {

@@ -4,6 +4,14 @@ export const OPD_REPORTS_CONFIG = {
   earliestDate: '2020-01-01',
   /** The only value `branch` may take: the combined report of every branch (hospital-wide access). */
   allBranches: 'ALL',
+  /**
+   * The daily collection opens on a branch where ANY of these is switched on: each of them brings money in. The
+   * permission (opd.reports.read) is asked as before.
+   */
+  modules: ['OPD', 'IPD', 'RADIOLOGY', 'PHARMACY'] as const,
+  /** Pharmacy money is a block of its own, for who also holds the pharmacy report right. */
+  pharmacyModule: 'PHARMACY',
+  pharmacyPermission: 'pharmacy.reports.read',
   csvContentType: 'text/csv; charset=utf-8',
   /** Excel needs this mark to read a UTF-8 file correctly. */
   csvBom: '﻿',

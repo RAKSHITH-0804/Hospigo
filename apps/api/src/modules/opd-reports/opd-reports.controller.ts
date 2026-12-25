@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { RequireAnyPermission } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
@@ -19,6 +19,9 @@ import { OPD_REPORTS_CONFIG as C } from './opd-reports.config';
 import { buildReportXlsx } from './report-xlsx';
 import { parseSections } from './report-sections';
 import { AuditRead, NotSensitive } from '../activity/activity.decorators';
+
+/** The report right, on a branch with any module that takes money. */
+const READ_REPORT = C.modules.map((module) => ({ code: 'opd.reports.read', module }));
 
 type HttpReq = { auth?: AccessClaims };
 type HttpRes = { setHeader: (name: string, value: string) => unknown };
@@ -42,7 +45,7 @@ export class OpdReportsController {
 
   @Get('opd/reports/filters')
   @NotSensitive()
-  @RequirePermission('opd.reports.read', { module: 'OPD' })
+  @RequireAnyPermission(READ_REPORT)
   @ApiOperation({
     summary:
       'The values the report screen offers in its dropdowns: branches by name, doctors, payment modes, departments, bill types and tests of this hospital',
@@ -53,7 +56,7 @@ export class OpdReportsController {
 
   @Get('opd/reports/daily-collection')
   @AuditRead('COLLECTION_REPORT_VIEW', 'OPD_REPORT')
-  @RequirePermission('opd.reports.read', { module: 'OPD' })
+  @RequireAnyPermission(READ_REPORT)
   @ApiOperation({
     summary:
       'Daily collection of the active branch (or branch=ALL with hospital-wide access): by payment mode, by doctor, by bill type; refunds separate; checked against the ledger',
@@ -64,7 +67,7 @@ export class OpdReportsController {
 
   @Get('opd/reports/daily-collection.csv')
   @AuditRead('COLLECTION_REPORT_EXPORT', 'OPD_REPORT', 'EXPORT')
-  @RequirePermission('opd.reports.read', { module: 'OPD' })
+  @RequireAnyPermission(READ_REPORT)
   @ApiOperation({
     summary: 'The same report as a CSV file (amounts in rupees; text cells cannot run as formulas)',
   })
@@ -85,7 +88,7 @@ export class OpdReportsController {
 
   @Get('opd/reports/daily-collection.xlsx')
   @AuditRead('COLLECTION_REPORT_EXPORT', 'OPD_REPORT', 'EXPORT')
-  @RequirePermission('opd.reports.read', { module: 'OPD' })
+  @RequireAnyPermission(READ_REPORT)
   @ApiOperation({
     summary:
       'The same report as an Excel workbook: a Summary sheet and one sheet per chosen section (amounts are numbers in rupees; text can never run as a formula)',

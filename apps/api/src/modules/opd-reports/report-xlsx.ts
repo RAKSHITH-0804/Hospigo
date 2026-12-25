@@ -111,8 +111,12 @@ export async function buildReportXlsx(
     ['Date', text(report.date)],
     ['Branches', text(report.branches.map((b) => b.name).join(', '))],
     ['Time zone', text(report.timezone)],
-    ['Visits', report.counts.visits],
-    ['Visits cancelled', report.counts.visitsCancelled],
+    ...(report.counts.visits === null
+      ? []
+      : ([
+          ['Visits', report.counts.visits],
+          ['Visits cancelled', report.counts.visitsCancelled ?? 0],
+        ] as Array<[string, ExcelJS.CellValue]>)),
     ['Bills', report.counts.bills],
     ['Payments', report.totals.payments],
     ['Refunds', report.totals.refunds],
@@ -132,6 +136,7 @@ export async function buildReportXlsx(
   summary.getColumn(1).width = 22;
   summary.getColumn(2).width = 36;
 
+  const withVisits = report.counts.visits !== null;
   for (const section of sections) {
     switch (section) {
       case 'MODE':
@@ -142,7 +147,7 @@ export async function buildReportXlsx(
         break;
       case 'DOCTOR':
         addRowsSheet(book, SHEET_NAME.DOCTOR, report.byDoctor, {
-          visits: true,
+          visits: withVisits,
           name: (r) => r.name,
         });
         break;
@@ -164,7 +169,7 @@ export async function buildReportXlsx(
       case 'BRANCH':
         if (report.combined) {
           addRowsSheet(book, SHEET_NAME.BRANCH, report.byBranch, {
-            visits: true,
+            visits: withVisits,
             name: (r) => r.name,
           });
         }
