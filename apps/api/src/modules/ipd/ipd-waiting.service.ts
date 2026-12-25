@@ -16,7 +16,10 @@ import { IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
 export type WaitingKind = 'refunds' | 'cancellations' | 'discounts' | 'visitFees';
 
-/** Who may act on each kind: only they are given its number. */
+/**
+ * Who may act on each kind: only they are given its number. A cancellation of an order is decided with the
+ * discounts right, so "cancellations" counts it for who holds that (see `cancellationScope`).
+ */
 export const WAITING_PERMISSION: Readonly<Record<WaitingKind, string>> = {
   refunds: IPD_PERMISSIONS.refundsApprove,
   cancellations: IPD_PERMISSIONS.setupWrite,
@@ -51,10 +54,12 @@ export class IpdWaitingService {
 
   /** The numbers of the kinds this person may act on, out of those asked for. */
   async counts(actor: IpdActor, kinds: readonly WaitingKind[] = KINDS): Promise<IpdWaiting> {
-    const may = await Promise.all(
-      kinds.map((kind) => this.access.can(WAITING_PERMISSION[kind], actor.branchId, IPD_MODULE)),
-    );
-    const allowed = kinds.filter((_, i) => may[i]);
+    const can = (code: string) => this.access.can(code, actor.branchId, IPD_MODULE);
+    const may = await Promise.all(kinds.map((kind) => can(WAITING_PERMISSION[kind])));
+    // requests about orders are counted for who decides those
+    const orders = kinds.includes('cancellations') && (await can(IPD_PERMISSIONS.discountsApprove));
+    const admissions = may[kinds.indexOf('cancellations')] ?? false;
+    const allowed = kinds.filter((kind, i) => may[i] || (kind === 'cancellations' && orders));
     if (allowed.length === 0) return {};
     // the IP numbers go only to a person who may open an admission
     const linked =
@@ -63,7 +68,7 @@ export class IpdWaitingService {
     return this.tenantDb.withTenant(async (tx) => ({
       ...(allowed.includes('refunds') ? { refundsToApprove: await refunds(tx, actor) } : {}),
       ...(allowed.includes('cancellations')
-        ? { cancellationsToApprove: await cancellations(tx, actor) }
+        ? { cancellationsToApprove: await cancellations(tx, actor, { admissions, orders }) }
         : {}),
       ...(allowed.includes('discounts') ? await discountsAbove(tx, actor, linked) : {}),
       ...(allowed.includes('visitFees')
@@ -86,9 +91,14 @@ const refunds = (tx: TenantTx, actor: IpdActor) =>
   });
 
 /** As for refunds: not the caller's own. A decided or closed request is not waiting. */
-const cancellations = (tx: TenantTx, actor: IpdActor) =>
+const cancellations = (
+  tx: TenantTx,
+  actor: IpdActor,
+  may: { admissions: boolean; orders: boolean },
+) =>
   tx.ipdCancelRequest.count({
     where: {
+      ...(may.admissions && may.orders ? {} : { ipdOrderId: may.orders ? { not: null } : null }),
       tenantId: actor.tenantId,
       branchId: actor.branchId,
       status: 'REQUESTED',

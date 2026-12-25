@@ -887,6 +887,7 @@ export class IpdAdmissionsService {
     // the database grants this login these columns of the table and no others
     await tx.ipdCancelRequest.updateMany({
       where: { tenantId: actor.tenantId, admissionId: id, status: 'REQUESTED' },
+      // requests about an order too: by now no order waits
       data: { status: 'CLOSED', decidedBy: actor.userId, decidedAt: now },
     });
     await this.audit(tx, actor, IPD_AUDIT.admissionCancel, admission, {
@@ -1026,6 +1027,8 @@ export class IpdAdmissionsService {
           assignments: { include: BED_INCLUDE, orderBy: [{ fromAt: 'asc' }, { createdAt: 'asc' }] },
           canceller: { select: { displayName: true } },
           cancelRequests: {
+            // the admission's own; an order shows its request on the Orders tab
+            where: { ipdOrderId: null },
             include: {
               requester: { select: { displayName: true } },
               decider: { select: { displayName: true } },

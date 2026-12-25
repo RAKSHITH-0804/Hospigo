@@ -1,7 +1,9 @@
 /**
- * Asking to cancel an admission (docs/ipd/approvals-plan.md, step 2): who may admit asks, who may cancel decides.
+ * Asking to cancel an admission (docs/ipd/approvals-plan.md, step 2) or one of its orders
+ * (docs/decisions/decisions-inpatient-orders.md): who may admit, or order, asks; who may cancel decides.
  * Approving runs the very cancel an Admin does in one step, in one transaction, under the admission's lock; the
- * database holds the rules of the request itself (20261231160000). Nothing else is blocked while one waits.
+ * database holds the rules of the request itself (20261231160000, 20261231190000). Nothing else is blocked
+ * while one waits.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
@@ -18,7 +20,9 @@ import { parseCancelAsk, parseCancelDecision, parseCancelRefusal } from './ipd-a
 import { bedView, BED_INCLUDE } from './ipd-bed-view';
 import { liveCharges } from './ipd-bring-up-to-date';
 import { addDays } from './ipd-day-count';
-import { conflict, isRuleViolation, isUniqueViolation, notFound } from './ipd-errors';
+import { conflict, forbidden, isRuleViolation, isUniqueViolation, notFound } from './ipd-errors';
+import { auditAdmission } from './ipd-money.shared';
+import { IpdOrdersService } from './ipd-orders.service';
 import { signableOf } from './ipd-tally-state';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
@@ -30,6 +34,7 @@ const INCLUDE = {
   requester: { select: { displayName: true } },
   decider: { select: { displayName: true } },
   admission: { select: { id: true, ipNumber: true, patient: { select: { name: true } } } },
+  order: { select: { pricePaise: true, order: { select: { nameSnapshot: true } } } },
 } satisfies Prisma.IpdCancelRequestInclude;
 
 type Row = Prisma.IpdCancelRequestGetPayload<{ include: typeof INCLUDE }>;
@@ -46,6 +51,8 @@ const shown = (r: Row) => ({
   decidedAt: r.decidedAt,
   decidedBy: r.decider?.displayName ?? null,
   decisionNote: r.decisionNote,
+  /** The test or scan asked about; null when it is the admission. */
+  orderName: r.order?.order.nameSnapshot ?? null,
 });
 
 @Injectable()
@@ -55,6 +62,7 @@ export class IpdCancelRequestsService {
     private readonly access: AccessService,
     private readonly activity: ActivityService,
     private readonly admissions: IpdAdmissionsService,
+    private readonly orders: IpdOrdersService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -66,6 +74,74 @@ export class IpdCancelRequestsService {
       if (isRuleViolation(error)) return conflict('RULE_REFUSED');
       throw error;
     }
+  }
+
+  private can(code: string, actor: IpdActor) {
+    return this.access.can(code, actor.branchId, IPD_MODULE);
+  }
+
+  /** Which requests this person decides, as a filter; null when they decide none. */
+  private async decidable(actor: IpdActor): Promise<Prisma.IpdCancelRequestWhereInput | null> {
+    const [admissions, orders] = await Promise.all([
+      this.can(IPD_PERMISSIONS.setupWrite, actor),
+      this.can(IPD_PERMISSIONS.discountsApprove, actor),
+    ]);
+    if (admissions && orders) return {};
+    if (admissions) return { ipdOrderId: null };
+    return orders ? { ipdOrderId: { not: null } } : null;
+  }
+
+  /**
+   * Ask to cancel a waiting test or scan. What would stop an Admin's cancel today is said at once and no request
+   * is made; a test or scan already done takes none. The same key again answers the request it made.
+   */
+  async askOrder(actor: IpdActor, orderId: string, body: unknown) {
+    const now = this.clock.now();
+    const input = parseCancelAsk(body);
+    const where = { tenantId: actor.tenantId, branchId: actor.branchId };
+    return this.write(async (tx) => {
+      const replay = async () => {
+        const made = await tx.ipdCancelRequest.findFirst({
+          where: { ...where, idempotencyKey: input.idempotencyKey },
+        });
+        if (!made) return null;
+        const same =
+          made.ipdOrderId === orderId &&
+          made.requestedBy === actor.userId &&
+          made.reason === input.reason;
+        return same ? { id: made.id } : conflict('REQUEST_KEY_REUSED');
+      };
+      const before = await replay();
+      if (before) return before;
+      const found = await this.orders.lockedOrder(tx, actor, orderId, now);
+      // of two presses at once the second waited for the lock: it sees the first now
+      const again = await replay();
+      if (again) return again;
+      // a test marked done is no longer waiting; an Admin can still cancel it directly
+      if (found.order.status === 'DONE') {
+        return conflict(
+          found.order.order.chargeItem.category === 'RADIOLOGY' ? 'SCAN_DONE' : 'ORDER_CLOSED',
+        );
+      }
+      await this.orders.assertOrderCancellable(tx, actor, found, false);
+      const waiting = await tx.ipdCancelRequest.count({
+        where: { ...where, ipdOrderId: orderId, status: 'REQUESTED' },
+      });
+      if (waiting > 0) return conflict('CANCELLATION_ALREADY_ASKED');
+      const row = await tx.ipdCancelRequest.create({
+        data: {
+          ...where,
+          admissionId: found.order.admissionId,
+          ipdOrderId: orderId,
+          reason: input.reason,
+          requestedBy: actor.userId,
+          requestedAt: now,
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+      await auditAdmission(tx, actor, IPD_AUDIT.orderCancellationRequest, found.admission);
+      return { id: row.id };
+    });
   }
 
   /**
@@ -83,6 +159,7 @@ export class IpdCancelRequestsService {
         });
         if (!made) return null;
         const same =
+          made.ipdOrderId === null &&
           made.admissionId === admissionId &&
           made.requestedBy === actor.userId &&
           made.reason === input.reason;
@@ -97,7 +174,7 @@ export class IpdCancelRequestsService {
       if (again) return again;
       await assertCancellable(tx, actor.tenantId, admissionId);
       const waiting = await tx.ipdCancelRequest.count({
-        where: { ...where, admissionId, status: 'REQUESTED' },
+        where: { ...where, admissionId, ipdOrderId: null, status: 'REQUESTED' },
       });
       if (waiting > 0) return conflict('CANCELLATION_ALREADY_ASKED');
       const row = await tx.ipdCancelRequest.create({
@@ -119,18 +196,16 @@ export class IpdCancelRequestsService {
   async list(actor: IpdActor) {
     const now = this.clock.now();
     // amounts only for who may see charges
-    const seesMoney = await this.access.can(
-      IPD_PERMISSIONS.chargesRead,
-      actor.branchId,
-      IPD_MODULE,
-    );
+    const seesMoney = await this.can(IPD_PERMISSIONS.chargesRead, actor);
+    const mine = await this.decidable(actor);
+    if (!mine) return forbidden('CANCEL_NEEDS_ADMIN');
     return this.tenantDb.withTenant(async (tx) => {
       const opd = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
       const zone = opd?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
       const today = localDate(now, zone);
       const monthStart = startOfLocalDay(`${today.slice(0, 7)}-01`, zone);
       const weekStart = startOfLocalDay(addDays(today, 1 - DECIDED_DAYS), zone);
-      const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
+      const scope = { tenantId: actor.tenantId, branchId: actor.branchId, ...mine };
       const [waiting, decided, waitingCount, approved, declined] = await Promise.all([
         tx.ipdCancelRequest.findMany({
           where: { ...scope, status: 'REQUESTED' },
@@ -153,8 +228,11 @@ export class IpdCancelRequestsService {
           where: { ...scope, status: 'DECLINED', decidedAt: { gte: monthStart } },
         }),
       ]);
-      const ids = waiting.map((r) => r.admissionId);
-      const inThese = { tenantId: actor.tenantId, admissionId: { in: ids } };
+      // only a request about an admission shows its bed, charges and tally
+      const inThese = {
+        tenantId: actor.tenantId,
+        admissionId: { in: waiting.filter((r) => !r.ipdOrderId).map((r) => r.admissionId) },
+      };
       const [beds, charges, unsigned] = await Promise.all([
         tx.ipdBedAssignment.findMany({
           where: { ...inThese, toAt: null },
@@ -185,6 +263,15 @@ export class IpdCancelRequestsService {
           declinedThisMonth: declined,
         },
         waiting: waiting.map((r) => {
+          if (r.ipdOrderId) {
+            return {
+              ...shown(r),
+              mine: r.requestedBy === actor.userId,
+              bed: null,
+              ...(seesMoney && r.order ? { orderPricePaise: r.order.pricePaise } : {}),
+              unsignedTally: 0,
+            };
+          }
           const bed = beds.find((b) => b.admissionId === r.admissionId);
           return {
             ...shown(r),
@@ -208,19 +295,32 @@ export class IpdCancelRequestsService {
   }
 
   /**
-   * Approve: the same cancel, with the same checks, at this moment. Lock order: the admission, then the request.
-   * A refusal (a deposit, discount or charge appeared meanwhile) rolls everything back: the request still waits.
+   * Approve: the same cancel, with the same checks, at this moment. Lock order: the admission, then (for an order)
+   * its work item, then the request. A refusal (a deposit, discount or charge appeared, the scan started) rolls
+   * everything back: the request still waits.
    */
   async approve(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const { note } = parseCancelDecision(body);
+    const mine = await this.decidable(actor);
     return this.write(async (tx) => {
-      const request = await this.lockedRequestOf(tx, actor, id);
+      const request = await this.lockedRequestOf(tx, actor, mine, id);
       if (request.status !== 'REQUESTED') {
         if (request.status === 'APPROVED' && request.decidedBy === actor.userId) return { id };
         return conflict('ALREADY_DECIDED');
       }
       if (request.requestedBy === actor.userId) return conflict('OWN_REQUEST');
+      if (request.ipdOrderId) {
+        const admission = await this.orders.cancelOnApproval(
+          tx,
+          actor,
+          { ipdOrderId: request.ipdOrderId, reason: request.reason },
+          note,
+          now,
+        );
+        await auditAdmission(tx, actor, IPD_AUDIT.orderCancellationApprove, admission);
+        return { id };
+      }
       const admission = await this.admissions.lockActive(tx, actor, request.admissionId);
       this.activity.label(admission.ipNumber);
       await this.decide(tx, actor, id, 'APPROVED', note, now);
@@ -233,8 +333,9 @@ export class IpdCancelRequestsService {
   async reject(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const { note } = parseCancelRefusal(body);
+    const mine = await this.decidable(actor);
     return this.write(async (tx) => {
-      const request = await this.lockedRequestOf(tx, actor, id);
+      const request = await this.lockedRequestOf(tx, actor, mine, id);
       if (request.status !== 'REQUESTED') {
         if (request.status === 'DECLINED' && request.decidedBy === actor.userId) return { id };
         return conflict('ALREADY_DECIDED');
@@ -243,7 +344,12 @@ export class IpdCancelRequestsService {
       const admission = await this.admissions.lockActive(tx, actor, request.admissionId);
       this.activity.label(admission.ipNumber);
       await this.decide(tx, actor, id, 'DECLINED', note, now);
-      await this.admissions.audit(tx, actor, IPD_AUDIT.cancellationReject, admission);
+      await this.admissions.audit(
+        tx,
+        actor,
+        request.ipdOrderId ? IPD_AUDIT.orderCancellationReject : IPD_AUDIT.cancellationReject,
+        admission,
+      );
       return { id };
     });
   }
@@ -253,8 +359,19 @@ export class IpdCancelRequestsService {
    * first one's answer. An ended admission is locked too (no update, which the database refuses on a cancelled
    * one); whether it may still be decided on is checked after.
    */
-  private async lockedRequestOf(tx: TenantTx, actor: IpdActor, id: string) {
-    const { admissionId } = await this.requestOf(tx, actor, id);
+  private async lockedRequestOf(
+    tx: TenantTx,
+    actor: IpdActor,
+    mine: Prisma.IpdCancelRequestWhereInput | null,
+    id: string,
+  ) {
+    const found = await this.requestOf(tx, actor, id);
+    // an admission and an order are cancelled by different rights
+    const theirs =
+      mine !== null &&
+      (mine.ipdOrderId === undefined || (mine.ipdOrderId === null) === (found.ipdOrderId === null));
+    if (!theirs) return forbidden('CANCEL_NEEDS_ADMIN');
+    const { admissionId } = found;
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM ipd_admissions
                   WHERE tenant_id = ${actor.tenantId} AND id = ${admissionId} FOR NO KEY UPDATE`,

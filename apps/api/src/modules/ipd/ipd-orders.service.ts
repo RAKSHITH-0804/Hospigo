@@ -53,6 +53,15 @@ const ORDER_INCLUDE = {
   orderer: { select: { displayName: true } },
   doer: { select: { displayName: true } },
   canceller: { select: { displayName: true } },
+  // the latest request to cancel it, if one was made
+  cancelRequests: {
+    orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+    include: {
+      requester: { select: { displayName: true } },
+      decider: { select: { displayName: true } },
+    },
+  },
 } satisfies Prisma.IpdOrderInclude;
 
 type OrderRow = Prisma.IpdOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
@@ -72,6 +81,25 @@ function statusOf(row: OrderRow): OrderStatusView {
 }
 
 const groupOf = (category: string) => (category === 'RADIOLOGY' ? 'SCAN' : 'LAB');
+/** A scan that has been done: nobody cancels it, a discount is given instead. */
+const isDoneScan = (row: OrderRow) =>
+  groupOf(row.order.chargeItem.category) === 'SCAN' &&
+  ['DONE', 'REPORT_READY'].includes(statusOf(row));
+const requestView = (r: OrderRow['cancelRequests'][number] | undefined) =>
+  r
+    ? {
+        status: r.status,
+        reason: r.reason,
+        by: r.requester.displayName,
+        at: r.requestedAt,
+        decidedBy: r.decider?.displayName ?? null,
+        decidedAt: r.decidedAt,
+        note: r.decisionNote,
+      }
+    : null;
+/** How a waiting request ends when its order stops waiting: closed, or approved by who decided it. */
+type Settle = { status: 'CLOSED' } | { status: 'APPROVED'; note: string | null };
+const CLOSE: Settle = { status: 'CLOSED' };
 const doctorName = (d: OrderRow['doctor']) => d.printedName ?? d.user.displayName;
 
 /** What would make an order of this test a second one, or a second charge. */
@@ -120,10 +148,11 @@ export class IpdOrdersService {
 
   /** The orders of one admission, with what the caller may do. Amounts only with ipd.charges.read. */
   async list(actor: IpdActor, admissionId: string) {
-    const [money, raises, approves, sheets] = await Promise.all([
+    const [money, raises, approves, desk, sheets] = await Promise.all([
       this.can(P.chargesRead, actor),
       this.can(P.ordersRaise, actor),
       this.can(P.discountsApprove, actor),
+      this.can(P.chargesWrite, actor),
       this.can(P.sheetsRead, actor),
     ]);
     return this.tenantDb.withTenant(async (tx) => {
@@ -140,6 +169,13 @@ export class IpdOrdersService {
         const status = statusOf(r);
         const scan = r.order.radiologyStudy;
         const report = scan?.reports[0];
+        const doneScan = isDoneScan(r);
+        // reception and Admin cancel a waiting order; only an Admin a test already marked done
+        const canCancel =
+          open &&
+          ((status === 'WAITING' && (approves || desk)) ||
+            (status === 'DONE' && !doneScan && approves));
+        const asked = requestView(r.cancelRequests[0]);
         return {
           id: r.id,
           chargeItemId: r.chargeItemId,
@@ -158,12 +194,13 @@ export class IpdOrdersService {
             : null,
           // a test with no work item is marked done here; a scan is done on the Radiology work list
           canMarkDone: open && raises && !scan && r.status === 'ORDERED',
-          // a waiting scan: who may order, or an Admin. A test: only an Admin until Lab is built
-          canCancel:
-            open &&
-            (scan
-              ? status === 'WAITING' && (raises || approves)
-              : approves && (status === 'WAITING' || status === 'DONE')),
+          canCancel,
+          // who orders does not cancel: they ask, and an Admin decides
+          canAskCancel:
+            open && raises && !canCancel && status === 'WAITING' && asked?.status !== 'REQUESTED',
+          // said on the screen to who could otherwise cancel or ask
+          doneScanNoCancel: open && doneScan && (raises || approves || desk),
+          cancelRequest: asked,
           hasReport: sheets && Boolean(report),
           reportOpened: Boolean(report && report.views.length > 0),
         };
@@ -638,13 +675,20 @@ export class IpdOrdersService {
   private async orderOf(tx: TenantTx, actor: IpdActor, where: Prisma.IpdOrderWhereInput) {
     const row = await tx.ipdOrder.findFirst({
       where: { ...where, tenantId: actor.tenantId, branchId: actor.branchId },
-      include: { order: { select: { radiologyStudy: { select: { id: true, status: true } } } } },
+      include: {
+        order: {
+          select: {
+            chargeItem: { select: { category: true } },
+            radiologyStudy: { select: { id: true, status: true } },
+          },
+        },
+      },
     });
     return row ?? notFound();
   }
 
   /** The order with its admission locked, read again under the lock. */
-  private async lockedOrder(tx: TenantTx, actor: IpdActor, id: string, now: Date) {
+  async lockedOrder(tx: TenantTx, actor: IpdActor, id: string, now: Date) {
     const found = await this.orderOf(tx, actor, { id });
     const admission = await lockAdmission(tx, actor, found.admissionId, now);
     this.activity.label(admission.ipNumber);
@@ -664,6 +708,7 @@ export class IpdOrdersService {
         where: { id },
         data: { status: 'DONE', doneBy: actor.userId, doneAt: now },
       });
+      await this.settle(tx, actor, id, CLOSE, now);
       await auditAdmission(tx, actor, IPD_AUDIT.orderDone, admission);
       return { id };
     });
@@ -673,7 +718,7 @@ export class IpdOrdersService {
   async cancel(actor: IpdActor, id: string, body: unknown) {
     const { reason } = parseOrderReason(body);
     const now = this.clock.now();
-    // the route lets in who may order or who is an Admin; a test needs the second
+    // the route lets in reception (charges) and Admin; a test marked done needs the second
     const approves = await this.can(P.discountsApprove, actor);
     return moneyWrite(this.tenantDb, async (tx) => {
       const { order, admission } = await this.lockedOrder(tx, actor, id, now);
@@ -682,32 +727,111 @@ export class IpdOrdersService {
           ? { id }
           : conflict('ORDER_CLOSED');
       }
-      if (order.status === 'NOT_DONE') return conflict('ORDER_CLOSED');
-      const study = order.order.radiologyStudy;
-      if (study) {
-        if (study.status === 'IN_PROGRESS') return conflict('SCAN_STARTED');
-        if (study.status !== 'BILLED') return conflict('SCAN_DONE');
-      } else if (!approves) {
-        return forbidden('CANCEL_NEEDS_ADMIN');
-      }
-      assertOpen(admission);
-      const totals = await assertDiscountsCovered(tx, actor.tenantId, order.admissionId);
-      const charge = await this.liveCharge(tx, actor, order);
-      if (charge && totals.charges - charge.amountPaise < totals.discounts) {
-        return conflict('DISCOUNT_ABOVE_CHARGES');
-      }
-      if (study) {
-        // one conditional update: a Start at the same moment cannot also win
-        const moved = await tx.radiologyStudy.updateMany({
-          where: { id: study.id, tenantId: actor.tenantId, status: 'BILLED' },
-          data: { status: 'NOT_DONE' },
-        });
-        if (moved.count !== 1) return conflict('SCAN_STARTED');
-      }
-      await this.close(tx, actor, order.id, 'CANCELLED', reason, charge, now);
+      await this.cancelLocked(tx, actor, { order, admission }, reason, now, { approves });
       await auditAdmission(tx, actor, IPD_AUDIT.orderCancellation, admission);
       return { id };
     });
+  }
+
+  /**
+   * Approve a request to cancel: the very cancel an Admin does in one step, at this moment, with the request
+   * marked approved. The caller holds the admission lock and has checked the request and the right.
+   */
+  async cancelOnApproval(
+    tx: TenantTx,
+    actor: IpdActor,
+    request: { ipdOrderId: string; reason: string },
+    note: string | null,
+    now: Date,
+  ): Promise<{ ipNumber: string; id: string }> {
+    const found = await this.lockedOrder(tx, actor, request.ipdOrderId, now);
+    await this.cancelLocked(tx, actor, found, request.reason, now, {
+      approves: true,
+      settle: { status: 'APPROVED', note },
+    });
+    await auditAdmission(tx, actor, IPD_AUDIT.orderCancellation, found.admission);
+    return found.admission;
+  }
+
+  /**
+   * What stops a cancel today, said the same way whether it is done in one step, asked for or approved. Returns
+   * the work item and the charge a cancel would take off.
+   */
+  async assertOrderCancellable(
+    tx: TenantTx,
+    actor: IpdActor,
+    { order, admission }: Awaited<ReturnType<IpdOrdersService['lockedOrder']>>,
+    approves: boolean,
+  ) {
+    if (order.status === 'CANCELLED' || order.status === 'NOT_DONE') {
+      return conflict('ORDER_CLOSED');
+    }
+    const study = order.order.radiologyStudy;
+    if (study?.status === 'IN_PROGRESS') return conflict('SCAN_STARTED');
+    if (study && study.status !== 'BILLED') return conflict('SCAN_DONE');
+    if (order.status === 'DONE') {
+      // a scan done with no work item (Radiology off at the branch) is done all the same
+      if (order.order.chargeItem.category === 'RADIOLOGY') return conflict('SCAN_DONE');
+      if (!approves) return forbidden('CANCEL_NEEDS_ADMIN');
+    }
+    assertOpen(admission);
+    const totals = await assertDiscountsCovered(tx, actor.tenantId, order.admissionId);
+    const charge = await this.liveCharge(tx, actor, order);
+    if (charge && totals.charges - charge.amountPaise < totals.discounts) {
+      return conflict('DISCOUNT_ABOVE_CHARGES');
+    }
+    return { study, charge };
+  }
+
+  private async cancelLocked(
+    tx: TenantTx,
+    actor: IpdActor,
+    found: Awaited<ReturnType<IpdOrdersService['lockedOrder']>>,
+    reason: string,
+    now: Date,
+    options: { approves: boolean; settle?: Settle },
+  ): Promise<void> {
+    const { order } = found;
+    const { study, charge } = await this.assertOrderCancellable(tx, actor, found, options.approves);
+    if (study) {
+      // one conditional update: a Start at the same moment cannot also win
+      const moved = await tx.radiologyStudy.updateMany({
+        where: { id: study.id, tenantId: actor.tenantId, status: 'BILLED' },
+        data: { status: 'NOT_DONE' },
+      });
+      if (moved.count !== 1) return conflict('SCAN_STARTED');
+    }
+    await this.close(tx, actor, order.id, 'CANCELLED', reason, charge, now);
+    await this.settle(tx, actor, order.id, options.settle ?? CLOSE, now);
+  }
+
+  /**
+   * The request still waiting on an order that stops waiting. After the work item, never before: a scan finishing
+   * closes it in that order too. Writes the decision columns only (a column grant).
+   */
+  private async settle(
+    tx: TenantTx,
+    actor: IpdActor,
+    orderId: string,
+    settle: Settle,
+    now: Date,
+  ): Promise<void> {
+    const moved = await tx.ipdCancelRequest.updateMany({
+      where: {
+        tenantId: actor.tenantId,
+        ipdOrderId: orderId,
+        status: 'REQUESTED',
+        // who asked never approves; closing their own is no decision
+        ...(settle.status === 'APPROVED' ? { requestedBy: { not: actor.userId } } : {}),
+      },
+      data: {
+        status: settle.status,
+        decidedBy: actor.userId,
+        decidedAt: now,
+        ...(settle.status === 'APPROVED' ? { decisionNote: settle.note } : {}),
+      },
+    });
+    if (settle.status === 'APPROVED' && moved.count !== 1) conflict('ALREADY_DECIDED');
   }
 
   /**
@@ -748,6 +872,7 @@ export class IpdOrdersService {
       });
       if (moved.count !== 1) return conflict('SCAN_DONE');
       await this.close(tx, actor, order.id, 'NOT_DONE', reason, charge, now);
+      await this.settle(tx, actor, order.id, CLOSE, now);
       await auditAdmission(tx, actor, IPD_AUDIT.scanNotDone, admission);
       return { id: order.id };
     });

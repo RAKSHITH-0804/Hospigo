@@ -52,9 +52,17 @@ export async function assertCancellable(
   if ((await depositTotals(tx, tenantId, admissionId)).heldPaise > 0) conflict('HAS_DEPOSIT');
   const discounts = await discountsOf(tx, tenantId, admissionId);
   if (liveDiscounts(discounts).length > 0) conflict('HAS_DISCOUNT');
-  // a test or scan still ordered (also a free one, which has no charge): cancel the orders first
+  // a test or scan still ordered (also a free one, which has no charge): cancel the orders first. A finished
+  // scan is never cancelled, so it keeps the admission, with or without a work item
   const ordered = await tx.ipdOrder.count({
-    where: { tenantId, admissionId, status: 'ORDERED' },
+    where: {
+      tenantId,
+      admissionId,
+      OR: [
+        { status: 'ORDERED' },
+        { status: 'DONE', order: { is: { chargeItem: { is: { category: 'RADIOLOGY' } } } } },
+      ],
+    },
   });
   if (ordered > 0) conflict('HAS_ORDERS');
   const charges = await chargesOf(tx, tenantId, admissionId);

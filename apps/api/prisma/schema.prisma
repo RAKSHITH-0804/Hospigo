@@ -4156,6 +4156,8 @@ model IpdCancelRequest {
   tenantId       String                 @map("tenant_id")
   branchId       String                 @map("branch_id")
   admissionId    String                 @map("admission_id")
+  /// Set when the request is about one order, empty when it is about the admission.
+  ipdOrderId     String?                @map("ipd_order_id")
   reason         String
   status         IpdCancelRequestStatus @default(REQUESTED)
   requestedBy    String                 @map("requested_by")
@@ -4168,11 +4170,13 @@ model IpdCancelRequest {
   hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order     IpdOrder?    @relation(fields: [tenantId, ipdOrderId, admissionId], references: [tenantId, id, admissionId], onDelete: Restrict)
   requester User         @relation("IpdCancelRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
   decider   User?        @relation("IpdCancelDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey], map: "ipd_cancel_requests_idempotency_key")
+  @@index([tenantId, ipdOrderId], map: "ipd_cancel_requests_order_idx")
   @@index([tenantId, branchId, status, requestedAt], map: "ipd_cancel_requests_list_idx")
   @@index([tenantId, admissionId, requestedAt], map: "ipd_cancel_requests_admission_idx")
   @@map("ipd_cancel_requests")
@@ -4259,13 +4263,14 @@ model IpdOrder {
   cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
   cancelReason   String?   @map("cancel_reason")
 
-  admission IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  visit     OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  order     InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  doctor    DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
-  orderer   User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
-  doer      User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
-  canceller User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  admission      IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visit          OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order          InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  doctor         DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
+  orderer        User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  doer           User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
+  canceller      User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  cancelRequests IpdCancelRequest[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, admissionId])
