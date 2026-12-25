@@ -1,5 +1,13 @@
 # Changelog
 
+## 25 Dec 2026 (owner's decisions on the overnight work; branch feature/billing-module, not pushed)
+
+- **Fixed:** "Opened an earlier report" now appears in the Activity log with the admission's IP number, beside the report's own view line.
+- **Changed:** a corrected admission time is limited from the day the admission was **entered**, not from its (possibly back-dated) admission time.
+- **Changed:** the hospital's long-wait minutes need `opd.settings.write` in every branch; with the right in one branch the field is read only and the other OPD rules still save.
+- **Postman:** folder 13 of the Radiology collection proves the "Not taken" refusal of a scan (403 `SCAN_BILLING_NOT_ALLOWED`).
+- No migration, grant, role or permission code.
+
 ## 25 Dec 2026 (two more hospital settings, two fixed values; branch feature/billing-module, not pushed)
 
 - **Settings, Inpatient setup, Back-dating an admission:** how many days back an admission, a bed move or a corrected admission time may be dated, 1 to 90, default 30, one number for the hospital, changed only with the set-up right in every branch. The refusal now says the number.

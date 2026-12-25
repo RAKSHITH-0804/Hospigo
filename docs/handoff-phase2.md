@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Owner's decisions on the overnight work (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed: the earlier report's Activity line (`@AuditRead` option `ownLine`), the correction limit counted from `created_at` in hospital days, the long wait needing every branch, and folder 13 of `hospigo-radiology` (needs `superadminPassword`). Run with newman on `hospigo_test`: folder 13 green; step 84 (Report review) answered 409 there, not looked into. No migration or grant.
+
+**Next:** Rakshith's review (permission gate: long wait; activity log). **Open:** the Orders tab report route (`IPD_ORDER_REPORT_DOWNLOAD`) probably loses its own line the same way; not changed, not tested.
+
 ### Results from before an admission (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed. Read only tab **Earlier results** on the patient file; `GET ipd/admissions/:id/earlier-results` and `.../:orderId/report`; days in `hospital_settings` (`ipd.earlier_results_days`, default 30). No migration or grant. Rule for new code: the report route and the list share one filter (`IpdEarlierResultsService.rows`), change them together. Decisions: [earlier results](decisions/decisions-earlier-results.md).
