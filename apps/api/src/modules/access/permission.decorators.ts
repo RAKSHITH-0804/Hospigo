@@ -6,6 +6,9 @@ export const AUTHENTICATED_ONLY_KEY = 'access:authenticatedOnly';
 /** See VisitingDoctorRoute. Not an access marker: the route keeps its own one. */
 export const VISITING_DOCTOR_ROUTE_KEY = 'access:visitingDoctorRoute';
 
+/** See RequireModule. Not an access marker: the route keeps its own one. */
+export const REQUIRE_MODULE_KEY = 'access:requireModule';
+
 export type RequirePermissionOptions = {
   /** Optional module code checked via AccessService.can(..., moduleCode). */
   module?: string;
@@ -44,6 +47,13 @@ export const AuthenticatedOnly = (): MethodDecorator & ClassDecorator =>
  */
 export const VisitingDoctorRoute = (): MethodDecorator & ClassDecorator =>
   SetMetadata(VISITING_DOCTOR_ROUTE_KEY, true);
+
+/**
+ * A module that must ALSO be on for the branch, beside the one the permission names. Only for routes that have
+ * RequirePermission or RequireAnyPermission; the permission is still asked for.
+ */
+export const RequireModule = (code: string): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRE_MODULE_KEY, code);
 
 /**
  * Like RequirePermission, but the caller needs only ONE of the listed permissions (each checked with its

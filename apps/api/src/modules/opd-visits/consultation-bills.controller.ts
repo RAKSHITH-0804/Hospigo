@@ -1,6 +1,7 @@
 import { Controller, Get, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequirePermission } from '../access/permission.decorators';
+import { BILLING_MODULE_CODE } from '../access/billing-module';
+import { RequireModule, RequirePermission } from '../access/permission.decorators';
 import { AuditRead } from '../activity/activity.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
@@ -18,6 +19,7 @@ function positiveInt(raw: unknown, fallback: number, max: number): number {
 @ApiTags('opd-visits')
 @Controller()
 @TokenKinds('HOSPITAL')
+@RequireModule(BILLING_MODULE_CODE)
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class ConsultationBillsController {

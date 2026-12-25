@@ -8,7 +8,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequireAnyPermission } from '../access/permission.decorators';
+import { BILLING_MODULE_CODE } from '../access/billing-module';
+import { RequireAnyPermission, RequireModule } from '../access/permission.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import type { AccessClaims, HospitalAccessClaims } from '../auth/token.types';
 import { isHospitalTokenType } from '../auth/token.types';
@@ -38,6 +39,7 @@ function actorOf(req: HttpReq): Actor {
 @ApiTags('opd-reports')
 @Controller()
 @TokenKinds('HOSPITAL')
+@RequireModule(BILLING_MODULE_CODE)
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid hospital token' })
 export class OpdReportsController {

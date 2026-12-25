@@ -11,6 +11,7 @@ import { getContext, requireContext } from '../../common/request-context';
 import { AccessService } from './access.service';
 import {
   AUTHENTICATED_ONLY_KEY,
+  REQUIRE_MODULE_KEY,
   REQUIRE_PERMISSION_KEY,
   VISITING_DOCTOR_ROUTE_KEY,
   type RequirePermissionMeta,
@@ -97,6 +98,21 @@ export class PermissionGuard implements CanActivate {
     if (ctx.kind !== 'HOSPITAL' || !ctx.tenantId || !ctx.activeBranchId || !permission) {
       this.logger.warn('RequirePermission refused (non-hospital or missing branch)');
       throw new ForbiddenException(FORBIDDEN_BODY);
+    }
+
+    const required = this.reflector.getAllAndOverride<string | undefined>(REQUIRE_MODULE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (required && !(await this.access.moduleEnabled(ctx.activeBranchId, required))) {
+      this.logger.warn(`Module off for code=${required}`);
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'MODULE_OFF',
+        module: required,
+        message: 'This module is switched off for this branch.',
+        error: 'Forbidden',
+      });
     }
 
     if (permission.anyOf) {

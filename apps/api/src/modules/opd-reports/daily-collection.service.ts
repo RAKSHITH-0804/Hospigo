@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { AccessService } from '../access/access.service';
+import { BILLING_MODULE_CODE } from '../access/billing-module';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import { localDate, type Actor } from '../opd-visits/opd-visits.service';
@@ -214,16 +215,18 @@ export class DailyCollectionService {
     });
   }
 
-  /** The branches this person may report on: those where the report right holds and a money module is on. */
+  /**
+   * The branches this person may report on: those where the report right holds, Billing is on and a money module
+   * is on.
+   */
   private async reportBranches(scope: 'permitted' | 'hospitalWide'): Promise<string[]> {
-    const lists = await Promise.all(
-      C.modules.map((module) =>
-        scope === 'permitted'
-          ? this.access.permittedBranches('opd.reports.read', module)
-          : this.access.hospitalWideBranches('opd.reports.read', module),
-      ),
-    );
-    return [...new Set(lists.flat())].sort();
+    const where = (module: string) =>
+      scope === 'permitted'
+        ? this.access.permittedBranches('opd.reports.read', module)
+        : this.access.hospitalWideBranches('opd.reports.read', module);
+    const [billing, ...lists] = await Promise.all([BILLING_MODULE_CODE, ...C.modules].map(where));
+    const money = new Set(lists.flat());
+    return billing!.filter((id) => money.has(id));
   }
 
   /**

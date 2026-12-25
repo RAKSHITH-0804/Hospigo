@@ -102,6 +102,11 @@ export async function bootRadiologyKit(prefix: string) {
     create: { code: 'OPD', name: 'Outpatient' },
     update: { isActive: true },
   });
+  const billing = await owner.module.upsert({
+    where: { code: 'BILLING' },
+    create: { code: 'BILLING', name: 'Billing' },
+    update: { isActive: true },
+  });
   const radiologyModule = await owner.module.findUniqueOrThrow({
     where: { code: RADIOLOGY_MODULE_CODE },
   });
@@ -166,7 +171,10 @@ export async function bootRadiologyKit(prefix: string) {
     const tenant = hospitalRow.id;
     const main = hospitalRow.branches.find((b) => b.code === 'MAIN')!.id;
     const east = hospitalRow.branches.find((b) => b.code === 'EAST')!.id;
-    const modules = [{ id: opd.id, branches: [main, east] }];
+    const modules = [
+      { id: opd.id, branches: [main, east] },
+      { id: billing.id, branches: [main, east] },
+    ];
     if (o.radiology) {
       modules.push({
         id: radiologyModule.id,

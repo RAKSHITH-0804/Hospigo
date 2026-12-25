@@ -101,11 +101,16 @@ export function createKit(owner: OwnerPrisma, tokens: TokenService) {
   let seq = 0;
   const uniq = (p: string) => `${p}${stamp}${(seq += 1)}`;
 
-  /** A hospital with a main branch and an East branch, the OPD module on, OPD settings, system roles. */
+  /** A hospital with a main branch and an East branch, the OPD and Billing modules on, OPD settings, system roles. */
   async function hospital(label: string): Promise<KitHospital> {
     const opd = await owner.module.upsert({
       where: { code: 'OPD' },
       create: { code: 'OPD', name: 'Outpatient' },
+      update: { isActive: true },
+    });
+    const billing = await owner.module.upsert({
+      where: { code: 'BILLING' },
+      create: { code: 'BILLING', name: 'Billing' },
       update: { isActive: true },
     });
     const created = await owner.hospital.create({
@@ -125,11 +130,13 @@ export function createKit(owner: OwnerPrisma, tokens: TokenService) {
     const tenant = created.id;
     const main = created.branches.find((b) => b.code === 'MAIN')!.id;
     const east = created.branches.find((b) => b.code === 'EAST')!.id;
-    await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId: opd.id } });
-    for (const branchId of [main, east]) {
-      await owner.branchModule.create({
-        data: { tenantId: tenant, branchId, moduleId: opd.id, enabledByIndigo: true },
-      });
+    for (const moduleId of [opd.id, billing.id]) {
+      await owner.hospitalModuleSubscription.create({ data: { tenantId: tenant, moduleId } });
+      for (const branchId of [main, east]) {
+        await owner.branchModule.create({
+          data: { tenantId: tenant, branchId, moduleId, enabledByIndigo: true },
+        });
+      }
     }
     await owner.opdSettings.create({
       data: { tenantId: tenant, followUpFreeDays: 7, tokenPrefix: 'T', timezone: 'Asia/Kolkata' },
