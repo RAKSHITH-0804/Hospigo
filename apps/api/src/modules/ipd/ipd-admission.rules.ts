@@ -1,6 +1,7 @@
 import type { IpdAdmissionSource } from '../../generated/prisma';
 import { invalid } from './ipd-errors';
 import { fields, flag, idField, oneOf, optionalText, text } from './ipd-setup.rules';
+import { parseOutsideDoctor } from './ipd-visiting.rules';
 
 export const ADMISSION_SOURCES = [
   'OPD',
@@ -67,6 +68,7 @@ export function notBefore(at: Date, boundary: Date): Date {
 const DETAIL_FIELDS = [
   'source',
   'consultantId',
+  'outsideDoctor',
   'reason',
   'referredBy',
   'mlc',
@@ -86,9 +88,13 @@ function detailsOf(b: Record<string, unknown>) {
     invalid('attenderPhone', 'PHONE_INVALID');
   }
   const insured = flag(b, 'insured');
+  // a chosen doctor (staff or saved outside one), or a new outside doctor typed here
+  const outside = b.outsideDoctor !== undefined && b.outsideDoctor !== null;
+  if (outside && b.consultantId) invalid('consultantId', 'CHOICE_INVALID');
   return {
     source: oneOf<IpdAdmissionSource>(b, 'source', ADMISSION_SOURCES),
-    consultantId: idField(b, 'consultantId'),
+    consultantId: outside ? null : idField(b, 'consultantId'),
+    outsideDoctor: outside ? parseOutsideDoctor(b.outsideDoctor) : null,
     reason: text(b, 'reason', ADMISSION_LIMITS.reasonMax),
     referredBy: optionalText(b, 'referredBy', ADMISSION_LIMITS.personMax),
     isMlc: flag(b, 'mlc'),
@@ -132,6 +138,21 @@ export function parseDetails(body: unknown) {
   return { version: versionOf(b), details: detailsOf(b) };
 }
 
+/** A change of the billing type after admission: always with why. */
+export function parseBilling(body: unknown) {
+  const b = fields(body, ['version', 'insured', 'insurerName', 'policyNumber', 'reason']);
+  const insured = flag(b, 'insured');
+  return {
+    version: versionOf(b),
+    billing: {
+      isInsured: insured,
+      insurerName: insured ? optionalText(b, 'insurerName', ADMISSION_LIMITS.insurerMax) : null,
+      policyNumber: insured ? optionalText(b, 'policyNumber', ADMISSION_LIMITS.policyMax) : null,
+    },
+    reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2),
+  };
+}
+
 /** The corrected admission time. How far back it may go depends on the recorded time (service). */
 export function parseTimeCorrection(body: unknown, now: Date) {
   const b = fields(body, ['version', 'at', 'reason']);
@@ -145,6 +166,31 @@ export function parseTimeCorrection(body: unknown, now: Date) {
 export function parseCancel(body: unknown) {
   const b = fields(body, ['reason']);
   return { reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2) };
+}
+
+/** Asking for a cancellation: why, and one key so that a second press makes no second request. */
+export function parseCancelAsk(body: unknown) {
+  const b = fields(body, ['reason', 'idempotencyKey']);
+  const key = b.idempotencyKey;
+  if (typeof key !== 'string' || !ADMISSION_LIMITS.keyPattern.test(key)) {
+    invalid('idempotencyKey', 'REQUIRED');
+  }
+  return {
+    reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2),
+    idempotencyKey: key as string,
+  };
+}
+
+/** An approval of a cancellation: a note is welcome, not needed. */
+export function parseCancelDecision(body: unknown) {
+  const b = fields(body, ['note']);
+  return { note: optionalText(b, 'note', ADMISSION_LIMITS.personMax * 2) };
+}
+
+/** A refusal says why. */
+export function parseCancelRefusal(body: unknown) {
+  const b = fields(body, ['note']);
+  return { note: text(b, 'note', ADMISSION_LIMITS.personMax * 2) };
 }
 
 export function parseAllot(body: unknown, now: Date) {

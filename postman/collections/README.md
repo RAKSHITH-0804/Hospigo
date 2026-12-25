@@ -47,3 +47,11 @@ It is **frozen as Phase 2**: new modules do not go into it. A module collection 
 `hospigo-ipd-setup` and `hospigo-ipd-admissions` run on the development database (Nandavana): environment `baseUrl`, `superadminPassword`, `staffPassword`. The setup one removes what it made; the admissions one leaves `MT-` patients admitted (there is no discharge yet).
 
 The IPD money collections (`hospigo-ipd-charges`, `-deposits`, `-refunds`, `-tally`, `-alerts`) use the same environment. Each admits its own `MT-` patient; money rows are append only and stay. The alerts one changes the branch's alert amount and puts it back.
+
+`hospigo-approvals` (same environment, plus `branchAdminPassword`) shows the waiting numbers, a refund by one Admin with its limit and the two-person rule. It refunds what it took, cancels its admissions and puts the limit back.
+
+`hospigo-money-guards` (same environment) shows the two refusals: an admission time moved back into another patient's stay, and a change that would leave discounts above charges. Each run adds its own `MT-` rooms and patients, cancels the admissions and switches its rooms off.
+
+`hospigo-ipd-orders` (same environment) orders a lab test and a scan from an admission, tries the double-bill stops, cancels and marks not done; every charge is reversed. It needs Radiology on.
+
+`hospigo-procedure-items` (same environment) adds, prices and switches an inpatient procedure, puts one on a tally and marks a test not taken. It does not move a lab test, which cannot be undone.

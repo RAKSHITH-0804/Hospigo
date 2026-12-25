@@ -67,6 +67,7 @@ for (const sql of [
 }
 await db.end();
 await client.query(`REVOKE CONNECT ON DATABASE ${quote(DB)} FROM PUBLIC`);
+await client.query(`REVOKE TEMPORARY ON DATABASE ${quote(DB)} FROM PUBLIC`);
 for (const role of ['hospigo_owner', 'hospigo_app', 'hospigo_hq', 'hospigo_patient']) {
   await client.query(`GRANT CONNECT ON DATABASE ${quote(DB)} TO ${role}`);
 }

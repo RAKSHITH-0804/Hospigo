@@ -4,6 +4,25 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## Inpatient procedure items (25 Dec 2026)
+
+| Step   | Item                                                     | Status            | Notes                                                                             |
+| ------ | -------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------- |
+| 1 to 2 | New item type and the database rules                     | Built, not pushed | `feature/procedure-items`; migrations `20261231150000`, `20261231150100`          |
+| 3      | Item and price API, tally list and add, HQ count         | Built, not pushed | same branch; `decisions-procedure-items.md`                                       |
+| 4 to 5 | Setup block and tally groups                             | Built, not pushed | same branch                                                                       |
+| 6      | "Not taken" without a bill, move from tests, report, fix | Built, not pushed | same branch; `hospigo-procedure-items` collection, manual-test-procedure-items.md |
+
+## Money guards (25 Dec 2026)
+
+| Step | Item                                                | Status            | Notes                                                                                              |
+| ---- | --------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------- |
+| 1    | `search_path` of every function, no temporary table | Built, not pushed | `feature/money-guards`; migrations `20261231130000`, `20261231130100`; `decisions-money-guards.md` |
+| 2    | Two refusals on corrections and late moves          | Built, not pushed | same branch; no migration                                                                          |
+| 3    | Screens show the corrected admission time           | Built, not pushed | same branch; web only                                                                              |
+| 4    | Missing database tests                              | Built, not pushed | same branch; tests only                                                                            |
+| 5    | Signature tied to charge; discharged refused        | Built, not pushed | same branch; migration `20261231130200_ipd_tally_tied`                                             |
+
 ## Protect the Super Admin and Admin (24 Dec 2026)
 
 | Step | Item                                                  | Status            | Notes                                                                       |
@@ -308,4 +327,9 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Phase 4h: Admin take back of a tally charge, cancel guard          | Built, not pushed | `feature/ipd-p4h-fixes`; migrations `20261230100000`, `20261230110000`           |
 | IPD screens matched to the design                                  | Built, not pushed | `feature/ipd-ui-match`; layout, plus approved read-only fields                   |
 | IPD screens tidy-up: bed boxes, row buttons, field errors          | Built, not pushed | `feature/ipd-ui-polish`; web only                                                |
+| Approvals step 1: waiting items in the bell and dashboards         | Built, not pushed | `feature/approvals`; no migration; `decisions-approvals.md`                      |
+| Approvals step 2: cancel requests                                  | Built, not pushed | `feature/approvals-cancel`; migration `20261231160000_ipd_cancel_requests`       |
+| Inpatient orders: scans and lab tests from the patient file        | Built, not pushed | `feature/inpatient-orders`; migrations `20261231170000`, `20261231170100`        |
+| Visiting doctor, billing type change, visit amount change          | Built, not pushed | `feature/visiting-doctor`; migrations `20261231180000`, `20261231180100`         |
+| Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`       |
 | Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                  |

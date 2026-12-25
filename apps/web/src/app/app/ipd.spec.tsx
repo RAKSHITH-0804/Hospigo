@@ -31,6 +31,16 @@ beforeEach(() => {
   modules = [{ code: 'IPD', name: 'Inpatient' }];
 });
 
+/** The hrefs the layout hands the section tabs. */
+const tabHrefs = async () => {
+  const out = await IpdLayout({ children: 'inside' });
+  if (!isValidElement<{ children: ReactNode[] }>(out)) return [];
+  const tabs = out.props.children[0];
+  return isValidElement<{ items: { href: string }[] }>(tabs)
+    ? tabs.props.items.map((item) => item.href)
+    : [];
+};
+
 describe('Inpatient section gate', () => {
   it('lets a person with any ipd.* permission through', async () => {
     expect(await through('inside')).toBe('inside');
@@ -39,6 +49,15 @@ describe('Inpatient section gate', () => {
   it('sends a person with no ipd.* permission to the dashboard', async () => {
     permissions = ['opd.visits.read', 'patients.registry.read'];
     await expect(through('inside')).rejects.toThrow('REDIRECT:/app?notice=no-permission');
+  });
+
+  it('shows the Approvals tab to who may decide either kind, and not to who only admits', async () => {
+    for (const right of ['ipd.setup.write', 'ipd.refunds.approve']) {
+      permissions = [right];
+      expect(await tabHrefs()).toContain('/app/ipd/refunds');
+    }
+    permissions = ['ipd.admissions.create'];
+    expect(await tabHrefs()).toEqual(['/app/ipd/admissions/new']);
   });
 
   it('sends everyone away when the module is off, whatever they hold', async () => {

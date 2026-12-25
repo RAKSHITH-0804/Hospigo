@@ -1,3 +1,4 @@
+import { isVisitingDoctorOnly } from '@/config/modules/ipd';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { radiologyStartHref } from '@/config/radiology-nav';
 import { isRadiologyOnly } from '@/config/radiology-permissions';
@@ -19,6 +20,9 @@ export function landingPathFor(
 ): string {
   if (isPharmacyOnly(permissions) && (enabledModuleCodes ?? []).includes('PHARMACY')) {
     return PHARMACY_HOME;
+  }
+  if (isVisitingDoctorOnly(permissions) && (enabledModuleCodes ?? []).includes('IPD')) {
+    return '/app/ipd/tally';
   }
   if (isRadiologyOnly(permissions) && (enabledModuleCodes ?? []).includes('RADIOLOGY')) {
     return radiologyStartHref(permissions);

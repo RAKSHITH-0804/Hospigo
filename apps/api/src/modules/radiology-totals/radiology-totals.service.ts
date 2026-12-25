@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { RadiologyConsumablesService } from '../radiology-catalogue/radiology-consumables.service';
 import type { RadiologyActor } from '../radiology-core/radiology-actor';
@@ -30,6 +31,7 @@ export class RadiologyTotalsService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly consumables: RadiologyConsumablesService,
+    private readonly access: AccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -54,6 +56,8 @@ export class RadiologyTotalsService {
     if (daysBetween(from, to) + 1 > L.maxRangeDays) {
       return invalid('to', 'RANGE_TOO_LONG');
     }
+    // inpatient amounts only for who may see inpatient charges
+    const seesInpatientMoney = await this.access.can('ipd.charges.read', actor.branchId, 'IPD');
     return this.tenantDb.withTenant(async (tx) => {
       const start = startOfLocalDay(from, timezone);
       const end = startOfLocalDay(addDays(to, 1), timezone);
@@ -78,7 +82,12 @@ export class RadiologyTotalsService {
           },
           _sum: { refundedPaise: true },
         }),
-        tx.radiologyStudy.groupBy({ by: ['status'], where: study, _count: { _all: true } }),
+        // billed scans only: inpatient ones are counted on their own below
+        tx.radiologyStudy.groupBy({
+          by: ['status'],
+          where: { ...study, billId: { not: null } },
+          _count: { _all: true },
+        }),
         // what is waiting right now (not limited to the range)
         tx.radiologyStudy.groupBy({
           by: ['status'],
@@ -92,6 +101,11 @@ export class RadiologyTotalsService {
           select: { createdAt: true, doneAt: true, reportedAt: true },
         }),
       ]);
+
+      const inpatient = await tx.radiologyStudy.findMany({
+        where: { ...study, billId: null, status: { not: 'NOT_DONE' } },
+        select: { status: true, order: { select: { ipdOrder: { select: { pricePaise: true } } } } },
+      });
 
       const itemIds = lines.map((l) => l.chargeItemId).filter((id): id is string => id !== null);
       const items = await tx.chargeItem.findMany({
@@ -140,6 +154,24 @@ export class RadiologyTotalsService {
           done: count(statusCounts, 'DONE') + count(statusCounts, 'REPORTED'),
           reported: count(statusCounts, 'REPORTED'),
         },
+        ...(inpatient.length > 0
+          ? {
+              inpatient: {
+                scans: inpatient.length,
+                done: inpatient.filter((s) => s.status === 'DONE' || s.status === 'REPORTED')
+                  .length,
+                reported: inpatient.filter((s) => s.status === 'REPORTED').length,
+                ...(seesInpatientMoney
+                  ? {
+                      chargedPaise: inpatient.reduce(
+                        (sum, s) => sum + (s.order.ipdOrder?.pricePaise ?? 0),
+                        0,
+                      ),
+                    }
+                  : {}),
+              },
+            }
+          : {}),
         byModality: [...byModality.entries()]
           .map(([modality, v]) => ({ modality, ...v }))
           .sort((a, b) => b.billedPaise - a.billedPaise || a.modality.localeCompare(b.modality)),
@@ -212,6 +244,13 @@ export class RadiologyTotalsService {
     sum.addRow([text('Net (Rs)'), rupees(s.totals.netPaise)]);
     sum.addRow([text('Scans done'), s.totals.done]);
     sum.addRow([text('Scans reported'), s.totals.reported]);
+    if (s.inpatient) {
+      sum.addRow([text('Inpatient scans'), s.inpatient.scans]);
+      sum.addRow([text('Inpatient scans done'), s.inpatient.done]);
+      if (s.inpatient.chargedPaise !== undefined) {
+        sum.addRow([text('Charged to admissions (Rs)'), rupees(s.inpatient.chargedPaise)]);
+      }
+    }
     const kinds = sheet('By kind of scan', ['Kind', 'Scans', 'Billed (Rs)']);
     for (const r of s.byModality) {
       kinds.addRow([text(r.modality), r.scans, rupees(r.billedPaise)]);

@@ -1,5 +1,6 @@
 import { Alert } from '@/components/ui/alert';
 import { OpdQueue } from '@/components/opd/opd-queue';
+import { OwnInpatientReports } from '@/components/radiology/report-notices';
 import { EmptyState } from '@/components/states/empty-state';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
@@ -49,6 +50,7 @@ export default async function OpdPage({
   return (
     <>
       {session.canSwitchBranch === true ? <AllBranchesToggle href="/app/opd" active={all} /> : null}
+      <OwnInpatientReports />
       <OpdQueue
         allBranches={all}
         initial={queue.data}

@@ -6,6 +6,7 @@ import { PaymentLines } from '@/components/opd/payment-lines';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { InputField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -18,7 +19,7 @@ import {
   planBilling,
   type TestChoice,
 } from '@/lib/opd/tests-billing';
-import type { BillTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
+import type { BillTestsResponse, NotTakenPayload, PendingVisit } from '@/lib/opd/tests-types';
 import type { PaymentModesResponse } from '@/lib/opd/types';
 import { usePaymentRows } from '@/lib/opd/use-payment-rows';
 import { printPaths } from '@/lib/print/direct-print';
@@ -29,10 +30,21 @@ const paidCopy = staffCopy.investigations.paid;
 
 /** What the panel sends to bill the choices; OPD bills tests, Radiology passes its own call for scans. */
 type SubmitBill = typeof billTests;
+/** Marking not taken with no bill; only what is needed of the answer. */
+type SubmitNotTaken = (
+  visitId: string,
+  notTaken: NotTakenPayload[],
+) => Promise<{ ok: true } | { ok: false; code: string }>;
 type Words = Record<keyof typeof baseCopy, string>;
 
 /** Codes after which the list on screen is out of date: nothing was charged, look again. */
-const RELOAD_CODES = new Set(['PRICE_CHANGED', 'ORDERS_NOT_AVAILABLE', 'VISIT_NOT_BILLABLE']);
+const RELOAD_CODES = new Set([
+  'PRICE_CHANGED',
+  'ORDERS_NOT_AVAILABLE',
+  'VISIT_NOT_BILLABLE',
+  'PATIENT_ADMITTED',
+  'ORDERED_ON_ADMISSION',
+]);
 
 /**
  * Billing the tests of ONE visit: the patient takes some tests (ticked, billed at the price shown)
@@ -48,6 +60,8 @@ export function TestsBillPanel({
   onReload,
   onClose,
   submitBill = billTests,
+  submitNotTaken,
+  onDeclined,
   printPath = printPaths.testsReceipt,
   wording,
 }: {
@@ -58,6 +72,9 @@ export function TestsBillPanel({
   onClose: () => void;
   /** Radiology bills scans through its own route; the default is the OPD tests bill. */
   submitBill?: SubmitBill;
+  /** Set where tests may be marked not taken with no bill (when the patient takes none). */
+  submitNotTaken?: SubmitNotTaken;
+  onDeclined?: () => void;
   /** The bare page that prints the receipt of the bill just made. */
   printPath?: (visitId: string, billId: string) => string;
   /** Words that differ (scans instead of tests); the rest are the OPD words. */
@@ -69,10 +86,15 @@ export function TestsBillPanel({
   const [error, setError] = useState<string | null>(null);
   // after the money is taken the same panel says Paid and offers the receipt (no new page)
   const [paid, setPaid] = useState<BillTestsResponse | null>(null);
+  const [declined, setDeclined] = useState(false);
+  const [atCounter, setAtCounter] = useState(false);
+  const [chargeAgain, setChargeAgain] = useState(false);
   const keyRef = useRef<string | null>(null);
   const inFlight = useRef(false);
 
   const plan = planBilling(visit.orders, choices);
+  // ticked tests that an inpatient order has already charged to the admission
+  const twice = visit.orders.filter((o) => o.onAdmission && plan.orderIds.includes(o.id));
   const pay = usePaymentRows({
     modes: paymentModes.items,
     defaultCode: paymentModes.defaultCode,
@@ -92,6 +114,29 @@ export function TestsBillPanel({
     setChoices((cur) => ({ ...cur, [orderId]: { ...(cur[orderId] ?? DEFAULT_CHOICE), ...patch } }));
   }
 
+  const declining = plan.declineOnly && submitNotTaken !== undefined;
+
+  async function decline() {
+    if (inFlight.current || !declining) {
+      return;
+    }
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+    const result = await submitNotTaken(visit.visitId, plan.notTaken);
+    if (result.ok) {
+      setDeclined(true);
+      onDeclined?.();
+      return; // stay locked: this panel now says it is done
+    }
+    if (RELOAD_CODES.has(result.code)) {
+      onReload();
+    }
+    setError(opdErrorMessageFor(result.code));
+    inFlight.current = false;
+    setSubmitting(false);
+  }
+
   async function submit() {
     if (inFlight.current || !plan.ok || (plan.totalPaise > 0 && !pay.plan.ok)) {
       return;
@@ -105,6 +150,8 @@ export function TestsBillPanel({
       orderIds: plan.orderIds,
       ...(plan.notTaken.length > 0 ? { notTaken: plan.notTaken } : {}),
       expectedTotalPaise: plan.totalPaise,
+      ...(visit.inpatient && atCounter ? { confirmAdmitted: true } : {}),
+      ...(twice.length > 0 && chargeAgain ? { confirmOrdered: true } : {}),
       // Free tests take no payment at all (the API refuses a list for them).
       ...(plan.totalPaise > 0 ? { payments: pay.plan.payments } : {}),
     });
@@ -131,13 +178,37 @@ export function TestsBillPanel({
           formatPaise(plan.totalPaise),
         )
       : copy.createFree;
-  const problem =
-    plan.problem === 'NONE_TAKEN'
+  const problem = declining
+    ? null
+    : plan.problem === 'NONE_TAKEN'
       ? copy.noneTaken
       : plan.problem === 'REASON_MISSING'
         ? copy.reasonNeeded
         : null;
-  const payBlocked = !plan.ok || (plan.totalPaise > 0 && !pay.plan.ok);
+  const unconfirmed =
+    Boolean(visit.inpatient) && (!atCounter || (twice.length > 0 && !chargeAgain));
+  const payBlocked =
+    !declining && (unconfirmed || !plan.ok || (plan.totalPaise > 0 && !pay.plan.ok));
+
+  if (declined) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.declinedTitle}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-[var(--space-3)]">
+          <p role="status" className="type-label">
+            {fill(copy.declinedLine, { name: visit.patient.name })}
+          </p>
+          <div>
+            <Button type="button" variant="outline" className="touch-target" onClick={onClose}>
+              {paidCopy.done}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (paid) {
     const receipt = paid.bill.receipts?.[0];
@@ -185,6 +256,34 @@ export function TestsBillPanel({
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-[var(--space-3)]">
+        {visit.inpatient ? (
+          <Alert tone="warning">
+            <span className="block">
+              {fill(staffCopy.investigations.admitted.line, { ip: visit.inpatient.ipNumber })}
+            </span>
+            <Checkbox
+              label={staffCopy.investigations.admitted.confirm}
+              checked={atCounter}
+              disabled={submitting}
+              onChange={(e) => setAtCounter(e.target.checked)}
+            />
+            {twice.length > 0 ? (
+              <>
+                <span className="block">
+                  {fill(staffCopy.investigations.admitted.charged, {
+                    names: twice.map((o) => o.name).join(', '),
+                  })}
+                </span>
+                <Checkbox
+                  label={staffCopy.investigations.admitted.again}
+                  checked={chargeAgain}
+                  disabled={submitting}
+                  onChange={(e) => setChargeAgain(e.target.checked)}
+                />
+              </>
+            ) : null}
+          </Alert>
+        ) : null}
         <ul className="flex flex-col gap-[var(--space-2)]" aria-label={copy.testsHeading}>
           {visit.orders.map((order) => {
             const choice = choices[order.id] ?? DEFAULT_CHOICE;
@@ -208,9 +307,11 @@ export function TestsBillPanel({
                     <span className="type-label">{formatPaise(order.pricePaise!)}</span>
                   )}
                 </div>
-                {!unpriced && !choice.taken ? (
+                {unpriced || !choice.taken ? (
                   <InputField
-                    label={fill(copy.reasonLabel, { name: order.name })}
+                    label={fill(unpriced ? copy.unpricedReasonLabel : copy.reasonLabel, {
+                      name: order.name,
+                    })}
                     value={choice.reason}
                     disabled={submitting}
                     autoComplete="off"
@@ -266,9 +367,9 @@ export function TestsBillPanel({
             className="touch-target"
             disabled={submitting || payBlocked}
             aria-busy={submitting}
-            onClick={() => void submit()}
+            onClick={() => void (declining ? decline() : submit())}
           >
-            {submitting ? payCopy.saving : payLabel}
+            {submitting ? payCopy.saving : declining ? copy.markNotTaken : payLabel}
           </Button>
           <Button
             type="button"

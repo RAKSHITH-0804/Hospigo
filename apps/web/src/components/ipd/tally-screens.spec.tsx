@@ -12,10 +12,6 @@ import { fill } from '@/lib/opd/clinical-format';
 const get = jest.fn();
 const send = jest.fn();
 const setupLoad = jest.fn();
-const tests = jest.fn();
-jest.mock('@/lib/opd/tests-client', () => ({
-  searchTests: (...a: unknown[]) => tests(...a),
-}));
 jest.mock('@/lib/ipd/client', () => ({
   loadSetup: () => setupLoad(),
   ipdGet: (...a: unknown[]) => get(...a),
@@ -75,8 +71,9 @@ function serve(tally: unknown) {
               ok: true,
               data: {
                 items: [
-                  { id: 'item-ecg', name: 'ECG', pricePaise: 20_000 },
-                  { id: 'item-xray', name: 'X-ray chest', pricePaise: 40_000 },
+                  { id: 'item-ecg', name: 'ECG', group: 'PROCEDURE', pricePaise: 20_000 },
+                  { id: 'item-inj', name: 'Dressing', group: 'PROCEDURE', pricePaise: 5_000 },
+                  { id: 'item-neb', name: 'Nebulisation', group: 'PROCEDURE', pricePaise: 40_000 },
                 ],
               },
             }
@@ -86,11 +83,6 @@ function serve(tally: unknown) {
 }
 
 beforeEach(() => {
-  // of the items, only the chest X-ray is a scan
-  tests.mockReset().mockResolvedValue({
-    ok: true,
-    data: { items: [{ id: 'item-xray', code: 'XR1', name: 'X-ray chest', category: 'RADIOLOGY' }] },
-  });
   get.mockReset();
   serve(view);
   send.mockReset().mockResolvedValue({ ok: true, data: { id: 'x' } });
@@ -111,7 +103,6 @@ const listsRead = () =>
     expect(get.mock.calls.map((c) => c[0])).toEqual(
       expect.arrayContaining(['doctors', 'procedures']),
     );
-    expect(tests).toHaveBeenCalled();
   });
 
 async function showTally(canWrite = true, canSign = true) {
@@ -190,7 +181,7 @@ describe('the billing tally of a patient file', () => {
     expect(table.textContent).not.toContain('Written twice');
   });
 
-  it('groups the items to pick under Visits, Scans and Lab tests, and narrows them as typed', async () => {
+  it('groups the items to pick under Visits and Procedures, and narrows them', async () => {
     await showTally();
     await listsRead();
     fireEvent.click(combo(copy.what));
@@ -199,27 +190,48 @@ describe('the billing tally of a patient file', () => {
       within(list)
         .getAllByRole('group')
         .map((g) => g.textContent);
-    await waitFor(() =>
-      expect(groups()).toEqual([
-        `${copy.groupVisits}${copy.visit}`,
-        `${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`,
-        `${copy.groupLab}ECG · ${formatPaise(20_000)}`,
-      ]),
-    );
-    fireEvent.change(combo(copy.what), { target: { value: 'chest x' } });
-    expect(groups()).toEqual([`${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`]);
+    await waitFor(() => expect(groups()).toHaveLength(2));
+    // tests and scans are ordered from the Orders tab, so only these two headings are left
+    expect(groups()[0]).toBe(`${copy.groupVisits}${copy.visit}`);
+    expect(groups()[1]).toContain(copy.groupProcedures);
+    expect(groups()[1]).toContain(`ECG · ${formatPaise(20_000)}`);
+    fireEvent.change(combo(copy.what), { target: { value: 'nebu' } });
+    expect(groups()).toEqual([`${copy.groupProcedures}Nebulisation · ${formatPaise(40_000)}`]);
     fireEvent.change(combo(copy.what), { target: { value: 'zzz' } });
     expect(within(list).queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByText(staffCopy.searchSelect.noMatch)).toBeTruthy();
   });
 
-  it('puts every item under one heading when the test list cannot be read', async () => {
-    tests.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
+  it('leaves out a heading with nothing under it', async () => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'procedures'
+          ? {
+              ok: true,
+              data: { items: [{ id: 'item-inj', name: 'Dressing', group: 'PROCEDURE' }] },
+            }
+          : path === 'doctors'
+            ? { ok: true, data: { items: [] } }
+            : { ok: true, data: view },
+      ),
+    );
     await showTally();
     await listsRead();
     fireEvent.click(combo(copy.what));
-    await waitFor(() => expect(screen.getByText(copy.groupTests)).toBeTruthy());
-    expect(screen.queryByText(copy.groupScans)).toBeNull();
+    await waitFor(() => expect(screen.getByText(copy.groupProcedures)).toBeTruthy());
+    expect(screen.queryByText(copy.groupVisits)).toBeTruthy();
+  });
+
+  it('says that an earlier day is charged at the price of that date', async () => {
+    await showTally();
+    await listsRead();
+    pick(copy.what, 'dress', /Dressing/);
+    // today: the price in the list is the price charged
+    expect(screen.queryByText(copy.priceOfDate)).toBeNull();
+    const day = screen.getByRole('textbox', { name: copy.date });
+    fireEvent.change(day, { target: { value: '23/11/2026' } });
+    fireEvent.blur(day);
+    expect(screen.getByText(copy.priceOfDate)).toBeTruthy();
   });
 
   it('writes a procedure with one key and reads the tally again', async () => {

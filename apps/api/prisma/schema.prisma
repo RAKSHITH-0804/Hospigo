@@ -288,6 +288,9 @@ enum HospitalStatus {
 }
 
 model Hospital {
+  ipdVisitFeeOverrides IpdVisitFeeOverride[]
+  ipdVisitingLogins    IpdVisitingLogin[]
+  ipdVisitingDoctors   IpdVisitingDoctor[]
   ipdAdmissions        IpdAdmission[]
   ipdBedAssignments    IpdBedAssignment[]
   ipdRoomCategories    IpdRoomCategory[]
@@ -428,6 +431,7 @@ model Hospital {
   radiologySettings      RadiologySetting[]
   radiologyReportNotices RadiologyReportNotice[]
   ipdAdmissionChanges    IpdAdmissionChange[]
+  ipdCancelRequests      IpdCancelRequest[]
   ipdDailyFeeRates       IpdDailyFeeRate[]
   ipdCharges             IpdCharge[]
   ipdDiscounts           IpdDiscount[]
@@ -457,23 +461,24 @@ model HospitalSetting {
 }
 
 model Branch {
-  ipdAdmissions     IpdAdmission[]
-  ipdBedAssignments IpdBedAssignment[]
-  ipdRoomCategories IpdRoomCategory[]
-  ipdRoomRates      IpdRoomRate[]
-  ipdWards          IpdWard[]
-  ipdBeds           IpdBed[]
-  ipdSettings       IpdSettings[]
-  patientViewLogs   PatientViewLog[]
-  id                String             @id @default(cuid())
-  tenantId          String             @map("tenant_id")
-  code              String
-  name              String
-  accessCode        String             @map("access_code")
-  isMain            Boolean            @default(false) @map("is_main")
-  isActive          Boolean            @default(true) @map("is_active")
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ipdVisitFeeOverrides IpdVisitFeeOverride[]
+  ipdAdmissions        IpdAdmission[]
+  ipdBedAssignments    IpdBedAssignment[]
+  ipdRoomCategories    IpdRoomCategory[]
+  ipdRoomRates         IpdRoomRate[]
+  ipdWards             IpdWard[]
+  ipdBeds              IpdBed[]
+  ipdSettings          IpdSettings[]
+  patientViewLogs      PatientViewLog[]
+  id                   String                @id @default(cuid())
+  tenantId             String                @map("tenant_id")
+  code                 String
+  name                 String
+  accessCode           String                @map("access_code")
+  isMain               Boolean               @default(false) @map("is_main")
+  isActive             Boolean               @default(true) @map("is_active")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital                Hospital                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branchModules           BranchModule[]
@@ -498,6 +503,7 @@ model Branch {
   radiologyStudies         RadiologyStudy[]
   radiologyReceptionOrders RadiologyReceptionOrder[]
   ipdAdmissionChanges      IpdAdmissionChange[]
+  ipdCancelRequests        IpdCancelRequest[]
   ipdDailyFeeRates         IpdDailyFeeRate[]
   ipdCharges               IpdCharge[]
   ipdDiscounts             IpdDiscount[]
@@ -552,28 +558,34 @@ model BranchModule {
 }
 
 model User {
-  ipdAdmissions       IpdAdmission[]     @relation("IpdAdmissionCreatedBy")
-  ipdAssignmentsMade  IpdBedAssignment[] @relation("IpdAssignmentCreatedBy")
-  ipdAssignmentsEnded IpdBedAssignment[] @relation("IpdAssignmentEndedBy")
-  ipdRoomRates        IpdRoomRate[]      @relation("IpdRoomRateCreatedBy")
-  id                  String             @id @default(cuid())
-  tenantId            String             @map("tenant_id")
-  code                String
-  email               String
-  displayName         String             @map("display_name")
-  passwordHash        String             @map("password_hash")
-  mustChangePassword  Boolean            @default(true) @map("must_change_password")
-  passwordChangedAt   DateTime?          @map("password_changed_at") @db.Timestamptz(3)
-  lastLoginAt         DateTime?          @map("last_login_at") @db.Timestamptz(3)
-  isActive            Boolean            @default(true) @map("is_active")
+  ipdAdmissions          IpdAdmission[]        @relation("IpdAdmissionCreatedBy")
+  ipdAssignmentsMade     IpdBedAssignment[]    @relation("IpdAssignmentCreatedBy")
+  ipdAssignmentsEnded    IpdBedAssignment[]    @relation("IpdAssignmentEndedBy")
+  ipdVisitingDoctorsMade IpdVisitingDoctor[]   @relation("IpdVisitingCreatedBy")
+  ipdVisitingDoctorsSet  IpdVisitingDoctor[]   @relation("IpdVisitingUpdatedBy")
+  ipdVisitingLogins      IpdVisitingLogin[]    @relation("IpdVisitingLoginUser")
+  ipdVisitingLoginsMade  IpdVisitingLogin[]    @relation("IpdVisitingLoginBy")
+  ipdVisitingLoginsEnded IpdVisitingLogin[]    @relation("IpdVisitingLoginEndedBy")
+  ipdVisitFeeChanges     IpdVisitFeeOverride[] @relation("IpdVisitFeeChangedBy")
+  ipdRoomRates           IpdRoomRate[]         @relation("IpdRoomRateCreatedBy")
+  id                     String                @id @default(cuid())
+  tenantId               String                @map("tenant_id")
+  code                   String
+  email                  String
+  displayName            String                @map("display_name")
+  passwordHash           String                @map("password_hash")
+  mustChangePassword     Boolean               @default(true) @map("must_change_password")
+  passwordChangedAt      DateTime?             @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt            DateTime?             @map("last_login_at") @db.Timestamptz(3)
+  isActive               Boolean               @default(true) @map("is_active")
   /// Optional phone number the person keeps in My profile.
-  phone               String?
+  phone                  String?
   /// Set only by the Indigo entry: this user stands for one Indigo person and is hidden from the hospital (Step 2.1b).
-  indigoHqUserId      String?            @map("indigo_hq_user_id")
+  indigoHqUserId         String?               @map("indigo_hq_user_id")
   /// Raised on a promotion and on every new password. A token or session made with an older number is dead.
-  tokenVersion        Int                @default(0) @map("token_version")
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tokenVersion           Int                   @default(0) @map("token_version")
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   photo                        UserPhoto?
   hospital                     Hospital                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -627,11 +639,16 @@ model User {
   radiologySettingsUpdated  RadiologySetting[]     @relation("RadiologySettingUpdater")
   ipdAdmissionsCancelled    IpdAdmission[]         @relation("IpdAdmissionCancelledBy")
   ipdAdmissionChanges       IpdAdmissionChange[]   @relation("IpdAdmissionChangedBy")
+  ipdCancelAsked            IpdCancelRequest[]     @relation("IpdCancelRequestedBy")
+  ipdCancelDecided          IpdCancelRequest[]     @relation("IpdCancelDecidedBy")
   ipdCharges                IpdCharge[]            @relation("IpdChargeCreatedBy")
   ipdDiscounts              IpdDiscount[]          @relation("IpdDiscountApprovedBy")
   ipdVisitFeesSet           IpdDoctorVisitFee[]    @relation("IpdVisitFeeSetBy")
   ipdTallyEntries           IpdTallyEntry[]        @relation("IpdTallyEnteredBy")
   ipdTallySignatures        IpdTallySignature[]    @relation("IpdTallySignedBy")
+  ipdOrdersRaised           IpdOrder[]             @relation("IpdOrderRaisedBy")
+  ipdOrdersDone             IpdOrder[]             @relation("IpdOrderDoneBy")
+  ipdOrdersCancelled        IpdOrder[]             @relation("IpdOrderCancelledBy")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -662,21 +679,21 @@ model AuthActionToken {
 
 /// Hospital staff refresh sessions. Store token_hash only; never the raw refresh secret.
 model AuthSession {
-  id           String    @id @default(cuid())
-  tenantId     String    @map("tenant_id")
-  userId       String    @map("user_id")
-  branchId     String    @map("branch_id")
-  tokenHash    String    @map("token_hash")
-  familyId     String    @map("family_id")
-  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
-  replacedById String?   @map("replaced_by_id")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
-  ip           String?
-  userAgent    String?   @map("user_agent")
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  userId           String    @map("user_id")
+  branchId         String    @map("branch_id")
+  tokenHash        String    @map("token_hash")
+  familyId         String    @map("family_id")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById     String?   @map("replaced_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(3)
+  ip               String?
+  userAgent        String?   @map("user_agent")
   /// The person's token version when the session was made; refresh refuses a session whose number is old.
-  userTokenVersion Int   @default(0) @map("user_token_version")
+  userTokenVersion Int       @default(0) @map("user_token_version")
 
   hospital   Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user       User          @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
@@ -1230,6 +1247,8 @@ enum ChargeItemKind {
   CONSULTATION
   REGISTRATION
   INVESTIGATION
+  /// Inpatient only: Injection, Dressing, Nebulisation. Never ordered or billed in OPD.
+  PROCEDURE
 
   @@map("charge_item_kind")
 }
@@ -1296,6 +1315,7 @@ model DoctorProfile {
   radiologyReceptionOrders RadiologyReceptionOrder[] @relation("RadiologyReceptionOrderDoctor")
   ipdVisitFees             IpdDoctorVisitFee[]
   ipdTallyEntries          IpdTallyEntry[]
+  ipdOrders                IpdOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, userId])
@@ -1919,6 +1939,8 @@ model OpdVisit {
   radiologyStudies RadiologyStudy[]
   receptionOrder   RadiologyReceptionOrder?
 
+  ipdOrders IpdOrder[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
   @@index([tenantId, branchId, doctorProfileId, status, queuedAt], map: "opd_visits_doctor_queue_idx")
@@ -2240,6 +2262,8 @@ enum InvestigationOrderStatus {
   ORDERED
   BILLED
   NOT_TAKEN
+  /// Raised from an inpatient file: charged to the admission, never billed at the counter.
+  ON_ADMISSION
 
   @@map("investigation_order_status")
 }
@@ -2287,6 +2311,7 @@ model InvestigationOrder {
   resolver   User?          @relation("InvestigationResolvedBy", fields: [tenantId, resolvedBy], references: [tenantId, id], onDelete: Restrict)
 
   radiologyStudy RadiologyStudy?
+  ipdOrder       IpdOrder?
 
   @@unique([tenantId, id])
   @@unique([tenantId, visitId, chargeItemId], map: "investigation_orders_visit_test_key")
@@ -2317,6 +2342,8 @@ model RefundRequest {
   /// The refund voucher number, only when money is returned.
   refundNumber   String?             @map("refund_number")
   idempotencyKey String              @map("idempotency_key")
+  /// Refunded by one person: the requester is the approver. Set when made, never changed.
+  direct         Boolean             @default(false)
 
   hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   bill      Bill?         @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
@@ -3579,15 +3606,16 @@ model RadiologyStudy {
   visitId          String    @map("visit_id")
   patientId        String    @map("patient_id")
   orderId          String    @map("order_id")
-  billId           String    @map("bill_id")
-  billLineId       String    @map("bill_line_id")
+  /// Null only for the scan of an inpatient order: it is charged to the admission, not billed.
+  billId           String?   @map("bill_id")
+  billLineId       String?   @map("bill_line_id")
   chargeItemId     String    @map("charge_item_id")
   codeSnapshot     String    @map("code_snapshot")
   nameSnapshot     String    @map("name_snapshot")
   /// The kind of scan when it was billed (XRAY, USG, CT, ...).
   modality         String?
   contrastPossible Boolean   @default(false) @map("contrast_possible")
-  /// BILLED, IN_PROGRESS, DONE or REPORTED (a database check).
+  /// BILLED, IN_PROGRESS, DONE, REPORTED, or NOT_DONE for an inpatient order (a database check).
   status           String    @default("BILLED")
   technicianId     String?   @map("technician_id")
   startedAt        DateTime? @map("started_at") @db.Timestamptz(3)
@@ -3607,8 +3635,8 @@ model RadiologyStudy {
   visit      OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
   patient    Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
   order      InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  bill       Bill               @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  billLine   BillLine           @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
+  bill       Bill?              @relation(fields: [tenantId, billId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  billLine   BillLine?          @relation(fields: [tenantId, billLineId], references: [tenantId, id], onDelete: Restrict)
   chargeItem ChargeItem         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
   technician User?              @relation("RadiologyStudyTechnician", fields: [tenantId, technicianId], references: [tenantId, id], onDelete: Restrict)
 
@@ -3986,16 +4014,18 @@ model IpdBed {
 
 /// IPD: the Inpatient amounts of a branch. Only stored now; billing uses them later.
 model IpdSettings {
-  id                    String   @id @default(cuid())
-  tenantId              String   @map("tenant_id")
-  branchId              String   @map("branch_id")
-  nursingChargePaise    Int      @default(0) @map("nursing_charge_paise")
-  dutyDoctorChargePaise Int      @default(0) @map("duty_doctor_charge_paise")
-  depositIpdPaise       Int      @default(0) @map("deposit_ipd_paise")
-  depositSurgeryPaise   Int      @default(0) @map("deposit_surgery_paise")
-  billAlertPaise        Int      @default(0) @map("bill_alert_paise")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                         String   @id @default(cuid())
+  tenantId                   String   @map("tenant_id")
+  branchId                   String   @map("branch_id")
+  nursingChargePaise         Int      @default(0) @map("nursing_charge_paise")
+  dutyDoctorChargePaise      Int      @default(0) @map("duty_doctor_charge_paise")
+  depositIpdPaise            Int      @default(0) @map("deposit_ipd_paise")
+  depositSurgeryPaise        Int      @default(0) @map("deposit_surgery_paise")
+  billAlertPaise             Int      @default(0) @map("bill_alert_paise")
+  /// The most an Admin may refund alone for one admission. Null: no limit; 0: never alone.
+  adminRefundAloneLimitPaise Int?     @map("admin_refund_alone_limit_paise")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital Hospital @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch   Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -4026,55 +4056,60 @@ enum IpdAdmissionStatus {
 
 /// IPD: one admission of a patient. A patient has at most one that has not ended.
 model IpdAdmission {
-  id                  String             @id @default(cuid())
-  tenantId            String             @map("tenant_id")
-  branchId            String             @map("branch_id")
-  patientId           String             @map("patient_id")
-  ipNumber            String             @map("ip_number")
-  source              IpdAdmissionSource
-  consultantId        String             @map("consultant_id")
-  reason              String
-  referredBy          String?            @map("referred_by")
-  isMlc               Boolean            @default(false) @map("is_mlc")
-  isInsured           Boolean            @default(false) @map("is_insured")
-  insurerName         String?            @map("insurer_name")
-  policyNumber        String?            @map("policy_number")
-  attenderName        String?            @map("attender_name")
-  attenderRelation    String?            @map("attender_relation")
-  attenderPhone       String?            @map("attender_phone")
-  attenderAddress     String?            @map("attender_address")
-  admittedAt          DateTime           @map("admitted_at") @db.Timestamptz(3)
-  status              IpdAdmissionStatus @default(ADMITTED)
+  visitFeeOverrides    IpdVisitFeeOverride[]
+  id                   String                @id @default(cuid())
+  tenantId             String                @map("tenant_id")
+  branchId             String                @map("branch_id")
+  patientId            String                @map("patient_id")
+  ipNumber             String                @map("ip_number")
+  source               IpdAdmissionSource
+  consultantId         String?               @map("consultant_id")
+  visitingConsultantId String?               @map("visiting_consultant_id")
+  reason               String
+  referredBy           String?               @map("referred_by")
+  isMlc                Boolean               @default(false) @map("is_mlc")
+  isInsured            Boolean               @default(false) @map("is_insured")
+  insurerName          String?               @map("insurer_name")
+  policyNumber         String?               @map("policy_number")
+  attenderName         String?               @map("attender_name")
+  attenderRelation     String?               @map("attender_relation")
+  attenderPhone        String?               @map("attender_phone")
+  attenderAddress      String?               @map("attender_address")
+  admittedAt           DateTime              @map("admitted_at") @db.Timestamptz(3)
+  status               IpdAdmissionStatus    @default(ADMITTED)
   /// What the admission time should have been; admittedAt keeps what was recorded.
-  correctedAdmittedAt DateTime?          @map("corrected_admitted_at") @db.Timestamptz(3)
-  detailsVersion      Int                @default(0) @map("details_version")
+  correctedAdmittedAt  DateTime?             @map("corrected_admitted_at") @db.Timestamptz(3)
+  detailsVersion       Int                   @default(0) @map("details_version")
   /// Generated by the database (correction, else recorded): never written by the app.
-  effectiveAdmittedAt DateTime?          @default(dbgenerated()) @map("effective_admitted_at") @db.Timestamptz(3)
-  cancelledAt         DateTime?          @map("cancelled_at") @db.Timestamptz(3)
-  cancelledBy         String?            @map("cancelled_by")
-  cancelReason        String?            @map("cancel_reason")
-  idempotencyKey      String             @map("idempotency_key")
-  createdBy           String             @map("created_by")
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  effectiveAdmittedAt  DateTime?             @default(dbgenerated()) @map("effective_admitted_at") @db.Timestamptz(3)
+  cancelledAt          DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy          String?               @map("cancelled_by")
+  cancelReason         String?               @map("cancel_reason")
+  idempotencyKey       String                @map("idempotency_key")
+  createdBy            String                @map("created_by")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital        Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch          Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  patient         Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  consultant      DoctorProfile        @relation(fields: [tenantId, consultantId], references: [tenantId, id], onDelete: Restrict)
-  creator         User                 @relation("IpdAdmissionCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
-  canceller       User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
-  assignments     IpdBedAssignment[]
-  changes         IpdAdmissionChange[]
-  charges         IpdCharge[]
-  discounts       IpdDiscount[]
-  receipts        Receipt[]
-  payments        Payment[]
-  ledgerEntries   LedgerEntry[]
-  refundRequests  RefundRequest[]
-  refunds         Refund[]
-  tallyEntries    IpdTallyEntry[]
-  tallySignatures IpdTallySignature[]
+  hospital           Hospital             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch             Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  patient            Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  visitingConsultant IpdVisitingDoctor?   @relation(fields: [tenantId, visitingConsultantId], references: [tenantId, id], onDelete: Restrict)
+  consultant         DoctorProfile?       @relation(fields: [tenantId, consultantId], references: [tenantId, id], onDelete: Restrict)
+  creator            User                 @relation("IpdAdmissionCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  canceller          User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+  assignments        IpdBedAssignment[]
+  changes            IpdAdmissionChange[]
+  cancelRequests     IpdCancelRequest[]
+  charges            IpdCharge[]
+  discounts          IpdDiscount[]
+  receipts           Receipt[]
+  payments           Payment[]
+  ledgerEntries      LedgerEntry[]
+  refundRequests     RefundRequest[]
+  refunds            Refund[]
+  tallyEntries       IpdTallyEntry[]
+  tallySignatures    IpdTallySignature[]
+  orders             IpdOrder[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, branchId])
@@ -4106,6 +4141,43 @@ model IpdAdmissionChange {
   @@map("ipd_admission_changes")
 }
 
+enum IpdCancelRequestStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
+  /// Overtaken by a direct cancel.
+  CLOSED
+}
+
+/// IPD: who asked to cancel an admission and who decided. The application may change the status and decision
+/// columns only (a column grant): never give this model a field that Prisma writes on its own, like @updatedAt.
+model IpdCancelRequest {
+  id             String                 @id @default(cuid())
+  tenantId       String                 @map("tenant_id")
+  branchId       String                 @map("branch_id")
+  admissionId    String                 @map("admission_id")
+  reason         String
+  status         IpdCancelRequestStatus @default(REQUESTED)
+  requestedBy    String                 @map("requested_by")
+  requestedAt    DateTime               @map("requested_at") @db.Timestamptz(3)
+  idempotencyKey String                 @map("idempotency_key")
+  decidedBy      String?                @map("decided_by")
+  decidedAt      DateTime?              @map("decided_at") @db.Timestamptz(3)
+  decisionNote   String?                @map("decision_note")
+
+  hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  requester User         @relation("IpdCancelRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
+  decider   User?        @relation("IpdCancelDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey], map: "ipd_cancel_requests_idempotency_key")
+  @@index([tenantId, branchId, status, requestedAt], map: "ipd_cancel_requests_list_idx")
+  @@index([tenantId, admissionId, requestedAt], map: "ipd_cancel_requests_admission_idx")
+  @@map("ipd_cancel_requests")
+}
+
 enum IpdChargeKind {
   ROOM_RENT
   NURSING
@@ -4113,6 +4185,7 @@ enum IpdChargeKind {
   CONSULTANT_VISIT
   PROCEDURE
   OTHER
+  INVESTIGATION
 
   @@map("ipd_charge_kind")
 }
@@ -4121,6 +4194,7 @@ enum IpdChargeSource {
   DAILY
   TALLY
   MANUAL
+  ORDER
 
   @@map("ipd_charge_source")
 }
@@ -4159,28 +4233,75 @@ model IpdDailyFeeRate {
 }
 
 /// IPD: one charge of an admission, or the reversal of one. Append-only, integer paise.
+/// A test or scan raised from an inpatient file (docs/ipd/orders-plan.md). The test row is an
+/// investigation order of status ON_ADMISSION on a finished SCAN_ORDER visit; the price is copied here.
+model IpdOrder {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  branchId       String    @map("branch_id")
+  admissionId    String    @map("admission_id")
+  visitId        String    @map("visit_id")
+  orderId        String    @map("order_id")
+  chargeItemId   String    @map("charge_item_id")
+  doctorId       String    @map("doctor_profile_id")
+  /// The note of the written order; required when the ordering doctor is not the one who raised it.
+  note           String?
+  emergency      Boolean   @default(false)
+  /// ORDERED, DONE (a lab test), NOT_DONE or CANCELLED (a database check).
+  status         String    @default("ORDERED")
+  pricePaise     Int       @map("price_paise")
+  orderedBy      String    @map("ordered_by")
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key")
+  doneBy         String?   @map("done_by")
+  doneAt         DateTime? @map("done_at") @db.Timestamptz(3)
+  cancelledBy    String?   @map("cancelled_by")
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason   String?   @map("cancel_reason")
+
+  admission IpdAdmission       @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visit     OpdVisit           @relation(fields: [tenantId, visitId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  order     InvestigationOrder @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  doctor    DoctorProfile      @relation(fields: [tenantId, doctorId], references: [tenantId, id], onDelete: Restrict)
+  orderer   User               @relation("IpdOrderRaisedBy", fields: [tenantId, orderedBy], references: [tenantId, id], onDelete: Restrict)
+  doer      User?              @relation("IpdOrderDoneBy", fields: [tenantId, doneBy], references: [tenantId, id], onDelete: Restrict)
+  canceller User?              @relation("IpdOrderCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, admissionId])
+  @@unique([tenantId, orderId], map: "ipd_orders_order_key")
+  @@unique([tenantId, idempotencyKey, chargeItemId], map: "ipd_orders_idempotency_key")
+  @@index([tenantId, admissionId, createdAt], map: "ipd_orders_admission_idx")
+  @@index([tenantId, branchId, status], map: "ipd_orders_branch_idx")
+  @@index([tenantId, visitId], map: "ipd_orders_visit_idx")
+  @@map("ipd_orders")
+}
+
 model IpdCharge {
-  id                  String          @id @default(cuid())
-  tenantId            String          @map("tenant_id")
-  branchId            String          @map("branch_id")
-  admissionId         String          @map("admission_id")
-  entryType           IpdChargeEntry  @map("entry_type")
+  feeOverrides        IpdVisitFeeOverride[]
+  id                  String                @id @default(cuid())
+  tenantId            String                @map("tenant_id")
+  branchId            String                @map("branch_id")
+  admissionId         String                @map("admission_id")
+  entryType           IpdChargeEntry        @map("entry_type")
   kind                IpdChargeKind
   source              IpdChargeSource
-  chargeDate          DateTime        @map("charge_date") @db.Date
+  chargeDate          DateTime              @map("charge_date") @db.Date
   quantity            Int
-  unitPricePaise      Int             @map("unit_price_paise")
-  amountPaise         Int             @map("amount_paise")
-  descriptionSnapshot String          @map("description_snapshot")
-  bedAssignmentId     String?         @map("bed_assignment_id")
-  tallyEntryId        String?         @map("tally_entry_id")
-  reversesId          String?         @map("reverses_id")
-  reversedBySystem    Boolean         @default(false) @map("reversed_by_system")
-  revision            Int             @default(1)
+  unitPricePaise      Int                   @map("unit_price_paise")
+  amountPaise         Int                   @map("amount_paise")
+  descriptionSnapshot String                @map("description_snapshot")
+  bedAssignmentId     String?               @map("bed_assignment_id")
+  tallyEntryId        String?               @map("tally_entry_id")
+  /// The inpatient order this charge is for (source ORDER).
+  ipdOrderId          String?               @map("ipd_order_id")
+  reversesId          String?               @map("reverses_id")
+  reversedBySystem    Boolean               @default(false) @map("reversed_by_system")
+  revision            Int                   @default(1)
   reason              String?
-  idempotencyKey      String?         @map("idempotency_key")
-  createdBy           String          @map("created_by")
-  createdAt           DateTime        @map("created_at") @db.Timestamptz(3)
+  idempotencyKey      String?               @map("idempotency_key")
+  createdBy           String                @map("created_by")
+  createdAt           DateTime              @map("created_at") @db.Timestamptz(3)
 
   hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -4255,19 +4376,21 @@ model IpdBedAssignment {
 
 /// IPD: what a doctor charges for one consultant visit, from a date. Append-only.
 model IpdDoctorVisitFee {
-  id              String   @id @default(cuid())
-  tenantId        String   @map("tenant_id")
-  branchId        String   @map("branch_id")
-  doctorProfileId String   @map("doctor_profile_id")
-  feePaise        Int      @map("fee_paise")
-  effectiveFrom   DateTime @map("effective_from") @db.Date
-  createdBy       String   @map("created_by")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  branchId         String   @map("branch_id")
+  doctorProfileId  String?  @map("doctor_profile_id")
+  visitingDoctorId String?  @map("visiting_doctor_id")
+  feePaise         Int      @map("fee_paise")
+  effectiveFrom    DateTime @map("effective_from") @db.Date
+  createdBy        String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch   Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  doctor   DoctorProfile @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
-  author   User          @relation("IpdVisitFeeSetBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  hospital       Hospital           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch             @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  visitingDoctor IpdVisitingDoctor? @relation(fields: [tenantId, visitingDoctorId], references: [tenantId, id], onDelete: Restrict)
+  doctor         DoctorProfile?     @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  author         User               @relation("IpdVisitFeeSetBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, branchId, doctorProfileId, effectiveFrom], map: "ipd_doctor_visit_fees_doctor_idx")
@@ -4283,30 +4406,33 @@ enum IpdTallyKind {
 
 /// IPD: a consultant visit or procedure written for billing, or the reversal of one. Append-only.
 model IpdTallyEntry {
-  id              String       @id @default(cuid())
-  tenantId        String       @map("tenant_id")
-  branchId        String       @map("branch_id")
-  admissionId     String       @map("admission_id")
-  tallyDate       DateTime     @map("tally_date") @db.Date
-  kind            IpdTallyKind
-  doctorProfileId String       @map("doctor_profile_id")
-  quantity        Int
-  chargeItemId    String?      @map("charge_item_id")
-  reversesId      String?      @map("reverses_id")
-  reason          String?
-  idempotencyKey  String       @map("idempotency_key")
-  createdBy       String       @map("created_by")
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  feeOverrides     IpdVisitFeeOverride[]
+  id               String                @id @default(cuid())
+  tenantId         String                @map("tenant_id")
+  branchId         String                @map("branch_id")
+  admissionId      String                @map("admission_id")
+  tallyDate        DateTime              @map("tally_date") @db.Date
+  kind             IpdTallyKind
+  doctorProfileId  String?               @map("doctor_profile_id")
+  visitingDoctorId String?               @map("visiting_doctor_id")
+  quantity         Int
+  chargeItemId     String?               @map("charge_item_id")
+  reversesId       String?               @map("reverses_id")
+  reason           String?
+  idempotencyKey   String                @map("idempotency_key")
+  createdBy        String                @map("created_by")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hospital   Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch     Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  admission  IpdAdmission        @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
-  doctor     DoctorProfile       @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
-  chargeItem ChargeItem?         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
-  author     User                @relation("IpdTallyEnteredBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
-  reverses   IpdTallyEntry?      @relation("IpdTallyReversal", fields: [tenantId, reversesId], references: [tenantId, id], onDelete: Restrict)
-  reversal   IpdTallyEntry?      @relation("IpdTallyReversal")
-  signatures IpdTallySignature[]
+  hospital       Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission      IpdAdmission        @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  visitingDoctor IpdVisitingDoctor?  @relation(fields: [tenantId, visitingDoctorId], references: [tenantId, id], onDelete: Restrict)
+  doctor         DoctorProfile?      @relation(fields: [tenantId, doctorProfileId], references: [tenantId, id], onDelete: Restrict)
+  chargeItem     ChargeItem?         @relation(fields: [tenantId, chargeItemId], references: [tenantId, id], onDelete: Restrict)
+  author         User                @relation("IpdTallyEnteredBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  reverses       IpdTallyEntry?      @relation("IpdTallyReversal", fields: [tenantId, reversesId], references: [tenantId, id], onDelete: Restrict)
+  reversal       IpdTallyEntry?      @relation("IpdTallyReversal")
+  signatures     IpdTallySignature[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, admissionId])
@@ -4319,17 +4445,17 @@ model IpdTallyEntry {
 
 /// IPD: the doctor's signature of one tally entry. Append-only.
 model IpdTallySignature {
-  id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
-  branchId     String   @map("branch_id")
-  admissionId  String   @map("admission_id")
-  tallyEntryId String   @map("tally_entry_id")
-  signedBy     String   @map("signed_by")
-  signedAt     DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  branchId       String   @map("branch_id")
+  admissionId    String   @map("admission_id")
+  tallyEntryId   String   @map("tally_entry_id")
+  signedBy       String   @map("signed_by")
+  signedAt       DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
   /// An Admin took a signed entry back without its doctor (only ever on a take back).
-  byAdmin        Boolean @default(false) @map("by_admin")
+  byAdmin        Boolean  @default(false) @map("by_admin")
   reason         String?
-  idempotencyKey String? @map("idempotency_key")
+  idempotencyKey String?  @map("idempotency_key")
 
   hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branch    Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -4342,4 +4468,84 @@ model IpdTallySignature {
   @@unique([tenantId, idempotencyKey], map: "ipd_tally_signatures_idempotency_key")
   @@index([tenantId, admissionId], map: "ipd_tally_signatures_admission_idx")
   @@map("ipd_tally_signatures")
+}
+
+/// IPD: an outside doctor of the hospital (no staff record). Only the status columns can be changed (a column
+/// grant): never give this model a field that Prisma writes on its own, like @updatedAt.
+model IpdVisitingDoctor {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  name           String
+  /// Digits only; unique among active records (a partial index).
+  phone          String
+  registrationNo String?   @map("registration_no")
+  active         Boolean   @default(true)
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedBy      String?   @map("updated_by")
+  updatedAt      DateTime? @map("updated_at") @db.Timestamptz(3)
+
+  hospital     Hospital            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator      User                @relation("IpdVisitingCreatedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  updater      User?               @relation("IpdVisitingUpdatedBy", fields: [tenantId, updatedBy], references: [tenantId, id], onDelete: Restrict)
+  logins       IpdVisitingLogin[]
+  admissions   IpdAdmission[]
+  tallyEntries IpdTallyEntry[]
+  visitFees    IpdDoctorVisitFee[]
+
+  @@unique([tenantId, id])
+  @@map("ipd_visiting_doctors")
+}
+
+/// IPD: the login of an outside doctor, with its history. A link is only ever ended (column grant).
+model IpdVisitingLogin {
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  visitingDoctorId String    @map("visiting_doctor_id")
+  userId           String    @map("user_id")
+  active           Boolean   @default(true)
+  createdBy        String    @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  endedBy          String?   @map("ended_by")
+  endedAt          DateTime? @map("ended_at") @db.Timestamptz(3)
+  reason           String?
+
+  hospital       Hospital          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  visitingDoctor IpdVisitingDoctor @relation(fields: [tenantId, visitingDoctorId], references: [tenantId, id], onDelete: Restrict)
+  user           User              @relation("IpdVisitingLoginUser", fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+  creator        User              @relation("IpdVisitingLoginBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+  ender          User?             @relation("IpdVisitingLoginEndedBy", fields: [tenantId, endedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("ipd_visiting_logins")
+}
+
+/// IPD: a different amount for one visit of an outside doctor. Append-only; the highest number wins.
+model IpdVisitFeeOverride {
+  id                 String   @id @default(cuid())
+  tenantId           String   @map("tenant_id")
+  branchId           String   @map("branch_id")
+  admissionId        String   @map("admission_id")
+  tallyEntryId       String   @map("tally_entry_id")
+  number             Int
+  previousPricePaise Int      @map("previous_price_paise")
+  pricePaise         Int      @map("price_paise")
+  reason             String
+  replacesChargeId   String?  @map("replaces_charge_id")
+  idempotencyKey     String   @map("idempotency_key")
+  createdBy          String   @map("created_by")
+  createdAt          DateTime @map("created_at") @db.Timestamptz(3)
+
+  hospital  Hospital      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission  @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  entry     IpdTallyEntry @relation(fields: [tenantId, tallyEntryId, admissionId], references: [tenantId, id, admissionId], onDelete: Restrict)
+  charge    IpdCharge?    @relation(fields: [tenantId, replacesChargeId, admissionId], references: [tenantId, id, admissionId], onDelete: Restrict, map: "ipd_visit_fee_overrides_charge_fkey")
+  author    User          @relation("IpdVisitFeeChangedBy", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey], map: "ipd_visit_fee_overrides_idempotency_key")
+  @@unique([tenantId, tallyEntryId, number], map: "ipd_visit_fee_overrides_entry_key")
+  @@index([tenantId, admissionId], map: "ipd_visit_fee_overrides_admission_idx")
+  @@map("ipd_visit_fee_overrides")
 }

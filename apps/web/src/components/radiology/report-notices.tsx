@@ -2,10 +2,11 @@
 
 import { useMemo } from 'react';
 import { useNotifications } from '@/components/notifications/notifications-provider';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
-import type { ReportNotices } from '@/lib/radiology/types';
+import { radiologyReportFileHref, type ReportNotices } from '@/lib/radiology/types';
 
 const copy = staffCopy.radiology.notices;
 
@@ -24,7 +25,9 @@ export function useReportNotices(): Value {
     () =>
       answer && typeof answer.count === 'number' && Array.isArray(answer.visits)
         ? {
-            count: answer.count,
+            // the badge sits on the OPD menu: inpatient reports are not there
+            count:
+              answer.count - (answer.admissions ?? []).reduce((total, a) => total + a.reports, 0),
             reportsByVisit: new Map(answer.visits.map((v) => [v.visitId, v.reports])),
           }
         : EMPTY,
@@ -56,5 +59,36 @@ export function ReportNoticeChip({ visitId }: { visitId: string }) {
     <Badge variant="info" aria-label={fill(copy.chipCount, { count: reports })}>
       {copy.chip}
     </Badge>
+  );
+}
+
+/**
+ * For a doctor who may not open inpatient files: the unread reports of their own inpatient orders, on the page the bell
+ * leads to. Nothing for everyone else.
+ */
+export function OwnInpatientReports() {
+  const { answers } = useNotifications();
+  const files = (answers.scanReports as Partial<ReportNotices> | undefined)?.ownFiles;
+  if (!files || files.length === 0) {
+    return null;
+  }
+  return (
+    <Alert tone="info">
+      <span className="block type-label-strong">{copy.inpatientTitle}</span>
+      <ul className="stack-tight">
+        {files.map((f) => (
+          <li key={f.reportId}>
+            <a
+              href={radiologyReportFileHref(f.reportId)}
+              target="_blank"
+              rel="noopener"
+              className="underline"
+            >
+              {fill(copy.inpatientLine, { name: f.name, ip: f.ipNumber })}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Alert>
   );
 }

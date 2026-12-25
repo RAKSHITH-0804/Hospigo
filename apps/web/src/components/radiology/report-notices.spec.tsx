@@ -1,6 +1,10 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { NotificationsProvider } from '@/components/notifications/notifications-provider';
-import { ReportNoticeChip, ReportNoticesBadge } from '@/components/radiology/report-notices';
+import {
+  OwnInpatientReports,
+  ReportNoticeChip,
+  ReportNoticesBadge,
+} from '@/components/radiology/report-notices';
 
 const respond = (body: unknown, ok = true) =>
   jest.fn().mockResolvedValue({ ok, json: async () => body });
@@ -76,4 +80,19 @@ describe("the doctor's New scan report indicator", () => {
     );
     expect(await screen.findByLabelText('1 new scan reports')).toBeTruthy();
   });
+});
+
+it('lists the unread inpatient reports for a doctor who may not open the files', async () => {
+  global.fetch = respond({
+    count: 1,
+    visits: [{ visitId: 'v1', reports: 1 }],
+    ownFiles: [{ reportId: 'r7', name: 'X-ray chest', ipNumber: 'IP-7' }],
+  }) as unknown as typeof fetch;
+  render(
+    <NotificationsProvider enabledIds={['scanReports']}>
+      <OwnInpatientReports />
+    </NotificationsProvider>,
+  );
+  const link = await screen.findByRole('link', { name: 'X-ray chest, IP-7' });
+  expect(link.getAttribute('href')).toBe('/api/staff/radiology/reports/r7/file');
 });

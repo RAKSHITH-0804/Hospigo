@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AdmissionFields,
   AttenderFields,
   detailFieldMap,
+  detailsBody,
+  outsideRefusals,
   type DetailsForm,
 } from '@/components/ipd/admission-fields';
 import { useBedChange as useDialogSave } from '@/components/ipd/bed-dialogs';
@@ -20,6 +22,7 @@ import { hospitalLocalToIso } from '@/lib/format-datetime';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { AdmissionFile, IpdDoctor } from '@/lib/ipd/types';
+import { newIdempotencyKey } from '@/lib/opd/client';
 import { fill } from '@/lib/opd/clinical-format';
 
 type Props = { file: AdmissionFile; onClose: () => void; onDone: () => void };
@@ -37,6 +40,9 @@ const formOf = (file: AdmissionFile): DetailsForm => ({
   attenderRelation: file.attender.relation ?? '',
   attenderPhone: file.attender.phone ?? '',
   attenderAddress: file.attender.address ?? '',
+  outsideName: '',
+  outsidePhone: '',
+  outsideRegistration: '',
 });
 
 function Actions({
@@ -89,13 +95,15 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
     event.preventDefault();
     const refusal = refusalOf(
       !form.consultantId && ['consultantId', staffCopy.ipd.admit.needDoctor, lines.consultant],
+      ...outsideRefusals(form),
       !form.reason.trim() && ['reason', staffCopy.ipd.admit.needReason, lines.reason],
     );
     if (refusal) {
       change.refuse(refusal);
       return;
     }
-    void change.send(`admissions/${file.id}/details`, { ...form, version: file.version }, 'PUT');
+    const body = { ...detailsBody(form), version: file.version };
+    void change.send(`admissions/${file.id}/details`, body, 'PUT');
   }
 
   const patch = (next: Partial<DetailsForm>) => {
@@ -113,6 +121,7 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
           disabled={change.saving}
           doctors={choices}
           errors={change.fields.errors}
+          billingFixed
         />
         <h3 className="type-label-strong">{copy.attender}</h3>
         <AttenderFields
@@ -120,6 +129,90 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
           onChange={patch}
           disabled={change.saving}
           errors={change.fields.errors}
+        />
+        <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
+      </form>
+    </Modal>
+  );
+}
+
+/** Change the billing type after admission, with why. */
+export function BillingTypeDialog({ file, onClose, onDone }: Props) {
+  const copy = staffCopy.ipd.billingChange;
+  const admit = staffCopy.ipd.admit;
+  const [insured, setInsured] = useState(!file.insured);
+  const [insurerName, setInsurerName] = useState(file.insurerName ?? '');
+  const [policyNumber, setPolicyNumber] = useState(file.policyNumber ?? '');
+  const [reason, setReason] = useState('');
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useDialogSave(onDone, (result) =>
+    ipdFieldErrors(result, { reason: ['reason', lines.reason] }),
+  );
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const refusal = refusalOf(
+      insured === file.insured && ['insured', copy.needChange, copy.needChange],
+      !reason.trim() && ['reason', copy.needReason, lines.reason],
+    );
+    if (refusal) {
+      change.refuse(refusal);
+      return;
+    }
+    void change.send(`admissions/${file.id}/billing`, {
+      version: file.version,
+      insured,
+      insurerName,
+      policyNumber,
+      reason,
+    });
+  }
+
+  return (
+    <Modal form size="small" title={fill(copy.title, { name: file.patient.name })} onClose={close}>
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">{copy.hint}</p>
+        <div role="group" aria-label={admit.billing} className="chip-row">
+          {[false, true].map((value) => (
+            <Button
+              key={String(value)}
+              type="button"
+              variant={insured === value ? 'default' : 'outline'}
+              aria-pressed={insured === value}
+              disabled={change.saving}
+              onClick={() => setInsured(value)}
+            >
+              {value ? admit.insurance : admit.selfPay}
+            </Button>
+          ))}
+        </div>
+        {insured ? (
+          <div className="form-grid">
+            <InputField
+              label={admit.insurer}
+              value={insurerName}
+              maxLength={80}
+              onChange={(e) => setInsurerName(e.target.value)}
+            />
+            <InputField
+              label={admit.policy}
+              value={policyNumber}
+              maxLength={40}
+              onChange={(e) => setPolicyNumber(e.target.value)}
+            />
+          </div>
+        ) : null}
+        <InputField
+          label={copy.reason}
+          value={reason}
+          maxLength={160}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
         />
         <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
       </form>
@@ -187,6 +280,61 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
           }}
         />
         <Actions saving={change.saving} label={staffCopy.ipd.setup.save} close={close} />
+      </form>
+    </Modal>
+  );
+}
+
+/** Who may admit but not cancel asks an Admin; one key, so a second press makes no second request. */
+export function AskCancelDialog({ file, onClose, onDone }: Props) {
+  const copy = staffCopy.ipd.file;
+  const [reason, setReason] = useState('');
+  const key = useRef(newIdempotencyKey());
+  const lines = staffCopy.ipd.fieldErrors;
+  const change = useDialogSave(onDone, (result) =>
+    ipdFieldErrors(result, { reason: ['reason', lines.reason] }),
+  );
+  const close = () => change.close(onClose);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const refusal = refusalOf(!reason.trim() && ['reason', copy.needCancelReason, lines.reason]);
+    if (refusal) {
+      change.refuse(refusal);
+      return;
+    }
+    void change.send(`admissions/${file.id}/cancellation-requests`, {
+      reason,
+      idempotencyKey: key.current,
+    });
+  }
+
+  return (
+    <Modal
+      size="small"
+      form
+      title={fill(copy.askCancelTitle, { name: file.patient.name })}
+      onClose={close}
+    >
+      <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
+        {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
+        <p className="type-label">{copy.askCancelText}</p>
+        <InputField
+          label={copy.cancelReason}
+          value={reason}
+          maxLength={160}
+          error={change.fields.errors.reason}
+          onChange={(e) => {
+            change.fields.clear('reason');
+            setReason(e.target.value);
+          }}
+        />
+        <Actions
+          saving={change.saving}
+          label={copy.askCancelSubmit}
+          close={close}
+          dismiss={copy.keep}
+        />
       </form>
     </Modal>
   );

@@ -2,7 +2,15 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { requireContext } from '../../common/request-context';
 import { TenantDb } from '../../database/tenant-db';
 
+/** The one permission of an outside doctor's login (the ready-made "Visiting doctor" role). */
+const VISITING_CODE = 'ipd.tally.sign';
+
 type AccessSnapshot = {
+  /**
+   * The login of an outside doctor: linked to one, or holding the signing code and nothing else. It may use
+   * that code only, and only on the routes marked VisitingDoctorRoute.
+   */
+  visitingOnly: boolean;
   userActive: boolean;
   hospitalActive: boolean;
   /** branchId -> isActive */
@@ -28,8 +36,13 @@ export class AccessService {
    * 401 unless the request's token was made with the person's current number. Loading the permissions
    * does it; a route that needs no permission asks here, so its roles are loaded before the check too.
    */
-  async requireCurrentToken(): Promise<void> {
-    await this.loadSnapshot();
+  async requireCurrentToken(): Promise<true | undefined> {
+    return (await this.loadSnapshot()).visitingOnly || undefined;
+  }
+
+  /** An outside doctor's login, linked or not (see AccessSnapshot.visitingOnly). */
+  async isVisitingOnly(): Promise<boolean> {
+    return (await this.loadSnapshot()).visitingOnly;
   }
 
   async can(permissionCode: string, branchId: string, moduleCode?: string): Promise<boolean> {
@@ -141,6 +154,11 @@ export class AccessService {
       return false;
     }
 
+    // a linked login stays an outside doctor's, whatever roles are later added to it
+    if (snap.visitingOnly && permissionCode !== VISITING_CODE) {
+      return false;
+    }
+
     const ctx = requireContext();
     // activeBranchId only narrows: if set, other branches are denied.
     if (ctx.activeBranchId && ctx.activeBranchId !== branchId) {
@@ -181,6 +199,7 @@ export class AccessService {
 
     if (!ctx.userId || !ctx.tenantId || ctx.kind !== 'HOSPITAL') {
       const empty: AccessSnapshot = {
+        visitingOnly: false,
         userActive: false,
         hospitalActive: false,
         branches: new Map(),
@@ -196,6 +215,7 @@ export class AccessService {
       const hospital = await tx.hospital.findUnique({ where: { id: ctx.tenantId! } });
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: ctx.tenantId! },
+        include: { ipdVisitingLogins: { where: { active: true }, select: { id: true }, take: 1 } },
       });
       const branches = await tx.branch.findMany({
         where: { tenantId: ctx.tenantId! },
@@ -282,6 +302,11 @@ export class AccessService {
         });
       }
 
+      // linked to an outside doctor, or the signing code and nothing else
+      const visitingOnly =
+        (user?.ipdVisitingLogins?.length ?? 0) > 0 ||
+        (permissionBranches.size === 1 && permissionBranches.has(VISITING_CODE));
+
       // The token's number, read AFTER the roles above: a promotion that commits in between is seen
       // here, so an old token can never be paired with new roles. Keep it last.
       const stale =
@@ -296,6 +321,7 @@ export class AccessService {
       return {
         stale,
         snapshot: {
+          visitingOnly,
           userActive,
           hospitalActive,
           branches: branchMap,

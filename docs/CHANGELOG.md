@@ -1,5 +1,63 @@
 # Changelog
 
+## 25 Dec 2026 (visiting doctor, billing type change, one visit's amount; branch feature/visiting-doctor, not pushed)
+
+- **Change billing type** (Self-pay or Insurance) on the patient file, with a required reason. Edit details no longer changes it.
+- **Outside consultants:** added while admitting (name, phone, registration number), shown as "Name (visiting)". One list for the hospital; each branch sets the visit fee.
+- A new ready-made role **Visiting doctor** (sign the tally, nothing else). Only the Super Admin links such a login to an outside doctor. He sees only his own patients and lines, with no amounts, and every other page is closed to him.
+- Visits of a doctor who cannot sign wait, stay off the bill, and are flagged on the tally, the charges and the dashboard.
+- An Admin may **change the amount of one visit** of an outside doctor. After signing, the old charge is reversed and a new one added; nothing is edited or deleted.
+- Three new tables; no other grant or role change.
+- **Run the migrations** `20261231180000_ipd_visiting_doctors` and `20261231180100_ipd_visit_fee_overrides` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
+## 25 Dec 2026 (inpatient orders: scans and lab tests from the patient file; branch feature/inpatient-orders, not pushed)
+
+- Nurses and doctors **order** tests and scans from an admitted patient's file. Each is charged to the admission at once, at today's price. A new **Orders** tab shows where each stands.
+- An inpatient scan reaches the Radiology work list with its ward and bed, is done with no bill, and can be marked **Not done** (its charge is taken off). Its report opens from the patient file, for doctors and nurses.
+- A waiting scan can be cancelled by who orders or by an Admin; a lab test only by an Admin. Nothing is deleted: a reversal line is added.
+- Against a double bill: the billing tally now offers **procedures only**; reception raises no scan order for an admitted patient; the counter asks before billing an admitted patient; a waiting outpatient test can be moved to the admission; a scan paid and not done is refused.
+- Dashboard: tests and scans waiting, reports no one opened, scans not done. Radiology totals count inpatient scans apart.
+- The ready-made **Doctor** role can order (`ipd.orders.raise`). Roles already made by a hospital are not changed.
+- A new table `ipd_orders` (the application may add a row and write its status, done and cancel columns, never delete). No other grant.
+- **Run the migrations** `20261231170000_ipd_order_values` and `20261231170100_ipd_orders` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
+## 25 Dec 2026 (approvals, step 2: cancel requests; branch feature/approvals-cancel, not pushed)
+
+- Who may admit but not cancel has **Ask to cancel** on the patient file, with a reason. If a deposit, discount or charge already stops a cancel, it says so at once.
+- An Admin approves or declines it on **IPD Approvals**, which shows what approving undoes. Nobody decides their own request. Approving runs the same checks as cancelling.
+- An Admin may still cancel in one step; a waiting request is then closed.
+- The bell, the IPD dashboard and the Home dashboard count the requests others made in this branch.
+- A new table `ipd_cancel_requests`: the application may add a row and write its decision, never delete. No other grant or role change.
+- **Run the migration** `20261231160000_ipd_cancel_requests` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
+## 25 Dec 2026 (inpatient procedure items; branch feature/procedure-items, not pushed)
+
+- Injections, dressings and the like are now **procedures**, added in Settings, Inpatient setup (name, code, price, start date, on or off, price history, no delete). Outpatient lists never show them. Only someone who sets up every branch may change them.
+- A lab test uploaded earlier can be **moved** to procedures with its code and prices. This cannot be undone, and waits until no outpatient order is waiting for it.
+- The billing tally lists **Visits, Procedures, Scans, Lab tests**, and says when an earlier day is charged at the price of that date.
+- Reception can **Mark as not taken** an ordered test with a reason and no bill, also when it is the only one.
+- Saving a doctor's tests checks only the newly added ones.
+- No new permission, grant or database role.
+- **Run the migrations** `20261231150000_charge_item_procedure` and `20261231150100_ipd_procedure_rules` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
+## 25 Dec 2026 (approvals, steps 1, 3 and 4; branch feature/approvals, not pushed)
+
+- The bell, the IPD dashboard and the Home dashboard now show what waits for an Admin in Inpatient: deposit refunds (not your own), admissions whose discounts are more than their charges, and visits that cannot be signed because the doctor has no visit fee.
+- A Super Admin or Admin can refund a deposit alone with **Refund now**; the record and the activity log say one person did it. Everyone else, and OPD bills, still need two people.
+- The Super Admin can set, for each branch, the most an Admin may refund alone for one admission (IPD setup, "Refund alone limit"). Empty means no limit.
+- Asking to cancel an admission (step 2) is **not** built: it needs a new database grant that is not approved.
+- No new permission, grant or database role.
+- **Run the migrations** `20261231140000_ipd_refund_direct`, `20261231140100_ipd_refund_alone_limit` and `20261231140200_ipd_refund_money_held` (`npm run prisma:migrate -w @hospigo/api`).
+
+## 25 Dec 2026 (money guards; branch feature/money-guards, not pushed)
+
+- Security: a database gap is closed. Someone able to run SQL as the application's login could have made their own code run with the database owner's rights. Every database function now ignores temporary tables first, and the application's logins may no longer create them.
+- "Correct admission time" is refused when the earlier time would charge a bed another patient had, or when the change would leave discounts above charges. A move recorded late to a cheaper room is refused for the same reason.
+- Bed history, room history and the tally's "Admitted to" line show the corrected admission time.
+- The database now refuses a tally signature without its charge, and any tally row on a discharged admission.
+- No new permission, grant or database role. One grant is removed: TEMPORARY on the database from PUBLIC.
+- **Run the migrations** `20261231130000_function_search_path`, `20261231130100_revoke_temporary` and `20261231130200_ipd_tally_tied` (`npm run prisma:migrate -w @hospigo/api`).
+
 ## 25 Dec 2026 (protect the Super Admin and Admin, steps 4 and 5; branch feature/protect-super-admin-2-5, not pushed)
 
 - The database now holds the same rules as the screens, so a route that forgot its check is still refused: only a Super Admin changes a Super Admin, an Admin or a role that manages staff or roles, and a hospital always keeps one Super Admin who can sign in.

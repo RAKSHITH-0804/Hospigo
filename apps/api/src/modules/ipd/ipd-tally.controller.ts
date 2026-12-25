@@ -1,6 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { RequireAnyPermission, RequirePermission } from '../access/permission.decorators';
+import {
+  RequireAnyPermission,
+  RequirePermission,
+  VisitingDoctorRoute,
+} from '../access/permission.decorators';
 import { AuditRead, NotSensitive } from '../activity/activity.decorators';
 import { TokenKinds } from '../auth/token-kinds.decorator';
 import { actorOf, idOf, type HttpReq } from './ipd-actor';
@@ -30,6 +34,7 @@ export class IpdTallyController {
   }
 
   @Get('admissions/:id/tally')
+  @VisitingDoctorRoute()
   @AuditRead('IPD_TALLY_VIEW', 'IPD_ADMISSION')
   @RequireAnyPermission([
     { code: P.tallyWrite, module: IPD_MODULE },
@@ -50,6 +55,7 @@ export class IpdTallyController {
   }
 
   @Post('tally/sign')
+  @VisitingDoctorRoute()
   @HttpCode(200)
   @RequirePermission(...SIGN)
   @ApiOperation({ summary: "Sign one's own entries, which charges them (all or none)" })
@@ -73,7 +79,25 @@ export class IpdTallyController {
     return this.tally.takeBackWithoutDoctor(actorOf(req), idOf(id), body);
   }
 
+  @Post('tally/:id/fee')
+  @HttpCode(200)
+  @RequirePermission(...APPROVE)
+  @ApiOperation({ summary: 'A different amount for one visit of an outside doctor, with a reason' })
+  changeFee(@Req() req: HttpReq, @Param('id') id: string, @Body() body: unknown) {
+    return this.tally.changeFee(actorOf(req), idOf(id), body);
+  }
+
+  @Get('tally/patients')
+  @VisitingDoctorRoute()
+  @AuditRead('IPD_VISITING_PATIENTS_VIEW', 'IPD_ADMISSION')
+  @RequirePermission(...SIGN)
+  @ApiOperation({ summary: "The patients of an outside doctor's own login" })
+  patients(@Req() req: HttpReq) {
+    return this.tally.patients(actorOf(req));
+  }
+
   @Get('tally/unsigned')
+  @VisitingDoctorRoute()
   @AuditRead('IPD_TALLY_UNSIGNED_VIEW', 'IPD_ADMISSION')
   @RequirePermission(...SIGN)
   @ApiOperation({ summary: "The doctor's own entries waiting for a signature" })

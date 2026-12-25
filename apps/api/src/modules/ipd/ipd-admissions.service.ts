@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { ageParts } from '../../common/age';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
-import type { IpdAdmission, Prisma } from '../../generated/prisma';
+import type { IpdAdmission, IpdBedAssignment, Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
 import { ActivityService } from '../activity/activity.service';
 import { IP_SERIES } from '../numbering/ip-number';
@@ -15,6 +15,7 @@ import {
   notBefore,
   parseAdmission,
   parseAllot,
+  parseBilling,
   parseCancel,
   parseDetails,
   parseTimeCorrection,
@@ -23,10 +24,21 @@ import {
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
 import { addDays } from './ipd-day-count';
+import {
+  DOCTOR_NAMES,
+  doctorKey,
+  doctorNameOf,
+  findDoctor,
+  staffName,
+  visitingName,
+  visitingSigners,
+} from './ipd-doctors';
+import type { OutsideDoctor } from './ipd-visiting.rules';
 import { assertCancellable } from './ipd-account.service';
+import { orderFigures, pendingOrderWhere } from './ipd-order-counts';
 import { BED_INCLUDE, bedView } from './ipd-bed-view';
 import { alertedAdmissions } from './ipd-alert';
-import { heldByAdmission } from './ipd-money.shared';
+import { assertDiscountsStillCovered, heldByAdmission, totalsOf } from './ipd-money.shared';
 import { signableOf } from './ipd-tally-state';
 import {
   asDate,
@@ -35,7 +47,15 @@ import {
   liveCharges,
   reverseDailyCharges,
 } from './ipd-bring-up-to-date';
-import { conflict, invalid, ipdError, isUniqueViolation, notFound } from './ipd-errors';
+import {
+  conflict,
+  invalid,
+  IpdErrorCode,
+  ipdError,
+  isUniqueViolation,
+  notFound,
+} from './ipd-errors';
+import { IpdWaitingService } from './ipd-waiting.service';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { OVER_STATUSES } from './ipd-occupancy';
 
@@ -70,13 +90,15 @@ async function moneyToday(tx: TenantTx, branch: Branch, since: Date) {
   };
 }
 
-/** Days of a patient and doctor with something a doctor can still sign; of one doctor when given. */
-async function tallyDaysToSign(tx: TenantTx, branch: Branch, doctorId?: string): Promise<number> {
+/**
+ * Days of a patient and doctor with something waiting for a signature: those a doctor can sign (only his own
+ * when `doctorId` is given), and apart from them those of outside doctors who cannot sign here.
+ */
+async function tallyDaysToSign(tx: TenantTx, actor: IpdActor, branch: Branch, doctorId?: string) {
   const days = await tx.ipdTallyEntry.groupBy({
-    by: ['admissionId', 'doctorProfileId', 'tallyDate'],
+    by: ['admissionId', 'doctorProfileId', 'visitingDoctorId', 'tallyDate'],
     where: {
       ...branch,
-      ...(doctorId ? { doctorProfileId: doctorId } : {}),
       signatures: { none: {} },
       admission: { status: active() },
       OR: [
@@ -85,7 +107,14 @@ async function tallyDaysToSign(tx: TenantTx, branch: Branch, doctorId?: string):
       ],
     },
   });
-  return days.length;
+  const signers = await visitingSigners(tx, actor, [
+    ...new Set(days.flatMap((d) => d.visitingDoctorId ?? [])),
+  ]);
+  const stuck = days.filter((d) => d.visitingDoctorId && !signers.has(d.visitingDoctorId)).length;
+  const toSign = doctorId
+    ? days.filter((d) => d.doctorProfileId === doctorId).length
+    : days.length - stuck;
+  return { tallyDaysToSign: toSign, ...(stuck > 0 ? { tallyDaysNoSigner: stuck } : {}) };
 }
 
 /** Deposit money held for the patients in the hospital of this branch now. */
@@ -103,7 +132,7 @@ const admittedTime = (a: { admittedAt: Date; correctedAdmittedAt: Date | null })
   a.correctedAdmittedAt ?? a.admittedAt;
 
 /** The stored column of a detail, under the name the history and the screens use. */
-const DETAIL_NAMES: Record<keyof AdmissionDetails, string> = {
+const DETAIL_NAMES: Record<Exclude<keyof AdmissionDetails, 'outsideDoctor'>, string> = {
   source: 'source',
   consultantId: 'consultant',
   reason: 'reason',
@@ -133,12 +162,23 @@ export type AdmissionFilter = {
 /** The open bed of an admission, with what a screen needs to name it. */
 const PEOPLE = {
   patient: true,
-  consultant: { include: { user: { select: { displayName: true } } } },
+  consultant: DOCTOR_NAMES.doctor,
+  visitingConsultant: DOCTOR_NAMES.visitingDoctor,
 } satisfies Prisma.IpdAdmissionInclude;
 
 type PeopleRow = Prisma.IpdAdmissionGetPayload<{ include: typeof PEOPLE }>;
 
-const consultantName = (c: PeopleRow['consultant']) => c.printedName ?? c.user.displayName;
+const consultantName = (a: Pick<PeopleRow, 'consultant' | 'visitingConsultant'>) =>
+  doctorNameOf({ doctor: a.consultant, visitingDoctor: a.visitingConsultant });
+
+/** The one id of an admission's consultant, staff or outside. */
+const consultantKey = (a: { consultantId: string | null; visitingConsultantId: string | null }) =>
+  doctorKey({ doctorProfileId: a.consultantId, visitingDoctorId: a.visitingConsultantId });
+
+const columnsOf = (d: { doctorProfileId: string | null; visitingDoctorId: string | null }) => ({
+  consultantId: d.doctorProfileId,
+  visitingConsultantId: d.visitingDoctorId,
+});
 
 /** A bed is found by its ward or room name, or as the lists name it ("Male general, bed 3"). */
 function bedSearch(q: string): Prisma.IpdBedWhereInput[] {
@@ -159,6 +199,7 @@ export class IpdAdmissionsService {
     private readonly access: AccessService,
     private readonly numbering: NumberSeriesService,
     private readonly activity: ActivityService,
+    private readonly waitingService: IpdWaitingService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -167,7 +208,8 @@ export class IpdAdmissionsService {
     return opd?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
   }
 
-  private async audit(
+  /** One line on the admission, with its IP number; also for a cancel request about it. */
+  async audit(
     tx: TenantTx,
     actor: IpdActor,
     action: string,
@@ -194,7 +236,7 @@ export class IpdAdmissionsService {
     }
   }
 
-  /** Active doctors of the branch, to choose the admitting consultant. */
+  /** Active doctors of the branch and saved outside doctors, to choose the admitting consultant. */
   async doctors(actor: IpdActor) {
     return this.tenantDb.withTenant(async (tx) => {
       const rows = await tx.doctorProfile.findMany({
@@ -209,12 +251,27 @@ export class IpdAdmissionsService {
         include: { user: { select: { displayName: true } } },
         orderBy: { code: 'asc' },
       });
+      const outside = await tx.ipdVisitingDoctor.findMany({
+        where: { tenantId: actor.tenantId, active: true },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      const signers = await visitingSigners(
+        tx,
+        actor,
+        outside.map((d) => d.id),
+      );
       return {
-        items: rows.map((d) => ({
-          id: d.id,
-          name: consultantName(d),
-          department: d.department,
-        })),
+        items: [
+          ...rows.map((d) => ({ id: d.id, name: staffName(d), department: d.department })),
+          ...outside.map((d) => ({
+            id: d.id,
+            name: visitingName(d.name),
+            department: null,
+            visiting: true,
+            ...(signers.has(d.id) ? {} : { cannotSign: true }),
+          })),
+        ],
       };
     });
   }
@@ -308,21 +365,45 @@ export class IpdAdmissionsService {
     return this.result(found);
   }
 
-  /** An active doctor who works in this branch, or a refusal. */
-  private async needDoctor(tx: TenantTx, actor: IpdActor, id: string): Promise<void> {
-    const doctor = await tx.doctorProfile.findFirst({
-      where: {
-        id,
-        tenantId: actor.tenantId,
-        active: true,
-        user: {
-          isActive: true,
-          userBranches: { some: { branchId: actor.branchId, isActive: true } },
-        },
-      },
-      select: { id: true },
+  /** An active doctor who may be chosen here, staff or outside, or a refusal. */
+  private async needDoctor(tx: TenantTx, actor: IpdActor, id: string) {
+    const doctor = await findDoctor(tx, actor, id);
+    return doctor ?? invalid('consultantId', 'DOCTOR_UNKNOWN');
+  }
+
+  /** A phone number of an active outside doctor: refused, naming the one to choose instead. */
+  private async refuseSamePhone(tx: TenantTx, actor: IpdActor, phone: string): Promise<void> {
+    const found = await tx.ipdVisitingDoctor.findFirst({
+      where: { tenantId: actor.tenantId, phone, active: true },
+      select: { id: true, name: true },
     });
-    if (!doctor) invalid('consultantId', 'DOCTOR_UNKNOWN');
+    if (found) {
+      throw ipdError(409, IpdErrorCode.CONFLICT, {
+        reason: 'VISITING_PHONE_TAKEN',
+        doctorId: found.id,
+        doctorName: visitingName(found.name),
+      });
+    }
+  }
+
+  /** Save a new outside doctor in the same transaction as the admission, so a retry saves him once. */
+  private async addOutside(tx: TenantTx, actor: IpdActor, input: OutsideDoctor, now: Date) {
+    await this.refuseSamePhone(tx, actor, input.phone);
+    const row = await tx.ipdVisitingDoctor.create({
+      data: { ...input, tenantId: actor.tenantId, createdBy: actor.userId, createdAt: now },
+    });
+    await tx.auditLog.create({
+      data: {
+        tenantId: actor.tenantId,
+        actorUserId: actor.userId,
+        branchId: actor.branchId,
+        action: IPD_AUDIT.visitingDoctorCreate,
+        entityType: 'ipd_visiting_doctor',
+        entityId: row.id,
+        metadata: {},
+      },
+    });
+    return { doctorProfileId: null, visitingDoctorId: row.id };
   }
 
   private async hasActive(tx: TenantTx, tenantId: string, patientId: string): Promise<boolean> {
@@ -336,7 +417,8 @@ export class IpdAdmissionsService {
   /** Admit a patient, with a bed or on the waiting list. The IP number is given here and only here. */
   async admit(actor: IpdActor, body: unknown) {
     const now = this.clock.now();
-    const { bedId, admittedAt, idempotencyKey, ...input } = parseAdmission(body, now);
+    const { bedId, admittedAt, idempotencyKey, outsideDoctor, consultantId, ...input } =
+      parseAdmission(body, now);
     if (bedId) await this.needBedPermission(actor);
     const at = admittedAt ?? now;
     try {
@@ -348,18 +430,20 @@ export class IpdAdmissionsService {
             where: { id: input.patientId, tenantId: actor.tenantId, isActive: true },
           });
           if (!patient) return invalid('patientId', 'PATIENT_UNKNOWN');
-          await this.needDoctor(tx, actor, input.consultantId);
+          const chosen = consultantId ? await this.needDoctor(tx, actor, consultantId) : null;
           if (await this.hasActive(tx, actor.tenantId, patient.id)) {
             return conflict('PATIENT_ALREADY_ADMITTED');
           }
           const taken = bedId
             ? await takeBed(tx, actor, { bedId, gender: patient.gender, from: at, now })
             : null;
+          const doctor = chosen ?? (await this.addOutside(tx, actor, outsideDoctor!, now));
           // last: the number series row is held until this transaction ends
           const number = await this.allocate(tx, actor.tenantId, now);
           const row = await tx.ipdAdmission.create({
             data: {
               ...input,
+              ...columnsOf(doctor),
               tenantId: actor.tenantId,
               branchId: actor.branchId,
               ipNumber: number,
@@ -398,6 +482,7 @@ export class IpdAdmissionsService {
         if (await this.hasActive(tx, actor.tenantId, input.patientId)) {
           return conflict('PATIENT_ALREADY_ADMITTED');
         }
+        if (outsideDoctor) await this.refuseSamePhone(tx, actor, outsideDoctor.phone);
         return conflict('BED_TAKEN');
       });
     }
@@ -415,7 +500,7 @@ export class IpdAdmissionsService {
   }
 
   /** The admission row of this branch that has not ended, locked until the transaction ends. */
-  private async lockActive(tx: TenantTx, actor: IpdActor, id: string) {
+  async lockActive(tx: TenantTx, actor: IpdActor, id: string) {
     const where = { id, tenantId: actor.tenantId, branchId: actor.branchId };
     const locked = await tx.ipdAdmission.updateMany({
       where: { ...where, status: active() },
@@ -460,6 +545,19 @@ export class IpdAdmissionsService {
         from,
         now,
       });
+      // dated at the recorded time, a first bed also carries the days a correction added before it
+      if (
+        admitted < admission.admittedAt &&
+        taken.from.getTime() === admission.admittedAt.getTime()
+      ) {
+        await this.freeInFirstBed(
+          tx,
+          actor,
+          id,
+          { bedId: input.bedId, fromAt: taken.from },
+          admitted,
+        );
+      }
       await tx.ipdBedAssignment.create({
         data: {
           tenantId: actor.tenantId,
@@ -498,6 +596,8 @@ export class IpdAdmissionsService {
         from: at,
         now,
       });
+      // a move recorded late to a cheaper room takes charges away: the discounts given must still fit
+      const before = await totalsOf(tx, actor.tenantId, id);
       await tx.ipdBedAssignment.update({
         where: { id: current.id },
         data: { toAt: taken.from, endedBy: actor.userId },
@@ -520,6 +620,7 @@ export class IpdAdmissionsService {
       });
       await this.audit(tx, actor, IPD_AUDIT.transferCreate, admission);
       await bringUpToDate(tx, actor, id, now);
+      await assertDiscountsStillCovered(tx, actor.tenantId, id, before);
       return { id };
     });
   }
@@ -549,23 +650,72 @@ export class IpdAdmissionsService {
   async edit(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
     const { version, details } = parseDetails(body);
+    const { outsideDoctor, consultantId, ...rest } = details;
+    const phone = outsideDoctor?.phone;
+    const run = () =>
+      this.tenantDb.withTenant(async (tx) => {
+        const admission = await this.lockActive(tx, actor, id);
+        if (admission.detailsVersion !== version) return conflict('DETAILS_CHANGED');
+        // the billing type has its own window, which asks why
+        if (rest.isInsured !== admission.isInsured) return conflict('BILLING_TYPE_ELSEWHERE');
+        const current = consultantKey(admission);
+        // a doctor who has since left stays on the admission; only a new choice is checked
+        const doctor = outsideDoctor
+          ? await this.addOutside(tx, actor, outsideDoctor, now)
+          : consultantId === current
+            ? null
+            : await this.needDoctor(tx, actor, consultantId!);
+        const before = { ...admission, consultantId: current };
+        const after = { ...rest, consultantId: doctor ? doctorKey(doctor) : current };
+        const changes: Change[] = (Object.keys(DETAIL_NAMES) as (keyof typeof DETAIL_NAMES)[])
+          .filter((key) => before[key] !== after[key])
+          .map((key) => ({ field: DETAIL_NAMES[key], old: before[key], new: after[key] }));
+        if (changes.length === 0) return invalid('version', 'NOTHING_TO_CHANGE');
+        await tx.ipdAdmission.update({
+          where: { id },
+          data: {
+            ...rest,
+            ...(doctor ? columnsOf(doctor) : {}),
+            detailsVersion: { increment: 1 },
+          },
+        });
+        await this.record(tx, actor, id, changes, null, now);
+        await this.audit(tx, actor, IPD_AUDIT.admissionUpdate, admission, {
+          fields: changes.map((c) => c.field),
+        });
+        return { id };
+      });
+    try {
+      return await run();
+    } catch (error) {
+      if (!isUniqueViolation(error) || !phone) throw error;
+      await this.tenantDb.withTenant((tx) => this.refuseSamePhone(tx, actor, phone));
+      throw error;
+    }
+  }
+
+  /**
+   * Change the billing type after admission, with why. No charge depends on the type today, so nothing is
+   * posted or reversed; the discharge day will follow the type in force at discharge.
+   */
+  async changeBilling(actor: IpdActor, id: string, body: unknown) {
+    const now = this.clock.now();
+    const { version, billing, reason } = parseBilling(body);
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
       if (admission.detailsVersion !== version) return conflict('DETAILS_CHANGED');
-      const changes: Change[] = (Object.keys(DETAIL_NAMES) as (keyof AdmissionDetails)[])
-        .filter((key) => admission[key] !== details[key])
-        .map((key) => ({ field: DETAIL_NAMES[key], old: admission[key], new: details[key] }));
-      if (changes.length === 0) return invalid('version', 'NOTHING_TO_CHANGE');
-      // a doctor who has since left stays on the admission; only a new choice is checked
-      if (details.consultantId !== admission.consultantId) {
-        await this.needDoctor(tx, actor, details.consultantId);
+      if (billing.isInsured === admission.isInsured) {
+        return invalid('insured', 'NOTHING_TO_CHANGE');
       }
+      const changes: Change[] = (Object.keys(billing) as (keyof typeof billing)[])
+        .filter((key) => admission[key] !== billing[key])
+        .map((key) => ({ field: DETAIL_NAMES[key], old: admission[key], new: billing[key] }));
       await tx.ipdAdmission.update({
         where: { id },
-        data: { ...details, detailsVersion: { increment: 1 } },
+        data: { ...billing, detailsVersion: { increment: 1 } },
       });
-      await this.record(tx, actor, id, changes, null, now);
-      await this.audit(tx, actor, IPD_AUDIT.admissionUpdate, admission, {
+      await this.record(tx, actor, id, changes, reason, now);
+      await this.audit(tx, actor, IPD_AUDIT.billingChange, admission, {
         fields: changes.map((c) => c.field),
       });
       return { id };
@@ -573,8 +723,52 @@ export class IpdAdmissionsService {
   }
 
   /**
+   * The days before a bed row are charged to the first bed when the patient went straight into it (see
+   * bedOfDay). So an earlier time may not reach into another patient's stay in that bed, by any amount; leaving
+   * at exactly that time is fine, and a time typed in the same minute means that moment. A cancelled admission
+   * was entered in error: nobody was there. No new stay can appear before ours meanwhile (see takeBed), and
+   * cleaning and switched-off times have no history to check.
+   */
+  private async freeInFirstBed(
+    tx: TenantTx,
+    actor: IpdActor,
+    admissionId: string,
+    first: { bedId: string; fromAt: Date },
+    at: Date,
+  ): Promise<Date> {
+    // two stays starting at the same instant look at each other's correction: one of them goes first
+    await tx.ipdBed.updateMany({
+      where: { id: first.bedId, tenantId: actor.tenantId, branchId: actor.branchId },
+      data: { updatedAt: this.clock.now() },
+    });
+    const last = await tx.ipdBedAssignment.findFirst({
+      where: {
+        tenantId: actor.tenantId,
+        bedId: first.bedId,
+        admissionId: { not: admissionId },
+        admission: { status: { not: 'CANCELLED' } },
+        // a stay that starts at the same instant counts only when it already has earlier days here
+        OR: [
+          { fromAt: { lt: first.fromAt } },
+          {
+            fromAt: first.fromAt,
+            admission: { admittedAt: first.fromAt, correctedAdmittedAt: { lt: first.fromAt } },
+          },
+        ],
+      },
+      orderBy: { toAt: { sort: 'desc', nulls: 'first' } },
+      select: { toAt: true },
+    });
+    if (!last) return at;
+    if (!last.toAt) return conflict('BED_NOT_FREE_THEN');
+    const from = notBefore(at, last.toAt);
+    return from < last.toAt ? conflict('BED_NOT_FREE_THEN') : from;
+  }
+
+  /**
    * Say when the patient was really admitted. The recorded time and the bed history stay as they are;
-   * the correction may not pass the first bed move, nor go far before the recorded time.
+   * the correction may not pass the first bed move, nor go far before the recorded time, nor charge a bed
+   * another patient had, nor take charges away from under the discounts given.
    */
   async correctTime(actor: IpdActor, id: string, body: unknown) {
     const now = this.clock.now();
@@ -583,15 +777,20 @@ export class IpdAdmissionsService {
       const admission = await this.lockActive(tx, actor, id);
       if (admission.detailsVersion !== input.version) return conflict('DETAILS_CHANGED');
       const before = admittedTime(admission);
-      const at = notBefore(input.at, admission.admittedAt);
+      let at = notBefore(input.at, admission.admittedAt);
       const earliest = admission.admittedAt.getTime() - ADMISSION_LIMITS.backDays * 86_400_000;
       if (at.getTime() < earliest) return invalid('at', 'CORRECTION_TOO_EARLY');
       if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
       const first = await tx.ipdBedAssignment.findFirst({
         where: { tenantId: actor.tenantId, admissionId: id },
         orderBy: [{ fromAt: 'asc' }, { createdAt: 'asc' }],
-        select: { fromAt: true, toAt: true },
+        select: { bedId: true, fromAt: true, toAt: true },
       });
+      const straightIntoBed = first?.fromAt.getTime() === admission.admittedAt.getTime();
+      if (first && straightIntoBed && at < admission.admittedAt && at < before) {
+        at = await this.freeInFirstBed(tx, actor, id, first, at);
+        if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
+      }
       // someone who waited was admitted before the bed was given, never after it
       if (first && first.fromAt > admission.admittedAt && at > first.fromAt) {
         return invalid('at', 'AFTER_BED_GIVEN');
@@ -618,6 +817,7 @@ export class IpdAdmissionsService {
       if ((await signableOf(tx, actor.tenantId, entries)).length > 0) {
         return invalid('at', 'TALLY_BEFORE_TIME');
       }
+      const totals = await totalsOf(tx, actor.tenantId, id);
       await tx.ipdAdmission.update({
         where: { id },
         data: { correctedAdmittedAt: at, detailsVersion: { increment: 1 } },
@@ -626,6 +826,7 @@ export class IpdAdmissionsService {
       await this.record(tx, actor, id, [change], input.reason, now);
       await this.audit(tx, actor, IPD_AUDIT.admissionTimeUpdate, admission);
       await bringUpToDate(tx, actor, id, now);
+      await assertDiscountsStillCovered(tx, actor.tenantId, id, totals);
       return { id };
     });
   }
@@ -643,33 +844,53 @@ export class IpdAdmissionsService {
     const { reason } = parseCancel(body);
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
-      // only system daily charges may be on it; they are taken back before the admission closes
-      await assertCancellable(tx, actor.tenantId, id);
-      await reverseDailyCharges(tx, actor, id, now);
-      const current = admission.assignments[0];
-      if (current) {
-        await tx.ipdBedAssignment.update({
-          where: { id: current.id },
-          data: { toAt: current.fromAt > now ? current.fromAt : now, endedBy: actor.userId },
-        });
-        await tx.ipdBed.updateMany({
-          where: { id: current.bedId, tenantId: actor.tenantId },
-          data: { cleaningSince: now },
-        });
-      }
-      await tx.ipdAdmission.update({
-        where: { id },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: now,
-          cancelledBy: actor.userId,
-          cancelReason: reason,
-        },
-      });
-      await this.audit(tx, actor, IPD_AUDIT.admissionCancel, admission, {
-        bed: current !== undefined,
-      });
+      await this.cancelLocked(tx, actor, admission, reason, now);
       return { id };
+    });
+  }
+
+  /**
+   * The cancel itself, for an admission already locked by lockActive: in one step, or on the approval of a
+   * request (which has written its decision first). A request still waiting is closed with it.
+   */
+  async cancelLocked(
+    tx: TenantTx,
+    actor: IpdActor,
+    admission: { id: string; ipNumber: string; assignments: IpdBedAssignment[] },
+    reason: string,
+    now: Date,
+  ): Promise<void> {
+    const { id } = admission;
+    // only system daily charges may be on it; they are taken back before the admission closes
+    await assertCancellable(tx, actor.tenantId, id);
+    await reverseDailyCharges(tx, actor, id, now);
+    const current = admission.assignments[0];
+    if (current) {
+      await tx.ipdBedAssignment.update({
+        where: { id: current.id },
+        data: { toAt: current.fromAt > now ? current.fromAt : now, endedBy: actor.userId },
+      });
+      await tx.ipdBed.updateMany({
+        where: { id: current.bedId, tenantId: actor.tenantId },
+        data: { cleaningSince: now },
+      });
+    }
+    await tx.ipdAdmission.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancelledBy: actor.userId,
+        cancelReason: reason,
+      },
+    });
+    // the database grants this login these columns of the table and no others
+    await tx.ipdCancelRequest.updateMany({
+      where: { tenantId: actor.tenantId, admissionId: id, status: 'REQUESTED' },
+      data: { status: 'CLOSED', decidedBy: actor.userId, decidedAt: now },
+    });
+    await this.audit(tx, actor, IPD_AUDIT.admissionCancel, admission, {
+      bed: current !== undefined,
     });
   }
 
@@ -708,7 +929,18 @@ export class IpdAdmissionsService {
       branchId: actor.branchId,
       ...(filter.status === 'in' ? { status: active() } : {}),
       ...(filter.status === 'discharged' ? { status: 'DISCHARGED' } : {}),
-      ...(filter.consultantId ? { consultantId: filter.consultantId } : {}),
+      ...(filter.consultantId
+        ? {
+            AND: [
+              {
+                OR: [
+                  { consultantId: filter.consultantId },
+                  { visitingConsultantId: filter.consultantId },
+                ],
+              },
+            ],
+          }
+        : {}),
       ...(filter.insured === null ? {} : { isInsured: filter.insured }),
       ...(filter.categoryId
         ? { assignments: { some: { ...open, categoryId: filter.categoryId } } }
@@ -772,7 +1004,7 @@ export class IpdAdmissionsService {
           ipNumber: r.ipNumber,
           patientName: r.patient.name,
           uhid: r.patient.uhid,
-          consultantName: consultantName(r.consultant),
+          consultantName: consultantName(r),
           admittedAt: admittedTime(r),
           status: r.status,
           insured: r.isInsured,
@@ -793,6 +1025,13 @@ export class IpdAdmissionsService {
           ...PEOPLE,
           assignments: { include: BED_INCLUDE, orderBy: [{ fromAt: 'asc' }, { createdAt: 'asc' }] },
           canceller: { select: { displayName: true } },
+          cancelRequests: {
+            include: {
+              requester: { select: { displayName: true } },
+              decider: { select: { displayName: true } },
+            },
+            orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+          },
           changes: {
             include: { author: { select: { displayName: true } } },
             orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
@@ -802,6 +1041,9 @@ export class IpdAdmissionsService {
       if (!row) return notFound();
       this.activity.label(row.ipNumber);
       const today = localDate(this.clock.now(), await this.zone(tx, actor.tenantId));
+      const pendingOrders = await tx.ipdOrder.count({
+        where: pendingOrderWhere({ tenantId: actor.tenantId, admissionId: id }),
+      });
       const born = row.patient.dateOfBirth;
       const [year, month, day] = today.split('-').map(Number) as [number, number, number];
       const current = row.assignments.find((a) => a.toAt === null);
@@ -809,13 +1051,26 @@ export class IpdAdmissionsService {
       const doctorIds = changes
         .flatMap((c) => c.list.filter((x) => x.field === 'consultant'))
         .flatMap((x) => [String(x.old), String(x.new)]);
-      const doctors = doctorIds.length
-        ? await tx.doctorProfile.findMany({
-            where: { tenantId: actor.tenantId, id: { in: doctorIds } },
-            include: { user: { select: { displayName: true } } },
-          })
-        : [];
-      const doctorNames = new Map(doctors.map((d) => [d.id, consultantName(d)]));
+      const [doctors, outside] = doctorIds.length
+        ? await Promise.all([
+            tx.doctorProfile.findMany({
+              where: { tenantId: actor.tenantId, id: { in: doctorIds } },
+              include: { user: { select: { displayName: true } } },
+            }),
+            tx.ipdVisitingDoctor.findMany({
+              where: { tenantId: actor.tenantId, id: { in: doctorIds } },
+              select: { id: true, name: true },
+            }),
+          ])
+        : [[], []];
+      const doctorNames = new Map([
+        ...doctors.map((d) => [d.id, staffName(d)] as const),
+        ...outside.map((d) => [d.id, visitingName(d.name)] as const),
+      ]);
+      const visiting = row.visitingConsultantId;
+      const cannotSign = visiting
+        ? !(await visitingSigners(tx, actor, [visiting])).has(visiting)
+        : false;
       const shown = (x: Change, value: Change['old']) =>
         x.field === 'consultant' ? (doctorNames.get(String(value)) ?? null) : value;
       return {
@@ -825,6 +1080,7 @@ export class IpdAdmissionsService {
         admittedAt: admittedTime(row),
         recordedAdmittedAt: row.correctedAdmittedAt ? row.admittedAt : null,
         version: row.detailsVersion,
+        ...(pendingOrders > 0 ? { pendingOrders } : {}),
         cancelled: row.cancelledAt
           ? {
               at: row.cancelledAt,
@@ -832,6 +1088,17 @@ export class IpdAdmissionsService {
               reason: row.cancelReason ?? '',
             }
           : null,
+        /** Requests to cancel, the latest first: the answer is shown to whoever asked. */
+        cancelRequests: row.cancelRequests.map((r) => ({
+          id: r.id,
+          status: r.status,
+          reason: r.reason,
+          at: r.requestedAt,
+          by: r.requester.displayName,
+          decidedAt: r.decidedAt,
+          decidedBy: r.decider?.displayName ?? null,
+          note: r.decisionNote,
+        })),
         changes: changes.map((c) => ({
           id: c.id,
           at: c.changedAt,
@@ -873,8 +1140,10 @@ export class IpdAdmissionsService {
             : null,
           phone: row.patient.phone,
         },
-        consultantId: row.consultantId,
-        consultantName: consultantName(row.consultant),
+        consultantId: consultantKey(row),
+        consultantName: consultantName(row),
+        // an outside consultant with no working login: his visits cannot be signed or billed
+        ...(cannotSign ? { consultantCannotSign: true } : {}),
         bed: current ? bedView(current) : null,
         history: row.assignments.map((a) => ({
           ...bedView(a),
@@ -892,12 +1161,17 @@ export class IpdAdmissionsService {
     const branch = { tenantId: actor.tenantId, branchId: actor.branchId };
     const may = (code: string) => this.access.can(code, actor.branchId, IPD_MODULE);
     // each extra figure goes only to who may act on it
-    const [seesMoney, approves, writesTally, signsTally] = await Promise.all([
-      may(IPD_PERMISSIONS.chargesRead),
-      may(IPD_PERMISSIONS.refundsApprove),
-      may(IPD_PERMISSIONS.tallyWrite),
-      may(IPD_PERMISSIONS.tallySign),
-    ]);
+    const [seesMoney, writesTally, signsTally, waitingFor, raises, reads, sheets] =
+      await Promise.all([
+        may(IPD_PERMISSIONS.chargesRead),
+        may(IPD_PERMISSIONS.tallyWrite),
+        may(IPD_PERMISSIONS.tallySign),
+        // the same numbers as the bell and the Home dashboard
+        this.waitingService.counts(actor),
+        may(IPD_PERMISSIONS.ordersRaise),
+        may(IPD_PERMISSIONS.admissionsRead),
+        may(IPD_PERMISSIONS.sheetsRead),
+      ]);
     return this.tenantDb.withTenant(async (tx) => {
       // a doctor who signs is counted their own days, which the signing screen lists; others the branch's
       const own = signsTally
@@ -949,16 +1223,16 @@ export class IpdAdmissionsService {
         // counts only, no patient
         admissionsByDay: week.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
         ...(seesMoney ? { money: await moneyToday(tx, branch, startOfDay) } : {}),
-        ...(approves
-          ? {
-              refundsToApprove: await tx.refundRequest.count({
-                where: { ...branch, admissionId: { not: null }, status: 'REQUESTED' },
-              }),
-            }
-          : {}),
+        ...waitingFor,
+        ...(await orderFigures(tx, branch, this.clock.now(), {
+          raises,
+          // the files are named only for who may open them
+          links: reads,
+          reports: reads && sheets,
+        })),
         ...(writesTally || signsTally
           ? {
-              tallyDaysToSign: await tallyDaysToSign(tx, branch, own?.id),
+              ...(await tallyDaysToSign(tx, actor, branch, own?.id)),
               tallyDaysMine: own !== null,
             }
           : {}),

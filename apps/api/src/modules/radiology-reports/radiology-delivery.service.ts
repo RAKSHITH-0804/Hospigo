@@ -71,7 +71,12 @@ export class RadiologyDeliveryService {
       }
       const canShare = await this.access.can('radiology.report.share', actor.branchId, 'RADIOLOGY');
       const rows = await tx.radiologyStudy.findMany({
-        where: { tenantId: actor.tenantId, branchId: actor.branchId, visitId },
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          visitId,
+          status: { not: 'NOT_DONE' },
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
@@ -178,6 +183,7 @@ export class RadiologyDeliveryService {
         tenantId: actor.tenantId,
         branchId: actor.branchId,
         patientId,
+        status: { not: 'NOT_DONE' },
         // a doctor without the history right: only the studies of their own visits
         ...(only.visit ? { visit: only.visit } : {}),
       };
@@ -257,7 +263,16 @@ export class RadiologyDeliveryService {
   async notices(actor: RadiologyActor): Promise<{
     count: number;
     visits: Array<{ visitId: string; reports: number }>;
+    /** Of those, the reports of inpatient orders, by admission: they open from the patient's file. */
+    admissions?: Array<{ admissionId: string; ipNumber: string; reports: number }>;
+    /** Instead of that, for a doctor who may not open inpatient files: each report, to open directly. */
+    ownFiles?: Array<{ reportId: string; name: string; ipNumber: string }>;
   }> {
+    const [admissionsRead, sheetsRead] = await Promise.all([
+      this.access.can('ipd.admissions.read', actor.branchId, 'IPD'),
+      this.access.can('ipd.sheets.read', actor.branchId, 'IPD'),
+    ]);
+    const opensFiles = admissionsRead && sheetsRead;
     return this.tenantDb.withTenant(async (tx) => {
       const profile = await tx.doctorProfile.findFirst({
         where: { tenantId: actor.tenantId, userId: actor.userId },
@@ -275,15 +290,56 @@ export class RadiologyDeliveryService {
         },
         orderBy: [{ createdAt: 'desc' }],
         take: NOTICE_LIST_MAX,
-        select: { study: { select: { visitId: true } } },
+        select: {
+          reportId: true,
+          study: {
+            select: {
+              visitId: true,
+              nameSnapshot: true,
+              visit: {
+                select: {
+                  ipdOrders: {
+                    take: 1,
+                    select: { admissionId: true, admission: { select: { ipNumber: true } } },
+                  },
+                },
+              },
+            },
+          },
+        },
       });
       const byVisit = new Map<string, number>();
+      const byAdmission = new Map<
+        string,
+        { admissionId: string; ipNumber: string; reports: number }
+      >();
+      const ownFiles: Array<{ reportId: string; name: string; ipNumber: string }> = [];
       for (const r of rows) {
         byVisit.set(r.study.visitId, (byVisit.get(r.study.visitId) ?? 0) + 1);
+        const order = r.study.visit.ipdOrders[0];
+        if (!order) continue;
+        // not split off: it stays counted in the doctor's ordinary bell
+        if (!opensFiles) {
+          ownFiles.push({
+            reportId: r.reportId,
+            name: r.study.nameSnapshot,
+            ipNumber: order.admission.ipNumber,
+          });
+          continue;
+        }
+        const found = byAdmission.get(order.admissionId) ?? {
+          admissionId: order.admissionId,
+          ipNumber: order.admission.ipNumber,
+          reports: 0,
+        };
+        found.reports += 1;
+        byAdmission.set(order.admissionId, found);
       }
       return {
         count: rows.length,
         visits: [...byVisit].map(([visitId, reports]) => ({ visitId, reports })),
+        ...(byAdmission.size > 0 ? { admissions: [...byAdmission.values()] } : {}),
+        ...(ownFiles.length > 0 ? { ownFiles } : {}),
       };
     });
   }

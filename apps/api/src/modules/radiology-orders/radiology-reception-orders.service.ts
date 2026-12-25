@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
+import { openAdmissionOf } from '../../database/open-admission';
 import { TenantDb } from '../../database/tenant-db';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { localDate } from '../opd-visits/opd-visits.service';
@@ -129,6 +130,11 @@ export class RadiologyReceptionOrdersService {
       });
       if (!patient) {
         return notFound();
+      }
+      // an admitted patient's scan is ordered from the inpatient file, or it would be charged twice
+      const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
+      if (await openAdmissionOf(tx, { ...scope, patientId: patient.id })) {
+        return conflict('PATIENT_ADMITTED');
       }
       if (input.referredByDoctorProfileId) {
         const doctor = await tx.doctorProfile.findFirst({

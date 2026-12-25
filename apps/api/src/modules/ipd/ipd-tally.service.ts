@@ -16,20 +16,27 @@ import {
   readAdmission,
   reversalOf,
 } from './ipd-bring-up-to-date';
-import { branchDoctorWhere } from './ipd-doctors';
+import {
+  DOCTOR_NAMES,
+  doctorKey,
+  doctorNameOf,
+  findDoctor,
+  linkedVisiting,
+  visitingSigners,
+} from './ipd-doctors';
 import { conflict, invalid, notFound } from './ipd-errors';
 import { parseReversal } from './ipd-money.rules';
 import { assertDiscountsCovered, assertOpen, auditAdmission, moneyWrite } from './ipd-money.shared';
 import { OVER_STATUSES } from './ipd-occupancy';
 import { priceBook } from './ipd-tally-prices';
-import { parseSigning, parseTallyEntry } from './ipd-tally.rules';
-import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
+import { parseFeeChange, parseSigning, parseTallyEntry } from './ipd-tally.rules';
+import { IPD_AUDIT, IPD_LIMITS, IPD_MODULE, IPD_PERMISSIONS, TALLY_ITEM_KINDS } from './ipd.config';
 
 /** The most entries the doctor's list shows. */
 const UNSIGNED_SHOWN = 500;
 
 const INCLUDE = {
-  doctor: { include: { user: { select: { displayName: true } } } },
+  ...DOCTOR_NAMES,
   chargeItem: { select: { name: true } },
   author: { select: { displayName: true } },
   signatures: { include: { signer: { select: { displayName: true } } } },
@@ -41,8 +48,6 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 /** The price in force now of prices oldest first; 0 when none has started. */
 const priceNow = (prices: readonly { amountPaise: number; effectiveFrom: Date }[], now: Date) =>
   prices.filter((p) => p.effectiveFrom <= now).at(-1)?.amountPaise ?? 0;
-const doctorName = (d: Entry['doctor']) => d.printedName ?? d.user.displayName;
-
 /** The reversal of each entry that has one, by the entry it takes back. */
 const reversalsOf = <T extends { id: string; reversesId: string | null }>(rows: readonly T[]) =>
   new Map(rows.filter((r) => r.reversesId).map((r) => [r.reversesId!, r]));
@@ -61,12 +66,32 @@ export class IpdTallyService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** The caller's own doctor profile, when they are a doctor. */
-  private ownDoctor(tx: TenantTx, actor: IpdActor) {
-    return tx.doctorProfile.findFirst({
+  /**
+   * Who the caller is as a doctor: an outside doctor when their login is linked to one (then nothing else),
+   * else their own staff doctor profile.
+   */
+  private async ownDoctor(tx: TenantTx, actor: IpdActor) {
+    const linked = await linkedVisiting(tx, actor);
+    if (linked) return { ...linked, visiting: true };
+    const staff = await tx.doctorProfile.findFirst({
       where: { tenantId: actor.tenantId, userId: actor.userId, active: true },
       select: { id: true },
     });
+    return staff ? { id: staff.id, visiting: false, active: true } : null;
+  }
+
+  /** An outside doctor reads only the files where he is the consultant or has a line. Else: not found. */
+  private async needOwnPatient(tx: TenantTx, actor: IpdActor, admissionId: string, id: string) {
+    const found = await tx.ipdAdmission.findFirst({
+      where: {
+        id: admissionId,
+        tenantId: actor.tenantId,
+        branchId: actor.branchId,
+        OR: [{ visitingConsultantId: id }, { tallyEntries: { some: { visitingDoctorId: id } } }],
+      },
+      select: { id: true },
+    });
+    if (!found) notFound();
   }
 
   private seesMoney(actor: IpdActor) {
@@ -90,7 +115,7 @@ export class IpdTallyService {
     return (written: boolean) => signs && (writes || written);
   }
 
-  /** The items a procedure can be: the hospital's priced test items. */
+  /** What a tally entry can be besides a visit: the priced procedures. Tests and scans are ordered instead. */
   async procedures(actor: IpdActor) {
     const money = await this.seesMoney(actor);
     const now = this.clock.now();
@@ -98,7 +123,7 @@ export class IpdTallyService {
       const rows = await tx.chargeItem.findMany({
         where: {
           tenantId: actor.tenantId,
-          kind: 'INVESTIGATION',
+          kind: { in: TALLY_ITEM_KINDS },
           active: true,
         },
         include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },
@@ -109,7 +134,8 @@ export class IpdTallyService {
         items: rows.flatMap((r) => {
           const price = priceNow(r.prices, now);
           if (price <= 0) return [];
-          return [{ id: r.id, name: r.name, ...(money ? { pricePaise: price } : {}) }];
+          const item = { id: r.id, name: r.name, group: 'PROCEDURE' as const };
+          return [money ? { ...item, pricePaise: price } : item];
         }),
       };
     });
@@ -117,34 +143,59 @@ export class IpdTallyService {
 
   /** The tally of an admission, with what the caller may sign. Amounts only with ipd.charges.read. */
   async view(actor: IpdActor, id: string) {
-    const [money, approves, canAlone] = await Promise.all([
+    const [money, approves, canAlone, visitingOnly] = await Promise.all([
       this.seesMoney(actor),
       this.approves(actor),
       this.ownWay(actor),
+      this.access.isVisitingOnly(),
     ]);
     const now = this.clock.now();
     return this.tenantDb.withTenant(async (tx) => {
+      const own = await this.ownDoctor(tx, actor);
+      // an outside doctor's login: his own patients and lines, and never an amount
+      const outsideId = own?.visiting ? own.id : null;
+      // never linked, unlinked or switched off: a visiting login reads no file
+      if (visitingOnly && !(own?.visiting && own.active)) notFound();
+      if (outsideId) await this.needOwnPatient(tx, actor, id, outsideId);
+      const seen = money && !outsideId;
       const admission = await readAdmission(tx, actor, id);
       this.activity.label(admission.ipNumber);
       const zone = await hospitalZone(tx, actor.tenantId);
-      const [entries, own, charges] = await Promise.all([
+      const [entries, charges] = await Promise.all([
         tx.ipdTallyEntry.findMany({
-          where: { tenantId: actor.tenantId, admissionId: id },
+          where: {
+            tenantId: actor.tenantId,
+            admissionId: id,
+            ...(outsideId ? { visitingDoctorId: outsideId } : {}),
+          },
           include: INCLUDE,
           orderBy: [{ tallyDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         }),
-        this.ownDoctor(tx, actor),
-        money ? chargesOf(tx, actor.tenantId, id) : Promise.resolve([]),
+        seen ? chargesOf(tx, actor.tenantId, id) : Promise.resolve([]),
       ]);
+      const outside = [...new Set(entries.flatMap((e) => e.visitingDoctorId ?? []))];
+      const signers = await visitingSigners(tx, actor, outside);
+      // why an amount was changed is for who may see amounts: a reason is free text
+      const changes =
+        seen && outside.length > 0
+          ? await tx.ipdVisitFeeOverride.findMany({
+              where: { tenantId: actor.tenantId, admissionId: id },
+              include: { author: { select: { displayName: true } } },
+              orderBy: { number: 'asc' },
+            })
+          : [];
+      const changed = new Map(changes.map((c) => [c.tallyEntryId, c]));
       const open = !(OVER_STATUSES as readonly string[]).includes(admission.status);
       const taken = reversalsOf(entries);
       const signed = new Set(entries.filter((e) => e.signatures.length > 0).map((e) => e.id));
+      // the highest revision is the one that stands (or, taken off, the last one that did)
       const charged = new Map(
         charges
           .filter((c) => c.entryType === 'CHARGE' && c.tallyEntryId)
+          .sort((a, b) => a.revision - b.revision)
           .map((c) => [c.tallyEntryId!, c.amountPaise]),
       );
-      const price = money ? await priceBook(tx, actor, entries, zone, now) : null;
+      const price = seen ? await priceBook(tx, actor, entries, zone, now) : null;
       return {
         open,
         admittedOn: localDate(admission.correctedAdmittedAt ?? admission.admittedAt, zone),
@@ -152,7 +203,9 @@ export class IpdTallyService {
         entries: entries.map((e) => {
           const signature = e.signatures[0];
           const reversal = taken.get(e.id);
-          const mine = own !== null && e.doctorProfileId === own.id;
+          const mine = own !== null && doctorKey(e) === own.id;
+          const change = changed.get(e.id);
+          const cannotSign = e.visitingDoctorId !== null && !signers.has(e.visitingDoctorId);
           // a signed entry's amount is what was charged; an unsigned one is what signing would charge
           const amount = e.reversesId
             ? undefined
@@ -167,8 +220,30 @@ export class IpdTallyService {
             kind: e.kind,
             itemName: e.chargeItem?.name ?? null,
             quantity: e.quantity,
-            doctorId: e.doctorProfileId,
-            doctorName: doctorName(e.doctor),
+            doctorId: doctorKey(e),
+            doctorName: doctorNameOf(e),
+            // an outside doctor with no working login: the line waits and stays off the bill
+            ...(cannotSign && !signature ? { cannotSign: true } : {}),
+            ...(change
+              ? {
+                  feeChange: {
+                    fromPaise: change.previousPricePaise * e.quantity,
+                    toPaise: change.pricePaise * e.quantity,
+                    by: change.author.displayName,
+                    at: change.createdAt,
+                    reason: change.reason,
+                  },
+                }
+              : {}),
+            ...(seen &&
+            approves &&
+            open &&
+            e.visitingDoctorId &&
+            e.kind === 'VISIT' &&
+            !e.reversesId &&
+            !reversal
+              ? { canChangeFee: true }
+              : {}),
             enteredBy: e.author.displayName,
             enteredAt: e.createdAt,
             reversesId: e.reversesId,
@@ -183,17 +258,22 @@ export class IpdTallyService {
               : null,
             mine,
             canSign:
-              open && mine && !signature && (e.reversesId ? signed.has(e.reversesId) : !reversal),
+              open &&
+              mine &&
+              !signature &&
+              !(outsideId && cannotSign) &&
+              (e.reversesId ? signed.has(e.reversesId) : !reversal),
             // a charged entry whose take back no one has signed yet, whether or not it was written; not
             // for the doctor of the entry when they can do it themselves
             canTakeBack:
               approves &&
+              !outsideId &&
               !(mine && canAlone(Boolean(reversal))) &&
               open &&
               !e.reversesId &&
               Boolean(signature) &&
               !(reversal && reversal.signatures.length > 0),
-            ...(money && amount !== undefined ? { amountPaise: amount } : {}),
+            ...(seen && amount !== undefined ? { amountPaise: amount } : {}),
           };
         }),
       };
@@ -215,7 +295,7 @@ export class IpdTallyService {
           again.reversesId === null &&
           dayOf(again.tallyDate) === input.date &&
           again.kind === input.kind &&
-          again.doctorProfileId === input.doctorId &&
+          doctorKey(again) === input.doctorId &&
           again.quantity === input.quantity &&
           again.chargeItemId === input.chargeItemId;
         return same ? { id: again.id } : conflict('REQUEST_KEY_REUSED');
@@ -225,17 +305,14 @@ export class IpdTallyService {
       if (input.date > localDate(now, zone)) return invalid('date', 'DATE_IN_FUTURE');
       const admitted = localDate(admission.correctedAdmittedAt ?? admission.admittedAt, zone);
       if (input.date < admitted) return invalid('date', 'BEFORE_ADMISSION');
-      const doctor = await tx.doctorProfile.findFirst({
-        where: { ...branchDoctorWhere(actor), id: input.doctorId },
-        select: { id: true },
-      });
+      const doctor = await findDoctor(tx, actor, input.doctorId);
       if (!doctor) return invalid('doctorId', 'DOCTOR_NOT_HERE');
       if (input.chargeItemId) {
         const item = await tx.chargeItem.findFirst({
           where: {
             id: input.chargeItemId,
             tenantId: actor.tenantId,
-            kind: 'INVESTIGATION',
+            kind: { in: TALLY_ITEM_KINDS },
             active: true,
           },
           include: { prices: { orderBy: [{ effectiveFrom: 'asc' }, { createdAt: 'asc' }] } },
@@ -252,7 +329,7 @@ export class IpdTallyService {
           admissionId,
           tallyDate: asDate(input.date),
           kind: input.kind,
-          doctorProfileId: input.doctorId,
+          ...doctor,
           quantity: input.quantity,
           chargeItemId: input.chargeItemId,
           idempotencyKey: input.idempotencyKey,
@@ -293,6 +370,7 @@ export class IpdTallyService {
           tallyDate: found.tallyDate,
           kind: found.kind,
           doctorProfileId: found.doctorProfileId,
+          visitingDoctorId: found.visitingDoctorId,
           quantity: found.quantity,
           chargeItemId: found.chargeItemId,
           reversesId: found.id,
@@ -348,7 +426,7 @@ export class IpdTallyService {
       // not for the doctor of the entry when they can take it back and sign it themselves
       if (
         canAlone(written !== null) &&
-        (await this.ownDoctor(tx, actor))?.id === found.doctorProfileId
+        (await this.ownDoctor(tx, actor))?.id === doctorKey(found)
       ) {
         return conflict('OWN_ENTRY');
       }
@@ -363,6 +441,7 @@ export class IpdTallyService {
             tallyDate: found.tallyDate,
             kind: found.kind,
             doctorProfileId: found.doctorProfileId,
+            visitingDoctorId: found.visitingDoctorId,
             quantity: found.quantity,
             chargeItemId: found.chargeItemId,
             reversesId: found.id,
@@ -401,13 +480,22 @@ export class IpdTallyService {
     return moneyWrite(this.tenantDb, async (tx) => {
       const own = await this.ownDoctor(tx, actor);
       if (!own) return conflict('NO_DOCTOR_PROFILE');
+      // checked at every signature: the login still holds only the visiting role, in this branch
+      if (own.visiting && !(await visitingSigners(tx, actor, [own.id])).has(own.id)) {
+        return conflict('CANNOT_SIGN');
+      }
       const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
       const found = await tx.ipdTallyEntry.findMany({
-        where: { ...scope, id: { in: entryIds } },
-        select: { id: true, admissionId: true, doctorProfileId: true },
+        where: {
+          ...scope,
+          id: { in: entryIds },
+          // an outside doctor learns nothing of another's lines: they are not found
+          ...(own.visiting ? { visitingDoctorId: own.id } : {}),
+        },
+        select: { id: true, admissionId: true, doctorProfileId: true, visitingDoctorId: true },
       });
       if (found.length !== entryIds.length) return notFound();
-      if (found.some((e) => e.doctorProfileId !== own.id)) return conflict('NOT_YOUR_ENTRY');
+      if (found.some((e) => doctorKey(e) !== own.id)) return conflict('NOT_YOUR_ENTRY');
       // locked in one order, so two signings never wait for each other in a circle
       const admissionIds = [...new Set(found.map((e) => e.admissionId))].sort();
       for (const admissionId of admissionIds) {
@@ -492,7 +580,7 @@ export class IpdTallyService {
         unitPricePaise,
         amountPaise,
         // the screens add the words "Consultant visit"
-        descriptionSnapshot: entry.chargeItem?.name ?? doctorName(entry.doctor),
+        descriptionSnapshot: entry.chargeItem?.name ?? doctorNameOf(entry),
         tallyEntryId: entry.id,
         // a client key never holds '#'
         idempotencyKey: `tally#${entry.id}`,
@@ -521,16 +609,154 @@ export class IpdTallyService {
     });
   }
 
+  /**
+   * A different amount for one visit of an outside doctor. Before signing it is only recorded: the signature
+   * posts it. After signing, in the same transaction, the live charge is reversed and a new one posted.
+   * Nothing is edited or deleted.
+   */
+  async changeFee(actor: IpdActor, entryId: string, body: unknown) {
+    const now = this.clock.now();
+    const input = parseFeeChange(body);
+    return moneyWrite(this.tenantDb, async (tx) => {
+      const scope = { tenantId: actor.tenantId, branchId: actor.branchId };
+      const found = await tx.ipdTallyEntry.findFirst({
+        where: { id: entryId, ...scope },
+        include: INCLUDE,
+      });
+      if (!found) return notFound();
+      const admission = await lockAdmission(tx, actor, found.admissionId, now);
+      this.activity.label(admission.ipNumber);
+      const again = await tx.ipdVisitFeeOverride.findFirst({
+        where: { tenantId: actor.tenantId, idempotencyKey: input.idempotencyKey },
+      });
+      if (again) {
+        const same =
+          again.tallyEntryId === entryId &&
+          again.pricePaise === input.pricePaise &&
+          again.previousPricePaise === input.previousPricePaise &&
+          again.reason === input.reason;
+        return same ? { id: again.id } : conflict('REQUEST_KEY_REUSED');
+      }
+      if (found.kind !== 'VISIT' || found.reversesId) return conflict('NOT_A_VISIT');
+      if (!found.visitingDoctorId) return conflict('STAFF_VISIT');
+      assertOpen(admission);
+      // read under the lock: a take back or a signature may have come first
+      const [takenBack, changes, charges] = await Promise.all([
+        tx.ipdTallyEntry.findFirst({
+          where: { tenantId: actor.tenantId, reversesId: entryId },
+          select: { id: true },
+        }),
+        tx.ipdVisitFeeOverride.count({
+          where: { tenantId: actor.tenantId, tallyEntryId: entryId },
+        }),
+        chargesOf(tx, actor.tenantId, found.admissionId),
+      ]);
+      if (takenBack) return conflict('ENTRY_WITHDRAWN');
+      await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
+      const live = liveCharges(charges).find((c) => c.tallyEntryId === entryId);
+      const zone = await hospitalZone(tx, actor.tenantId);
+      const previous =
+        live?.unitPricePaise ?? (await priceBook(tx, actor, [found], zone, now))(found);
+      // another change, a new fee or a signature since the window was opened
+      if (input.previousPricePaise !== previous) return conflict('AMOUNT_CHANGED');
+      if (input.pricePaise === previous) return invalid('pricePaise', 'NOTHING_TO_CHANGE');
+      const amountPaise = input.pricePaise * found.quantity;
+      if (amountPaise > IPD_LIMITS.amountMax) return invalid('pricePaise', 'OUT_OF_RANGE');
+      const override = await tx.ipdVisitFeeOverride.create({
+        data: {
+          ...scope,
+          admissionId: found.admissionId,
+          tallyEntryId: entryId,
+          number: changes + 1,
+          previousPricePaise: previous,
+          pricePaise: input.pricePaise,
+          reason: input.reason,
+          replacesChargeId: live?.id ?? null,
+          idempotencyKey: input.idempotencyKey,
+          createdBy: actor.userId,
+          createdAt: now,
+        },
+      });
+      if (live) {
+        // a client key never holds '#'
+        await tx.ipdCharge.create({
+          data: {
+            ...reversalOf(live, actor, now),
+            reason: input.reason,
+            idempotencyKey: `fee#${override.id}`,
+          },
+        });
+        const revision = live.revision + 1;
+        await tx.ipdCharge.create({
+          data: {
+            ...scope,
+            admissionId: found.admissionId,
+            entryType: 'CHARGE',
+            kind: live.kind,
+            source: live.source,
+            chargeDate: live.chargeDate,
+            quantity: live.quantity,
+            unitPricePaise: input.pricePaise,
+            amountPaise,
+            descriptionSnapshot: live.descriptionSnapshot,
+            tallyEntryId: entryId,
+            revision,
+            idempotencyKey: `tally#${entryId}#${revision}`,
+            createdBy: actor.userId,
+            createdAt: now,
+          },
+        });
+      }
+      // a lower amount may not leave the discounts above the charges
+      await assertDiscountsCovered(tx, actor.tenantId, found.admissionId);
+      await auditAdmission(tx, actor, IPD_AUDIT.visitFeeChange, admission);
+      return { id: override.id };
+    });
+  }
+
+  /** The patients in this branch of an outside doctor's login: where he is consultant or has a line. */
+  async patients(actor: IpdActor) {
+    return this.tenantDb.withTenant(async (tx) => {
+      const linked = await linkedVisiting(tx, actor);
+      if (!linked?.active) return { items: [] };
+      const { id } = linked;
+      const rows = await tx.ipdAdmission.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          branchId: actor.branchId,
+          status: { notIn: [...OVER_STATUSES] },
+          OR: [{ visitingConsultantId: id }, { tallyEntries: { some: { visitingDoctorId: id } } }],
+        },
+        include: {
+          patient: { select: { name: true } },
+          assignments: { where: { toAt: null }, include: BED_INCLUDE },
+        },
+        orderBy: [{ effectiveAdmittedAt: 'desc' }, { id: 'desc' }],
+        take: UNSIGNED_SHOWN,
+      });
+      return {
+        items: rows.map((r) => ({
+          admissionId: r.id,
+          ipNumber: r.ipNumber,
+          patientName: r.patient.name,
+          bed: r.assignments[0] ? bedView(r.assignments[0]) : null,
+          consultant: r.visitingConsultantId === id,
+        })),
+      };
+    });
+  }
+
   /** The doctor's own entries waiting for a signature, one row for each patient and day. */
   async unsigned(actor: IpdActor) {
     return this.tenantDb.withTenant(async (tx) => {
       const own = await this.ownDoctor(tx, actor);
       if (!own) return { doctor: false, days: [] };
+      if (!own.active) return { doctor: true, days: [] };
       const entries = await tx.ipdTallyEntry.findMany({
         where: {
           tenantId: actor.tenantId,
           branchId: actor.branchId,
-          doctorProfileId: own.id,
+          ...(own.visiting ? { visitingDoctorId: own.id } : { doctorProfileId: own.id }),
           signatures: { none: {} },
           admission: { status: { notIn: [...OVER_STATUSES] } },
           // never a withdrawn pair: they can never be signed and must not fill the list

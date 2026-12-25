@@ -8,6 +8,7 @@ import {
   investigationsAccess,
 } from '@/config/investigations';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
+import { isVisitingDoctorOnly } from '@/config/modules/ipd';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
@@ -56,7 +57,10 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       }))
     : [];
   // a person who works in Radiology only has no use for the hospital dashboard
-  const dropHospitalDashboard = radiologyFlat && isRadiologyOnly(session.permissions);
+  // a visiting doctor's login has one page only: no dashboard entry
+  const dropHospitalDashboard =
+    (radiologyFlat && isRadiologyOnly(session.permissions)) ||
+    isVisitingDoctorOnly(session.permissions);
   // Dashboard first, then Patients, then clinical modules, then Settings last.
   const dashboard = dropHospitalDashboard
     ? undefined

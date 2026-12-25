@@ -2,6 +2,42 @@
 
 ## CURRENT STATE
 
+### Visiting doctor, all four steps (25 Dec 2026)
+
+On `feature/visiting-doctor` (stacked on `feature/inpatient-orders`, built overnight, not committed or pushed). Billing type change with a reason; outside doctors as consultant, on the tally and in visit fees; a restricted login linked by the Super Admin; one visit's amount changed by reversal and re-post. Two migrations (`20261231180000`, `20261231180100`) with the grants Rakshith approved. Rules for new code: an IPD row names **one** of a staff or an outside doctor (use `ipd-doctors.ts`: `doctorKey`, `doctorNameOf`, `findDoctor`); a route an outside doctor may reach is marked `@VisitingDoctorRoute()` (everything else refuses him); a tally line may have more than one charge row, only one live. Decisions, grants, self-review and follow-ups: [decisions/decisions-visiting-doctor.md](decisions/decisions-visiting-doctor.md).
+
+**Next:** Rakshith's review (migration, money, grant and permissions gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-visiting-doctor` Postman collection and the [manual test](guides/manual-test-visiting-doctor.md). **Open:** the follow-ups in the decisions file.
+
+### Inpatient orders, all four steps (25 Dec 2026)
+
+On `feature/inpatient-orders` (stacked on `feature/approvals-cancel`, built overnight, not committed or pushed). Tests and scans are ordered from the patient file, charged to the admission when raised, and reversed on cancel or "not done"; the Radiology work list, reports, bell, counter, tally, dashboard and totals know about them. Two migrations (`20261231170000`, `20261231170100`) with the grant Rakshith approved for `ipd_orders` only; the ready-made Doctor role gained `ipd.orders.raise`. Rules for new code: a scan's work item may have **no bill** (`billId` null = inpatient order); Radiology never writes `ipd_orders`; an order is written only by `IpdOrdersService`; lab module work must read `ON_ADMISSION` rows as well as paid ones; a counter path that bills tests must go through `billInvestigations` (it takes the admission lock). Decisions, self-review and follow-ups: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (migration, money, grant and permissions gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-ipd-orders` Postman collection and the [manual test](guides/manual-test-inpatient-orders.md). **Open:** discharge must handle waiting orders.
+
+### Approvals step 2, cancel requests (25 Dec 2026)
+
+On `feature/approvals-cancel` (built overnight, not committed or pushed). Who may admit asks to cancel an admission; who may cancel approves or declines on IPD Approvals; an Admin still cancels in one step and a waiting request is then closed. One migration (`20261231160000_ipd_cancel_requests`) with the grant Rakshith approved for that table only. Rules for new code: write only the status and decision columns of `ipd_cancel_requests`; name actions and routes "cancellation", not "cancel"; a cancel goes through `IpdAdmissionsService.cancelLocked`. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md).
+
+**Next:** Rakshith's review (migration, grant and permissions gate), applies the migration to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** the discharge step must close a waiting request.
+
+### Inpatient procedure items, all six steps (25 Dec 2026)
+
+On `feature/procedure-items` (stacked on `feature/approvals`, built overnight, not committed or pushed). Procedures are a new item type `PROCEDURE`, managed in Inpatient setup, picked and charged on the tally, and left out of every outpatient list; a lab test can be moved there for good; reception can mark a test not taken without a bill. Two migrations (`20261231150000`, `20261231150100`), no grant or permission change. Rules for new code: a list of outpatient tests asks for `kind: 'INVESTIGATION'`; the price writer takes the types a call may touch (default: never a procedure); only a lab test with no waiting order may become a procedure. Decisions, self-review and follow-ups: [decisions/decisions-procedure-items.md](decisions/decisions-procedure-items.md).
+
+**Next:** Rakshith's review (migration, permissions and money gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-procedure-items` Postman collection and the [manual test](guides/manual-test-procedure-items.md). **Open:** the follow-ups in the decisions file.
+
+### Approvals, steps 1, 3 and 4 (25 Dec 2026)
+
+On `feature/approvals` (built overnight on top of money guards, not committed or pushed). What waits for an Admin is counted by one function and shown in the bell and both dashboards; a Super Admin or Admin can refund a deposit alone (`refund_requests.direct`, checked again by the database), within a limit the Super Admin sets for each branch. Two migrations, no grant change. Step 2 (cancel requests) followed on `feature/approvals-cancel` (above). Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md). Rule for new code: who may refund alone is written in `ipd-refund-alone.ts` and twice in SQL; change them together.
+
+**Next:** Rakshith's review (money, permissions and migration gate), applies the three migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-approvals` Postman collection and the [manual test](guides/manual-test-approvals.md). **Open:** whether the database should also check who is signed in for a direct row and who sets the limit.
+
+### Money guards, all five steps (25 Dec 2026)
+
+On `feature/money-guards` (stacked on `feature/protect-super-admin-2-5`, built overnight, not committed or pushed). Database functions end their `search_path` with `pg_temp` and no application login makes temporary tables; a time correction or late move that would charge a taken bed or strand a discount is refused; the screens show the corrected admission time; a tally signature needs its charge and a discharged admission takes no tally row. Three migrations (`20261231130000`, `20261231130100`, `20261231130200`); one grant removed, none added. Rules for new code and what is left: [decisions/decisions-money-guards.md](decisions/decisions-money-guards.md).
+
+**Next:** Rakshith's review (migration, money and grant gate), applies the migrations to the dev database (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-money-guards` Postman collection and the [manual test](guides/manual-test-money-guards.md). **Open:** the discharge step must have every tally entry signed or taken back before it sets `DISCHARGED`.
+
 ### Protect the Super Admin and Admin, steps 4 and 5 (25 Dec 2026)
 
 On `feature/protect-super-admin-2-5` (built overnight, not committed or pushed). The account rules are now in the database too: two migrations (`20261231110000_keep_one_super_admin`, `20261231120000_protected_account_rules`), no grant change. `TenantDb` tells the database who is acting and turns its refusals into the same 409 and words. Rules for new code and what the database does not cover: [decisions/decisions-protect-super-admin.md](decisions/decisions-protect-super-admin.md); choices taken without asking: `overnight/decisions.md`.

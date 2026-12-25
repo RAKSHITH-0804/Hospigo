@@ -2,13 +2,19 @@
 
 import { useState } from 'react';
 import {
+  AskCancelDialog,
+  BillingTypeDialog,
   CancelAdmissionDialog,
   CorrectTimeDialog,
   EditAdmissionDialog,
 } from '@/components/ipd/admission-dialogs';
 import { GiveBedDialog, TransferDialog } from '@/components/ipd/bed-dialogs';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
-import { DepositDialog, RefundRequestDialog } from '@/components/ipd/money-dialogs';
+import {
+  DepositDialog,
+  RefundNowDialog,
+  RefundRequestDialog,
+} from '@/components/ipd/money-dialogs';
 import {
   BedHistory,
   chargeLabel,
@@ -17,6 +23,8 @@ import {
   useAccount,
   type BedRow,
 } from '@/components/ipd/money-section';
+import { OrderDialog, OrdersSection } from '@/components/ipd/orders-section';
+import { RefundActions, refundChoices } from '@/components/ipd/refund-actions';
 import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Alert } from '@/components/ui/alert';
@@ -32,7 +40,7 @@ import { formatDateAndTime } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import { stayDay } from '@/lib/ipd/stay';
+import { shownBedStart, stayDay } from '@/lib/ipd/stay';
 import type { AccountView, AdmissionChange, AdmissionFile, AdmissionStatus } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -80,6 +88,19 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
         : fill(copy.eventChanged, { fields: c.fields.map((f) => fieldLabel(f.field)).join(', ') }),
     })),
   ];
+  for (const r of file.cancelRequests ?? []) {
+    const what = fill(copy.eventCancelAsked, { reason: r.reason });
+    events.push({ id: r.id, at: r.at, by: r.by, what });
+    // an approved or closed one is told by the cancel itself
+    if (r.status === 'DECLINED' && r.decidedAt) {
+      events.push({
+        id: `${r.id}-decided`,
+        at: r.decidedAt,
+        by: r.decidedBy ?? '',
+        what: fill(copy.eventCancelDeclined, { note: r.note ?? '' }),
+      });
+    }
+  }
   if (file.cancelled) {
     events.push({
       id: 'cancelled',
@@ -94,6 +115,12 @@ function activityOf(file: AdmissionFile, account: AccountView | null): Event[] {
   }
   for (const r of account?.refundRequests ?? []) {
     const amount = formatPaise(r.amountPaise);
+    // a refund by one person is one event: nothing was asked of anyone
+    if (r.direct) {
+      const what = fill(copy.eventRefundedAlone, { amount });
+      events.push({ id: r.id, at: r.at, by: r.by, what });
+      continue;
+    }
     events.push({ id: r.id, at: r.at, by: r.by, what: fill(copy.eventRefundAsked, { amount }) });
     if (r.status !== 'REQUESTED' && r.decidedAt) {
       events.push({
@@ -158,6 +185,9 @@ function changeLine(change: AdmissionChange['fields'][number]): string {
   const shown = (value: string | boolean | null) => {
     if (value === null || value === '') return copy.blank;
     if (typeof value === 'boolean') return value ? copy.yes : copy.no;
+    if (change.field === 'insured') {
+      return value ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay;
+    }
     if (change.field === 'source') return staffCopy.ipd.sources[value] ?? value;
     if (change.field === 'admittedAt') return formatDateAndTime(value);
     return value;
@@ -176,9 +206,12 @@ export function PatientFile({
   initialErrorCode,
   canAllot,
   canEdit,
+  canBilling = false,
   canAdmin,
   canDeposit = false,
   canAskRefund = false,
+  canOrder = false,
+  initialTab = 'overview',
   money = null,
   tally = null,
 }: {
@@ -188,12 +221,18 @@ export function PatientFile({
   canAllot: boolean;
   /** ipd.admissions.create */
   canEdit: boolean;
+  /** ipd.insurance.manage */
+  canBilling?: boolean;
   /** ipd.setup.write (Admin and Super Admin): correct the time, cancel. */
   canAdmin: boolean;
   /** ipd.deposits.collect: taking a deposit does not need the right to see the charges. */
   canDeposit?: boolean;
   /** ipd.refunds.request */
   canAskRefund?: boolean;
+  /** ipd.orders.raise */
+  canOrder?: boolean;
+  /** The tab a link may open the file on. */
+  initialTab?: string;
   /** Present with ipd.tally.write, ipd.tally.sign or ipd.charges.read. */
   tally?: { canWrite: boolean; canSign: boolean } | null;
   /** Present with ipd.charges.read. */
@@ -208,9 +247,22 @@ export function PatientFile({
   const [file, setFile] = useState(initial);
   const [error, setError] = useState(initialErrorCode ? errorMessageFor(initialErrorCode) : null);
   const [dialog, setDialog] = useState<
-    'give' | 'transfer' | 'edit' | 'time' | 'cancel' | 'deposit' | 'refund' | null
+    | 'give'
+    | 'transfer'
+    | 'edit'
+    | 'billing'
+    | 'time'
+    | 'cancel'
+    | 'askCancel'
+    | 'deposit'
+    | 'refund'
+    | 'refundNow'
+    | 'order'
+    | null
   >(null);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
+  // goes up when an order was made from the Actions card, so the Orders tab reads again
+  const [ordered, setOrdered] = useState(0);
   const accountState = useAccount({
     admissionId,
     initial: money?.initial ?? null,
@@ -241,9 +293,16 @@ export function PatientFile({
 
   const open = file.status !== 'DISCHARGED' && file.status !== 'CANCELLED';
   const canCollect = canDeposit && open;
+  // the latest request to cancel: waiting, or the answer to who asked
+  const cancelRequest = open ? file.cancelRequests?.[0] : undefined;
+  const cancelWaiting = cancelRequest?.status === 'REQUESTED';
+  // who may admit but not cancel asks; who may cancel does it in one step
+  const canAskCancel = open && canEdit && !canAdmin && !cancelWaiting;
   // what can still go back comes from the account, so it needs the right to see the charges
-  const refundable = canAskRefund && money ? (accountState.account?.refundablePaise ?? 0) : 0;
   const account = money ? accountState.account : null;
+  const refundable = account?.refundablePaise ?? 0;
+  const refunds = refundChoices(account, canAskRefund);
+  const showRefunds = refunds.now || refunds.ask || refunds.waiting > 0 || refunds.limited !== null;
   const totals = account ? summaryOf(account) : null;
   const age = file.patient.ageYears === null ? '' : ageDisplay({ ageYears: file.patient.ageYears });
   const bedNow = file.bed
@@ -252,11 +311,12 @@ export function PatientFile({
       ? copy.noBed
       : '';
   const day = open ? stayDay(file.admittedAt) : null;
-  const beds: BedRow[] = file.history.map((h) => ({
+  // for the bed history, the room history and the tally's bed lines; the activity list keeps the records
+  const beds: BedRow[] = file.history.map((h, i) => ({
     id: h.id,
     bed: bedName(h.wardName, h.bedNo, h.bedsInWard),
     category: h.categoryName,
-    from: h.from,
+    from: shownBedStart(file, h.from, i),
     to: h.to,
   }));
   const attender = [
@@ -272,6 +332,7 @@ export function PatientFile({
     : staffCopy.ipd.admit.selfPay;
   const tabs = [
     { value: 'overview', label: copy.tabOverview },
+    { value: 'orders', label: copy.tabOrders },
     ...(money ? [{ value: 'charges', label: copy.tabCharges }] : []),
     ...(tally ? [{ value: 'tally', label: staffCopy.ipd.tally.tab }] : []),
   ];
@@ -326,6 +387,27 @@ export function PatientFile({
           })}
         </Alert>
       ) : null}
+      {open && file.consultantCannotSign ? (
+        <Alert tone="warning">{staffCopy.ipd.visiting.cannotSignChosen}</Alert>
+      ) : null}
+      {cancelRequest && cancelWaiting ? (
+        <Alert tone="warning">
+          {fill(copy.cancelWaiting, {
+            name: cancelRequest.by,
+            time: formatDateAndTime(cancelRequest.at),
+            reason: cancelRequest.reason,
+          })}
+        </Alert>
+      ) : null}
+      {cancelRequest?.status === 'DECLINED' && cancelRequest.decidedAt ? (
+        <Alert tone="info">
+          {fill(copy.cancelDeclined, {
+            name: cancelRequest.decidedBy ?? '',
+            time: formatDateAndTime(cancelRequest.decidedAt),
+            note: cancelRequest.note ?? '',
+          })}
+        </Alert>
+      ) : null}
 
       {tabs.length > 1 ? (
         <Tabs idBase="ipd-file" items={tabs} value={tab} onChange={setTab} />
@@ -336,6 +418,9 @@ export function PatientFile({
           {money && accountState.error ? <Alert tone="danger">{accountState.error}</Alert> : null}
           <div className="stat-grid">
             {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
+            {file.pendingOrders ? (
+              <StatCard label={copy.pendingOrders} value={file.pendingOrders} />
+            ) : null}
             {totals && account ? (
               <>
                 <StatCard label={copy.billedDays} value={totals.days} hint={copy.billedDaysHint} />
@@ -426,9 +511,16 @@ export function PatientFile({
               ) : null}
             </div>
             <div className="ipd-side ipd-first">
-              {refundable > 0 || (open && (canAllot || canEdit || canAdmin || canCollect)) ? (
+              {showRefunds ||
+              (open &&
+                (canOrder || canAllot || canEdit || canBilling || canAdmin || canCollect)) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
+                    {open && canOrder ? (
+                      <Button type="button" onClick={() => setDialog('order')}>
+                        {copy.order}
+                      </Button>
+                    ) : null}
                     {canCollect ? (
                       <Button type="button" onClick={() => setDialog('deposit')}>
                         {copy.addDeposit}
@@ -448,16 +540,22 @@ export function PatientFile({
                         {copy.transfer}
                       </Button>
                     ) : null}
+                    {open && canBilling ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('billing')}>
+                        {staffCopy.ipd.billingChange.action}
+                      </Button>
+                    ) : null}
                     {open && canEdit ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
                         {copy.edit}
                       </Button>
                     ) : null}
-                    {refundable > 0 ? (
-                      <Button type="button" variant="outline" onClick={() => setDialog('refund')}>
-                        {staffCopy.ipd.money.requestRefund}
-                      </Button>
-                    ) : null}
+                    <RefundActions
+                      account={account}
+                      canAskRefund={canAskRefund}
+                      onNow={() => setDialog('refundNow')}
+                      onAsk={() => setDialog('refund')}
+                    />
                     {open && canAdmin ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('time')}>
                         {copy.correctTime}
@@ -466,6 +564,15 @@ export function PatientFile({
                     {open && canAdmin ? (
                       <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
                         {copy.cancel}
+                      </Button>
+                    ) : null}
+                    {canAskCancel ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setDialog('askCancel')}
+                      >
+                        {copy.askCancel}
                       </Button>
                     ) : null}
                   </div>
@@ -500,6 +607,18 @@ export function PatientFile({
         </div>
       </TabPanel>
 
+      {/* read when it is opened, so it never slows the file down */}
+      {tab === 'orders' ? (
+        <TabPanel when="orders" value={tab} idBase="ipd-file">
+          <OrdersSection
+            admissionId={file.id}
+            version={ordered}
+            onOrder={() => setDialog('order')}
+            onChanged={() => void reload()}
+          />
+        </TabPanel>
+      ) : null}
+
       {money ? (
         <TabPanel when="charges" value={tab} idBase="ipd-file">
           <MoneyCharges
@@ -520,6 +639,25 @@ export function PatientFile({
           refundablePaise={refundable}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'refundNow' && account?.refundAlone ? (
+        <RefundNowDialog
+          admissionId={file.id}
+          maxPaise={account.refundAlone.maxPaise}
+          waitingPaise={account.refundAlone.waitingPaise}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'order' ? (
+        <OrderDialog
+          admissionId={file.id}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setOrdered((n) => n + 1);
+            void reload();
+          }}
         />
       ) : null}
       {dialog === 'deposit' ? (
@@ -543,6 +681,13 @@ export function PatientFile({
         </TabPanel>
       ) : null}
 
+      {dialog === 'billing' ? (
+        <BillingTypeDialog
+          file={file}
+          onClose={() => setDialog(null)}
+          onDone={() => void reload()}
+        />
+      ) : null}
       {dialog === 'edit' ? (
         <EditAdmissionDialog
           file={file}
@@ -563,6 +708,9 @@ export function PatientFile({
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
         />
+      ) : null}
+      {dialog === 'askCancel' ? (
+        <AskCancelDialog file={file} onClose={() => setDialog(null)} onDone={() => void reload()} />
       ) : null}
       {dialog === 'give' ? (
         <GiveBedDialog

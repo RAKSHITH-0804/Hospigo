@@ -277,8 +277,10 @@ for (const dbName of databaseNames) {
 }
 
 // CONNECT: revoke PUBLIC; grant only login roles (hospigo_security is NOLOGIN).
+// TEMPORARY: revoke PUBLIC. No application login makes temporary tables; the owner keeps the right.
 for (const dbName of databaseNames) {
   await exec(`REVOKE CONNECT ON DATABASE ${quoteIdent(dbName)} FROM PUBLIC`);
+  await exec(`REVOKE TEMPORARY ON DATABASE ${quoteIdent(dbName)} FROM PUBLIC`);
   await exec(`GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO hospigo_owner`);
   await exec(`GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO hospigo_app`);
   await exec(`GRANT CONNECT ON DATABASE ${quoteIdent(dbName)} TO hospigo_hq`);

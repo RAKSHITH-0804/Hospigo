@@ -5,6 +5,7 @@ export const IpdErrorCode = {
   INVALID: 'IPD_INVALID',
   CONFLICT: 'IPD_CONFLICT',
   NOT_FOUND: 'IPD_NOT_FOUND',
+  FORBIDDEN: 'IPD_FORBIDDEN',
 } as const;
 
 export function ipdError(
@@ -20,6 +21,9 @@ export const invalid = (field: string, reason: string): never => {
 };
 export const conflict = (reason: string): never => {
   throw ipdError(409, IpdErrorCode.CONFLICT, { reason });
+};
+export const forbidden = (reason: string): never => {
+  throw ipdError(403, IpdErrorCode.FORBIDDEN, { reason });
 };
 export const notFound = (): never => {
   throw ipdError(404, IpdErrorCode.NOT_FOUND);

@@ -70,12 +70,8 @@ export function parseRefundRequest(body: unknown) {
   };
 }
 
-/**
- * An approval: the split the approver was shown (amount by payment mode), a reference number for each mode that
- * needs one, and an optional note.
- */
-export function parseApproval(body: unknown) {
-  const b = fields(body, ['lines', 'references', 'note']);
+/** The split a person was shown (amount by payment mode) and a reference number for each mode that needs one. */
+function parseSplit(b: Record<string, unknown>) {
   if (!Array.isArray(b.lines) || b.lines.length === 0 || b.lines.length > MONEY_LIMITS.modesMax) {
     return invalid('lines', 'REQUIRED');
   }
@@ -94,7 +90,31 @@ export function parseApproval(body: unknown) {
     const value = optionalText(given as Record<string, unknown>, code, MONEY_LIMITS.referenceMax);
     if (value) references.set(code, value);
   }
-  return { lines, references, note: optionalText(b, 'note', MONEY_LIMITS.reasonMax) };
+  return { lines, references };
+}
+
+/** An approval: the split the approver was shown, the references, and an optional note. */
+export function parseApproval(body: unknown) {
+  const b = fields(body, ['lines', 'references', 'note']);
+  return { ...parseSplit(b), note: optionalText(b, 'note', MONEY_LIMITS.reasonMax) };
+}
+
+/** A refund by one person: what is asked for and what is approved, in one window. */
+export function parseDirectRefund(body: unknown) {
+  const b = fields(body, ['amountPaise', 'reason', 'lines', 'references', 'idempotencyKey']);
+  return {
+    amountPaise: whole(b, 'amountPaise', 1, IPD_LIMITS.amountMax),
+    reason: text(b, 'reason', MONEY_LIMITS.reasonMax),
+    idempotencyKey: keyOf(b),
+    ...parseSplit(b),
+  };
+}
+
+/** The amount of a split that is only being looked at, from the address. */
+export function parseAmountQuery(value: unknown): number {
+  if (typeof value !== 'string' || value === '') return invalid('amountPaise', 'REQUIRED');
+  if (!/^\d{1,10}$/.test(value)) return invalid('amountPaise', 'NOT_A_WHOLE_NUMBER');
+  return whole({ amountPaise: Number(value) }, 'amountPaise', 1, IPD_LIMITS.amountMax);
 }
 
 export function parseRejection(body: unknown) {

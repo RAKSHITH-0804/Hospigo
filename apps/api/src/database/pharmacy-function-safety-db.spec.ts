@@ -28,7 +28,7 @@ describe('pharmacy trigger functions (hospigo_test)', () => {
       )
     ).rows as Array<{ proname: string; prosecdef: boolean; proconfig: string[] | null }>;
   const pinned = (cfg: string[] | null) =>
-    (cfg ?? []).some((c) => /^search_path=pg_catalog, public$/.test(c));
+    (cfg ?? []).some((c) => c === 'search_path=pg_catalog, public, pg_temp');
 
   it('finds the trigger functions at all (so this test cannot pass by looking at nothing)', async () => {
     const rows = await functions(`p.prorettype = 'trigger'::regtype`);
@@ -42,7 +42,7 @@ describe('pharmacy trigger functions (hospigo_test)', () => {
     );
   });
 
-  it('every Pharmacy trigger function pins search_path to pg_catalog, public', async () => {
+  it('every Pharmacy trigger function pins search_path to pg_catalog, public, pg_temp', async () => {
     const rows = await functions(`p.prorettype = 'trigger'::regtype`);
     expect(rows.filter((r) => !pinned(r.proconfig)).map((r) => r.proname)).toEqual([]);
   });

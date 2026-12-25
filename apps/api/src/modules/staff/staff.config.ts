@@ -190,8 +190,17 @@ export const ROLE_TEMPLATES: ReadonlyArray<{
       'ipd.sheets.write',
       'ipd.sheets.sign',
       'ipd.tally.sign',
+      // order tests and scans from the patient's file (charged to the admission)
+      'ipd.orders.raise',
       'ipd.discharge',
     ],
+  },
+  {
+    // an outside consultant's login: only signing his own visits, no patient history and no doctor profile
+    key: 'VISITING_DOCTOR',
+    name: 'Visiting doctor',
+    description: 'Outside consultant: signs only their own inpatient visits',
+    permissions: ['ipd.tally.sign'],
   },
   ...PHARMACY_ROLE_TEMPLATES,
   ...RADIOLOGY_ROLE_TEMPLATES,

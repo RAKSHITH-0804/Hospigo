@@ -68,7 +68,7 @@ Firewall: do not expose Postgres publicly; bind to private networks / localhost 
 
 No tenant table ships without `ENABLE` + `FORCE ROW LEVEL SECURITY`. Global allowlist (no tenant RLS), exact names only: `modules`, `permissions`, `hq_users`, `_prisma_migrations`, `patient_field_catalog`. Catalog tests fail if any other public table lacks RLS+FORCE.
 
-HQ access under FORCE RLS uses policies `TO hospigo_hq` / `TO hospigo_security` (not BYPASSRLS on those roles). Login lookup and first-SuperAdmin helpers are `SECURITY DEFINER` owned by `hospigo_security` with fixed `search_path`.
+HQ access under FORCE RLS uses policies `TO hospigo_hq` / `TO hospigo_security` (not BYPASSRLS on those roles). Login lookup and first-SuperAdmin helpers are `SECURITY DEFINER` owned by `hospigo_security` with fixed `search_path`. Every function in `public` ends its `search_path` with `pg_temp`, and no application login may create temporary tables (`function-safety-db.spec.ts`).
 
 **Patients, clinical data, and UHID tables are never granted to `hospigo_hq`.** Indigo-side UHID/start-number tooling is Phase 2.
 

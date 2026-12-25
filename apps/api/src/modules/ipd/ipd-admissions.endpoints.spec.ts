@@ -674,12 +674,15 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
 
   it('keeps the old value of every edited detail, and refuses an edit from an old screen', async () => {
     const c = await hospital('CC');
-    const a = await admit(c, await patient(c), c.beds.open[0]!);
+    // insured from the start: the billing type itself has its own window, and Edit details refuses to change it
+    const a = await admit(c, await patient(c), c.beds.open[0]!, { insured: true });
+    const sent = (version: number, extra: object = {}) =>
+      details(c, version, { insured: true, ...extra });
     for (const token of [c.nurse, c.doctor, c.nobody]) {
-      await put(`admissions/${a.id}/details`, token, details(c, 0)).expect(403);
+      await put(`admissions/${a.id}/details`, token, sent(0)).expect(403);
     }
-    await put(`admissions/${a.id}/details`, c.receptionEast, details(c, 0)).expect(404);
-    const same = await put(`admissions/${a.id}/details`, c.reception, details(c, 0)).expect(400);
+    await put(`admissions/${a.id}/details`, c.receptionEast, sent(0)).expect(404);
+    const same = await put(`admissions/${a.id}/details`, c.reception, sent(0)).expect(400);
     expect(same.body.reason).toBe('NOTHING_TO_CHANGE');
     for (const extra of [
       { patientId: 'another' },
@@ -690,15 +693,14 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       { consultantId: 'nosuchdoctor' },
       { attenderPhone: 'abc' },
     ]) {
-      await put(`admissions/${a.id}/details`, c.reception, details(c, 0, extra)).expect(400);
+      await put(`admissions/${a.id}/details`, c.reception, sent(0, extra)).expect(400);
     }
 
     await put(
       `admissions/${a.id}/details`,
       c.reception,
-      details(c, 0, {
+      sent(0, {
         reason: 'Dengue suspected',
-        insured: true,
         insurerName: 'National Insurance',
         policyNumber: 'P-100',
         attenderName: 'Meena',
@@ -707,22 +709,22 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     const stale = await put(
       `admissions/${a.id}/details`,
       c.reception,
-      details(c, 0, { reason: 'Something else' }),
+      sent(0, { reason: 'Something else' }),
     ).expect(409);
     expect(stale.body.reason).toBe('DETAILS_CHANGED');
     await put(
       `admissions/${a.id}/details`,
       c.reception,
-      details(c, 1, { reason: 'Dengue', attenderName: 'Meena' }),
+      sent(1, { reason: 'Dengue', attenderName: 'Meena' }),
     ).expect(200);
 
     const file = await fileOf(c, a.id);
-    expect(file).toMatchObject({ reason: 'Dengue', insured: false, insurerName: null, version: 2 });
+    expect(file).toMatchObject({ reason: 'Dengue', insured: true, insurerName: null, version: 2 });
     expect(file.changes).toHaveLength(2);
     expect(file.changes[1].fields).toEqual(
       expect.arrayContaining([
         { field: 'reason', old: 'Fever for observation', new: 'Dengue suspected' },
-        { field: 'insured', old: false, new: true },
+        { field: 'insurerName', old: null, new: 'National Insurance' },
         { field: 'attenderName', old: null, new: 'Meena' },
       ]),
     );
@@ -887,13 +889,19 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     expect(rows.map((r) => r.name)).toEqual([
       'ipd_admission_changes',
       'ipd_bed_assignments',
+      // a waiting cancel request does not stop a cancel: the cancel closes it
+      'ipd_cancel_requests',
       // cancel checks these: see assertCancellable
       'ipd_charges',
       'ipd_discounts',
+      // a test or scan still ordered stops a cancel
+      'ipd_orders',
       // tally entries do not stop a cancel: a signed one has a tally charge, which does, and an unsigned one
       // can no longer be signed on a cancelled admission
       'ipd_tally_entries',
       'ipd_tally_signatures',
+      // a changed visit amount does not stop a cancel: its charge is a tally charge, which does
+      'ipd_visit_fee_overrides',
       // the shared money tables: deposit money still held stops a cancel (the ledger, receipts, refund
       // requests and refunds follow from the payments)
       'ledger_entries',

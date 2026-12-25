@@ -73,6 +73,7 @@ const VISIT_INCLUDE = {
   branch: { select: { id: true, name: true } },
   creator: { select: { displayName: true } },
   bills: { include: BILL_INCLUDE },
+  ipdOrders: { take: 1, select: { admission: { select: { ipNumber: true } } } },
 } satisfies Prisma.OpdVisitInclude;
 
 type VisitRow = Prisma.OpdVisitGetPayload<{ include: typeof VISIT_INCLUDE }>;
@@ -132,6 +133,8 @@ export type VisitView = {
   /** Null only for a reception scan order of a walk-in (visitType SCAN_ORDER). */
   doctor: { id: string; code: string; name: string } | null;
   previousVisitId: string | null;
+  /** Set only on the visit of an inpatient order. */
+  inpatientIpNumber?: string;
   token: { date: string; no: number; label: string } | null;
   queuedAt: string | null;
   createdAt: string;
@@ -259,6 +262,8 @@ function toVisitView(
       ? { id: row.doctor.id, code: row.doctor.code, name: row.doctor.user.displayName }
       : null,
     previousVisitId: row.previousVisitId,
+    // the visit that carries an inpatient order: the lists say so, with the IP number
+    ...(row.ipdOrders?.[0] ? { inpatientIpNumber: row.ipdOrders[0].admission.ipNumber } : {}),
     token:
       row.tokenNo !== null && row.tokenDate !== null
         ? { date: isoDate(row.tokenDate), no: row.tokenNo, label: `${tokenPrefix}${row.tokenNo}` }

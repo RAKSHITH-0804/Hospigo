@@ -10,6 +10,13 @@ export const investigationsCopy = {
   },
   /** The small tag on a scan in a list of lab tests and scans. */
   scanTag: 'Scan',
+  /** The patient of a test to bill is in hospital: it may belong on the admission instead. */
+  admitted: {
+    line: 'This patient is admitted ({ip}). These tests can be moved to the admission from the patient file.',
+    confirm: 'Bill at the counter anyway',
+    charged: 'Already charged to the admission: {names}. Untick it, or charge it a second time.',
+    again: 'Charge it a second time',
+  },
   /** A scan raised at the reception without a consultation (another day, or an emergency). */
   scanOrder: {
     tag: 'Scan order',

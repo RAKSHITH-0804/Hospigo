@@ -78,6 +78,23 @@ export async function assertDiscountsCovered(tx: TenantTx, tenantId: string, adm
   return totals;
 }
 
+/**
+ * A change of the stay (the admission time, a move recorded late) may not take charges away from under the
+ * discounts already given: that would freeze the account. Judged by what the change did, inside its own
+ * transaction, so the refusal undoes all of it. One that only partly repairs an account already above passes.
+ */
+export async function assertDiscountsStillCovered(
+  tx: TenantTx,
+  tenantId: string,
+  admissionId: string,
+  before: { charges: number },
+): Promise<void> {
+  const after = await totalsOf(tx, tenantId, admissionId);
+  if (after.discounts > after.charges && after.charges < before.charges) {
+    conflict('DISCOUNT_ABOVE_CHARGES');
+  }
+}
+
 /** The audit line of a money action: the IP number and codes, never an amount, a name or a reason. */
 export async function auditAdmission(
   tx: TenantTx,

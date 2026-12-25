@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IpNumberCard } from '@/components/ipd/ip-number-card';
+import { ProcedureItems } from '@/components/ipd/procedure-items';
+import { RefundLimitCard } from '@/components/ipd/refund-limit-card';
 import { IpdCard } from '@/components/ipd/ipd-ui';
+import { VisitingDoctorsCard } from '@/components/ipd/visiting-doctors';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +28,7 @@ import { ipdSend, loadSetup } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors, type ConflictMap, type FieldMap } from '@/lib/ipd/errors';
 import type {
   IpdSetup,
+  ProcedureList,
   RoomCategory,
   SetupBed,
   SetupWard,
@@ -73,7 +77,10 @@ export function IpdSetupScreen({
   initialErrorCode,
   numberSeriesHref,
   ipSeries = null,
+  procedures,
 }: {
+  /** The procedure items read on the server (null: read them here; left out: no procedures block). */
+  procedures?: ProcedureList | null;
   /** The IP number series, for a person who may open the number series. */
   ipSeries?: SeriesRow | null;
   initial: IpdSetup | null;
@@ -812,7 +819,21 @@ export function IpdSetupScreen({
                 stackOnPhone
                 rows={(setup.visitFees ?? []).map((v) => ({ ...v, id: v.doctorId }))}
                 columns={[
-                  { id: 'doctor', header: copy.visitFees.doctor, cell: (v) => v.name },
+                  {
+                    id: 'doctor',
+                    header: copy.visitFees.doctor,
+                    cell: (v) => (
+                      <>
+                        {v.name}
+                        {v.cannotSign ? (
+                          <span className="type-small text-muted-foreground">
+                            {' '}
+                            {staffCopy.ipd.visiting.cannotSign}
+                          </span>
+                        ) : null}
+                      </>
+                    ),
+                  },
                   {
                     id: 'department',
                     header: copy.visitFees.department,
@@ -867,6 +888,12 @@ export function IpdSetupScreen({
             )}
           </IpdCard>
 
+          {procedures === undefined ? null : <ProcedureItems initial={procedures} />}
+
+          {setup.hasVisitingDoctors ? (
+            <VisitingDoctorsCard onChanged={() => void reload()} />
+          ) : null}
+
           <IpdCard title={copy.counting.title}>
             <div className="form-grid">
               <div className="ipd-bed">
@@ -883,6 +910,9 @@ export function IpdSetupScreen({
 
         <div className="ipd-side">
           {numberSeriesHref ? <IpNumberCard initial={ipSeries} href={numberSeriesHref} /> : null}
+          {setup.refundAloneLimit ? (
+            <RefundLimitCard limit={setup.refundAloneLimit} onSaved={() => void reload()} />
+          ) : null}
           <IpdCard title={amountCopy.title} hint={amountCopy.hint}>
             <form id={AMOUNTS_FORM} className="section-stack" noValidate onSubmit={saveAmounts}>
               {amountError && savedFrom === 'deposits' ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, ReceiptText, ScanLine } from 'lucide-react';
+import { BadgePercent, Ban, CalendarClock, ReceiptText, ScanLine, Stethoscope } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
 import { useNotifications } from '@/components/notifications/notifications-provider';
@@ -17,6 +17,9 @@ const ICONS: Record<
   refund: ReceiptText,
   leave: CalendarClock,
   report: ScanLine,
+  cancel: Ban,
+  discount: BadgePercent,
+  fee: Stethoscope,
 };
 
 /**

@@ -17,14 +17,17 @@ export type BillingPlan = {
   orderIds: string[];
   /** Orders the patient declines (always with a reason). */
   notTaken: NotTakenPayload[];
-  /** Orders with no price set: they are left alone (neither billed nor declined). */
+  /** Orders with no price set and no reason typed: they are left alone (neither billed nor declined). */
   unpricedIds: string[];
+  /** Nothing to bill, but there are tests to mark as not taken (each with its reason). */
+  declineOnly: boolean;
 };
 
 /**
  * Turns the receptionist's choices into what is sent. A test the patient will take is billed at
  * the price shown; one that is unticked is declined and needs a reason; a test with no price set
- * cannot be billed and is left on the list. All arithmetic is integer paise.
+ * cannot be billed: it is declined when a reason is typed, else left on the list. All arithmetic is
+ * integer paise.
  */
 export function planBilling(
   orders: PendingOrder[],
@@ -37,11 +40,16 @@ export function planBilling(
   let reasonMissing = false;
 
   for (const order of orders) {
+    const choice = choices[order.id] ?? DEFAULT_CHOICE;
     if (order.pricePaise === null) {
-      unpricedIds.push(order.id);
+      const why = choice.reason.trim();
+      if (why === '') {
+        unpricedIds.push(order.id);
+      } else {
+        notTaken.push({ orderId: order.id, reason: why });
+      }
       continue;
     }
-    const choice = choices[order.id] ?? DEFAULT_CHOICE;
     if (choice.taken) {
       orderIds.push(order.id);
       totalPaise += order.pricePaise;
@@ -64,6 +72,7 @@ export function planBilling(
     orderIds,
     notTaken,
     unpricedIds,
+    declineOnly: orderIds.length === 0 && notTaken.length > 0 && !reasonMissing,
   };
 }
 

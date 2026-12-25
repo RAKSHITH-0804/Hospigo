@@ -129,9 +129,24 @@ export function RadiologyTotals({
           <StatCard label={copy.cards.net} value={formatPaise(data.totals.netPaise)} />
           <StatCard label={copy.cards.done} value={data.totals.done} />
           <StatCard label={copy.cards.reported} value={data.totals.reported} />
+          {data.inpatient ? (
+            <>
+              <StatCard label={copy.cards.inpatientScans} value={data.inpatient.scans} />
+              <StatCard label={copy.cards.inpatientDone} value={data.inpatient.done} />
+              {data.inpatient.chargedPaise === undefined ? null : (
+                <StatCard
+                  label={copy.cards.inpatientCharged}
+                  value={formatPaise(data.inpatient.chargedPaise)}
+                />
+              )}
+            </>
+          ) : null}
         </div>
         {data.totals.scans === 0 ? (
-          <p className="type-label text-muted-foreground">{copy.empty}</p>
+          // inpatient scans are counted in the cards above: the range is not empty then
+          data.inpatient ? null : (
+            <p className="type-label text-muted-foreground">{copy.empty}</p>
+          )
         ) : (
           <div className="settings-columns">
             <Card>

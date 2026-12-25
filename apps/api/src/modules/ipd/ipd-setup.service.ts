@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
 import type { Prisma } from '../../generated/prisma';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { localDate } from '../opd-prices/local-date';
+import { isSuperAdmin } from '../staff/account-guard';
 import type { IpdActor } from './ipd-actor';
 import { conflict, invalid, isUniqueViolation, notFound } from './ipd-errors';
 import { IpdOccupancy, type BedScope } from './ipd-occupancy';
@@ -13,12 +14,19 @@ import {
   parseCategoryCreate,
   parseCategoryUpdate,
   parseRate,
+  parseRefundLimit,
   parseSettings,
   parseWardBulk,
   parseWardCreate,
   parseWardUpdate,
 } from './ipd-setup.rules';
-import { branchDoctorWhere } from './ipd-doctors';
+import {
+  branchDoctorWhere,
+  doctorKey,
+  findDoctor,
+  visitingName,
+  visitingSigners,
+} from './ipd-doctors';
 import { parseVisitFee } from './ipd-tally.rules';
 import { IPD_AUDIT, IPD_LIMITS } from './ipd.config';
 
@@ -91,7 +99,7 @@ export class IpdSetupService {
     const where = { tenantId: actor.tenantId, branchId: actor.branchId };
     return this.tenantDb.withTenant(async (tx) => {
       const today = await this.today(tx, actor.tenantId);
-      const [categories, wards, settings, doctors, fees] = await Promise.all([
+      const [categories, wards, settings, doctors, fees, superAdmin] = await Promise.all([
         tx.ipdRoomCategory.findMany({
           where: { ...where, removedAt: null },
           include: { rates: { orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }] } },
@@ -111,7 +119,19 @@ export class IpdSetupService {
           where,
           orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
         }),
+        isSuperAdmin(tx, actor),
       ]);
+      const saved = await tx.ipdVisitingDoctor.findMany({
+        where: { tenantId: actor.tenantId },
+        select: { id: true, name: true, active: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      const outside = saved.filter((d) => d.active);
+      const signers = await visitingSigners(
+        tx,
+        actor,
+        outside.map((d) => d.id),
+      );
       // P2 before P10
       wards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       return {
@@ -152,20 +172,34 @@ export class IpdSetupService {
               billAlertPaise: settings.billAlertPaise,
             }
           : NO_SETTINGS,
-        visitFees: doctors.map((d) => {
+        /** The most an Admin may refund alone for one admission; the Super Admin sets it. */
+        refundAloneLimit: {
+          limitPaise: settings?.adminRefundAloneLimitPaise ?? null,
+          canEdit: superAdmin,
+        },
+        /** True once an outside doctor is saved: the screen then lists them. */
+        hasVisitingDoctors: saved.length > 0,
+        visitFees: [
+          ...doctors.map((d) => ({
+            id: d.id,
+            name: d.printedName ?? d.user.displayName,
+            department: d.department as string | null,
+          })),
+          ...outside.map((d) => ({
+            id: d.id,
+            name: visitingName(d.name),
+            department: null,
+            visiting: true,
+            ...(signers.has(d.id) ? {} : { cannotSign: true }),
+          })),
+        ].map(({ id, ...d }) => {
           const own = fees
-            .filter((f) => f.doctorProfileId === d.id)
+            .filter((f) => doctorKey(f) === id)
             .map((f) => ({ feePaise: f.feePaise, effectiveFrom: dayOf(f.effectiveFrom) }));
           const current = own.find((f) => f.effectiveFrom <= today) ?? null;
           const future = own.filter((f) => f.effectiveFrom > today);
           const next = future.find((f) => f.effectiveFrom === future.at(-1)!.effectiveFrom) ?? null;
-          return {
-            doctorId: d.id,
-            name: d.printedName ?? d.user.displayName,
-            department: d.department,
-            feePaise: current?.feePaise ?? null,
-            next,
-          };
+          return { doctorId: id, ...d, feePaise: current?.feePaise ?? null, next };
         }),
       };
     });
@@ -479,10 +513,7 @@ export class IpdSetupService {
   async saveVisitFee(actor: IpdActor, doctorId: string, body: unknown) {
     const input = parseVisitFee(body);
     return this.write(async (tx) => {
-      const doctor = await tx.doctorProfile.findFirst({
-        where: { ...branchDoctorWhere(actor), id: doctorId },
-        select: { id: true },
-      });
+      const doctor = await findDoctor(tx, actor, doctorId);
       if (!doctor) return notFound();
       if (input.effectiveFrom < (await this.today(tx, actor.tenantId))) {
         return invalid('effectiveFrom', 'DATE_IN_PAST');
@@ -491,13 +522,14 @@ export class IpdSetupService {
         data: {
           tenantId: actor.tenantId,
           branchId: actor.branchId,
-          doctorProfileId: doctorId,
+          ...doctor,
           feePaise: input.feePaise,
           effectiveFrom: asDate(input.effectiveFrom),
           createdBy: actor.userId,
         },
       });
-      await this.audit(tx, actor, IPD_AUDIT.visitFee, 'doctor_profile', doctorId);
+      const entity = doctor.visitingDoctorId ? 'ipd_visiting_doctor' : 'doctor_profile';
+      await this.audit(tx, actor, IPD_AUDIT.visitFee, entity, doctorId);
       return { id: doctorId };
     });
   }
@@ -514,6 +546,25 @@ export class IpdSetupService {
       await this.keepFeeRate(tx, actor, input);
       await this.audit(tx, actor, IPD_AUDIT.settingsUpdate, 'ipd_settings', row.id);
       return input;
+    });
+  }
+  /**
+   * The refund alone limit of the branch: null is no limit, 0 is never alone. A Super Admin sets it, and it has
+   * a route of its own, so a blank box of the amounts form can never remove it. The line holds no amount.
+   */
+  async saveRefundLimit(actor: IpdActor, body: unknown) {
+    const { limitPaise } = parseRefundLimit(body);
+    const where = { tenantId: actor.tenantId, branchId: actor.branchId };
+    return this.write(async (tx) => {
+      if (!(await isSuperAdmin(tx, actor))) throw new ForbiddenException();
+      const data = { adminRefundAloneLimitPaise: limitPaise };
+      const row = await tx.ipdSettings.upsert({
+        where: { tenantId_branchId: where },
+        create: { ...where, ...data },
+        update: data,
+      });
+      await this.audit(tx, actor, IPD_AUDIT.refundLimitUpdate, 'ipd_settings', row.id);
+      return { limitPaise };
     });
   }
 }

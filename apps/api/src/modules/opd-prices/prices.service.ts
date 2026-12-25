@@ -4,12 +4,15 @@ import { getContext } from '../../common/request-context';
 import { AccessService } from '../access/access.service';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import { Prisma } from '../../generated/prisma';
+import { ACTIVITY_LABEL_PATTERN } from '../activity/activity.config';
 import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import type { Actor } from '../opd-visits/opd-visits.service';
 import { OpdErrorCode, opdError } from '../opd-visits/opd-visit.errors';
 import {
+  OPD_PRICE_ITEMS,
   OPD_PRICES_CONFIG as C,
   PRICE_AUDIT,
+  type PriceItemRule,
   type PriceKind,
   type PriceVisitType,
 } from './opd-prices.config';
@@ -309,7 +312,7 @@ export class PricesService {
   async history(
     actor: Actor,
     target:
-      | { kind: 'ITEM'; itemId: string }
+      | { kind: 'ITEM'; itemId: string; items?: PriceItemRule }
       | {
           kind: 'DOCTOR_FEE';
           doctorProfileId: string;
@@ -332,7 +335,11 @@ export class PricesService {
       let versions: Version[];
       if (target.kind === 'ITEM') {
         const item = await tx.chargeItem.findFirst({
-          where: { tenantId, id: target.itemId, kind: { in: ['REGISTRATION', 'INVESTIGATION'] } },
+          where: {
+            tenantId,
+            id: target.itemId,
+            kind: { in: [...(target.items ?? OPD_PRICE_ITEMS).kinds] },
+          },
           select: { id: true },
         });
         if (!item) {
@@ -418,9 +425,10 @@ export class PricesService {
     itemId: string,
     input: { amountPaise: number; effectiveFrom?: string },
     actor: Actor,
+    items: PriceItemRule = OPD_PRICE_ITEMS,
   ): Promise<PriceChangeResult> {
     return this.tenantDb.withTenant((tx) =>
-      this.changeChargeItemPriceInTx(tx, itemId, input, actor),
+      this.changeChargeItemPriceInTx(tx, itemId, input, actor, items),
     );
   }
 
@@ -430,16 +438,17 @@ export class PricesService {
     itemId: string,
     input: { amountPaise: number; effectiveFrom?: string },
     actor: Actor,
+    items: PriceItemRule = OPD_PRICE_ITEMS,
   ): Promise<PriceChangeResult> {
     const now = this.clock.now();
     const tenantId = actor.tenantId;
     // Lock the item: two changes at the same moment queue here and the second sees the first.
-    const locked = await tx.$queryRaw<Array<{ kind: string; active: boolean }>>(
-      Prisma.sql`SELECT kind::text AS kind, active FROM charge_items
+    const locked = await tx.$queryRaw<Array<{ code: string; kind: string; active: boolean }>>(
+      Prisma.sql`SELECT code, kind::text AS kind, active FROM charge_items
                     WHERE tenant_id = ${tenantId} AND id = ${itemId} FOR UPDATE`,
     );
     const item = locked[0];
-    if (!item || (item.kind !== 'REGISTRATION' && item.kind !== 'INVESTIGATION')) {
+    if (!item || !(items.kinds as readonly string[]).includes(item.kind)) {
       throw opdError(404, OpdErrorCode.PRICE_ITEM_NOT_FOUND);
     }
     if (!item.active) {
@@ -490,14 +499,19 @@ export class PricesService {
         tenantId,
         actorUserId: actor.userId || null,
         branchId: actor.branchId,
-        action: PRICE_AUDIT.chargeItemPriceChanged,
+        action: items.action,
         entityType: 'charge_item_price',
         entityId: created.id,
-        // Ids and amounts only, no free text.
+        entityLabel: items.codeAsLabel && ACTIVITY_LABEL_PATTERN.test(item.code) ? item.code : null,
+        // Ids, dates and (for OPD) amounts only, no free text.
         metadata: {
           chargeItemId: itemId,
-          oldAmountPaise: latest?.amountPaise ?? null,
-          newAmountPaise: created.amountPaise,
+          ...(items.amountsInLog
+            ? {
+                oldAmountPaise: latest?.amountPaise ?? null,
+                newAmountPaise: created.amountPaise,
+              }
+            : {}),
           effectiveFrom: created.effectiveFrom.toISOString(),
         },
       },

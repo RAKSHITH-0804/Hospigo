@@ -23,6 +23,7 @@ export const radiologyCopy = {
     IN_PROGRESS: 'In progress',
     DONE: 'Done',
     REPORTED: 'Reported',
+    NOT_DONE: 'Not done',
   } as Record<string, string>,
   /** The refusal after the scan is done (the database refuses it too). */
   refundBlocked: 'Scan is done, refund not allowed',
@@ -137,6 +138,16 @@ export const radiologyCopy = {
       actions: '',
     },
     contrastBadge: 'Contrast possible',
+    /** An inpatient's scan: where to find the patient. */
+    atBed: '{bed} · {ip}',
+    waitingBed: 'Waiting for bed, {ip}',
+    notDone: 'Not done',
+    notDoneHint:
+      'The scan leaves the work list and its charge is taken off the admission. This cannot be undone.',
+    notDoneReason: 'Why it was not done',
+    notDoneNeedReason: 'Say why it was not done.',
+    notDoneConfirm: 'Mark not done',
+    notDoneSaved: 'The scan was marked not done.',
     open: 'Open',
     openLabel: 'Open the scan of {name}',
     dialogTitle: '{scan} for {name}',
@@ -316,6 +327,8 @@ export const radiologyCopy = {
     chip: 'New scan report',
     chipCount: '{count} new scan reports',
     menuLabel: '{count} new scan reports',
+    inpatientTitle: 'Inpatient scan reports to read',
+    inpatientLine: '{name}, {ip}',
   },
   /** Settings, Radiology, Report sending. */
   options: {
@@ -410,6 +423,9 @@ export const radiologyCopy = {
       net: 'After refunds',
       done: 'Scans done',
       reported: 'Reported',
+      inpatientScans: 'Inpatient scans',
+      inpatientDone: 'Inpatient scans done',
+      inpatientCharged: 'Charged to admissions',
     },
     kindsTitle: 'By kind of scan',
     scansTitle: 'Top scans',
@@ -481,6 +497,8 @@ export const radiologyCopy = {
     } as Record<string, string>,
     conflicts: {
       CODE_USED: 'That code is already used. Choose another.',
+      PATIENT_ADMITTED:
+        'This patient is admitted. Raise the scan from the inpatient file, or it would be charged twice.',
       MODALITY_NOT_ENABLED:
         'Indigo has not switched on that kind of scan for your hospital. Ask Indigo to switch it on.',
       COUNT_WOULD_BE_NEGATIVE: 'That would take the count below zero. Check the number.',

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SettingsShell } from '@/components/settings/settings-shell';
 import { IpdSetupScreen } from '@/components/ipd/ipd-setup';
-import { IPD_API, type IpdSetup } from '@/lib/ipd/types';
+import { IPD_API, type IpdSetup, type ProcedureList } from '@/lib/ipd/types';
 import { PrintingSettings } from '@/components/print/printing-settings';
 import { UhidStartCard } from '@/components/patients/uhid-start-card';
 import { DoctorsList } from '@/components/settings/doctors-list';
@@ -193,8 +193,9 @@ export default async function SettingsSectionPage({
       (session.permissions?.includes('opd.settings.write') ?? false) &&
       (session.hospitalWide ?? session.canSwitchBranch) === true &&
       (session.enabledModules ?? []).some((m) => m.code === 'OPD');
-    const [setup, series] = await Promise.all([
+    const [setup, procedures, series] = await Promise.all([
       fetchStaffOnServer<IpdSetup>(IPD_API.setup),
+      fetchStaffOnServer<ProcedureList>(IPD_API.procedureItems),
       // the same list the number series screen reads; the API gives the IP row only to who may change it
       mayOpenNumberSeries ? fetchStaffOnServer<SeriesResponse>(API_NUMBER_SERIES) : null,
     ]);
@@ -205,6 +206,7 @@ export default async function SettingsSectionPage({
     content = (
       <IpdSetupScreen
         ipSeries={ipSeries}
+        procedures={procedures.status === 'ok' ? procedures.data : null}
         initial={setup.status === 'ok' ? setup.data : null}
         initialErrorCode={setup.status === 'ok' ? null : serverErrorCode(setup)}
         numberSeriesHref={

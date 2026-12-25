@@ -415,6 +415,8 @@ describe('staff and roles (HTTP)', () => {
         'RECEPTIONIST',
         'NURSE',
         'DOCTOR',
+        // an outside consultant: the signing code and nothing else
+        'VISITING_DOCTOR',
         // Step P1-0: the two starting sets of the Pharmacy module
         'PHARMACIST',
         'PHARMACY_ADMIN',
@@ -425,7 +427,8 @@ describe('staff and roles (HTTP)', () => {
         'RADIOLOGY_ADMIN',
       ]);
       for (const t of templates.body.items) {
-        expect(t.permissionCodes.length).toBeGreaterThan(3);
+        if (t.key === 'VISITING_DOCTOR') expect(t.permissionCodes).toEqual(['ipd.tally.sign']);
+        else expect(t.permissionCodes.length).toBeGreaterThan(3);
         for (const code of t.permissionCodes) expect(codes).toContain(code);
       }
     });

@@ -167,3 +167,39 @@ export function parseSettings(body: unknown) {
     billAlertPaise: amount(b, 'billAlertPaise'),
   };
 }
+
+/** A new inpatient procedure. The price is at least one paisa: a free one could never be charged. */
+export function parseProcedureCreate(body: unknown) {
+  const b = fields(body, ['code', 'name', 'pricePaise', 'effectiveFrom']);
+  const code = text(b, 'code', IPD_LIMITS.codeMax);
+  if (!IPD_LIMITS.codePattern.test(code)) invalid('code', 'CODE_INVALID');
+  return {
+    code,
+    name: text(b, 'name', IPD_LIMITS.itemNameMax),
+    pricePaise: whole(b, 'pricePaise', 1, IPD_LIMITS.amountMax),
+    effectiveFrom: date(b, 'effectiveFrom'),
+  };
+}
+
+export function parseProcedureUpdate(body: unknown) {
+  const b = fields(body, ['name', 'active']);
+  const out = {
+    ...(b.name !== undefined ? { name: text(b, 'name', IPD_LIMITS.itemNameMax) } : {}),
+    ...(b.active !== undefined ? { active: flag(b, 'active') } : {}),
+  };
+  return Object.keys(out).length ? out : invalid('body', 'NOTHING_TO_CHANGE');
+}
+
+export function parseProcedurePrice(body: unknown) {
+  const b = fields(body, ['pricePaise', 'effectiveFrom']);
+  return {
+    pricePaise: whole(b, 'pricePaise', 1, IPD_LIMITS.amountMax),
+    effectiveFrom: date(b, 'effectiveFrom'),
+  };
+}
+
+/** The refund alone limit. Null must be sent to remove it: a missing field never does. */
+export function parseRefundLimit(body: unknown): { limitPaise: number | null } {
+  const b = fields(body, ['limitPaise']);
+  return { limitPaise: b.limitPaise === null ? null : amount(b, 'limitPaise') };
+}

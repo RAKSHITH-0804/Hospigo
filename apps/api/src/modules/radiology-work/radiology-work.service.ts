@@ -25,6 +25,7 @@ type StudyRow = Prisma.RadiologyStudyGetPayload<{
       select: {
         patient: { select: { id: true; uhid: true; name: true; gender: true } };
         doctor: { select: { user: { select: { displayName: true } } } };
+        ipdOrders: { select: typeof INPATIENT_SELECT };
       };
     };
     technician: { select: { displayName: true } };
@@ -54,13 +55,55 @@ export type StudyView = {
   consentRecorded: boolean;
   /** The current report (the file is opened through the report routes), or null. */
   report: { id: string; version: number; format: string } | null;
+  /** Only for an inpatient order: the admission and the bed now (null while waiting for a bed). */
+  inpatient?: {
+    ipNumber: string;
+    bed: { wardName: string; bedNo: number; bedsInWard: number } | null;
+  };
 };
+
+function inpatientOf(r: StudyRow): Pick<StudyView, 'inpatient'> {
+  const admission = r.visit.ipdOrders?.[0]?.admission;
+  if (!admission) return {};
+  const bed = admission.assignments[0]?.bed;
+  return {
+    inpatient: {
+      ipNumber: admission.ipNumber,
+      bed: bed
+        ? { wardName: bed.ward.name, bedNo: bed.bedNo, bedsInWard: bed.ward.beds.length }
+        : null,
+    },
+  };
+}
+
+/** The admission of an inpatient order's scan, with the bed the patient is in now (read live). */
+const INPATIENT_SELECT = {
+  admission: {
+    select: {
+      ipNumber: true,
+      assignments: {
+        where: { toAt: null },
+        select: {
+          bed: {
+            select: {
+              bedNo: true,
+              ward: {
+                select: { name: true, beds: { where: { removedAt: null }, select: { id: true } } },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
 
 const STUDY_INCLUDE = {
   visit: {
     select: {
       patient: { select: { id: true, uhid: true, name: true, gender: true } },
       doctor: { select: { user: { select: { displayName: true } } } },
+      ipdOrders: { take: 1, select: INPATIENT_SELECT },
     },
   },
   technician: { select: { displayName: true } },
@@ -83,6 +126,7 @@ export function studyView(r: StudyRow): StudyView {
     doneAt: r.doneAt ? r.doneAt.toISOString() : null,
     reportedAt: r.reportedAt ? r.reportedAt.toISOString() : null,
     patient: r.visit.patient,
+    ...inpatientOf(r),
     doctorName: r.visit.doctor?.user.displayName ?? null,
     technicianName: r.technician?.displayName ?? null,
     consentRecorded: r.consents.length > 0,
@@ -399,7 +443,9 @@ export class RadiologyWorkService {
   }
 
   /** Money given back for the bill means the scan will not be done (the database holds the same rule). */
-  private async requireNotRefunded(tx: TenantTx, actor: RadiologyActor, billId: string) {
+  private async requireNotRefunded(tx: TenantTx, actor: RadiologyActor, billId: string | null) {
+    // no bill at all: an inpatient order, charged to the admission (the database allows no other)
+    if (billId === null) return;
     const bill = await tx.bill.findFirst({
       where: { id: billId, tenantId: actor.tenantId },
       select: { refundedPaise: true },

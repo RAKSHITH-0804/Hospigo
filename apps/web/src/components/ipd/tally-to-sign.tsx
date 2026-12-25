@@ -13,7 +13,7 @@ import { dayMonth } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { UnsignedDay, UnsignedTally } from '@/lib/ipd/types';
+import type { UnsignedDay, UnsignedTally, VisitingPatients } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 
@@ -55,11 +55,14 @@ export function TallyToSign({
   initial,
   initialErrorCode,
   canOpenFiles,
+  patients = null,
 }: {
   initial: UnsignedTally | null;
   initialErrorCode: string | null;
   /** ipd.admissions.read: the patient's name links to the file. */
   canOpenFiles: boolean;
+  /** A visiting doctor's login only: their own patients in this branch. */
+  patients?: VisitingPatients['items'] | null;
 }) {
   const copy = staffCopy.ipd.tally;
   const [list, setList] = useState(initial);
@@ -163,6 +166,45 @@ export function TallyToSign({
               </Button>
             </div>
           ) : null}
+        </IpdCard>
+      ) : null}
+      {patients ? (
+        <IpdCard title={staffCopy.ipd.visiting.myPatients}>
+          {patients.length === 0 ? (
+            <p className="type-label">{staffCopy.ipd.visiting.noPatients}</p>
+          ) : (
+            <DataTable<VisitingPatients['items'][number] & { id: string }>
+              ariaLabel={staffCopy.ipd.visiting.myPatients}
+              stackOnPhone
+              rows={patients.map((p) => ({ ...p, id: p.admissionId }))}
+              columns={[
+                {
+                  id: 'patient',
+                  header: copy.patient,
+                  cell: (p) => (
+                    <>
+                      <span>{p.patientName}</span>
+                      <span className="type-small text-muted-foreground"> {p.ipNumber}</span>
+                    </>
+                  ),
+                },
+                {
+                  id: 'bed',
+                  header: copy.bed,
+                  cell: (p) =>
+                    p.bed ? bedName(p.bed.wardName, p.bed.bedNo, p.bed.bedsInWard) : '',
+                },
+                {
+                  id: 'role',
+                  header: staffCopy.ipd.visiting.role,
+                  cell: (p) =>
+                    p.consultant
+                      ? staffCopy.ipd.visiting.consultant
+                      : staffCopy.ipd.visiting.visitsOnly,
+                },
+              ]}
+            />
+          )}
         </IpdCard>
       ) : null}
     </div>

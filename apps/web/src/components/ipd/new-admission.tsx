@@ -7,7 +7,10 @@ import {
   AdmissionFields,
   AttenderFields,
   detailFieldMap,
+  detailsBody,
   EMPTY_DETAILS,
+  OUTSIDE_CHOICE,
+  outsideRefusals,
 } from '@/components/ipd/admission-fields';
 import { bedConflicts } from '@/components/ipd/bed-dialogs';
 import { BedPicker, rateText, type ChosenBed } from '@/components/ipd/bed-picker';
@@ -201,6 +204,7 @@ export function NewAdmissionScreen({
     const refusal = refusalOf(
       !patient && ['patient', copy.needPatient, lines.patient],
       !form.consultantId && ['consultantId', copy.needDoctor, lines.consultant],
+      ...outsideRefusals(form),
       !form.reason.trim() && ['reason', copy.needReason, lines.reason],
       half.current && ['admittedAt', copy.halfTime, lines.halfTime],
       // beds are offered only once a patient is chosen
@@ -219,7 +223,7 @@ export function NewAdmissionScreen({
     const { admittedAt, ...details } = form;
     const when = hospitalLocalToIso(admittedAt);
     const result = await ipdSend('POST', 'admissions', {
-      ...details,
+      ...detailsBody(details),
       patientId: patient.id,
       idempotencyKey: key.current,
       ...(withBed ? { bedId } : {}),
@@ -256,7 +260,12 @@ export function NewAdmissionScreen({
 
   const patientLine = (p: PatientListItem) =>
     [ageDisplay(p), genderLabel(p.gender), p.phone, p.uhid].filter(Boolean).join(' · ');
-  const doctor = doctors.find((d) => d.id === form.consultantId);
+  const doctor =
+    form.consultantId === OUTSIDE_CHOICE
+      ? form.outsideName.trim()
+        ? { name: form.outsideName.trim() }
+        : undefined
+      : doctors.find((d) => d.id === form.consultantId);
   const depositPaise = canCollect ? parseRupeesToPaise(deposit.amount) : null;
 
   if (unpaid) {

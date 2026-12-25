@@ -243,7 +243,7 @@ describe('IPD money rules of the database (hospigo_test)', () => {
           },
         });
       });
-    await expect(refund(b.id)).rejects.toThrow();
+    await expect(refund(b.id)).rejects.toThrow(/money is returned only for an approved request/);
     // another admission's payment, or the other branch
     const e = await ipd.admit(c, 0, null);
     await money({ admissionId: e.id, amount: 70_000 });
@@ -442,8 +442,36 @@ describe('IPD money rules of the database (hospigo_test)', () => {
         FROM pg_proc WHERE proname = 'ipd_admissions_guard_cancel'`;
     expect(fn).toEqual({
       definer: true,
-      config: ['search_path=pg_catalog, public'],
+      config: ['search_path=pg_catalog, public, pg_temp'],
       open: false,
+    });
+  });
+
+  // The application's logins may not make temporary tables at all (function-safety-db.spec.ts). These two use the
+  // owner login, which may, to prove the second protection: each function ends its search path with pg_temp.
+  describe('a temporary table that wears the name of a money table', () => {
+    afterEach(async () => {
+      await db.query('DROP TABLE IF EXISTS pg_temp.ledger_entries, pg_temp.payments');
+    });
+
+    it('does not receive the ledger row a payment writes', async () => {
+      const d = await ipd.admit(c, 0, null);
+      await db.query('CREATE TEMP TABLE ledger_entries (LIKE public.ledger_entries INCLUDING ALL)');
+      await money({ admissionId: d.id, amount: 700 });
+      const rows = await db.query<{ fake: string; real: string }>(
+        `SELECT (SELECT count(*) FROM pg_temp.ledger_entries) AS fake,
+                (SELECT count(*) FROM public.ledger_entries WHERE admission_id = $1) AS real`,
+        [d.id],
+      );
+      expect(rows.rows[0]).toEqual({ fake: '0', real: '1' });
+    });
+
+    it('does not hide a deposit from the cancel guard', async () => {
+      const d = await ipd.admit(c, 0, null);
+      await money({ admissionId: d.id, amount: 500 });
+      await db.query('CREATE TEMP TABLE payments (LIKE public.payments)');
+      await expect(cancelByHand(d.id)).rejects.toThrow(/holds deposit money/);
+      expect(await statusOf(d.id)).toBe('ADMITTED');
     });
   });
 });

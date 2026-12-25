@@ -130,6 +130,15 @@ export class IpdSetupController {
     return this.setup.saveSettings(actorOf(req), body);
   }
 
+  @Put('settings/refund-limit')
+  @RequirePermission(...SETUP)
+  @ApiOperation({
+    summary: 'The most an Admin may refund alone (Super Admin only; null: no limit)',
+  })
+  saveRefundLimit(@Req() req: HttpReq, @Body() body: unknown) {
+    return this.setup.saveRefundLimit(actorOf(req), body);
+  }
+
   @Put('visit-fees/:id')
   @RequirePermission(...SETUP)
   @ApiOperation({ summary: "A doctor's inpatient visit fee from a date" })

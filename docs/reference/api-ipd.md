@@ -50,6 +50,18 @@ Tables: `ipd_admissions`, `ipd_bed_assignments` (partial unique indexes: one ope
 
 Postman: `postman/collections/hospigo-ipd-screen-fields.postman_collection.json`.
 
+## Asking to cancel, and what waits
+
+| Call                                             | Permission              | Body and result                                                                                                     |
+| ------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `POST /ipd/admissions/:id/cancellation-requests` | `ipd.admissions.create` | `{reason, idempotencyKey}`. 409 `HAS_DEPOSIT`, `HAS_DISCOUNT`, `HAS_CHARGES`, `CANCELLATION_ALREADY_ASKED`          |
+| `GET /ipd/cancellation-requests`                 | `ipd.setup.write`       | Waiting (bed, daily charges with `ipd.charges.read`, unsigned tally entries, `mine`) and decided in the last 7 days |
+| `POST /ipd/cancellation-requests/:id/approve`    | `ipd.setup.write`       | `{note?}`. Cancels, with the checks of the one-step cancel. 409 `OWN_REQUEST`, `ALREADY_DECIDED`                    |
+| `POST /ipd/cancellation-requests/:id/reject`     | `ipd.setup.write`       | `{note}`                                                                                                            |
+| `GET /ipd/waiting/cancellations`                 | `ipd.setup.write`       | `{count}` of the requests others made in this branch                                                                |
+
+The patient file also gives `cancelRequests`, the latest first.
+
 ## Cancel and correct
 
 | Call                                     | Permission              | Body and result                                                                                     |
@@ -57,6 +69,8 @@ Postman: `postman/collections/hospigo-ipd-screen-fields.postman_collection.json`
 | `PUT /ipd/admissions/:id/details`        | `ipd.admissions.create` | `version` and all the detail fields of an admission. 409 `DETAILS_CHANGED`, 400 `NOTHING_TO_CHANGE` |
 | `POST /ipd/admissions/:id/admitted-time` | `ipd.setup.write`       | `version`, `at`, `reason`. 400 `CORRECTION_TOO_EARLY`, `AFTER_FIRST_MOVE`, `AFTER_BED_GIVEN`        |
 | `POST /ipd/admissions/:id/cancel`        | `ipd.setup.write`       | `reason`. Frees the bed to cleaning                                                                 |
+
+A correction answers 409 `BED_NOT_FREE_THEN` when the earlier time would charge a bed another patient had, and 409 `DISCOUNT_ABOVE_CHARGES` when it would leave the discounts above the charges; a transfer dated back to a cheaper room answers the second one too. Nothing is saved.
 
 A cancel is refused while the admission holds deposit money (409 `HAS_DEPOSIT`); the database refuses it too, for every login, and refuses a cancel written in a REPEATABLE READ or SERIALIZABLE transaction, whose older snapshot could miss a deposit (trigger `ipd_admissions_guard_cancel`, migration `20261230110000`).
 
@@ -130,6 +144,7 @@ Postman: `postman/collections/hospigo-ipd-refunds.postman_collection.json`.
 - Only the doctor of an entry signs it (409 `NOT_YOUR_ENTRY`, `NO_DOCTOR_PROFILE`); the database refuses anything else, apart from the marked signature of a take back without the doctor (below). A signature creates the charge (`source = TALLY`); the database refuses a tally charge without one.
 - A visit is charged at the doctor's IPD visit fee of that day, a procedure at the item's price of that day. Without one: 409 `NO_VISIT_FEE`, `NO_PROCEDURE_PRICE`.
 - A take back is a reversal entry: an unsigned entry is then withdrawn; a signed one stays charged until the reversal is signed. A tally charge cannot be reversed by hand (409 `TALLY_CHARGE`).
+- The database also refuses a signature without its charge (or a signed take back without its reversal) at commit, any tally entry, signature or tally charge on a discharged admission, and these writes in a REPEATABLE READ or SERIALIZABLE transaction (migration `20261231130200`).
 - When the doctor cannot sign, a holder of `ipd.discounts.approve` takes a signed entry off (`take-back`). The take back is its own reversal entry (the one already written, or a new one); the signature on it is marked `by_admin` and holds that person's own reason. Refused: 409 `OWN_ENTRY` (the caller is the entry's doctor and can finish their own way: they may sign, and the take back is written or theirs to write), `NOT_SIGNED`, `NOT_REVERSIBLE`, `ALREADY_REVERSED`, `DISCOUNT_ABOVE_CHARGES`, `ADMISSION_CLOSED`, `REQUEST_KEY_REUSED`. The log gets `IPD_TALLY_ADMIN_REVERSE` with the IP number. The tally view gives `canTakeBack` to such a holder, and `signed.byAdmin` with `signed.reason` on the reversal entry of one taken off this way.
 - The account also gives `unsigned` (not counted in the balance). A time correction that would leave an unsigned entry, still signable, before the admission is refused with 400 `TALLY_BEFORE_TIME`.
 

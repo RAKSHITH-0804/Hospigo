@@ -8,7 +8,10 @@ export const IPD_API = {
   roomRates: '/ipd/room-rates',
   receipts: '/ipd/receipts',
   refundRequests: '/ipd/refund-requests',
+  cancellationRequests: '/ipd/cancellation-requests',
   unsignedTally: '/ipd/tally/unsigned',
+  visitingPatients: '/ipd/tally/patients',
+  procedureItems: '/ipd/procedure-items',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -54,6 +57,9 @@ export type IpdSetup = {
   wards: SetupWard[];
   settings: IpdAmounts;
   visitFees: VisitFee[];
+  hasVisitingDoctors?: boolean;
+  /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
+  refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
 };
 
 /** A doctor's IPD visit fee in force today, and the next change. Null: none set. */
@@ -63,6 +69,8 @@ export type VisitFee = {
   department: string | null;
   feePaise: number | null;
   next: { feePaise: number; effectiveFrom: string } | null;
+  visiting?: true;
+  cannotSign?: true;
 };
 
 export type BoardBed = {
@@ -116,6 +124,13 @@ export type BedBoard = {
 };
 
 export type IpdCounts = {
+  /** Inpatient orders, each sent only above zero, with the files to open. */
+  ordersPending?: number;
+  ordersPendingFiles?: { id: string; ipNumber: string }[];
+  reportsUnread?: number;
+  reportsUnreadFiles?: { id: string; ipNumber: string }[];
+  scansNotDone?: number;
+  scansNotDoneFiles?: { id: string; ipNumber: string }[];
   bedsInUse: number;
   free: number;
   cleaning: number;
@@ -125,10 +140,20 @@ export type IpdCounts = {
   admissionsByDay: { date: string; count: number }[];
   /** Only for who may see charges: since the hospital's midnight. */
   money?: { depositsPaise: number; refundsPaise: number; discountsPaise: number };
-  /** Only for who may approve refunds. */
+  /** Only for who may approve refunds: requests that someone else made. */
   refundsToApprove?: number;
+  /** Only for who may cancel: admissions that another person asked to have cancelled. */
+  cancellationsToApprove?: number;
+  /** Only for who may approve discounts: admissions whose discounts are more than their charges. */
+  discountsAboveCharges?: number;
+  /** The first of those admissions. */
+  discountAdmissions?: { id: string; ipNumber: string }[];
+  /** Only for who may set up fees: waiting visits whose doctor has no visit fee. */
+  visitsWithoutFee?: number;
   /** Only for who may write or sign the tally. */
   tallyDaysToSign?: number;
+  /** Days of outside doctors who cannot sign here (not in the number above). */
+  tallyDaysNoSigner?: number;
   /** True when those are the days of the signing doctor who asks, not of the whole branch. */
   tallyDaysMine?: boolean;
 };
@@ -138,7 +163,44 @@ export type RoomRates = {
   items: { categoryId: string; name: string; ratePaise: number | null }[];
 };
 
-export type IpdDoctor = { id: string; name: string; department: string | null };
+export type IpdDoctor = {
+  id: string;
+  name: string;
+  department: string | null;
+  /** An outside doctor of the hospital's list. */
+  visiting?: true;
+  /** Outside doctor with no working login: nothing written for them can be signed. */
+  cannotSign?: true;
+};
+
+/** The hospital's outside doctors, as IPD setup lists them. */
+export type VisitingDoctorList = {
+  /** Set-up right in every branch: may switch a doctor off or on. */
+  canEdit: boolean;
+  /** Super Admin: may link and unlink a login. */
+  canLink: boolean;
+  logins: { userId: string; name: string; email: string }[];
+  items: {
+    id: string;
+    name: string;
+    phone: string;
+    registrationNo: string | null;
+    active: boolean;
+    login: { userId: string; name: string; email: string } | null;
+    canSignHere: boolean;
+  }[];
+};
+
+/** The patients of an outside doctor's own login. */
+export type VisitingPatients = {
+  items: {
+    admissionId: string;
+    ipNumber: string;
+    patientName: string;
+    bed: BedPlace | null;
+    consultant: boolean;
+  }[];
+};
 
 export type AdmissionStatus = 'ADMITTED' | 'DISCHARGE_REQUESTED' | 'DISCHARGED' | 'CANCELLED';
 
@@ -182,7 +244,7 @@ export type Undone = { at: string; by: string; reason: string | null; bySystem: 
 export type AccountCharge = {
   id: string;
   kind: string;
-  source: 'DAILY' | 'TALLY' | 'MANUAL';
+  source: 'DAILY' | 'TALLY' | 'MANUAL' | 'ORDER';
   date: string;
   description: string;
   quantity: number;
@@ -194,6 +256,8 @@ export type AccountCharge = {
 /** The money account of an admission. All amounts are integer paise. */
 export type AccountView = {
   open: boolean;
+  /** The billing type in force now. */
+  insured?: boolean;
   admittedOn: string;
   today: string;
   postedPaise: number;
@@ -215,6 +279,8 @@ export type AccountView = {
   deposits: Deposit[];
   /** What a new refund request may still ask for. */
   refundablePaise: number;
+  /** Only for a Super Admin or Admin who may refund alone, with no second approval. */
+  refundAlone?: { limitPaise: number | null; maxPaise: number; waitingPaise: number };
   refunds: { id: string; amountPaise: number; mode: string; at: string; by: string }[];
   refundRequests: RefundRequest[];
   /** Tally entries waiting for a signature: not counted until signed. */
@@ -226,6 +292,7 @@ export type AccountView = {
     doctorName: string;
     quantity: number;
     reversal: boolean;
+    cannotSign?: true;
   }[];
   pending: { date: string; kind: string; amountPaise: number }[];
   charges: AccountCharge[];
@@ -273,6 +340,11 @@ export type TallyEntry = {
   canTakeBack?: boolean;
   /** Only for who may see charges; null when no fee or price is set. */
   amountPaise?: number | null;
+  cannotSign?: true;
+  /** A visit of an outside doctor whose amount may be set by who approves discounts. */
+  canChangeFee?: true;
+  /** Only for who may see charges: the latest change of this visit's amount. */
+  feeChange?: { fromPaise: number; toPaise: number; by: string; at: string; reason: string };
 };
 
 export type TallyView = {
@@ -282,7 +354,39 @@ export type TallyView = {
   entries: TallyEntry[];
 };
 
-export type Procedure = { id: string; name: string; pricePaise?: number };
+/** The heading an item is picked under on the tally. */
+export type TallyItemGroup = 'PROCEDURE' | 'SCAN' | 'LAB';
+
+export type Procedure = { id: string; name: string; group: TallyItemGroup; pricePaise?: number };
+
+/** An inpatient procedure item as IPD setup lists it. Prices are shared by all branches. */
+export type ProcedureItem = {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  /** Used items keep their name. */
+  used: boolean;
+  pricePaise: number | null;
+  next: { pricePaise: number; effectiveFrom: string } | null;
+};
+
+/** `canEdit`: the caller holds the setup right in every branch. */
+export type ProcedureList = { today: string; canEdit: boolean; items: ProcedureItem[] };
+
+export type ProcedurePrices = {
+  items: { id: string; amountPaise: number; effectiveFrom: string; createdByName: string | null }[];
+};
+
+/** A lab test that can be moved to procedures, with the OPD orders still waiting for it (all branches). */
+export type MovableTest = {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  pricePaise: number | null;
+  waitingOrders: number;
+};
 
 export type UnsignedDay = {
   admissionId: string;
@@ -317,6 +421,14 @@ export type RefundRequest = {
   decidedBy: string | null;
   decisionNote: string | null;
   refundNumber: string | null;
+  /** Refunded by one person, with no second approval. */
+  direct?: boolean;
+};
+
+/** How a refund by one person would go back. */
+export type RefundSplit = {
+  amountPaise: number;
+  lines: { modeCode: string; modeName: string; requiresReference: boolean; amountPaise: number }[];
 };
 
 /** A request on the approvals screen. */
@@ -334,6 +446,8 @@ export type DecidedRefund = {
   decidedBy: string | null;
   decisionNote: string | null;
   refundNumber: string | null;
+  /** Refunded by one person, with no second approval. */
+  direct?: boolean;
 };
 
 export type WaitingRefund = DecidedRefund & {
@@ -382,7 +496,53 @@ export type AdmissionChange = {
   fields: { field: string; old: string | boolean | null; new: string | boolean | null }[];
 };
 
+export type CancelRequestStatus = 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'CLOSED';
+
+export type AdmissionCancelRequest = {
+  id: string;
+  status: CancelRequestStatus;
+  reason: string;
+  at: string;
+  by: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  note: string | null;
+};
+
+export type DecidedCancel = {
+  id: string;
+  admissionId: string;
+  ipNumber: string;
+  patientName: string;
+  reason: string;
+  status: CancelRequestStatus;
+  requestedAt: string;
+  requestedBy: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+};
+
+export type WaitingCancel = DecidedCancel & {
+  /** Asked for by the caller, who therefore cannot decide it. */
+  mine: boolean;
+  bed: BedPlace | null;
+  /** Only for who may see charges: what approving takes back. */
+  dailyChargesPaise?: number;
+  /** Tally entries no doctor can sign once the admission is cancelled. */
+  unsignedTally: number;
+};
+
+export type CancelList = {
+  counts: { waiting: number; approvedThisMonth: number; declinedThisMonth: number };
+  waiting: WaitingCancel[];
+  decided: DecidedCancel[];
+  moreDecided?: boolean;
+};
+
 export type AdmissionFile = {
+  /** Tests and scans ordered and not finished; sent only above zero. */
+  pendingOrders?: number;
   id: string;
   ipNumber: string;
   status: AdmissionStatus;
@@ -392,6 +552,8 @@ export type AdmissionFile = {
   /** Sent back with an edit: one made from an old screen is refused. */
   version: number;
   cancelled: { at: string; by: string; reason: string } | null;
+  /** Requests to cancel, the latest first. */
+  cancelRequests?: AdmissionCancelRequest[];
   changes: AdmissionChange[];
   source: string;
   reason: string;
@@ -416,6 +578,58 @@ export type AdmissionFile = {
   };
   consultantId: string;
   consultantName: string;
+  consultantCannotSign?: true;
   bed: BedPlace | null;
   history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];
+};
+
+export type OrderStatus =
+  'WAITING' | 'IN_PROGRESS' | 'DONE' | 'REPORT_READY' | 'NOT_DONE' | 'CANCELLED';
+
+export type OrderGroup = 'SCAN' | 'LAB';
+
+/** A test or scan raised from the patient file. `pricePaise` only with ipd.charges.read. */
+export type IpdOrderRow = {
+  id: string;
+  chargeItemId: string;
+  name: string;
+  group: OrderGroup;
+  orderedAt: string;
+  orderedBy: string;
+  doctorName: string;
+  note: string | null;
+  emergency: boolean;
+  status: OrderStatus;
+  pricePaise?: number;
+  done: { by: string; at: string } | null;
+  cancelled: { by: string; at: string; reason: string } | null;
+  canMarkDone: boolean;
+  canCancel: boolean;
+  hasReport: boolean;
+  reportOpened: boolean;
+};
+
+export type OrdersView = {
+  open: boolean;
+  orders: IpdOrderRow[];
+  canRaise: boolean;
+  doctors?: IpdDoctor[];
+  consultantId?: string;
+  myDoctorId?: string | null;
+  waitingOpd?: { orderId: string; name: string; group: OrderGroup; orderedAt: string }[];
+};
+
+/** A test or scan that may be ordered, with what is already there for this patient. */
+export type OrderItem = {
+  id: string;
+  code: string;
+  name: string;
+  group: OrderGroup;
+  pricePaise?: number;
+  alreadyOrdered: boolean;
+  inTally: boolean;
+  paidScanBill: string | null;
+  partRefundedScanBill: string | null;
+  paidTestBill: string | null;
+  waitingOpd: boolean;
 };

@@ -6,7 +6,7 @@ import { NewAdmissionScreen } from '@/components/ipd/new-admission';
 import { PatientFile } from '@/components/ipd/patient-file';
 import { staffCopy } from '@/config/staff-copy';
 import { banner, lineOf } from '@/test/form-errors';
-import { hospitalLocalToIso } from '@/lib/format-datetime';
+import { formatDate, formatDateAndTime, hospitalLocalToIso } from '@/lib/format-datetime';
 import type { AdmissionFile, BedBoard } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
@@ -78,6 +78,32 @@ const beds: BedBoard = {
       admittedAt: '2026-11-24T04:00:00.000Z',
     },
   ],
+};
+
+const emptyAccount = {
+  open: true,
+  admittedOn: '2026-11-20',
+  today: '2026-11-24',
+  postedPaise: 0,
+  pendingPaise: 0,
+  chargesPaise: 0,
+  discountPaise: 0,
+  balancePaise: 0,
+  discountAboveCharges: false,
+  billAlertPaise: 0,
+  billAlert: false,
+  depositPaise: 0,
+  refundedPaise: 0,
+  depositHeldPaise: 0,
+  toPayPaise: 0,
+  deposits: [],
+  refundablePaise: 0,
+  refunds: [],
+  refundRequests: [],
+  unsigned: [],
+  pending: [],
+  charges: [],
+  discounts: [],
 };
 
 const file: AdmissionFile = {
@@ -544,7 +570,11 @@ describe('Admissions list and patient file', () => {
       discounts: [],
     };
     const without = render(view());
-    expect(screen.queryByRole('tab')).toBeNull();
+    // the Orders tab is for everyone who may open the file; Charges is not
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      staffCopy.ipd.file.tabOverview,
+      staffCopy.ipd.file.tabOrders,
+    ]);
     without.unmount();
     // the page passes the account from the start, never later
     const money = { initial: account, errorCode: null, canWrite: false, canApprove: false };
@@ -773,7 +803,7 @@ describe('Admissions list and patient file', () => {
     );
   });
 
-  it('edits the billing type: the recorded one is pressed, and a change is sent', async () => {
+  it('shows the billing type on Edit details without buttons: it has its own window', async () => {
     get.mockImplementation((path: string) =>
       Promise.resolve({ ok: true, data: path === 'doctors' ? { items: [] } : file }),
     );
@@ -782,20 +812,36 @@ describe('Admissions list and patient file', () => {
       fireEvent.click(button(copy.file.edit)!);
     });
     const dialog = screen.getByRole('dialog');
-    const group = within(dialog).getByRole('group', { name: copy.admit.billing });
-    const press = (name: string) => within(group).getByRole('button', { name });
-    expect(press(copy.admit.selfPay).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(press(copy.admit.insurance));
+    expect(within(dialog).queryByRole('group', { name: copy.admit.billing })).toBeNull();
+    expect(within(dialog).getByText(copy.admit.selfPay)).toBeTruthy();
+  });
+
+  it('changes the billing type in its own window, and only with a reason', async () => {
+    get.mockResolvedValue({ ok: true, data: file });
+    render(view({ canBilling: true }));
+    await act(async () => {
+      fireEvent.click(button(staffCopy.ipd.billingChange.action)!);
+    });
+    const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText(copy.admit.insurer), {
       target: { value: 'National Insurance' },
     });
-    await act(async () => {
+    const save = () =>
       fireEvent.click(within(dialog).getByRole('button', { name: copy.setup.save }));
+    await act(async () => {
+      save();
+    });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(staffCopy.ipd.billingChange.reason), {
+      target: { value: 'Card brought in later' },
+    });
+    await act(async () => {
+      save();
     });
     expect(send).toHaveBeenCalledWith(
-      'PUT',
-      'admissions/adm-1/details',
-      expect.objectContaining({ insured: true, insurerName: 'National Insurance' }),
+      'POST',
+      'admissions/adm-1/billing',
+      expect.objectContaining({ insured: true, reason: 'Card brought in later' }),
     );
   });
 
@@ -821,6 +867,94 @@ describe('Admissions list and patient file', () => {
     );
     expect(screen.getByText('Insurance: No to Yes')).toBeTruthy();
     expect(screen.getByText('Referred by: nothing to Dr. Kavya Shetty')).toBeTruthy();
+  });
+
+  describe('a corrected admission time', () => {
+    const recorded = '2026-11-22T06:00:00.000Z';
+    const corrected = '2026-11-20T03:30:00.000Z';
+    const moved = '2026-11-23T06:00:00.000Z';
+    const stays = (first: string) => [
+      { ...file.history[0]!, from: first, to: moved },
+      { ...file.history[0]!, id: 'h2', bedId: 'b-1', bedNo: 1, from: moved, reason: 'Nearer' },
+    ];
+    const changed: AdmissionFile = {
+      ...file,
+      admittedAt: corrected,
+      recordedAdmittedAt: recorded,
+      history: stays(recorded),
+    };
+    const rowsOf = (name: string) =>
+      within(screen.getByRole('table', { name }))
+        .getAllByRole('row')
+        .map((r) => r.textContent);
+
+    it('starts the first bed stay at the corrected time; the records keep theirs', () => {
+      render(view({ initial: changed, canAllot: true }));
+      const history = rowsOf(copy.file.history);
+      expect(history[1]).toContain(formatDateAndTime(corrected));
+      expect(history[1]).not.toContain(formatDateAndTime(recorded));
+      expect(history[2]).toContain(formatDateAndTime(moved));
+      // the activity list says what was recorded, and when
+      const bedGiven = rowsOf(copy.file.activity).find((r) =>
+        r?.includes(fill(copy.file.eventBed, { bed: 'Men ward, bed 2' })),
+      );
+      expect(bedGiven).toContain(formatDateAndTime(recorded));
+      const label = screen.getByText(copy.file.recordedLabel);
+      expect(label.nextElementSibling?.textContent).toBe(formatDateAndTime(recorded));
+      // the move window keeps the stored time of the stay it is in: a move before it is refused
+      fireEvent.click(screen.getByRole('button', { name: copy.file.transfer }));
+      expect(screen.getByRole('dialog').textContent).toContain(
+        fill(copy.file.since, { date: formatDate(moved) }),
+      );
+    });
+
+    it('keeps the stored time of a first stay that is still the current one, in the move window', () => {
+      render(
+        view({
+          initial: { ...changed, history: [{ ...file.history[0]!, from: recorded }] },
+          canAllot: true,
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: copy.file.transfer }));
+      expect(screen.getByRole('dialog').textContent).toContain(
+        fill(copy.file.since, { date: formatDate(recorded) }),
+      );
+    });
+
+    it('leaves a bed given after admission at its own time', () => {
+      const later = '2026-11-22T09:00:00.000Z';
+      render(view({ initial: { ...changed, history: stays(later) } }));
+      expect(rowsOf(copy.file.history)[1]).toContain(formatDateAndTime(later));
+    });
+
+    it('moves the room history and the "Admitted to" line of the tally to the corrected day', async () => {
+      get.mockImplementation((path: string) =>
+        Promise.resolve(
+          path === 'admissions/adm-1/tally'
+            ? {
+                ok: true,
+                data: { open: true, admittedOn: '2026-11-20', today: '2026-11-24', entries: [] },
+              }
+            : { ok: true, data: { items: [] } },
+        ),
+      );
+      const money = {
+        initial: emptyAccount,
+        errorCode: null,
+        canWrite: false,
+        canApprove: false,
+      };
+      render(view({ initial: changed, money, tally: { canWrite: false, canSign: false } }));
+      fireEvent.click(screen.getByRole('tab', { name: copy.file.tabCharges }));
+      expect(rowsOf(copy.money.roomHistory)[1]).toContain(formatDateAndTime(corrected));
+      fireEvent.click(screen.getByRole('tab', { name: copy.tally.tab }));
+      const table = await screen.findByRole('table', { name: copy.tally.record });
+      const days = [...table.querySelectorAll('.tally-day-name')].map((d) => d.textContent);
+      expect(days).toEqual([
+        `23 Nov${fill(copy.tally.movedTo, { bed: 'Men ward, bed 1' })}`,
+        `20 Nov${fill(copy.tally.admittedTo, { bed: 'Men ward, bed 2' })}`,
+      ]);
+    });
   });
 
   it('the slip carries the IP number and the bed, and no amounts', () => {

@@ -17,6 +17,10 @@ export const ipdRouteWords: Words = {
     'Sent a bed transfer again: nothing changed',
     'move a patient to another bed',
   ],
+  'POST /ipd/admissions/:id/billing': [
+    'Saved a billing type again: nothing changed',
+    'change a billing type',
+  ],
   'PUT /ipd/admissions/:id/details': [
     'Saved admission details again: nothing changed',
     'change admission details',
@@ -28,6 +32,18 @@ export const ipdRouteWords: Words = {
   'POST /ipd/admissions/:id/cancel': [
     'Sent a cancellation again: nothing changed',
     'cancel an admission',
+  ],
+  'POST /ipd/admissions/:id/cancellation-requests': [
+    'Sent a request to cancel again: nothing changed',
+    'ask to cancel an admission',
+  ],
+  'POST /ipd/cancellation-requests/:id/approve': [
+    'Sent a cancellation approval again: nothing changed',
+    'approve a request to cancel an admission',
+  ],
+  'POST /ipd/cancellation-requests/:id/reject': [
+    'Sent a cancellation refusal again: nothing changed',
+    'decline a request to cancel an admission',
   ],
   'POST /ipd/beds/:id/cleaned': [
     'Marked a bed cleaned again: nothing changed',
@@ -63,6 +79,14 @@ export const ipdRouteWords: Words = {
     'Sent a refund refusal again: nothing changed',
     'decline a deposit refund',
   ],
+  'POST /ipd/admissions/:id/refund-now': [
+    'Sent a one-person refund again: nothing changed',
+    'refund a deposit alone',
+  ],
+  'PUT /ipd/settings/refund-limit': [
+    'Saved the refund alone limit again: nothing changed',
+    'change the refund alone limit',
+  ],
   'POST /ipd/admissions/:id/tally': [
     'Sent a tally entry again: nothing changed',
     'write a tally entry',
@@ -71,6 +95,22 @@ export const ipdRouteWords: Words = {
   'POST /ipd/tally/:id/reverse': [
     'Sent a take back again: nothing changed',
     'take back a tally entry',
+  ],
+  'POST /ipd/tally/:id/fee': [
+    'Sent a visit amount again: nothing changed',
+    'change the amount of a visit',
+  ],
+  'POST /ipd/visiting-doctors/:id/active': [
+    'Switched a visiting doctor again: nothing changed',
+    'switch a visiting doctor off or on',
+  ],
+  'POST /ipd/visiting-doctors/:id/login': [
+    'Linked a login again: nothing changed',
+    'link a login to a visiting doctor',
+  ],
+  'POST /ipd/visiting-doctors/:id/login/end': [
+    'Ended a login link again: nothing changed',
+    'end a visiting doctor login link',
   ],
   'POST /ipd/tally/:id/take-back': [
     'Sent a removal from the bill again: nothing changed',
@@ -101,6 +141,36 @@ export const ipdRouteWords: Words = {
     'change the inpatient amounts',
   ],
   'PUT /ipd/visit-fees/:id': ['Saved a visit fee again: nothing changed', 'change a visit fee'],
+  'POST /ipd/procedure-items': ['Sent a procedure again: nothing changed', 'add a procedure'],
+  'PUT /ipd/procedure-items/:id': [
+    'Saved a procedure again: nothing changed',
+    'change a procedure',
+  ],
+  'POST /ipd/procedure-items/:id/prices': [
+    'Saved a procedure price again: nothing changed',
+    'change a procedure price',
+  ],
+  'POST /ipd/procedure-items/:id/move': [
+    'Sent a move to procedures again: nothing changed',
+    'move a lab test to procedures',
+  ],
+  'POST /ipd/admissions/:id/orders': [
+    'Sent an inpatient order again: nothing changed',
+    'raise an inpatient order',
+  ],
+  'POST /ipd/admissions/:id/orders/move': [
+    'Sent a move to the admission again: nothing changed',
+    'move a waiting test to the admission',
+  ],
+  'POST /ipd/orders/:id/done': ['Marked a test done again: nothing changed', 'mark a test done'],
+  'POST /ipd/orders/:id/cancellation': [
+    'Sent an order cancellation again: nothing changed',
+    'cancel an inpatient order',
+  ],
+  'POST /ipd/scans/:id/not-done': [
+    'Marked a scan not done again: nothing changed',
+    'mark a scan not done',
+  ],
 };
 
 /**
@@ -239,6 +309,7 @@ export const routeTried: Record<string, string> = {
   'POST /opd/visits/:id/consultation/ink/:field/convert': 'turn handwriting into text',
   'POST /opd/visits/:id/investigation-bills': 'bill tests',
   'PUT /opd/visits/:id/investigations': 'save test orders',
+  'POST /opd/visits/:id/investigations/not-taken': 'mark tests as not taken',
   'PUT /opd/visits/:id/prescription': 'save a prescription',
   'PUT /opd/visits/:id/reception-symptoms': 'save symptoms told at reception',
   'POST /opd/visits/:id/start': 'start a consultation',
@@ -333,7 +404,18 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/bed-board': 'open the bed board',
   'GET /ipd/receipts/:id/print': 'print a deposit receipt',
   'GET /ipd/refund-requests': 'open the refund approvals',
+  'GET /ipd/cancellation-requests': 'open the cancellation requests',
+  'GET /ipd/admissions/:id/refund-now': 'open a refund by one person',
+  'GET /ipd/waiting/refunds': 'count the waiting deposit refunds',
+  'GET /ipd/waiting/cancellations': 'count the requests to cancel an admission',
+  'GET /ipd/waiting/discounts': 'count the discounts above charges',
+  'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
+  'GET /ipd/tally/patients': 'open their own patients',
+  'GET /ipd/visiting-doctors': 'open the visiting doctors',
+  'GET /ipd/admissions/:id/orders': 'see inpatient orders',
+  'GET /ipd/admissions/:id/order-items': 'open the order window',
+  'GET /ipd/admissions/:id/orders/:orderId/report': 'open a report from a patient file',
 };
 
 /** Why something was refused, completing "Refused: …". By the API's reason code or error code. */
@@ -341,6 +423,25 @@ export const refusalWords: Record<string, string> = {
   NO_PERMISSION: 'no permission',
   MODULE_OFF: 'this module is switched off for the branch',
   IPD_NOT_FOUND: 'the record was not found',
+  ALREADY_ORDERED: 'it is already ordered for this patient',
+  CANCEL_NEEDS_ADMIN: 'only an Admin can cancel that order',
+  DONE_ON_WORK_LIST: 'a scan is marked done on the scan work list',
+  HAS_ORDERS: 'tests or scans are still ordered',
+  IN_TALLY: 'it is also written in the billing tally',
+  ITEM_UNKNOWN: 'that test or scan is not available',
+  NO_PRICE: 'there is no price for it today',
+  OPD_ORDER_NOT_WAITING: 'the outpatient test was no longer waiting',
+  ORDER_CHARGE: 'a charge of an order goes back with the order',
+  ORDER_CLOSED: 'the order was already finished or cancelled',
+  PAID_AT_COUNTER: 'it is already paid at the counter',
+  WAITING_AT_OPD: 'it is waiting to be billed from an outpatient visit',
+  PATIENT_ADMITTED: 'the patient is admitted',
+  ORDERED_ON_ADMISSION: 'it is already charged to the admission',
+  SCAN_DONE: 'the scan is already done',
+  SCAN_PAID_AT_COUNTER: 'the scan is already paid at the counter',
+  SCAN_PART_REFUNDED: 'the scan was paid on a partly refunded bill',
+  SCAN_STARTED: 'the scan had already started',
+  SHEETS_NEEDED: 'no permission to read reports from the file',
   MASTER_NOT_FOUND: 'the record was not found',
 
   // what was sent
@@ -379,10 +480,12 @@ export const refusalWords: Record<string, string> = {
 
   // what was already saved
   ADMISSION_CANCELLED: 'the admission is cancelled',
+  CANCELLATION_ALREADY_ASKED: 'a request to cancel was already waiting',
   ADMISSION_CLOSED: 'the admission is closed',
   ALREADY_DECIDED: 'it had already been decided',
   ALREADY_IN_A_BED: 'the patient already has a bed',
   ALREADY_REVERSED: 'it was already reversed',
+  AMOUNT_CHANGED: 'the amount had changed meanwhile',
   BED_BEING_CLEANED: 'the bed is being cleaned',
   BED_CHANGED: 'the patient had moved meanwhile',
   BED_NOT_FREE_THEN: 'the bed was not free at that time',
@@ -411,6 +514,17 @@ export const refusalWords: Record<string, string> = {
   NOT_SIGNED: 'the entry is not signed',
   NOT_YOUR_ENTRY: 'the entry belongs to another doctor',
   NO_DOCTOR_PROFILE: 'only a doctor can sign',
+  VISITING_PHONE_TAKEN: 'a visiting doctor with that phone number is already saved',
+  BILLING_TYPE_ELSEWHERE: 'the billing type is changed in its own window',
+  CANNOT_SIGN: 'that login cannot sign here now',
+  NOT_A_VISIT: 'only a visit has an amount to change',
+  STAFF_VISIT: "only a visiting doctor's visit has an amount to change",
+  ALREADY_LINKED: 'that doctor already has a login',
+  LOGIN_IN_USE: 'that login is linked to another doctor',
+  LOGIN_IS_STAFF_DOCTOR: 'that login belongs to a doctor of the hospital',
+  LOGIN_NOT_VISITING_ONLY: 'that login holds more than the Visiting doctor role',
+  VISITING_SWITCHED_OFF: 'that doctor is switched off',
+  NOT_LINKED: 'that doctor has no login',
   NO_PROCEDURE_PRICE: 'the test or procedure has no price',
   NO_VISIT_FEE: 'the doctor has no visit fee set',
   NUMBER_SERIES_NOT_CONFIGURED: 'the numbering is not set up',
@@ -418,11 +532,22 @@ export const refusalWords: Record<string, string> = {
   OWN_REQUEST: 'the person who asked cannot also decide it',
   PATIENT_ALREADY_ADMITTED: 'the patient is already admitted',
   REFUND_ABOVE_REFUNDABLE: 'it is more than can be returned',
+  REFUND_ABOVE_ALONE_LIMIT: 'it is more than one person may refund alone',
   REFUND_PLAN_CHANGED: 'the payment modes had changed meanwhile',
   REQUEST_KEY_REUSED: 'the request had already been sent',
   RULE_REFUSED: 'a safety rule of the records refused it',
   SAME_BED: 'the patient is already in that bed',
   TALLY_CHARGE: 'tally charges are reversed from the tally',
+  CODE_INVALID: 'the code held characters that are not allowed',
+  CODE_USED: 'the code is already used',
+  DATE_TOO_FAR: 'the date is too far ahead',
+  DATE_BEFORE_LATEST: 'a price from a later date is already set',
+  VERSION_EXISTS: 'a price already starts on that date',
+  ITEM_USED: 'it has been used, so its name stays',
+  ITEM_SWITCHED_OFF: 'it is switched off',
+  NOT_MOVABLE: 'only a lab test can be moved to procedures',
+  ORDERS_WAITING: 'outpatient orders are still waiting for it',
+  ORDERS_NOT_AVAILABLE: 'those tests were no longer waiting',
 
   // a "not allowed" that has a reason of its own
   SELF_APPROVAL_FORBIDDEN: 'the person who asked cannot also approve it',
@@ -473,6 +598,7 @@ export const refusalFieldNames: Record<string, string> = {
   beds: 'the number of beds',
   categoryId: 'the room category',
   chargeItemId: 'the test or procedure',
+  code: 'the code',
   consultantId: 'the consultant',
   count: 'the count',
   currentPassword: 'the current password',
@@ -490,6 +616,7 @@ export const refusalFieldNames: Record<string, string> = {
   patientId: 'the patient',
   paymentModeCode: 'the payment mode',
   prefix: 'the prefix',
+  pricePaise: 'the price',
   quantity: 'the quantity',
   ratePaise: 'the rate',
   reason: 'the reason',

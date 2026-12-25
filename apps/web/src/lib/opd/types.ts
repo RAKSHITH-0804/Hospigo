@@ -105,6 +105,8 @@ export type VisitView = {
     ageYears: number | null;
     age: { years: number; months: number; days: number } | null;
   };
+  /** Set only on the visit of an inpatient order. */
+  inpatientIpNumber?: string;
   /** Null only for a reception scan order of a walk-in (visitType SCAN_ORDER). */
   doctor: { id: string; code: string; name: string } | null;
   previousVisitId: string | null;

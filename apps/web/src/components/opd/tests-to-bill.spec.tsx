@@ -226,6 +226,44 @@ describe('reception: tests to bill', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('when the patient takes none, marks them not taken with no bill and no money', async () => {
+    const NOT_TAKEN = 'POST /api/staff/opd/visits/visit-1/investigations/not-taken';
+    api({ [NOT_TAKEN]: () => json({ orders: [] }), [PENDING]: () => json(list()) });
+    renderScreen();
+    open();
+    fireEvent.click(screen.getByLabelText('Patient will take Blood test'));
+    fireEvent.click(screen.getByLabelText('Patient will take Scan'));
+    type('Why is Blood test not taken?', 'Done elsewhere');
+    expect(screen.queryByRole('button', { name: copy.markNotTaken })).toBeNull();
+    type('Why is Scan not taken?', 'Not coming');
+    expect(screen.queryByText(copy.noneTaken)).toBeNull();
+    expect(screen.queryByText(pay.paymentHeading)).toBeNull();
+    await click(copy.markNotTaken);
+    expect(bodies(NOT_TAKEN)).toEqual([
+      {
+        notTaken: [
+          { orderId: 'o1', reason: 'Done elsewhere' },
+          { orderId: 'o2', reason: 'Not coming' },
+        ],
+      },
+    ]);
+    expect(bodies(BILL)).toEqual([]);
+    expect(screen.getByText(copy.declinedTitle)).toBeTruthy();
+    expect(sent()).toContain(PENDING);
+  });
+
+  it('a test with no price can be marked not taken when a reason is written', async () => {
+    const NOT_TAKEN = 'POST /api/staff/opd/visits/visit-1/investigations/not-taken';
+    api({ [NOT_TAKEN]: () => json({ orders: [] }), [PENDING]: () => json(list()) });
+    const v = visit();
+    v.orders = [{ ...v.orders[1]!, pricePaise: null }];
+    renderScreen(list(v));
+    open();
+    type('If Scan is not taken, write why', 'Not coming');
+    await click(copy.markNotTaken);
+    expect(bodies(NOT_TAKEN)).toEqual([{ notTaken: [{ orderId: 'o2', reason: 'Not coming' }] }]);
+  });
+
   it('a test with no price is shown with a warning, cannot be ticked and is never sent', async () => {
     api({ [BILL]: () => json(billed()), [PENDING]: () => json(list()) });
     const v = visit();
