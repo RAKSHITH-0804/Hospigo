@@ -190,6 +190,74 @@ describe('Pharmacy money in the daily collection (HTTP, hospigo_test)', () => {
     leftOut((await report(person.token(k.A.main)).expect(200)).body, 'NOT_ALLOWED');
   });
 
+  it('puts payments and refunds on each side of midnight on their own day, by the hospital zone', async () => {
+    // two past days; midnight in Asia/Kolkata is 18:30 UTC, so a day taken in UTC would merge the two sides
+    const dayAt = (ago: number) =>
+      new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const [first, second] = [dayAt(4), dayAt(3)];
+    const lastSecond = new Date(`${first}T18:29:59Z`);
+    const midnight = new Date(`${first}T18:30:00Z`);
+    const medicine = await k.medicine({ name: 'Billing Night', gstRateBp: 500 });
+    await k.receive(medicine.id, await k.supplier(), { enteredQuantity: 20 });
+    const sell = async (strips: number) => {
+      const sale = await post(k.t.pharmacist, '/pharmacy/sales', {
+        lines: [{ medicineId: medicine.id, unit: 'STRIP', quantity: strips }],
+        payments: [{ paymentModeId: k.modes.cash, amountPaise: strips * 10_000 }],
+      });
+      expect(sale.status).toBe(201);
+      return sale.body.id as string;
+    };
+    const giveBack = async (saleId: string, strips: number) => {
+      const back = await post(k.t.admin, `/pharmacy/sales/${saleId}/returns`, {
+        reason: 'Wrong strength',
+        lines: [{ lineNo: 1, unit: 'STRIP', quantity: strips }],
+        refunds: [{ paymentModeId: k.modes.cash, amountPaise: strips * 10_000 }],
+      });
+      expect(back.status).toBe(201);
+    };
+    const early = await sell(3);
+    await giveBack(early, 1);
+    const late = await sell(5);
+    await giveBack(early, 2);
+
+    // the database dates this money with its own clock and keeps the rows unchanged, so the owner moves them
+    const move = (amounts: number[], at: Date) =>
+      k.owner.$transaction(async (tx) => {
+        for (const [table, column] of [
+          ['pharmacy_sale_payments', 'paid_at'],
+          ['pharmacy_return_refunds', 'created_at'],
+          ['pharmacy_ledger_entries', 'posted_at'],
+        ] as const) {
+          await tx.$executeRawUnsafe(`ALTER TABLE ${table} DISABLE TRIGGER ${table}_refuse_update`);
+          await tx.$executeRawUnsafe(
+            `UPDATE ${table} SET ${column} = $1
+              WHERE sale_id = ANY($2) AND amount_paise = ANY($3)
+              ${table === 'pharmacy_ledger_entries' ? "AND entry_type IN ('PAYMENT', 'REFUND')" : ''}`,
+            at,
+            [early, late],
+            amounts,
+          );
+          await tx.$executeRawUnsafe(`ALTER TABLE ${table} ENABLE TRIGGER ${table}_refuse_update`);
+        }
+      });
+    await move([30_000, 10_000], lastSecond);
+    await move([50_000, 20_000], midnight);
+
+    for (const [date, collectedPaise, refundedPaise] of [
+      [first, 30_000, 10_000],
+      [second, 50_000, 20_000],
+    ] as const) {
+      expect((await report(both, { date }).expect(200)).body.pharmacy).toMatchObject({
+        status: 'INCLUDED',
+        payments: 1,
+        refunds: 1,
+        collectedPaise,
+        refundedPaise,
+        ledger: { paymentPaise: collectedPaise, refundPaise: refundedPaise, matches: true },
+      });
+    }
+  });
+
   it('leaves the files without pharmacy money', async () => {
     const get = (kind: string) =>
       k.http().get(`/opd/reports/daily-collection.${kind}`).set(k.as(both)).query({ date: today });
