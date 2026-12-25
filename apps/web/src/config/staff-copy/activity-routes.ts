@@ -145,6 +145,10 @@ export const ipdRouteWords: Words = {
     'change the inpatient amounts',
   ],
   'PUT /ipd/visit-fees/:id': ['Saved a visit fee again: nothing changed', 'change a visit fee'],
+  'PUT /ipd/settings/earlier-results': [
+    'Saved the days of earlier results again: nothing changed',
+    'change how far back earlier results go',
+  ],
   'POST /ipd/procedure-items': ['Sent a procedure again: nothing changed', 'add a procedure'],
   'PUT /ipd/procedure-items/:id': [
     'Saved a procedure again: nothing changed',
@@ -420,6 +424,8 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/admissions/:id/orders': 'see inpatient orders',
   'GET /ipd/admissions/:id/order-items': 'open the order window',
   'GET /ipd/admissions/:id/orders/:orderId/report': 'open a report from a patient file',
+  'GET /ipd/admissions/:id/earlier-results': 'see results from before an admission',
+  'GET /ipd/admissions/:id/earlier-results/:orderId/report': 'open an earlier report',
 };
 
 /** Why something was refused, completing "Refused: …". By the API's reason code or error code. */

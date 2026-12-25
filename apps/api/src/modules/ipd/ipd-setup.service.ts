@@ -6,6 +6,7 @@ import { OPD_SETTINGS_DEFAULTS } from '../opd-masters/opd-settings.defaults';
 import { localDate } from '../opd-prices/local-date';
 import { isSuperAdmin } from '../staff/account-guard';
 import type { IpdActor } from './ipd-actor';
+import { IpdEarlierResultsService } from './ipd-earlier-results.service';
 import { conflict, invalid, isUniqueViolation, notFound } from './ipd-errors';
 import { IpdOccupancy, type BedScope } from './ipd-occupancy';
 import {
@@ -28,7 +29,7 @@ import {
   visitingSigners,
 } from './ipd-doctors';
 import { parseVisitFee } from './ipd-tally.rules';
-import { IPD_AUDIT, IPD_LIMITS } from './ipd.config';
+import { EARLIER_RESULTS, IPD_AUDIT, IPD_LIMITS } from './ipd.config';
 
 const dayOf = (value: Date): string => value.toISOString().slice(0, 10);
 const asDate = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
@@ -56,6 +57,7 @@ export class IpdSetupService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly occupancy: IpdOccupancy,
+    private readonly earlier: IpdEarlierResultsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -97,6 +99,7 @@ export class IpdSetupService {
 
   async view(actor: IpdActor) {
     const where = { tenantId: actor.tenantId, branchId: actor.branchId };
+    const canEditDays = await this.earlier.canEditDays();
     return this.tenantDb.withTenant(async (tx) => {
       const today = await this.today(tx, actor.tenantId);
       const [categories, wards, settings, doctors, fees, superAdmin] = await Promise.all([
@@ -176,6 +179,13 @@ export class IpdSetupService {
         refundAloneLimit: {
           limitPaise: settings?.adminRefundAloneLimitPaise ?? null,
           canEdit: superAdmin,
+        },
+        /** How far back "Results from before this admission" looks: one number for the hospital. */
+        earlierResults: {
+          days: await this.earlier.days(tx, actor.tenantId),
+          minDays: EARLIER_RESULTS.minDays,
+          maxDays: EARLIER_RESULTS.maxDays,
+          canEdit: canEditDays,
         },
         /** True once an outside doctor is saved: the screen then lists them. */
         hasVisitingDoctors: saved.length > 0,

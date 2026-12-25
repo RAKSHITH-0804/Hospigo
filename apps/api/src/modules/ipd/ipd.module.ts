@@ -14,6 +14,8 @@ import { IpdCancelRequestsController } from './ipd-cancel-requests.controller';
 import { IpdCancelRequestsService } from './ipd-cancel-requests.service';
 import { IpdDepositsController } from './ipd-deposits.controller';
 import { IpdDepositsService } from './ipd-deposits.service';
+import { IpdEarlierResultsController } from './ipd-earlier-results.controller';
+import { IpdEarlierResultsService } from './ipd-earlier-results.service';
 import { IpdOccupancy } from './ipd-occupancy';
 import { IpdOrdersController } from './ipd-orders.controller';
 import { IpdOrdersService } from './ipd-orders.service';
@@ -45,6 +47,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdCancelRequestsController,
     IpdOrdersController,
     IpdVisitingController,
+    IpdEarlierResultsController,
   ],
   providers: [
     { provide: CLOCK, useClass: SystemClock },
@@ -61,6 +64,7 @@ import { IpdWaitingService } from './ipd-waiting.service';
     IpdCancelRequestsService,
     IpdOrdersService,
     IpdVisitingService,
+    IpdEarlierResultsService,
   ],
   // the Home dashboard shows the same numbers
   exports: [IpdWaitingService],
