@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -280,9 +279,9 @@ export function AdmissionsList({
         </SelectField>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <IpdCard
-        title={copy.title}
-        actions={
+      {/* the page title already says Admissions: the card is named for screen readers only */}
+      <section className="form-card" aria-label={copy.title}>
+        <div className="form-card-head">
           <div className="ipd-search">
             <SearchBox
               label={copy.search}
@@ -291,8 +290,7 @@ export function AdmissionsList({
               onChange={(e) => change({ q: e.target.value })}
             />
           </div>
-        }
-      >
+        </div>
         {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}
         {data && data.items.length > 0 ? (
           <DataTable<AdmissionListItem>
@@ -316,7 +314,7 @@ export function AdmissionsList({
             onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
           />
         ) : null}
-      </IpdCard>
+      </section>
     </div>
   );
 }
