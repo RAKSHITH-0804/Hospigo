@@ -209,7 +209,7 @@ export const ipdCopy = {
     },
     backDates: {
       title: 'Back-dating an admission',
-      hint: 'How many days back an admission or a bed move may be dated; a corrected admission time is counted from the day the admission was entered. One number for the whole hospital, {min} to {max}.',
+      hint: 'How many days back an admission or a bed move may be dated; a corrected admission time is counted from when the admission was entered. A day is 24 hours. One number for the whole hospital, {min} to {max}.',
       days: 'Days',
       current: '{days} days',
       everyBranchOnly: 'Only someone who sets up Inpatient in every branch changes this.',
@@ -1135,7 +1135,7 @@ export const ipdCopy = {
       CHARGES_BEFORE_TIME:
         'A charge is dated before that. Reverse it first. A tally charge is taken back on the Billing tally: its doctor signs that, or an Admin takes it off.',
       CORRECTION_TOO_EARLY:
-        'That is more than {maxDays} days before the day this admission was entered.',
+        'That is more than {maxDays} days (of 24 hours) before this admission was entered.',
       PHONE_INVALID: 'Type a phone number with digits only.',
       CHOICE_INVALID: 'Choose from the list.',
       DOCTOR_UNKNOWN: 'Choose the admitting consultant.',

@@ -22,7 +22,6 @@ import {
   parseTimeCorrection,
   parseTransfer,
   withinBackDays,
-  withinCorrectionDays,
   type AdmissionDetails,
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
@@ -790,8 +789,7 @@ export class IpdAdmissionsService {
       const before = admittedTime(admission);
       let at = notBefore(input.at, admission.admittedAt);
       const days = await readHospitalNumber(tx, actor.tenantId, BACKDATE_DAYS);
-      const zone = await this.zone(tx, actor.tenantId);
-      withinCorrectionDays(at, admission.createdAt, days, zone);
+      withinBackDays('at', at, admission.createdAt, days, 'CORRECTION_TOO_EARLY');
       if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
       const first = await tx.ipdBedAssignment.findFirst({
         where: { tenantId: actor.tenantId, admissionId: id },
@@ -809,7 +807,7 @@ export class IpdAdmissionsService {
       }
       if (first?.toAt && at > first.toAt) return invalid('at', 'AFTER_FIRST_MOVE');
       // a charge a person or the tally dated cannot end up before the admission
-      const from = localDate(at, zone);
+      const from = localDate(at, await this.zone(tx, actor.tenantId));
       const charges = liveCharges(await chargesOf(tx, actor.tenantId, id));
       if (
         charges.some((c) => c.source !== 'DAILY' && c.chargeDate.toISOString().slice(0, 10) < from)

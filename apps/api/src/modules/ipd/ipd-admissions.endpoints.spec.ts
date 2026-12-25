@@ -830,16 +830,16 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     }).expect(400);
     expect(move.body.reason).toBe('DATE_TOO_OLD');
 
-    // the correction is counted from the day the admission was entered (today), not from its date four days ago
+    // the correction is counted from when the admission was entered (now), not from its date four days ago
     const path = `admissions/${a.id}/admitted-time`;
     const far = await post(path, c.admin, { version: 0, at: ago(10), reason: 'x' }).expect(400);
     expect(far.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
 
-    // back-dating it the full number again (twice over in all) is refused; the edge day is allowed
+    // back-dating it the full number again (twice over in all) is refused; the exact edge is allowed
     const later = await post(
       'admissions',
       c.reception,
-      body(c, await patient(c), { admittedAt: ago(5) }),
+      body(c, await patient(c), { admittedAt: ago(4) }),
     ).expect(201);
     const corrected = `admissions/${(later.body as { id: string }).id}/admitted-time`;
     for (const days of [10, 6]) {
@@ -855,15 +855,25 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
       const ancient = await post(corrected, c.admin, { version: 0, at, reason: 'x' }).expect(400);
       expect(ancient.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
     }
-    // five days before the day it was entered, at any time of that day
+    // five periods of 24 hours before it was entered, as for a new admission; later days do not move the edge
     clock.set(new Date(NOW.getTime() + 2 * 86_400_000));
-    await post(corrected, c.admin, { version: 0, at: ago(6), reason: 'x' }).expect(400);
-    await post(corrected, c.admin, {
-      version: 0,
-      at: new Date(Date.parse(ago(5)) - 60_000).toISOString(),
-      reason: 'x',
-    }).expect(200);
+    const beyond = new Date(Date.parse(ago(5)) - 60_000).toISOString();
+    const over = await post(corrected, c.admin, { version: 0, at: beyond, reason: 'x' }).expect(
+      400,
+    );
+    expect(over.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+    await post(corrected, c.admin, { version: 0, at: ago(5), reason: 'x' }).expect(200);
     clock.set(NOW);
+    // a new admission has the very same edge when it is entered
+    const early = await post(
+      'admissions',
+      c.reception,
+      body(c, await patient(c), { admittedAt: beyond }),
+    ).expect(400);
+    expect(early.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    await post('admissions', c.reception, body(c, await patient(c), { admittedAt: ago(5) })).expect(
+      201,
+    );
 
     // a press repeated after the number was lowered still gets its admission
     clock.set(new Date(NOW.getTime() + 1000));

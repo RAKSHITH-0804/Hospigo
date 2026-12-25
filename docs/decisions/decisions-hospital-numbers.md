@@ -12,12 +12,12 @@ touch bed-day counting, tax, the financial year or the IP number format.
   Each change is a new row. The limits are held by the API; a saved value outside them reads as the default. The
   database holds no back-dating limit of its own.
 - **One number for the hospital,** not per branch.
-- **Back-dating** covers admitting, giving a bed, moving and correcting the admission time. The first three are counted
-  from the moment of entry (periods of 24 hours). A correction is counted from the day the admission was **entered**
-  (the row's `created_at`), in days of the hospital's calendar, never from the admission time itself: an admission
-  dated 30 days back cannot be corrected a further 30 (owner's decision, 25 December 2026). Bed moves and giving a bed
-  never had that doubling. A repeated press of an admission already made is answered, even if the number was lowered since.
-  It does not change which days are charged.
+- **Back-dating** covers admitting, giving a bed, moving and correcting the admission time. All four count periods of 24
+  hours. The first three count from the moment of entry. A correction counts from the moment the admission was
+  **entered** (the row's `created_at`), so it reaches exactly as far back as a new admission could have then, and never
+  from the admission time itself: an admission dated 30 days back cannot be corrected a further 30 (owner's decision,
+  25 December 2026). Bed moves and giving a bed never had that doubling. A repeated press of an admission already made is
+  answered, even if the number was lowered since. It does not change which days are charged.
 - **Changing the long wait needs `opd.settings.write` in every branch** (owner's decision, 25 December 2026), the same
   check as the other hospital-wide day settings; the API answers 403 `BRANCH_SCOPE_FORBIDDEN`. Someone with the right
   in one branch still saves the other OPD rules when the value is unchanged, and sees the field read only.

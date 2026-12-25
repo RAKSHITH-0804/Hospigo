@@ -1,5 +1,4 @@
 import type { IpdAdmissionSource } from '../../generated/prisma';
-import { localDate, startOfLocalDay } from '../opd-prices/local-date';
 import { invalid, ipdError, IpdErrorCode } from './ipd-errors';
 import { fields, flag, idField, oneOf, optionalText, text } from './ipd-setup.rules';
 import { parseOutsideDoctor } from './ipd-visiting.rules';
@@ -34,32 +33,22 @@ export function moment(body: Record<string, unknown>, field: string, now: Date):
   return instant(value, field, now);
 }
 
-/** Whether `at` is more than the hospital's number of days before `from`. */
-const furtherBackThan = (at: Date, from: Date, days: number): boolean =>
-  at.getTime() < from.getTime() - days * 86_400_000;
-
-/** Refuses a time further back than the hospital allows; the refusal says how many days that is. */
-export function withinBackDays(field: string, at: Date | null, from: Date, days: number): void {
-  if (at && furtherBackThan(at, from, days)) {
-    throw ipdError(400, IpdErrorCode.INVALID, { field, reason: 'DATE_TOO_OLD', maxDays: days });
-  }
-}
-
 /**
- * A corrected admission time may be the hospital's number of days before the day the admission was ENTERED,
- * in days of the hospital's calendar. Never counted from the admission time itself, which may already be
- * back-dated: that would allow twice the number.
+ * Refuses a time more than the hospital's number of days (periods of 24 hours) before `from`; the refusal says
+ * how many days that is. A new admission and a bed move count from now. A corrected admission time counts from
+ * when the admission was ENTERED, so it reaches no further back than a new admission could have then. Never
+ * from the admission time itself, which may already be back-dated: that would allow twice the number.
  */
-export function withinCorrectionDays(at: Date, enteredAt: Date, days: number, zone: string): void {
-  const entered = Date.parse(localDate(enteredAt, zone));
-  const earliest = new Date(entered - days * 86_400_000).toISOString().slice(0, 10);
-  // compared as instants: a year below 1000 would sort after this one as text
-  if (at < startOfLocalDay(earliest, zone)) {
-    throw ipdError(400, IpdErrorCode.INVALID, {
-      field: 'at',
-      reason: 'CORRECTION_TOO_EARLY',
-      maxDays: days,
-    });
+export function withinBackDays(
+  field: string,
+  at: Date | null,
+  from: Date,
+  days: number,
+  reason: 'DATE_TOO_OLD' | 'CORRECTION_TOO_EARLY' = 'DATE_TOO_OLD',
+): void {
+  // compared as instants, so a year below 1000 is older than any limit
+  if (at && at.getTime() < from.getTime() - days * 86_400_000) {
+    throw ipdError(400, IpdErrorCode.INVALID, { field, reason, maxDays: days });
   }
 }
 
