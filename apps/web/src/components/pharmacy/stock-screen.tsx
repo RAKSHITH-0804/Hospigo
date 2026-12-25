@@ -275,7 +275,11 @@ export function StockScreen({
       <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
 
       {receiving ? (
-        <ReceiveGoodsModal onClose={() => setReceiving(false)} onSaved={onReceived} />
+        <ReceiveGoodsModal
+          today={shelf.data?.today}
+          onClose={() => setReceiving(false)}
+          onSaved={onReceived}
+        />
       ) : null}
       {openBatch ? (
         <StockBatchModal

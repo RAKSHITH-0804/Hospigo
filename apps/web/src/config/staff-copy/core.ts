@@ -753,7 +753,7 @@ export const coreCopy = {
             'Press Save profile. New bills use it at once.',
           ],
           example:
-            'Legal name: Nandavana Pharmacy. Address: 12 Station Road, Hubballi. GST number: as on the registration certificate.',
+            'Legal name: the name on the drug licence. Address: door number, street, town and PIN code. GST number: as on the registration certificate.',
           good: [
             'Bills that are already made keep the details they were made with.',
             'Drug licence numbers are added on the next page and are printed on the bill too.',
