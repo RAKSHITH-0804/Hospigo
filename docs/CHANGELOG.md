@@ -1,5 +1,11 @@
 # Changelog
 
+## 25 Dec 2026 (deposit numbers and look-back days; branch feature/billing-module, not pushed)
+
+- The daily collection shows **Deposits taken**, **Deposits returned** and **Held now** (what can still be returned to patients still admitted, as of now) instead of one sentence; the CSV and Excel files too.
+- **Settings, OPD rules:** "Remember a lab test for (days)", 1 to 30, default 1: how long the ward is warned about a test billed at the counter, and the counter asks about a test marked done on the ward.
+- **Run the migration** `20261231210000_counter_test_lookback` (`npm run prisma:migrate -w @hospigo/api`) before starting the API. One column; no new table, grant, role or permission.
+
 ## 25 Dec 2026 (Billing is a module; branch feature/billing-module, not pushed)
 
 - **Billing** is now a module like OPD, IPD, Radiology and Pharmacy: Indigo switches it for a hospital and for each branch. New hospitals have it ticked.

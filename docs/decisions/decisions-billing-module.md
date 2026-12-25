@@ -125,3 +125,24 @@ codes** (LAB has none either), so no grant or role change. The HQ screens list i
 | Hospital's own restriction of Billing             | Same rule as every module (`restricted_by_hospital`), untested here |
 
 Verdict: needs Rakshith's review (migration and permissions gate).
+
+## Deposit numbers on the daily collection (25 December 2026)
+
+The sentence "the net includes ... of deposits (taken less returned)" is replaced by **Deposits taken**, **Deposits
+returned** (the day, with the filters) and **Held now** (as of now; no date or filter).
+
+- **Held now** follows the database's refund rule (`ipd_deposit_left`): deposits less refunds less deposit applied to
+  a bill, per open admission (admitted or discharge requested), never below zero, in the report's branches only.
+- **Waiting refund requests do not lower it:** approving one is how that money goes back. They only limit what a new
+  request may ask.
+- **Charges do not lower it** (a refund is not limited by the balance), except that an admission whose discounts are
+  above its charges takes no refund at all, so it counts nothing. It is judged on the charges already written; a
+  refund first writes the days due, so this can only show less than can be returned, never more.
+- **Discharged admissions are left out,** although a refund is still possible after discharge: the number is "of
+  patients still admitted".
+- The three show (and are written to the files) only where one is above zero. No new right, grant or migration: the
+  report's own right and branches.
+
+Covered by tests: a return on a later day; filters; discharged, discharge requested, another branch, another
+hospital, no report right; discounts above charges; one paisa above held refused by the API and by the database;
+CSV and Excel. Not covered: deposit applied to a bill (nothing writes it yet).

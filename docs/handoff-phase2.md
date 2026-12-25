@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Deposit numbers and look-back days (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. The daily collection shows Deposits taken, returned and **Held now**; a hospital sets in OPD rules how many days a lab test is remembered between the counter and the ward (default 1, 1 to 30). One migration (`20261231210000_counter_test_lookback`, one column of `opd_settings`, no grant). Rule for new code: read the days with `testLookbackMs` (`database/open-admission.ts`). Decisions: [billing module](decisions/decisions-billing-module.md), [inpatient orders](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (money and migration gate), applies the migration to the dev database **before starting the API**, runs the `hospigo-deposit-lines-lookback` Postman collection (not yet run) and looks at the daily collection and OPD rules screens (not yet clicked through). **Open:** the "Deposits held" tile on the IPD admissions list does not leave out an admission whose discounts are above its charges.
+
 ### Billing is a module (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed. `BILLING` is switched per hospital and branch; the Billing menu, pages and reads need it; with it off, OPD refund requests live at `/app/opd/refund-requests`. One migration (`20261231200000_billing_module`, backfills Billing on; no grant or policy change). Rule for new code: a new Billing screen or read asks for the module (`billingAccess` in the web, `@RequireModule(BILLING_MODULE_CODE)` in the API) and a test hospital needs it switched on. Decisions and self-review: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).
