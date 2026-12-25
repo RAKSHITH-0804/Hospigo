@@ -224,7 +224,7 @@ export type InvestigationPrintData = {
 
 // ------------------------------------------------------------------------------------- R4: scan work
 
-export type StudyStatus = 'BILLED' | 'IN_PROGRESS' | 'DONE' | 'REPORTED';
+export type StudyStatus = 'BILLED' | 'IN_PROGRESS' | 'DONE' | 'REPORTED' | 'NOT_DONE';
 
 export type StudyRow = {
   id: string;
@@ -246,6 +246,11 @@ export type StudyRow = {
   technicianName: string | null;
   consentRecorded: boolean;
   report: { id: string; version: number; format: string } | null;
+  /** Only for an inpatient order: the admission and the bed now (null while waiting for a bed). */
+  inpatient?: {
+    ipNumber: string;
+    bed: { wardName: string; bedNo: number; bedsInWard: number } | null;
+  };
 };
 
 export type StudiesResponse = { items: StudyRow[]; total: number; page: number; pageSize: number };
@@ -344,7 +349,14 @@ export const apiRadiologyReportPrintData = (reportId: string) =>
   `/radiology/reports/${encodeURIComponent(reportId)}/print-data`;
 
 /** The doctor's unseen "New scan report" notices. */
-export type ReportNotices = { count: number; visits: Array<{ visitId: string; reports: number }> };
+export type ReportNotices = {
+  count: number;
+  visits: Array<{ visitId: string; reports: number }>;
+  /** The reports of inpatient orders, which open from the patient's file. */
+  admissions?: Array<{ admissionId: string; ipNumber: string; reports: number }>;
+  /** Instead of that, for a doctor who may not open inpatient files. */
+  ownFiles?: Array<{ reportId: string; name: string; ipNumber: string }>;
+};
 
 /** The hospital's Radiology settings. */
 export type RadiologySettings = {
@@ -424,6 +436,8 @@ export type ShareReportResponse = {
 export type SummaryResponse = {
   range: SummaryRange;
   totals: SummaryTotals;
+  /** Scans of inpatient orders (charged to admissions, not billed); absent when there are none. */
+  inpatient?: { scans: number; done: number; reported: number; chargedPaise?: number };
   byModality: Array<{ modality: string; scans: number; billedPaise: number }>;
   topScans: Array<{
     code: string;

@@ -71,9 +71,9 @@ function serve(tally: unknown) {
               ok: true,
               data: {
                 items: [
-                  { id: 'item-ecg', name: 'ECG', group: 'LAB', pricePaise: 20_000 },
+                  { id: 'item-ecg', name: 'ECG', group: 'PROCEDURE', pricePaise: 20_000 },
                   { id: 'item-inj', name: 'Dressing', group: 'PROCEDURE', pricePaise: 5_000 },
-                  { id: 'item-xray', name: 'X-ray chest', group: 'SCAN', pricePaise: 40_000 },
+                  { id: 'item-neb', name: 'Nebulisation', group: 'PROCEDURE', pricePaise: 40_000 },
                 ],
               },
             }
@@ -181,7 +181,7 @@ describe('the billing tally of a patient file', () => {
     expect(table.textContent).not.toContain('Written twice');
   });
 
-  it('groups the items to pick under Visits, Procedures, Scans and Lab tests, and narrows them', async () => {
+  it('groups the items to pick under Visits and Procedures, and narrows them', async () => {
     await showTally();
     await listsRead();
     fireEvent.click(combo(copy.what));
@@ -190,16 +190,13 @@ describe('the billing tally of a patient file', () => {
       within(list)
         .getAllByRole('group')
         .map((g) => g.textContent);
-    await waitFor(() =>
-      expect(groups()).toEqual([
-        `${copy.groupVisits}${copy.visit}`,
-        `${copy.groupProcedures}Dressing · ${formatPaise(5_000)}`,
-        `${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`,
-        `${copy.groupLab}ECG · ${formatPaise(20_000)}`,
-      ]),
-    );
-    fireEvent.change(combo(copy.what), { target: { value: 'chest x' } });
-    expect(groups()).toEqual([`${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`]);
+    await waitFor(() => expect(groups()).toHaveLength(2));
+    // tests and scans are ordered from the Orders tab, so only these two headings are left
+    expect(groups()[0]).toBe(`${copy.groupVisits}${copy.visit}`);
+    expect(groups()[1]).toContain(copy.groupProcedures);
+    expect(groups()[1]).toContain(`ECG · ${formatPaise(20_000)}`);
+    fireEvent.change(combo(copy.what), { target: { value: 'nebu' } });
+    expect(groups()).toEqual([`${copy.groupProcedures}Nebulisation · ${formatPaise(40_000)}`]);
     fireEvent.change(combo(copy.what), { target: { value: 'zzz' } });
     expect(within(list).queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByText(staffCopy.searchSelect.noMatch)).toBeTruthy();
@@ -222,8 +219,7 @@ describe('the billing tally of a patient file', () => {
     await listsRead();
     fireEvent.click(combo(copy.what));
     await waitFor(() => expect(screen.getByText(copy.groupProcedures)).toBeTruthy());
-    expect(screen.queryByText(copy.groupScans)).toBeNull();
-    expect(screen.queryByText(copy.groupLab)).toBeNull();
+    expect(screen.queryByText(copy.groupVisits)).toBeTruthy();
   });
 
   it('says that an earlier day is charged at the price of that date', async () => {

@@ -99,6 +99,21 @@ export function IpdDashboard({
           href: IPD_SETUP_HREF,
           open: copy.openSetup,
         },
+        ...(
+          [
+            ['orders', counts.ordersPending, counts.ordersPendingFiles, copy.ordersLine],
+            ['reports', counts.reportsUnread, counts.reportsUnreadFiles, copy.reportsLine],
+            ['notDone', counts.scansNotDone, counts.scansNotDoneFiles, copy.notDoneLine],
+          ] as const
+        ).map(([id, n, files, line]) => ({
+          id,
+          n: n ?? 0,
+          line,
+          links: (files ?? []).map((a) => ({
+            href: `/app/ipd/admissions/${a.id}?tab=orders`,
+            open: a.ipNumber,
+          })),
+        })),
         {
           id: 'tally',
           n: counts.tallyDaysToSign ?? 0,

@@ -185,6 +185,10 @@ export const opdCopy = {
     TEST_NOT_FOUND: 'A test on the list is no longer available. Search and pick it again.',
     TEST_DUPLICATE: 'The same test was chosen twice.',
     TOO_MANY_TESTS: 'Too many tests for one visit.',
+    PATIENT_ADMITTED:
+      'This patient is admitted. Look at the list again, then confirm billing at the counter.',
+    ORDERED_ON_ADMISSION:
+      'A test on this list is already charged to the admission. Look at the list again.',
     ORDERS_NOT_AVAILABLE:
       'One of these tests was already billed, declined or removed. Reload the list.',
     VISIT_NOT_BILLABLE: 'Tests can be billed only while the patient is in consultation or after.',
@@ -750,6 +754,7 @@ export const opdCopy = {
     typeFollowUp: 'Follow-up',
     /** A scan raised at the reception without a consultation (tagged in the Visits tab only). */
     typeScanOrder: 'Scan order',
+    typeInpatientOrder: 'Inpatient order, {ip}',
     typeReportReview: 'Report review',
     walkIn: 'Walk-in',
     typeConsultation: 'Consultation',

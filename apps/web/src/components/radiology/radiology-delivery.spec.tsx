@@ -289,3 +289,28 @@ describe('the Radiology totals page', () => {
     expect(screen.getByText(totalsCopy.loadError)).toBeTruthy();
   });
 });
+
+it('does not call a range empty when it has only inpatient scans', () => {
+  const none = summary({
+    totals: {
+      scans: 0,
+      billedPaise: 0,
+      refundedPaise: 0,
+      netPaise: 0,
+      done: 0,
+      reported: 0,
+    },
+    byModality: [],
+    topScans: [],
+  });
+  const { rerender } = render(
+    <RadiologyTotals
+      initial={{ ...none, inpatient: { scans: 2, done: 1, reported: 0 } }}
+      initialError={null}
+    />,
+  );
+  expect(screen.queryByText(totalsCopy.empty)).toBeNull();
+  expect(screen.queryByText(totalsCopy.kindsTitle)).toBeNull();
+  rerender(<RadiologyTotals key="none" initial={none} initialError={null} />);
+  expect(screen.getByText(totalsCopy.empty)).toBeTruthy();
+});

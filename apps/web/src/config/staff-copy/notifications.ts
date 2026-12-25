@@ -20,6 +20,10 @@ export const notificationsCopy = {
       title: 'New scan reports',
       line: '{count} new scan reports',
     },
+    ipdScanReports: {
+      title: 'Inpatient scan reports',
+      line: '{count} new reports on patient files',
+    },
     ipdRefunds: {
       title: 'Deposit refunds',
       line: '{count} waiting for approval',

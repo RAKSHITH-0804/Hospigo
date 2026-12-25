@@ -23,11 +23,7 @@ import { cn } from '@/lib/utils';
 
 const VISIT = 'VISIT';
 /** The headings the priced items are picked under, in the order shown. */
-const ITEM_GROUPS = [
-  ['PROCEDURE', 'groupProcedures'],
-  ['SCAN', 'groupScans'],
-  ['LAB', 'groupLab'],
-] as const;
+const ITEM_GROUPS = [['PROCEDURE', 'groupProcedures']] as const;
 /** As many entries as one signing takes. */
 export const SIGN_AT_ONCE = 500;
 

@@ -48,6 +48,8 @@ export type PendingOrder = {
   /** The price in force now; null when the hospital has set none (the test cannot be billed). */
   pricePaise: number | null;
   orderedAt: string;
+  /** Already charged to the patient's admission by an inpatient order. */
+  onAdmission?: boolean;
   /** Only on the Investigations page, where lab tests and scans share one list: LAB or RADIOLOGY. */
   category?: string;
   modality?: string | null;
@@ -62,6 +64,8 @@ export type PendingVisit = {
   doctor: { code: string; name: string } | null;
   /** Only on the Investigations page: set for a scan raised at the reception without a consultation. */
   scanOrder?: { walkIn: boolean; emergency: boolean } | null;
+  /** Set when the patient is admitted: billing here must be confirmed. */
+  inpatient?: { admissionId: string; ipNumber: string };
   orders: PendingOrder[];
   totalPaise: number;
 };
@@ -75,6 +79,10 @@ export type BillTestsPayload = {
   orderIds: string[];
   notTaken?: NotTakenPayload[];
   expectedTotalPaise?: number;
+  /** The patient is admitted and the tests are billed here all the same. */
+  confirmAdmitted?: boolean;
+  /** A test billed here is already charged to the admission, and is charged again. */
+  confirmOrdered?: boolean;
   payments?: PaymentLinePayload[];
 };
 

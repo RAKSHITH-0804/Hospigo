@@ -120,6 +120,13 @@ export type BedBoard = {
 };
 
 export type IpdCounts = {
+  /** Inpatient orders, each sent only above zero, with the files to open. */
+  ordersPending?: number;
+  ordersPendingFiles?: { id: string; ipNumber: string }[];
+  reportsUnread?: number;
+  reportsUnreadFiles?: { id: string; ipNumber: string }[];
+  scansNotDone?: number;
+  scansNotDoneFiles?: { id: string; ipNumber: string }[];
   bedsInUse: number;
   free: number;
   cleaning: number;
@@ -194,7 +201,7 @@ export type Undone = { at: string; by: string; reason: string | null; bySystem: 
 export type AccountCharge = {
   id: string;
   kind: string;
-  source: 'DAILY' | 'TALLY' | 'MANUAL';
+  source: 'DAILY' | 'TALLY' | 'MANUAL' | 'ORDER';
   date: string;
   description: string;
   quantity: number;
@@ -483,6 +490,8 @@ export type CancelList = {
 };
 
 export type AdmissionFile = {
+  /** Tests and scans ordered and not finished; sent only above zero. */
+  pendingOrders?: number;
   id: string;
   ipNumber: string;
   status: AdmissionStatus;
@@ -520,4 +529,55 @@ export type AdmissionFile = {
   consultantName: string;
   bed: BedPlace | null;
   history: (BedPlace & { id: string; from: string; to: string | null; reason: string | null })[];
+};
+
+export type OrderStatus =
+  'WAITING' | 'IN_PROGRESS' | 'DONE' | 'REPORT_READY' | 'NOT_DONE' | 'CANCELLED';
+
+export type OrderGroup = 'SCAN' | 'LAB';
+
+/** A test or scan raised from the patient file. `pricePaise` only with ipd.charges.read. */
+export type IpdOrderRow = {
+  id: string;
+  chargeItemId: string;
+  name: string;
+  group: OrderGroup;
+  orderedAt: string;
+  orderedBy: string;
+  doctorName: string;
+  note: string | null;
+  emergency: boolean;
+  status: OrderStatus;
+  pricePaise?: number;
+  done: { by: string; at: string } | null;
+  cancelled: { by: string; at: string; reason: string } | null;
+  canMarkDone: boolean;
+  canCancel: boolean;
+  hasReport: boolean;
+  reportOpened: boolean;
+};
+
+export type OrdersView = {
+  open: boolean;
+  orders: IpdOrderRow[];
+  canRaise: boolean;
+  doctors?: IpdDoctor[];
+  consultantId?: string;
+  myDoctorId?: string | null;
+  waitingOpd?: { orderId: string; name: string; group: OrderGroup; orderedAt: string }[];
+};
+
+/** A test or scan that may be ordered, with what is already there for this patient. */
+export type OrderItem = {
+  id: string;
+  code: string;
+  name: string;
+  group: OrderGroup;
+  pricePaise?: number;
+  alreadyOrdered: boolean;
+  inTally: boolean;
+  paidScanBill: string | null;
+  partRefundedScanBill: string | null;
+  paidTestBill: string | null;
+  waitingOpd: boolean;
 };

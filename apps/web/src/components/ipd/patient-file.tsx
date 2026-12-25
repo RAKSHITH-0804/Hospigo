@@ -22,6 +22,7 @@ import {
   useAccount,
   type BedRow,
 } from '@/components/ipd/money-section';
+import { OrderDialog, OrdersSection } from '@/components/ipd/orders-section';
 import { RefundActions, refundChoices } from '@/components/ipd/refund-actions';
 import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
@@ -204,6 +205,8 @@ export function PatientFile({
   canAdmin,
   canDeposit = false,
   canAskRefund = false,
+  canOrder = false,
+  initialTab = 'overview',
   money = null,
   tally = null,
 }: {
@@ -219,6 +222,10 @@ export function PatientFile({
   canDeposit?: boolean;
   /** ipd.refunds.request */
   canAskRefund?: boolean;
+  /** ipd.orders.raise */
+  canOrder?: boolean;
+  /** The tab a link may open the file on. */
+  initialTab?: string;
   /** Present with ipd.tally.write, ipd.tally.sign or ipd.charges.read. */
   tally?: { canWrite: boolean; canSign: boolean } | null;
   /** Present with ipd.charges.read. */
@@ -242,9 +249,12 @@ export function PatientFile({
     | 'deposit'
     | 'refund'
     | 'refundNow'
+    | 'order'
     | null
   >(null);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
+  // goes up when an order was made from the Actions card, so the Orders tab reads again
+  const [ordered, setOrdered] = useState(0);
   const accountState = useAccount({
     admissionId,
     initial: money?.initial ?? null,
@@ -314,6 +324,7 @@ export function PatientFile({
     : staffCopy.ipd.admit.selfPay;
   const tabs = [
     { value: 'overview', label: copy.tabOverview },
+    { value: 'orders', label: copy.tabOrders },
     ...(money ? [{ value: 'charges', label: copy.tabCharges }] : []),
     ...(tally ? [{ value: 'tally', label: staffCopy.ipd.tally.tab }] : []),
   ];
@@ -396,6 +407,9 @@ export function PatientFile({
           {money && accountState.error ? <Alert tone="danger">{accountState.error}</Alert> : null}
           <div className="stat-grid">
             {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
+            {file.pendingOrders ? (
+              <StatCard label={copy.pendingOrders} value={file.pendingOrders} />
+            ) : null}
             {totals && account ? (
               <>
                 <StatCard label={copy.billedDays} value={totals.days} hint={copy.billedDaysHint} />
@@ -486,9 +500,15 @@ export function PatientFile({
               ) : null}
             </div>
             <div className="ipd-side ipd-first">
-              {showRefunds || (open && (canAllot || canEdit || canAdmin || canCollect)) ? (
+              {showRefunds ||
+              (open && (canOrder || canAllot || canEdit || canAdmin || canCollect)) ? (
                 <IpdCard title={copy.actions}>
                   <div className="stack-tight">
+                    {open && canOrder ? (
+                      <Button type="button" onClick={() => setDialog('order')}>
+                        {copy.order}
+                      </Button>
+                    ) : null}
                     {canCollect ? (
                       <Button type="button" onClick={() => setDialog('deposit')}>
                         {copy.addDeposit}
@@ -570,6 +590,18 @@ export function PatientFile({
         </div>
       </TabPanel>
 
+      {/* read when it is opened, so it never slows the file down */}
+      {tab === 'orders' ? (
+        <TabPanel when="orders" value={tab} idBase="ipd-file">
+          <OrdersSection
+            admissionId={file.id}
+            version={ordered}
+            onOrder={() => setDialog('order')}
+            onChanged={() => void reload()}
+          />
+        </TabPanel>
+      ) : null}
+
       {money ? (
         <TabPanel when="charges" value={tab} idBase="ipd-file">
           <MoneyCharges
@@ -599,6 +631,16 @@ export function PatientFile({
           waitingPaise={account.refundAlone.waitingPaise}
           onClose={() => setDialog(null)}
           onDone={() => void reload()}
+        />
+      ) : null}
+      {dialog === 'order' ? (
+        <OrderDialog
+          admissionId={file.id}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setOrdered((n) => n + 1);
+            void reload();
+          }}
         />
       ) : null}
       {dialog === 'deposit' ? (

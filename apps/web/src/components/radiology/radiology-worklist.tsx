@@ -17,6 +17,9 @@ import { SearchBox } from '@/components/ui/search-box';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
+import { bedName } from '@/lib/ipd/beds';
+import { ipdSend } from '@/lib/ipd/client';
+import { ipdErrorMessage } from '@/lib/ipd/errors';
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import {
@@ -58,7 +61,17 @@ const STATUS_VARIANT = {
   IN_PROGRESS: 'info',
   DONE: 'success',
   REPORTED: 'success',
+  NOT_DONE: 'warning',
 } as const;
+
+/** Where an inpatient is, or that they still wait for a bed. */
+function whereLine(s: StudyRow): string {
+  if (!s.inpatient) return '';
+  const { bed, ipNumber } = s.inpatient;
+  return bed
+    ? fill(copy.atBed, { bed: bedName(bed.wardName, bed.bedNo, bed.bedsInWard), ip: ipNumber })
+    : fill(copy.waitingBed, { ip: ipNumber });
+}
 
 type Line = { key: number; consumableId: string; quantity: string };
 
@@ -137,6 +150,7 @@ export function RadiologyWorklist({
         <div className="flex flex-col">
           <span className="type-label-strong">{s.patient.name}</span>
           <span className="type-small text-muted-foreground">{s.patient.uhid}</span>
+          {s.inpatient ? <span className="type-small">{whereLine(s)}</span> : null}
         </div>
       ),
     },
@@ -329,6 +343,8 @@ function ScanDialog({
   const keyRef = useRef(1);
   const inFlight = useRef(false);
 
+  const [reason, setReason] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
   const working = canPerform && (study.status === 'BILLED' || study.status === 'IN_PROGRESS');
   const started = study.status === 'IN_PROGRESS';
   const useContrast = started ? study.contrastUsed === true : contrast === 'yes';
@@ -407,6 +423,22 @@ function ScanDialog({
     setBusy(null);
   }
 
+  async function markNotDone() {
+    if (inFlight.current) return;
+    if (!reason.trim()) {
+      setError(copy.notDoneNeedReason);
+      return;
+    }
+    inFlight.current = true;
+    setBusy('complete');
+    setError(null);
+    const result = await ipdSend('POST', `scans/${study.id}/not-done`, { reason: reason.trim() });
+    inFlight.current = false;
+    setBusy(null);
+    if (result.ok) onFinished(copy.notDoneSaved);
+    else setError(ipdErrorMessage(result));
+  }
+
   const consentNeeded = useContrast && !study.consentRecorded;
   const quantitiesOk = lines.every(
     (l) => l.consumableId === '' || /^[1-9]\d{0,3}$/.test(l.quantity.trim()),
@@ -425,6 +457,7 @@ function ScanDialog({
             uhid: study.patient.uhid,
             doctor: study.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
           })}
+          {row.inpatient ? ` · ${whereLine(row)}` : ''}
           {' · '}
           <Badge variant={STATUS_VARIANT[study.status]}>
             {status[study.status] ?? study.status}
@@ -592,7 +625,42 @@ function ScanDialog({
                   </Button>
                   <p className="type-label text-muted-foreground">{copy.completeHint}</p>
                 </div>
+                {row.inpatient && !reasonOpen ? (
+                  <div className="dialog-group-head">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="touch-target"
+                      onClick={() => setReasonOpen(true)}
+                    >
+                      {copy.notDone}
+                    </Button>
+                    <p className="type-label text-muted-foreground">{copy.notDoneHint}</p>
+                  </div>
+                ) : null}
               </div>
+              {reasonOpen ? (
+                <div className="section-stack">
+                  <p className="type-label text-muted-foreground">{copy.notDoneHint}</p>
+                  <InputField
+                    label={copy.notDoneReason}
+                    value={reason}
+                    maxLength={160}
+                    autoComplete="off"
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                  <div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="touch-target"
+                      onClick={() => void markNotDone()}
+                    >
+                      {copy.notDoneConfirm}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </fieldset>
           </>
         ) : (

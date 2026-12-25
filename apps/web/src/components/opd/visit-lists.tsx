@@ -21,6 +21,7 @@ import type {
   VisitView,
 } from '@/lib/opd/types';
 import { formatDateOnly } from '@/lib/patients/format';
+import { fill } from '@/lib/opd/clinical-format';
 import { cn } from '@/lib/utils';
 
 const copy = staffCopy.opd.tabs;
@@ -147,7 +148,14 @@ export function VisitsPanel({
   const columns: DataTableColumn<VisitView>[] = [
     { id: 'date', header: copy.dateCaption, cell: (v) => formatDateOnly(v.visitDate) },
     { id: 'doctor', header: copy.doctorCaption, cell: (v) => v.doctor?.name ?? copy.walkIn },
-    { id: 'type', header: copy.typeCaption, cell: (v) => typeLabel(v.visitType) },
+    {
+      id: 'type',
+      header: copy.typeCaption,
+      cell: (v) =>
+        v.inpatientIpNumber
+          ? fill(copy.typeInpatientOrder, { ip: v.inpatientIpNumber })
+          : typeLabel(v.visitType),
+    },
     {
       id: 'token',
       header: copy.tokenCaption,

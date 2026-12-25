@@ -21,7 +21,7 @@ import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
-import type { AccountView, RefundSplit } from '@/lib/ipd/types';
+import type { AccountView, OrdersView, RefundSplit } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
 import { ABORTED_CODE, type PatientsApiError } from '@/lib/patients/client';
@@ -90,6 +90,32 @@ function MoneyDialog({
   );
 }
 
+/** The name of a standing order that shares a word with what is being typed. */
+function useOrderedLike(admissionId: string, typed: string): string | null {
+  const [names, setNames] = useState<string[]>([]);
+  const asked = useRef(false);
+  const words = typed
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4);
+  const needed = words.length > 0;
+
+  useEffect(() => {
+    if (!needed || asked.current) return;
+    asked.current = true;
+    void ipdGet<OrdersView>(`admissions/${admissionId}/orders`).then((r) => {
+      if (!r.ok) return;
+      setNames(
+        (r.data.orders ?? [])
+          .filter((o) => o.status !== 'CANCELLED' && o.status !== 'NOT_DONE')
+          .map((o) => o.name),
+      );
+    });
+  }, [admissionId, needed]);
+
+  return names.find((name) => words.some((w) => name.toLowerCase().includes(w))) ?? null;
+}
+
 export function AddChargeDialog({
   admissionId,
   account,
@@ -103,6 +129,7 @@ export function AddChargeDialog({
   const [date, setDate] = useState(account.today);
   const paise = parseRupeesToPaise(price);
   const count = /^\d{1,4}$/.test(quantity) ? Number(quantity) : 0;
+  const ordered = useOrderedLike(admissionId, description);
 
   return (
     <MoneyDialog
@@ -140,6 +167,12 @@ export function AddChargeDialog({
               setDescription(e.target.value);
             }}
           />
+          {/* it cannot be refused (the words are free text), so it is only said */}
+          {ordered ? (
+            <Alert tone="warning">
+              {fill(staffCopy.ipd.orders.warnAddCharge, { name: ordered })}
+            </Alert>
+          ) : null}
           <div className="form-grid">
             <InputField
               label={copy.quantity}

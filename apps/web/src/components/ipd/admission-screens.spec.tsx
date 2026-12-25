@@ -570,7 +570,11 @@ describe('Admissions list and patient file', () => {
       discounts: [],
     };
     const without = render(view());
-    expect(screen.queryByRole('tab')).toBeNull();
+    // the Orders tab is for everyone who may open the file; Charges is not
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      staffCopy.ipd.file.tabOverview,
+      staffCopy.ipd.file.tabOrders,
+    ]);
     without.unmount();
     // the page passes the account from the start, never later
     const money = { initial: account, errorCode: null, canWrite: false, canApprove: false };

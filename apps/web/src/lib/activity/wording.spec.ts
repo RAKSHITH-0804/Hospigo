@@ -172,6 +172,10 @@ describe('a log line known by its route, in words', () => {
     expect(known.filter((code) => !(code in refusalWords))).toEqual([]);
   });
 
+  it('says why the counter did not bill a test already charged to the admission', () => {
+    expect(refusalWords.ORDERED_ON_ADMISSION).toBe('it is already charged to the admission');
+  });
+
   it('says a refused staff change in words', () => {
     expect(
       routeSentence(

@@ -6,6 +6,7 @@ import { PaymentLines } from '@/components/opd/payment-lines';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { InputField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -37,7 +38,13 @@ type SubmitNotTaken = (
 type Words = Record<keyof typeof baseCopy, string>;
 
 /** Codes after which the list on screen is out of date: nothing was charged, look again. */
-const RELOAD_CODES = new Set(['PRICE_CHANGED', 'ORDERS_NOT_AVAILABLE', 'VISIT_NOT_BILLABLE']);
+const RELOAD_CODES = new Set([
+  'PRICE_CHANGED',
+  'ORDERS_NOT_AVAILABLE',
+  'VISIT_NOT_BILLABLE',
+  'PATIENT_ADMITTED',
+  'ORDERED_ON_ADMISSION',
+]);
 
 /**
  * Billing the tests of ONE visit: the patient takes some tests (ticked, billed at the price shown)
@@ -80,10 +87,14 @@ export function TestsBillPanel({
   // after the money is taken the same panel says Paid and offers the receipt (no new page)
   const [paid, setPaid] = useState<BillTestsResponse | null>(null);
   const [declined, setDeclined] = useState(false);
+  const [atCounter, setAtCounter] = useState(false);
+  const [chargeAgain, setChargeAgain] = useState(false);
   const keyRef = useRef<string | null>(null);
   const inFlight = useRef(false);
 
   const plan = planBilling(visit.orders, choices);
+  // ticked tests that an inpatient order has already charged to the admission
+  const twice = visit.orders.filter((o) => o.onAdmission && plan.orderIds.includes(o.id));
   const pay = usePaymentRows({
     modes: paymentModes.items,
     defaultCode: paymentModes.defaultCode,
@@ -139,6 +150,8 @@ export function TestsBillPanel({
       orderIds: plan.orderIds,
       ...(plan.notTaken.length > 0 ? { notTaken: plan.notTaken } : {}),
       expectedTotalPaise: plan.totalPaise,
+      ...(visit.inpatient && atCounter ? { confirmAdmitted: true } : {}),
+      ...(twice.length > 0 && chargeAgain ? { confirmOrdered: true } : {}),
       // Free tests take no payment at all (the API refuses a list for them).
       ...(plan.totalPaise > 0 ? { payments: pay.plan.payments } : {}),
     });
@@ -172,7 +185,10 @@ export function TestsBillPanel({
       : plan.problem === 'REASON_MISSING'
         ? copy.reasonNeeded
         : null;
-  const payBlocked = !declining && (!plan.ok || (plan.totalPaise > 0 && !pay.plan.ok));
+  const unconfirmed =
+    Boolean(visit.inpatient) && (!atCounter || (twice.length > 0 && !chargeAgain));
+  const payBlocked =
+    !declining && (unconfirmed || !plan.ok || (plan.totalPaise > 0 && !pay.plan.ok));
 
   if (declined) {
     return (
@@ -240,6 +256,34 @@ export function TestsBillPanel({
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-[var(--space-3)]">
+        {visit.inpatient ? (
+          <Alert tone="warning">
+            <span className="block">
+              {fill(staffCopy.investigations.admitted.line, { ip: visit.inpatient.ipNumber })}
+            </span>
+            <Checkbox
+              label={staffCopy.investigations.admitted.confirm}
+              checked={atCounter}
+              disabled={submitting}
+              onChange={(e) => setAtCounter(e.target.checked)}
+            />
+            {twice.length > 0 ? (
+              <>
+                <span className="block">
+                  {fill(staffCopy.investigations.admitted.charged, {
+                    names: twice.map((o) => o.name).join(', '),
+                  })}
+                </span>
+                <Checkbox
+                  label={staffCopy.investigations.admitted.again}
+                  checked={chargeAgain}
+                  disabled={submitting}
+                  onChange={(e) => setChargeAgain(e.target.checked)}
+                />
+              </>
+            ) : null}
+          </Alert>
+        ) : null}
         <ul className="flex flex-col gap-[var(--space-2)]" aria-label={copy.testsHeading}>
           {visit.orders.map((order) => {
             const choice = choices[order.id] ?? DEFAULT_CHOICE;
