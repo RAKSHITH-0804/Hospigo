@@ -1040,7 +1040,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation"
+              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{scanOrderId}}",
+                "cancellation"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1074,7 +1083,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests"
+              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{scanOrderId}}",
+                "cancellation-requests"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1109,7 +1127,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests"
+              "raw": "{{baseUrl}}/ipd/orders/{{scanOrderId}}/cancellation-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{scanOrderId}}",
+                "cancellation-requests"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1144,7 +1171,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve"
+              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "cancellation-requests",
+                "{{requestId}}",
+                "approve"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1178,7 +1214,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve"
+              "raw": "{{baseUrl}}/ipd/cancellation-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "cancellation-requests",
+                "{{requestId}}",
+                "approve"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1260,7 +1305,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{labOrderId}}/cancellation"
+              "raw": "{{baseUrl}}/ipd/orders/{{labOrderId}}/cancellation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{labOrderId}}",
+                "cancellation"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -1392,7 +1446,16 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/ipd/orders/{{deskOrderId}}/cancellation"
+              "raw": "{{baseUrl}}/ipd/orders/{{deskOrderId}}/cancellation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ipd",
+                "orders",
+                "{{deskOrderId}}",
+                "cancellation"
+              ]
             },
             "body": {
               "mode": "raw",
