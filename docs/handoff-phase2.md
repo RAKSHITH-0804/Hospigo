@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Four small follow-ups (25 Dec 2026)
+
+On `feature/billing-module`, committed, not pushed. (1) The three visiting doctor indexes are declared in `schema.prisma`. (2) New tests: visiting doctor race, quantity 3, Super Admin only linking; pharmacy money on each side of midnight. (3) **Permissions:** marking a scan "Not taken" at the counter or on the combined bill now needs `radiology.bills.collect` while Radiology is on; the counter screen offers it to no one else. (4) Regression checklist and demo script say Billing, Refunds and approvals. No migration, grant or role change.
+
+**Next:** Rakshith's review of (3). **Open:** `prisma migrate diff` would still drop `ipd_charges_order_idx` (inpatient orders), `charge_items_category_idx`, `radiology_studies_emergency_idx` and 36 pharmacy indexes, and rewrite many foreign keys and index names: never accept a `prisma migrate dev` script unread. Pharmacy money is dated by the database clock, not the app clock.
+
 ### The Billing area, plan steps 1 to 5 (25 Dec 2026)
 
 On `feature/billing-module` (stacked on `feature/visiting-doctor`, built overnight, not committed or pushed). One Billing menu item made from existing rights; the daily collection moved to `/app/billing/collection` with a pharmacy block and a combined total; Refunds and approvals, Bills and Dues tabs; two new read APIs; visit numbers and the dashboard's refunds corrected. No migration, permission or grant. **One check was loosened:** the daily collection opens with any of OPD, IPD, Radiology or Pharmacy on. Rules for new code: who sees a Billing part is written once in `apps/web/src/config/billing.ts`; pharmacy money is never added to the report's own rows. Decisions, self-review and follow-ups: [decisions/decisions-billing-module.md](decisions/decisions-billing-module.md).

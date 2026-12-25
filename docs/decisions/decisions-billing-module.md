@@ -78,6 +78,9 @@ Verdict: nothing needs a decision before review. The loosened module check is th
 
 ## Follow-ups (noticed, not changed)
 
+0. Pharmacy payments, refunds and ledger rows are dated by the database clock, not the application clock, so the
+   midnight test moves the rows as the owner.
+
 1. The dashboard's "top doctors" link passes the doctor's record id, but the report filter takes the doctor **code**,
    so it opens with "something in the choices cannot be used". Older than this work.
 2. A filtered Excel file says "Matches the ledger: No" (the check is not made with a filter). Older.

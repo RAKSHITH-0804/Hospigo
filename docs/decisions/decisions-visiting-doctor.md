@@ -61,6 +61,12 @@ override, other isolation level; discounts above charges; finished admission.
 Not covered by a test: a role change at the same instant as a signature (the role check is not locked; the window is
 one request); an unlink at the same instant as a signature (the database locks the link row, no two-connection test).
 
+## Tests added later (25 Dec 2026)
+
+The change-against-signature race expects exactly one live amount; a visit of quantity 3 is changed before and after
+signing and taken back; a hospital-wide custom role with `ipd.setup.write` and `role.write` cannot link or unlink.
+The three indexes of the two migrations are now declared in `schema.prisma`.
+
 ## Follow-ups (not done)
 
 - The visiting doctor sees his patients and waiting lines; there is no screen of his past signed lines.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 25 Dec 2026 (scans "Not taken", and small follow-ups; branch feature/billing-module, not pushed)
+
+- While Radiology is on, marking a scan **Not taken** at the counter or on the combined bill now needs the scan collecting right (`radiology.bills.collect`), as billing it does. The screen offers a scan neither to bill nor to decline without it. Lab tests are unchanged.
+- The visiting doctor indexes are now declared in the Prisma schema.
+- Tests added for the visiting doctor and for pharmacy money around midnight; the regression checklist and demo script point to Billing.
+- No migration, permission, grant or role change.
+
 ## 25 Dec 2026 (the Billing area; branch feature/billing-module, not pushed)
 
 - A **Billing** menu item brings the money screens together: Daily collection, Refunds and approvals, Bills, Dues. Each shows only to who may already see it. People who work only in Pharmacy or only in Radiology keep their own menu.
