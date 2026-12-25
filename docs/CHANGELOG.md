@@ -1,5 +1,15 @@
 # Changelog
 
+## 25 Dec 2026 (inpatient procedure items; branch feature/procedure-items, not pushed)
+
+- Injections, dressings and the like are now **procedures**, added in Settings, Inpatient setup (name, code, price, start date, on or off, price history, no delete). Outpatient lists never show them. Only someone who sets up every branch may change them.
+- A lab test uploaded earlier can be **moved** to procedures with its code and prices. This cannot be undone, and waits until no outpatient order is waiting for it.
+- The billing tally lists **Visits, Procedures, Scans, Lab tests**, and says when an earlier day is charged at the price of that date.
+- Reception can **Mark as not taken** an ordered test with a reason and no bill, also when it is the only one.
+- Saving a doctor's tests checks only the newly added ones.
+- No new permission, grant or database role.
+- **Run the migrations** `20261231150000_charge_item_procedure` and `20261231150100_ipd_procedure_rules` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
 ## 25 Dec 2026 (approvals, steps 1, 3 and 4; branch feature/approvals, not pushed)
 
 - The bell, the IPD dashboard and the Home dashboard now show what waits for an Admin in Inpatient: deposit refunds (not your own), admissions whose discounts are more than their charges, and visits that cannot be signed because the doctor has no visit fee.

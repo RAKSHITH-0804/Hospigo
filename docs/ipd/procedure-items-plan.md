@@ -1,7 +1,8 @@
 # Plan: inpatient procedure items (Injection, Dressing, Nebulisation)
 
-24 December 2026. **Plan only: nothing is built, no migration is written.** Read "Answer these first", then say
-"approved" or what to change.
+24 December 2026. **Built 25 December 2026 on `feature/procedure-items`** (all six steps, all nine recommended
+answers); what was decided while building: [decisions](../decisions/decisions-procedure-items.md). The text below is
+the plan as approved.
 
 ## Answer these first
 

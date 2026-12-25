@@ -4,6 +4,15 @@ Status: Phase 2 steps 1 to 8c are merged (7f PR #57, 8a PR #58, 8b PR #60, **8c 
 
 Planned order: 3d, 4a (migration part, then API part), 4b, 5a, 5b, 6a, 6b, 7, 7b, 7c, 7d (staff and roles), 7e (image and logo upload), 7f (audit fixes), 8a, 8b, 8c (setup and masters), 9 (see `docs/plans/plan-opd-first-flow.md`). Target for the first working OPD flow: Fri 27 Nov 2026 (quality first; tests and review gates are never shortened).
 
+## Inpatient procedure items (25 Dec 2026)
+
+| Step   | Item                                                     | Status            | Notes                                                                             |
+| ------ | -------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------- |
+| 1 to 2 | New item type and the database rules                     | Built, not pushed | `feature/procedure-items`; migrations `20261231150000`, `20261231150100`          |
+| 3      | Item and price API, tally list and add, HQ count         | Built, not pushed | same branch; `decisions-procedure-items.md`                                       |
+| 4 to 5 | Setup block and tally groups                             | Built, not pushed | same branch                                                                       |
+| 6      | "Not taken" without a bill, move from tests, report, fix | Built, not pushed | same branch; `hospigo-procedure-items` collection, manual-test-procedure-items.md |
+
 ## Money guards (25 Dec 2026)
 
 | Step | Item                                                | Status            | Notes                                                                                              |

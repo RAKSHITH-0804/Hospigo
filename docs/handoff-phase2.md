@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Inpatient procedure items, all six steps (25 Dec 2026)
+
+On `feature/procedure-items` (stacked on `feature/approvals`, built overnight, not committed or pushed). Procedures are a new item type `PROCEDURE`, managed in Inpatient setup, picked and charged on the tally, and left out of every outpatient list; a lab test can be moved there for good; reception can mark a test not taken without a bill. Two migrations (`20261231150000`, `20261231150100`), no grant or permission change. Rules for new code: a list of outpatient tests asks for `kind: 'INVESTIGATION'`; the price writer takes the types a call may touch (default: never a procedure); only a lab test with no waiting order may become a procedure. Decisions, self-review and follow-ups: [decisions/decisions-procedure-items.md](decisions/decisions-procedure-items.md).
+
+**Next:** Rakshith's review (migration, permissions and money gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-procedure-items` Postman collection and the [manual test](guides/manual-test-procedure-items.md). **Open:** the follow-ups in the decisions file.
+
 ### Approvals, steps 1, 3 and 4 (25 Dec 2026)
 
 On `feature/approvals` (built overnight on top of money guards, not committed or pushed). What waits for an Admin is counted by one function and shown in the bell and both dashboards; a Super Admin or Admin can refund a deposit alone (`refund_requests.direct`, checked again by the database), within a limit the Super Admin sets for each branch. Two migrations, no grant change. **Step 2 (cancel requests) is blocked:** its new table needs a grant that is not approved. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md). Rule for new code: who may refund alone is written in `ipd-refund-alone.ts` and twice in SQL; change them together.

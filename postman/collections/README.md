@@ -51,3 +51,5 @@ The IPD money collections (`hospigo-ipd-charges`, `-deposits`, `-refunds`, `-tal
 `hospigo-approvals` (same environment, plus `branchAdminPassword`) shows the waiting numbers, a refund by one Admin with its limit and the two-person rule. It refunds what it took, cancels its admissions and puts the limit back.
 
 `hospigo-money-guards` (same environment) shows the two refusals: an admission time moved back into another patient's stay, and a change that would leave discounts above charges. Each run adds its own `MT-` rooms and patients, cancels the admissions and switches its rooms off.
+
+`hospigo-procedure-items` (same environment) adds, prices and switches an inpatient procedure, puts one on a tally and marks a test not taken. It does not move a lab test, which cannot be undone.
