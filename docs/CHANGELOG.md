@@ -1,5 +1,13 @@
 # Changelog
 
+## 25 Dec 2026 (two more hospital settings, two fixed values; branch feature/billing-module, not pushed)
+
+- **Settings, Inpatient setup, Back-dating an admission:** how many days back an admission, a bed move or a corrected admission time may be dated, 1 to 90, default 30, one number for the hospital, changed only with the set-up right in every branch. The refusal now says the number.
+- **Settings, OPD rules, A wait is long after (minutes):** 5 to 240, default 30, used by "Attention required" on the dashboard. The `DASHBOARD_LONG_WAIT_MINUTES` environment variable is no longer read.
+- **Pharmacy, Receive goods:** "today" is the hospital's day, not the device's.
+- The help text of the pharmacy bill profile no longer names a pharmacy or a town.
+- No migration, grant, role or permission code.
+
 ## 25 Dec 2026 (results from before an admission; branch feature/billing-module, not pushed)
 
 - A patient file has a new read only tab, **Earlier results**: the patient's own tests and scans of this branch from the last 30 days before admission (paid at OPD or the counter, or raised on an earlier admission). Scan reports open there; lab tests say that no result is stored.

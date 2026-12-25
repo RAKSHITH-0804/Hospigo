@@ -57,3 +57,5 @@ The IPD money collections (`hospigo-ipd-charges`, `-deposits`, `-refunds`, `-tal
 `hospigo-ipd-earlier-results` (environment `baseUrl`, `superadminPassword`, `staffPassword`; needs Radiology) pays for a scan and a lab test at OPD, reports the scan, admits the patient and reads "Results from before this admission". Each run adds one `MT-` patient; its bills stay.
 
 `hospigo-procedure-items` (same environment) adds, prices and switches an inpatient procedure, puts one on a tally and marks a test not taken. It does not move a lab test, which cannot be undone.
+
+`hospigo-hospital-numbers` (environment `baseUrl`, `superadminPassword`, `staffPassword`) checks the two numbers a hospital sets itself: how far back an admission may be dated, and when a wait is long. It puts both back.
