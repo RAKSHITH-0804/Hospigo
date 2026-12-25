@@ -307,12 +307,18 @@ describe('IPD waiting items (hospigo_test)', () => {
     expect((await home(c.nobody)).ipd).toBeNull();
     expect((await home(c.reception)).ipd).toBeNull();
     const desk = await dashboard(c.reception);
-    for (const field of ['refundsToApprove', 'discountsAboveCharges', 'visitsWithoutFee']) {
+    for (const field of [
+      'refundsToApprove',
+      'cancellationsToApprove',
+      'discountsAboveCharges',
+      'visitsWithoutFee',
+    ]) {
       expect(desk).not.toHaveProperty(field);
     }
     // numbers only on the Home dashboard: no IP number leaves the Inpatient screens
     expect((await home(c.admin)).ipd).toEqual({
       refundsToApprove: 1,
+      cancellationsToApprove: 0,
       discountsAboveCharges: 0,
       visitsWithoutFee: 0,
     });

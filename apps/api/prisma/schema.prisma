@@ -428,6 +428,7 @@ model Hospital {
   radiologySettings      RadiologySetting[]
   radiologyReportNotices RadiologyReportNotice[]
   ipdAdmissionChanges    IpdAdmissionChange[]
+  ipdCancelRequests      IpdCancelRequest[]
   ipdDailyFeeRates       IpdDailyFeeRate[]
   ipdCharges             IpdCharge[]
   ipdDiscounts           IpdDiscount[]
@@ -498,6 +499,7 @@ model Branch {
   radiologyStudies         RadiologyStudy[]
   radiologyReceptionOrders RadiologyReceptionOrder[]
   ipdAdmissionChanges      IpdAdmissionChange[]
+  ipdCancelRequests      IpdCancelRequest[]
   ipdDailyFeeRates         IpdDailyFeeRate[]
   ipdCharges               IpdCharge[]
   ipdDiscounts             IpdDiscount[]
@@ -627,6 +629,8 @@ model User {
   radiologySettingsUpdated  RadiologySetting[]     @relation("RadiologySettingUpdater")
   ipdAdmissionsCancelled    IpdAdmission[]         @relation("IpdAdmissionCancelledBy")
   ipdAdmissionChanges       IpdAdmissionChange[]   @relation("IpdAdmissionChangedBy")
+  ipdCancelAsked            IpdCancelRequest[]     @relation("IpdCancelRequestedBy")
+  ipdCancelDecided          IpdCancelRequest[]     @relation("IpdCancelDecidedBy")
   ipdCharges                IpdCharge[]            @relation("IpdChargeCreatedBy")
   ipdDiscounts              IpdDiscount[]          @relation("IpdDiscountApprovedBy")
   ipdVisitFeesSet           IpdDoctorVisitFee[]    @relation("IpdVisitFeeSetBy")
@@ -4072,6 +4076,7 @@ model IpdAdmission {
   canceller       User?                @relation("IpdAdmissionCancelledBy", fields: [tenantId, cancelledBy], references: [tenantId, id], onDelete: Restrict)
   assignments     IpdBedAssignment[]
   changes         IpdAdmissionChange[]
+  cancelRequests  IpdCancelRequest[]
   charges         IpdCharge[]
   discounts       IpdDiscount[]
   receipts        Receipt[]
@@ -4110,6 +4115,43 @@ model IpdAdmissionChange {
   @@unique([tenantId, id])
   @@index([tenantId, admissionId, changedAt], map: "ipd_admission_changes_admission_idx")
   @@map("ipd_admission_changes")
+}
+
+enum IpdCancelRequestStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
+  /// Overtaken by a direct cancel.
+  CLOSED
+}
+
+/// IPD: who asked to cancel an admission and who decided. The application may change the status and decision
+/// columns only (a column grant): never give this model a field that Prisma writes on its own, like @updatedAt.
+model IpdCancelRequest {
+  id             String                 @id @default(cuid())
+  tenantId       String                 @map("tenant_id")
+  branchId       String                 @map("branch_id")
+  admissionId    String                 @map("admission_id")
+  reason         String
+  status         IpdCancelRequestStatus @default(REQUESTED)
+  requestedBy    String                 @map("requested_by")
+  requestedAt    DateTime               @map("requested_at") @db.Timestamptz(3)
+  idempotencyKey String                 @map("idempotency_key")
+  decidedBy      String?                @map("decided_by")
+  decidedAt      DateTime?              @map("decided_at") @db.Timestamptz(3)
+  decisionNote   String?                @map("decision_note")
+
+  hospital  Hospital     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  admission IpdAdmission @relation(fields: [tenantId, admissionId, branchId], references: [tenantId, id, branchId], onDelete: Restrict)
+  requester User         @relation("IpdCancelRequestedBy", fields: [tenantId, requestedBy], references: [tenantId, id], onDelete: Restrict)
+  decider   User?        @relation("IpdCancelDecidedBy", fields: [tenantId, decidedBy], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey], map: "ipd_cancel_requests_idempotency_key")
+  @@index([tenantId, branchId, status, requestedAt], map: "ipd_cancel_requests_list_idx")
+  @@index([tenantId, admissionId, requestedAt], map: "ipd_cancel_requests_admission_idx")
+  @@map("ipd_cancel_requests")
 }
 
 enum IpdChargeKind {

@@ -887,6 +887,8 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     expect(rows.map((r) => r.name)).toEqual([
       'ipd_admission_changes',
       'ipd_bed_assignments',
+      // a waiting cancel request does not stop a cancel: the cancel closes it
+      'ipd_cancel_requests',
       // cancel checks these: see assertCancellable
       'ipd_charges',
       'ipd_discounts',

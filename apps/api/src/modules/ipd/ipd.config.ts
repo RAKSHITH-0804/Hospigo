@@ -52,6 +52,10 @@ export const IPD_AUDIT = {
   admissionUpdate: 'IPD_ADMISSION_UPDATE',
   admissionTimeUpdate: 'IPD_ADMISSION_TIME_UPDATE',
   admissionCancel: 'IPD_ADMISSION_CANCEL',
+  // "cancellation", not "cancel": the database files an action with the word CANCEL as a removal
+  cancellationRequest: 'IPD_CANCELLATION_REQUEST_CREATE',
+  cancellationApprove: 'IPD_CANCELLATION_APPROVE',
+  cancellationReject: 'IPD_CANCELLATION_REJECT',
   bedAssignCreate: 'IPD_BED_ASSIGN_CREATE',
   transferCreate: 'IPD_TRANSFER_CREATE',
   bedCleanedUpdate: 'IPD_BED_CLEANED_UPDATE',

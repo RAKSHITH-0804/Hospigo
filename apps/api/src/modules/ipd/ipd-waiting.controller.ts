@@ -25,6 +25,15 @@ export class IpdWaitingController {
     return { count: found.refundsToApprove ?? 0 };
   }
 
+  @Get('cancellations')
+  @NotSensitive()
+  @RequirePermission(WAITING_PERMISSION.cancellations, { module: IPD_MODULE })
+  @ApiOperation({ summary: 'Cancellations of admissions waiting that someone else asked for' })
+  async cancellations(@Req() req: HttpReq) {
+    const found = await this.waiting.counts(actorOf(req), ['cancellations']);
+    return { count: found.cancellationsToApprove ?? 0 };
+  }
+
   @Get('discounts')
   @NotSensitive()
   @RequirePermission(WAITING_PERMISSION.discounts, { module: IPD_MODULE })

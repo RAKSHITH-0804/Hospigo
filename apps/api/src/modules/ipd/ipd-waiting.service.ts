@@ -1,7 +1,7 @@
 /**
  * What waits for an Admin in Inpatient (docs/ipd/approvals-plan.md, step 1). The bell and both dashboards take
  * their numbers from here, so they always agree. Each number is of the active branch only, goes only to a person
- * who may act on it, and leaves out the person's own refund requests.
+ * who may act on it, and leaves out the person's own requests.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../common/clock';
@@ -14,11 +14,12 @@ import { OVER_STATUSES } from './ipd-occupancy';
 import { priceBook } from './ipd-tally-prices';
 import { IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 
-export type WaitingKind = 'refunds' | 'discounts' | 'visitFees';
+export type WaitingKind = 'refunds' | 'cancellations' | 'discounts' | 'visitFees';
 
 /** Who may act on each kind: only they are given its number. */
 export const WAITING_PERMISSION: Readonly<Record<WaitingKind, string>> = {
   refunds: IPD_PERMISSIONS.refundsApprove,
+  cancellations: IPD_PERMISSIONS.setupWrite,
   discounts: IPD_PERMISSIONS.discountsApprove,
   visitFees: IPD_PERMISSIONS.setupWrite,
 };
@@ -30,6 +31,8 @@ const LINKED = 5;
 export type IpdWaiting = {
   /** Deposit refunds that another person asked for. */
   refundsToApprove?: number;
+  /** Admissions that another person asked to have cancelled. */
+  cancellationsToApprove?: number;
   /** Admissions whose discounts are more than their charges: every money action on them is refused. */
   discountsAboveCharges?: number;
   /** The first of those admissions, to open and put right. */
@@ -59,6 +62,9 @@ export class IpdWaitingService {
       (await this.access.can(IPD_PERMISSIONS.admissionsRead, actor.branchId, IPD_MODULE));
     return this.tenantDb.withTenant(async (tx) => ({
       ...(allowed.includes('refunds') ? { refundsToApprove: await refunds(tx, actor) } : {}),
+      ...(allowed.includes('cancellations')
+        ? { cancellationsToApprove: await cancellations(tx, actor) }
+        : {}),
       ...(allowed.includes('discounts') ? await discountsAbove(tx, actor, linked) : {}),
       ...(allowed.includes('visitFees')
         ? { visitsWithoutFee: await visitsWithoutFee(tx, actor, this.clock.now()) }
@@ -74,6 +80,17 @@ const refunds = (tx: TenantTx, actor: IpdActor) =>
       tenantId: actor.tenantId,
       branchId: actor.branchId,
       admissionId: { not: null },
+      status: 'REQUESTED',
+      requestedBy: { not: actor.userId },
+    },
+  });
+
+/** As for refunds: not the caller's own. A decided or closed request is not waiting. */
+const cancellations = (tx: TenantTx, actor: IpdActor) =>
+  tx.ipdCancelRequest.count({
+    where: {
+      tenantId: actor.tenantId,
+      branchId: actor.branchId,
       status: 'REQUESTED',
       requestedBy: { not: actor.userId },
     },

@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { ageParts } from '../../common/age';
 import { CLOCK, type Clock } from '../../common/clock';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
-import type { IpdAdmission, Prisma } from '../../generated/prisma';
+import type { IpdAdmission, IpdBedAssignment, Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
 import { ActivityService } from '../activity/activity.service';
 import { IP_SERIES } from '../numbering/ip-number';
@@ -169,7 +169,8 @@ export class IpdAdmissionsService {
     return opd?.timezone ?? OPD_SETTINGS_DEFAULTS.timezone;
   }
 
-  private async audit(
+  /** One line on the admission, with its IP number; also for a cancel request about it. */
+  async audit(
     tx: TenantTx,
     actor: IpdActor,
     action: string,
@@ -417,7 +418,7 @@ export class IpdAdmissionsService {
   }
 
   /** The admission row of this branch that has not ended, locked until the transaction ends. */
-  private async lockActive(tx: TenantTx, actor: IpdActor, id: string) {
+  async lockActive(tx: TenantTx, actor: IpdActor, id: string) {
     const where = { id, tenantId: actor.tenantId, branchId: actor.branchId };
     const locked = await tx.ipdAdmission.updateMany({
       where: { ...where, status: active() },
@@ -712,33 +713,53 @@ export class IpdAdmissionsService {
     const { reason } = parseCancel(body);
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
-      // only system daily charges may be on it; they are taken back before the admission closes
-      await assertCancellable(tx, actor.tenantId, id);
-      await reverseDailyCharges(tx, actor, id, now);
-      const current = admission.assignments[0];
-      if (current) {
-        await tx.ipdBedAssignment.update({
-          where: { id: current.id },
-          data: { toAt: current.fromAt > now ? current.fromAt : now, endedBy: actor.userId },
-        });
-        await tx.ipdBed.updateMany({
-          where: { id: current.bedId, tenantId: actor.tenantId },
-          data: { cleaningSince: now },
-        });
-      }
-      await tx.ipdAdmission.update({
-        where: { id },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: now,
-          cancelledBy: actor.userId,
-          cancelReason: reason,
-        },
-      });
-      await this.audit(tx, actor, IPD_AUDIT.admissionCancel, admission, {
-        bed: current !== undefined,
-      });
+      await this.cancelLocked(tx, actor, admission, reason, now);
       return { id };
+    });
+  }
+
+  /**
+   * The cancel itself, for an admission already locked by lockActive: in one step, or on the approval of a
+   * request (which has written its decision first). A request still waiting is closed with it.
+   */
+  async cancelLocked(
+    tx: TenantTx,
+    actor: IpdActor,
+    admission: { id: string; ipNumber: string; assignments: IpdBedAssignment[] },
+    reason: string,
+    now: Date,
+  ): Promise<void> {
+    const { id } = admission;
+    // only system daily charges may be on it; they are taken back before the admission closes
+    await assertCancellable(tx, actor.tenantId, id);
+    await reverseDailyCharges(tx, actor, id, now);
+    const current = admission.assignments[0];
+    if (current) {
+      await tx.ipdBedAssignment.update({
+        where: { id: current.id },
+        data: { toAt: current.fromAt > now ? current.fromAt : now, endedBy: actor.userId },
+      });
+      await tx.ipdBed.updateMany({
+        where: { id: current.bedId, tenantId: actor.tenantId },
+        data: { cleaningSince: now },
+      });
+    }
+    await tx.ipdAdmission.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancelledBy: actor.userId,
+        cancelReason: reason,
+      },
+    });
+    // the database grants this login these columns of the table and no others
+    await tx.ipdCancelRequest.updateMany({
+      where: { tenantId: actor.tenantId, admissionId: id, status: 'REQUESTED' },
+      data: { status: 'CLOSED', decidedBy: actor.userId, decidedAt: now },
+    });
+    await this.audit(tx, actor, IPD_AUDIT.admissionCancel, admission, {
+      bed: current !== undefined,
     });
   }
 
@@ -862,6 +883,13 @@ export class IpdAdmissionsService {
           ...PEOPLE,
           assignments: { include: BED_INCLUDE, orderBy: [{ fromAt: 'asc' }, { createdAt: 'asc' }] },
           canceller: { select: { displayName: true } },
+          cancelRequests: {
+            include: {
+              requester: { select: { displayName: true } },
+              decider: { select: { displayName: true } },
+            },
+            orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+          },
           changes: {
             include: { author: { select: { displayName: true } } },
             orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
@@ -901,6 +929,17 @@ export class IpdAdmissionsService {
               reason: row.cancelReason ?? '',
             }
           : null,
+        /** Requests to cancel, the latest first: the answer is shown to whoever asked. */
+        cancelRequests: row.cancelRequests.map((r) => ({
+          id: r.id,
+          status: r.status,
+          reason: r.reason,
+          at: r.requestedAt,
+          by: r.requester.displayName,
+          decidedAt: r.decidedAt,
+          decidedBy: r.decider?.displayName ?? null,
+          note: r.decisionNote,
+        })),
         changes: changes.map((c) => ({
           id: c.id,
           at: c.changedAt,

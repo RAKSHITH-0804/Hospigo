@@ -1812,6 +1812,17 @@ describe('Tenant isolation + HQ security (hospigo_test only)', () => {
       },
     });
     sampleB.ipd_admission_changes = admissionChange.id;
+    const cancelRequest = await prisma.ipdCancelRequest.create({
+      data: {
+        ...inpatient,
+        admissionId: admission.id,
+        reason: 'isolation',
+        requestedBy: sampleB.users!,
+        requestedAt: new Date(),
+        idempotencyKey: `iso-cancel-${stamp}`,
+      },
+    });
+    sampleB.ipd_cancel_requests = cancelRequest.id;
     const feeRate = await prisma.ipdDailyFeeRate.create({
       data: {
         ...inpatient,

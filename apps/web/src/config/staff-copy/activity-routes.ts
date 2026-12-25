@@ -29,6 +29,18 @@ export const ipdRouteWords: Words = {
     'Sent a cancellation again: nothing changed',
     'cancel an admission',
   ],
+  'POST /ipd/admissions/:id/cancellation-requests': [
+    'Sent a request to cancel again: nothing changed',
+    'ask to cancel an admission',
+  ],
+  'POST /ipd/cancellation-requests/:id/approve': [
+    'Sent a cancellation approval again: nothing changed',
+    'approve a request to cancel an admission',
+  ],
+  'POST /ipd/cancellation-requests/:id/reject': [
+    'Sent a cancellation refusal again: nothing changed',
+    'decline a request to cancel an admission',
+  ],
   'POST /ipd/beds/:id/cleaned': [
     'Marked a bed cleaned again: nothing changed',
     'mark a bed cleaned',
@@ -355,8 +367,10 @@ export const routeTried: Record<string, string> = {
   'GET /ipd/bed-board': 'open the bed board',
   'GET /ipd/receipts/:id/print': 'print a deposit receipt',
   'GET /ipd/refund-requests': 'open the refund approvals',
+  'GET /ipd/cancellation-requests': 'open the cancellation requests',
   'GET /ipd/admissions/:id/refund-now': 'open a refund by one person',
   'GET /ipd/waiting/refunds': 'count the waiting deposit refunds',
+  'GET /ipd/waiting/cancellations': 'count the requests to cancel an admission',
   'GET /ipd/waiting/discounts': 'count the discounts above charges',
   'GET /ipd/waiting/visit-fees': 'count the visits with no fee',
   'GET /ipd/tally/unsigned': 'open the tally to sign',
@@ -405,6 +419,7 @@ export const refusalWords: Record<string, string> = {
 
   // what was already saved
   ADMISSION_CANCELLED: 'the admission is cancelled',
+  CANCELLATION_ALREADY_ASKED: 'a request to cancel was already waiting',
   ADMISSION_CLOSED: 'the admission is closed',
   ALREADY_DECIDED: 'it had already been decided',
   ALREADY_IN_A_BED: 'the patient already has a bed',

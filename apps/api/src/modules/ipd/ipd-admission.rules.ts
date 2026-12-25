@@ -147,6 +147,31 @@ export function parseCancel(body: unknown) {
   return { reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2) };
 }
 
+/** Asking for a cancellation: why, and one key so that a second press makes no second request. */
+export function parseCancelAsk(body: unknown) {
+  const b = fields(body, ['reason', 'idempotencyKey']);
+  const key = b.idempotencyKey;
+  if (typeof key !== 'string' || !ADMISSION_LIMITS.keyPattern.test(key)) {
+    invalid('idempotencyKey', 'REQUIRED');
+  }
+  return {
+    reason: text(b, 'reason', ADMISSION_LIMITS.personMax * 2),
+    idempotencyKey: key as string,
+  };
+}
+
+/** An approval of a cancellation: a note is welcome, not needed. */
+export function parseCancelDecision(body: unknown) {
+  const b = fields(body, ['note']);
+  return { note: optionalText(b, 'note', ADMISSION_LIMITS.personMax * 2) };
+}
+
+/** A refusal says why. */
+export function parseCancelRefusal(body: unknown) {
+  const b = fields(body, ['note']);
+  return { note: text(b, 'note', ADMISSION_LIMITS.personMax * 2) };
+}
+
 export function parseAllot(body: unknown, now: Date) {
   const b = fields(body, ['bedId', 'at']);
   return { bedId: idField(b, 'bedId'), at: moment(b, 'at', now) };
