@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: staffCopy.ipd.approvals.title };
 export default async function IpdApprovalsPage() {
   const permissions = (await requireKind('HOSPITAL')).permissions ?? [];
   const refunds = permissions.includes('ipd.refunds.approve');
-  const cancels = permissions.includes('ipd.setup.write');
+  // admissions are decided with the first right, orders with the second
+  const cancels =
+    permissions.includes('ipd.setup.write') || permissions.includes('ipd.discounts.approve');
   if (!refunds && !cancels) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }

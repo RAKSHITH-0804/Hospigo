@@ -1509,7 +1509,7 @@ export const coreCopy = {
       vitals: '{n} patients waiting for vitals',
       longWaits: '{n} patients waiting more than {minutes} minutes',
       depositRefunds: '{n} deposit refunds to approve in this branch',
-      cancellations: '{n} requests to cancel an admission in this branch',
+      cancellations: '{n} requests to cancel in this branch',
       discountsAbove: '{n} admissions in this branch with discounts above their charges',
       visitsWithoutFee: '{n} waiting visits in this branch have no visit fee set',
       open: 'Open',

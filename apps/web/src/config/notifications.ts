@@ -31,8 +31,10 @@ export type NotificationSource = {
   readCount: (answer: unknown) => number | null;
   /** Where the line in the panel leads. */
   href: string;
-  /** Every one of these permissions is needed. */
+  /** Every one of these permissions is needed, unless `anyOne` says one is enough. */
   permissions: readonly string[];
+  /** One of them is enough: two rights decide different things of this one kind. */
+  anyOne?: boolean;
   /** The module that must be on, when the kind belongs to one. */
   module?: string;
   /** A short message appears when the number rises (the refund requests). */
@@ -113,7 +115,9 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
     endpoint: '/api/staff/ipd/waiting/cancellations',
     readCount: countOf,
     href: '/app/ipd/refunds',
-    permissions: ['ipd.setup.write'],
+    // an admission is decided with the first, an order with the second
+    permissions: ['ipd.setup.write', 'ipd.discounts.approve'],
+    anyOne: true,
     module: 'IPD',
     toastOnRise: true,
   },
@@ -145,7 +149,7 @@ export function notificationIdsFor(
 ): NotificationId[] {
   return NOTIFICATION_SOURCES.filter(
     (source) =>
-      source.permissions.every((p) => permissions?.includes(p)) &&
+      source.permissions[source.anyOne ? 'some' : 'every']((p) => permissions?.includes(p)) &&
       (!source.module || (enabledModules ?? []).includes(source.module)),
   ).map((source) => source.id);
 }

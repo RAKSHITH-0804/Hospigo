@@ -55,6 +55,7 @@ const cancelList = (mine = false): CancelList => ({
       decidedAt: null,
       decidedBy: null,
       decisionNote: null,
+      orderName: null,
       mine,
       bed: null,
       dailyChargesPaise: 180_000,
@@ -285,6 +286,52 @@ describe('the patient file', () => {
       screen.getByText(fill(fileCopy.eventCancelDeclined, { note: 'The patient is here' })),
     ).toBeTruthy();
     expect(button(fileCopy.askCancel)).not.toBeNull();
+  });
+});
+
+describe('a request about one order', () => {
+  const list: CancelList = {
+    ...cancelList(),
+    waiting: [
+      {
+        ...cancelList().waiting[0]!,
+        orderName: 'X-ray chest PA view',
+        orderPricePaise: 40_000,
+        dailyChargesPaise: undefined,
+        unsignedTally: 0,
+      },
+    ],
+  };
+
+  it('names the order and its charge, with nothing about a bed or the admission', async () => {
+    get.mockResolvedValue({ ok: true, data: list });
+    render(
+      <ApprovalsScreen
+        refunds={false}
+        initial={null}
+        initialErrorCode={null}
+        cancellations={{ initial: list, errorCode: null }}
+      />,
+    );
+    expect(document.body.textContent).toContain(`${copy.charge}: ${formatPaise(40_000)}`);
+    expect(document.body.textContent).not.toContain(copy.unsigned);
+    await press(words.approve);
+    const dialog = screen.getByRole('dialog', {
+      name: fill(copy.approveOrderTitle, { name: 'X-ray chest PA view' }),
+    });
+    expect(dialog.textContent).toContain(copy.approveOrderText);
+    expect(dialog.textContent).not.toContain(copy.approveText);
+    await press(copy.approveSubmit, dialog);
+    expect(send).toHaveBeenCalledWith('POST', 'cancellation-requests/cr-1/approve', {});
+  });
+
+  it('opens and rings for who may cancel orders only', async () => {
+    permissions.mockReturnValue(['ipd.discounts.approve']);
+    fetchOnServer.mockResolvedValue({ status: 'ok', data: list });
+    render(await IpdApprovalsPage());
+    expect(fetchOnServer.mock.calls.map((c) => c[0])).toEqual(['/ipd/cancellation-requests']);
+    expect(notificationIdsFor(['ipd.discounts.approve'], ['IPD'])).toContain('ipdCancellations');
+    expect(notificationIdsFor(['ipd.orders.raise'], ['IPD'])).not.toContain('ipdCancellations');
   });
 });
 

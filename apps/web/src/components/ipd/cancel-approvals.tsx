@@ -58,6 +58,14 @@ const bedOf = (r: WaitingCancel) =>
 /** What approving takes back, as label and value. */
 function undone(r: WaitingCancel): [string, string][] {
   const copy = staffCopy.ipd.cancelRequests;
+  if (r.orderName !== null) {
+    return [
+      [copy.order, r.orderName],
+      ...(r.orderPricePaise === undefined
+        ? []
+        : [[copy.charge, formatPaise(r.orderPricePaise)] as [string, string]]),
+    ];
+  }
   return [
     [copy.bed, bedOf(r)],
     ...(r.dailyChargesPaise === undefined
@@ -88,9 +96,17 @@ function DecisionDialog({
     ipdFieldErrors(refused, { note: ['note', lines.reason] }),
   );
   const close = () => change.close(onClose);
-  const title = fill(approving ? copy.approveTitle : copy.declineTitle, {
-    name: request.patientName,
-  });
+  const ofOrder = request.orderName !== null;
+  const title = fill(
+    approving
+      ? ofOrder
+        ? copy.approveOrderTitle
+        : copy.approveTitle
+      : ofOrder
+        ? copy.declineOrderTitle
+        : copy.declineTitle,
+    { name: ofOrder ? request.orderName! : request.patientName },
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,7 +129,11 @@ function DecisionDialog({
           {request.patientName} · {request.ipNumber}
         </p>
         <KeyValues rows={[[copy.reason, request.reason], ...(approving ? undone(request) : [])]} />
-        {approving ? <p className="type-small text-muted-foreground">{copy.approveText}</p> : null}
+        {approving ? (
+          <p className="type-small text-muted-foreground">
+            {ofOrder ? copy.approveOrderText : copy.approveText}
+          </p>
+        ) : null}
         <InputField
           label={approving ? words.noteOptional : words.declineNote}
           value={note}
@@ -141,7 +161,7 @@ function DecisionDialog({
   );
 }
 
-/** Requests to cancel an admission that wait, and those decided in the last 7 days. */
+/** Requests to cancel an admission or an order that wait, and those decided in the last 7 days. */
 export function CancelApprovals({
   initial,
   initialErrorCode,
@@ -208,6 +228,12 @@ export function CancelApprovals({
                 header: words.askedBy,
                 labelOnPhone: true,
                 cell: (r) => `${r.requestedBy}, ${formatDateAndTime(r.requestedAt)}`,
+              },
+              {
+                id: 'what',
+                header: copy.what,
+                labelOnPhone: true,
+                cell: (r) => r.orderName ?? copy.admission,
               },
               { id: 'reason', header: copy.reason, labelOnPhone: true, cell: (r) => r.reason },
               {
@@ -277,6 +303,12 @@ export function CancelApprovals({
                 cell: (r) => <Who request={r} link={canOpenFiles} />,
               },
               {
+                id: 'what',
+                header: copy.what,
+                labelOnPhone: true,
+                cell: (r) => r.orderName ?? copy.admission,
+              },
+              {
                 id: 'by',
                 header: words.decidedBy,
                 labelOnPhone: true,
@@ -285,7 +317,13 @@ export function CancelApprovals({
               {
                 id: 'result',
                 header: words.result,
-                cell: (r) => <Badge variant={TONES[r.status]}>{copy.results[r.status]}</Badge>,
+                cell: (r) => (
+                  <Badge variant={TONES[r.status]}>
+                    {r.status === 'CLOSED' && r.orderName !== null
+                      ? copy.orderClosed
+                      : copy.results[r.status]}
+                  </Badge>
+                ),
               },
             ]}
           />

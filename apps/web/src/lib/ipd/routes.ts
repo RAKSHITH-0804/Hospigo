@@ -79,6 +79,7 @@ export const IPD_ROUTES: readonly Route[] = [
   { method: 'POST', path: 'admissions/:id/orders/move' },
   { method: 'POST', path: 'orders/:id/done' },
   { method: 'POST', path: 'orders/:id/cancellation' },
+  { method: 'POST', path: 'orders/:id/cancellation-requests' },
   { method: 'POST', path: 'scans/:id/not-done' },
   { method: 'GET', path: 'admissions/:id/tally' },
   { method: 'POST', path: 'admissions/:id/tally' },

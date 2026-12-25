@@ -521,6 +521,8 @@ export type DecidedCancel = {
   decidedAt: string | null;
   decidedBy: string | null;
   decisionNote: string | null;
+  /** The test or scan asked about; null when it is the admission. */
+  orderName: string | null;
 };
 
 export type WaitingCancel = DecidedCancel & {
@@ -529,6 +531,8 @@ export type WaitingCancel = DecidedCancel & {
   bed: BedPlace | null;
   /** Only for who may see charges: what approving takes back. */
   dailyChargesPaise?: number;
+  /** An order request, for who may see charges: what comes off. */
+  orderPricePaise?: number;
   /** Tally entries no doctor can sign once the admission is cancelled. */
   unsignedTally: number;
 };
@@ -605,6 +609,20 @@ export type IpdOrderRow = {
   cancelled: { by: string; at: string; reason: string } | null;
   canMarkDone: boolean;
   canCancel: boolean;
+  /** Who orders does not cancel: they ask, and an Admin decides. */
+  canAskCancel: boolean;
+  /** A finished scan, shown to who could otherwise cancel or ask. */
+  doneScanNoCancel: boolean;
+  /** The latest request to cancel this order. */
+  cancelRequest: {
+    status: CancelRequestStatus;
+    reason: string;
+    by: string;
+    at: string;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    note: string | null;
+  } | null;
   hasReport: boolean;
   reportOpened: boolean;
 };
