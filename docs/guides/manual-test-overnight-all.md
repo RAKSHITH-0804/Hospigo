@@ -169,22 +169,23 @@ Do not add the report yet. Step 4.6 needs it missing first.
 Nurses and doctors only ask. Reception cancels a waiting order. An Admin cancels and decides requests. A done scan
 cannot be cancelled by anyone.
 
-| #    | Tick | Who          | Do                                                                                                   | You should see                                                             |
-| ---- | ---- | ------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 5.14 | [ ]  | Nurse        | Look at the waiting ultrasound                                                                       | **Ask to cancel**, no **Cancel order**                                     |
-| 5.15 | [ ]  | Nurse        | **Ask to cancel**: send with no reason, then with one                                                | The reason is asked for; then "... asked to cancel: ..." and no second ask |
-| 5.16 | [ ]  | Admin        | The bell (wait up to 20 seconds), then IPD wards, **Approvals**                                      | **Requests to cancel**; a row naming the scan and its charge               |
-| 5.17 | [ ]  | Admin        | **Decline** with no note, then with one                                                              | A note is needed; on the file "... declined to cancel: ..."                |
-| 5.18 | [ ]  | Nurse, Admin | Ask again; Admin approves                                                                            | **Cancelled**; one reversal on Charges and deposits                        |
-| 5.19 | [ ]  | Nurse        | Order the ultrasound again, **Ask to cancel**; Technician presses **Start the scan**; Admin approves | "The scan has already started." The request still waits                    |
-| 5.20 | [ ]  | Technician   | **Scan done** on it                                                                                  | The request closes by itself                                               |
-| 5.21 | [ ]  | Admin        | Look at that done scan                                                                               | No **Cancel order**                                                        |
-| 5.22 | [ ]  | Nurse        | Order **X-ray knee**. Technician: **Not done**, then give the reason                                 | The reason is asked for; it leaves the list; its charge is reversed        |
-| 5.23 | [ ]  | Nurse        | Order **ESR** (use **Order anyway** if asked)                                                        | Waiting                                                                    |
-| 5.24 | [ ]  | Reception    | **Cancel order** on the ESR, with a reason                                                           | **Cancelled** with the name and reason                                     |
-| 5.25 | [ ]  | Radiologist  | Report the done ultrasound (**Upload report** or **Type report**)                                    | On her file: **Report ready**, **Not opened**, **Open report**             |
-| 5.26 | [ ]  | Doctor       | The bell                                                                                             | **Inpatient scan reports**                                                 |
-| 5.27 | [ ]  | Nurse        | **Open report** on the file                                                                          | It opens; the count goes away                                              |
+| #     | Tick | Who          | Do                                                                                                   | You should see                                                             |
+| ----- | ---- | ------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 5.14  | [ ]  | Nurse        | Look at the waiting ultrasound                                                                       | **Ask to cancel**, no **Cancel order**                                     |
+| 5.15  | [ ]  | Nurse        | **Ask to cancel**: send with no reason, then with one                                                | The reason is asked for; then "... asked to cancel: ..." and no second ask |
+| 5.16  | [ ]  | Admin        | The bell (wait up to 20 seconds), then IPD wards, **Approvals**                                      | **Requests to cancel**; a row naming the scan and its charge               |
+| 5.17  | [ ]  | Admin        | **Decline** with no note, then with one                                                              | A note is needed; on the file "... declined to cancel: ..."                |
+| 5.18  | [ ]  | Nurse, Admin | Ask again; Admin approves                                                                            | **Cancelled**; one reversal on Charges and deposits                        |
+| 5.19  | [ ]  | Nurse        | Order the ultrasound again, **Ask to cancel**; Technician presses **Start the scan**; Admin approves | "The scan has already started." The request still waits                    |
+| 5.20  | [ ]  | Technician   | **Scan done** on it                                                                                  | The request closes by itself                                               |
+| 5.21  | [ ]  | Admin        | Look at that done scan                                                                               | No **Cancel order**                                                        |
+| 5.22  | [ ]  | Nurse        | Order **X-ray knee**. Technician: **Not done**, then give the reason                                 | The reason is asked for; it leaves the list; its charge is reversed        |
+| 5.23  | [ ]  | Nurse        | Order **ESR** (use **Order anyway** if asked)                                                        | Waiting                                                                    |
+| 5.24  | [ ]  | Reception    | **Cancel order** on the ESR, with a reason                                                           | **Cancelled** with the name and reason                                     |
+| 5.25  | [ ]  | Radiologist  | Report the done ultrasound (**Upload report** or **Type report**)                                    | On her file: **Report ready**, **Not opened**, **Open report**             |
+| 5.26  | [ ]  | Doctor       | The bell                                                                                             | **Inpatient scan reports**                                                 |
+| 5.27  | [ ]  | Nurse        | **Open report** on the file                                                                          | It opens; the count goes away                                              |
+| 5.27a | [ ]  | Super        | Administration, Activity log                                                                         | "Opened a report" with Suma's IP number                                    |
 
 ## Part 6. Approvals, refunds and cancelling an admission
 
