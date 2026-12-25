@@ -2,6 +2,12 @@
 
 ## CURRENT STATE
 
+### Inpatient orders, all four steps (25 Dec 2026)
+
+On `feature/inpatient-orders` (stacked on `feature/approvals-cancel`, built overnight, not committed or pushed). Tests and scans are ordered from the patient file, charged to the admission when raised, and reversed on cancel or "not done"; the Radiology work list, reports, bell, counter, tally, dashboard and totals know about them. Two migrations (`20261231170000`, `20261231170100`) with the grant Rakshith approved for `ipd_orders` only; the ready-made Doctor role gained `ipd.orders.raise`. Rules for new code: a scan's work item may have **no bill** (`billId` null = inpatient order); Radiology never writes `ipd_orders`; an order is written only by `IpdOrdersService`; lab module work must read `ON_ADMISSION` rows as well as paid ones; a counter path that bills tests must go through `billInvestigations` (it takes the admission lock). Decisions, self-review and follow-ups: [decisions/decisions-inpatient-orders.md](decisions/decisions-inpatient-orders.md).
+
+**Next:** Rakshith's review (migration, money, grant and permissions gate), applies the two migrations to the dev database **before starting the API** (`npm run prisma:migrate -w @hospigo/api`), runs the `hospigo-ipd-orders` Postman collection and the [manual test](guides/manual-test-inpatient-orders.md). **Open:** discharge must handle waiting orders.
+
 ### Approvals step 2, cancel requests (25 Dec 2026)
 
 On `feature/approvals-cancel` (built overnight, not committed or pushed). Who may admit asks to cancel an admission; who may cancel approves or declines on IPD Approvals; an Admin still cancels in one step and a waiting request is then closed. One migration (`20261231160000_ipd_cancel_requests`) with the grant Rakshith approved for that table only. Rules for new code: write only the status and decision columns of `ipd_cancel_requests`; name actions and routes "cancellation", not "cancel"; a cancel goes through `IpdAdmissionsService.cancelLocked`. Decisions, self-review and follow-ups: [decisions/decisions-approvals.md](decisions/decisions-approvals.md).

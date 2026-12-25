@@ -1,5 +1,16 @@
 # Changelog
 
+## 25 Dec 2026 (inpatient orders: scans and lab tests from the patient file; branch feature/inpatient-orders, not pushed)
+
+- Nurses and doctors **order** tests and scans from an admitted patient's file. Each is charged to the admission at once, at today's price. A new **Orders** tab shows where each stands.
+- An inpatient scan reaches the Radiology work list with its ward and bed, is done with no bill, and can be marked **Not done** (its charge is taken off). Its report opens from the patient file, for doctors and nurses.
+- A waiting scan can be cancelled by who orders or by an Admin; a lab test only by an Admin. Nothing is deleted: a reversal line is added.
+- Against a double bill: the billing tally now offers **procedures only**; reception raises no scan order for an admitted patient; the counter asks before billing an admitted patient; a waiting outpatient test can be moved to the admission; a scan paid and not done is refused.
+- Dashboard: tests and scans waiting, reports no one opened, scans not done. Radiology totals count inpatient scans apart.
+- The ready-made **Doctor** role can order (`ipd.orders.raise`). Roles already made by a hospital are not changed.
+- A new table `ipd_orders` (the application may add a row and write its status, done and cancel columns, never delete). No other grant.
+- **Run the migrations** `20261231170000_ipd_order_values` and `20261231170100_ipd_orders` (`npm run prisma:migrate -w @hospigo/api`) before starting the API.
+
 ## 25 Dec 2026 (approvals, step 2: cancel requests; branch feature/approvals-cancel, not pushed)
 
 - Who may admit but not cancel has **Ask to cancel** on the patient file, with a reason. If a deposit, discount or charge already stops a cancel, it says so at once.
