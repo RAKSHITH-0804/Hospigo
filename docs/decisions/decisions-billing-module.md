@@ -150,7 +150,7 @@ CSV and Excel. Not covered: deposit applied to a bill (nothing writes it yet).
 ## One "held now" and the mode filter on tests billed (25 December 2026)
 
 - **Deposits held on the admissions list is Held now** of the active branch: both call `returnableDeposits`
-  (`apps/api/src/modules/ipd/ipd-deposits-held.ts`). The tile used to add every open admission's deposits less
+  (`apps/api/src/modules/opd-reports/daily-collection.service.ts`). The tile used to add every open admission's deposits less
   refunds.
 - **Discounts above charges:** such an admission takes no refund until a discount is taken back, so it counts nothing
   in either place. A number called "held" never includes money that cannot be returned now. The money is still on the

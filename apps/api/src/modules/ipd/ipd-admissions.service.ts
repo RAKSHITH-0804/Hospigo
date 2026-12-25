@@ -57,7 +57,7 @@ import {
 } from './ipd-errors';
 import { IpdWaitingService } from './ipd-waiting.service';
 import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
-import { returnableDeposits } from './ipd-deposits-held';
+import { returnableDeposits } from '../opd-reports/daily-collection.service';
 import { OVER_STATUSES } from './ipd-occupancy';
 
 const active = () => ({ notIn: [...OVER_STATUSES] });
