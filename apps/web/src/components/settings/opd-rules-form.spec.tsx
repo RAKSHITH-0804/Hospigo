@@ -179,3 +179,27 @@ describe('OpdRulesForm', () => {
     expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
   });
 });
+
+describe('OpdRulesForm: when a wait is long', () => {
+  it('checks the minutes and sends them only when changed', async () => {
+    const initial = rules({
+      longWaitMinutes: 30,
+      limits: { ...rules().limits, longWaitMinutes: { min: 5, max: 240 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: { ...initial, longWaitMinutes: 45 } });
+    render(<OpdRulesForm initial={initial} canWrite />);
+    type(copy.longWaitLabel, '4');
+    save();
+    expect(
+      screen.getByText(copy.rangeError.replace('{min}', '5').replace('{max}', '240')),
+    ).toBeTruthy();
+    expect(saveMock).not.toHaveBeenCalled();
+    type(copy.longWaitLabel, '45');
+    save();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(saveMock.mock.calls[0]![0]).toMatchObject({ longWaitMinutes: 45 });
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    expect(saveMock.mock.calls[1]![0]).not.toHaveProperty('longWaitMinutes');
+  });
+});

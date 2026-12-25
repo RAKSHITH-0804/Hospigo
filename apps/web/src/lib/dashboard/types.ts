@@ -13,6 +13,8 @@ export type DashboardSummary = {
     waiting: number;
     completed: number;
     longWaiting: number | null;
+    /** The hospital's own number of minutes after which a wait is long. */
+    longWaitMinutes: number;
     collectionPaise: number | null;
   };
   trend: Array<{ date: string; visits: number; collectionPaise: number | null }>;

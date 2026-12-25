@@ -22,6 +22,7 @@ export const saveOpdRules = (
       | 'defaultPrintPaper'
       | 'patientCardAutoPrint'
       | 'counterTestLookbackDays'
+      | 'longWaitMinutes'
     >
   >,
 ): Promise<PatientsApiResult<OpdRules>> =>

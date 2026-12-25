@@ -13,6 +13,8 @@ export type OpdRules = {
   penAllowMouse?: boolean;
   /** Days a lab test is remembered between the counter and the ward. */
   counterTestLookbackDays?: number;
+  /** Minutes of waiting after which the dashboard points a patient out. */
+  longWaitMinutes?: number;
   /** false when no handwriting model is installed on the server. */
   handwritingEngineAvailable?: boolean;
   paperChoices?: readonly ('A4' | 'A5')[];
@@ -21,6 +23,7 @@ export type OpdRules = {
     followUpFreeDays: { min: number; max: number };
     repeatVisitFreeHours: { min: number; max: number };
     counterTestLookbackDays?: { min: number; max: number };
+    longWaitMinutes?: { min: number; max: number };
   };
 };
 

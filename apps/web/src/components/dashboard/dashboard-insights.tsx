@@ -98,7 +98,7 @@ function Attention({ data }: { data: DashboardSummary }) {
       key: 'long',
       text: attentionCopy.longWaits
         .replace('{n}', String(data.today.longWaiting))
-        .replace('{minutes}', String(attentionCopy.minutes)),
+        .replace('{minutes}', String(data.today.longWaitMinutes)),
       href: '/app/opd',
       tone: 'tone-orange',
       icon: AlertTriangle,

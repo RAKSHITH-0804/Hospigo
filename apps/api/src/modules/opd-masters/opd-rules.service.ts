@@ -3,11 +3,14 @@ import {
   HANDWRITING_ENGINE,
   type HandwritingEngine,
 } from '../opd-clinical/ink/engine/handwriting-engine';
+import { CLOCK, type Clock } from '../../common/clock';
+import { readHospitalNumber, writeHospitalNumber } from '../../database/hospital-number';
 import { TenantDb } from '../../database/tenant-db';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import {
   OPD_FOLLOW_UP_FREE_DAYS_MAX,
   OPD_FOLLOW_UP_FREE_DAYS_MIN,
+  OPD_LONG_WAIT,
   OPD_REPEAT_VISIT_FREE_HOURS_MAX,
   OPD_REPEAT_VISIT_FREE_HOURS_MIN,
   OPD_SETTINGS_DEFAULTS,
@@ -28,6 +31,8 @@ export type OpdRules = {
   penAllowMouse: boolean;
   /** Days a lab test is remembered between the counter and the ward. */
   counterTestLookbackDays: number;
+  /** Minutes of waiting after which the dashboard points a patient out. */
+  longWaitMinutes: number;
 };
 
 export type OpdRulesView = OpdRules & {
@@ -37,6 +42,7 @@ export type OpdRulesView = OpdRules & {
     followUpFreeDays: { min: number; max: number };
     repeatVisitFreeHours: { min: number; max: number };
     counterTestLookbackDays: { min: number; max: number };
+    longWaitMinutes: { min: number; max: number };
   };
   paperChoices: readonly ('A4' | 'A5')[];
   /** false when no handwriting model is installed on the server: the conversion switch cannot work then. */
@@ -50,6 +56,7 @@ const LIMITS = {
     max: OPD_REPEAT_VISIT_FREE_HOURS_MAX,
   },
   counterTestLookbackDays: { min: OPD_TEST_LOOKBACK_DAYS_MIN, max: OPD_TEST_LOOKBACK_DAYS_MAX },
+  longWaitMinutes: { min: OPD_LONG_WAIT.min, max: OPD_LONG_WAIT.max },
 };
 
 const PAPER_CHOICES = ['A4', 'A5'] as const;
@@ -78,6 +85,7 @@ function readWholeNumber(value: unknown, field: keyof typeof LIMITS): number | u
 export class OpdRulesService {
   constructor(
     private readonly tenantDb: TenantDb,
+    @Inject(CLOCK) private readonly clock: Clock,
     @Optional() @Inject(HANDWRITING_ENGINE) private readonly engine?: HandwritingEngine,
   ) {}
 
@@ -95,6 +103,7 @@ export class OpdRulesService {
         penAllowMouse: row?.penAllowMouse ?? false,
         counterTestLookbackDays:
           row?.counterTestLookbackDays ?? OPD_SETTINGS_DEFAULTS.counterTestLookbackDays,
+        longWaitMinutes: await readHospitalNumber(tx, tenantId, OPD_LONG_WAIT),
         handwritingEngineAvailable: engineAvailable,
         persisted: row !== null,
         limits: LIMITS,
@@ -117,6 +126,7 @@ export class OpdRulesService {
       input.counterTestLookbackDays,
       'counterTestLookbackDays',
     );
+    const longWaitMinutes = readWholeNumber(input.longWaitMinutes, 'longWaitMinutes');
     let defaultPrintPaper: 'A4' | 'A5' | undefined;
     if (input.defaultPrintPaper !== undefined) {
       if (!(PAPER_CHOICES as readonly unknown[]).includes(input.defaultPrintPaper)) {
@@ -140,7 +150,16 @@ export class OpdRulesService {
         flags[key] = input[key] as boolean;
       }
     }
+    // the long wait lives in hospital_settings: saved alone, it makes no OPD settings row
+    const columns =
+      followUpFreeDays !== undefined ||
+      counterTestLookbackDays !== undefined ||
+      repeatVisitFreeHours !== undefined ||
+      defaultPrintPaper !== undefined ||
+      patientCardAutoPrint !== undefined ||
+      Object.keys(flags).length > 0;
     if (
+      longWaitMinutes === undefined &&
       followUpFreeDays === undefined &&
       counterTestLookbackDays === undefined &&
       flags.handwritingConversion === undefined &&
@@ -153,7 +172,18 @@ export class OpdRulesService {
     }
 
     await this.tenantDb.withTenant(async (tx) => {
-      const existing = await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } });
+      if (longWaitMinutes !== undefined) {
+        await writeHospitalNumber(
+          tx,
+          actor.tenantId,
+          OPD_LONG_WAIT,
+          longWaitMinutes,
+          this.clock.now(),
+        );
+      }
+      const existing = columns
+        ? await tx.opdSettings.findUnique({ where: { tenantId: actor.tenantId } })
+        : null;
       if (existing) {
         await tx.opdSettings.update({
           where: { id: existing.id },
@@ -166,7 +196,7 @@ export class OpdRulesService {
             ...flags,
           },
         });
-      } else {
+      } else if (columns) {
         await tx.opdSettings.create({
           data: {
             tenantId: actor.tenantId,
@@ -197,6 +227,7 @@ export class OpdRulesService {
               ...(defaultPrintPaper !== undefined ? ['defaultPrintPaper'] : []),
               ...(patientCardAutoPrint !== undefined ? ['patientCardAutoPrint'] : []),
               ...(counterTestLookbackDays !== undefined ? ['counterTestLookbackDays'] : []),
+              ...(longWaitMinutes !== undefined ? ['longWaitMinutes'] : []),
               ...Object.keys(flags),
             ],
           },

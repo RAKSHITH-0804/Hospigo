@@ -380,6 +380,81 @@ describe('hospital settings (HTTP)', () => {
       expect(trail.at(-1)!.metadata).toEqual({ changed: ['counterTestLookbackDays'] });
     });
 
+    it('calls a wait long after 30 minutes until the hospital says otherwise, within 5 to 240', async () => {
+      const shown = await get(A, 'admin', '/settings/opd-rules');
+      expect(shown.body).toMatchObject({
+        longWaitMinutes: 30,
+        limits: { longWaitMinutes: { min: 5, max: 240 } },
+      });
+      for (const bad of [4, 241, 7.5, '45', null]) {
+        invalid(
+          await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: bad }),
+          'longWaitMinutes',
+          'OUT_OF_RANGE',
+        );
+      }
+      const rows = await owner.opdSettings.findUnique({ where: { tenantId: A.tenant } });
+      const saved = await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: 45 });
+      expect(saved.body.longWaitMinutes).toBe(45);
+      // saved alone it leaves the OPD settings row as it was
+      expect(await owner.opdSettings.findUnique({ where: { tenantId: A.tenant } })).toEqual(rows);
+      expect((await get(B, 'admin', '/settings/opd-rules')).body.longWaitMinutes).toBe(30);
+      const trail = await audits(A, 'OPD_RULES_CHANGE');
+      expect(trail.at(-1)!.metadata).toEqual({ changed: ['longWaitMinutes'] });
+
+      // the dashboard counts with the hospital's number: 40 minutes is long after 30, not after 45
+      const now = clock.now();
+      const patient = await owner.patient.create({
+        data: {
+          tenantId: A.tenant,
+          uhid: `LW-${A.tenant}`.slice(0, 40),
+          registeredBranchId: A.main,
+          name: 'Ramesh Kumar',
+          createdBy: A.users.admin!,
+        },
+      });
+      const doctor = await owner.doctorProfile.create({
+        data: { tenantId: A.tenant, userId: A.users.nobody!, code: 'DR_WAIT' },
+      });
+      // a visit is born awaiting payment
+      const visit = await owner.opdVisit.create({
+        data: {
+          tenantId: A.tenant,
+          branchId: A.main,
+          patientId: patient.id,
+          doctorProfileId: doctor.id,
+          visitType: 'NEW',
+          visitDate: new Date(
+            `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T00:00:00.000Z`,
+          ),
+          createdBy: A.users.admin!,
+        },
+      });
+      // put straight into the queue: the bill and its payment are not what this test is about
+      await owner.$transaction([
+        owner.$executeRawUnsafe('ALTER TABLE opd_visits DISABLE TRIGGER USER'),
+        owner.opdVisit.update({
+          where: { id: visit.id },
+          data: {
+            status: 'WAITING',
+            tokenNo: 1,
+            tokenDate: new Date(
+              `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T00:00:00.000Z`,
+            ),
+            queuedAt: new Date(now.getTime() - 40 * 60_000),
+          },
+        }),
+        owner.$executeRawUnsafe('ALTER TABLE opd_visits ENABLE TRIGGER USER'),
+      ]);
+      const summary = async () => (await get(A, 'reception', '/dashboard/summary')).body.today;
+      expect(await summary()).toMatchObject({ longWaitMinutes: 45, longWaiting: 0 });
+      // a later instant than the first save, so the newer row is the one in force
+      clock.set(new Date(now.getTime() + 1000));
+      await call('put', A, 'admin', '/settings/opd-rules', { longWaitMinutes: 30 });
+      expect(await summary()).toMatchObject({ longWaitMinutes: 30, longWaiting: 1 });
+      clock.set(now);
+    });
+
     it('does not let the body choose the hospital', async () => {
       const res = await call('put', B, 'admin', '/settings/opd-rules', {
         followUpFreeDays: 5,

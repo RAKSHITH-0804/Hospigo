@@ -14,6 +14,7 @@ const base = (over: Partial<DashboardSummary> = {}): DashboardSummary => ({
     waiting: 4,
     completed: 5,
     longWaiting: 2,
+    longWaitMinutes: 30,
     collectionPaise: 250000,
   },
   trend: Array.from({ length: 14 }, (_, i) => ({
@@ -64,6 +65,7 @@ describe('DashboardInsights', () => {
           waiting: 1,
           completed: 1,
           longWaiting: null,
+          longWaitMinutes: 30,
           collectionPaise: null,
         },
         doctor: { myWaiting: 1, mySeenToday: 1 },

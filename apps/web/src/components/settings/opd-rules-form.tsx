@@ -29,6 +29,8 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
   const [repeat, setRepeat] = useState(String(initial.repeatVisitFreeHours));
   const [lookback, setLookback] = useState(String(initial.counterTestLookbackDays ?? ''));
   const [lookbackError, setLookbackError] = useState<string | undefined>();
+  const [longWait, setLongWait] = useState(String(initial.longWaitMinutes ?? ''));
+  const [longWaitError, setLongWaitError] = useState<string | undefined>();
   const [followUpError, setFollowUpError] = useState<string | undefined>();
   const [repeatError, setRepeatError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
   const busy = useRef(false);
   const { followUpFreeDays: fu, repeatVisitFreeHours: rv } = rules.limits;
   const lb = rules.limits.counterTestLookbackDays;
+  const lw = rules.limits.longWaitMinutes;
   // no model installed on the server: the switch stays off and the message says why
   const engineOn = rules.handwritingEngineAvailable ?? false;
   const range = (min: number, max: number) =>
@@ -59,7 +62,9 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
     setRepeatError(hours === null ? range(rv.min, rv.max) : undefined);
     const remembered = lb ? whole(lookback, lb.min, lb.max) : undefined;
     setLookbackError(lb && remembered === null ? range(lb.min, lb.max) : undefined);
-    if (days === null || hours === null || remembered === null) {
+    const waits = lw ? whole(longWait, lw.min, lw.max) : undefined;
+    setLongWaitError(lw && waits === null ? range(lw.min, lw.max) : undefined);
+    if (days === null || hours === null || remembered === null || waits === null) {
       return;
     }
     busy.current = true;
@@ -71,6 +76,7 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
       ...(remembered !== undefined && remembered !== rules.counterTestLookbackDays
         ? { counterTestLookbackDays: remembered }
         : {}),
+      ...(waits !== undefined && waits !== rules.longWaitMinutes ? { longWaitMinutes: waits } : {}),
       ...(paper !== (rules.defaultPrintPaper ?? 'A5') ? { defaultPrintPaper: paper } : {}),
       ...(cardOn !== (rules.patientCardAutoPrint ?? false) ? { patientCardAutoPrint: cardOn } : {}),
       ...(handwriting !== (rules.handwritingConversion ?? true)
@@ -88,6 +94,7 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
     setFollowUp(String(result.data.followUpFreeDays));
     setRepeat(String(result.data.repeatVisitFreeHours));
     setLookback(String(result.data.counterTestLookbackDays ?? ''));
+    setLongWait(String(result.data.longWaitMinutes ?? ''));
     setPaper(result.data.defaultPrintPaper ?? 'A5');
     setCardOn(result.data.patientCardAutoPrint ?? false);
     setHandwriting(result.data.handwritingConversion ?? true);
@@ -152,6 +159,24 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
                   setSaved(false);
                 }}
                 error={lookbackError}
+              />
+            ) : null}
+            {lw ? (
+              <InputField
+                label={copy.longWaitLabel}
+                hint={copy.longWaitHint}
+                type="number"
+                inputMode="numeric"
+                min={lw.min}
+                max={lw.max}
+                step={1}
+                value={longWait}
+                onChange={(event) => {
+                  setLongWait(event.target.value);
+                  setLongWaitError(undefined);
+                  setSaved(false);
+                }}
+                error={longWaitError}
               />
             ) : null}
             <SelectField
