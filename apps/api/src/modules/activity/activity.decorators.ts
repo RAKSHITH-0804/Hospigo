@@ -11,19 +11,29 @@ export type AuditReadMeta = {
   /** What kind of record was opened, for example PATIENT. */
   entityType: string;
   actionType: ActivityActionType;
+  /** See AuditRead. */
+  ownLine?: boolean;
 };
 
 /**
  * Marks a GET that opens sensitive data (a patient record, a scan report, a bill, a prescription, clinical
  * history) or hands out a file (print, download, export). Every success or refusal writes an activity line.
  * The service that loads the record names it with ActivityService.label(uhid or bill number).
+ * A feature that writes its own line for the request replaces this one, unless `ownLine` says both are wanted
+ * (opening a report from an admission: the report's line and the admission's).
  */
 export const AuditRead = (
   action: string,
   entityType: string,
   actionType: ActivityActionType = 'VIEW',
+  options: { ownLine?: boolean } = {},
 ): MethodDecorator & ClassDecorator =>
-  SetMetadata(AUDIT_READ_KEY, { action, entityType, actionType } satisfies AuditReadMeta);
+  SetMetadata(AUDIT_READ_KEY, {
+    action,
+    entityType,
+    actionType,
+    ...options,
+  } satisfies AuditReadMeta);
 
 /**
  * Declares that a GET reads nothing sensitive (a list of settings, a menu, a count). A test fails for a GET that

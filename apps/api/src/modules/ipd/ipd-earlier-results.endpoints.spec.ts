@@ -376,6 +376,32 @@ describe('results from before this admission (hospigo_test)', () => {
     expect(line.entityLabel).toBe(w.now.ipNumber);
   });
 
+  it('writes "opened an earlier report" with the IP number, beside the report\'s own line', async () => {
+    const lines = (action: string) =>
+      owner.auditLog.findMany({ where: { tenantId: c.h.tenant, action } });
+    const reportViews = () => owner.radiologyReportView.count({ where: { tenantId: c.h.tenant } });
+    const before = {
+      admission: (await lines('IPD_EARLIER_REPORT_DOWNLOAD')).length,
+      report: (await lines('RADIOLOGY_REPORT_VIEW')).length,
+      views: await reportViews(),
+    };
+    await open(w.now.id, w.scanOrder).expect(200);
+    const written = await lines('IPD_EARLIER_REPORT_DOWNLOAD');
+    expect(written).toHaveLength(before.admission + 1);
+    expect((await lines('RADIOLOGY_REPORT_VIEW')).length).toBe(before.report + 1);
+    expect(await reportViews()).toBe(before.views + 1);
+    const mine = written.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]!;
+    expect(mine).toMatchObject({
+      entityType: 'IPD_ADMISSION',
+      entityId: w.now.id,
+      entityLabel: w.now.ipNumber,
+      actionType: 'DOWNLOAD',
+      result: 'SUCCESS',
+    });
+    // the route and the method only: no patient name, no amount
+    expect(Object.keys(mine.metadata as object).sort()).toEqual(['method', 'route']);
+  });
+
   it('refuses the report of any row that is not listed', async () => {
     const stranger = await newPatient();
     const theirs = await opdOrders(stranger, [c.items.xray]);

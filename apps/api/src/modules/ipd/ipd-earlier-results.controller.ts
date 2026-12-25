@@ -27,7 +27,8 @@ export class IpdEarlierResultsController {
   }
 
   @Get('admissions/:id/earlier-results/:orderId/report')
-  @AuditRead('IPD_EARLIER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD')
+  // the radiology service writes the report's own line; the admission's line is written as well
+  @AuditRead('IPD_EARLIER_REPORT_DOWNLOAD', 'IPD_ADMISSION', 'DOWNLOAD', { ownLine: true })
   @RequirePermission(...READ)
   @ApiOperation({ summary: 'The current scan report of one row of that list' })
   async report(
