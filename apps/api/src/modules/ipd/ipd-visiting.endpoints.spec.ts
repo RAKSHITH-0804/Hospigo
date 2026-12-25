@@ -514,6 +514,38 @@ describe('IPD visiting doctor (hospigo_test)', () => {
     );
   });
 
+  it('keeps linking to the Super Admin, whatever else a hospital-wide role holds', async () => {
+    const c = await hospital('VSA');
+    const a = await withOutside(c);
+    const free = await login(c, a.doctorId, false);
+    const role = await owner.role.create({
+      data: { tenantId: c.h.tenant, code: `R_LINK_${c.h.code}`.slice(0, 40), name: 'Linker' },
+    });
+    const perms = await owner.permission.findMany({
+      where: { code: { in: ['ipd.setup.write', 'role.write'] } },
+    });
+    expect(perms).toHaveLength(2);
+    await owner.rolePermission.createMany({
+      data: perms.map((p) => ({ tenantId: c.h.tenant, roleId: role.id, permissionId: p.id })),
+    });
+    const person = await kit.person(c.h, 'linker', [c.h.main, c.h.east], {
+      roleId: role.id,
+      scope: 'HOSPITAL',
+    });
+    const token = person.token(c.h.main);
+    const path = `visiting-doctors/${a.doctorId}/login`;
+
+    const seen = (await get('visiting-doctors', token).expect(200)).body;
+    expect([seen.canEdit, seen.canLink, seen.logins]).toEqual([true, false, []]);
+    await post(path, token, { userId: free.id }).expect(403);
+    expect(await owner.ipdVisitingLogin.count({ where: { tenantId: c.h.tenant } })).toBe(0);
+    await post(path, c.admin, { userId: free.id }).expect(200);
+    await post(`${path}/end`, token, { reason: 'x' }).expect(403);
+    expect(
+      await owner.ipdVisitingLogin.count({ where: { tenantId: c.h.tenant, active: true } }),
+    ).toBe(1);
+  });
+
   it('switches him off and on only with the set-up right in every branch', async () => {
     const { c, a, visiting, visit } = await ready('VJ');
     const oneBranch = await kit.person(c.h, 'setup1', [c.h.main], {
@@ -638,6 +670,46 @@ describe('IPD visiting doctor (hospigo_test)', () => {
     );
   });
 
+  it('changes a visit of quantity 3 before and after signing, by the amount of one visit', async () => {
+    const { c, a, visiting } = await ready('VQ3');
+    const visit = await add(c, a.id, a.doctorId, { quantity: 3 });
+    const line = async () =>
+      (await tally(c, a.id)).entries.find((e: { id: string }) => e.id === visit);
+    const rows = async () =>
+      (
+        await owner.ipdCharge.findMany({
+          where: { tallyEntryId: visit },
+          orderBy: [{ revision: 'asc' }, { entryType: 'asc' }],
+        })
+      ).map((r) => [r.entryType, r.revision, r.quantity, r.unitPricePaise, r.amountPaise]);
+
+    await change(c.admin, visit, 25_000).expect(200);
+    expect(await line()).toMatchObject({
+      quantity: 3,
+      amountPaise: 75_000,
+      feeChange: { fromPaise: 3 * FEE, toPaise: 75_000 },
+    });
+    expect(await rows()).toEqual([]);
+    await sign(visiting.token, [visit]).expect(200);
+    expect(await rows()).toEqual([['CHARGE', 1, 3, 25_000, 75_000]]);
+
+    await change(c.admin, visit, 55_000, { previousPricePaise: 25_000 }).expect(200);
+    expect(await line()).toMatchObject({
+      amountPaise: 165_000,
+      feeChange: { fromPaise: 75_000, toPaise: 165_000 },
+    });
+    await post(`tally/${visit}/take-back`, c.admin, {
+      reason: 'Not seen',
+      idempotencyKey: key(),
+    }).expect(200);
+    expect(await rows()).toEqual([
+      ['CHARGE', 1, 3, 25_000, 75_000],
+      ['REVERSAL', 1, 3, 25_000, 75_000],
+      ['CHARGE', 2, 3, 55_000, 165_000],
+      ['REVERSAL', 2, 3, 55_000, 165_000],
+    ]);
+  });
+
   it('refuses a change that is not allowed: who, what, how much and when', async () => {
     const { c, a, visiting, visit } = await ready('VM');
     await sign(visiting.token, [visit]).expect(200);
@@ -677,7 +749,7 @@ describe('IPD visiting doctor (hospigo_test)', () => {
       const live = (await account(c, a.id)).charges.filter(
         (x: { source: string; reversed: unknown }) => x.source === 'TALLY' && !x.reversed,
       );
-      expect(live.map((x: { amountPaise: number }) => x.amountPaise)).toContain(25_000);
+      expect(live.map((x: { amountPaise: number }) => x.amountPaise)).toEqual([25_000]);
     }
     const { c, a, visiting, visit } = await ready('VQ2');
     await sign(visiting.token, [visit]).expect(200);
