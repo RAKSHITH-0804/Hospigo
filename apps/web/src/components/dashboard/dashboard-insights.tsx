@@ -344,9 +344,9 @@ export function DashboardInsights({
                   <p className="chart-caption">{copy.topDoctorsCaption}</p>
                   <ol className="chart-legend type-label">
                     {data.topDoctors.map((d) => (
-                      <li key={d.doctorId}>
+                      <li key={d.doctorCode}>
                         {toReport ? (
-                          <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorId)}`}>
+                          <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorCode)}`}>
                             {d.doctor} · {d.visits}
                           </Link>
                         ) : (

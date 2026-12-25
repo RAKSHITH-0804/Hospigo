@@ -41,7 +41,7 @@ export type DashboardSummary = {
   /** `code` is the payment mode code, for the click-through to the report. */
   paymentMix: Array<{ mode: string; code: string; amountPaise: number }>;
   /** `doctorId` is the doctor profile, for the click-through to the report. */
-  topDoctors: Array<{ doctor: string; doctorId: string; visits: number }>;
+  topDoctors: Array<{ doctor: string; doctorCode: string; visits: number }>;
   vitals: { waiting: number; recordedToday: number } | null;
   doctor: { myWaiting: number; mySeenToday: number } | null;
   pendingApprovals: number | null;
@@ -127,7 +127,7 @@ export class DashboardService {
               status: true,
               queuedAt: true,
               doctorProfileId: true,
-              doctor: { select: { user: { select: { displayName: true } } } },
+              doctor: { select: { code: true, user: { select: { displayName: true } } } },
             },
           })
         : [];
@@ -179,14 +179,15 @@ export class DashboardService {
         collectionByDay.set(key, (collectionByDay.get(key) ?? 0) - r.amountPaise);
       }
 
+      // keyed by the doctor code: it is what the collection report filters by
       const perDoctor = new Map<string, { name: string; visits: number }>();
       for (const v of visits) {
         if (!v.doctorProfileId || !v.doctor) {
           continue;
         }
-        perDoctor.set(v.doctorProfileId, {
+        perDoctor.set(v.doctor.code, {
           name: v.doctor.user.displayName,
-          visits: (perDoctor.get(v.doctorProfileId)?.visits ?? 0) + 1,
+          visits: (perDoctor.get(v.doctor.code)?.visits ?? 0) + 1,
         });
       }
 
@@ -247,7 +248,7 @@ export class DashboardService {
           .map(([code, m]) => ({ mode: m.name, code, amountPaise: m.amountPaise }))
           .sort((a, b) => b.amountPaise - a.amountPaise),
         topDoctors: [...perDoctor]
-          .map(([doctorId, d]) => ({ doctor: d.name, doctorId, visits: d.visits }))
+          .map(([doctorCode, d]) => ({ doctor: d.name, doctorCode, visits: d.visits }))
           .sort((a, b) => b.visits - a.visits)
           .slice(0, 5),
         vitals,

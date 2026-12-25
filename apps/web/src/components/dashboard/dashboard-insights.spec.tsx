@@ -22,7 +22,7 @@ const base = (over: Partial<DashboardSummary> = {}): DashboardSummary => ({
     collectionPaise: i * 1000,
   })),
   paymentMix: [{ mode: 'Cash', code: 'CASH', amountPaise: 1000 }],
-  topDoctors: [{ doctor: 'Dr. Rao', doctorId: 'd1', visits: 7 }],
+  topDoctors: [{ doctor: 'Dr. Rao', doctorCode: 'd1', visits: 7 }],
   vitals: null,
   doctor: null,
   pendingApprovals: null,

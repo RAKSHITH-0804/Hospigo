@@ -181,6 +181,14 @@ describe('Billing area (HTTP, hospigo_test)', () => {
     expect(day.totals.netPaise).toBe(after.today.collectionPaise);
   });
 
+  it('names each busy doctor with the code the collection report filters by', async () => {
+    const c = await ipd.hospital('BZ');
+    await opdBill(c, (await admit(c, 0)).patientId);
+    const [top] = (await get('/dashboard/summary', c.admin).expect(200)).body.topDoctors;
+    const opened = (await report(c.admin, `&doctor=${top.doctorCode}`).expect(200)).body;
+    expect(opened.byDoctor).toEqual([expect.objectContaining({ key: top.doctorCode })]);
+  });
+
   // ----------------------------------------------------------------- step 3: the module check
 
   describe('the daily collection opens with any module that takes money, and nothing else changes', () => {
