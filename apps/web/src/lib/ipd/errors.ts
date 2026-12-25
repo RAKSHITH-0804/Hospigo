@@ -6,6 +6,7 @@ import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 export function ipdErrorMessage(error: PatientsApiError): string {
   const copy = staffCopy.ipd.errors;
   if (error.status === 404 && error.code === 'IPD_NOT_FOUND') return copy.notFound;
+  if (error.status === 403 && error.code === 'BRANCH_SCOPE_FORBIDDEN') return copy.everyBranch;
   if (error.code === 'IPD_INVALID' || error.code === 'IPD_CONFLICT') {
     const map = error.code === 'IPD_INVALID' ? copy.reasons : copy.conflicts;
     return (error.reason ? map[error.reason] : undefined) ?? copy.fallback;

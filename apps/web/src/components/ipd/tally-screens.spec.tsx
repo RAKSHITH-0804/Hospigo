@@ -12,10 +12,6 @@ import { fill } from '@/lib/opd/clinical-format';
 const get = jest.fn();
 const send = jest.fn();
 const setupLoad = jest.fn();
-const tests = jest.fn();
-jest.mock('@/lib/opd/tests-client', () => ({
-  searchTests: (...a: unknown[]) => tests(...a),
-}));
 jest.mock('@/lib/ipd/client', () => ({
   loadSetup: () => setupLoad(),
   ipdGet: (...a: unknown[]) => get(...a),
@@ -75,8 +71,9 @@ function serve(tally: unknown) {
               ok: true,
               data: {
                 items: [
-                  { id: 'item-ecg', name: 'ECG', pricePaise: 20_000 },
-                  { id: 'item-xray', name: 'X-ray chest', pricePaise: 40_000 },
+                  { id: 'item-ecg', name: 'ECG', group: 'LAB', pricePaise: 20_000 },
+                  { id: 'item-inj', name: 'Dressing', group: 'PROCEDURE', pricePaise: 5_000 },
+                  { id: 'item-xray', name: 'X-ray chest', group: 'SCAN', pricePaise: 40_000 },
                 ],
               },
             }
@@ -86,11 +83,6 @@ function serve(tally: unknown) {
 }
 
 beforeEach(() => {
-  // of the items, only the chest X-ray is a scan
-  tests.mockReset().mockResolvedValue({
-    ok: true,
-    data: { items: [{ id: 'item-xray', code: 'XR1', name: 'X-ray chest', category: 'RADIOLOGY' }] },
-  });
   get.mockReset();
   serve(view);
   send.mockReset().mockResolvedValue({ ok: true, data: { id: 'x' } });
@@ -111,7 +103,6 @@ const listsRead = () =>
     expect(get.mock.calls.map((c) => c[0])).toEqual(
       expect.arrayContaining(['doctors', 'procedures']),
     );
-    expect(tests).toHaveBeenCalled();
   });
 
 async function showTally(canWrite = true, canSign = true) {
@@ -190,7 +181,7 @@ describe('the billing tally of a patient file', () => {
     expect(table.textContent).not.toContain('Written twice');
   });
 
-  it('groups the items to pick under Visits, Scans and Lab tests, and narrows them as typed', async () => {
+  it('groups the items to pick under Visits, Procedures, Scans and Lab tests, and narrows them', async () => {
     await showTally();
     await listsRead();
     fireEvent.click(combo(copy.what));
@@ -202,6 +193,7 @@ describe('the billing tally of a patient file', () => {
     await waitFor(() =>
       expect(groups()).toEqual([
         `${copy.groupVisits}${copy.visit}`,
+        `${copy.groupProcedures}Dressing · ${formatPaise(5_000)}`,
         `${copy.groupScans}X-ray chest · ${formatPaise(40_000)}`,
         `${copy.groupLab}ECG · ${formatPaise(20_000)}`,
       ]),
@@ -213,13 +205,37 @@ describe('the billing tally of a patient file', () => {
     expect(screen.getByText(staffCopy.searchSelect.noMatch)).toBeTruthy();
   });
 
-  it('puts every item under one heading when the test list cannot be read', async () => {
-    tests.mockResolvedValue({ ok: false, status: 403, code: 'FORBIDDEN' });
+  it('leaves out a heading with nothing under it', async () => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'procedures'
+          ? {
+              ok: true,
+              data: { items: [{ id: 'item-inj', name: 'Dressing', group: 'PROCEDURE' }] },
+            }
+          : path === 'doctors'
+            ? { ok: true, data: { items: [] } }
+            : { ok: true, data: view },
+      ),
+    );
     await showTally();
     await listsRead();
     fireEvent.click(combo(copy.what));
-    await waitFor(() => expect(screen.getByText(copy.groupTests)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(copy.groupProcedures)).toBeTruthy());
     expect(screen.queryByText(copy.groupScans)).toBeNull();
+    expect(screen.queryByText(copy.groupLab)).toBeNull();
+  });
+
+  it('says that an earlier day is charged at the price of that date', async () => {
+    await showTally();
+    await listsRead();
+    pick(copy.what, 'dress', /Dressing/);
+    // today: the price in the list is the price charged
+    expect(screen.queryByText(copy.priceOfDate)).toBeNull();
+    const day = screen.getByRole('textbox', { name: copy.date });
+    fireEvent.change(day, { target: { value: '23/11/2026' } });
+    fireEvent.blur(day);
+    expect(screen.getByText(copy.priceOfDate)).toBeTruthy();
   });
 
   it('writes a procedure with one key and reads the tally again', async () => {

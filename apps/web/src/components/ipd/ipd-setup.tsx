@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IpNumberCard } from '@/components/ipd/ip-number-card';
+import { ProcedureItems } from '@/components/ipd/procedure-items';
 import { RefundLimitCard } from '@/components/ipd/refund-limit-card';
 import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
@@ -26,6 +27,7 @@ import { ipdSend, loadSetup } from '@/lib/ipd/client';
 import { ipdErrorMessage, ipdFieldErrors, type ConflictMap, type FieldMap } from '@/lib/ipd/errors';
 import type {
   IpdSetup,
+  ProcedureList,
   RoomCategory,
   SetupBed,
   SetupWard,
@@ -74,7 +76,10 @@ export function IpdSetupScreen({
   initialErrorCode,
   numberSeriesHref,
   ipSeries = null,
+  procedures,
 }: {
+  /** The procedure items read on the server (null: read them here; left out: no procedures block). */
+  procedures?: ProcedureList | null;
   /** The IP number series, for a person who may open the number series. */
   ipSeries?: SeriesRow | null;
   initial: IpdSetup | null;
@@ -867,6 +872,8 @@ export function IpdSetupScreen({
               />
             )}
           </IpdCard>
+
+          {procedures === undefined ? null : <ProcedureItems initial={procedures} />}
 
           <IpdCard title={copy.counting.title}>
             <div className="form-grid">

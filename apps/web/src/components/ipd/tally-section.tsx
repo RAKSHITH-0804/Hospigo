@@ -12,7 +12,6 @@ import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { SearchSelect, type SearchOption } from '@/components/ui/search-select';
 import { formatPaise } from '@/config/money';
-import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, dayMonth, hospitalTimeZone } from '@/lib/format-datetime';
 import { ipdGet, ipdSend } from '@/lib/ipd/client';
@@ -20,12 +19,15 @@ import { ipdErrorMessage, ipdFieldErrors } from '@/lib/ipd/errors';
 import type { IpdDoctor, Procedure, TallyEntry, TallyView } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { newIdempotencyKey } from '@/lib/opd/client';
-import { searchTests } from '@/lib/opd/tests-client';
 import { cn } from '@/lib/utils';
 
 const VISIT = 'VISIT';
-/** The most tests one search returns. */
-const SCAN_LIMIT = 50;
+/** The headings the priced items are picked under, in the order shown. */
+const ITEM_GROUPS = [
+  ['PROCEDURE', 'groupProcedures'],
+  ['SCAN', 'groupScans'],
+  ['LAB', 'groupLab'],
+] as const;
 /** As many entries as one signing takes. */
 export const SIGN_AT_ONCE = 500;
 
@@ -179,31 +181,6 @@ function AddEntry({
   const key = useRef(newIdempotencyKey());
   const fields = useFieldErrors();
   const lines = staffCopy.ipd.fieldErrors;
-  // the items that are scans (the rest are lab tests); null until, or unless, the test list can be read
-  const [scans, setScans] = useState<ReadonlySet<string> | null>(null);
-  // more scans than one search returns: an item not yet seen as a scan may still be one
-  const [moreScans, setMoreScans] = useState(false);
-  const lookUp = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const addScans = useCallback(async (text: string) => {
-    const result = await searchTests(text, SCAN_LIMIT, undefined, 'RADIOLOGY');
-    if (!result.ok) return;
-    if (!text) setMoreScans(result.data.items.length >= SCAN_LIMIT);
-    setScans((now) => new Set([...(now ?? []), ...result.data.items.map((i) => i.id)]));
-  }, []);
-
-  useEffect(() => {
-    void addScans('');
-    return () => clearTimeout(lookUp.current);
-  }, [addScans]);
-
-  /** A hospital with more scans than one search returns: ask for the typed words too. */
-  function searchScans(typed: string) {
-    clearTimeout(lookUp.current);
-    const text = typed.trim();
-    if (!moreScans || text.length < opdWebConfig.testsSearchMinChars) return;
-    lookUp.current = setTimeout(() => void addScans(text), opdWebConfig.testsSearchDebounceMs);
-  }
 
   const item = (p: Procedure, group: string): SearchOption => ({
     value: p.id,
@@ -214,16 +191,12 @@ function AddEntry({
     search: p.name,
     group,
   });
+  // a heading with nothing under it is never shown
   const whatOptions: SearchOption[] = [
     { value: VISIT, label: copy.visit, group: copy.groupVisits },
-    ...(scans === null
-      ? procedures.map((p) => item(p, copy.groupTests))
-      : [
-          ...procedures.filter((p) => scans.has(p.id)).map((p) => item(p, copy.groupScans)),
-          ...procedures
-            .filter((p) => !scans.has(p.id))
-            .map((p) => item(p, moreScans ? copy.groupTests : copy.groupLab)),
-        ]),
+    ...ITEM_GROUPS.flatMap(([group, heading]) =>
+      procedures.filter((p) => p.group === group).map((p) => item(p, copy[heading])),
+    ),
   ];
   const doctorOptions: SearchOption[] = doctors.map((d) => ({ value: d.id, label: d.name }));
   // the consultant may not be among the doctors offered (or the list did not load): an empty box holds none
@@ -317,7 +290,6 @@ function AddEntry({
             placeholder={copy.chooseWhat}
             disabled={saving}
             error={fields.errors.what}
-            onSearch={searchScans}
             onChange={(value) => {
               fields.clear('what');
               setWhat(value);
@@ -346,6 +318,12 @@ function AddEntry({
             }}
           />
         </div>
+        {what !== VISIT && what && date < view.today ? (
+          // the list shows today's price; an earlier day is charged at its own
+          <p className="type-small text-muted-foreground" role="status">
+            {copy.priceOfDate}
+          </p>
+        ) : null}
         <div>
           <Button type="submit" disabled={saving} className="touch-target">
             {saving ? staffCopy.ipd.admit.saving : copy.add}

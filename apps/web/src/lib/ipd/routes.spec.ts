@@ -32,6 +32,18 @@ describe('the Inpatient calls a browser may make', () => {
     expect(isAllowedIpdCall('POST', ['admissions', 'abc12345', 'admitted-time'])).not.toBeNull();
   });
 
+  it('passes the procedure item calls, and nothing that would delete one', () => {
+    expect(isAllowedIpdCall('GET', ['procedure-items'])).not.toBeNull();
+    expect(isAllowedIpdCall('GET', ['procedure-items', 'movable'])?.query).toEqual(['q']);
+    expect(isAllowedIpdCall('GET', ['procedure-items', 'abc12345', 'prices'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['procedure-items'])).not.toBeNull();
+    expect(isAllowedIpdCall('PUT', ['procedure-items', 'abc12345'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['procedure-items', 'abc12345', 'prices'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['procedure-items', 'abc12345', 'move'])).not.toBeNull();
+    expect(isAllowedIpdCall('POST', ['procedure-items', 'abc12345', 'remove'])).toBeNull();
+    expect(isAllowedIpdCall('PUT', ['procedure-items', 'abc12345', 'prices'])).toBeNull();
+  });
+
   it.each([
     ['GET', ['categories']],
     ['POST', ['setup']],

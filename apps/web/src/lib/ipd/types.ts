@@ -9,6 +9,7 @@ export const IPD_API = {
   receipts: '/ipd/receipts',
   refundRequests: '/ipd/refund-requests',
   unsignedTally: '/ipd/tally/unsigned',
+  procedureItems: '/ipd/procedure-items',
   admissions: '/ipd/admissions',
 } as const;
 
@@ -292,7 +293,39 @@ export type TallyView = {
   entries: TallyEntry[];
 };
 
-export type Procedure = { id: string; name: string; pricePaise?: number };
+/** The heading an item is picked under on the tally. */
+export type TallyItemGroup = 'PROCEDURE' | 'SCAN' | 'LAB';
+
+export type Procedure = { id: string; name: string; group: TallyItemGroup; pricePaise?: number };
+
+/** An inpatient procedure item as IPD setup lists it. Prices are shared by all branches. */
+export type ProcedureItem = {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  /** Used items keep their name. */
+  used: boolean;
+  pricePaise: number | null;
+  next: { pricePaise: number; effectiveFrom: string } | null;
+};
+
+/** `canEdit`: the caller holds the setup right in every branch. */
+export type ProcedureList = { today: string; canEdit: boolean; items: ProcedureItem[] };
+
+export type ProcedurePrices = {
+  items: { id: string; amountPaise: number; effectiveFrom: string; createdByName: string | null }[];
+};
+
+/** A lab test that can be moved to procedures, with the OPD orders still waiting for it (all branches). */
+export type MovableTest = {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  pricePaise: number | null;
+  waitingOrders: number;
+};
 
 export type UnsignedDay = {
   admissionId: string;
