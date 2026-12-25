@@ -108,7 +108,7 @@ export class OpdInvestigationsController {
   @RequirePermission('opd.investigations.bill', { module: 'OPD' })
   @ApiOperation({
     summary:
-      'Mark ordered tests as not taken, each with a reason, without a bill (also the only test of a visit). With Radiology on, a scan needs radiology.orders.read.',
+      'Mark ordered tests as not taken, each with a reason, without a bill (also the only test of a visit). With Radiology on, a scan needs radiology.orders.read and radiology.bills.collect.',
   })
   async notTaken(@Req() req: HttpReq, @Param('id') id: string, @Body() body: MarkNotTakenDto) {
     const actor = actorOf(req);

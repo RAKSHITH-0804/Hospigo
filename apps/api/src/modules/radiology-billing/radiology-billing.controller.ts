@@ -122,7 +122,7 @@ export class RadiologyBillingController {
   @RequirePermission('opd.investigations.bill', { module: 'OPD' })
   @ApiOperation({
     summary:
-      'Bill the lab tests and the scans the patient takes: ONE bill, ONE receipt (needs opd.billing.collect, and radiology.bills.collect when a scan is on the bill)',
+      'Bill the lab tests and the scans the patient takes: ONE bill, ONE receipt (needs opd.billing.collect, and radiology.bills.collect when a scan is on the bill or marked not taken)',
   })
   hubBill(
     @Req() req: HttpReq,
