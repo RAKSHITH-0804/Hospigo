@@ -62,6 +62,28 @@ describe('planBilling', () => {
     expect(planBilling([order('c', null)], {})).toMatchObject({ ok: false, problem: 'NONE_TAKEN' });
   });
 
+  it('with nothing to bill and every reason written, the tests can only be declined', () => {
+    const orders = [order('a', 25000), order('c', null)];
+    const no = { taken: false, reason: 'no' };
+    expect(planBilling(orders, { a: no })).toMatchObject({
+      ok: false,
+      declineOnly: true,
+      notTaken: [{ orderId: 'a', reason: 'no' }],
+      unpricedIds: ['c'],
+    });
+    // a test with no price is declined once its reason is written
+    expect(planBilling(orders, { a: no, c: { taken: true, reason: ' why ' } })).toMatchObject({
+      declineOnly: true,
+      notTaken: [
+        { orderId: 'a', reason: 'no' },
+        { orderId: 'c', reason: 'why' },
+      ],
+      unpricedIds: [],
+    });
+    expect(planBilling(orders, { a: { taken: false, reason: '' }, c: no }).declineOnly).toBe(false);
+    expect(planBilling(orders, {}).declineOnly).toBe(false);
+  });
+
   it('free tests give a zero total that can still be billed', () => {
     expect(planBilling([order('a', 0)], {})).toMatchObject({ ok: true, totalPaise: 0 });
   });

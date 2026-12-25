@@ -11,7 +11,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { fill, formatClock } from '@/lib/opd/clinical-format';
-import { billTests, loadPendingTests } from '@/lib/opd/tests-client';
+import { billTests, loadPendingTests, markTestsNotTaken } from '@/lib/opd/tests-client';
 import type { PendingTestsResponse, PendingVisit } from '@/lib/opd/tests-types';
 import type { PaymentModesResponse } from '@/lib/opd/types';
 import { ABORTED_CODE, type PatientsApiResult } from '@/lib/patients/client';
@@ -33,16 +33,20 @@ const MODES = {
   opd: {
     load: loadPendingTests,
     submit: billTests,
+    notTaken: markTestsNotTaken,
     print: printPaths.testsReceipt,
   },
   combined: {
     load: loadHubPending,
     submit: billHub,
+    notTaken: markTestsNotTaken,
     print: (_visitId: string, billId: string) => printPaths.investigationReceipt(billId),
   },
   scans: {
     load: loadPendingScans as () => Promise<PatientsApiResult<PendingTestsResponse>>,
     submit: billScansAsTests,
+    // the scan-only desk bills with Radiology rights: it has no "not taken" without a bill
+    notTaken: undefined,
     print: (_visitId: string, billId: string) => printPaths.investigationReceipt(billId),
   },
 } as const;
@@ -73,7 +77,7 @@ export function TestsToBill({
   /** Shows "New scan order" (the reception raises a scan without a consultation). */
   canCreateScanOrder?: boolean;
 }) {
-  const { load: loadPending, submit: submitBill, print: printPath } = MODES[mode];
+  const { load: loadPending, submit: submitBill, notTaken, print: printPath } = MODES[mode];
   const [items, setItems] = useState<PendingVisit[]>(initial.items);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // the visit just billed: its panel stays on screen (Paid, Print receipt) although the list no longer holds it
@@ -242,6 +246,11 @@ export function TestsToBill({
               visit={selected}
               paymentModes={paymentModes}
               submitBill={submitBill}
+              submitNotTaken={notTaken}
+              onDeclined={() => {
+                setBilledVisit(selected);
+                void refresh();
+              }}
               printPath={printPath}
               wording={wording}
               onClose={() => {

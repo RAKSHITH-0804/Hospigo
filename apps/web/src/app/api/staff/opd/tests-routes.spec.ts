@@ -21,6 +21,7 @@ import { GET as getTests } from './investigations/tests/route';
 import { GET as getPending } from './investigations/pending/route';
 import { GET as getVisitTests, PUT as putVisitTests } from './visits/[id]/investigations/route';
 import { POST as postBill } from './visits/[id]/investigation-bills/route';
+import { POST as postNotTaken } from './visits/[id]/investigations/not-taken/route';
 import { POST as postCancel } from './visits/[id]/cancel-requests/route';
 import { POST as postRefund } from './bills/[billId]/refund-requests/route';
 import { GET as getRefunds } from './refund-requests/route';
@@ -147,6 +148,14 @@ describe.each([
     ctx,
     '/opd/visits/a%2Fb/investigation-bills',
     { idempotencyKey: 'k-12345678', orderIds: ['o1'] },
+  ],
+  [
+    'not taken',
+    postNotTaken,
+    'POST',
+    ctx,
+    '/opd/visits/a%2Fb/investigations/not-taken',
+    { notTaken: [{ orderId: 'o1', reason: 'left' }] },
   ],
   [
     'cancel request',

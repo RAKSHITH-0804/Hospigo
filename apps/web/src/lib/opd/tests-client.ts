@@ -3,6 +3,7 @@ import type {
   ApprovePayload,
   BillTestsPayload,
   BillTestsResponse,
+  NotTakenPayload,
   PendingTestsResponse,
   RefundListResponse,
   RefundRequestResponse,
@@ -65,6 +66,17 @@ export function loadPendingTests(
   signal?: AbortSignal,
 ): Promise<PatientsApiResult<PendingTestsResponse>> {
   return patientsApi<PendingTestsResponse>(OPD_PENDING_TESTS_API, { signal });
+}
+
+/** Mark ordered tests the patient will not take, each with a reason, with no bill and no money. */
+export function markTestsNotTaken(
+  visitId: string,
+  notTaken: NotTakenPayload[],
+): Promise<PatientsApiResult<SaveOrdersResponse>> {
+  return patientsApi<SaveOrdersResponse>(visitApi(visitId, '/investigations/not-taken'), {
+    method: 'POST',
+    body: { notTaken },
+  });
 }
 
 /** Bill the tests the patient will take. One idempotency key per attempt; the caller keeps it on retries. */
