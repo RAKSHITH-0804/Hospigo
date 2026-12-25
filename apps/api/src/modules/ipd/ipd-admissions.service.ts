@@ -1,6 +1,7 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { ageParts } from '../../common/age';
 import { CLOCK, type Clock } from '../../common/clock';
+import { readHospitalNumber } from '../../database/hospital-number';
 import { TenantDb, type TenantTx } from '../../database/tenant-db';
 import type { IpdAdmission, IpdBedAssignment, Prisma } from '../../generated/prisma';
 import { AccessService } from '../access/access.service';
@@ -20,6 +21,7 @@ import {
   parseDetails,
   parseTimeCorrection,
   parseTransfer,
+  withinBackDays,
   type AdmissionDetails,
 } from './ipd-admission.rules';
 import { takeBed } from './ipd-beds';
@@ -56,7 +58,7 @@ import {
   notFound,
 } from './ipd-errors';
 import { IpdWaitingService } from './ipd-waiting.service';
-import { IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
+import { BACKDATE_DAYS, IPD_AUDIT, IPD_MODULE, IPD_PERMISSIONS } from './ipd.config';
 import { returnableDeposits } from '../opd-reports/daily-collection.service';
 import { OVER_STATUSES } from './ipd-occupancy';
 
@@ -405,6 +407,18 @@ export class IpdAdmissionsService {
     return found !== null;
   }
 
+  /** An admission or a move may be dated back only as far as the hospital's own number of days. */
+  private async needRecentEnough(
+    tx: TenantTx,
+    actor: IpdActor,
+    field: string,
+    at: Date | null,
+    now: Date,
+  ): Promise<void> {
+    if (!at) return;
+    withinBackDays(field, at, now, await readHospitalNumber(tx, actor.tenantId, BACKDATE_DAYS));
+  }
+
   /** Admit a patient, with a bed or on the waiting list. The IP number is given here and only here. */
   async admit(actor: IpdActor, body: unknown) {
     const now = this.clock.now();
@@ -417,6 +431,8 @@ export class IpdAdmissionsService {
         async (tx) => {
           const again = await this.replay(tx, actor, idempotencyKey, input.patientId);
           if (again) return again;
+          // after the replay: a press repeated after the number was lowered still gets its admission
+          await this.needRecentEnough(tx, actor, 'admittedAt', admittedAt, now);
           const patient = await tx.patient.findFirst({
             where: { id: input.patientId, tenantId: actor.tenantId, isActive: true },
           });
@@ -527,6 +543,7 @@ export class IpdAdmissionsService {
     return this.move(async (tx) => {
       const admission = await this.lockActive(tx, actor, id);
       if (admission.assignments.length > 0) return conflict('ALREADY_IN_A_BED');
+      await this.needRecentEnough(tx, actor, 'at', input.at, now);
       const admitted = admittedTime(admission);
       const from = notBefore(input.at ?? now, admitted);
       if (from < admitted) return invalid('at', 'BEFORE_ADMISSION');
@@ -577,6 +594,7 @@ export class IpdAdmissionsService {
       if (!current) return conflict('NOT_IN_A_BED');
       if (current.bedId !== input.fromBedId) return conflict('BED_CHANGED');
       if (current.bedId === input.bedId) return conflict('SAME_BED');
+      await this.needRecentEnough(tx, actor, 'at', input.at, now);
       const at = notBefore(input.at ?? now, current.fromAt);
       if (at < current.fromAt || at < admittedTime(admission)) {
         return invalid('at', 'BEFORE_LAST_MOVE');
@@ -769,8 +787,8 @@ export class IpdAdmissionsService {
       if (admission.detailsVersion !== input.version) return conflict('DETAILS_CHANGED');
       const before = admittedTime(admission);
       let at = notBefore(input.at, admission.admittedAt);
-      const earliest = admission.admittedAt.getTime() - ADMISSION_LIMITS.backDays * 86_400_000;
-      if (at.getTime() < earliest) return invalid('at', 'CORRECTION_TOO_EARLY');
+      const days = await readHospitalNumber(tx, actor.tenantId, BACKDATE_DAYS);
+      withinBackDays('at', at, admission.admittedAt, days, 'CORRECTION_TOO_EARLY');
       if (at.getTime() === before.getTime()) return invalid('at', 'NOTHING_TO_CHANGE');
       const first = await tx.ipdBedAssignment.findFirst({
         where: { tenantId: actor.tenantId, admissionId: id },

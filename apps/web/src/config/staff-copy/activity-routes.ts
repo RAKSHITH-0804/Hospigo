@@ -149,6 +149,10 @@ export const ipdRouteWords: Words = {
     'Saved the days of earlier results again: nothing changed',
     'change how far back earlier results go',
   ],
+  'PUT /ipd/settings/backdate-days': [
+    'Saved the back-dating days again: nothing changed',
+    'change how far back an admission may be dated',
+  ],
   'POST /ipd/procedure-items': ['Sent a procedure again: nothing changed', 'add a procedure'],
   'PUT /ipd/procedure-items/:id': [
     'Saved a procedure again: nothing changed',

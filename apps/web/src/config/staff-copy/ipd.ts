@@ -207,6 +207,15 @@ export const ipdCopy = {
       save: 'Save days',
       invalid: 'Type a whole number from {min} to {max}.',
     },
+    backDates: {
+      title: 'Back-dating an admission',
+      hint: 'How many days back an admission, a bed move or a corrected admission time may be dated. One number for the whole hospital, {min} to {max}.',
+      days: 'Days',
+      current: '{days} days',
+      everyBranchOnly: 'Only someone who sets up Inpatient in every branch changes this.',
+      save: 'Save days',
+      invalid: 'Type a whole number from {min} to {max}.',
+    },
     refundLimit: {
       title: 'Refund alone limit',
       hint: 'The most an Admin may refund alone for one admission. Empty: no limit. 0: never alone. The Super Admin is not limited.',
@@ -1118,14 +1127,14 @@ export const ipdCopy = {
   errors: {
     reasons: {
       DATE_IN_FUTURE: 'That date and time is in the future.',
-      DATE_TOO_OLD: 'That date is more than 30 days ago.',
+      DATE_TOO_OLD: 'That date is more than {maxDays} days ago.',
       BEFORE_ADMISSION: 'That is before the admission.',
       BEFORE_LAST_MOVE: 'That is before the admission or the last move.',
       AFTER_FIRST_MOVE: 'That is after the first bed move.',
       AFTER_BED_GIVEN: 'That is after the patient was given a bed.',
       CHARGES_BEFORE_TIME:
         'A charge is dated before that. Reverse it first. A tally charge is taken back on the Billing tally: its doctor signs that, or an Admin takes it off.',
-      CORRECTION_TOO_EARLY: 'That is more than 30 days before the first recorded time.',
+      CORRECTION_TOO_EARLY: 'That is more than {maxDays} days before the first recorded time.',
       PHONE_INVALID: 'Type a phone number with digits only.',
       CHOICE_INVALID: 'Choose from the list.',
       DOCTOR_UNKNOWN: 'Choose the admitting consultant.',

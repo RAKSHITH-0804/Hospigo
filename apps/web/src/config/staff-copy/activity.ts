@@ -160,6 +160,7 @@ export const activityCopy = {
     IPD_EARLIER_RESULTS_VIEW: 'Saw results from before an admission',
     IPD_EARLIER_REPORT_DOWNLOAD: 'Opened an earlier report',
     IPD_EARLIER_RESULTS_DAYS_UPDATE: 'Changed how far back earlier results go',
+    IPD_BACKDATE_DAYS_UPDATE: 'Changed how far back an admission may be dated',
     OPD_INVESTIGATION_NOT_TAKEN: 'Tests marked not taken',
     AUTH_LOGIN_SUCCESS: 'Signed in',
     AUTH_LOGIN_FAILED: 'Sign-in failed',

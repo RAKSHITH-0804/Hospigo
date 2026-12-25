@@ -9,18 +9,29 @@ import { useFieldErrors } from '@/components/ui/field-errors';
 import { staffCopy } from '@/config/staff-copy';
 import { ipdSend } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
-import type { IpdSetup } from '@/lib/ipd/types';
+import type { HospitalDays } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
-/** How far back "Results from before this admission" looks: one number for the whole hospital. */
-export function EarlierDaysCard({
+/** Each number of days: its words and where it is saved. */
+const CARDS = {
+  earlier: { copy: staffCopy.ipd.setup.earlier, path: 'settings/earlier-results' },
+  backDates: { copy: staffCopy.ipd.setup.backDates, path: 'settings/backdate-days' },
+} as const;
+
+/**
+ * A number of days that is one for the whole hospital: how far back earlier results go, or how far back an
+ * admission may be dated.
+ */
+export function HospitalDaysCard({
+  kind,
   setting,
   onSaved,
 }: {
-  setting: NonNullable<IpdSetup['earlierResults']>;
+  kind: keyof typeof CARDS;
+  setting: HospitalDays;
   onSaved: () => void;
 }) {
-  const copy = staffCopy.ipd.setup.earlier;
+  const { copy, path } = CARDS[kind];
   const range = { min: String(setting.minDays), max: String(setting.maxDays) };
   const [typed, setTyped] = useState(String(setting.days));
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +55,7 @@ export function EarlierDaysCard({
     setSaving(true);
     setError(null);
     fields.show({});
-    const result = await ipdSend('PUT', 'settings/earlier-results', { days });
+    const result = await ipdSend('PUT', path, { days });
     busy.current = false;
     setSaving(false);
     if (result.ok) {

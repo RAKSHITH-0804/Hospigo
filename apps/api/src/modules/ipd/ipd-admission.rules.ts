@@ -1,5 +1,5 @@
 import type { IpdAdmissionSource } from '../../generated/prisma';
-import { invalid } from './ipd-errors';
+import { invalid, ipdError, IpdErrorCode } from './ipd-errors';
 import { fields, flag, idField, oneOf, optionalText, text } from './ipd-setup.rules';
 import { parseOutsideDoctor } from './ipd-visiting.rules';
 
@@ -20,8 +20,6 @@ export const ADMISSION_LIMITS = {
   policyMax: 40,
   searchMax: 60,
   pageSize: 25,
-  /** How long ago an admission or a move may be dated, in days. */
-  backDays: 30,
   /** How far a device clock may run ahead of the server. */
   aheadMinutes: 5,
   keyPattern: /^[A-Za-z0-9_-]{8,60}$/,
@@ -32,11 +30,24 @@ export const ADMISSION_LIMITS = {
 export function moment(body: Record<string, unknown>, field: string, now: Date): Date | null {
   const value = body[field];
   if (value === undefined || value === null || value === '') return null;
-  const at = instant(value, field, now);
-  if (at.getTime() < now.getTime() - ADMISSION_LIMITS.backDays * 86_400_000) {
-    return invalid(field, 'DATE_TOO_OLD');
+  return instant(value, field, now);
+}
+
+/** Whether `at` is more than the hospital's number of days before `from`. */
+const furtherBackThan = (at: Date, from: Date, days: number): boolean =>
+  at.getTime() < from.getTime() - days * 86_400_000;
+
+/** Refuses a time further back than the hospital allows; the refusal says how many days that is. */
+export function withinBackDays(
+  field: string,
+  at: Date | null,
+  from: Date,
+  days: number,
+  reason: 'DATE_TOO_OLD' | 'CORRECTION_TOO_EARLY' = 'DATE_TOO_OLD',
+): void {
+  if (at && furtherBackThan(at, from, days)) {
+    throw ipdError(400, IpdErrorCode.INVALID, { field, reason, maxDays: days });
   }
-  return at;
 }
 
 /** An ISO instant with its zone that is not in the future. */

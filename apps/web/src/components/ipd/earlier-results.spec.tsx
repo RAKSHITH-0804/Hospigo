@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { EarlierDaysCard } from '@/components/ipd/earlier-days-card';
+import { HospitalDaysCard } from '@/components/ipd/hospital-days-card';
 import { EarlierResults } from '@/components/ipd/earlier-results';
 import { PatientFile } from '@/components/ipd/patient-file';
 import { staffCopy } from '@/config/staff-copy';
@@ -143,7 +143,7 @@ describe('the days of earlier results in Inpatient set-up', () => {
   it('saves a whole number inside the limits only', async () => {
     send.mockResolvedValue({ ok: true, data: { days: 90 } });
     const saved = jest.fn();
-    render(<EarlierDaysCard setting={setting} onSaved={saved} />);
+    render(<HospitalDaysCard kind="earlier" setting={setting} onSaved={saved} />);
     const box = screen.getByLabelText(setup.days);
     for (const bad of ['0', '366', '1.5', '']) {
       fireEvent.change(box, { target: { value: bad } });
@@ -159,7 +159,13 @@ describe('the days of earlier results in Inpatient set-up', () => {
   });
 
   it('is read only without the right in every branch', () => {
-    render(<EarlierDaysCard setting={{ ...setting, canEdit: false }} onSaved={jest.fn()} />);
+    render(
+      <HospitalDaysCard
+        kind="earlier"
+        setting={{ ...setting, canEdit: false }}
+        onSaved={jest.fn()}
+      />,
+    );
     expect(screen.getByText(setup.everyBranchOnly)).toBeTruthy();
     expect(screen.queryByLabelText(setup.days)).toBeNull();
   });

@@ -51,6 +51,9 @@ export type IpdAmounts = {
   billAlertPaise: number;
 };
 
+/** A number of days that is the hospital's own, with its limits and whether this person changes it. */
+export type HospitalDays = { days: number; minDays: number; maxDays: number; canEdit: boolean };
+
 export type IpdSetup = {
   today: string;
   categories: RoomCategory[];
@@ -61,7 +64,9 @@ export type IpdSetup = {
   /** The most an Admin may refund alone for one admission (null: no limit). Only a Super Admin edits it. */
   refundAloneLimit?: { limitPaise: number | null; canEdit: boolean };
   /** How far back "Results from before this admission" looks: one number for the hospital. */
-  earlierResults?: { days: number; minDays: number; maxDays: number; canEdit: boolean };
+  earlierResults?: HospitalDays;
+  /** How far back an admission or a bed move may be dated. */
+  backDates?: HospitalDays;
 };
 
 /** One earlier test or scan of the patient. It holds no amount. */

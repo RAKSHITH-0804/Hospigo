@@ -118,6 +118,7 @@ export const IPD_AUDIT = {
   orderCancellation: 'IPD_ORDER_CANCELLATION',
   scanNotDone: 'IPD_SCAN_NOT_DONE_UPDATE',
   earlierResultsDaysUpdate: 'IPD_EARLIER_RESULTS_DAYS_UPDATE',
+  backDaysUpdate: 'IPD_BACKDATE_DAYS_UPDATE',
 } as const;
 
 /**
@@ -131,6 +132,17 @@ export const EARLIER_RESULTS = {
   maxDays: 365,
   pageSize: 25,
   maxPages: 40,
+} as const;
+
+/**
+ * How many days back an admission, a bed move or a corrected admission time may be dated: one number for the
+ * whole hospital (a `hospital_settings` key).
+ */
+export const BACKDATE_DAYS = {
+  key: 'ipd.backdate_days',
+  defaultValue: 30,
+  min: 1,
+  max: 90,
 } as const;
 
 /** The priced items a tally entry can be. Tests and scans are ordered (Orders), never written in the tally. */

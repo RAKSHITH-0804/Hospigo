@@ -773,6 +773,75 @@ describe('IPD admissions, beds and transfers (hospigo_test)', () => {
     ]);
   });
 
+  it('dates an admission, a move and a correction back only as far as the hospital says', async () => {
+    const c = await hospital('BD');
+    const elsewhere = await hospital('BE');
+    const setup = async (token: string) => (await get('setup', token).expect(200)).body.backDates;
+    const save = (token: string, sent: object) =>
+      http().put('/ipd/settings/backdate-days').set(auth(token)).send(sent);
+    const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+    const branchSetup = await kit.person(c.h, 'bsetup', [c.h.main], {
+      permissions: ['ipd.setup.write', 'ipd.board.read'],
+      scope: 'BRANCH',
+    });
+
+    expect(await setup(c.admin)).toEqual({ days: 30, minDays: 1, maxDays: 90, canEdit: true });
+    expect(await setup(branchSetup.token(c.h.main))).toMatchObject({ canEdit: false });
+    const refused = await save(branchSetup.token(c.h.main), { days: 5 }).expect(403);
+    expect(refused.body.code).toBe('BRANCH_SCOPE_FORBIDDEN');
+    await save(c.reception, { days: 5 }).expect(403);
+    for (const bad of [{}, { days: 0 }, { days: 91 }, { days: 1.5 }, { days: '7' }]) {
+      await save(c.admin, bad).expect(400);
+    }
+    await save(c.admin, { days: 5, tenantId: elsewhere.h.tenant }).expect(400);
+    await save(c.admin, { days: 5 }).expect(200);
+    expect(await setup(c.admin)).toMatchObject({ days: 5 });
+    expect(await setup(elsewhere.admin)).toMatchObject({ days: 30 });
+    expect(
+      await owner.auditLog.count({
+        where: { tenantId: c.h.tenant, action: 'IPD_BACKDATE_DAYS_UPDATE' },
+      }),
+    ).toBe(1);
+
+    const patientId = await patient(c);
+    const old = await post(
+      'admissions',
+      c.reception,
+      body(c, patientId, { admittedAt: ago(6) }),
+    ).expect(400);
+    expect(old.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    const sent = body(c, patientId, { admittedAt: ago(4) });
+    const a = (await post('admissions', c.reception, sent).expect(201)).body as { id: string };
+
+    const bed = await post(`admissions/${a.id}/bed`, c.reception, {
+      bedId: c.beds.open[0],
+      at: ago(6),
+    }).expect(400);
+    expect(bed.body).toMatchObject({ reason: 'DATE_TOO_OLD', maxDays: 5 });
+    await post(`admissions/${a.id}/bed`, c.reception, {
+      bedId: c.beds.open[0],
+      at: ago(3),
+    }).expect(200);
+    const move = await post(`admissions/${a.id}/transfer`, c.reception, {
+      bedId: c.beds.open[1],
+      fromBedId: c.beds.open[0],
+      at: ago(6),
+      reason: 'x',
+    }).expect(400);
+    expect(move.body.reason).toBe('DATE_TOO_OLD');
+
+    // the correction is counted from the recorded time, which is four days ago
+    const path = `admissions/${a.id}/admitted-time`;
+    const far = await post(path, c.admin, { version: 0, at: ago(10), reason: 'x' }).expect(400);
+    expect(far.body).toMatchObject({ reason: 'CORRECTION_TOO_EARLY', maxDays: 5 });
+
+    // a press repeated after the number was lowered still gets its admission
+    clock.set(new Date(NOW.getTime() + 1000));
+    await save(c.admin, { days: 1 }).expect(200);
+    await post('admissions', c.reception, sent).expect(201);
+    clock.set(NOW);
+  });
+
   it('only an administrator corrects the admission time, with a reason, within limits', async () => {
     const c = await hospital('CE');
     const a = await admit(c, await patient(c), c.beds.open[0]!);
