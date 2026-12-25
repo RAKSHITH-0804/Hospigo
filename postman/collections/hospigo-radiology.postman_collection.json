@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hospigo Radiology (R0 to R7)",
-    "description": "Radiology end to end on the DEVELOPMENT database hospigo (Nandavana, branch nandavana-hubballi, made by npm run dev:reset): scans and prices, the doctor orders a scan, the reception bills it (one bill, one receipt), the technician does it, the radiologist uploads the report (a PDF), the doctor opens it, the patient is told on WhatsApp (dev driver: nothing leaves the server) and the admin sees the totals. Import, pick the \"Hospigo Local\" environment (it holds baseUrl and the passwords as current values), and Run collection. Needs the environment: baseUrl, staffPassword, superadminPassword (folder 13 only). No token, no password and no key is stored here. Every name made by a run starts with MT- and a run id, so it can be run again. Each run adds one real patient, visit, bill and report to the dev database (nothing is ever deleted: bills and reports are append-only). Batch 2 (folders 9 to 12): the reception opens every report type, a scan order without a doctor visit (walk-in, referred, emergency), the patient's Reports tab, and the Report review visit. Step 84 only acts when dev:reset left a patient with a recent consultation and a ready report. Batch 2 (folders 9 to 12): the reception opens every report type, a scan order without a doctor visit (walk-in, referred, emergency), the patient's Reports tab, and the Report review visit. Step 84 only acts when dev:reset left a patient with a recent consultation and a ready report. Folder 13: a \"Not taken\" on a scan is refused (403 SCAN_BILLING_NOT_ALLOWED) without radiology.bills.collect. The Super Admin makes a role that bills tests and sees scans (without seeing them the answer is 409 ORDERS_NOT_AVAILABLE), gives it to the nurse for the folder, puts her roles back and switches the role off; the role stays, switched off. If a run stops half way, run the folder again: it restores the nurse.",
+    "description": "Radiology end to end on the DEVELOPMENT database hospigo (Nandavana, branch nandavana-hubballi, made by npm run dev:reset): scans and prices, the doctor orders a scan, the reception bills it (one bill, one receipt), the technician does it, the radiologist uploads the report (a PDF), the doctor opens it, the patient is told on WhatsApp (dev driver: nothing leaves the server) and the admin sees the totals. Import, pick the \"Hospigo Local\" environment (it holds baseUrl and the passwords as current values), and Run collection. Needs the environment: baseUrl, staffPassword, superadminPassword (folder 13 only). No token, no password and no key is stored here. Every name made by a run starts with MT- and a run id, so it can be run again. Each run adds one real patient, visit, bill and report to the dev database (nothing is ever deleted: bills and reports are append-only). Batch 2 (folders 9 to 12): the reception opens every report type, a scan order without a doctor visit (walk-in, referred, emergency), the patient's Reports tab, and the Report review visit. The run completes its own consultation before step 84, so the review is always raised (it needs no older data). Folder 13: a \"Not taken\" on a scan is refused (403 SCAN_BILLING_NOT_ALLOWED) without radiology.bills.collect. The Super Admin makes a role that bills tests and sees scans (without seeing them the answer is 409 ORDERS_NOT_AVAILABLE), gives it to the nurse for the folder, puts her roles back and switches the role off; the role stays, switched off. If a run stops half way, run the folder again: it restores the nurse.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -3927,32 +3927,112 @@
           ]
         },
         {
-          "name": "83 Reception: a patient with a ready report and a recent consultation (searches the reported scans)",
+          "name": "83 Doctor: writes the note of this run's consultation (a visit cannot be completed with an empty note)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{visitId}}/consultation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{visitId}}",
+                "consultation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"diagnosis\": \"Chest X-ray reviewed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "83a Doctor: completes this run's consultation (its scan has a report, so a free review is now possible)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rDoc}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/opd/visits/{{visitId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "opd",
+                "visits",
+                "{{visitId}}",
+                "complete"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "83b Nurse: the patient is now offered a free review of that consultation",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{rRecv}}"
+                "value": "Bearer {{rNurse}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/radiology/status?status=REPORTED&pageSize=100",
+              "raw": "{{baseUrl}}/radiology/report-reviews/candidates?q={{patientName}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "radiology",
-                "status"
+                "report-reviews",
+                "candidates"
               ],
               "query": [
                 {
-                  "key": "status",
-                  "value": "REPORTED"
-                },
-                {
-                  "key": "pageSize",
-                  "value": "100"
+                  "key": "q",
+                  "value": "{{patientName}}"
                 }
               ]
             }
@@ -3964,17 +4044,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const rows = pm.response.json().items.filter((x) => x.report && x.patient);",
-                  "const uhids = [...new Set(rows.map((x) => x.patient.uhid))].slice(0, 12);",
-                  "pm.collectionVariables.set('reviewPatientId', '');",
-                  "const base = pm.variables.replaceIn('{{baseUrl}}');",
-                  "const tok = pm.collectionVariables.get('rNurse');",
-                  "const next = (k) => { if (k >= uhids.length || pm.collectionVariables.get('reviewPatientId')) return;",
-                  "  pm.sendRequest({ url: base + '/radiology/report-reviews/candidates?q=' + encodeURIComponent(uhids[k]), method: 'GET', header: { Authorization: ['Bearer', tok].join(String.fromCharCode(32)) } }, (err, res) => {",
-                  "    if (!err && res.code === 200) { const e = res.json().items.find((x) => x.eligible); if (e) { pm.collectionVariables.set('reviewPatientId', e.patient.id); return; } }",
-                  "    next(k + 1); }); };",
-                  "next(0);",
-                  "pm.test('the search ran (a patient is picked only when one is eligible)', () => pm.expect(uhids.length).to.be.above(0));"
+                  "const i = pm.response.json().items.find((x) => x.patient.id === pm.collectionVariables.get('patientId'));",
+                  "pm.test('eligible, against the consultation of this run', () => { pm.expect(i.eligible).to.eql(true); pm.expect(i.orderingVisitId).to.eql(pm.collectionVariables.get('visitId')); });"
                 ]
               }
             }
@@ -4006,7 +4077,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"patientId\": \"{{reviewPatientId}}\"}",
+              "raw": "{\"patientId\": \"{{patientId}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4016,21 +4087,12 @@
           },
           "event": [
             {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (!pm.collectionVariables.get('reviewPatientId')) { pm.collectionVariables.set('reviewPatientId', 'none'); }"
-                ]
-              }
-            },
-            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.collectionVariables.get('reviewPatientId')) { pm.test('no patient with a recent consultation is left in the dev data (run dev:reset): skipped', () => pm.expect(true).to.be.true); }",
-                  "else { pm.test('status is 201', () => pm.response.to.have.status(201)); }"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('a new review visit', () => { pm.expect(pm.response.json().replayed).to.eql(false); pm.expect(pm.response.json().visitId).to.not.eql(pm.collectionVariables.get('visitId')); });"
                 ]
               }
             }
