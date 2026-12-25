@@ -11,6 +11,7 @@ No migration. Restart the API and the web app. Dev logins: [dev-accounts.md](dev
 | 3b  | Super Admin  | The same window, type a date 5 days ago                                          | Saved                                                                       |
 | 4   | Super Admin  | Put the card back to 30                                                          | Saved                                                                       |
 | 5   | Super Admin  | Settings, OPD rules, **A wait is long after (minutes)**: type 4, then 5, Save    | 4 is refused; 5 is saved                                                    |
+| 5a  | Branch Admin | Settings, OPD rules, in a hospital with two or more branches                     | The long wait is read only; the other rules still save                      |
 | 6   | Receptionist | Make a paid OPD visit and wait six minutes                                       | Queue: the patient is waiting                                               |
 | 7   | Super Admin  | Dashboard                                                                        | "1 patients waiting more than 5 minutes" (more if others wait). Put back 30 |
 | 8   | Pharmacist   | Pharmacy, Stock, Receive goods                                                   | "Received on" is today in India; a later day cannot be chosen               |

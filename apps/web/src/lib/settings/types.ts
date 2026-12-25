@@ -15,6 +15,8 @@ export type OpdRules = {
   counterTestLookbackDays?: number;
   /** Minutes of waiting after which the dashboard points a patient out. */
   longWaitMinutes?: number;
+  /** false: the person may see the long wait but not change it (needs the right in every branch). */
+  canEditLongWait?: boolean;
   /** false when no handwriting model is installed on the server. */
   handwritingEngineAvailable?: boolean;
   paperChoices?: readonly ('A4' | 'A5')[];

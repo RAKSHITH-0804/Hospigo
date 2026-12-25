@@ -1316,6 +1316,8 @@ export const coreCopy = {
       longWaitLabel: 'A wait is long after (minutes)',
       longWaitHint:
         'The dashboard lists patients waiting longer than this under Attention required. 30 is the standard.',
+      longWaitReadOnly:
+        'One number for the whole hospital: only someone who sets up OPD in every branch changes it.',
       followUpLabel: 'Free follow-up days',
       followUpHint:
         'A visit to the same doctor within this many days of a completed visit is a free follow-up. 0 turns it off.',

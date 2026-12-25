@@ -164,7 +164,8 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
             {lw ? (
               <InputField
                 label={copy.longWaitLabel}
-                hint={copy.longWaitHint}
+                hint={rules.canEditLongWait === false ? copy.longWaitReadOnly : copy.longWaitHint}
+                readOnly={rules.canEditLongWait === false}
                 type="number"
                 inputMode="numeric"
                 min={lw.min}

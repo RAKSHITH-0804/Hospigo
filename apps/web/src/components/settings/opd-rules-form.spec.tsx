@@ -28,6 +28,21 @@ const save = () => fireEvent.click(screen.getByRole('button', { name: copy.save 
 beforeEach(() => saveMock.mockReset());
 
 describe('OpdRulesForm', () => {
+  it('shows the long wait read only to someone without the right in every branch', async () => {
+    const limited = rules({
+      longWaitMinutes: 30,
+      canEditLongWait: false,
+      limits: { ...rules().limits, longWaitMinutes: { min: 5, max: 240 } },
+    });
+    saveMock.mockResolvedValue({ ok: true, data: limited });
+    render(<OpdRulesForm initial={limited} canWrite />);
+    expect(input(copy.longWaitLabel).readOnly).toBe(true);
+    expect(screen.getByText(copy.longWaitReadOnly)).toBeTruthy();
+    save();
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(saveMock).toHaveBeenCalledWith({ followUpFreeDays: 7, repeatVisitFreeHours: 0 });
+  });
+
   it('shows the saved values, and says so when they are only the standard ones', () => {
     const { unmount } = render(<OpdRulesForm initial={rules()} canWrite />);
     expect(input(copy.followUpLabel).value).toBe('7');

@@ -3,10 +3,10 @@
 From `docs/overnight/hardcoded-values.md`: the High and Medium rows that are a plain hospital setting and do not
 touch bed-day counting, tax, the financial year or the IP number format.
 
-| Setting                          | Key (`hospital_settings`) | Default | Limits   | Changed with                       |
-| -------------------------------- | ------------------------- | ------- | -------- | ---------------------------------- |
-| Back-dating an admission or move | `ipd.backdate_days`       | 30      | 1 to 90  | `ipd.setup.write` for every branch |
-| A wait is long after (minutes)   | `opd.long_wait_minutes`   | 30      | 5 to 240 | `opd.settings.write` (OPD rules)   |
+| Setting                          | Key (`hospital_settings`) | Default | Limits   | Changed with                          |
+| -------------------------------- | ------------------------- | ------- | -------- | ------------------------------------- |
+| Back-dating an admission or move | `ipd.backdate_days`       | 30      | 1 to 90  | `ipd.setup.write` for every branch    |
+| A wait is long after (minutes)   | `opd.long_wait_minutes`   | 30      | 5 to 240 | `opd.settings.write` for every branch |
 
 - **No migration and no grant:** both are rows of `hospital_settings`, as the look-back days of earlier results are.
   Each change is a new row. The limits are held by the API; a saved value outside them reads as the default. The
@@ -18,6 +18,9 @@ touch bed-day counting, tax, the financial year or the IP number format.
   dated 30 days back cannot be corrected a further 30 (owner's decision, 25 December 2026). Bed moves and giving a bed
   never had that doubling. A repeated press of an admission already made is answered, even if the number was lowered since.
   It does not change which days are charged.
+- **Changing the long wait needs `opd.settings.write` in every branch** (owner's decision, 25 December 2026), the same
+  check as the other hospital-wide day settings; the API answers 403 `BRANCH_SCOPE_FORBIDDEN`. Someone with the right
+  in one branch still saves the other OPD rules when the value is unchanged, and sees the field read only.
 - **The long wait** replaces the deployment-wide `DASHBOARD_LONG_WAIT_MINUTES` environment variable.
 
 ## High and Medium rows left as they are

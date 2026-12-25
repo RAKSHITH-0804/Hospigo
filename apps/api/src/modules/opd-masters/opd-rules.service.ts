@@ -6,6 +6,7 @@ import {
 import { CLOCK, type Clock } from '../../common/clock';
 import { readHospitalNumber, writeHospitalNumber } from '../../database/hospital-number';
 import { TenantDb } from '../../database/tenant-db';
+import { AccessService } from '../access/access.service';
 import { opdError, OpdErrorCode } from '../opd-visits/opd-visit.errors';
 import {
   OPD_FOLLOW_UP_FREE_DAYS_MAX,
@@ -45,6 +46,8 @@ export type OpdRulesView = OpdRules & {
     longWaitMinutes: { min: number; max: number };
   };
   paperChoices: readonly ('A4' | 'A5')[];
+  /** The long wait is one number for the hospital: true only with the right in every branch. */
+  canEditLongWait: boolean;
   /** false when no handwriting model is installed on the server: the conversion switch cannot work then. */
   handwritingEngineAvailable: boolean;
 };
@@ -86,11 +89,19 @@ export class OpdRulesService {
   constructor(
     private readonly tenantDb: TenantDb,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly access: AccessService,
     @Optional() @Inject(HANDWRITING_ENGINE) private readonly engine?: HandwritingEngine,
   ) {}
 
+  /** The same check as the other hospital-wide day settings. */
+  private async everyBranch(): Promise<boolean> {
+    const branches = await this.access.hospitalWideBranches('opd.settings.write', 'OPD');
+    return branches.length > 0;
+  }
+
   async get(tenantId: string): Promise<OpdRulesView> {
     const engineAvailable = (await this.engine?.isAvailable()) ?? false;
+    const canEditLongWait = await this.everyBranch();
     return this.tenantDb.withTenant(async (tx) => {
       const row = await tx.opdSettings.findUnique({ where: { tenantId } });
       return {
@@ -108,6 +119,7 @@ export class OpdRulesService {
         persisted: row !== null,
         limits: LIMITS,
         paperChoices: PAPER_CHOICES,
+        canEditLongWait,
       };
     });
   }
@@ -126,7 +138,7 @@ export class OpdRulesService {
       input.counterTestLookbackDays,
       'counterTestLookbackDays',
     );
-    const longWaitMinutes = readWholeNumber(input.longWaitMinutes, 'longWaitMinutes');
+    let longWaitMinutes = readWholeNumber(input.longWaitMinutes, 'longWaitMinutes');
     let defaultPrintPaper: 'A4' | 'A5' | undefined;
     if (input.defaultPrintPaper !== undefined) {
       if (!(PAPER_CHOICES as readonly unknown[]).includes(input.defaultPrintPaper)) {
@@ -171,7 +183,19 @@ export class OpdRulesService {
       refuse('body', 'REQUIRED');
     }
 
+    const wide = longWaitMinutes === undefined || (await this.everyBranch());
     await this.tenantDb.withTenant(async (tx) => {
+      // without the right in every branch the hospital's number may be sent back, never changed
+      if (longWaitMinutes !== undefined && !wide) {
+        const current = await readHospitalNumber(tx, actor.tenantId, OPD_LONG_WAIT);
+        if (longWaitMinutes !== current) {
+          throw opdError(403, OpdErrorCode.BRANCH_SCOPE_FORBIDDEN, { field: 'longWaitMinutes' });
+        }
+        longWaitMinutes = undefined;
+        if (!columns) {
+          return;
+        }
+      }
       if (longWaitMinutes !== undefined) {
         await writeHospitalNumber(
           tx,

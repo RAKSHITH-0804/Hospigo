@@ -455,6 +455,53 @@ describe('hospital settings (HTTP)', () => {
       clock.set(now);
     });
 
+    it('lets only the right in every branch change the long wait; one branch saves the other rules', async () => {
+      const W = await seedHospital('W');
+      const put = (body: object) => call('put', W, 'admin', '/settings/opd-rules', body);
+      const shown = () => get(W, 'admin', '/settings/opd-rules');
+      const rows = () =>
+        owner.hospitalSetting.count({
+          where: { tenantId: W.tenant, key: 'opd.long_wait_minutes' },
+        });
+      // one branch in the hospital: its holder covers every branch
+      expect((await shown()).body.canEditLongWait).toBe(true);
+      expect((await put({ longWaitMinutes: 40 })).status).toBe(200);
+
+      // a second branch this person has no right in
+      const east = await owner.branch.create({
+        data: {
+          tenantId: W.tenant,
+          name: 'East',
+          code: 'EAST',
+          accessCode: `hs-east-${stamp}`,
+        },
+      });
+      const opd = await owner.module.findUniqueOrThrow({ where: { code: 'OPD' } });
+      await owner.branchModule.create({
+        data: { tenantId: W.tenant, branchId: east.id, moduleId: opd.id, enabledByIndigo: true },
+      });
+      expect((await shown()).body).toMatchObject({ canEditLongWait: false, longWaitMinutes: 40 });
+      const saved = await rows();
+
+      const refused = await put({ longWaitMinutes: 45, followUpFreeDays: 9 });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'BRANCH_SCOPE_FORBIDDEN',
+        field: 'longWaitMinutes',
+      });
+      // nothing of a refused save is kept
+      expect((await shown()).body.followUpFreeDays).not.toBe(9);
+
+      const other = await put({ longWaitMinutes: 40, followUpFreeDays: 9 });
+      expect(other.status).toBe(200);
+      expect(other.body).toMatchObject({ followUpFreeDays: 9, longWaitMinutes: 40 });
+      expect((await audits(W, 'OPD_RULES_CHANGE')).at(-1)!.metadata).toEqual({
+        changed: ['followUpFreeDays'],
+      });
+      expect((await put({ longWaitMinutes: 40 })).status).toBe(200);
+      expect(await rows()).toBe(saved);
+    });
+
     it('does not let the body choose the hospital', async () => {
       const res = await call('put', B, 'admin', '/settings/opd-rules', {
         followUpFreeDays: 5,
