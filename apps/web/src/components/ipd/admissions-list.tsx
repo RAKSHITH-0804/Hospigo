@@ -285,7 +285,7 @@ export function AdmissionsList({
           <div className="ipd-search">
             <SearchBox
               label={copy.search}
-              placeholder={copy.search}
+              placeholder={copy.searchHint}
               value={filter.q}
               onChange={(e) => change({ q: e.target.value })}
             />

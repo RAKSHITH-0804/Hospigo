@@ -475,6 +475,8 @@ export const ipdCopy = {
     open: 'Open',
     newAdmission: 'New admission',
     search: 'Search by name, IP number or bed',
+    // shown inside the box: short enough for a 320px screen (the line above is its full name)
+    searchHint: 'Name, IP or bed',
     statusLabel: 'Which admissions',
     filterIn: 'In hospital',
     filterDischarged: 'Discharged',
