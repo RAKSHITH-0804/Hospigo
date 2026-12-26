@@ -554,6 +554,13 @@ export function MoneyCharges({
             <IpdCard title={copy.depositHistory} hint={copy.depositNote}>
               <DepositList deposits={account.deposits} canCollect={canCollect} />
               <RefundList requests={account.refundRequests} />
+              {/* this tab already needs ipd.charges.read; the statement needs the deposit right too */}
+              {canCollect ? (
+                <DirectPrintButton
+                  path={printPaths.moneyStatement(admissionId)}
+                  label={staffCopy.ipd.statement.print}
+                />
+              ) : null}
               {account.open && canCollect ? (
                 <Button type="button" onClick={() => setDialog('deposit')}>
                   {copy.takeDeposit}

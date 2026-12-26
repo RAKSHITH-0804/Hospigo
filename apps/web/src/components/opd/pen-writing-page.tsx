@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { penConfig } from '@/config/pen';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import {
   emptyDoc,
   hasWriting,
@@ -62,7 +63,8 @@ export function PenWritingPage({
   const docRef = useRef<InkDoc>(
     initial ? (JSON.parse(JSON.stringify(initial)) as InkDoc) : emptyDoc(penConfig.pageWidthPx),
   );
-  const startCount = useRef(initial?.strokes.length ?? 0);
+  // the strokes the page opened with: anything else on it is unsaved writing
+  const start = useRef(docRef.current.strokes);
   const [lines, setLines] = useState(() =>
     Math.max(penConfig.startLines, Math.ceil((initial?.height ?? 0) / penConfig.lineHeightPx)),
   );
@@ -75,6 +77,10 @@ export function PenWritingPage({
   const drawing = useRef<{ id: number; stroke: InkPoint[] } | null>(null);
   const scrolling = useRef<{ id: number; y: number } | null>(null);
   const t0 = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
+  const closed = useRef(false);
 
   const cssHeight = lines * penConfig.lineHeightPx * scale;
 
@@ -123,10 +129,25 @@ export function PenWritingPage({
     redraw();
   }, [scale, cssHeight, redraw]);
 
-  // the browser's Back button closes this page without losing the consultation behind it
+  // the browser's Back button closes this page without losing the consultation behind it; unsaved writing is
+  // asked about first (the page's history entry is put back while the question is open)
   useEffect(() => {
-    window.history.pushState({ penPage: true }, '');
-    const onPop = () => onCancel();
+    if (!window.history.state?.penPage) {
+      window.history.pushState({ penPage: true }, '');
+    }
+    const onPop = () => {
+      if (closed.current) {
+        return;
+      }
+      if (dirtyRef.current || savingRef.current) {
+        window.history.pushState({ penPage: true }, '');
+        if (!savingRef.current) {
+          setLeaving(true);
+        }
+        return;
+      }
+      onCancel();
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -153,8 +174,8 @@ export function PenWritingPage({
       return;
     }
     if (!mayWrite(event.pointerType, allowMouse)) {
-      // a finger (or a palm) never draws: a finger scrolls the page
-      if (event.pointerType === 'touch') {
+      // a finger (or a palm) never draws: a finger scrolls the page, but not while the pen is writing
+      if (event.pointerType === 'touch' && !drawing.current) {
         scrolling.current = { id: event.pointerId, y: event.clientY };
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }
@@ -162,6 +183,8 @@ export function PenWritingPage({
     }
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    // a palm that landed before the pen must not drag the page under it
+    scrolling.current = null;
     drawing.current = { id: event.pointerId, stroke: [pointOf(event.nativeEvent)] };
     const ctx = canvasRef.current!.getContext('2d')!;
     ctx.lineCap = 'round';
@@ -249,13 +272,26 @@ export function PenWritingPage({
     });
   }
 
-  const changed = strokeCount !== startCount.current || (initial === null && strokeCount > 0);
+  // compared stroke by stroke: undo and draw again keeps the count but is still a change
+  const strokes = docRef.current.strokes;
+  const dirty =
+    strokes.length !== start.current.length || strokes.some((s, i) => s !== start.current[i]);
+  dirtyRef.current = dirty;
+  // reload, closing the tab, links and the shell's Back button ask too
+  const { dialog: leaveDialog } = useUnsavedGuard(dirty);
+
+  /** Closes the page and takes its history entry with it, so the next Back is not a dead press. */
+  function close() {
+    closed.current = true;
+    onCancel();
+    window.history.back();
+  }
   function cancel() {
-    if (changed) {
+    if (dirty) {
       setLeaving(true);
       return;
     }
-    onCancel();
+    close();
   }
 
   const style = { '--pen-line': `${penConfig.lineHeightPx * scale}px` } as CSSProperties;
@@ -343,12 +379,13 @@ export function PenWritingPage({
           onCancel={() => setLeaving(false)}
           onConfirm={() => {
             setLeaving(false);
-            onCancel();
+            close();
           }}
         >
           {page.discardBody}
         </ConfirmDialog>
       ) : null}
+      {leaveDialog}
     </div>
   );
 }

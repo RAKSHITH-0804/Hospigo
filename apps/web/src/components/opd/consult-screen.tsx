@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { ConsultAddenda } from '@/components/opd/consult-addenda';
 import { ConsultAmendPanel } from '@/components/opd/consult-amend-panel';
 import { ConsultNoteFields, type NoteMode } from '@/components/opd/consult-note-fields';
@@ -275,7 +276,8 @@ export function ConsultScreen({
       setInkError(problem);
       return;
     }
-    setWriting(null);
+    // the writing page must be gone (and its Back listener with it) before its history entry is taken off
+    flushSync(() => setWriting(null));
     window.history.back();
   }
 

@@ -2117,6 +2117,47 @@ fieldset {
 input[type='file'] {
   max-width: 100%;
 }
+/* every visible native file chooser: one full-width box with a styled choose-file button (the hidden ones are left alone) */
+input[type='file']:not([hidden], .sr-only, .file-field-input, .upload-file-input) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 3.2rem;
+  padding: var(--sp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+input[type='file'][aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+input[type='file']::file-selector-button {
+  min-height: 2rem;
+  margin-inline-end: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-tint);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+input[type='file']:disabled,
+input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+@media (width <= 48rem), (pointer: coarse) {
+  input[type='file']::file-selector-button {
+    min-height: var(--size-touch);
+  }
+}
 label.field-label {
   min-width: 0;
   max-width: 100%;

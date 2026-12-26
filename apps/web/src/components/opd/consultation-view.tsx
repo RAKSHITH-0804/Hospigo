@@ -41,11 +41,13 @@ function NoteBlock({
   return (
     <Block label={label}>
       {doc ? (
-        <InkSvg
-          doc={doc}
-          label={fill(copy.penLabel, { field: label.toLowerCase() })}
-          className="w-full"
-        />
+        <div className="ink-scroll" tabIndex={0}>
+          <InkSvg
+            doc={doc}
+            label={fill(copy.penLabel, { field: label.toLowerCase() })}
+            className="w-full"
+          />
+        </div>
       ) : null}
       {text ? <p className="type-small whitespace-pre-wrap">{text}</p> : null}
     </Block>

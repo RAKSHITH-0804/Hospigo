@@ -4669,6 +4669,20 @@
   height: auto;
   max-width: 100%;
 }
+.csheet-ink-piece {
+  break-inside: avoid;
+}
+/* long handwriting breaks across pages between its pieces, never right under its heading */
+.csheet-section.csheet-section-long {
+  break-inside: auto;
+}
+.csheet-section-long .csheet-heading {
+  break-after: avoid;
+}
+/* its last piece sits in the tail with the signature: no gap before it */
+.csheet-section.csheet-section-continues {
+  padding-bottom: 0;
+}
 .ink-stroke {
   fill: none;
   stroke: CanvasText;
@@ -4840,6 +4854,17 @@
   color: var(--primary);
   font-weight: 600;
   cursor: pointer;
+}
+/* long handwriting scrolls inside its block on screen; on paper it is shown in full */
+.ink-scroll {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+@media print {
+  .ink-scroll {
+    max-height: none;
+    overflow: visible;
+  }
 }
 .note-ink {
   display: block;

@@ -86,15 +86,30 @@ export function strokePath(pts: readonly InkPoint[]): string {
   return `${d}L${last[0]} ${last[1]}`;
 }
 
+/** The height of one ruled line, with a floor so a malformed value cannot make millions of lines. */
+export const inkLineHeight = (doc: InkDoc): number =>
+  Math.max(doc.lineHeight ?? penConfig.lineHeightPx, penConfig.lineHeightPx / 4);
+
 /** The part of the page that holds writing (to show a handwritten block at the size it needs). */
 export function inkBounds(doc: InkDoc): { top: number; bottom: number } {
-  const lineH = doc.lineHeight ?? penConfig.lineHeightPx;
+  const lineH = inkLineHeight(doc);
   const ys = doc.strokes.flatMap((s) => s.pts.map((p) => p[1]));
   if (ys.length === 0) {
     return { top: 0, bottom: lineH };
   }
   const lastLine = Math.floor(Math.max(...ys) / lineH) + 1;
-  return { top: 0, bottom: Math.min(lastLine, penConfig.previewMaxLines * 4) * lineH };
+  // twice what the writing page allows: nothing real is cut, a stray far-away point cannot hang the print page
+  return { top: 0, bottom: Math.min(lastLine, penConfig.maxLines * 2) * lineH };
+}
+
+/** The written part of a page as pieces of `printChunkLines` lines, top to bottom with no gap (for printing). */
+export function inkChunks(doc: InkDoc): Array<{ top: number; bottom: number }> {
+  const step = inkLineHeight(doc) * penConfig.printChunkLines;
+  const { bottom } = inkBounds(doc);
+  return Array.from({ length: Math.ceil(bottom / step) }, (_, i) => ({
+    top: i * step,
+    bottom: Math.min((i + 1) * step, bottom),
+  }));
 }
 
 /** Removes the last stroke (Undo). */

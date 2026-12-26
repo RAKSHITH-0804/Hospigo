@@ -1,9 +1,9 @@
-import { penConfig } from '@/config/pen';
-import { inkBounds, strokePath, type InkDoc } from '@/lib/opd/ink';
+import { inkBounds, inkLineHeight, strokePath, type InkDoc } from '@/lib/opd/ink';
 
 /**
  * The pen writing of one block, drawn from its strokes (a picture made on the spot, never a stored image). It scales to
- * the width it is given, keeps the line the same thickness, and is cut to the lines that hold writing.
+ * the width it is given, keeps the line the same thickness, and ends at the last line that holds writing (nothing below
+ * is cut off). `slice` draws one piece of it, for printing.
  * Used in the notes block and on the printouts ("printed exactly as written").
  */
 export function InkSvg({
@@ -11,6 +11,7 @@ export function InkSvg({
   label,
   className,
   ruled = false,
+  slice,
 }: {
   doc: InkDoc;
   /** Spoken text for screen readers, for example "Handwritten diagnosis". */
@@ -18,16 +19,27 @@ export function InkSvg({
   className?: string;
   /** Draw the ruled lines behind the writing (the notes block does; the printouts do not). */
   ruled?: boolean;
+  /** Only this part of the page (page units). A piece that does not start the block is hidden from screen readers. */
+  slice?: { top: number; bottom: number };
 }) {
-  const lineH = doc.lineHeight ?? penConfig.lineHeightPx;
+  const lineH = inkLineHeight(doc);
   const { bottom } = inkBounds(doc);
   const lines = Math.max(Math.round(bottom / lineH), 1);
+  const view = slice ?? { top: 0, bottom };
+  const strokes = slice
+    ? doc.strokes.filter(
+        (s) =>
+          s.pts.some((p) => p[1] >= view.top - lineH) &&
+          s.pts.some((p) => p[1] <= view.bottom + lineH),
+      )
+    : doc.strokes;
   return (
     <svg
-      viewBox={`0 0 ${doc.width} ${bottom}`}
+      viewBox={`0 ${view.top} ${doc.width} ${view.bottom - view.top}`}
       className={className}
-      role="img"
-      aria-label={label}
+      role={view.top === 0 ? 'img' : undefined}
+      aria-label={view.top === 0 ? label : undefined}
+      aria-hidden={view.top === 0 ? undefined : true}
       preserveAspectRatio="xMinYMin meet"
     >
       {ruled
@@ -42,7 +54,7 @@ export function InkSvg({
             />
           ))
         : null}
-      {doc.strokes.map((stroke, index) => (
+      {strokes.map((stroke, index) => (
         <path key={index} d={strokePath(stroke.pts)} className="ink-stroke" />
       ))}
     </svg>

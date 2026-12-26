@@ -10,6 +10,7 @@ import {
   widthAt,
   withoutLastStroke,
   type InkDoc,
+  inkChunks,
 } from './ink';
 
 const doc = (ys: number[]): InkDoc => ({
@@ -84,5 +85,32 @@ describe('the page grows as the doctor writes', () => {
     expect(linesFor(12, h * 11.5)).toBe(12 + penConfig.growLines);
     expect(linesFor(penConfig.maxLines, h * (penConfig.maxLines - 1))).toBe(penConfig.maxLines);
     expect(linesFor(penConfig.maxLines - 2, h * (penConfig.maxLines - 2))).toBe(penConfig.maxLines);
+  });
+});
+
+describe('long writing is never cut off', () => {
+  const h = penConfig.lineHeightPx;
+
+  it('is shown down to its last line, far past 24 lines', () => {
+    expect(inkBounds(doc([10, h * 39 + 4])).bottom).toBe(h * 40);
+    expect(inkBounds(doc([h * 199 + 4])).bottom).toBe(h * 200);
+  });
+});
+
+describe('inkBounds with a malformed stroke', () => {
+  const stroke = (y: number) => ({ pts: [[10, y]] });
+
+  it('stays bounded for a far-away point or a tiny line height', () => {
+    const max = penConfig.maxLines * 2;
+    const far = { version: 1, width: 1000, height: 600, strokes: [stroke(1e9)] } as never;
+    expect(inkBounds(far).bottom).toBe(max * penConfig.lineHeightPx);
+    const tiny = {
+      version: 1,
+      width: 1000,
+      height: 600,
+      lineHeight: 0.001,
+      strokes: [stroke(1e9)],
+    };
+    expect(inkChunks(tiny as never).length).toBeLessThanOrEqual(max / penConfig.printChunkLines);
   });
 });

@@ -283,7 +283,6 @@ export function NewVisitForm({
                       className={cn(
                         'flex flex-wrap items-center justify-between gap-[var(--space-2)] rounded-[var(--radius-card)] border border-border p-[var(--space-2)]',
                         selected && 'border-ring bg-accent',
-                        !doctor.available && 'opacity-60',
                       )}
                     >
                       <span className="flex min-w-0 flex-1 basis-44 items-center gap-[var(--space-2)]">
@@ -296,7 +295,13 @@ export function NewVisitForm({
                           onChange={() => setDoctorId(doctor.id)}
                         />
                         <span>
-                          <span className="type-label font-medium">{doctor.name}</span>
+                          <span
+                            className={
+                              doctor.available ? 'type-label-strong' : 'type-label font-normal'
+                            }
+                          >
+                            {doctor.name}
+                          </span>
                           {doctor.department ? (
                             <span className="type-small block text-muted-foreground">
                               {doctor.department}

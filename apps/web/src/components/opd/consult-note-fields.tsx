@@ -72,12 +72,14 @@ function NoteBlock({
         {head}
         <div className="note-box">
           {penFilled && ink?.strokes ? (
-            <InkSvg
-              doc={ink.strokes}
-              className="note-ink"
-              ruled
-              label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
-            />
+            <div className="ink-scroll" tabIndex={0}>
+              <InkSvg
+                doc={ink.strokes}
+                className="note-ink"
+                ruled
+                label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
+              />
+            </div>
           ) : null}
           {penFilled ? (
             <div className="note-converted">
@@ -97,12 +99,14 @@ function NoteBlock({
       <div className="note-block" data-testid={`note-${column}`}>
         {head}
         <div className="note-box">
-          <InkSvg
-            doc={ink.strokes}
-            className="note-ink"
-            ruled
-            label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
-          />
+          <div className="ink-scroll" tabIndex={0}>
+            <InkSvg
+              doc={ink.strokes}
+              className="note-ink"
+              ruled
+              label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
+            />
+          </div>
           <div className="note-converted">
             <p className="note-converted-label">{copy.convertedText}</p>
             {state ? (

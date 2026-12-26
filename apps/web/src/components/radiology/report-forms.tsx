@@ -112,6 +112,8 @@ export function ReportUploadForm({
             setError(null);
           }}
         />
+        {/* the chooser cuts a long name short, so the chosen name is repeated here where it can wrap */}
+        {file ? <p className="type-small min-w-0 break-all">{file.name}</p> : null}
         {replacing ? (
           <InputField
             label={copy.reasonLabel}

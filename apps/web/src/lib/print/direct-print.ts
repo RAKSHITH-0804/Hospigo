@@ -8,6 +8,9 @@ export const printPaths = {
   admissionSlip: (admissionId: string) =>
     `/print/ipd/admissions/${encodeURIComponent(admissionId)}/slip`,
   depositReceipt: (receiptId: string) => `/print/ipd/receipts/${encodeURIComponent(receiptId)}`,
+  /** Every deposit and refund of one admission, with the totals. */
+  moneyStatement: (admissionId: string) =>
+    `/print/ipd/admissions/${encodeURIComponent(admissionId)}/money`,
   fileLabel: (patientId: string) => `/print/patients/${encodeURIComponent(patientId)}/card`,
   feeReceipt: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/receipt`,
   testsReceipt: (visitId: string, billId: string) =>

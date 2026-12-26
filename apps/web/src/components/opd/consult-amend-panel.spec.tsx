@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConsultAmendPanel } from '@/components/opd/consult-amend-panel';
 import { staffCopy } from '@/config/staff-copy';
 import type { NoteView } from '@/lib/opd/clinical-types';
+import { runWithLeaveGuard } from '@/lib/use-unsaved-guard';
 
 const amendMock = jest.fn();
 jest.mock('@/lib/opd/clinical-client', () => ({
@@ -190,5 +191,44 @@ describe('ConsultAmendPanel', () => {
       expect(screen.getByRole('alert').textContent).toBe(copy.prescriptionIncomplete),
     );
     expect(amendMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ConsultAmendPanel pen writing that is not saved yet', () => {
+  const doc = {
+    v: 1 as const,
+    width: 1000,
+    height: 600,
+    strokes: [{ pts: [[1, 2, 0.5, 0] as [number, number, number, number]] }],
+  };
+  const reloadAsked = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('is guarded on reload and on leaving, and the question shows even when the panel is hidden', () => {
+    const { container } = render(
+      <div hidden>
+        <ConsultAmendPanel
+          visitId="v1"
+          note={note}
+          versions={[]}
+          canAmend
+          prescription={[]}
+          search={SEARCH}
+          onWriteInk={(_column, _current, apply) => apply(doc)}
+          onAmended={jest.fn()}
+        />
+      </div>,
+    );
+    expect(reloadAsked()).toBe(false);
+    fireEvent.click(screen.getAllByText(staffCopy.opd.clinical.consult.writeWithPen)[0]!);
+    expect(reloadAsked()).toBe(true);
+    const action = jest.fn();
+    act(() => runWithLeaveGuard(action));
+    expect(action).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: staffCopy.hqUi.unsaved.title });
+    expect(container.contains(dialog)).toBe(false);
   });
 });

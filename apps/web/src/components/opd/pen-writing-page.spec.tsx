@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { PenWritingPage } from '@/components/opd/pen-writing-page';
 import { staffCopy } from '@/config/staff-copy';
 import type { InkDoc } from '@/lib/opd/ink';
+import { runWithLeaveGuard } from '@/lib/use-unsaved-guard';
 
 const page = staffCopy.opd.clinical.consult.penPage;
 
@@ -260,5 +261,129 @@ describe('the pen writing page', () => {
   it('shows a failed save and keeps the writing', () => {
     setup({ error: 'The writing could not be saved. Try again.' });
     expect(screen.getByRole('alert').textContent).toContain('could not be saved');
+  });
+});
+
+describe('unsaved writing on the pen page is not lost', () => {
+  const stroke: Array<[number, number]> = [
+    [10, 10],
+    [40, 40],
+  ];
+  const existing: InkDoc = {
+    v: 1,
+    width: 1000,
+    height: 600,
+    lineHeight: 52,
+    strokes: [
+      {
+        pts: [
+          [10, 10, 0.5, 0],
+          [40, 40, 0.5, 5],
+        ],
+      },
+    ],
+  };
+  let back: jest.SpyInstance;
+  beforeEach(() => {
+    back = jest.spyOn(window.history, 'back').mockImplementation(() => undefined);
+  });
+  afterEach(() => back.mockRestore());
+
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const browserBack = () => act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+  const reloadAsked = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('reload and tab close ask only when there is unsaved writing, and keep nothing in storage', () => {
+    const t = setup({ initial: existing });
+    expect(reloadAsked()).toBe(false);
+    t.draw('pen', stroke);
+    expect(reloadAsked()).toBe(true);
+    click(page.undo);
+    expect(reloadAsked()).toBe(false);
+    expect(window.sessionStorage.length + window.localStorage.length).toBe(0);
+  });
+
+  it('browser Back with writing asks first; Cancel in the question stays, Discard leaves once', () => {
+    const t = setup();
+    t.draw('pen', stroke);
+    const push = jest.spyOn(window.history, 'pushState');
+    browserBack();
+    expect(t.onCancel).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1); // the page's history entry is put back
+    expect(screen.getByText(page.discardTitle)).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: staffCopy.kit.cancel }),
+    );
+    expect(screen.queryByText(page.discardTitle)).toBeNull();
+    browserBack();
+    click(page.discardAction);
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(back).toHaveBeenCalledTimes(1);
+    push.mockRestore();
+  });
+
+  it('browser Back with nothing new closes at once', () => {
+    const t = setup({ initial: existing });
+    browserBack();
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('browser Back while saving neither closes the page nor asks', () => {
+    const t = setup({ saving: true });
+    browserBack();
+    expect(t.onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByText(page.discardTitle)).toBeNull();
+  });
+
+  it('undo then draw again is still a change: Cancel asks', () => {
+    const t = setup({ initial: existing });
+    click(page.undo);
+    t.draw('pen', stroke);
+    click(page.cancel);
+    expect(t.onCancel).not.toHaveBeenCalled();
+    expect(screen.getByText(page.discardTitle)).toBeTruthy();
+  });
+
+  it('a clean Cancel takes the history entry of the page with it', () => {
+    const t = setup();
+    click(page.cancel);
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('the shell Back button and links ask first', () => {
+    const t = setup();
+    t.draw('pen', stroke);
+    const action = jest.fn();
+    act(() => runWithLeaveGuard(action));
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: staffCopy.hqUi.unsaved.title })).toBeTruthy();
+    click(staffCopy.hqUi.unsaved.leave);
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('a palm on the screen does not scroll the page while the pen is writing', () => {
+    const t = setup();
+    const scroller = document.querySelector('.pen-scroll') as HTMLElement;
+    scroller.scrollTop = 100;
+    const fire = (type: string, pointerType: string, pointerId: number, clientY: number) =>
+      fireEvent(
+        t.surface,
+        new FakePointerEvent(type, { bubbles: true, pointerType, pointerId, clientY }),
+      );
+    // the palm lands first, then the pen, then another finger
+    fire('pointerdown', 'touch', 2, 300);
+    fire('pointerdown', 'pen', 1, 100);
+    fire('pointermove', 'touch', 2, 250);
+    fire('pointerdown', 'touch', 3, 400);
+    fire('pointermove', 'touch', 3, 350);
+    expect(scroller.scrollTop).toBe(100);
+    fire('pointerup', 'pen', 1, 100);
+    t.save();
+    expect(t.saved().strokes).toHaveLength(1);
   });
 });
