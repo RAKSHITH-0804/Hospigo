@@ -52,7 +52,7 @@ a.pb-tile:hover {
   margin-left: var(--sp-3);
   padding-left: var(--sp-3);
   border-left: var(--border-width) solid var(--border);
-  color: var(--sidebar);
+  color: var(--brand-ink);
   font-size: var(--font-size-small);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -82,8 +82,8 @@ a.pb-tile:hover {
   color: var(--accent-foreground);
 }
 .pb-chip[data-tone='line'] {
-  border: var(--border-width) solid var(--sidebar);
-  color: var(--sidebar);
+  border: var(--border-width) solid var(--brand-ink);
+  color: var(--brand-ink);
 }
 
 /* a small bar chart (reports): blue bars on a navy line */
@@ -92,7 +92,7 @@ a.pb-tile:hover {
   align-items: flex-end;
   gap: var(--sp-1);
   height: var(--size-pb-chart-height);
-  border-bottom: var(--border-width) solid var(--sidebar);
+  border-bottom: var(--border-width) solid var(--brand-ink);
 }
 .pb-bar {
   flex: 1 1 0;
@@ -101,7 +101,7 @@ a.pb-tile:hover {
   border-radius: var(--sp-1) var(--sp-1) 0 0;
 }
 .pb-bar[data-tone='navy'] {
-  background: var(--sidebar);
+  background: var(--brand-ink);
 }
 
 /* ---- the counter ---- */
@@ -333,8 +333,8 @@ a.pb-tile:hover {
 }
 .pb-grand {
   padding-top: var(--sp-2);
-  border-top: var(--border-width) solid var(--sidebar);
-  color: var(--sidebar);
+  border-top: var(--border-width) solid var(--brand-ink);
+  color: var(--brand-ink);
   font-size: var(--size-stat-value);
   font-weight: 700;
 }
@@ -395,7 +395,7 @@ a.pb-tile:hover {
   gap: var(--sp-3);
 }
 .pb-change {
-  color: var(--sidebar);
+  color: var(--brand-ink);
 }
 .pb-actions {
   display: flex;
@@ -436,7 +436,7 @@ a.pb-tile:hover {
   justify-content: space-between;
   gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  border-top: var(--border-width) solid var(--sidebar);
+  border-top: var(--border-width) solid var(--brand-ink);
   background: var(--card);
   box-shadow: var(--shadow-panel);
 }
@@ -444,7 +444,7 @@ a.pb-tile:hover {
   display: flex;
   flex-direction: column;
   margin: 0;
-  color: var(--sidebar);
+  color: var(--brand-ink);
   font-size: var(--size-pb-grand);
   line-height: 1.1;
 }
@@ -516,7 +516,7 @@ a.pb-tile:hover {
 }
 .pb-bill-name {
   margin: 0;
-  color: var(--sidebar);
+  color: var(--brand-ink);
   font-size: var(--font-size-heading);
   font-weight: 700;
 }
@@ -574,7 +574,7 @@ a.pb-tile:hover {
 }
 .pb-bill-grand {
   padding-top: var(--sp-1);
-  border-top: var(--border-width) solid var(--sidebar);
+  border-top: var(--border-width) solid var(--brand-ink);
   font-size: var(--font-size-heading);
   font-weight: 700;
 }
@@ -591,9 +591,9 @@ a.pb-tile:hover {
   right: var(--sp-3);
   margin: 0;
   padding: var(--sp-1) var(--sp-3);
-  border: calc(var(--border-width) * 2) solid var(--sidebar);
+  border: calc(var(--border-width) * 2) solid var(--brand-ink);
   border-radius: var(--radius-control);
-  color: var(--sidebar);
+  color: var(--brand-ink);
   font-weight: 700;
   letter-spacing: 0.1em;
   transform: rotate(-6deg);
@@ -654,7 +654,7 @@ a.pb-tile:hover {
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
-  border: var(--border-width) solid var(--sidebar);
+  border: var(--border-width) solid var(--brand-ink);
   border-radius: var(--radius-panel);
 }
 
@@ -817,7 +817,7 @@ a.pb-tile:hover {
   background: var(--accent);
 }
 .pd-bar-fill.is-today {
-  background: var(--sidebar);
+  background: var(--brand-ink);
 }
 
 /* the return page: heading row and lines share one grid (a wide screen only) */

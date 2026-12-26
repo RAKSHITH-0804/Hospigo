@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { staffCopy } from '@/config/staff-copy';
 
 /**
@@ -43,6 +44,7 @@ export function AuthLayout({
         </p>
       </section>
       <section className="login-form-panel">
+        <ThemeToggle />
         <div className="login-form-card">{children}</div>
       </section>
     </div>

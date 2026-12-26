@@ -154,7 +154,7 @@
   position: absolute;
   inset: 0;
   border: 0;
-  background: oklch(0.2 0.04 265 / 0.45);
+  background: var(--overlay);
 }
 .kit-drawer {
   position: relative;
@@ -439,9 +439,9 @@ button.kit-stat:hover {
   font-weight: 600;
 }
 
-/* Loading placeholders must be visible on the white card (the old muted tone almost vanished). */
+/* Loading placeholders must be visible on a card (the old muted tone almost vanished). */
 .skeleton {
-  background: var(--border);
+  background: var(--skeleton);
 }
 
 /* -------------------------------------------------------------- Shell (b) */
@@ -473,15 +473,6 @@ button.kit-stat:hover {
   font-size: var(--font-size-small);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.shell-topbar-crumbs {
-  display: none;
-  min-width: 0;
-}
-@media (width >= 64rem) {
-  .shell-topbar-crumbs {
-    display: block;
-  }
 }
 .shell-topbar-left {
   min-width: 0;
@@ -1333,7 +1324,7 @@ h1.type-heading {
 .ui-btn-default:focus,
 .ui-btn-default:focus-visible,
 .ui-btn-default:active {
-  color: var(--primary-foreground);
+  color: var(--on-solid);
 }
 .ui-btn-outline,
 .ui-btn-outline:visited,
@@ -1371,7 +1362,7 @@ h1.type-heading {
 .ui-btn-success:focus,
 .ui-btn-success:focus-visible,
 .ui-btn-success:active {
-  color: var(--primary-foreground);
+  color: var(--on-solid);
 }
 .ui-btn-danger,
 .ui-btn-danger:visited,
@@ -1619,7 +1610,7 @@ h1.type-heading {
   height: var(--size-touch);
   border-radius: 50%;
   background: var(--tone-green-solid);
-  color: white;
+  color: var(--on-solid);
 }
 .after-cash-token-row {
   align-items: center;
@@ -2002,7 +1993,7 @@ h1.type-heading {
     display: flex;
     align-items: center;
   }
-  .shell-topbar-crumbs a {
+  .shell-crumbs a {
     display: inline-flex;
     min-height: var(--size-touch);
     align-items: center;
@@ -2051,36 +2042,6 @@ h1.type-heading {
 .patient-form-cell .field-hint {
   min-height: 1lh;
   text-wrap: balance;
-}
-/* the crumbs of the top bar stay on one line (the last one is cut with dots when there is no room) */
-.shell-topbar-crumbs {
-  overflow: hidden;
-}
-.shell-topbar-crumbs .kit-breadcrumb ol {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-.shell-topbar-crumbs .kit-breadcrumb li {
-  white-space: nowrap;
-}
-.shell-topbar-crumbs .kit-breadcrumb li:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* a smaller laptop: the open sidebar already names the hospital, so its crumb makes way for the page's own name */
-@media (width < 80rem) {
-  body:not(:has(.shell-sidebar-title.is-collapsed))
-    .shell-topbar-crumbs
-    .kit-breadcrumb
-    li:first-child:nth-last-child(n + 3),
-  body:not(:has(.shell-sidebar-title.is-collapsed))
-    .shell-topbar-crumbs
-    .kit-breadcrumb
-    li:first-child:nth-last-child(n + 3)
-    + li::before {
-    display: none;
-  }
 }
 /* a link that stands alone (a name in a table row, a row action) is a 40 px target on a tablet and a phone */
 @media (width <= 48rem), (pointer: coarse) {
@@ -2218,21 +2179,6 @@ label.field-label {
     max-inline-size: none;
     max-height: calc(100dvh - var(--size-header-height) - var(--sp-4));
     overflow-y: auto;
-  }
-}
-/* a table wider than the screen scrolls inside its own box and keeps its first column in view */
-@media (width < 48rem) {
-  :is(.ui-table-wrap, .overflow-x-auto)
-    > table:not(.data-table-stack, .data-table-fields-table)
-    :is(th, td):first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--card);
-    box-shadow: 0.0625rem 0 0 var(--border);
-  }
-  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) thead th:first-child {
-    background: var(--table-header, var(--card));
   }
 }
 /* A table of short facts (Vitals fields). The box decides, not the screen: a tablet beside the Settings menu has a narrow box too.
@@ -2373,13 +2319,6 @@ label.field-label {
     grid-column: 1 / -1;
   }
 }
-/* on a tablet the branch panel opens towards the left of its button (the button sits near the right edge) */
-@media (40rem <= width < 64rem) {
-  .shell-branch-switcher-panel {
-    right: 0;
-    left: auto;
-  }
-}
 /* vitals: two cards to a row on a phone */
 @media (width < 40rem) {
   .vitals-grid {
@@ -2441,4 +2380,519 @@ label.field-label {
   .print-menu-item {
     min-height: var(--size-touch);
   }
+}
+
+/* The light and dark switch: in the top bar, on the sign-in pages and on the public frame. */
+.theme-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-button-height);
+  min-height: var(--size-button-height);
+  border: var(--border-width) solid var(--button-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.theme-toggle-icon {
+  width: var(--size-icon-menu);
+  height: var(--size-icon-menu);
+}
+/* room above the card, so the switch never sits on it */
+.login-form-panel {
+  position: relative;
+  padding-block-start: calc(var(--size-button-height) + 2 * var(--sp-2));
+}
+.login-form-panel > .theme-toggle {
+  position: absolute;
+  inset-block-start: var(--sp-2);
+  inset-inline-end: var(--space-page-x);
+}
+.public-frame-bar > .theme-toggle {
+  margin-inline-start: auto;
+  border-color: var(--sidebar-border);
+  background: transparent;
+  color: var(--sidebar-foreground);
+}
+
+/* ===================================================== Design v1: the shell */
+/* The context card at the foot of the sidebar: the hospital and the branch of the session. */
+.shell-workspace {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-2);
+}
+.shell-workspace.is-collapsed {
+  justify-content: center;
+  padding-inline: 0;
+}
+.shell-workspace-icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--sidebar-foreground);
+}
+.shell-workspace-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  line-height: 1.3;
+}
+/* a long name wraps: it is never cut */
+.shell-workspace .shell-brand-hospital,
+.shell-workspace .shell-workspace-hint {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* The pages of the current section, indented under it. */
+.shell-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.125rem 0 0.25rem 1.125rem;
+}
+.shell-nav-child {
+  display: flex;
+  min-height: var(--size-nav-item);
+  align-items: center;
+  gap: var(--sp-2);
+  border-radius: var(--radius-control);
+  padding: var(--sp-1) 0.625rem;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+.shell-nav-child:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-primary-foreground);
+}
+.shell-nav-child[aria-current='page'] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 650;
+  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
+}
+.shell-nav-child:focus-visible {
+  outline: 0.125rem solid var(--sidebar-ring);
+  outline-offset: -0.125rem;
+}
+.shell-nav-child-mark {
+  flex: none;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--sidebar-muted);
+}
+/* the section that holds the current page */
+.shell-nav-link[aria-current='true'] {
+  background: var(--sidebar-card);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 650;
+}
+@media (width < 64rem), (pointer: coarse) {
+  .shell-nav-child {
+    min-height: var(--size-touch);
+  }
+}
+/* while the sidebar lists a section's pages, the same links are not repeated as tabs on the page */
+@media (width >= 64rem) {
+  .shell-root:has(> .shell-sidebar [data-nav-children]) .module-tabs {
+    display: none;
+  }
+  .shell-root:has(> .shell-sidebar [data-nav-children])
+    .settings-layout:not(.settings-layout-single) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell-root:has(> .shell-sidebar [data-nav-children])
+    .settings-layout:not(.settings-layout-single)
+    > .settings-nav {
+    display: none;
+  }
+}
+
+/* Top bar: back, the hospital and branch, the search, then theme, notifications and the account. */
+.shell-context {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.shell-context-icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--muted-foreground);
+}
+.shell-context-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.3;
+}
+.shell-context-hospital {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.shell-context-hint {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.shell-context .shell-branch-chip,
+.shell-context .shell-branch-switcher-trigger {
+  padding-inline: 0;
+  font-size: var(--font-size-label);
+}
+.shell-context .shell-branch-switcher-trigger {
+  min-height: 1.75rem;
+}
+@media (pointer: coarse), (width <= 48rem) {
+  .shell-context .shell-branch-switcher-trigger {
+    min-height: var(--size-touch);
+  }
+}
+.shell-topbar-search {
+  min-width: 0;
+  max-width: 33rem;
+  flex: 1 1 16rem;
+}
+
+/* Universal search: a box in the top bar with its results under it; a button and a full panel on narrow screens. */
+.gsearch {
+  position: relative;
+}
+.gsearch-trigger {
+  display: none;
+}
+.gsearch-field {
+  display: flex;
+  min-height: var(--size-input-height);
+  align-items: center;
+  gap: var(--sp-2);
+  padding-inline: var(--sp-2);
+  border: 0.0625rem solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-tint);
+}
+.gsearch-field:focus-within {
+  border-color: var(--ring);
+  outline: 0.125rem solid var(--ring);
+  background: var(--card);
+}
+.gsearch-input {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: var(--font-size-input);
+  text-overflow: ellipsis;
+}
+.gsearch-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.gsearch-icon {
+  flex: none;
+  width: var(--size-icon-menu);
+  height: var(--size-icon-menu);
+}
+.gsearch-kbd {
+  flex: none;
+  padding-inline: var(--sp-1);
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.gsearch-close {
+  display: none;
+}
+.gsearch-results {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--sp-1));
+  z-index: 40;
+  max-height: min(65dvh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2);
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-overlay);
+  overflow-wrap: anywhere;
+}
+.gsearch-status,
+.gsearch-failures {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.gsearch-failures {
+  color: var(--danger-fg);
+}
+.gsearch-retry {
+  text-decoration: underline;
+}
+.gsearch-group + .gsearch-group {
+  margin-top: var(--sp-1);
+  border-top: 0.0625rem solid var(--border);
+}
+.gsearch-title {
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  font-weight: 650;
+}
+.gsearch-option {
+  display: flex;
+  min-height: var(--size-touch);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.gsearch-option[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.gsearch-option-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.gsearch-option-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.gsearch-option-title {
+  font-weight: 600;
+}
+.gsearch-option-detail {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+@media (width < 48rem) {
+  /* the hospital and branch take a line of their own under the buttons; the search is a button among them */
+  .shell-topbar {
+    flex-wrap: wrap;
+    padding-block: var(--sp-2);
+  }
+  .shell-context {
+    order: 4;
+    flex-basis: 100%;
+  }
+  .shell-context-icon {
+    display: none;
+  }
+  .shell-context-hospital {
+    font-size: var(--font-size-label);
+  }
+  .shell-topbar-right {
+    margin-inline-start: auto;
+  }
+  .shell-topbar-search {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .shell-topbar-search ~ .shell-topbar-right {
+    margin-inline-start: 0;
+  }
+  .gsearch-trigger {
+    display: inline-flex;
+    min-width: var(--size-touch);
+    min-height: var(--size-touch);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+  }
+  .gsearch-panel {
+    display: none;
+  }
+  .gsearch[data-open='true'] .gsearch-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+    background: var(--popover);
+    color: var(--popover-foreground);
+  }
+  .gsearch-kbd {
+    display: none;
+  }
+  .gsearch-close {
+    display: inline-flex;
+    min-width: var(--size-touch);
+    align-items: center;
+    justify-content: center;
+  }
+  .gsearch-results {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  /* the branch list opens under its button, wherever the line of the button is */
+  .shell-context .shell-branch-switcher-panel {
+    top: auto;
+  }
+}
+.shell-user-menu-panel {
+  width: min(17.5rem, calc(100vw - 2 * var(--space-page-x)));
+}
+@media (width < 40rem) {
+  .shell-user-menu-panel {
+    width: auto;
+  }
+}
+.shell-user-menu-row dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ===================================================== Design v1: page header */
+/* The breadcrumb line above the page; a page with a breadcrumb of its own keeps just that one. */
+.shell-crumbs {
+  margin-block-end: var(--sp-2);
+}
+.shell-main:has(.page-header .kit-breadcrumb) > .shell-crumbs {
+  display: none;
+}
+/* the breadcrumb says where the person is, so the small workspace label is not repeated */
+.shell-main .page-header .page-eyebrow {
+  display: none;
+}
+.page-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-card);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+.page-icon .shell-nav-icon {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.page-icon .shell-nav-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.page-header h1 {
+  min-width: 0;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+@media (width < 40rem) {
+  .page-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .page-icon .shell-nav-icon {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+}
+
+/* ===================================================== Design v1: shared primitives */
+[data-slot='badge'] {
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.5rem;
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
+.kit-tab[aria-selected='true'] {
+  border-start-start-radius: var(--radius-control);
+  border-start-end-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+/* nothing to show, failed, not allowed: a calm dashed block */
+.kit-state {
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-card);
+}
+.kit-state[data-tone='danger'] {
+  border-color: color-mix(in oklch, var(--danger-fg) 45%, var(--border));
+}
+.kit-pager-button {
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.kit-pager-button:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.kit-pager-button:disabled {
+  cursor: not-allowed;
+}
+
+/* Dialogs: the title and the footer stay, the body scrolls; everything fits a 320 wide screen. */
+.modal-panel {
+  min-width: 0;
+}
+.modal-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal-head > button {
+  flex: none;
+}
+.modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.modal-foot {
+  flex: none;
+}
+.modal-foot > * {
+  min-width: 0;
+}
+
+/* Number tiles: balanced rows, and a money amount is never split (it shrinks with its tile). */
+:is(.stat-grid, .kit-card-grid) .kit-stat {
+  min-width: 0;
+  container-type: inline-size;
+}
+:is(.stat-grid, .kit-card-grid) .kit-stat .kit-stat-value {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-size: clamp(1rem, 13cqi, 1.8125rem);
+}
+@media (40rem <= width < 80rem) {
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(6):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(6):last-child > .kit-stat) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* a tile whose value is a sentence wraps as words */
+:is(.stat-grid, .kit-card-grid) .kit-stat.kit-stat-note .kit-stat-value {
+  white-space: normal;
+  font-size: var(--font-size-body);
+  font-weight: 500;
 }

@@ -126,7 +126,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow-x: auto;
+  container: item-grid / inline-size;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-card);
   background: var(--card);
@@ -174,17 +174,13 @@
   justify-self: center;
 }
 
-@media (max-width: 40rem) {
-  .item-grid-head {
-    display: none;
-  }
+/* a narrow box (not only a narrow screen): every row is a block with its own headings, so nothing scrolls sideways */
+@utility item-row-stacked {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  min-width: 0;
+  gap: 0.5rem;
 
-  .item-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-
-  .item-cell[data-label]::before {
+  & .item-cell[data-label]::before {
     content: attr(data-label);
     display: block;
     margin-bottom: 0.125rem;
@@ -193,9 +189,28 @@
     color: var(--muted-foreground);
   }
 
-  .item-cell[data-align] {
+  & .item-cell[data-align] {
     text-align: start;
     justify-self: stretch;
+  }
+}
+
+@container item-grid (width < 48rem) {
+  .item-grid > .item-grid-head {
+    display: none;
+  }
+  .item-grid > .item-row {
+    @apply item-row-stacked;
+  }
+}
+
+/* many columns (receiving goods) need a wider box before they can sit side by side */
+@container item-grid (width < 68rem) {
+  .item-grid[data-wide] > .item-grid-head {
+    display: none;
+  }
+  .item-grid[data-wide] > .item-row {
+    @apply item-row-stacked;
   }
 }
 

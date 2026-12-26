@@ -200,9 +200,12 @@ describe('top bar and sidebar', () => {
     expect(within(home).getByText('Demo Hospital').getAttribute('aria-current')).toBe('page');
   });
 
-  it('keeps the branch chip in the top bar', () => {
+  it('keeps the branch chip in the top bar, beside the hospital', () => {
     shell({ branchName: 'North Main' });
-    expect(document.querySelector('.shell-topbar-right')?.textContent).toContain('North Main');
+    // design v1: the hospital and branch context sits towards the left of the top bar, not with the actions
+    const context = document.querySelector('.shell-topbar .shell-context');
+    expect(context?.textContent).toContain('Demo Hospital');
+    expect(context?.textContent).toContain('North Main');
   });
 
   it('never shows prototype or demo wording', () => {

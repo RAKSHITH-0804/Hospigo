@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { notificationIdsFor } from '@/config/notifications';
 import { NotificationsProvider } from '@/components/notifications/notifications-provider';
+import { GlobalSearch } from '@/components/search/global-search';
 import { AppShell } from '@/components/shell/app-shell';
 import {
   BILLING_HREF,
+  billingAccess,
+  billingTabHref,
+  billingTabs,
   OPD_REFUNDS_OUTSIDE_BILLING_HREF,
   opdRefundsOutsideBilling,
   showsBillingMenu,
@@ -14,12 +18,13 @@ import {
   investigationsAccess,
 } from '@/config/investigations';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
-import { isVisitingDoctorOnly } from '@/config/modules/ipd';
+import { ipdSections, isVisitingDoctorOnly } from '@/config/modules/ipd';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { isRadiologyOnly, RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import { buildSearchPages, searchSettingsGroups, searchSourcesFor } from '@/config/search';
 import {
   ADMINISTRATION_BASE_ROUTE,
   firstSectionRoute,
@@ -116,6 +121,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       href: BILLING_HREF,
       label: staffCopy.billingArea.nav.title,
       icon: 'billing',
+      // the same list as the Billing tabs
+      children: billingTabs(
+        billingAccess(
+          session.permissions,
+          (session.enabledModules ?? []).map((m) => m.code),
+        ),
+      ).map((tab) => ({ href: billingTabHref(tab), label: staffCopy.billingArea.tabs[tab]! })),
     });
   }
   // without the Billing module the OPD refund requests keep a menu entry of their own
@@ -132,7 +144,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     });
   }
   navItems.push(...radiologyFlatItems);
-  navItems.push(...modules.filter((item) => item.href !== '/app/opd'));
+  navItems.push(
+    ...modules
+      .filter((item) => item.href !== '/app/opd')
+      .map((item) =>
+        item.href === '/app/ipd' ? { ...item, children: ipdSections(session.permissions) } : item,
+      ),
+  );
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
@@ -146,6 +164,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       match: ADMINISTRATION_BASE_ROUTE,
       label: staffCopy.nav.administration,
       icon: 'administration',
+      children: visibleSettingsSections(session.permissions, {
+        area: 'administration',
+        canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      }).map((section) => ({
+        href: section.route,
+        label: staffCopy.settings.sections[section.copyKey],
+      })),
     });
   }
   // The activity log: the Super Admin and the Admin (the permission the system roles hold)
@@ -219,6 +244,19 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     session.permissions,
     (session.enabledModules ?? []).map((m) => m.code),
   );
+  // the search box finds only what the menus above offer, and asks only for the records this person may read
+  const enabledCodes = (session.enabledModules ?? []).map((m) => m.code);
+  const searchPages = buildSearchPages({
+    items: navItems,
+    pharmacyGroups,
+    radiologyItems: radiologyFlat ? [] : radiologyItems,
+    settingsGroups: searchSettingsGroups(session.permissions, {
+      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      enabledModules: enabledCodes,
+    }),
+    investigations: investigationsAccess(session.permissions, enabledCodes),
+    profileHref: '/app/profile',
+  });
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
@@ -246,6 +284,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             userId={session.id}
             photoVersion={session.photoVersion ?? null}
             photoKind="HOSPITAL"
+            search={
+              <GlobalSearch
+                pages={searchPages}
+                sources={searchSourcesFor(session.permissions, enabledCodes)}
+                scopeKey={session.activeBranchId}
+              />
+            }
           >
             {children}
           </AppShell>

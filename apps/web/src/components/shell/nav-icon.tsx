@@ -18,6 +18,7 @@ import {
   Settings,
   Undo2,
   UserCog,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
   terminology: Languages,
   activity: Activity,
   health: LayoutDashboard,
+  profile: UserRound,
 };
 
 export function NavIcon({ name, className }: { name?: string; className?: string }) {

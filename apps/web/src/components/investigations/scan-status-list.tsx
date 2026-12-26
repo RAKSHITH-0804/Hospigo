@@ -192,7 +192,6 @@ export function ScanStatusList({
       id: 'doctor',
       header: copy.columns.doctor,
       hideOnPhone: true,
-      hideOnNarrow: true,
       nowrap: true,
       cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
     },
@@ -217,8 +216,6 @@ export function ScanStatusList({
           <Badge variant={STEP_VARIANT[r.status as keyof typeof STEP_VARIANT] ?? 'neutral'}>
             {copy.steps[r.status] ?? r.status}
           </Badge>
-          {/* below a wide laptop screen the Times column is gone and its lines sit here */}
-          <div className="scan-status-times">{times(r)}</div>
         </div>
       ),
     },
@@ -250,7 +247,6 @@ export function ScanStatusList({
       id: 'times',
       header: copy.columns.times,
       hideOnPhone: true,
-      hideOnNarrow: true,
       cell: times,
     },
     {

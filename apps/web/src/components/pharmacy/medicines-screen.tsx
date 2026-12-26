@@ -32,6 +32,7 @@ import {
   type MedicineRow,
   type MedicinesResponse,
 } from '@/lib/pharmacy/types';
+import { useDeepLink } from '@/lib/search/use-deep-link';
 
 const copy = staffCopy.pharmacy.medicines;
 const paging = staffCopy.pagination;
@@ -183,6 +184,14 @@ export function MedicinesScreen({
   const [switching, setSwitching] = useState<string | null>(null);
   const busy = useRef(false);
   const first = useRef(true);
+  // a medicine chosen in the top bar search: the list shows it, with no filter hiding it
+  useDeepLink('find', (code) => {
+    setQ(code);
+    setActive('');
+    setSchedule('');
+    setBranchEnabled('');
+    setPage(1);
+  });
 
   useEffect(() => {
     if (flash?.kind !== 'ok') {

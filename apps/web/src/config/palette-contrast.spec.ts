@@ -103,3 +103,145 @@ describe('palette contrast (tokens.css)', () => {
     );
   });
 });
+
+/*
+ * The dark theme (approved UI design): one block in tokens.css that must cover every colour token,
+ * keep the same text pairs readable, and never apply on paper.
+ */
+describe('palette contrast, both themes', () => {
+  const app = (file: string) =>
+    readFileSync(join(__dirname, '../app', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const tokens = app('tokens.css');
+  const [lightPart = '', darkPart = ''] = tokens.split(/@media screen\s*\{/);
+  const darkBlock = darkPart.match(/html:root\[data-theme='dark'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+
+  function declarations(source: string, into = new Map<string, string>()): Map<string, string> {
+    for (const [, name, value] of source.matchAll(/(--[a-z0-9-]+):\s*([^;{}]+);/g)) {
+      if (!into.has(name!)) {
+        into.set(name!, value!.trim());
+      }
+    }
+    return into;
+  }
+
+  const light = declarations(app('components.css').match(/:root\s*\{([^}]*)\}/)![1]!);
+  declarations(app('globals.css').match(/--input-border:[^;]+;/)![0], light);
+  declarations(lightPart, light);
+  const dark = new Map([...light, ...declarations(darkBlock)]);
+
+  function colour(theme: Map<string, string>, token: string): number {
+    const value = theme.get(token) ?? '';
+    const alias = value.match(/^var\((--[a-z0-9-]+)\)$/);
+    if (alias) {
+      return colour(theme, alias[1]!);
+    }
+    const parts = value.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/);
+    if (!parts) {
+      throw new Error(`${token} is not a plain colour: ${value}`);
+    }
+    return luminance(oklchToLinearSrgb(Number(parts[1]), Number(parts[2]), Number(parts[3])));
+  }
+
+  function contrast(theme: Map<string, string>, one: string, two: string): number {
+    const [hi, lo] = [colour(theme, one), colour(theme, two)].sort((a, b) => b - a) as [
+      number,
+      number,
+    ];
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  const TONES = ['blue', 'teal', 'green', 'amber', 'rose', 'violet', 'sky', 'orange'];
+  const BADGES = ['success', 'warning', 'info', 'danger', 'neutral', 'navy'];
+  const TEXT: Array<[string, string]> = [
+    ['--foreground', '--background'],
+    ['--card-foreground', '--card'],
+    ['--popover-foreground', '--popover'],
+    ['--muted-foreground', '--background'],
+    ['--muted-foreground', '--card'],
+    ['--muted-foreground', '--surface-2'],
+    ['--label-tone', '--table-header'],
+    ['--primary', '--card'],
+    ['--primary', '--background'],
+    ['--primary-foreground', '--primary'],
+    ['--on-solid', '--primary-solid'],
+    ['--on-solid', '--tone-green-solid'],
+    ['--accent-foreground', '--accent'],
+    ['--destructive', '--card'],
+    ['--brand-ink', '--card'],
+    ['--success-fg', '--success-bg'],
+    ['--warning-fg', '--warning-bg'],
+    ['--danger-fg', '--danger-bg'],
+    ['--info-fg', '--info-bg'],
+    ['--sidebar-foreground', '--sidebar'],
+    ['--sidebar-muted', '--sidebar'],
+    ['--sidebar-foreground', '--sidebar-hover'],
+    ['--sidebar-accent-foreground', '--sidebar-accent'],
+    ['--paper-ink', '--paper'],
+    ['--paper-muted', '--paper'],
+    ['--paper-primary', '--paper'],
+    ...TONES.map((t): [string, string] => [`--tone-${t}-fg`, `--tone-${t}-bg`]),
+    ...BADGES.map((b): [string, string] => [`--badge-${b}-foreground`, `--badge-${b}`]),
+  ];
+
+  describe.each([
+    ['light', light],
+    ['dark', dark],
+  ])('%s', (_theme, theme) => {
+    it.each(TEXT)('%s on %s is at least 4.5:1', (foreground, background) => {
+      expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('keeps the border of an input at least 3:1', () => {
+      expect(contrast(theme, '--input-border', '--card')).toBeGreaterThanOrEqual(3);
+    });
+
+    it('has no teal or green chart colour', () => {
+      for (const [name, value] of theme) {
+        const hue = name.startsWith('--chart-') && value.match(/^oklch\([\d.]+ [\d.]+ ([\d.]+)\)$/);
+        if (hue) {
+          expect(Number(hue[1]) < 140 || Number(hue[1]) > 235).toBe(true);
+        }
+      }
+    });
+  });
+
+  it('gives every colour token a dark value (paper is the same in every theme)', () => {
+    const covered = declarations(darkBlock);
+    const missing = [...light]
+      .filter(([name, value]) => value.includes('oklch(') && !name.startsWith('--paper'))
+      .filter(([name]) => !covered.has(name))
+      .map(([name]) => name);
+    expect(missing).toEqual([]);
+    expect([...covered.keys()].filter((name) => name.startsWith('--paper'))).toEqual([]);
+  });
+
+  // what an element on a paper surface resolves to while the screen is dark
+  const paperBlock = darkPart.match(/\.pen-scroll\s*\)\s*\{([^}]*)\}/)?.[1] ?? '';
+  const paper = new Map([...dark, ...declarations(paperBlock)]);
+
+  it.each(TEXT)(
+    'on paper in the dark theme, %s on %s is at least 4.5:1',
+    (foreground, background) => {
+      expect(contrast(paper, foreground, background)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it('gives every dark token its light or paper value again on paper', () => {
+    const wrong = [...declarations(darkBlock).keys()].filter((name) => {
+      const value = declarations(paperBlock).get(name);
+      return value === undefined || (value !== light.get(name) && !value.includes('var(--paper'));
+    });
+    expect(wrong).toEqual([]);
+    expect(contrast(paper, '--input-border', '--card')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the dark theme off paper: screen only, with a matching colour scheme', () => {
+    expect(darkPart).toContain("html:root[data-theme='dark']");
+    expect(lightPart).not.toContain('data-theme');
+    expect(lightPart).toMatch(/color-scheme:\s*light/);
+    expect(darkBlock).toMatch(/color-scheme:\s*dark/);
+    for (const sheet of ['.print-root', '.print-sheet', '.csheet', '.pb-bill', '.pen-scroll']) {
+      expect(darkPart).toContain(sheet);
+    }
+  });
+});

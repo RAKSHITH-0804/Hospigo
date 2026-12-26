@@ -20,6 +20,7 @@ import { billPrintHref } from '@/lib/pharmacy/billing-links';
 import type { Paged } from '@/lib/pharmacy/billing-types';
 import type { SaleRow, SaleView } from '@/lib/pharmacy/bills-types';
 import { oneIfOne } from '@/lib/pharmacy/plural';
+import { useDeepLink } from '@/lib/search/use-deep-link';
 
 const copy = staffCopy.pharmacy.billing.bills;
 const paging = staffCopy.pagination;
@@ -56,6 +57,10 @@ export function BillsScreen({
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const first = useRef(true);
+  // a bill chosen in the top bar search opens here (the id goes into the address of the read, so it is checked)
+  useDeepLink('bill', (id) => {
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) setOpenId(id);
+  });
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -250,7 +255,7 @@ export function BillsScreen({
         onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
       />
       {openId ? (
-        <BillModal id={openId} canReturn={canReturn} onClose={() => setOpenId(null)} />
+        <BillModal key={openId} id={openId} canReturn={canReturn} onClose={() => setOpenId(null)} />
       ) : null}
     </section>
   );

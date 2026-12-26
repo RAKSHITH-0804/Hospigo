@@ -8,6 +8,7 @@ import { notificationsCopy } from './notifications';
 import { opdCopy } from './opd';
 import { pharmacyCopy } from './pharmacy';
 import { radiologyCopy } from './radiology';
+import { searchCopy } from './search';
 
 /**
  * Typed defaults for staff (/app, /admin) UI copy, one file per module (core, opd, pharmacy,
@@ -23,6 +24,7 @@ const baseCopy = {
   pharmacy: pharmacyCopy,
   radiology: radiologyCopy,
   ipd: ipdCopy,
+  search: searchCopy,
 } as const;
 
 /**

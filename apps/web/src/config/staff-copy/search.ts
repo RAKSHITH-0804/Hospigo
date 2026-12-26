@@ -1,0 +1,27 @@
+/** The words of the search box in the top bar ({query}, {n}, {group} and {reason} are filled in). */
+export const searchCopy = {
+  label: 'Search Hospigo',
+  placeholder: 'Search anything in Hospigo…',
+  open: 'Open search',
+  close: 'Close search',
+  shortcutKey: 'K',
+  resultsLabel: 'Search results',
+  hintPages: 'Type to find pages and settings.',
+  hintRecords: 'Type to find pages, settings, reports and records.',
+  minLength: 'Type at least {n} characters to search records.',
+  loading: 'Searching…',
+  noResults: 'No results for “{query}”.',
+  resultCount: '{n} results',
+  oneResult: '1 result',
+  failed: '{group} could not be searched. {reason}',
+  retry: 'Try again',
+  groups: {
+    patients: 'Patients',
+    bills: 'Pharmacy bills',
+    testReceipts: 'Test and scan bills',
+    medicines: 'Medicines',
+    pages: 'Pages',
+    settings: 'Settings',
+    reports: 'Reports',
+  },
+} as const;

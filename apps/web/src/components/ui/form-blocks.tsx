@@ -137,6 +137,8 @@ export function ItemGrid({
       aria-label={label}
       className={cn('item-grid', className)}
       style={{ '--item-cols': template } as CSSProperties}
+      // many columns need a wider box before they sit side by side (form-blocks.css)
+      data-wide={columns.length > 6 || undefined}
     >
       <div role="row" className="item-grid-head">
         {columns.map((c) => (

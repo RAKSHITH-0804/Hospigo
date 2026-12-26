@@ -100,8 +100,8 @@ describe('Investigations, Scan status (read-only)', () => {
       />,
     );
     const lines = container.querySelectorAll('.scan-times .scan-times-line');
-    // the Times column and the copy under Status both show the three lines
-    expect(lines.length).toBe(6);
+    // design v1: the Times column is never hidden, so the three lines show once (no copy under Status)
+    expect(lines.length).toBe(3);
     const first = [...lines].slice(0, 3);
     expect(
       first.map((l) => l.querySelector('.ui-badge, [class*=badge], span')?.textContent),

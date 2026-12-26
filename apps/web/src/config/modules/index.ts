@@ -45,7 +45,11 @@ export type ShellNavItem = {
   match?: string;
   label: string;
   icon?: string;
+  /** The pages inside the section, listed indented under it while the person is in that section. */
+  children?: ShellNavChild[];
 };
+
+export type ShellNavChild = { href: string; label: string };
 
 /**
  * Build sidebar items: Dashboard first, then enabled modules present in the mapping.

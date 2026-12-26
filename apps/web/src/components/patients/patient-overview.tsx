@@ -27,6 +27,7 @@ import {
 import { relativeLine } from '@/lib/patients/relative';
 import type { CustomFieldValue, FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { RECORD_TAB_BILLS, RECORD_TAB_VISITS, ViewAllTabLink } from './record-tabs';
+import { TableFit } from '@/components/ui/table-fit';
 
 const copy = staffCopy.patients;
 const o = copy.record.overview;
@@ -301,7 +302,7 @@ export function PatientOverview({
 
       {visits && visits.items.length > 0 ? (
         <Card title={o.sectionRecentVisits} wide testId="overview-recent-visits">
-          <div className="overflow-x-auto">
+          <TableFit className="table-fit">
             <table className="overview-table" aria-label={o.tableAria}>
               <thead>
                 <tr>
@@ -319,18 +320,18 @@ export function PatientOverview({
               <tbody>
                 {visits.items.map((visit) => (
                   <tr key={visit.id}>
-                    <td>{formatDateOnly(visit.visitDate)}</td>
-                    <td>
+                    <td data-label={o.visitDate}>{formatDateOnly(visit.visitDate)}</td>
+                    <td data-label={o.doctor}>
                       {visit.doctor.department
                         ? `${visit.doctor.name}, ${visit.doctor.department}`
                         : visit.doctor.name}
                     </td>
-                    <td>
+                    <td data-label={o.token}>
                       {visit.token ? tokenText(visit.token.label, visit.status) : EMPTY_VALUE}
                     </td>
-                    <td>{statusCopy[visit.status]}</td>
+                    <td data-label={o.status}>{statusCopy[visit.status]}</td>
                     {showFee ? (
-                      <td className="overview-num">
+                      <td className="overview-num" data-label={o.fee}>
                         {visit.feePaise === null || visit.feePaise === undefined
                           ? EMPTY_VALUE
                           : formatPaise(visit.feePaise)}
@@ -340,7 +341,7 @@ export function PatientOverview({
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableFit>
           {visits.total > visits.items.length ? (
             <ViewAllTabLink tab={RECORD_TAB_VISITS}>{o.viewAllVisits}</ViewAllTabLink>
           ) : null}

@@ -337,7 +337,8 @@ describe('shell frame', () => {
       .filter((t) => ['Dashboard', 'Patients', 'OPD queue'].includes(t));
     expect(links.slice(0, 3)).toEqual(['Dashboard', 'Patients', 'OPD queue']);
     expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.queryByRole('search')).toBeNull();
+    // the only search landmark is the universal search of the top bar (the approved UI design)
+    expect(screen.getByRole('search').getAttribute('aria-label')).toBe('Search Hospigo');
   });
 
   it('does not render empty group labels', () => {

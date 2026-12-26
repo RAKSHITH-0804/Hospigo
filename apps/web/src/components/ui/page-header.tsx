@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { HistoryBackButton } from '@/components/ui/history-back-button';
+import { PageIcon } from '@/components/ui/page-icon';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
@@ -37,7 +38,8 @@ export function PageHeader({
         className,
       )}
     >
-      {leading ? <div className="shrink-0">{leading}</div> : null}
+      {/* a person's picture, or the icon of the section */}
+      {leading ? <div className="shrink-0">{leading}</div> : <PageIcon />}
       <div className="min-w-0 flex-1 basis-48">
         <WorkspaceEyebrow title={title} />
         {breadcrumbs && breadcrumbs.length > 0 ? (

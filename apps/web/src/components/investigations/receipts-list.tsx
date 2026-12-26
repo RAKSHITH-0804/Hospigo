@@ -20,6 +20,7 @@ import { errorMessageFor } from '@/lib/patients/client';
 import { printPaths } from '@/lib/print/direct-print';
 import { listReceipts } from '@/lib/radiology/client';
 import type { ReceiptRow, ReceiptsResponse } from '@/lib/radiology/types';
+import { useDeepLink } from '@/lib/search/use-deep-link';
 
 const copy = staffCopy.investigations.receipts;
 const paging = staffCopy.pagination;
@@ -47,6 +48,11 @@ export function ReceiptsList({
   );
   const [tick, setTick] = useState(0);
   const first = useRef(true);
+  // a bill chosen in the top bar search: the list shows it
+  useDeepLink('find', (billNumber) => {
+    setQ(billNumber);
+    setPage(1);
+  });
 
   useEffect(() => {
     if (first.current) {

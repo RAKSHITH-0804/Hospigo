@@ -120,7 +120,8 @@ describe('web shell smoke', () => {
     expect(screen.queryByRole('link', { name: /Hospital settings/ })).toBeNull();
     expect(screen.queryByText('Coming later.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
-    expect(screen.queryByRole('search')).toBeNull();
+    // the only search landmark is the universal search of the top bar (the approved UI design)
+    expect(screen.getByRole('search').getAttribute('aria-label')).toBe('Search Hospigo');
     expect(screen.getByText('Powered by Indigo')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });

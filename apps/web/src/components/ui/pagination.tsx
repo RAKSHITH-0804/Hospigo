@@ -44,7 +44,7 @@ export function Pagination({
       <div className="flex gap-[var(--space-2)]">
         <button
           type="button"
-          className="min-h-[var(--size-touch)] min-w-[var(--size-touch)] rounded-[var(--radius-control)] border border-border px-[var(--space-3)] type-label disabled:opacity-50"
+          className="kit-pager-button min-h-[var(--size-touch)] min-w-[var(--size-touch)] rounded-[var(--radius-control)] border border-border px-[var(--space-3)] type-label disabled:opacity-50"
           disabled={prevDisabled}
           onClick={onPrevious}
         >
@@ -52,7 +52,7 @@ export function Pagination({
         </button>
         <button
           type="button"
-          className="min-h-[var(--size-touch)] min-w-[var(--size-touch)] rounded-[var(--radius-control)] border border-border px-[var(--space-3)] type-label disabled:opacity-50"
+          className="kit-pager-button min-h-[var(--size-touch)] min-w-[var(--size-touch)] rounded-[var(--radius-control)] border border-border px-[var(--space-3)] type-label disabled:opacity-50"
           disabled={nextDisabled}
           onClick={onNext}
         >

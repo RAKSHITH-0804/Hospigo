@@ -7,7 +7,14 @@
 @import './pharmacy-billing.css';
 @import './form-blocks.css';
 
-@custom-variant dark (&:is(.dark *));
+/* `dark:` utilities follow the theme attribute on <html> (screen only, like the dark tokens). */
+@custom-variant dark {
+  @media screen {
+    &:where([data-theme='dark'] *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * Layout breakpoints — defined ONCE here (media queries need a literal).
@@ -80,73 +87,14 @@
 
 :root {
   /*
-   * Product theme (Phase 2 Step 3b) — one palette for the whole app.
-   * Hex sources → oklch; see docs/ui-design.md.
+   * Colours live in tokens.css (one source). Only the input border stays here, where its contrast
+   * spec reads it: slate, about 4.6:1 on white (the design grey is under the 3:1 rule). Dark value: tokens.css.
    */
-  --background: oklch(0.982 0.003 195);
-  --foreground: oklch(0.208 0.04 265.8);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.04 265.8);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.04 265.8);
-  --primary: oklch(0.505 0.203 263.9);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.984 0.003 247.9);
-  --secondary-foreground: oklch(0.208 0.04 265.8);
-  --muted: oklch(0.984 0.003 247.9);
-  --muted-foreground: oklch(0.446 0.037 257.3);
-  --accent: oklch(0.937 0.024 267.9);
-  --accent-foreground: oklch(0.41 0.167 264.7);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.914 0.014 258.3);
-  --input: oklch(1 0 0);
-  /* Slate-500-ish; ≈4.61:1 against white surface (WCAG AA for UI). */
   --input-border: oklch(0.554 0.046 257.4);
-  --ring: oklch(0.505 0.203 263.9);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
   --radius: 0.5rem;
-  --sidebar: oklch(0.221 0.039 258.3);
-  --sidebar-foreground: oklch(0.869 0.02 252.9);
-  --sidebar-primary: oklch(0.301 0.052 259.8);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.301 0.052 259.8);
-  --sidebar-accent-foreground: oklch(0.869 0.02 252.9);
-  --sidebar-border: oklch(0.346 0.059 258.3);
-  --sidebar-ring: oklch(0.505 0.203 263.9);
-  --sidebar-muted: oklch(0.711 0.035 256.8);
-  --row-divider: oklch(0.935 0.011 256.7);
-  --table-header: oklch(0.984 0.003 247.9);
-  --badge-success: oklch(0.962 0.043 156.7);
-  --badge-success-foreground: oklch(0.448 0.108 151.3);
-  --badge-warning: oklch(0.962 0.058 95.6);
-  --badge-warning-foreground: oklch(0.456 0.099 69.1);
-  --badge-info: oklch(0.937 0.024 267.9);
-  --badge-info-foreground: oklch(0.41 0.167 264.7);
-  --badge-neutral: oklch(0.929 0.013 255.5);
-  --badge-neutral-foreground: oklch(0.372 0.039 257.3);
-  --badge-danger: var(--destructive);
-  --badge-danger-foreground: oklch(1 0 0);
   --radius-control: 0.3125rem;
   --border-width: 1px;
   --radius-badge: 0.25rem;
-
-  /* Brand panels (login / password flows) use sidebar navy + light text. */
-  --login-brand: var(--sidebar);
-  --login-brand-foreground: var(--sidebar-foreground);
-  --surface-tint: oklch(0.96 0.008 253.9);
-  --module-chip-bg: oklch(0.94 0 0);
-  --module-chip-fg: oklch(0.32 0 0);
-  --status-consultation: oklch(0.93 0.04 250);
-  --status-consultation-fg: oklch(0.35 0.12 250);
-  --status-paid: oklch(0.93 0.05 150);
-  --status-paid-fg: oklch(0.32 0.1 150);
-  --status-unpaid: oklch(0.94 0.06 85);
-  --status-unpaid-fg: oklch(0.4 0.1 70);
-  --brand: var(--primary);
 
   /* Density type (staff app). Inputs use the 13px control size; touch screens get 1rem (see below). */
   --font-size-body: 0.8125rem;
@@ -275,51 +223,6 @@
   --space-login-mobile-y: var(--space-login-bar-y);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.55 0.09 180);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.55 0.09 180);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.55 0.09 180);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.55 0.09 180);
-  --login-brand: var(--sidebar);
-  --login-brand-foreground: var(--sidebar-foreground);
-  --surface-tint: oklch(0.2 0.02 180);
-  --module-chip-bg: oklch(0.28 0 0);
-  --module-chip-fg: oklch(0.9 0 0);
-  --status-consultation: oklch(0.3 0.06 250);
-  --status-consultation-fg: oklch(0.85 0.05 250);
-  --status-paid: oklch(0.3 0.06 150);
-  --status-paid-fg: oklch(0.85 0.05 150);
-  --status-unpaid: oklch(0.32 0.06 85);
-  --status-unpaid-fg: oklch(0.9 0.05 85);
-}
-
 /* iOS zooms into inputs below 16px, so the larger input font applies on touch devices only. */
 @media (pointer: coarse) {
   :root {
@@ -341,6 +244,7 @@
   body {
     @apply bg-background text-foreground;
     font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
     min-height: var(--viewport-min-height);
     height: auto;
     overflow-x: clip;
@@ -529,7 +433,7 @@
     border-radius: var(--radius-card);
     background: var(--card);
     color: var(--foreground);
-    box-shadow: 0 0.25rem 1rem oklch(0 0 0 / 0.15);
+    box-shadow: var(--shadow-float);
   }
 
   .notification-list {
@@ -574,7 +478,7 @@
     border-radius: var(--radius-control);
     background: var(--foreground);
     color: var(--background);
-    box-shadow: 0 0.25rem 1rem oklch(0 0 0 / 0.2);
+    box-shadow: var(--shadow-float);
   }
 
   /* Dashboard: KPI cards and small charts, theme tokens only. */
@@ -1001,13 +905,8 @@
     border-top: 1px solid var(--border);
   }
 
-  /* Tables on a phone: less important columns are dropped, numbers never wrap, and a table that is
-     not sorted by its header becomes a list of small cards. */
+  /* Tables on a phone: numbers never wrap, and no column is ever dropped (the rows stack and show every one). */
   @media (width < 40rem) {
-    .data-table-hide-phone {
-      display: none;
-    }
-
     .data-table-nowrap {
       white-space: nowrap;
     }
@@ -1058,7 +957,7 @@
   }
 
   .table-panel {
-    overflow-x: auto;
+    min-width: 0;
     border-radius: var(--radius-card);
     box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
   }
@@ -1139,7 +1038,7 @@
 
   .login-tab[aria-selected='true'] {
     background: var(--background);
-    box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
+    box-shadow: 0 1px 2px color-mix(in oklch, var(--shadow-color) 8%, transparent);
   }
 
   .login-tab[aria-selected='false'] {
@@ -1395,9 +1294,7 @@
 
   .shell-nav-label {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   .shell-nav-link:hover {
@@ -1527,7 +1424,7 @@
     color: var(--background);
     padding: var(--space-1) var(--space-2);
     font-size: var(--font-size-small);
-    box-shadow: 0 0.25rem 0.75rem color-mix(in oklch, var(--foreground) 20%, transparent);
+    box-shadow: 0 0.25rem 0.75rem color-mix(in oklch, var(--shadow-color) 20%, transparent);
   }
 
   .ui-tooltip-panel[data-side='right'] {
@@ -1555,7 +1452,7 @@
   .shell-drawer-backdrop {
     position: absolute;
     inset: 0;
-    background: color-mix(in oklch, var(--foreground) 40%, transparent);
+    background: var(--overlay);
   }
 
   .shell-drawer-panel {
@@ -1568,7 +1465,7 @@
     flex-direction: column;
     background: var(--sidebar);
     color: var(--sidebar-foreground);
-    box-shadow: 0 1rem 2rem color-mix(in oklch, var(--foreground) 20%, transparent);
+    box-shadow: 0 1rem 2rem color-mix(in oklch, var(--shadow-color) 20%, transparent);
   }
 
   .shell-main-column {
@@ -1678,7 +1575,7 @@
     background: var(--popover);
     color: var(--popover-foreground);
     padding: var(--space-2);
-    box-shadow: 0 0.5rem 1.5rem color-mix(in oklch, var(--foreground) 12%, transparent);
+    box-shadow: 0 0.5rem 1.5rem color-mix(in oklch, var(--shadow-color) 12%, transparent);
   }
 
   .shell-branch-switcher-skeleton {
@@ -1785,7 +1682,7 @@
     background: var(--popover);
     color: var(--popover-foreground);
     padding: var(--space-2);
-    box-shadow: 0 0.5rem 1.5rem color-mix(in oklch, var(--foreground) 12%, transparent);
+    box-shadow: 0 0.5rem 1.5rem color-mix(in oklch, var(--shadow-color) 12%, transparent);
   }
 
   .shell-user-menu-header {
@@ -2252,13 +2149,13 @@
     padding: 0;
     gap: var(--space-1);
     list-style: none;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
 
   @media (width >= 43.75rem) {
     .settings-nav ul {
       flex-direction: column;
-      overflow-x: visible;
+      flex-wrap: nowrap;
     }
   }
 
@@ -2267,7 +2164,6 @@
     border-radius: var(--radius-control);
     padding: var(--space-2) var(--space-3);
     font-size: var(--font-size-body);
-    white-space: nowrap;
     color: var(--foreground);
     opacity: 0.85;
   }
@@ -3122,7 +3018,7 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    box-shadow: 0 0.5rem 1.5rem oklch(0.2 0.04 265 / 0.18);
+    box-shadow: var(--shadow-popover);
   }
 
   /* Calendar popover (date picker). */
@@ -3139,7 +3035,7 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    box-shadow: 0 0.5rem 1.5rem oklch(0.2 0.04 265 / 0.18);
+    box-shadow: var(--shadow-popover);
   }
 
   .calendar-table {
@@ -3380,7 +3276,7 @@
     align-items: center;
     justify-content: center;
     padding: var(--space-3);
-    background: oklch(0.2 0.04 265 / 0.45);
+    background: var(--overlay);
   }
 
   .modal-panel {
@@ -3391,7 +3287,7 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    box-shadow: 0 1rem 3rem oklch(0.2 0.04 265 / 0.3);
+    box-shadow: var(--shadow-overlay);
   }
 
   .modal-panel-narrow {
@@ -3758,7 +3654,7 @@
 }
 
 .report-table-wrap {
-  overflow-x: auto;
+  min-width: 0;
 }
 
 .report-table {
@@ -4193,13 +4089,13 @@
   gap: var(--space-2);
 }
 
-/* The report tables: two side by side on a wide screen, one under the other on a narrow one. The
-   tests table (long names) takes the whole row. */
+/* The report tables: two side by side only when each gets room for its seven columns, else one under the other.
+   The last table of an odd count takes the whole row. */
 .report-sections {
   display: grid;
   align-items: start;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44rem), 1fr));
 }
 
 .report-sections > .report-section:last-child:nth-child(odd) {
@@ -4223,7 +4119,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 15%, transparent);
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--shadow-color) 15%, transparent);
 }
 
 .action-menu-item {
@@ -5021,17 +4917,6 @@
 .scan-times-time {
   white-space: nowrap;
 }
-.scan-status-times {
-  display: none;
-}
-@media (max-width: 1279px) {
-  .data-table-hide-narrow {
-    display: none;
-  }
-  .scan-status-times {
-    display: block;
-  }
-}
 .scan-sent {
   display: inline-block;
   max-inline-size: var(--scan-sent-w, 9rem);
@@ -5110,7 +4995,7 @@
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.35);
+  box-shadow: 0 0 0 999px var(--overlay-mask);
 }
 
 /* Activity log: the filters sit side by side on a wide screen and stack on a narrow one. */
@@ -5215,13 +5100,14 @@
 }
 
 /*
- * A table whose own box is too narrow for its columns stacks each row as on a phone, so no column or button runs off
- * the edge (DataTable `stacksBelow`). Widths are the box's, not the window's: the menu and side columns take room.
+ * A table whose own box is too narrow for its columns turns each row into a labelled block: every column with its
+ * heading and every action, nothing dropped and no sideways scroll (DataTable; widths are the box's, not the window's).
  */
 @utility table-rows-stacked {
   & .ui-table,
   & .ui-table tbody {
     display: block;
+    inline-size: 100%;
   }
   & .ui-table thead {
     position: absolute;
@@ -5231,11 +5117,14 @@
     clip: rect(0 0 0 0);
   }
   & .ui-table tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    align-items: start;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+  & .ui-table tbody tr + tr {
+    border-block-start: 1px solid var(--row-divider);
   }
   /* a table that sorts keeps its sort buttons above the rows */
   & .ui-table thead:has(.data-table-sort) {
@@ -5249,33 +5138,41 @@
   & .ui-table thead:has(.data-table-sort) th:not(:has(.data-table-sort)) {
     display: none;
   }
-  /* no display here: as flex items the cells are blocks already, and a column hidden at this width stays hidden */
+  /* no display here: as grid items the cells are blocks already */
   & .ui-table td {
     position: static;
     width: auto;
+    min-width: 0;
     padding: 0;
     border: 0;
-    box-shadow: none;
-    white-space: normal;
-  }
-  /* the first column sticks to the left only while the table scrolls sideways */
-  & .ui-table tbody td:first-child {
-    position: static;
     background: transparent;
     box-shadow: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
-  /* an amount says nothing on its own: it keeps its column name */
-  & .ui-table td.data-table-label:not(:empty)::before {
-    content: attr(data-label) ': ';
+  & .ui-table td[data-label]:not(:empty)::before {
+    content: attr(data-label);
+    display: block;
     color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+    font-weight: 600;
   }
+  /* numbers and money stay whole */
+  & .ui-table td:is(.data-table-nowrap, .data-table-end) {
+    overflow-wrap: normal;
+  }
+  & .ui-table td:first-child,
   & .ui-table td:last-child {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
   }
   & .ui-table td > .cluster,
-  & .ui-table td > .cluster-end {
+  & .ui-table td > .cluster-end,
+  & .ui-table td > .row-actions {
     flex-wrap: wrap;
     justify-content: flex-start;
+    inline-size: auto;
+    min-inline-size: 0;
   }
 }
 .table-stacks-tight,
@@ -5306,23 +5203,94 @@
 }
 
 /*
- * Scan status: its own box decides, not only the window. Under 70rem the Doctor and Times columns go (the times sit
- * under the status) and the actions stand in one column, so Open report and Print copy stay on the screen.
+ * Scan status: its own box decides, not only the window. Under 70rem the actions stand in one column, so the table
+ * keeps every column.
  */
 .scan-status-table {
   container: scan-status / inline-size;
 }
 @container scan-status (width < 70rem) {
-  .scan-status-table .data-table-hide-narrow {
-    display: none;
-  }
-  .scan-status-table .scan-status-times {
-    display: block;
-  }
   .scan-status-table .scan-actions {
     grid-template-columns: var(--scan-action-slot-w, 6.5rem);
   }
   .scan-status-table .scan-actions-slot:empty {
     display: none;
   }
+}
+
+/* the same stacking when the content is wider than its box although the box is wide enough for the tier (TableFit) */
+.ui-table-wrap.is-stacked {
+  @apply table-rows-stacked;
+}
+
+/*
+ * The report and record tables (plain markup): the same labelled block in a narrow box.
+ */
+@utility table-cells-labelled {
+  & table,
+  & tbody {
+    display: block;
+    inline-size: 100%;
+  }
+  & thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  & tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+    align-items: start;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--border);
+  }
+  & tbody th,
+  & tbody td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    overflow-wrap: break-word;
+  }
+  & tbody th {
+    grid-column: 1 / -1;
+  }
+  /* amounts sit under their own heading, so they read from the start too */
+  & tbody td[data-label] {
+    text-align: start;
+  }
+  & tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+  }
+}
+.table-fit {
+  container: table-fit / inline-size;
+  min-width: 0;
+}
+/* Screen only: paper keeps its tables. A table that is wider than its box above this width is stacked by TableFit. */
+@media screen {
+  .table-fit.is-stacked {
+    @apply table-cells-labelled;
+  }
+  @container table-fit (width < 30rem) {
+    .table-fit {
+      @apply table-cells-labelled;
+    }
+  }
+}
+
+/*
+ * A container keeps a fixed window inside its own box in some browsers: while a dialog or a bottom sheet opened from
+ * a row is showing, the table box stops being one, so the window covers the screen.
+ */
+:is(.ui-table-wrap, .table-fit):has(.modal-backdrop, .action-menu-popup, .calendar-popover-fixed) {
+  container-type: normal;
 }

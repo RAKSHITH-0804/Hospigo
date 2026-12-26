@@ -28,6 +28,10 @@ export const coreCopy = {
   poweredByIndigo: 'Powered by Indigo',
   skipToMain: 'Skip to main content',
   mainLandmarkId: 'main-content',
+  theme: {
+    toDark: 'Switch to dark theme',
+    toLight: 'Switch to light theme',
+  },
   shell: {
     collapsedStorageKey: 'hospigo.sidebar.collapsed',
     collapseSidebar: 'Collapse sidebar',

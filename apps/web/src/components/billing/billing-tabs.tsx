@@ -17,7 +17,7 @@ export function BillingTabs({ tabs }: { tabs: readonly BillingTab[] }) {
   return (
     <nav
       aria-label={staffCopy.billingArea.nav.label}
-      className="no-print flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
+      className="module-tabs no-print flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
     >
       {tabs.map((tab) => {
         const href = billingTabHref(tab);

@@ -8,7 +8,7 @@ const buttonStyles = cva(
     variants: {
       variant: {
         default:
-          'ui-btn-default bg-primary text-primary-foreground shadow-sm hover:bg-[color-mix(in_oklch,var(--primary),black_12%)]',
+          'ui-btn-default bg-[var(--primary-solid)] text-[var(--on-solid)] shadow-sm hover:bg-[var(--primary-solid-hover)]',
         outline:
           'ui-btn-outline border-[var(--button-border)] bg-card text-foreground shadow-sm hover:border-primary hover:bg-[var(--tone-blue-bg)] aria-expanded:bg-[var(--tone-blue-bg)]',
         secondary:
@@ -19,7 +19,7 @@ const buttonStyles = cva(
           'ui-btn-destructive bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
         link: 'ui-btn-link text-primary underline-offset-4 hover:underline',
         success:
-          'ui-btn-success bg-[var(--tone-green-solid)] text-white shadow-sm hover:bg-[color-mix(in_oklch,var(--tone-green-solid),black_12%)]',
+          'ui-btn-success bg-[var(--tone-green-solid)] text-[var(--on-solid)] shadow-sm hover:bg-[color-mix(in_oklch,var(--tone-green-solid),black_12%)]',
         danger:
           'ui-btn-danger border-[var(--tone-rose-solid)] bg-card text-[color:var(--tone-rose-fg)] shadow-sm hover:bg-[var(--tone-rose-bg)]',
       },

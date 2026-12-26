@@ -103,9 +103,9 @@ describe('DataTable on a phone', () => {
 
   it('the phone rules exist in the style sheet', () => {
     const css = fs.readFileSync(path.join(__dirname, '../../app/globals.css'), 'utf8');
-    expect(css).toMatch(
-      /@media \(width < 40rem\)[\s\S]*\.data-table-hide-phone\s*\{\s*display: none/,
-    );
+    // design v1: a narrow screen stacks every row and drops no column
+    expect(css).not.toMatch(/\.data-table-hide-phone\s*\{\s*display: none/);
+    expect(css).toMatch(/\.ui-table-wrap\.is-stacked\s*\{\s*@apply table-rows-stacked/);
     expect(css).toMatch(/\.data-table-stack tr\s*\{[^}]*display: flex/);
   });
 });

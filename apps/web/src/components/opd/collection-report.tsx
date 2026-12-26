@@ -11,6 +11,7 @@ import type {
   ReportFilterOptions,
 } from '@/lib/opd/reports-types';
 import { billTypeLabel } from '@/lib/opd/bill-type-label';
+import { TableFit } from '@/components/ui/table-fit';
 
 const copy = staffCopy.opd.reports;
 
@@ -32,7 +33,7 @@ function TestsTable({ rows }: { rows: DailyCollectionReport['byTest'] }) {
     <section className="report-section tone-orange" aria-label={copy.byTest}>
       <h2 className="type-heading font-semibold">{copy.byTest}</h2>
       <p className="type-small text-muted-foreground">{copy.testsNote}</p>
-      <div className="report-table-wrap">
+      <TableFit className="report-table-wrap table-fit">
         <table className="report-table">
           <thead>
             <tr>
@@ -47,13 +48,15 @@ function TestsTable({ rows }: { rows: DailyCollectionReport['byTest'] }) {
             {rows.map((row) => (
               <tr key={`${row.key}-${row.name}`}>
                 <th scope="row">{row.name}</th>
-                <td>{row.count}</td>
-                <td className="report-amount">{formatPaise(row.billedPaise)}</td>
+                <td data-label={copy.colTestCount}>{row.count}</td>
+                <td className="report-amount" data-label={copy.colTestAmount}>
+                  {formatPaise(row.billedPaise)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableFit>
     </section>
   );
 }
@@ -77,7 +80,7 @@ function RowsTable({
   return (
     <section className={`report-section ${tone}`} aria-label={title}>
       <h2 className="type-heading font-bold">{title}</h2>
-      <div className="report-table-wrap">
+      <TableFit className="report-table-wrap table-fit">
         <table className="report-table">
           <thead>
             <tr>
@@ -100,17 +103,23 @@ function RowsTable({
             {rows.map((row) => (
               <tr key={row.key}>
                 <th scope="row">{nameOf ? nameOf(row) : row.name}</th>
-                {showVisits ? <td>{row.visits ?? 0}</td> : null}
-                <td>{row.payments}</td>
-                <td>{row.refunds}</td>
-                <td className="report-amount">{formatPaise(row.collectedPaise)}</td>
-                <td className="report-amount">{formatPaise(row.refundedPaise)}</td>
-                <td className="report-amount font-semibold">{formatPaise(row.netPaise)}</td>
+                {showVisits ? <td data-label={copy.colVisits}>{row.visits ?? 0}</td> : null}
+                <td data-label={copy.colPayments}>{row.payments}</td>
+                <td data-label={copy.colRefunds}>{row.refunds}</td>
+                <td className="report-amount" data-label={copy.colCollected}>
+                  {formatPaise(row.collectedPaise)}
+                </td>
+                <td className="report-amount" data-label={copy.colRefunded}>
+                  {formatPaise(row.refundedPaise)}
+                </td>
+                <td className="report-amount font-semibold" data-label={copy.colNet}>
+                  {formatPaise(row.netPaise)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableFit>
     </section>
   );
 }
@@ -229,7 +238,7 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
     <section className="report-section tone-green" aria-label={title}>
       <h2 className="type-heading font-bold">{title}</h2>
       {pharmacy.status === 'LEFT_OUT' ? <LeftOutNote reason={pharmacy.reason} /> : null}
-      <div className="report-table-wrap">
+      <TableFit className="report-table-wrap table-fit">
         <table className="report-table">
           <thead>
             <tr>
@@ -255,14 +264,20 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
                       ? money.totalLeftOut
                       : money.total}
                 </th>
-                <td className="report-amount">{formatPaise(line.collectedPaise)}</td>
-                <td className="report-amount">{formatPaise(line.refundedPaise)}</td>
-                <td className="report-amount font-semibold">{formatPaise(line.netPaise)}</td>
+                <td className="report-amount" data-label={copy.colCollected}>
+                  {formatPaise(line.collectedPaise)}
+                </td>
+                <td className="report-amount" data-label={copy.colRefunded}>
+                  {formatPaise(line.refundedPaise)}
+                </td>
+                <td className="report-amount font-semibold" data-label={copy.colNet}>
+                  {formatPaise(line.netPaise)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableFit>
     </section>
   );
 }

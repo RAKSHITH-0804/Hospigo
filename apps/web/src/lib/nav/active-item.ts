@@ -24,6 +24,27 @@ export function activeMainHref(
   return best;
 }
 
+/**
+ * The current page among the pages listed under a main menu item: the longest address that is the page itself or a
+ * parent of it. A child that is the section's own root counts only as itself (else it would match every page).
+ */
+export function activeChildHref(
+  pathname: string,
+  parent: MainNavTarget,
+  children: readonly { href: string }[],
+): string | undefined {
+  const path = pathname.replace(/\/+$/, '');
+  const root = parent.match ?? parent.href;
+  let best: string | undefined;
+  for (const { href } of children) {
+    const hit = path === href || (href !== root && path.startsWith(`${href}/`));
+    if (hit && href.length > (best?.length ?? -1)) {
+      best = href;
+    }
+  }
+  return best;
+}
+
 export type PharmacyNavTarget = {
   key: string;
   href: string;

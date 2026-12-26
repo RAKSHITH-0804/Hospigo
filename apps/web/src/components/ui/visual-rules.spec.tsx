@@ -79,12 +79,14 @@ describe('settings layout tokens', () => {
     expect(rule('.settings-field-medium')).toContain('width: var(--size-field-medium)');
   });
 
-  it('the section list is a vertical column on wide screens and a horizontal list on narrow ones', () => {
+  it('the section list is a vertical column on wide screens and a wrapping list on narrow ones', () => {
     expect(rule('.settings-layout')).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(css).toMatch(
       /@media \(width >= 43\.75rem\)\s*{\s*\.settings-layout\s*{\s*grid-template-columns: var\(--size-settings-nav\)/,
     );
-    expect(rule('.settings-nav ul')).toContain('overflow-x: auto');
+    // design v1: no sideways scrolling, so the list wraps
+    expect(rule('.settings-nav ul')).toContain('flex-wrap: wrap');
+    expect(rule('.settings-nav ul')).not.toContain('overflow-x');
   });
 });
 
