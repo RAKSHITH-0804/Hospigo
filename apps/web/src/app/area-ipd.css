@@ -1,1 +1,23 @@
 /* ipd screens: area styles of the design system. Semantic tokens only. */
+
+/* The patient context band of the file: who this page is about, on its own panel. */
+.page-header.ipd-patient-band {
+  align-items: center;
+  padding: var(--space-card-padding);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/*
+ * The dashboard's small tables (two to four short columns) stay tables inside their cards instead of stacking at the
+ * general tier; TableFit still stacks one whose content is wider than its box.
+ */
+.ipd-dashboard .ui-table-wrap {
+  container: none;
+}
+
+/* A column that never wraps keeps its pill in one piece too ("Self-pay" must not break at the hyphen). */
+.ui-table .data-table-nowrap [data-slot='badge'] {
+  white-space: nowrap;
+}

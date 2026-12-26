@@ -345,6 +345,7 @@ export function PatientFile({
   return (
     <div className="section-stack">
       <PageHeader
+        className="ipd-patient-band"
         title={file.patient.name}
         description={[
           [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '),

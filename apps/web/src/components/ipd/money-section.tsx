@@ -416,6 +416,8 @@ export function MoneyCharges({
               <DataTable
                 ariaLabel={copy.other}
                 stackOnPhone
+                // five short columns: still a table in the main column of a laptop
+                stacksBelow="snug"
                 rows={others}
                 columns={[
                   { id: 'date', header: copy.date, cell: (c) => formatDate(c.date), nowrap: true },

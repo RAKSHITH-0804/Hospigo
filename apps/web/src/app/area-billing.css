@@ -1,1 +1,48 @@
 /* billing screens: area styles of the design system. Semantic tokens only. */
+
+/*
+ * A money amount stays whole: these boxes may break a word only when it cannot fit a line of its own, so an
+ * amount is never squeezed into pieces by a narrow column.
+ */
+.ipd-kv dd,
+.ipd-slip th,
+.ipd-slip td,
+.stat-grid-row .kit-stat-value {
+  overflow-wrap: break-word;
+}
+
+.tally-amount,
+.tally-day-total > span:last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table-end,
+.report-table .report-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-tile-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The hidden head of a stacked table is positioned: keep it inside its own box, so it cannot lengthen the page. */
+.table-fit {
+  position: relative;
+}
+
+/* The first cell of a report row is a name, not a column heading. */
+.report-table tbody th {
+  background: transparent;
+  color: var(--foreground);
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Refunds and approvals: the later kinds are sections of one page, so their headings are section headings. */
+.billing-refunds > section ~ section .page-header h1 {
+  font-size: var(--font-size-section);
+}

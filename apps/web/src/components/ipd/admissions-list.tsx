@@ -160,6 +160,7 @@ export function AdmissionsList({
     {
       id: 'billing',
       header: copy.billing,
+      nowrap: true,
       cell: (r) => (
         <Badge variant={r.insured ? 'info' : 'neutral'}>
           {r.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}

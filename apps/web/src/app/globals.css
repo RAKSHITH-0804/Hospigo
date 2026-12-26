@@ -1787,6 +1787,8 @@
   }
 
   .shell-main {
+    /* the box of every absolutely placed child (hidden table heads and labels): none may lengthen the document */
+    position: relative;
     min-width: 0;
     min-height: 0;
     flex: 1 1 auto;

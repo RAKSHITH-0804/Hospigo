@@ -144,7 +144,7 @@ export function IpdDashboard({
     : null;
 
   return (
-    <div className="section-stack">
+    <div className="section-stack ipd-dashboard">
       <PageHeader
         title={copy.title}
         description={subtitle}

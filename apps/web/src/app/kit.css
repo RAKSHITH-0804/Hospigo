@@ -1958,6 +1958,12 @@ h1.type-heading {
 .shell-topbar-right > * {
   min-width: 0;
 }
+/* While the account shows no name, these are three buttons: the search box gives way, not them. */
+@media (width < 64rem) {
+  .shell-topbar-right {
+    flex-shrink: 0;
+  }
+}
 .shell-branch-switcher,
 .shell-branch-chip {
   flex-shrink: 1;

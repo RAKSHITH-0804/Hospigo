@@ -55,7 +55,7 @@ export default async function BillingRefundsPage({
   ]);
 
   return (
-    <div className="section-stack">
+    <div className="section-stack billing-refunds">
       {opd ? <OpdRefundsSection loaded={opd} session={session} pageHref={PAGE_HREF} /> : null}
       {ipd ? (
         <section aria-label={copy.ipdTitle}>
