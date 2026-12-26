@@ -296,6 +296,71 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
 ];
 
+/**
+ * The categories of the Settings hub (design: General, Clinical, Billing, Printing, Pharmacy, Radiology), in that
+ * order. Every page of the Settings area is in exactly ONE category (a test pins it); a new page is added here too.
+ */
+export const SETTINGS_CATEGORIES = [
+  { id: 'general', sectionIds: ['branding', 'upload-lists'] },
+  {
+    id: 'clinical',
+    sectionIds: [
+      'patient-registration',
+      'patient-numbers',
+      'opd-rules',
+      'vitals-fields',
+      'tests',
+      'ipd-setup',
+    ],
+  },
+  { id: 'billing', sectionIds: ['prices', 'payment-modes', 'bill-numbers'] },
+  { id: 'printing', sectionIds: ['printing', 'print-values', 'print-library'] },
+  {
+    id: 'pharmacy',
+    sectionIds: [
+      'pharmacy-profile',
+      'pharmacy-licences',
+      'pharmacy-numbering',
+      'pharmacy-rules',
+      'pharmacy-prescriptions',
+      'pharmacy-stock',
+      'pharmacy-orders',
+    ],
+  },
+  {
+    id: 'radiology',
+    sectionIds: ['radiology-scans', 'radiology-consumables', 'radiology-options'],
+  },
+] as const;
+export type SettingsCategoryId = (typeof SETTINGS_CATEGORIES)[number]['id'];
+
+export type SettingsCategory = { id: SettingsCategoryId; sections: SettingsSection[] };
+
+/** The sections under their categories (a category with nothing to show is left out). */
+export function categorizeSettingsSections(
+  sections: readonly SettingsSection[],
+): SettingsCategory[] {
+  return SETTINGS_CATEGORIES.map(({ id, sectionIds }) => ({
+    id,
+    sections: sections.filter((s) => (sectionIds as readonly string[]).includes(s.id)),
+  })).filter((category) => category.sections.length > 0);
+}
+
+/**
+ * The Settings pages this person can really open: hospital.settings.read opens every page their permissions list,
+ * and an Inpatient, Pharmacy, Radiology or Upload lists right opens its own without it. The hub, the section page
+ * and the search all use this one rule.
+ */
+export function openableSettingsSections(
+  permissions: readonly string[] | undefined,
+  opts: { canSwitchBranch?: boolean; enabledModules?: readonly string[] },
+): SettingsSection[] {
+  const mayReadHospital = permissions?.includes('hospital.settings.read') ?? false;
+  return visibleSettingsSections(permissions, { ...opts, area: 'settings' }).filter(
+    (s) => mayReadHospital || isModuleGroup(s.group) || Boolean(s.anyPermission),
+  );
+}
+
 /** A module's set-up opens with that module's own permission, without the hospital settings right. */
 export function isModuleGroup(group: SettingsGroup | undefined): boolean {
   return group === 'ipd' || group === 'pharmacy' || group === 'radiology';

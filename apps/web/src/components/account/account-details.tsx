@@ -12,7 +12,7 @@ import type { AccountView } from '@/lib/staff/types';
 
 const copy = staffCopy.account.details;
 
-/** Name and phone: every signed-in person changes their own. Code, branches and roles are shown only. */
+/** Name and phone: every signed-in person changes their own (code, branches and roles sit in the identity card). */
 export function AccountDetails({
   account,
   onChanged,
@@ -57,20 +57,6 @@ export function AccountDetails({
 
   return (
     <SettingBlock title={copy.title} description={copy.description}>
-      <dl className="settings-doctor-details">
-        <div>
-          <dt className="type-small text-muted-foreground">{copy.code}</dt>
-          <dd className="type-label">{account.code}</dd>
-        </div>
-        <div>
-          <dt className="type-small text-muted-foreground">{copy.branches}</dt>
-          <dd className="type-label">{account.branches.join(', ') || copy.none}</dd>
-        </div>
-        <div>
-          <dt className="type-small text-muted-foreground">{copy.roles}</dt>
-          <dd className="type-label">{account.roles.join(', ') || copy.none}</dd>
-        </div>
-      </dl>
       <form
         onSubmit={(event) => void onSubmit(event)}
         noValidate

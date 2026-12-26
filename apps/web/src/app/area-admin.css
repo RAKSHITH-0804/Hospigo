@@ -1,1 +1,101 @@
 /* admin screens: area styles of the design system. Semantic tokens only. */
+
+/*
+ * Staff and doctors: a dense register instead of a wall of cards. When the list's own box is wide, every person is one
+ * line (name, facts in aligned columns, actions at the end); narrower, the card stays. Every fact and button shows.
+ */
+.admin-register {
+  container: admin-register / inline-size;
+}
+
+@container admin-register (min-width: 52rem) {
+  .admin-register > .admin-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+  }
+
+  .admin-register > .admin-list > li > .settings-doctor,
+  .admin-register > .admin-list > li.settings-doctor {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 7fr) minmax(0, 4fr);
+    align-items: start;
+    height: auto;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .admin-register > .admin-list > li.settings-doctor + li.settings-doctor {
+    border-top: var(--border-width) solid var(--row-divider);
+  }
+
+  .admin-register > .admin-list > li.settings-doctor:hover {
+    background: var(--row-hover);
+  }
+
+  .admin-register .settings-doctor > .settings-doctor-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: var(--sp-1);
+  }
+
+  .admin-register .settings-doctor > .settings-doctor-details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: var(--sp-1) var(--sp-3);
+    min-width: 0;
+  }
+
+  /* a person's email (the first fact) takes two columns, so it is not cut in the middle of a word */
+  .admin-register > .staff-cards > li .settings-doctor-details > div:first-child {
+    grid-column: span 2;
+  }
+
+  .admin-register .settings-doctor > .staff-tags,
+  .admin-register .settings-doctor > p,
+  .admin-register .settings-doctor > .admin-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .admin-register .settings-doctor > .settings-doctor-details {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .admin-register .settings-doctor > .settings-doctor-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* The hospital page: its path sits above the title block, not beside the section icon. */
+.page-header.admin-crumb-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+}
+
+.admin-crumb-head > div:has(> .page-header-text) {
+  display: contents;
+}
+
+.admin-crumb-head > div > div:has(> .kit-breadcrumb) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.admin-crumb-head > .page-icon {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+}
+
+.admin-crumb-head > div > div:has(> h1),
+.admin-crumb-head > div > .page-header-text {
+  grid-column: 2;
+}

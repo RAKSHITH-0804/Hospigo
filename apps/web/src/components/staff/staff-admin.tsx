@@ -215,136 +215,138 @@ export function StaffAdmin({
       {data.items.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : (
-        <ul className="staff-cards" aria-busy={loading}>
-          {data.items.map((member) => {
-            const open = editing === member.id;
-            const asking = confirmOff === member.id;
-            return (
-              <li
-                key={member.id}
-                className={`settings-doctor ${open || asking ? 'staff-open' : ''}`}
-              >
-                <div className="settings-doctor-head">
-                  <div className="settings-cell-name">
-                    <span className="type-label-strong">
-                      {member.name}
-                      {member.isYou ? ` (${copy.youTag})` : ''}
-                    </span>
-                    <span className="type-small text-muted-foreground">
-                      {member.code}
-                      {member.doctorCode
-                        ? ` · ${copy.doctorTag.replace('{code}', member.doctorCode)}`
-                        : ''}
-                    </span>
+        <div className="admin-register">
+          <ul className="staff-cards admin-list" aria-busy={loading}>
+            {data.items.map((member) => {
+              const open = editing === member.id;
+              const asking = confirmOff === member.id;
+              return (
+                <li
+                  key={member.id}
+                  className={`settings-doctor ${open || asking ? 'staff-open' : ''}`}
+                >
+                  <div className="settings-doctor-head">
+                    <div className="settings-cell-name">
+                      <span className="type-label-strong">
+                        {member.name}
+                        {member.isYou ? ` (${copy.youTag})` : ''}
+                      </span>
+                      <span className="type-small text-muted-foreground">
+                        {member.code}
+                        {member.doctorCode
+                          ? ` · ${copy.doctorTag.replace('{code}', member.doctorCode)}`
+                          : ''}
+                      </span>
+                    </div>
+                    <Badge variant={BADGE[member.status]}>{copy.statuses[member.status]}</Badge>
                   </div>
-                  <Badge variant={BADGE[member.status]}>{copy.statuses[member.status]}</Badge>
-                </div>
-                <dl className="settings-doctor-details">
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnEmail}</dt>
-                    <dd className="type-label break-all">{member.email}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnPhone}</dt>
-                    <dd className="type-label">{member.phone ?? copy.notSet}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnBranches}</dt>
-                    <dd className="type-label">
-                      {member.branches.map((b) => b.name).join(', ') || copy.notSet}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnRoles}</dt>
-                    <dd className="type-label">{roleText(member)}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnLastLogin}</dt>
-                    <dd className="type-label">
-                      {member.lastLoginAt
-                        ? formatDateTimeLong(member.lastLoginAt)
-                        : copy.neverSignedIn}
-                    </dd>
-                  </div>
-                </dl>
-                {canWrite && member.editable ? (
-                  <div className="staff-tags">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`${member.name}: ${copy.edit}`}
-                      onClick={() => setEditing(member.id)}
-                    >
-                      {copy.edit}
-                    </Button>
-                    {member.status === 'INVITED' ? (
+                  <dl className="settings-doctor-details">
+                    <div>
+                      <dt className="type-small text-muted-foreground">{copy.columnEmail}</dt>
+                      <dd className="type-label break-all">{member.email}</dd>
+                    </div>
+                    <div>
+                      <dt className="type-small text-muted-foreground">{copy.columnPhone}</dt>
+                      <dd className="type-label">{member.phone ?? copy.notSet}</dd>
+                    </div>
+                    <div>
+                      <dt className="type-small text-muted-foreground">{copy.columnBranches}</dt>
+                      <dd className="type-label">
+                        {member.branches.map((b) => b.name).join(', ') || copy.notSet}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="type-small text-muted-foreground">{copy.columnRoles}</dt>
+                      <dd className="type-label">{roleText(member)}</dd>
+                    </div>
+                    <div>
+                      <dt className="type-small text-muted-foreground">{copy.columnLastLogin}</dt>
+                      <dd className="type-label">
+                        {member.lastLoginAt
+                          ? formatDateTimeLong(member.lastLoginAt)
+                          : copy.neverSignedIn}
+                      </dd>
+                    </div>
+                  </dl>
+                  {canWrite && member.editable ? (
+                    <div className="staff-tags">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={workingId === member.id}
-                        aria-label={`${member.name}: ${copy.actions.resend}`}
-                        onClick={() => void run(member, 'resend-invite')}
+                        aria-label={`${member.name}: ${copy.edit}`}
+                        onClick={() => setEditing(member.id)}
                       >
-                        {copy.actions.resend}
+                        {copy.edit}
                       </Button>
-                    ) : null}
-                    {member.status === 'ACTIVE' && !member.isYou ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={workingId === member.id}
-                        aria-label={`${member.name}: ${copy.actions.resetPassword}`}
-                        onClick={() => void run(member, 'reset-password')}
-                      >
-                        {copy.actions.resetPassword}
-                      </Button>
-                    ) : null}
-                    {member.status === 'INACTIVE' ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={workingId === member.id}
-                        aria-label={`${member.name}: ${copy.actions.switchOn}`}
-                        onClick={() => void run(member, 'reactivate')}
-                      >
-                        {copy.actions.switchOn}
-                      </Button>
-                    ) : !member.isYou ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-label={`${member.name}: ${copy.actions.switchOff}`}
-                        onClick={() => setConfirmOff(member.id)}
-                      >
-                        {copy.actions.switchOff}
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : canWrite ? (
-                  <p className="type-small text-muted-foreground">
-                    {member.protected ? copy.protectedNote : copy.notEditable}
-                  </p>
-                ) : null}
-                {asking ? (
-                  <ConfirmDialog
-                    title={copy.actions.confirmOff.replace('{name}', member.name)}
-                    destructive
-                    confirmLabel={copy.actions.confirmYes}
-                    cancelLabel={copy.actions.confirmNo}
-                    busy={workingId === member.id}
-                    onConfirm={() => void run(member, 'deactivate')}
-                    onCancel={() => setConfirmOff(null)}
-                  />
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                      {member.status === 'INVITED' ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={workingId === member.id}
+                          aria-label={`${member.name}: ${copy.actions.resend}`}
+                          onClick={() => void run(member, 'resend-invite')}
+                        >
+                          {copy.actions.resend}
+                        </Button>
+                      ) : null}
+                      {member.status === 'ACTIVE' && !member.isYou ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={workingId === member.id}
+                          aria-label={`${member.name}: ${copy.actions.resetPassword}`}
+                          onClick={() => void run(member, 'reset-password')}
+                        >
+                          {copy.actions.resetPassword}
+                        </Button>
+                      ) : null}
+                      {member.status === 'INACTIVE' ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={workingId === member.id}
+                          aria-label={`${member.name}: ${copy.actions.switchOn}`}
+                          onClick={() => void run(member, 'reactivate')}
+                        >
+                          {copy.actions.switchOn}
+                        </Button>
+                      ) : !member.isYou ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`${member.name}: ${copy.actions.switchOff}`}
+                          onClick={() => setConfirmOff(member.id)}
+                        >
+                          {copy.actions.switchOff}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : canWrite ? (
+                    <p className="type-small text-muted-foreground">
+                      {member.protected ? copy.protectedNote : copy.notEditable}
+                    </p>
+                  ) : null}
+                  {asking ? (
+                    <ConfirmDialog
+                      title={copy.actions.confirmOff.replace('{name}', member.name)}
+                      destructive
+                      confirmLabel={copy.actions.confirmYes}
+                      cancelLabel={copy.actions.confirmNo}
+                      busy={workingId === member.id}
+                      onConfirm={() => void run(member, 'deactivate')}
+                      onCancel={() => setConfirmOff(null)}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       {editing ? (
         <Modal

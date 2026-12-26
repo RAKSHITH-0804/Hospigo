@@ -169,18 +169,57 @@ export function DoctorsList({
       {shown.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : (
-        <ul className="settings-doctors">
-          {shown.map((doctor) => (
-            <li key={doctor.id} className="settings-doctor">
-              <div className="settings-doctor-head">
-                <div className="settings-cell-name">
-                  <span className="type-label-strong">{doctor.name}</span>
-                  <span className="type-small text-muted-foreground">
-                    {doctor.code}
-                    {doctor.missing.length > 0 ? ` · ${copy.missingTag}` : ''}
-                  </span>
+        <div className="admin-register">
+          <ul className="settings-doctors admin-list">
+            {shown.map((doctor) => (
+              <li key={doctor.id} className="settings-doctor">
+                <div className="settings-doctor-head">
+                  <div className="settings-cell-name">
+                    <span className="type-label-strong">{doctor.name}</span>
+                    <span className="type-small text-muted-foreground">
+                      {doctor.code}
+                      {doctor.missing.length > 0 ? ` · ${copy.missingTag}` : ''}
+                    </span>
+                  </div>
                 </div>
-                <div className="cluster">
+                {canWrite && doctor.locked ? (
+                  <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
+                ) : null}
+                <dl className="settings-doctor-details">
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnPrintedAs}</dt>
+                    <dd className="type-label">{doctor.printName}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnDepartment}</dt>
+                    <dd className="type-label">{value(doctor.department)}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">
+                      {copy.columnQualifications}
+                    </dt>
+                    <dd className="type-label">{value(doctor.qualifications)}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnSpeciality}</dt>
+                    <dd className="type-label">{value(doctor.speciality)}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnRegistration}</dt>
+                    <dd className="type-label">{value(doctor.registrationNo)}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnSignature}</dt>
+                    <dd className="type-label">
+                      {doctor.signature ? copy.signatureAdded : copy.notSet}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="type-small text-muted-foreground">{copy.columnWorksIn}</dt>
+                    <dd className="type-label">{doctor.branches.join(', ') || copy.notSet}</dd>
+                  </div>
+                </dl>
+                <div className="cluster admin-actions">
                   <a
                     className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     href={`/app/settings/prices?kind=DOCTOR_FEE&q=${encodeURIComponent(doctor.code)}`}
@@ -212,45 +251,10 @@ export function DoctorsList({
                     </Button>
                   ) : null}
                 </div>
-              </div>
-              {canWrite && doctor.locked ? (
-                <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
-              ) : null}
-              <dl className="settings-doctor-details">
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnPrintedAs}</dt>
-                  <dd className="type-label">{doctor.printName}</dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnDepartment}</dt>
-                  <dd className="type-label">{value(doctor.department)}</dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnQualifications}</dt>
-                  <dd className="type-label">{value(doctor.qualifications)}</dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnSpeciality}</dt>
-                  <dd className="type-label">{value(doctor.speciality)}</dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnRegistration}</dt>
-                  <dd className="type-label">{value(doctor.registrationNo)}</dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnSignature}</dt>
-                  <dd className="type-label">
-                    {doctor.signature ? copy.signatureAdded : copy.notSet}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="type-small text-muted-foreground">{copy.columnWorksIn}</dt>
-                  <dd className="type-label">{doctor.branches.join(', ') || copy.notSet}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {editingDoctor && draft ? (
         <Modal title={copy.editTitle.replace('{name}', editingDoctor.name)} onClose={closeEdit}>

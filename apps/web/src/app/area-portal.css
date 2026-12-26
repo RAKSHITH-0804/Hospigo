@@ -1,1 +1,83 @@
 /* portal screens: area styles of the design system. Semantic tokens only. */
+
+/* My profile: identity card, then personal details beside security (design: profile workspace). */
+.profile-identity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: center;
+  gap: var(--sp-4);
+}
+.profile-identity > [role] {
+  grid-column: 1 / -1;
+}
+.profile-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.profile-person .profile-avatar {
+  width: 5.5rem;
+  height: 5.5rem;
+  flex: none;
+  font-size: 1.8rem;
+}
+.profile-person-text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.profile-facts {
+  min-width: 0;
+}
+.profile-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--sp-4);
+  overflow-wrap: anywhere;
+}
+@media (width >= 60rem) {
+  .profile-facts {
+    border-inline-start: var(--border-width) solid var(--border);
+    padding-inline-start: var(--sp-4);
+  }
+}
+.profile-grid {
+  align-items: stretch;
+}
+.profile-security > .settings-block {
+  padding: var(--sp-3) 0 0;
+  border-top: var(--border-width) solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Sign-in and password pages: the actions of a form take the whole row, like the single button. */
+.auth-split .login-form > .flex-wrap > [data-slot='button'] {
+  flex: 1 1 8rem;
+}
+.profile-grid > .settings-block.profile-security {
+  padding-top: var(--space-card-padding);
+}
+.profile-person-text h2 {
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+
+/* Printing: the page around the sheet is white paper too, not the grey canvas of the screen. */
+@media print {
+  html:root,
+  html:root body {
+    background: var(--paper);
+  }
+}

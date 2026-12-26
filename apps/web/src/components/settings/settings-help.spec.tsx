@@ -11,6 +11,12 @@ jest.mock('next/link', () => ({
   ),
 }));
 
+// the settings frame has category and page selectors that move with the router
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/app/settings/pharmacy-rules',
+}));
+
 const copy = staffCopy.settings.help;
 
 beforeEach(() => {

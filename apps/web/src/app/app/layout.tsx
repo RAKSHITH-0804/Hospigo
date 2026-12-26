@@ -28,7 +28,6 @@ import { buildSearchPages, searchSettingsGroups, searchSourcesFor } from '@/conf
 import {
   ADMINISTRATION_BASE_ROUTE,
   firstSectionRoute,
-  groupSettingsSections,
   SETTINGS_BASE_ROUTE,
   visibleSettingsSections,
 } from '@/config/settings-sections';
@@ -197,18 +196,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         RADIOLOGY_PERMISSION.import,
       ].some((p) => session.permissions?.includes(p)))
   ) {
-    navItems.push({
-      // Settings has no landing page either: the entry opens the first section this person may use
-      href:
-        firstSectionRoute(session.permissions, {
-          area: 'settings',
-          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-          enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-        }) ?? SETTINGS_BASE_ROUTE,
-      match: SETTINGS_BASE_ROUTE,
-      label: staffCopy.nav.settings,
-      icon: 'settings',
-    });
+    // one entry: it opens the hub of the categories this person may use
+    navItems.push({ href: SETTINGS_BASE_ROUTE, label: staffCopy.nav.settings, icon: 'settings' });
   }
 
   // the Pharmacy menu of the sidebar's Pharmacy mode (the items this person may open, under their small labels)
@@ -221,18 +210,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       tab: i.tab,
       alsoPaths: i.alsoPaths,
       badge: i.badge,
-    })),
-  }));
-  const settingsGroups = groupSettingsSections(
-    visibleSettingsSections(session.permissions, {
-      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-      enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-    }),
-  ).map((g) => ({
-    label: staffCopy.settings.groups[g.group],
-    items: g.sections.map((section) => ({
-      href: section.route,
-      label: staffCopy.settings.sections[section.copyKey],
     })),
   }));
   const pharmacyOnly = isPharmacyOnly(session.permissions);
@@ -267,7 +244,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <AppShell
             pharmacyGroups={pharmacyGroups}
             radiologyItems={radiologyFlat ? [] : radiologyItems}
-            settingsGroups={settingsGroups}
             pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
             brandLabel={staffCopy.brand}
             title={hospitalTitle}

@@ -30,9 +30,10 @@ export const BACK_RULES: ReadonlyArray<readonly [RegExp, string | null]> = [
   [/^\/app\/patients$/, '/app'],
   // a new admission and a patient file go back to the Admissions list
   [/^\/app\/ipd\/admissions\/[^/]+$/, '/app/ipd/admissions'],
-  // Administration and Settings have no landing page: Back from one of their pages goes to the dashboard
+  // Administration has no landing page: Back from one of its pages goes to the dashboard
   [/^\/app\/administration\/[^/]+$/, '/app'],
-  [/^\/app\/settings\/[^/]+$/, '/app'],
+  // a settings page goes back to the Settings hub
+  [/^\/app\/settings\/[^/]+$/, '/app/settings'],
   [/^\/app\/[^/]+(\/[^/]+)?$/, '/app'],
 ];
 

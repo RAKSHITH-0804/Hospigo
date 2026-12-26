@@ -1,0 +1,39 @@
+screen_id,status,evidence
+AUTH-001,implemented,redirect only; no UI of its own
+AUTH-002,verified,light/dark-1366/390-_login.png; 320-1920 no overflow
+AUTH-003,verified,dark-390-_forgot_password.png; 320-1920 no overflow
+AUTH-004,verified,reset/light-1366/390-_reset_password_t_abcdefghij.png (form; dummy link token; not submitted)
+AUTH-005,verified,reset/light-390-_activate_t_abcdefghij.png (form; dummy link token; not submitted)
+AUTH-006,verified,dark-1366-_activate.png
+AUTH-007,verified,doc/light-390-_change_password.png; 320-1920 no overflow
+AUTH-008,verified,light-1366-_nope.png
+AUTH-009,not-applicable,redirect only and shows nothing
+PAT-001,verified,light-1366-_patient_login.png; 320-1920 no overflow
+PAT-002,verified,flow-patient-code-390.png
+PAT-003,implemented,inherits shared public frame; not rendered (needs a patient one-time code)
+PAT-004,not-applicable,does not exist in the product; nothing invented
+SHELL-015,verified,doc/light/dark-1366/390-_app_profile.png; tall/light-390-_app_profile.png; 320-1920 no overflow
+SHELL-016,verified,flow-crop-390.png; flow-crop-1366.png
+SHELL-017,verified,flow-security-1366.png (first step; code step covered by account.spec.tsx)
+SHELL-018,verified,flow-security-1366.png (first step; code step covered by account.spec.tsx)
+SHELL-019,verified,tall/light-390-_app_profile.png
+SHELL-020,verified,tall/light-390-_app_profile.png
+HQ-025,verified,hq/dark-1366-_admin_profile.png; 320/390 no overflow
+SHELL-021,verified,print/cardtest-dark-390.png; cardtest-print.png
+IPD-056,verified,print/deposit-print.png
+IPD-057,verified,print/slip-dark-1366.png; slip-print.png
+OPD-025,verified,print2/rx-print.png; rx-dark-390.png
+OPD-026,verified,print2/report-print.png; report-dark-1366.png
+OPD-027,verified,print/visitreceipt-print.png
+OPD-028,verified,print2/testsreceipt-print.png; testsreceipt-dark-390.png (paper-width sheet is clipped/scrolls inside its box on a phone screen)
+OPD-121,verified,print/card-print.png
+BIL-012,verified,print/invreceipt-print.png; invreceipt-dark-390.png (same phone clipping)
+RAD-020,verified,print/radiology-print.png; radiology-dark-390.png
+NEW-auth-portal-profile-print-1,verified,print/money-print.png; money-dark-390.png (/print/ipd/admissions/[id]/money)
+BIL-022,implemented,collection report export belongs to the billing screen; not rendered here
+RAD-021,implemented,uploaded report file is served by the API; no web layout
+PH-013,implemented,no prescription data; paper styles untouched
+PH-032,implemented,see pharmacy-counter fragment; not rendered here
+PH-044,implemented,see pharmacy-counter fragment; not rendered here
+PH-063,implemented,see pharmacy-counter fragment; not rendered here
+PH-136,implemented,see pharmacy-stock fragment; not rendered here

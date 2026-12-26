@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PageIcon } from '@/components/ui/page-icon';
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -49,10 +50,13 @@ export function SettingsHelp({
     return (
       <>
         <header className="page-header settings-page-head">
-          <WorkspaceEyebrow title={heading} />
-          <div className="settings-title-row">
-            <h1 className="type-title font-semibold text-foreground">{heading}</h1>
-            {toggle}
+          <PageIcon />
+          <div>
+            <WorkspaceEyebrow title={heading} />
+            <div className="settings-title-row">
+              <h1 className="type-title font-semibold text-foreground">{heading}</h1>
+              {toggle}
+            </div>
           </div>
         </header>
         {page && open ? <HelpBody page={page} /> : null}

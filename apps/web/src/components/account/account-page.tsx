@@ -13,8 +13,8 @@ import { errorMessageFor } from '@/lib/patients/client';
 import type { AccountView } from '@/lib/staff/types';
 
 /**
- * "My profile" for every signed-in person: details, email and password, side by side on wide
- * screens. Role-specific parts (for example the doctor's printed details) arrive as `children` and
+ * "My profile" for every signed-in person: the identity card (photo and read-only facts), then the
+ * personal details beside the security block (email and password). Role-specific parts (for example the doctor's printed details) arrive as `children` and
  * are shown below.
  */
 export function AccountPage({
@@ -29,6 +29,7 @@ export function AccountPage({
   photoVersion?: string | null;
   children?: ReactNode;
 }) {
+  const copy = staffCopy.account;
   const [account, setAccount] = useState(initial);
   if (!account) {
     return (
@@ -42,20 +43,34 @@ export function AccountPage({
   return (
     <>
       <SettingsHelp pageId="account" />
-      <div className="settings-columns">
-        <div className="section-stack">
-          <PhotoBlock
-            kind="HOSPITAL"
-            userId={account.id}
-            name={account.name}
-            photoVersion={photoVersion}
-          />
-          <AccountDetails account={account} onChanged={setAccount} />
-        </div>
-        <div className="section-stack">
+      <PhotoBlock
+        kind="HOSPITAL"
+        userId={account.id}
+        name={account.name}
+        photoVersion={photoVersion}
+      >
+        <dl className="profile-meta">
+          {[
+            [copy.details.code, account.code],
+            [copy.details.branches, account.branches.join(', ') || copy.details.none],
+            [copy.details.roles, account.roles.join(', ') || copy.details.none],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="type-small text-muted-foreground">{label}</dt>
+              <dd className="type-label-strong">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </PhotoBlock>
+      <div className="settings-columns profile-grid">
+        <AccountDetails account={account} onChanged={setAccount} />
+        <section className="settings-block profile-security" aria-labelledby="profile-security">
+          <h2 id="profile-security" className="section-heading">
+            {copy.security}
+          </h2>
           <EmailChange account={account} onChanged={setAccount} />
           <PasswordChange />
-        </div>
+        </section>
       </div>
       {children}
     </>

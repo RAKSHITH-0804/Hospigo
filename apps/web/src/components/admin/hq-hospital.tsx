@@ -447,6 +447,7 @@ export function HqHospital({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
+        className="admin-crumb-head"
         title={live.name}
         description={`${live.code} · ${fill(consoleCopy.status, { status: live.status })}`}
         breadcrumbs={[

@@ -46,6 +46,7 @@ import {
   findSettingsSection,
   isModuleGroup,
   mayOpenSection,
+  openableSettingsSections,
   SETTINGS_BASE_ROUTE,
   SETTINGS_SECTION_REDIRECTS,
   visibleSettingsSections,
@@ -138,17 +139,14 @@ export default async function SettingsSectionPage({
   const session = await requireKind('HOSPITAL');
   const { section: sectionId } = await params;
   const mayReadHospital = session.permissions?.includes('hospital.settings.read') ?? false;
-  const sections = visibleSettingsSections(session.permissions, {
+  const access = {
     canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-    area,
     enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-  }).filter(
-    (s) =>
-      area === 'administration' ||
-      mayReadHospital ||
-      isModuleGroup(s.group) ||
-      Boolean(s.anyPermission),
-  );
+  };
+  const sections =
+    area === 'settings'
+      ? openableSettingsSections(session.permissions, access)
+      : visibleSettingsSections(session.permissions, { ...access, area });
   const moved = SETTINGS_SECTION_REDIRECTS[sectionId];
   if (area === 'settings' && moved) {
     redirect(`${SETTINGS_BASE_ROUTE}/${moved}`);

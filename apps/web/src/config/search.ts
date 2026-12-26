@@ -8,11 +8,7 @@ import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { PHARMACY_HOME_HREF } from '@/config/pharmacy-nav';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
-import {
-  groupSettingsSections,
-  isModuleGroup,
-  visibleSettingsSections,
-} from '@/config/settings-sections';
+import { categorizeSettingsSections, openableSettingsSections } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 
@@ -86,14 +82,9 @@ export function searchSettingsGroups(
   permissions: readonly string[] | undefined,
   opts: { canSwitchBranch: boolean; enabledModules: readonly string[] },
 ): SettingsSearchGroup[] {
-  const mayReadHospital = permissions?.includes('hospital.settings.read') ?? false;
-  return groupSettingsSections(
-    visibleSettingsSections(permissions, opts).filter(
-      (s) => mayReadHospital || isModuleGroup(s.group) || Boolean(s.anyPermission),
-    ),
-  ).map((g) => ({
-    label: staffCopy.settings.groups[g.group],
-    items: g.sections.map((s) => ({
+  return categorizeSettingsSections(openableSettingsSections(permissions, opts)).map((c) => ({
+    label: staffCopy.settings.categories[c.id],
+    items: c.sections.map((s) => ({
       href: s.route,
       label: staffCopy.settings.sections[s.copyKey],
     })),

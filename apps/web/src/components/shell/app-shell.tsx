@@ -13,7 +13,6 @@ import { PendingLeaveBadge } from '@/components/opd/pending-leave';
 import { ReportNoticesBadge } from '@/components/radiology/report-notices';
 import { NavIcon } from '@/components/shell/nav-icon';
 import { TopbarCrumbs } from '@/components/shell/topbar-crumbs';
-import { SettingsModeNav, type SettingsNavGroup } from '@/components/shell/settings-mode-nav';
 import { PharmacyModeNav } from '@/components/shell/pharmacy-mode-nav';
 import { RadiologyModeNav, type RadiologyNavEntry } from '@/components/shell/radiology-mode-nav';
 import { PoweredBy } from '@/components/shell/powered-by';
@@ -107,7 +106,6 @@ function NavLinks({
   onNavigate,
   pharmacyGroups,
   radiologyItems,
-  settingsGroups,
   showHospitalMenuLink,
 }: {
   groups: ShellNavGroup[];
@@ -118,7 +116,6 @@ function NavLinks({
   pharmacyGroups?: ShellSubGroup[];
   /** The Radiology menu; inside Radiology the sidebar shows only this (Radiology mode). */
   radiologyItems?: RadiologyNavEntry[];
-  settingsGroups?: SettingsNavGroup[];
   showHospitalMenuLink?: boolean;
 }) {
   const flat = flattenGroups(groups);
@@ -134,24 +131,6 @@ function NavLinks({
       block: 'nearest',
     });
   }, [pathname, pharmacyMode, radiologyMode]);
-
-  if (
-    !pharmacyMode &&
-    !radiologyMode &&
-    settingsGroups &&
-    settingsGroups.length > 0 &&
-    pathname.startsWith('/app/settings/')
-  ) {
-    return (
-      <SettingsModeNav
-        groups={settingsGroups}
-        pathname={pathname}
-        collapsed={collapsed}
-        homeHref={flat[0]?.href ?? '/app'}
-        onNavigate={onNavigate}
-      />
-    );
-  }
 
   if (radiologyMode) {
     return (
@@ -277,7 +256,6 @@ export function AppShell({
   search,
   pharmacyGroups,
   radiologyItems,
-  settingsGroups,
   pharmacyOnly = false,
   children,
 }: {
@@ -310,8 +288,6 @@ export function AppShell({
   pharmacyGroups?: ShellSubGroup[];
   /** The Radiology menu: inside Radiology the sidebar shows only this (Radiology mode). */
   radiologyItems?: RadiologyNavEntry[];
-  /** The Settings menu: inside Settings the sidebar shows only this (Settings mode). */
-  settingsGroups?: SettingsNavGroup[];
   /** The person works in the Pharmacy only: there is no hospital menu to go back to. */
   pharmacyOnly?: boolean;
   children: ReactNode;
@@ -395,15 +371,6 @@ export function AppShell({
   }, []);
 
   const flatItems = flattenGroups(resolvedGroups);
-  // Settings has about twenty sections that all share one icon, so an icon rail cannot tell them apart: the
-  // full sidebar stays on a tablet there.
-  const settingsMode =
-    !!settingsGroups &&
-    settingsGroups.length > 0 &&
-    pathname.startsWith('/app/settings/') &&
-    !isPharmacyPath(pathname) &&
-    !isRadiologyPath(pathname);
-  const railActive = rail && !settingsMode;
   const currentItem = matchNavItem(flatItems, pathname);
   const homeHref = flatItems[0]?.href;
   const crumbs: Crumb[] = [];
@@ -429,7 +396,7 @@ export function AppShell({
 
   function renderSidebar(onNavigate?: () => void, options?: { allowCollapse?: boolean }) {
     const allowCollapse = options?.allowCollapse !== false;
-    const showRail = allowCollapse && railActive;
+    const showRail = allowCollapse && rail;
     const collapsedHere = showRail || (allowCollapse && collapseReady && collapsed);
     const actionLabel = collapsedHere
       ? staffCopy.shell.expandSidebar
@@ -493,7 +460,6 @@ export function AppShell({
             onNavigate={onNavigate}
             pharmacyGroups={pharmacyGroups}
             radiologyItems={radiologyItems}
-            settingsGroups={settingsGroups}
             showHospitalMenuLink={!pharmacyOnly}
           />
         </div>
@@ -540,7 +506,7 @@ export function AppShell({
           <aside
             className={cn(
               'shell-sidebar',
-              (railActive || (collapseReady && collapsed)) && 'is-collapsed',
+              (rail || (collapseReady && collapsed)) && 'is-collapsed',
             )}
             data-testid="shell-sidebar"
           >

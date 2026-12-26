@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/ui/page-header';
 import { BILLING_MODULE } from '@/config/billing';
-import { firstSectionRoute, SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
+import { SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 import { hospitalHour } from '@/lib/format-datetime';
 
@@ -44,11 +44,6 @@ export function quickLinksFor(
     (l) =>
       permissions?.includes(l.permission) &&
       (!l.module || (enabledModules ?? []).includes(l.module)),
-  ).map((l) =>
-    // Settings has no landing page: the link opens the first section the person may use
-    l.id === 'settings'
-      ? { ...l, href: firstSectionRoute(permissions, { area: 'settings' }) ?? l.href }
-      : l,
   );
 }
 

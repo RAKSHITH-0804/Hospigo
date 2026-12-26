@@ -637,24 +637,33 @@ describe('patients pages', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('/app/settings has no page of its own: it opens the first section the person may use', async () => {
-      requireKindMock.mockResolvedValue(hospitalSession(['hospital.settings.read']));
-      await expect(SettingsIndexPage()).rejects.toThrow(`REDIRECT:${SETTINGS_SECTIONS[0]!.route}`);
-      // a Pharmacy Admin without the hospital settings right lands on a Pharmacy section
-      requireKindMock.mockResolvedValue(
-        hospitalSession(['pharmacy.settings.write'], { enabledModules: [{ code: 'PHARMACY' }] }),
-      );
-      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
-      // the Upload lists right does not push the Pharmacy set-up out of first place
-      requireKindMock.mockResolvedValue(
-        hospitalSession(['pharmacy.settings.write', 'pharmacy.masters.write'], {
-          enabledModules: [{ code: 'PHARMACY' }],
-        }),
-      );
-      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/pharmacy-profile');
-      // a person with only an upload right lands on Upload lists
-      requireKindMock.mockResolvedValue(hospitalSession(['pharmacy.masters.write']));
-      await expect(SettingsIndexPage()).rejects.toThrow('REDIRECT:/app/settings/upload-lists');
+    it('/app/settings is the hub: only the categories and pages the person may use', async () => {
+      const hub = async (permissions: string[], modules: string[] = []) => {
+        requireKindMock.mockResolvedValue(
+          hospitalSession(permissions, { enabledModules: modules.map((code) => ({ code })) }),
+        );
+        const { unmount } = render(await SettingsIndexPage());
+        const links = screen
+          .getAllByRole('link')
+          .map((a) => [a.textContent, a.getAttribute('href')]);
+        unmount();
+        return links;
+      };
+      const categories = staffCopy.settings.categories;
+      expect(await hub(['hospital.settings.read'])).toEqual([
+        [`${categories.general}1 setting`, '/app/settings/branding'],
+        [`${categories.clinical}3 settings`, '/app/settings/patient-registration'],
+        [`${categories.printing}1 setting`, '/app/settings/printing'],
+      ]);
+      // a Pharmacy Admin without the hospital settings right sees the Pharmacy only
+      expect(await hub(['pharmacy.settings.write'], ['PHARMACY'])).toEqual([
+        [`${categories.pharmacy}7 settings`, '/app/settings/pharmacy-profile'],
+      ]);
+      // a person with only an upload right has Upload lists
+      expect(await hub(['pharmacy.masters.write'])).toEqual([
+        [`${categories.general}1 setting`, '/app/settings/upload-lists'],
+      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('/app/settings sends a person with no settings right to the staff home', async () => {

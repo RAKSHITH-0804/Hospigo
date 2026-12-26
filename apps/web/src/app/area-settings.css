@@ -1,1 +1,148 @@
 /* settings screens: area styles of the design system. Semantic tokens only. */
+
+/* Hub: one card per category. */
+.settings-hub {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+.settings-hub-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+}
+.settings-hub-card:hover,
+.settings-hub-card:focus-visible {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.settings-hub-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.settings-hub-icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.settings-hub-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.settings-hub-text small {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+
+/* Workspace: the category's navigation beside the page. */
+.settings-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+  min-width: 0;
+}
+.settings-workspace .settings-content {
+  max-width: none;
+}
+/* the breadcrumb already says where the page is */
+.settings-workspace .page-eyebrow {
+  display: none;
+}
+.settings-page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.settings-local {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+}
+.settings-local-field {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.settings-local-field label {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.settings-local-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-touch);
+  font-weight: 600;
+}
+.settings-local-links {
+  display: none;
+}
+.settings-local-link {
+  display: flex;
+  min-height: var(--size-touch);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.settings-local-link:hover {
+  background: var(--muted);
+}
+.settings-local-link[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: inset var(--sp-1) 0 0 var(--primary);
+  font-weight: 700;
+}
+@media (width >= 64rem) {
+  .settings-workspace {
+    grid-template-columns: var(--size-settings-nav) minmax(0, 1fr);
+  }
+  .settings-local {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-local-links {
+    display: grid;
+    gap: var(--sp-1);
+  }
+  .settings-local-page {
+    display: none;
+  }
+}
+
+/* one tone per category, as in the approved hub */
+.settings-hub-card[data-tone='clinical'] .settings-hub-icon,
+.settings-hub-card[data-tone='radiology'] .settings-hub-icon {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.settings-hub-card[data-tone='billing'] .settings-hub-icon {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.settings-hub-card[data-tone='printing'] .settings-hub-icon {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.settings-hub-card[data-tone='pharmacy'] .settings-hub-icon {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}

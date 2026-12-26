@@ -1,16 +1,11 @@
-import { CardsSkeleton, PageSkeleton, SkeletonBlock } from '@/components/states/skeletons';
+import { CardsSkeleton, PageSkeleton } from '@/components/states/skeletons';
 
-/** Covers /app/settings and every /app/settings/[section] (same frame as the real page). */
+/** Covers the Settings hub (a settings page and Administration have their own skeletons). */
 export default function Loading() {
   return (
     <PageSkeleton>
-      <div className="settings-layout">
-        <div className="settings-nav">
-          <SkeletonBlock className="skeleton-control" />
-        </div>
-        <div className="settings-content">
-          <CardsSkeleton count={1} />
-        </div>
+      <div className="settings-content settings-content-wide">
+        <CardsSkeleton count={1} />
       </div>
     </PageSkeleton>
   );

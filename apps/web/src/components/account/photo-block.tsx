@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import { PhotoCropper } from '@/components/account/photo-cropper';
 import { UserAvatar } from '@/components/account/user-avatar';
-import { SettingBlock } from '@/components/settings/setting-block';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { photoConfig, type PhotoKind } from '@/config/photo';
@@ -11,6 +10,7 @@ import { staffCopy } from '@/config/staff-copy';
 import { removePhoto, uploadPhoto } from '@/lib/photo/client';
 import { staffErrorMessage } from '@/lib/staff/errors';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 const copy = staffCopy.account.photo;
 
@@ -36,7 +36,13 @@ export function PhotoBlock({
   userId,
   name,
   photoVersion,
+  subtitle,
+  children,
 }: {
+  /** A short line under the name (for example the role). */
+  subtitle?: string;
+  /** Read-only facts shown beside the person in the identity card. */
+  children?: ReactNode;
   kind: PhotoKind;
   userId: string;
   name: string;
@@ -99,45 +105,57 @@ export function PhotoBlock({
   }
 
   return (
-    <SettingBlock
-      title={copy.title}
-      description={kind === 'HQ' ? copy.descriptionHq : copy.description}
-    >
-      <div className="photo-block-row">
+    <section className="settings-block profile-identity" aria-label={copy.title}>
+      <div className="profile-person">
         <UserAvatar
           name={name}
           userId={userId}
           photoVersion={version}
           kind={kind}
-          className="photo-block-avatar"
+          className="profile-avatar"
         />
-        <div className="photo-block-actions">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            {version ? copy.change : copy.add}
-          </Button>
-          {version ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void remove()}>
-              {copy.remove}
+        <div className="profile-person-text">
+          <h2 className="type-heading font-semibold">{name}</h2>
+          {subtitle ? <p className="type-label text-muted-foreground">{subtitle}</p> : null}
+          <div className="profile-photo-actions">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
+              {version ? copy.change : copy.add}
             </Button>
-          ) : null}
+            {version ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {copy.remove}
+              </Button>
+            ) : null}
+          </div>
+          <p className="type-small text-muted-foreground">
+            {kind === 'HQ' ? copy.descriptionHq : copy.description}
+          </p>
         </div>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          accept={photoConfig.accept}
-          aria-label={copy.fileLabel}
-          onChange={(event) => {
-            void choose(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
       </div>
+      {children ? <div className="profile-facts">{children}</div> : null}
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={photoConfig.accept}
+        aria-label={copy.fileLabel}
+        onChange={(event) => {
+          void choose(event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
       {message ? (
         <Alert tone={message.kind === 'ok' ? 'success' : 'danger'}>{message.text}</Alert>
       ) : null}
@@ -152,6 +170,6 @@ export function PhotoBlock({
           }}
         />
       ) : null}
-    </SettingBlock>
+    </section>
   );
 }
