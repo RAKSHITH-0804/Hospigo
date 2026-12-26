@@ -93,7 +93,7 @@ export default function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      <h2 className="type-heading font-medium">{copy.changeTitle}</h2>
+      <h1 className="type-heading font-medium">{copy.changeTitle}</h1>
       <p className="type-label mt-[var(--space-2)] text-muted-foreground">{copy.chooseNew}</p>
       {alertText ? (
         <p role="alert" className="type-label mt-[var(--space-3)] text-destructive">

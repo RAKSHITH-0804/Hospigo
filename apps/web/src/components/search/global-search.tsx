@@ -382,7 +382,8 @@ export function GlobalSearch({
           {tooShort ? (
             <p className="gsearch-status">{copy.minLength.replace('{n}', String(minimum))}</p>
           ) : null}
-          <div role="listbox" id={listId} aria-label={copy.resultsLabel}>
+          {/* named only while open: a closed list must not answer to its label */}
+          <div role="listbox" id={listId} aria-label={open ? copy.resultsLabel : undefined}>
             {open
               ? groups.map((group) => (
                   <div

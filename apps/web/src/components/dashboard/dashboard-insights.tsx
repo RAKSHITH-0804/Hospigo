@@ -384,7 +384,10 @@ export function DashboardInsights({
                 {data.topDoctors.map((d) => (
                   <li key={d.doctorCode}>
                     {toReport ? (
-                      <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorCode)}`}>
+                      <Link
+                        href={`${toReport}?doctor=${encodeURIComponent(d.doctorCode)}`}
+                        className="touch-target flex items-center"
+                      >
                         {d.doctor} · {d.visits}
                       </Link>
                     ) : (

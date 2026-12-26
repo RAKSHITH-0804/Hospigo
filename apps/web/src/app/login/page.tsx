@@ -102,7 +102,7 @@ export default function LoginPage() {
   return (
     <AuthLayout headline={copy.brandTagline}>
       <div className="cluster-between mb-[var(--space-3)]">
-        <h2 className="type-heading font-medium">{copy.signIn}</h2>
+        <h1 className="type-heading font-medium">{copy.signIn}</h1>
       </div>
       <p className="login-hint type-label text-muted-foreground">{copy.signInHint}</p>
 
@@ -150,7 +150,10 @@ export default function LoginPage() {
       </form>
 
       <p className="type-label mt-[var(--space-3)]">
-        <Link href={forgotHref} className="text-primary underline-offset-4 hover:underline">
+        <Link
+          href={forgotHref}
+          className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
+        >
           {copy.forgotLink}
         </Link>
       </p>

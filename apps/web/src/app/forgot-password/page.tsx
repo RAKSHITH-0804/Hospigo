@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout headline={copy.forgotHeadline}>
       <div className="cluster-between mb-[var(--space-3)]">
-        <h2 className="type-heading font-medium">{copy.forgotTitle}</h2>
+        <h1 className="type-heading font-medium">{copy.forgotTitle}</h1>
       </div>
 
       <div role="tablist" aria-label={copy.accountType} className="login-tabs">
@@ -150,7 +150,7 @@ export default function ForgotPasswordPage() {
       <p className="type-label mt-[var(--space-4)]">
         <Link
           href={sessionConfig.loginPath}
-          className="text-primary underline-offset-4 hover:underline"
+          className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
         >
           {copy.backToSignIn}
         </Link>

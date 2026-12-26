@@ -825,7 +825,7 @@ h1.type-heading {
   font-weight: 720;
   letter-spacing: -0.03em;
 }
-.auth-split .login-brand-copy h1 {
+.auth-split .auth-headline {
   font-size: 2rem;
   font-weight: 720;
   letter-spacing: -0.03em;
@@ -2205,6 +2205,18 @@ label.field-label {
     block-size: 0.0625rem;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+  /* the cells of a hidden header must not keep their own width: they would reach past the screen */
+  .data-table-fields-table thead th {
+    display: block;
+    position: absolute;
+    inline-size: 0.0625rem;
+    block-size: 0.0625rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+    clip-path: inset(50%);
   }
   .data-table-fields-table tbody tr {
     display: grid;

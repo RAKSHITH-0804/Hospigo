@@ -928,6 +928,18 @@
       overflow: hidden;
       clip: rect(0 0 0 0);
     }
+    /* the cells of a hidden header must not keep their own width: they would reach past the screen */
+    .data-table-stack thead:not(:has(.data-table-sort)) th {
+      display: block;
+      position: absolute;
+      inline-size: 0.0625rem;
+      block-size: 0.0625rem;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
 
     .data-table-stack,
     .data-table-stack tbody {
@@ -5141,6 +5153,18 @@
     block-size: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+  /* the cells of a hidden header must not keep their own width: they would reach past the screen */
+  & .ui-table thead:not(:has(.data-table-sort)) th {
+    display: block;
+    position: absolute;
+    inline-size: 0.0625rem;
+    block-size: 0.0625rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+    clip-path: inset(50%);
   }
   & .ui-table tbody tr {
     display: grid;

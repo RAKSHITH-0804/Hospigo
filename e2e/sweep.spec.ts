@@ -10,7 +10,8 @@ import { SETTINGS_SECTIONS } from '../apps/web/src/config/settings-sections';
 
 /**
  * The UI sweep: visits every route as a role that can open it at 1440x900, 1024x768, 768x1024, 390x844 and 320x640 and fails on
- * layout problems (see e2e/sweep.ts). Set SWEEP_SHOTS_DIR to also keep a screenshot of each page
+ * layout problems (see e2e/sweep.ts). Every route is then checked for anything wider than the window at
+ * 320, 375, 390, 768, 1024, 1280, 1440 and 1920, in the light and the dark theme. Set SWEEP_SHOTS_DIR to also keep a screenshot of each page
  * (keep that folder out of git). Set SWEEP_ONLY to a text to run only the routes that contain it.
  * Runs on the isolated stack: E2E_BASE_URL=http://127.0.0.1:3101 npx playwright test e2e/sweep.spec.ts
  */
@@ -24,8 +25,40 @@ const SIZES = [
   { name: '320', width: 320, height: 640 },
 ];
 
+const WIDTHS = [320, 375, 390, 768, 1024, 1280, 1440, 1920];
+const THEMES = ['light', 'dark'];
+
+/** Anything that reaches past the window. The shell clips sideways overflow, so scrollWidth alone would miss it. */
+async function tooWide(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth - vw > 1) {
+      out.push(`page is ${document.documentElement.scrollWidth - vw}px wider than the window`);
+    }
+    for (const el of document.querySelectorAll('body *')) {
+      const box = el.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2 || box.right <= vw + 1) continue;
+      // read by screen readers only, or inside a box that is allowed to scroll (paper previews)
+      if (el.closest('.visually-hidden, .sr-only, [aria-hidden="true"], thead')) continue;
+      let parent = el.parentElement;
+      while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowX)) {
+        parent = parent.parentElement;
+      }
+      if (parent && parent !== document.documentElement && parent !== document.body) {
+        if (!parent.matches('.shell-main')) continue;
+      }
+      out.push(
+        `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ends at ${Math.round(box.right)}`,
+      );
+      if (out.length > 4) break;
+    }
+    return out;
+  });
+}
+
 type Entry = {
-  as: DemoRole | 'hq';
+  as: DemoRole | 'hq' | 'anon';
   route: string;
   print?: boolean;
   /** A tab to open on the page before it is checked. */
@@ -104,6 +137,21 @@ const ENTRIES: Entry[] = [
   { as: 'superadmin', route: '/app/ipd/admissions/new' },
   { as: 'superadmin', route: '/app/ipd/admissions/{admission}' },
   { as: 'superadmin', route: '/print/ipd/admissions/{admission}/slip', print: true },
+  { as: 'superadmin', route: '/app/ipd/refunds' },
+  { as: 'superadmin', route: '/app/ipd/reports' },
+  { as: 'superadmin', route: '/app/ipd/tally' },
+  { as: 'superadmin', route: '/print/ipd/admissions/{admission}/money', print: true },
+  { as: 'superadmin', route: '/app/billing/bills' },
+  { as: 'superadmin', route: '/app/billing/dues' },
+  { as: 'superadmin', route: '/app/settings' },
+  { as: 'superadmin', route: '/app/print/card-test', print: true },
+  { as: 'anon', route: '/login' },
+  { as: 'anon', route: '/forgot-password' },
+  { as: 'anon', route: '/reset-password' },
+  { as: 'anon', route: '/activate' },
+  { as: 'anon', route: '/patient' },
+  { as: 'anon', route: '/patient/login' },
+  { as: 'anon', route: '/no-such-page' },
   { as: 'reception', route: '/app' },
   { as: 'reception', route: '/app/patients' },
   { as: 'reception', route: '/app/patients/new' },
@@ -151,6 +199,7 @@ async function pageFor(
   browser: import('@playwright/test').Browser,
   who: Entry['as'],
 ): Promise<Page> {
+  if (who === 'anon') return (await browser.newContext()).newPage();
   return who === 'hq' ? hqSession(browser, 'admin') : sharedSession(browser, who);
 }
 
@@ -319,6 +368,17 @@ for (const entry of ENTRIES.filter((e) => e.route.includes(ONLY))) {
       }
       for (const f of await layoutFindings(page, { print: entry.print })) {
         problems.push(`[${size.name}] ${f.rule}: ${f.detail}`);
+      }
+    }
+    // every width in both themes: the page is loaded once and resized
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
+    for (const theme of THEMES) {
+      await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForTimeout(150);
+        for (const f of await tooWide(page)) problems.push(`[${width} ${theme}] too-wide: ${f}`);
       }
     }
     page.off('console', onConsole);

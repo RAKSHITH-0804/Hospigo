@@ -32,9 +32,10 @@ export function AuthLayout({
             <circle cx="228" cy="60" r="44" />
             <circle cx="228" cy="60" r="30" />
           </svg>
-          <h1 className="type-title max-w-[var(--size-form-card-max)] font-semibold leading-tight">
+          {/* not a heading: this panel is hidden on a phone, so each page’s form carries the h1 */}
+          <p className="auth-headline type-title max-w-[var(--size-form-card-max)] font-semibold leading-tight">
             {headline ?? copy.brandTagline}
-          </h1>
+          </p>
           <p className="type-label mt-[var(--space-3)] text-login-brand-foreground/80">
             {subtitle ?? copy.product}
           </p>

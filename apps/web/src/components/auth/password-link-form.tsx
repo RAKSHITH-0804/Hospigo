@@ -140,6 +140,7 @@ export function PasswordLinkForm({
   if (!tokenReady) {
     return (
       <AuthLayout>
+        <h1 className="sr-only">{title}</h1>
         <p role="status" className="type-label text-muted-foreground">
           {copy.loading}
         </p>
@@ -150,14 +151,14 @@ export function PasswordLinkForm({
   if (!hasToken || error === 'invalid_link') {
     return (
       <AuthLayout>
-        <h2 className="type-heading font-medium">{title}</h2>
+        <h1 className="type-heading font-medium">{title}</h1>
         <div ref={alertRef} tabIndex={-1} className="mt-[var(--space-3)]">
           <Alert tone="danger">{sessionConfig.errorInvalidLink}</Alert>
         </div>
         <p className="type-label mt-[var(--space-4)]">
           <Link
             href={sessionConfig.forgotPasswordPath}
-            className="text-primary underline-offset-4 hover:underline"
+            className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
           >
             {copy.requestNewLink}
           </Link>
@@ -168,7 +169,7 @@ export function PasswordLinkForm({
 
   return (
     <AuthLayout>
-      <h2 className="type-heading font-medium">{title}</h2>
+      <h1 className="type-heading font-medium">{title}</h1>
       <p className="type-label mt-[var(--space-2)] text-muted-foreground">{hint}</p>
       {alertText ? (
         <div ref={alertRef} tabIndex={-1} className="mt-[var(--space-3)]">

@@ -154,11 +154,11 @@ export function PatientLoginForm() {
       headline={sessionConfig.patientBrandTitle}
       subtitle={sessionConfig.patientBrandSubtitle}
     >
-      <h2 className="type-heading mb-[var(--space-3)] font-medium">
+      <h1 className="type-heading mb-[var(--space-3)] font-medium">
         {step === 'phone'
           ? sessionConfig.patientStepPhoneHeading
           : sessionConfig.patientStepCodeHeading}
-      </h2>
+      </h1>
 
       {signedOutNotice && step === 'phone' ? (
         <p
