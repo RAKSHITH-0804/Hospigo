@@ -220,6 +220,7 @@ export function NewVisitForm({
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
       <PageHeader
+        className="patient-band"
         title={copy.title}
         description={`${patient.name} · ${patient.uhid}`}
         backHref={patientPath}
@@ -228,7 +229,7 @@ export function NewVisitForm({
       {doctors.length === 0 ? (
         <EmptyState title={copy.noDoctors} />
       ) : (
-        <div className="grid gap-[var(--space-3)] lg:grid-cols-2">
+        <div className="visit-layout">
           <Card>
             <CardHeader>
               <CardTitle className="section-heading">{copy.visitTypeHeading}</CardTitle>
@@ -270,11 +271,7 @@ export function NewVisitForm({
               />
 
               <p className="section-heading">{copy.doctorHeading}</p>
-              <div
-                role="radiogroup"
-                aria-label={copy.doctorHeading}
-                className="flex flex-col gap-[var(--space-2)]"
-              >
+              <div role="radiogroup" aria-label={copy.doctorHeading} className="visit-doctors">
                 {doctors.map((doctor) => {
                   const selected = doctorId === doctor.id;
                   return (

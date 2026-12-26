@@ -383,7 +383,7 @@ export function PatientsSearch({
             aria-busy={busy}
             data-busy={busy ? 'true' : 'false'}
           >
-            <div className="flex min-w-0 flex-col gap-[var(--space-3)]">
+            <div className="patients-list flex min-w-0 flex-col gap-[var(--space-3)]">
               {notice ? (
                 <p
                   role="status"

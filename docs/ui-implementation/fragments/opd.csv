@@ -1,0 +1,32 @@
+screen_id,status,evidence
+OPD-001,verified,light-1366-_app_opd.png; dark-390-_app_opd.png
+OPD-002,verified,light-390-_app_opd.png; recq-light-1366.png
+OPD-003,implemented,same DataTable as queue; no report review data
+OPD-004,implemented,opd-queue.spec; not viewed
+OPD-005,verified,review-dialog-dark-390.png
+OPD-006,verified,newvisit-light-1366.png
+OPD-007,implemented,new-visit specs; not viewed
+OPD-008,verified,paid-light-1366.png
+OPD-009,verified,n/light-*-_vitals.png; light-1366-_vitals.png
+OPD-010,verified,dark-1366-_consult.png; light-390-_consult.png
+OPD-011,verified,dark-1366-_consult.png
+OPD-012,verified,light-1366-_consult.png
+OPD-013,verified,pen-light-390.png; pen-dark-1366.png
+OPD-014,implemented,prescription-editor.spec; only header seen
+OPD-015,verified,completed-light-1366.png (empty state only)
+OPD-016,verified,waiting-light-1366.png (empty state only)
+OPD-017,implemented,no radiology scan data
+OPD-018,implemented,no report review data
+OPD-019,verified,completed-light-1366.png; admin/light-1366 consult
+OPD-020,verified,confirm-light-390.png
+OPD-021,verified,waiting-light-1366.png
+OPD-022,verified,vtests-light-390.png (empty state only)
+OPD-023,implemented,inherits shared design; not viewed
+OPD-024,verified,refunds-light-1366.png (empty state only)
+OPD-025,verified,print/light-1366 prescription
+OPD-026,implemented,print layout unchanged; not viewed
+OPD-027,implemented,print layout unchanged; not viewed
+OPD-028,implemented,print layout unchanged; no test bill
+NEW-opd-1,implemented,Amend completed note panel (consult-amend-panel.tsx); only heading seen in admin/light-1366 consult
+NEW-opd-2,implemented,Pen page discard / unsaved writing dialogs; pen-writing-page.spec
+NEW-opd-3,implemented,Cancel-visit request from queue (refund-request-action.tsx); not viewed

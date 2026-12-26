@@ -1,0 +1,46 @@
+/* patients screens: area styles of the design system. Semantic tokens only. */
+
+/* The patient context band: who this page is about, on its own panel, with the actions beside the name. */
+.page-header.patient-band {
+  align-items: center;
+  padding: var(--space-card-padding);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* New visit: the choices wide, the bill and payment beside them; one column on a narrow screen. */
+.visit-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (width >= 64rem) {
+  .visit-layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+}
+
+/* The doctors side by side while there is room. */
+.visit-doctors {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+
+/* Stacked patient rows (a narrow box): the two sort buttons share one full-width line. */
+@container stacking-table (width < 36rem) {
+  .patients-list .ui-table thead tr {
+    display: flex;
+  }
+  .patients-list .ui-table thead th:has(.data-table-sort) {
+    flex: 1 1 0;
+  }
+}
+.patients-list .ui-table-wrap.is-stacked thead tr {
+  display: flex;
+}
+.patients-list .ui-table-wrap.is-stacked thead th:has(.data-table-sort) {
+  flex: 1 1 0;
+}

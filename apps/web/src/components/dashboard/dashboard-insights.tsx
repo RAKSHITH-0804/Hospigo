@@ -1,8 +1,27 @@
 'use client';
 
-import { AlertTriangle, ArrowRight, HeartPulse, ShieldAlert, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  CircleCheck,
+  ClipboardList,
+  Clock,
+  FlaskConical,
+  HeartPulse,
+  IndianRupee,
+  Search,
+  Settings,
+  ShieldAlert,
+  Stethoscope,
+  Undo2,
+  UserPlus,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
+import { SkeletonBlock } from '@/components/states/skeletons';
 import { StatCard } from '@/components/ui/stat-card';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
@@ -22,14 +41,40 @@ function Kpi({
   label,
   value,
   href,
+  icon: Icon,
+  tone = 'tone-blue',
 }: {
   label: string;
   value: string | number;
+  icon: LucideIcon;
+  tone?: 'tone-blue' | 'tone-green' | 'tone-amber' | 'tone-rose';
   /** Where the block leads; none when the person may not open that screen. */
   href?: string;
 }) {
-  return <StatCard label={label} value={value} href={href} />;
+  return (
+    <StatCard
+      label={label}
+      value={value}
+      href={href}
+      icon={
+        <span className={`icon-tile ${tone}`} aria-hidden="true">
+          <Icon />
+        </span>
+      }
+    />
+  );
 }
+
+const QUICK_ICONS: Record<ReturnType<typeof quickLinksFor>[number]['id'], LucideIcon> = {
+  register: UserPlus,
+  patients: Search,
+  queue: ClipboardList,
+  refunds: Undo2,
+  tests: FlaskConical,
+  report: BarChart3,
+  settings: Settings,
+  profile: UserRound,
+};
 
 /** "₹1.5k"; with a minus sign when more was returned than taken that day. */
 const shortAmount = (paise: number) => `${paise < 0 ? '-' : ''}₹${shortRupees(Math.abs(paise))}`;
@@ -105,8 +150,8 @@ function Attention({ data }: { data: DashboardSummary }) {
     });
   }
   return (
-    <div className="flex flex-col gap-[var(--space-2)]">
-      <h2 className="type-heading font-bold text-foreground">{attentionCopy.title}</h2>
+    <section className="dash-panel">
+      <h2 className="type-section-title">{attentionCopy.title}</h2>
       {items.length === 0 ? (
         <p className="type-label text-muted-foreground">{attentionCopy.none}</p>
       ) : (
@@ -126,7 +171,7 @@ function Attention({ data }: { data: DashboardSummary }) {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -178,18 +223,24 @@ export function DashboardInsights({
 
   if (failed) {
     return (
-      <p role="alert" className="type-label text-destructive">
+      <p role="alert" className="dash-notice tone-rose">
         {copy.failed}
       </p>
     );
   }
   if (!data) {
     return (
-      <div
-        className="dash-insights kpi-grid kpi-skeleton"
-        aria-busy="true"
-        aria-label={copy.loading}
-      />
+      <div className="dash-loading" aria-busy="true" aria-label={copy.loading}>
+        <div className="dash-stats">
+          {Array.from({ length: 4 }, (_, i) => (
+            <SkeletonBlock key={i} className="dash-skeleton-tile" />
+          ))}
+        </div>
+        <div className="dash-row">
+          <SkeletonBlock className="dash-skeleton-panel" />
+          <SkeletonBlock className="dash-skeleton-panel" />
+        </div>
+      </div>
     );
   }
   const s = data.sections;
@@ -197,19 +248,42 @@ export function DashboardInsights({
   const dates = data.trend.map((t) => dayMonthYear(t.date));
   const mixTotal = data.paymentMix.reduce((a, m) => a + m.amountPaise, 0);
   const hasVisits = data.trend.some((t) => t.visits > 0);
+  const busiest = Math.max(1, ...data.topDoctors.map((d) => d.visits));
   const quickLinks = quickLinksFor(permissions, billingOn ? [BILLING_MODULE] : []);
   return (
     <section className="dash-insights" aria-label={copy.title}>
-      <div className="kit-card-grid">
-        {s.queue ? <Kpi label={copy.visitsToday} value={data.today.visits} href={toQueue} /> : null}
-        {s.queue ? <Kpi label={copy.waiting} value={data.today.waiting} href={toQueue} /> : null}
+      <div className="dash-stats">
         {s.queue ? (
-          <Kpi label={copy.completed} value={data.today.completed} href={toQueue} />
+          <Kpi
+            label={copy.visitsToday}
+            icon={Stethoscope}
+            value={data.today.visits}
+            href={toQueue}
+          />
+        ) : null}
+        {s.queue ? (
+          <Kpi
+            label={copy.waiting}
+            icon={Clock}
+            tone="tone-amber"
+            value={data.today.waiting}
+            href={toQueue}
+          />
+        ) : null}
+        {s.queue ? (
+          <Kpi
+            label={copy.completed}
+            icon={CircleCheck}
+            tone="tone-green"
+            value={data.today.completed}
+            href={toQueue}
+          />
         ) : null}
         {/* a person with no queue, money or patient-list right (a scan technician, a counter) has no use for it */}
         {s.queue || s.money || can('patients.registry.read') ? (
           <Kpi
             label={copy.registrations}
+            icon={Users}
             value={data.today.registrations}
             href={can('patients.registry.read') ? '/app/patients' : undefined}
           />
@@ -217,22 +291,44 @@ export function DashboardInsights({
         {s.money && data.today.collectionPaise !== null ? (
           <Kpi
             label={copy.collection}
+            icon={IndianRupee}
+            tone="tone-green"
             value={formatPaise(data.today.collectionPaise)}
             href={toReport}
           />
         ) : null}
         {s.vitals && data.vitals ? (
-          <Kpi label={copy.vitalsWaiting} value={data.vitals.waiting} href={toQueue} />
+          <Kpi
+            label={copy.vitalsWaiting}
+            icon={HeartPulse}
+            tone="tone-amber"
+            value={data.vitals.waiting}
+            href={toQueue}
+          />
         ) : null}
         {s.doctor && data.doctor ? (
           <>
-            <Kpi label={copy.myWaiting} value={data.doctor.myWaiting} href={toQueue} />
-            <Kpi label={copy.mySeen} value={data.doctor.mySeenToday} href={toQueue} />
+            <Kpi
+              label={copy.myWaiting}
+              icon={Clock}
+              tone="tone-amber"
+              value={data.doctor.myWaiting}
+              href={toQueue}
+            />
+            <Kpi
+              label={copy.mySeen}
+              icon={CircleCheck}
+              tone="tone-green"
+              value={data.doctor.mySeenToday}
+              href={toQueue}
+            />
           </>
         ) : null}
         {s.approvals && data.pendingApprovals !== null ? (
           <Kpi
             label={copy.approvals}
+            icon={ShieldAlert}
+            tone="tone-rose"
             value={data.pendingApprovals}
             href={can('opd.refunds.approve') ? '/app/billing/refunds' : undefined}
           />
@@ -241,127 +337,125 @@ export function DashboardInsights({
       {s.queue && !hasVisits ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : null}
-      <div className="pd-main">
-        <div className="pd-col">
-          {quickLinks.length > 0 ? (
-            <section
-              className="pd-card"
-              aria-labelledby="home-quick-title"
-              data-testid="home-quick"
-            >
-              <h2 id="home-quick-title" className="type-section-title">
-                {staffCopy.dashboard.quickTitle}
-              </h2>
-              <div className="pd-quick-grid">
-                {quickLinks.map((l) => (
-                  <Link key={l.id} href={l.href} className="pd-quick-link">
-                    <span className="type-label-strong">
-                      {staffCopy.dashboard.links[l.id].title}
-                    </span>
-                    <ArrowRight aria-hidden="true" className="pd-quick-arrow" />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {s.queue && hasVisits ? (
-            <div className="chart-grid">
-              <div className="chart-card tone-blue">
-                <p>{copy.visitsTrend}</p>
-                <p className="chart-caption">{copy.visitsTrendCaption}</p>
-                <BarChart
-                  values={data.trend.map((t) => t.visits)}
-                  labels={days}
-                  titles={dates}
-                  valueLabels={data.trend.map((t) => String(t.visits))}
-                  label={copy.visitsTrend}
-                  hrefs={data.trend.map((t) =>
-                    toReport ? `${toReport}?date=${t.date}` : undefined,
+      {quickLinks.length > 0 ? (
+        <section aria-labelledby="home-quick-title" data-testid="home-quick">
+          <h2 id="home-quick-title" className="sr-only">
+            {staffCopy.dashboard.quickTitle}
+          </h2>
+          <div className="dash-quick">
+            {quickLinks.map((l, i) => {
+              const Icon = QUICK_ICONS[l.id];
+              return (
+                <Link
+                  key={l.id}
+                  href={l.href}
+                  className={cn(
+                    buttonVariants({ variant: i === 0 ? 'default' : 'outline' }),
+                    'dash-quick-link',
                   )}
-                />
-              </div>
-              {s.money ? (
-                <div className="chart-card tone-teal">
-                  <p>{copy.collectionTrend}</p>
-                  <p className="chart-caption">{copy.collectionTrendCaption}</p>
-                  <LineChart
-                    values={data.trend.map((t) => t.collectionPaise ?? 0)}
-                    labels={days}
-                    titles={dates}
-                    valueLabels={data.trend.map((t) => shortAmount(t.collectionPaise ?? 0))}
-                    tipValues={data.trend.map((t) => formatPaise(t.collectionPaise ?? 0))}
-                    label={copy.collectionTrend}
-                    hrefs={data.trend.map((t) =>
-                      toReport ? `${toReport}?date=${t.date}` : undefined,
+                >
+                  <Icon aria-hidden="true" />
+                  {staffCopy.dashboard.links[l.id].title}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+      {s.queue && hasVisits ? (
+        <div className="dash-row dash-row-analytics">
+          <div className="chart-card">
+            <p>{copy.visitsTrend}</p>
+            <p className="chart-caption">{copy.visitsTrendCaption}</p>
+            <BarChart
+              values={data.trend.map((t) => t.visits)}
+              labels={days}
+              titles={dates}
+              valueLabels={data.trend.map((t) => String(t.visits))}
+              label={copy.visitsTrend}
+              hrefs={data.trend.map((t) => (toReport ? `${toReport}?date=${t.date}` : undefined))}
+            />
+          </div>
+          {data.topDoctors.length > 0 ? (
+            <div className="chart-card">
+              <p>{copy.topDoctors}</p>
+              <p className="chart-caption">{copy.topDoctorsCaption}</p>
+              <ol className="dash-bars">
+                {data.topDoctors.map((d) => (
+                  <li key={d.doctorCode}>
+                    {toReport ? (
+                      <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorCode)}`}>
+                        {d.doctor} · {d.visits}
+                      </Link>
+                    ) : (
+                      <span>
+                        {d.doctor} · {d.visits}
+                      </span>
                     )}
-                  />
-                </div>
-              ) : null}
+                    <span className="dash-bar-track" aria-hidden="true">
+                      <span
+                        className="dash-bar-fill"
+                        style={{ width: `${(d.visits / busiest) * 100}%` }}
+                      />
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+          {s.money && mixTotal > 0 ? (
+            <div className="chart-card">
+              <p>{copy.paymentMix}</p>
+              <p className="chart-caption">{copy.paymentMixCaption}</p>
+              <div className="chart-donut-row">
+                <Donut
+                  slices={data.paymentMix.map((m) => ({
+                    name: m.mode,
+                    value: m.amountPaise,
+                    href: toReport
+                      ? `${toReport}?paymentMode=${encodeURIComponent(m.code)}`
+                      : undefined,
+                  }))}
+                  label={copy.paymentMix}
+                />
+                <ul className="chart-legend type-label">
+                  {data.paymentMix.map((m, i) => (
+                    <li key={m.mode}>
+                      <span className={`chart-dot ${sliceClass(i)}`} aria-hidden="true" />
+                      {toReport ? (
+                        <Link href={`${toReport}?paymentMode=${encodeURIComponent(m.code)}`}>
+                          {m.mode} · {formatPaise(m.amountPaise)}
+                        </Link>
+                      ) : (
+                        <>
+                          {m.mode} · {formatPaise(m.amountPaise)}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           ) : null}
         </div>
-        <div className="pd-col">
-          {s.queue || s.approvals || data.ipd ? <Attention data={data} /> : null}
-          {s.queue && hasVisits ? (
-            <>
-              {s.money && mixTotal > 0 ? (
-                <div className="chart-card tone-violet">
-                  <p>{copy.paymentMix}</p>
-                  <p className="chart-caption">{copy.paymentMixCaption}</p>
-                  <div className="chart-donut-row">
-                    <Donut
-                      slices={data.paymentMix.map((m) => ({
-                        name: m.mode,
-                        value: m.amountPaise,
-                        href: toReport
-                          ? `${toReport}?paymentMode=${encodeURIComponent(m.code)}`
-                          : undefined,
-                      }))}
-                      label={copy.paymentMix}
-                    />
-                    <ul className="chart-legend type-label">
-                      {data.paymentMix.map((m, i) => (
-                        <li key={m.mode}>
-                          <span className={`chart-dot ${sliceClass(i)}`} aria-hidden="true" />
-                          {toReport ? (
-                            <Link href={`${toReport}?paymentMode=${encodeURIComponent(m.code)}`}>
-                              {m.mode} · {formatPaise(m.amountPaise)}
-                            </Link>
-                          ) : (
-                            <>
-                              {m.mode} · {formatPaise(m.amountPaise)}
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ) : null}
-              {data.topDoctors.length > 0 ? (
-                <div className="chart-card tone-amber">
-                  <p>{copy.topDoctors}</p>
-                  <p className="chart-caption">{copy.topDoctorsCaption}</p>
-                  <ol className="chart-legend type-label">
-                    {data.topDoctors.map((d) => (
-                      <li key={d.doctorCode}>
-                        {toReport ? (
-                          <Link href={`${toReport}?doctor=${encodeURIComponent(d.doctorCode)}`}>
-                            {d.doctor} · {d.visits}
-                          </Link>
-                        ) : (
-                          <>
-                            {d.doctor} · {d.visits}
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </div>
+      ) : null}
+      <div className="dash-row dash-row-bottom">
+        {s.queue && hasVisits && s.money ? (
+          <div className="chart-card">
+            <p>{copy.collectionTrend}</p>
+            <p className="chart-caption">{copy.collectionTrendCaption}</p>
+            <LineChart
+              values={data.trend.map((t) => t.collectionPaise ?? 0)}
+              labels={days}
+              titles={dates}
+              valueLabels={data.trend.map((t) => shortAmount(t.collectionPaise ?? 0))}
+              tipValues={data.trend.map((t) => formatPaise(t.collectionPaise ?? 0))}
+              label={copy.collectionTrend}
+              hrefs={data.trend.map((t) => (toReport ? `${toReport}?date=${t.date}` : undefined))}
+            />
+          </div>
+        ) : null}
+        {s.queue || s.approvals || data.ipd ? <Attention data={data} /> : null}
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
-import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
+import type { ReactNode } from 'react';
+import { PageHeader } from '@/components/ui/page-header';
 import { BILLING_MODULE } from '@/config/billing';
 import { firstSectionRoute, SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
@@ -63,23 +64,20 @@ export function QuickLinks({
   displayName,
   branchName,
   hospitalName,
+  actions,
 }: {
   displayName: string;
   branchName: string;
   hospitalName: string;
+  actions?: ReactNode;
 }) {
   return (
-    <section className="section-stack" aria-label={copy.title}>
-      <div className="page-hero">
-        <div className="flex flex-col gap-[var(--space-2)]">
-          <WorkspaceEyebrow />
-          <h1 className="type-title">{greetingFor(displayName)}</h1>
-          <div className="flex flex-wrap gap-[var(--space-2)]">
-            <span className="hero-chip">{branchName}</span>
-            <span className="hero-chip">{hospitalName}</span>
-          </div>
-        </div>
-      </div>
+    <section aria-label={copy.title}>
+      <PageHeader
+        title={greetingFor(displayName)}
+        description={`${branchName} · ${hospitalName}`}
+        actions={actions}
+      />
     </section>
   );
 }

@@ -13,6 +13,7 @@ export function StatCard({
   href,
   onClick,
   className,
+  icon,
 }: {
   label: string;
   value: ReactNode;
@@ -20,13 +21,23 @@ export function StatCard({
   href?: string;
   onClick?: () => void;
   className?: string;
+  /** A decorative icon in a tinted tile beside the number (the dashboard tiles). */
+  icon?: ReactNode;
 }) {
-  const body = (
+  const text = (
     <>
       <span className="kit-stat-label">{label}</span>
       <span className="kit-stat-value">{value}</span>
       {hint ? <span className="kit-stat-hint">{hint}</span> : null}
     </>
+  );
+  const body = icon ? (
+    <>
+      {icon}
+      <span className="kit-stat-main">{text}</span>
+    </>
+  ) : (
+    text
   );
   const classes = cn('kit-stat', className);
   if (href) {

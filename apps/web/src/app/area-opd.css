@@ -1,0 +1,73 @@
+/* opd screens: area styles of the design system. Semantic tokens only. */
+
+/* The token of a visit: a small chip, as in the queue of the reference. */
+.opd-token {
+  display: inline-block;
+  align-self: flex-start;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-fg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The patient band of the vitals and consultation screens: the person, then the facts side by side.
+   It wraps by the room it has, so no width is fixed for a phone or a tablet. */
+.opd-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+}
+.opd-band-person {
+  flex: 2 1 14rem;
+  min-width: 0;
+}
+.opd-band-fact {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline-start: var(--sp-3);
+  border-inline-start: var(--border-width) solid var(--border);
+}
+.opd-band-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-inline-start: auto;
+}
+
+/* Vitals in the consultation: bordered tiles, coloured name, large reading. */
+.consult-page .consult-vitals-tile {
+  border: var(--border-width) solid var(--border);
+  background: var(--surface-2);
+}
+.consult-page .consult-vitals-label {
+  color: var(--info-fg);
+  font-weight: 600;
+}
+.consult-page .consult-vitals-value {
+  font-size: var(--font-size-section);
+  font-variant-numeric: tabular-nums;
+}
+
+/* three queue tiles from a tablet up: one row, so none sits alone beside a hole */
+@media (width >= 40rem) {
+  .opd-queue-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width < 40rem) {
+  .opd-band-fact {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  /* three queue tiles: the last one takes the whole second row */
+  .opd-queue-stats > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+}

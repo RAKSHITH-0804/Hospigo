@@ -25,20 +25,24 @@ export function VisitHeader({ visit }: { visit: ClinicalVisit }) {
   const p = visit.patient;
   return (
     <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-[var(--space-4)]">
-        <div className="min-w-0">
+      <CardContent className="opd-band">
+        <div className="opd-band-person">
           <p className="type-heading font-medium">{p.name}</p>
           <p className="type-label text-muted-foreground">
             {copy.patient.uhid} {p.uhid} · {genderLabel(p.gender)} · {ageText(p.ageYears)}
           </p>
-          <p className="type-label text-muted-foreground">
-            {copy.patient.doctor}: {visit.doctor.name} · {copy.patient.visitDate}:{' '}
-            {formatDateOnly(visit.visitDate)}
-          </p>
         </div>
-        <div className="flex items-center gap-[var(--space-3)]">
+        <p className="opd-band-fact">
+          <span className="type-small text-muted-foreground">{copy.patient.doctor}</span>
+          <span className="type-label-strong">{visit.doctor.name}</span>
+        </p>
+        <p className="opd-band-fact">
+          <span className="type-small text-muted-foreground">{copy.patient.visitDate}</span>
+          <span className="type-label-strong">{formatDateOnly(visit.visitDate)}</span>
+        </p>
+        <div className="opd-band-end">
           {visit.token ? (
-            <span className="type-stat font-medium" aria-label={copy.patient.token}>
+            <span className="opd-token type-stat" aria-label={copy.patient.token}>
               {tokenText(visit.token.label, visit.status)}
             </span>
           ) : null}

@@ -151,7 +151,9 @@ export function OpdQueue({
       header: copy.colToken,
       cell: (v) => (
         <div className="flex flex-col">
-          <span className="type-label-strong">{v.token?.label ?? EMPTY_VALUE}</span>
+          <span className={v.token ? 'opd-token' : 'type-label-strong'}>
+            {v.token?.label ?? EMPTY_VALUE}
+          </span>
           {v.visitDate !== data.date && v.status !== 'COMPLETED' ? (
             <span className="type-small text-destructive">
               {fill(copy.fromEarlier, { date: formatDateOnly(v.visitDate) })}
@@ -317,7 +319,7 @@ export function OpdQueue({
           </>
         }
       />
-      <div className="kit-card-grid">
+      <div className="kit-card-grid opd-queue-stats">
         <StatCard label={copy.cardWaiting} value={waiting} hint={copy.cardHint} />
         <StatCard label={copy.cardWithDoctor} value={inConsultation} hint={copy.cardHint} />
         <StatCard label={copy.cardCompleted} value={completed} hint={copy.cardHintToday} />

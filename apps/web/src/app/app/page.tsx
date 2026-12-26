@@ -25,14 +25,14 @@ export default async function StaffDashboardPage({
   const all = params?.branch === 'ALL' && session.canSwitchBranch === true;
 
   return (
-    <div className="stack gap-[var(--space-3)]">
+    <div className="dash-home">
       {unavailable ? (
-        <p role="status" className="type-label text-destructive">
+        <p role="status" className="dash-notice tone-rose">
           {sessionConfig.errorModuleUnavailable}
         </p>
       ) : null}
       {noPermission ? (
-        <p role="status" className="type-label text-destructive">
+        <p role="status" className="dash-notice tone-rose">
           {sessionConfig.errorNoPermission}
         </p>
       ) : null}
@@ -40,9 +40,15 @@ export default async function StaffDashboardPage({
         displayName={session.displayName}
         branchName={session.activeBranchName?.trim() || '—'}
         hospitalName={session.hospitalName?.trim() || staffCopy.brand}
+        actions={
+          session.canSwitchBranch === true ? (
+            <AllBranchesToggle href="/app" active={all} />
+          ) : undefined
+        }
       />
-      {session.canSwitchBranch === true ? <AllBranchesToggle href="/app" active={all} /> : null}
+      {/* the key draws it again when the toggle changes, so the numbers match the choice */}
       <DashboardInsights
+        key={all ? 'all' : 'one'}
         allBranches={all}
         permissions={session.permissions ?? []}
         billingOn={(session.enabledModules ?? []).some((m) => m.code === BILLING_MODULE)}

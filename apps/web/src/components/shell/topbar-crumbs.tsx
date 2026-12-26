@@ -3,6 +3,7 @@
 import * as navigation from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
+import { staffCopy } from '@/config/staff-copy';
 
 /**
  * The breadcrumb of the top bar: hospital / section / the page the person is on. The last part is read from the
@@ -21,7 +22,9 @@ export function TopbarCrumbs({ crumbs }: { crumbs: readonly Crumb[] }) {
     const frame = requestAnimationFrame(() => {
       const current = document.querySelector<HTMLElement>('.shell-nav [aria-current="page"]');
       const h1 = document.querySelector<HTMLElement>('main h1');
-      setPage((current?.textContent ?? h1?.textContent ?? '').replace(/\d+$/, '').trim());
+      // the home page's title is a greeting, so it is named here when no menu item is current
+      const home = pathname === '/app' ? staffCopy.nav.dashboard : undefined;
+      setPage((current?.textContent ?? home ?? h1?.textContent ?? '').replace(/\d+$/, '').trim());
     });
     return () => cancelAnimationFrame(frame);
   }, [pathname, search]);

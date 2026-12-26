@@ -6,6 +6,16 @@
 @import './kit.css';
 @import './pharmacy-billing.css';
 @import './form-blocks.css';
+@import './area-dashboard.css';
+@import './area-patients.css';
+@import './area-opd.css';
+@import './area-ipd.css';
+@import './area-billing.css';
+@import './area-pharmacy.css';
+@import './area-radiology.css';
+@import './area-admin.css';
+@import './area-settings.css';
+@import './area-portal.css';
 
 /* `dark:` utilities follow the theme attribute on <html> (screen only, like the dark tokens). */
 @custom-variant dark {

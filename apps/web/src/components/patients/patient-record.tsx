@@ -86,6 +86,7 @@ export function PatientRecord({
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
       <PageHeader
+        className="patient-band"
         title={patient.name}
         description={line}
         backHref="/app/patients"

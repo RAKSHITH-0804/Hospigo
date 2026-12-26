@@ -50,6 +50,7 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
   return (
     <div className="flex flex-col gap-[var(--space-3)]" data-testid="visit-paid">
       <PageHeader
+        className="patient-band"
         title={copy.title}
         description={`${visit.patient.name} · ${visit.patient.uhid}`}
         backHref={patientPath}
