@@ -1,0 +1,60 @@
+screen_id,status,evidence
+SET-047,verified,light-1366/390-_app_settings_pharmacy_profile.png
+SET-048,verified,light-390-_app_settings_pharmacy_licences.png (no-profile state only)
+SET-049,verified,light-1366-_app_settings_pharmacy_numbering.png
+SET-050,verified,light-1366-_app_settings_pharmacy_rules.png
+SET-051,verified,light-390-_app_settings_pharmacy_prescriptions.png
+SET-052,verified,light-1366-_app_settings_pharmacy_stock.png
+SET-053,verified,light-1366-_app_settings_pharmacy_orders.png
+PH-080,verified,light-1366-_app_pharmacy_tab_reports.png
+PH-081,verified,light-1366/390-_app_pharmacy_tab_reports.png
+PH-082,implemented,inherits shared design; not rendered
+PH-083,implemented,inherits shared design; not rendered
+PH-084,implemented,inherits shared design; not rendered
+PH-085,implemented,inherits shared design; not rendered
+PH-086,implemented,inherits shared design; not rendered
+PH-087,implemented,inherits shared design; not rendered
+PH-088,verified,report-other-1366.png (empty state only)
+PH-089,implemented,inherits shared design; not rendered
+PH-090,verified,light-1366/390-_app_pharmacy_tab_medicines.png
+PH-091,verified,dlg-medicine-1366.png; dlg-medit-390.png
+PH-092,verified,missing-gst-390.png
+PH-093,implemented,inherits shared design; not rendered
+PH-100,verified,data-suppliers-1366.png
+PH-101,verified,dlg-supplier-390.png
+PH-110,verified,light-1366/390-_app_pharmacy_tab_stock.png
+PH-111,verified,dlg-batch-390.png (list behind)
+PH-112,verified,dlg-receipt-1366.png
+PH-113,verified,dlg-receive-filled-1366.png; final-dark-receive.png
+PH-114,verified,dlg-batch-1366.png
+PH-115,verified,dlg-receipt-390.png
+PH-116,verified,dlg-receipt-1366.png (empty panels only)
+PH-120,verified,light-1366-_app_pharmacy_tab_opening.png; w1920-opening.png
+PH-121,implemented,inherits shared design; not rendered
+PH-122,implemented,inherits shared design; not rendered
+PH-130,verified,dlg-podetail-1366.png (list); data-orders-390.png
+PH-131,verified,dlg-po-1366.png; dlg-po-filled-390.png
+PH-132,verified,dlg-podetail-390.png
+PH-133,verified,dlg-pocancel-1366.png (cancel; close not seen)
+PH-134,verified,dlg-delivery-390.png
+PH-135,verified,dlg-price-390.png (empty state)
+PH-136,verified,final-po-print.png
+PH-140,verified,dark-390-_app_pharmacy_tab_transfers.png (empty state)
+PH-141,verified,dlg-transfer-1366.png
+PH-142,implemented,inherits shared design; not rendered
+PH-150,verified,final-changes-1366.png
+PH-151,verified,dlg-writeoff-390.png
+PH-152,implemented,inherits shared design; not rendered
+PH-153,implemented,shared design; supplier returns list not rendered with data
+PH-154,verified,dlg-supret-1366.png
+PH-155,implemented,inherits shared design; not rendered
+PH-156,verified,dlg-count-1366.png (audit section)
+PH-157,verified,audit-1366.png; audit-390.png
+PH-160,not-applicable,deprecated address; redirects to /app/settings/upload-lists (checked in browser)
+PH-170,verified,light-1366/390-_app_settings_pharmacy_profile.png
+PH-171,verified,light-390-_app_settings_pharmacy_licences.png (no-profile state only)
+PH-172,verified,light-1366-_app_settings_pharmacy_numbering.png
+PH-173,verified,light-1366-_app_settings_pharmacy_rules.png
+PH-174,verified,light-390-_app_settings_pharmacy_prescriptions.png
+PH-175,verified,light-1366-_app_settings_pharmacy_stock.png
+PH-176,verified,light-1366-_app_settings_pharmacy_orders.png

@@ -338,4 +338,16 @@ describe('Investigations: receipts', () => {
     render(<ReceiptsList initial={null} initialErrorCode="UNAVAILABLE" canRefund={false} />);
     expect(screen.getByRole('alert')).toBeTruthy();
   });
+
+  it('keeps the section tabs on screen when the list cannot be loaded', () => {
+    render(
+      <ReceiptsList
+        tabs={<nav aria-label="sections" />}
+        initial={null}
+        initialErrorCode="UNAVAILABLE"
+        canRefund={false}
+      />,
+    );
+    expect(screen.getByRole('navigation', { name: 'sections' })).toBeTruthy();
+  });
 });

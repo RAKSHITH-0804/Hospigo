@@ -28,8 +28,8 @@ const status = staffCopy.pharmacy.billing.paymentStatus;
 const kinds = staffCopy.pharmacy.billing.saleKind;
 
 const STATUS_VARIANT: Record<string, BadgeVariant> = {
-  PAID: 'navy',
-  PART_PAID: 'info',
+  PAID: 'success',
+  PART_PAID: 'warning',
   UNPAID: 'neutral',
 };
 

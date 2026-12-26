@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField } from '@/components/ui/field';
@@ -114,7 +114,7 @@ export function RadiologyTotals({
           {copy.show}
         </Button>
         <a
-          className="type-label text-primary underline-offset-4 hover:underline"
+          className={buttonVariants({ variant: 'outline' })}
           href={`${RADIOLOGY_ROUTES.summaryExport}?${query}`}
         >
           {copy.export}
@@ -122,7 +122,7 @@ export function RadiologyTotals({
       </form>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div aria-busy={loading || undefined} className="section-stack">
-        <div className="stat-grid stat-grid-row">
+        <div className="stat-grid stat-grid-row radiology-totals-grid">
           <StatCard label={copy.cards.scans} value={data.totals.scans} />
           <StatCard label={copy.cards.billed} value={formatPaise(data.totals.billedPaise)} />
           <StatCard label={copy.cards.refunded} value={formatPaise(data.totals.refundedPaise)} />
@@ -204,7 +204,7 @@ export function RadiologyTotals({
               <CardTitle>{copy.waitingTitle}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="stat-grid stat-grid-row">
+              <div className="stat-grid stat-grid-row radiology-waiting">
                 <StatCard label={copy.toScan} value={data.waiting.toScan} />
                 <StatCard label={copy.inProgress} value={data.waiting.inProgress} />
                 <StatCard label={copy.toReport} value={data.waiting.toReport} />

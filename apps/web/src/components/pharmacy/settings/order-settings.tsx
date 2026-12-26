@@ -48,7 +48,7 @@ export function OrderSettings() {
 
   if (!settings) return null;
   return (
-    <section className="form-card" aria-label={s.title}>
+    <section className="form-card ph-order-settings" aria-label={s.title}>
       <CardHeading className="type-section-title">{s.title}</CardHeading>
       <CheckField label={s.approval} help={s.approvalHint}>
         <input

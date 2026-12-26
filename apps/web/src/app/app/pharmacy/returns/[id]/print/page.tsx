@@ -110,12 +110,18 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
           <tbody>
             {r.lines.map((l) => (
               <tr key={l.lineNo}>
-                <td>{l.medicineName}</td>
-                <td>{l.batchNumber}</td>
-                <td>{unitText(l.unit, l.quantity)}</td>
-                <td className="pb-num">{l.gstRateBp === null ? '' : gstText(l.gstRateBp)}</td>
-                <td className="pb-num">{formatPaise(l.amountPaise)}</td>
-                <td>{what(l.disposition)}</td>
+                <td data-label={copy.columns.medicine} data-name>
+                  {l.medicineName}
+                </td>
+                <td data-label={copy.columns.batch}>{l.batchNumber}</td>
+                <td data-label={copy.columns.qty}>{unitText(l.unit, l.quantity)}</td>
+                <td className="pb-num" data-label={copy.columns.gst}>
+                  {l.gstRateBp === null ? '' : gstText(l.gstRateBp)}
+                </td>
+                <td className="pb-num" data-label={copy.columns.amount}>
+                  {formatPaise(l.amountPaise)}
+                </td>
+                <td data-label={copy.columns.what}>{what(l.disposition)}</td>
               </tr>
             ))}
           </tbody>

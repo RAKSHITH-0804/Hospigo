@@ -58,7 +58,7 @@ export default async function PurchaseOrderPrintPage({
         </Link>
       </div>
       <section
-        className="visit-receipt"
+        className="visit-receipt ph-po-print"
         aria-label={copy.heading.replace('{number}', order.number)}
       >
         <p className="visit-receipt-hospital type-heading font-semibold">{hospitalName}</p>

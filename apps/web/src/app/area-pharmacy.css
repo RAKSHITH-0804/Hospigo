@@ -1,1 +1,168 @@
 /* pharmacy screens: area styles of the design system. Semantic tokens only. */
+
+/* -- pharmacy back office (stock, masters, reports, settings panels) -- */
+
+/* Opening stock: the three "how it works" steps sit side by side and stack on a narrow screen. */
+[data-testid='os-how'] .pd-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-testid='os-how'] .pd-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* A field that stands alone is not stretched across the whole card. */
+[data-testid='pb-reports'] > .pb-filters > :only-child,
+.ph-order-settings .form-grid {
+  width: 100%;
+  max-width: 28rem;
+}
+
+/* Receive goods: the supplier picker is not a field shell, so it takes the same three rows. */
+.ph-receive-head > :not(.field-shell) {
+  grid-row: span 3;
+  align-content: start;
+}
+
+/* the basket columns give way before the panel does (the remove button stays inside at 1366 and on a tablet) */
+@media (min-width: 48rem) {
+  .pb-lines-head,
+  .pb-line {
+    grid-template-columns:
+      minmax(0, 3fr) var(--size-pb-unit-field) var(--size-pb-qty-field)
+      minmax(0, 1fr) 3rem minmax(0, 1.2fr) 2.75rem;
+  }
+}
+
+/* -- pharmacy counter and selling screens -- */
+/* a very wide screen: the design's three columns (customer, medicines and basket, bill and payment) */
+@media (min-width: 100rem) {
+  .pb-counter > .pb-counter-main {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.7fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .pb-counter > .pb-counter-main > .pb-lock > * {
+    grid-column: 2;
+  }
+  .pb-counter > .pb-counter-main > .pb-lock > section[aria-labelledby='pb-customer-title'] {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  /* the middle column is narrower here: a basket line wraps as it does on a phone */
+  .pb-counter-main .pb-lines-head {
+    display: none;
+  }
+  .pb-counter-main .pb-line {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+/* Stock changes: the search is wide enough to read what it searches by. */
+.page-toolbar > .ph-shelf-search {
+  width: 100%;
+  max-width: 28rem;
+}
+
+/* -- pharmacy counter: return lines and the bill on a phone screen -- */
+/* the return line has its own columns: the two choices and the quantity never sit on each other */
+.pb-return-lines select {
+  width: 100%;
+  min-width: 0;
+}
+/* "what happens to it" is a long choice: it gets the whole of its column (its own row on a phone) */
+.pb-return-lines .pb-line > div:has(select):last-child {
+  width: 100%;
+}
+@media (min-width: 48rem) {
+  .pb-return-head,
+  .pb-return-lines .pb-line {
+    grid-template-columns:
+      minmax(0, 2fr) var(--size-pb-unit-field) var(--size-pb-qty-field)
+      minmax(0, 1.4fr);
+  }
+}
+/* the labels belong to the phone layout only, never to paper or a wide screen */
+.pb-bill-table td.pb-num[data-label]::before {
+  content: none;
+}
+/* screen only, paper keeps the table: on a phone each bill line is a labelled block so no column is cut off */
+@media screen and (width < 40rem) {
+  .pb-bill-table,
+  .pb-bill-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .pb-bill-table thead {
+    position: absolute;
+    width: var(--border-width);
+    height: var(--border-width);
+    clip-path: inset(50%);
+  }
+  .pb-bill-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-2);
+    padding-block: var(--space-2);
+    border-bottom: var(--border-width) solid var(--border);
+  }
+  .pb-bill-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  /* the medicine name takes the whole first row */
+  .pb-bill table td[data-name] {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .pb-bill-table td[data-label]::before,
+  .pb-bill-table td.pb-num[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+  }
+}
+
+/* Purchase order print: the column headings do not run into each other. */
+.ph-po-print .visit-receipt-lines :is(th, td):not(:last-child) {
+  padding-inline-end: var(--space-2);
+}
+
+/* Pharmacy dashboard: six money tiles sit in balanced rows (three and three, or all six), never five and one. */
+@media (width >= 40rem) {
+  .pd-tiles-extra:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (width >= 100rem) {
+  .pd-tiles-extra:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Plain-text bill on screen: its padding counts inside the width, so the paper block never passes the page edge. */
+@media screen {
+  .pb-bill-text {
+    box-sizing: border-box;
+    width: calc(var(--pb-chars, 80) * 1ch + var(--sp-3) * 2 + var(--border-width) * 2);
+  }
+}
+/* on a narrow phone the price heading wraps instead of passing the paper's edge (the amounts stay whole) */
+@media screen and (width < 30rem) {
+  .ph-po-print .visit-receipt-lines th.visit-receipt-amount {
+    white-space: normal;
+  }
+}

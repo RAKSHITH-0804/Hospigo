@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ReportReviewButton } from '@/components/opd/report-review';
 import { ReportLink } from '@/components/radiology/report-forms';
 import { ErrorState } from '@/components/states/error-state';
@@ -50,11 +50,14 @@ const STEP_VARIANT = {
  * for the report buttons).
  */
 export function ScanStatusList({
+  tabs,
   initial,
   initialErrorCode,
   canOpenReport,
   canRaiseReportReview = false,
 }: {
+  /** The sections of the page, drawn under its heading. */
+  tabs?: ReactNode;
   initial: ScanStatusResponse | null;
   initialErrorCode: string | null;
   canOpenReport: boolean;
@@ -116,7 +119,14 @@ export function ScanStatusList({
   }, [filter, q, doctorId, sort, page, tick]);
 
   if (!data) {
-    return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
+    // the heading and the section tabs stay, so a failed load never traps the person on this section
+    return (
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
+        {tabs}
+        <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />
+      </div>
+    );
   }
   const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
 
@@ -287,6 +297,7 @@ export function ScanStatusList({
   return (
     <div className="section-stack content-container-inner" aria-busy={loading}>
       <PageHeader title={copy.title} description={copy.description} />
+      {tabs}
       <div className="cluster-end">
         <FilterTabs
           label={copy.filtersLabel}

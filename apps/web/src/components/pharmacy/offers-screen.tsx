@@ -87,7 +87,7 @@ export function OffersScreen({ initial }: { initial: Paged<OfferRow> | null }) {
       id: 'status',
       header: copy.columns.status,
       cell: (r) => (
-        <Badge variant={r.active ? 'navy' : 'neutral'}>{r.active ? copy.on : copy.off}</Badge>
+        <Badge variant={r.active ? 'success' : 'neutral'}>{r.active ? copy.on : copy.off}</Badge>
       ),
     },
     {

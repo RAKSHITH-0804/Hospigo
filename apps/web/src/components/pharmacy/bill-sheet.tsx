@@ -106,16 +106,22 @@ export function BillSheet({
         <tbody>
           {data.lines.map((l, i) => (
             <tr key={i}>
-              <td>{unitText(l.unit, l.quantity)}</td>
-              <td>
+              <td data-label={copy.columns.qty}>{unitText(l.unit, l.quantity)}</td>
+              <td data-label={copy.columns.particulars} data-name>
                 {l.medicineName}
                 {l.manufacturer ? <span className="pb-bill-small"> {l.manufacturer}</span> : null}
               </td>
-              <td>{l.batchNumber}</td>
-              <td>{l.expiryText}</td>
-              <td className="pb-num">{formatPaise(l.ratePaise)}</td>
-              <td className="pb-num">{l.gstRateBp === null ? '' : gstText(l.gstRateBp)}</td>
-              <td className="pb-num">{formatPaise(l.lineTotalPaise)}</td>
+              <td data-label={copy.columns.batch}>{l.batchNumber}</td>
+              <td data-label={copy.columns.exp}>{l.expiryText}</td>
+              <td className="pb-num" data-label={copy.columns.rate}>
+                {formatPaise(l.ratePaise)}
+              </td>
+              <td className="pb-num" data-label={copy.columns.gst}>
+                {l.gstRateBp === null ? '' : gstText(l.gstRateBp)}
+              </td>
+              <td className="pb-num" data-label={copy.columns.amount}>
+                {formatPaise(l.lineTotalPaise)}
+              </td>
             </tr>
           ))}
         </tbody>

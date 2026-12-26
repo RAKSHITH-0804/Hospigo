@@ -206,6 +206,7 @@ function ShelfPanel({ onChanged }: { onChanged: () => void }) {
     <div className="section-stack">
       <FormActions className="page-toolbar">
         <SearchBox
+          className="ph-shelf-search"
           label={c.searchLabel}
           placeholder={c.searchPlaceholder}
           value={q}

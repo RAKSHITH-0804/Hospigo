@@ -167,7 +167,7 @@ export function ReceiveGoodsModal({
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <fieldset disabled={saving} className="section-stack">
-          <div className="form-grid">
+          <div className="form-grid ph-receive-head">
             {supplier ? (
               <div className="flex flex-col gap-[var(--space-1)]">
                 <span className="type-label">{copy.supplier}</span>

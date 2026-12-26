@@ -103,12 +103,14 @@ export default async function DuesReceiptPrintPage({
           <tbody>
             {r.payments.map((p, i) => (
               <tr key={i}>
-                <td>{p.saleNumber}</td>
-                <td>
+                <td data-label={copy.bill}>{p.saleNumber}</td>
+                <td data-label={copy.mode}>
                   {p.modeName}
                   {p.referenceNo ? ` (${p.referenceNo})` : ''}
                 </td>
-                <td className="pb-num">{formatPaise(p.amountPaise)}</td>
+                <td className="pb-num" data-label={copy.amount}>
+                  {formatPaise(p.amountPaise)}
+                </td>
               </tr>
             ))}
           </tbody>

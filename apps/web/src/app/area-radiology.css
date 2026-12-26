@@ -1,1 +1,76 @@
 /* radiology screens: area styles of the design system. Semantic tokens only. */
+
+/* The sections of Investigations: a row of links under the page heading. */
+.investigations-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Money in the two-by-two tiles of the dashboard stays whole: it shrinks with its tile. */
+.radiology-pairs .kit-stat {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.radiology-pairs .kit-stat-value {
+  font-size: clamp(1rem, 12cqi, 1.8125rem);
+  white-space: nowrap;
+}
+
+/* Scan status: the three times wrap inside a narrow card instead of holding a fixed width. */
+.scan-status-table .scan-times {
+  max-inline-size: 100%;
+}
+
+.scan-status-table .scan-times-line {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Number tiles of the dashboard and the totals: balanced rows, no tile left alone. */
+@media (40rem <= width < 80rem) {
+  .radiology-tiles:has(> :nth-child(6):last-child),
+  .radiology-totals-grid:has(> :nth-child(6):last-child),
+  .radiology-totals-grid:has(> :nth-child(9):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .radiology-totals-grid:has(> :nth-child(8):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 80rem) {
+  .radiology-tiles:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .radiology-totals-grid:has(> :nth-child(8):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .radiology-totals-grid:has(> :nth-child(9):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (width < 40rem) {
+  .scan-status-table .scan-times {
+    inline-size: auto;
+  }
+}
+
+/* The three "Waiting now" numbers stay on one row once there is room for them. */
+@media (width >= 40rem) {
+  .radiology-waiting:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Even the narrowest phone takes two count tiles to a row (counts are short numbers). */
+@media (width < 40rem) {
+  .radiology-tiles:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

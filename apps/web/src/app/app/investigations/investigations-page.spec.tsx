@@ -40,13 +40,21 @@ jest.mock('@/lib/print/server', () => ({
   fetchPrintValues: jest.fn(async () => []),
 }));
 jest.mock('@/components/opd/tests-to-bill', () => ({
-  TestsToBill: (props: Record<string, unknown>) => (
-    <div data-testid="tests" data-props={JSON.stringify(props)} />
+  // the list draws the section tabs under its own heading
+  TestsToBill: ({ tabs, ...props }: Record<string, unknown>) => (
+    <>
+      {tabs as ReactNode}
+      <div data-testid="tests" data-props={JSON.stringify(props)} />
+    </>
   ),
 }));
 jest.mock('@/components/investigations/receipts-list', () => ({
-  ReceiptsList: (props: Record<string, unknown>) => (
-    <div data-testid="receipts" data-props={JSON.stringify(props)} />
+  // the list draws the section tabs under its own heading
+  ReceiptsList: ({ tabs, ...props }: Record<string, unknown>) => (
+    <>
+      {tabs as ReactNode}
+      <div data-testid="receipts" data-props={JSON.stringify(props)} />
+    </>
   ),
 }));
 jest.mock('@/components/opd/visit-receipt', () => ({

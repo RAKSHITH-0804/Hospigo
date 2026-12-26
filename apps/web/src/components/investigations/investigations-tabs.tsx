@@ -32,10 +32,7 @@ export function InvestigationsTabs({
     return null;
   }
   return (
-    <nav
-      aria-label={copy.label}
-      className="flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
-    >
+    <nav aria-label={copy.label} className="investigations-tabs">
       {items.map((item) => (
         <Link
           key={item.tab}

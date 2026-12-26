@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { ErrorState } from '@/components/states/error-state';
@@ -31,10 +31,13 @@ const paging = staffCopy.pagination;
  * Billing, Refunds and approvals). A bill with a finished scan says why no refund can be asked. The API checks every call again.
  */
 export function ReceiptsList({
+  tabs,
   initial,
   initialErrorCode,
   canRefund,
 }: {
+  /** The sections of the page, drawn under its heading. */
+  tabs?: ReactNode;
   initial: ReceiptsResponse | null;
   initialErrorCode: string | null;
   canRefund: boolean;
@@ -85,7 +88,14 @@ export function ReceiptsList({
   }, [q, page, tick]);
 
   if (!data) {
-    return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
+    // the heading and the section tabs stay, so a failed load never traps the person on this section
+    return (
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
+        {tabs}
+        <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />
+      </div>
+    );
   }
   const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
 
@@ -190,6 +200,7 @@ export function ReceiptsList({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.title} description={copy.description} />
+      {tabs}
       <SearchBox
         label={copy.searchLabel}
         placeholder={copy.searchPlaceholder}

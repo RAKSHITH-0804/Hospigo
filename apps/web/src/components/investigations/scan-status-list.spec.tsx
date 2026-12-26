@@ -169,4 +169,16 @@ describe('Investigations, Scan status (read-only)', () => {
     render(<ScanStatusList initial={null} initialErrorCode="UNAVAILABLE" canOpenReport />);
     expect(screen.getByRole('button')).toBeTruthy();
   });
+
+  it('keeps the section tabs on screen when the list cannot be loaded', () => {
+    render(
+      <ScanStatusList
+        tabs={<nav aria-label="sections" />}
+        initial={null}
+        initialErrorCode="UNAVAILABLE"
+        canOpenReport
+      />,
+    );
+    expect(screen.getByRole('navigation', { name: 'sections' })).toBeTruthy();
+  });
 });

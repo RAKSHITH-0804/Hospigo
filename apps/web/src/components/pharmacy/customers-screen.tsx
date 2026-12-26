@@ -141,7 +141,9 @@ export function CustomersScreen({
       header: copy.columns.status,
       hideOnPhone: true,
       cell: (r) => (
-        <Badge variant={r.active ? 'navy' : 'neutral'}>{r.active ? copy.active : copy.off}</Badge>
+        <Badge variant={r.active ? 'success' : 'neutral'}>
+          {r.active ? copy.active : copy.off}
+        </Badge>
       ),
     },
     ...(canWrite

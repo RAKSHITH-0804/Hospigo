@@ -2,7 +2,14 @@
 
 import { Alert } from '@/components/ui/alert';
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { TestsBillPanel } from '@/components/opd/tests-bill-panel';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
@@ -61,6 +68,7 @@ const asRows = (items: PendingVisit[]): Row[] => items.map((i) => ({ ...i, id: i
  * list on screen. The Investigations page passes the calls that bill lab tests and scans together.
  */
 export function TestsToBill({
+  tabs,
   initial,
   paymentModes,
   refreshSeconds,
@@ -69,6 +77,8 @@ export function TestsToBill({
   canCreateScanOrder = false,
   scansLocked = false,
 }: {
+  /** The sections of the page, drawn under its heading. */
+  tabs?: ReactNode;
   initial: PendingTestsResponse;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
   refreshSeconds: number;
@@ -213,6 +223,7 @@ export function TestsToBill({
           </>
         }
       />
+      {tabs}
       <p className="type-small text-muted-foreground" role="status">
         {fill(copy.summary, { count: items.length })} ·{' '}
         {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
