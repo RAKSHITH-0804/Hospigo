@@ -42,15 +42,6 @@ export type ShellNavGroup = {
   items: ShellNavItem[];
 };
 
-function matchNavItem(items: ShellNavItem[], pathname: string): ShellNavItem | undefined {
-  return items
-    .filter((item) => {
-      const own = item.match ?? item.href;
-      return pathname === own || pathname.startsWith(`${own}/`);
-    })
-    .sort((a, b) => (b.match ?? b.href).length - (a.match ?? a.href).length)[0];
-}
-
 /** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
 function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
   const labels = staffCopy.nav.groups;
@@ -371,7 +362,9 @@ export function AppShell({
   }, []);
 
   const flatItems = flattenGroups(resolvedGroups);
-  const currentItem = matchNavItem(flatItems, pathname);
+  // the same rule as the sidebar, so the breadcrumb never names another item than the highlighted one
+  const currentHref = activeMainHref(pathname, flatItems);
+  const currentItem = flatItems.find((item) => item.href === currentHref);
   const homeHref = flatItems[0]?.href;
   const crumbs: Crumb[] = [];
   if (hospitalText) {

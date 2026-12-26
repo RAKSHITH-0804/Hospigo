@@ -5,6 +5,10 @@
 
 export type MainNavTarget = { href: string; match?: string };
 
+/** The HQ home is the hospitals list: besides itself it owns only the hospital pages, never the other /admin pages. */
+const HQ_HOME = '/admin';
+const HQ_HOME_OWNS = `${HQ_HOME}/hospitals`;
+
 /** The main menu: the item with the longest address that is the page itself or a parent of it ("/app" only as itself). */
 export function activeMainHref(
   pathname: string,
@@ -15,7 +19,11 @@ export function activeMainHref(
   let bestLength = -1;
   for (const { href, match } of items) {
     const own = match ?? href;
-    const hit = own === '/app' ? path === '/app' : path === own || path.startsWith(`${own}/`);
+    const parent = own === HQ_HOME ? HQ_HOME_OWNS : own;
+    const hit =
+      own === '/app'
+        ? path === '/app'
+        : path === own || path === parent || path.startsWith(`${parent}/`);
     if (hit && own.length > bestLength) {
       best = href;
       bestLength = own.length;

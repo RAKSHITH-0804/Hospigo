@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageIcon } from '@/components/ui/page-icon';
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 import { staffCopy } from '@/config/staff-copy';
 
 const copy = staffCopy.settings.help;
+
+/** The id of a help that the page around already tells in its own block: that block is not repeated. */
+export const HelpToldContext = createContext<string | undefined>(undefined);
 
 /**
  * The "About this page" block of a settings page: what the page is, how to set it, an example and
@@ -33,6 +36,7 @@ export function SettingsHelp({
 }) {
   const page = own ?? copy.pages[pageId];
   const [open, setOpen] = useState(false);
+  const told = useContext(HelpToldContext);
 
   const toggle = page ? (
     <Button
@@ -64,7 +68,7 @@ export function SettingsHelp({
     );
   }
 
-  if (!page) {
+  if (!page || told === pageId) {
     return null;
   }
 

@@ -167,7 +167,9 @@ export function PrintSheet({
 }) {
   const byKey = itemsByKey(items);
   const valuesOnly = template.mode === 'PREPRINTED';
-  const sheetStyle: CSSProperties = {
+  const sheetStyle: CSSProperties & { '--sheet-width': string } = {
+    // the paper width again, for the stylesheet: a narrow screen scales the sheet by it
+    '--sheet-width': `${template.pageWidthMm}mm`,
     width: `${template.pageWidthMm}mm`,
     height: `${template.pageHeightMm}mm`,
     fontSize: `${template.layout.fontSizePt}pt`,

@@ -660,7 +660,11 @@ a.kpi-link:focus-visible {
 }
 .chart-bar-value {
   position: absolute;
-  inset-inline: -0.25rem;
+  /* centred on its bar, on the card's own colour: never read against a bar */
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  background: var(--card);
   bottom: 100%;
   margin-bottom: 0.125rem;
   font-size: 0.6875rem;

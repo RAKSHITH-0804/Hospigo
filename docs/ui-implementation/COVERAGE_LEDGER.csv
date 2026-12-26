@@ -1,0 +1,379 @@
+screen_id,module,screen_name,kind,route,source_status,status,evidence
+IPD-001,IPD,IPD section tabs,view,/app/ipd/*,Fully implemented,verified,ipd-care: light-390-_app_ipd.png (tabs on phone); light-1366-_app_ipd.png (sidebar children)
+IPD-002,IPD,IPD dashboard,page,/app/ipd,Fully implemented,verified,ipd-care: light-1366/390-_app_ipd.png; 320/768/1024/1920 no overflow; dark-390/768 nurse shots show no permission only
+IPD-003,IPD,Bed board,page,/app/ipd/beds,Fully implemented,verified,ipd-care: light-1366-_app_ipd_beds.png; light-768-_app_ipd_beds.png; light-1920-_app_ipd_beds.png
+IPD-004,IPD,Allot a bed (dialog),dialog,/app/ipd/beds,Fully implemented,verified,ipd-care: light-1366-dlg-allot.png; dark-390-dlg-allot.png
+IPD-005,IPD,Admissions list,page,/app/ipd/admissions,Fully implemented,verified,ipd-care: light-1366/390-_app_ipd_admissions.png; light-1024
+IPD-006,IPD,New admission,page,/app/ipd/admissions/new,Fully implemented,verified,ipd-care: light-1366-_app_ipd_admissions_new.png; light-320-_app_ipd_admissions_new.png
+IPD-007,IPD,Admitted but deposit not saved (recovery view),view,/app/ipd/admissions/new,Fully implemented,implemented,billing: inherits shared design; recovery view not triggered
+IPD-009,IPD,Bed picker,view,/app/ipd/admissions/new,Fully implemented,verified,"ipd-care: light-1366-dlg-allot.png (category picker); free-bed grid used to admit, shared styles"
+IPD-010,IPD,Patient file: Overview tab,tab,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-_app_ipd_admissions_<id>.png; light-390; context band added
+IPD-011,IPD,Patient file: Orders tab,tab,/app/ipd/admissions/[id],Partially implemented,verified,ipd-care: x-orders.png; dark-390-tab-orders.png
+IPD-012,IPD,Order tests and scans (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-order.png; dark-390-dlg-order.png
+IPD-013,IPD,Move outpatient test to admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,ipd-care: no outpatient test to move in seed data
+IPD-014,IPD,Cancel order / ask to cancel order (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: x-orderdlg-cancel.png
+IPD-015,IPD,Mark test done (confirm),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,ipd-care: no lab order offered Mark done in this data
+IPD-016,IPD,Patient file: Earlier results tab,tab,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-tab-earlier.png (empty state)
+IPD-017,IPD,Patient file: Charges tab,tab,/app/ipd/admissions/[id],Fully implemented,verified,billing: file-Charges-320.png; file-Charges-1366.png
+IPD-018,IPD,Add charge (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,billing: dlg-charge.png
+IPD-019,IPD,Give discount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,"billing: discount dialog opened at 390, overflow checked; screenshot dlg-discount.png"
+IPD-020,IPD,Reverse charge or discount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,billing: review dlg/dark-320-Reverse.png (charge reversal; discount reversal uses the same dialog)
+IPD-021,IPD,Take deposit (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,billing: dlg-deposit.png
+IPD-022,IPD,Request refund (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-023,IPD,Refund now (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,billing: dlg-refundnow.png; dlg-refundnow2.png
+IPD-024,IPD,Patient file: Billing tally tab,tab,/app/ipd/admissions/[id],Fully implemented,verified,billing: file-Billing-1366.png; file-Billing-320.png (overflow checked)
+IPD-025,IPD,Remove / take back / take off tally entry (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-026,IPD,Change visit amount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-027,IPD,Transfer bed (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-transfer.png; dark-390-dlg-transfer.png
+IPD-028,IPD,Change billing type (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-billing.png
+IPD-029,IPD,Edit admission details (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-edit.png; dark-390-dlg-edit.png
+IPD-030,IPD,Correct admission time (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-time.png
+IPD-031,IPD,Cancel admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,verified,ipd-care: light-1366-dlg-cancel.png; dark-390-dlg-cancel.png
+IPD-032,IPD,Ask to cancel admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,implemented,ipd-care: seeded receptionist has no IPD permission on this stack
+IPD-033,IPD,IPD approvals,page,/app/ipd/refunds,Fully implemented,verified,billing: appr-1366.png; dark-390-_app_ipd_refunds.png
+IPD-034,IPD,Approve refund (dialog),dialog,/app/ipd/refunds,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-035,IPD,Decline refund (dialog),dialog,/app/ipd/refunds,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-036,IPD,Approve or decline cancel request (dialog),dialog,/app/ipd/refunds,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-037,IPD,Billing tally to sign,page,/app/ipd/tally,Fully implemented,verified,ipd-care: light-1024-_app_ipd_tally.png (non-doctor state only; signing list not seen)
+IPD-038,IPD,Visiting doctor: my patients,view,/app/ipd/tally,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-039,IPD,New inpatient scan reports,page,/app/ipd/reports,Fully implemented,verified,billing: reports-390.png (empty state only)
+IPD-040,IPD,Old IPD setup address,view,/app/ipd/setup,Deprecated,not-applicable,"ipd-care: deprecated address, redirect only"
+IPD-041,IPD,IPD setup (settings),page,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-setup.png; review: top/light-768 and 320/390 settings ipd-setup (the 768 top-bar overflow is fixed)
+IPD-042,IPD,Add / edit room category (dialog),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-dlg-cat.png
+IPD-043,IPD,Change room rate (dialog),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-dlg-rate.png; dark-390-dlg-rate.png
+IPD-044,IPD,Add / edit ward or room (dialog),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-dlg-ward.png; dark-390-dlg-ward.png
+IPD-045,IPD,Add beds (dialog),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-dlg-beds.png
+IPD-046,IPD,Bed switch off / remove (dialog),dialog,/app/settings/ipd-setup,Fully implemented,implemented,ipd-care: bed switch off dialog not opened
+IPD-047,IPD,Remove category or ward (confirm),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: x-dlg-remove.png
+IPD-048,IPD,Consultant visit fee (dialog),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-dlg-fee.png
+IPD-049,IPD,Procedures card,view,/app/settings/ipd-setup,Fully implemented,verified,"ipd-care: light-1366-dlg-fee.png (card behind, empty)"
+IPD-050,IPD,Add / rename / price procedure (dialogs),dialog,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: review dlg/light-390-Add_procedure.png (add only; rename and price dialogs not opened)
+IPD-051,IPD,Move lab test to procedures (2 steps),wizard-step,/app/settings/ipd-setup,Fully implemented,implemented,ipd-care: review dlg/light-390-Move_from_lab_tests.png shows step 1 only; step 2 not seen
+IPD-052,IPD,IP number restart card,view,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-setup.png
+IPD-053,IPD,"Refund-alone limit, back-dating and earlier-results cards",view,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-setup.png
+IPD-054,IPD,Visiting doctors card,view,/app/settings/ipd-setup,Fully implemented,implemented,ipd-care: card below the captured area
+IPD-055,IPD,Link / unlink visiting doctor login (dialog),dialog,/app/settings/ipd-setup,Fully implemented,implemented,ipd-care: dialog not opened
+IPD-056,IPD,"Deposit receipt (print, A5)",print,/print/ipd/receipts/[id],Fully implemented,verified,auth-portal-profile-print: print/deposit-print.png
+IPD-057,IPD,"Admission slip (print, A5)",print,/print/ipd/admissions/[id]/slip,Fully implemented,verified,auth-portal-profile-print: print/slip-dark-1366.png; slip-print.png
+IPD-058,IPD,Billing module: IPD deposit receipts list,view,/app/billing/bills?list=deposits,Fully implemented,verified,billing: dep-320.png; dep-1366.png
+IPD-059,IPD,Billing module: inpatient deposit refunds section,view,/app/billing/refunds,Fully implemented,verified,billing: refunds-1366.png
+IPD-060,IPD,Radiology work list: inpatient scan / Not done,view,/app/radiology/worklist,Fully implemented,implemented,"ipd-care: radiology work list, radiology area"
+IPD-061,IPD,Notification bell: IPD items,view,(app shell),Fully implemented,implemented,ipd-care: notification bell is shared shell
+IPD-062,IPD,Home dashboard: IPD attention items,view,/app,Fully implemented,implemented,ipd-care: home dashboard is the dashboard area
+IPD-063,IPD,Patient profile: IPD deposits card,view,/app/patients/[id],Partially implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+IPD-064,IPD,Doctor OPD page: own inpatient report alert,view,/app/opd,Fully implemented,implemented,ipd-care: OPD page alert is the OPD area
+IPD-065,IPD,"Planned: discharge, final bill, IPD sheets and nursing",view,none,Planned,not-applicable,"ipd-care: planned, not built"
+OPD-001,OPD,OPD queue,page,/app/opd,Fully implemented,verified,opd: light-1366-_app_opd.png; dark-390-_app_opd.png
+OPD-002,OPD,Waiting/Completed/All tabs and doctor filter,tab,/app/opd,Fully implemented,verified,opd: light-390-_app_opd.png; recq-light-1366.png
+OPD-003,OPD,Report review strip,view,/app/opd,Fully implemented,implemented,opd: same DataTable as queue; no report review data
+OPD-004,OPD,Edit reception symptoms (inline in queue),view,/app/opd,Fully implemented,implemented,opd: opd-queue.spec; not viewed
+OPD-005,OPD,Raise report review (from queue),dialog,/app/opd,Fully implemented,verified,opd: review-dialog-dark-390.png
+OPD-006,OPD,New visit (bill and token),page,/app/patients/[id]/visits/new,Fully implemented,verified,opd: newvisit-light-1366.png
+OPD-007,OPD,Payment lines (split payment),view,/app/patients/[id]/visits/new,Fully implemented,implemented,opd: new-visit specs; not viewed
+OPD-008,OPD,Visit created (after cash),view,/app/patients/[id]/visits/new?visit=<id>,Fully implemented,verified,opd: paid-light-1366.png
+OPD-009,OPD,Vitals,page,/app/opd/visits/[id]/vitals,Fully implemented,verified,opd: n/light-*-_vitals.png; light-1366-_vitals.png
+OPD-010,OPD,Consultation,page,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: dark-1366-_consult.png; light-390-_consult.png
+OPD-011,OPD,Vitals band in consultation,view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: dark-1366-_consult.png
+OPD-012,OPD,Consultation notes (type mode) and follow-up,view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: light-1366-_consult.png
+OPD-013,OPD,Pen writing page,view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: pen-light-390.png; pen-dark-1366.png
+OPD-014,OPD,Prescription editor,view,/app/opd/visits/[id]/consult,Fully implemented,implemented,opd: prescription-editor.spec; only header seen
+OPD-015,OPD,Tests (orders) box,view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: completed-light-1366.png (empty state only)
+OPD-016,OPD,Previous visits list,view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: waiting-light-1366.png (empty state only)
+OPD-017,OPD,Scans for this visit,view,/app/opd/visits/[id]/consult,Fully implemented,implemented,opd: no radiology scan data
+OPD-018,OPD,Report review context,view,/app/opd/visits/[id]/consult,Fully implemented,implemented,opd: no report review data
+OPD-019,OPD,"Completed consultation (locked), amendments and addenda",view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: completed-light-1366.png; admin/light-1366 consult
+OPD-020,OPD,Complete consultation confirmation,dialog,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: confirm-light-390.png
+OPD-021,OPD,Start consultation state (waiting visit),view,/app/opd/visits/[id]/consult,Fully implemented,verified,opd: waiting-light-1366.png
+OPD-022,OPD,Visit tests and bills,page,/app/opd/visits/[id]/tests,Fully implemented,verified,opd: vtests-light-390.png (empty state only)
+OPD-023,OPD,Tests to bill (moved),page,/app/opd/tests,Deprecated,implemented,opd: inherits shared design; not viewed
+OPD-024,OPD,OPD refund requests (outside Billing),page,/app/opd/refund-requests,Fully implemented,verified,opd: refunds-light-1366.png (empty state only)
+OPD-025,OPD,Prescription print,print,/print/opd/visits/[id]/prescription,Fully implemented,verified,auth-portal-profile-print: print2/rx-print.png; rx-dark-390.png
+OPD-026,OPD,Patient report print,print,/print/opd/visits/[id]/report,Fully implemented,verified,auth-portal-profile-print: print2/report-print.png; report-dark-1366.png
+OPD-027,OPD,Consultation fee receipt print,print,/print/opd/visits/[id]/receipt,Fully implemented,verified,auth-portal-profile-print: print/visitreceipt-print.png
+OPD-028,OPD,Tests receipt print,print,/print/opd/visits/[id]/tests/[billId]/receipt,Fully implemented,verified,auth-portal-profile-print: print2/testsreceipt-print.png; testsreceipt-dark-390.png (paper-width sheet is clipped/scrolls inside its box on a phone screen)
+OPD-101,Patients (OPD),Patients list and search,page,/app/patients,Fully implemented,verified,patients: light-1366-_app_patients.png; light-390-_app_patients.png; dark-320/768/1024/1920 patients
+OPD-102,Patients (OPD),Patient quick view panel,drawer,/app/patients,Fully implemented,verified,"patients: quickview-1366.png (phone: panel below list, not captured)"
+OPD-103,Patients (OPD),"Row actions (New visit, Print, Edit)",view,/app/patients,Fully implemented,verified,patients: light-1366-_app_patients.png; light-390-_app_patients.png
+OPD-104,Patients (OPD),Register patient,page,/app/patients/new,Fully implemented,verified,patients: light-1366-_app_patients_new.png; light-390-_app_patients_new.png; dark-1920-_app_patients_new.png
+OPD-105,Patients (OPD),Edit patient,page,/app/patients/[id]/edit,Fully implemented,verified,patients: dark-768-_app_patients_<id>_edit.png
+OPD-106,Patients (OPD),Same phone number strip,view,/app/patients/new,Fully implemented,verified,patients: samephone-1366.png
+OPD-107,Patients (OPD),Possible duplicate patient warning,view,/app/patients/new,Fully implemented,verified,patients: duplicate-1366.png
+OPD-108,Patients (OPD),Patient record (header and tabs),page,/app/patients/[id],Fully implemented,verified,patients: light-390-_app_patients_<id>.png; dark-1024-_app_patients_<id>.png
+OPD-109,Patients (OPD),Record: Overview tab,tab,/app/patients/[id],Fully implemented,verified,patients: light-1366-_app_patients_<id>.png
+OPD-110,Patients (OPD),Print menu,dialog,/app/patients,Fully implemented,verified,patients: printmenu-open-1366.png
+OPD-111,Patients (OPD),Record: Clinical history block,view,/app/patients/[id],Fully implemented,verified,patients: history-1366.png
+OPD-121,Patients (OPD),Patient file label,print,/print/patients/[id]/card,Fully implemented,verified,auth-portal-profile-print: print/card-print.png
+OPD-113,Patients (OPD),Record: Visits tab,tab,/app/patients/[id],Fully implemented,verified,patients: light-1366-_app_patients_<id>_tab_visits.png; waiting-visits-390.png
+OPD-114,Patients (OPD),Edit symptoms inline editor,view,/app/patients/[id],Fully implemented,verified,patients: symptoms-1366.png
+OPD-115,Patients (OPD),Consultation summary window,dialog,/app/patients/[id],Fully implemented,verified,patients: consult-390.png
+OPD-116,Patients (OPD),Record: Bills tab,tab,/app/patients/[id],Fully implemented,verified,patients: light-390-_app_patients_<id>_tab_bills.png; dark-320 tab_bills
+OPD-117,Patients (OPD),Refund or cancel-visit request window,dialog,/app/patients/[id],Fully implemented,verified,patients: refund-390.png; cancelvisit-1366.png
+OPD-118,Patients (OPD),Record: Reports tab,tab,/app/patients/[id],Fully implemented,verified,patients: reports-390.png (empty state only; populated list not seen)
+OPD-120,Patients (OPD),Report review window,dialog,/app/patients/[id],Fully implemented,verified,patients: review-390.png (no-match state only)
+BIL-001,Investigations,Investigations (tab switcher),page,/app/investigations,Fully implemented,verified,radiology: flow/light-1366-tobill.png; investigations-page.spec.tsx
+BIL-002,Investigations,Tests to bill (tab),tab,/app/investigations,Fully implemented,verified,radiology: flow/light-1366-billpanel.png; flow/light-390-billpanel.png
+BIL-003,Investigations,"Test bill panel (take payment, paid, declined)",view,/app/investigations,Fully implemented,verified,radiology: flow/light-1366-billpanel.png; flow/light-1366-billpanel-paid.png (declined state not seen)
+BIL-004,Investigations,New scan order window,dialog,/app/investigations,Fully implemented,implemented,radiology: New scan order button not available to any test login; new-scan-order.spec.tsx
+BIL-005,Investigations,Receipts (tab),tab,/app/investigations?tab=receipts,Fully implemented,verified,billing: light-1366/390-_app_investigations_tab_receipts.png (empty state only; no billed tests)
+BIL-007,Investigations,Scan status (tab),tab,/app/investigations?tab=status,Fully implemented,verified,radiology: after/light-390-_app_investigations_tab_status.png; after/dark-1366-_app_investigations_tab_status.png
+BIL-012,Investigations,Investigation bill receipt,print,/print/investigations/bills/[id]/receipt,Fully implemented,verified,auth-portal-profile-print: print/invreceipt-print.png; invreceipt-dark-390.png (same phone clipping)
+BIL-008,Lab,Lab route (redirect),page,/app/lab,Deprecated,verified,radiology: after/light-1024-_app_lab.png
+BIL-020,Billing,Billing landing and section tabs,page,/app/billing,Fully implemented,verified,billing: light-1366-_app_billing_collection.png
+BIL-021,Billing,Daily collection report,tab,/app/billing/collection,Fully implemented,verified,billing: light-320/768 and dark-1366 collection_date_2026_12_26.png
+BIL-022,Billing,"Collection report print, PDF, CSV, Excel",print,/app/billing/collection,Fully implemented,implemented,auth-portal-profile-print: collection report export belongs to the billing screen; not rendered here
+BIL-023,Billing,Bills tab: list chooser and consultation bills,tab,/app/billing/bills,Fully implemented,verified,billing: light-1366/390-_app_billing_bills.png
+BIL-024,Billing,Bills: tests and scans receipts list,view,/app/billing/bills?list=tests,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+BIL-025,Billing,Bills: pharmacy bills list,view,/app/billing/bills?list=pharmacy,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+BIL-026,Billing,Bills: IPD deposit receipts,view,/app/billing/bills?list=deposits,Fully implemented,verified,billing: dep-320.png; dep-1366.png; dark-390/1024/1920 deposits (overflow checked)
+BIL-011,Billing,Refunds and approvals: OPD requests,tab,/app/billing/refunds,Fully implemented,verified,billing: refunds-1366.png (empty state only; no request rows)
+BIL-013,Billing,Refund decision (approve / reject inline),view,/app/billing/refunds,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+BIL-027,Billing,Refunds and approvals: inpatient deposit refunds,view,/app/billing/refunds,Fully implemented,verified,billing: refunds-1366.png; light-768-_app_billing_refunds.png
+BIL-028,Billing,Refunds and approvals: pharmacy returns,view,/app/billing/refunds,Fully implemented,verified,billing: refunds-1366.png (empty state only)
+BIL-030,Billing,Dues (pharmacy),tab,/app/billing/dues,Fully implemented,verified,billing: light-390-_app_billing_dues.png (empty state only)
+BIL-031,Billing,Customer dues and take payment windows,dialog,/app/billing/dues,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+BIL-010,Billing,Payment lines (split payment box),view,/app/investigations,Fully implemented,implemented,billing: inherits shared design and area-billing.css; not rendered
+SET-001,Settings,Settings index redirect,view,/app/settings,Fully implemented,verified,"settings: now the category hub: light/dark-1366+390-_app_settings.png; r-_app_{branchadmin,pharmacyadmin,radioadmin,reception}; patients-pages.spec.tsx"
+SET-002,Administration,Administration index redirect,view,/app/administration,Fully implemented,verified,admin-hq: redirects to Staff: light-1366-index.png
+SET-003,Settings,Settings/Administration section frame,view,/app/settings/[section],Fully implemented,verified,"settings: light-1366-_app_settings_opd_rules.png; light-390-_app_settings_opd_rules.png (settings frame); Administration frame unchanged, not opened"
+SET-004,Settings,Branding (hospital logo),page,/app/settings/branding,Fully implemented,verified,settings: light-1366-_app_settings_branding.png; light-390-_app_settings_branding.png
+SET-005,Settings,Printing (print designer),page,/app/settings/printing,Fully implemented,verified,settings: light-1366-_app_settings_printing.png; light-390-_app_settings_printing.png; dark-1366-_app_settings_printing.png
+SET-006,Settings,Print preview view,tab,/app/settings/printing,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-007,Settings,Design canvas and ribbon,tab,/app/settings/printing,Fully implemented,verified,settings: light-1366-_app_settings_printing.png; light-390-_app_settings_printing.png
+SET-008,Settings,Print values,page,/app/settings/print-values,Fully implemented,verified,settings: light-1366-_app_settings_print_values.png; light-390-_app_settings_print_values.png
+SET-009,Settings,Add/Edit print value dialog,dialog,/app/settings/print-values,Fully implemented,verified,settings: dlg-1366-_app_settings_print-values.png; dlg-390-_app_settings_print-values.png
+SET-010,Settings,Print library (choose design and logo),page,/app/settings/print-library,Fully implemented,verified,settings: light-1366-_app_settings_print_library.png; light-390-_app_settings_print_library.png (empty state only)
+SET-011,Settings,Design preview dialog,dialog,/app/settings/print-library,Fully implemented,implemented,settings: no design assigned on the test stack
+SET-012,Administration,Staff list,page,/app/administration/staff,Fully implemented,verified,"admin-hq: light-1366-staff.png, light-390-staff.png; dark-1024-staff.png; staff-admin.spec"
+SET-013,Administration,Employee code format card,view,/app/administration/staff,Fully implemented,verified,"admin-hq: light-1366-staff.png, light-390-staff.png"
+SET-014,Administration,Add/Edit staff dialog,dialog,/app/administration/staff,Fully implemented,verified,"admin-hq: light-1366-staff-add.png, light-390-staff-add.png"
+SET-015,Administration,Promotion (admin role) confirmation,dialog,/app/administration/staff,Fully implemented,implemented,admin-hq: not opened (needs a saved role change); staff-admin.spec
+SET-016,Administration,Switch-off confirm,dialog,/app/administration/staff,Fully implemented,verified,"admin-hq: light-1366-staff-off.png, light-390-staff-off.png"
+SET-017,Administration,Roles list,page,/app/administration/roles,Fully implemented,verified,"admin-hq: light-1366-roles.png, light-390-roles.png; ba/light-1366-roles.png"
+SET-018,Administration,Add/Edit role dialog,dialog,/app/administration/roles,Fully implemented,verified,"admin-hq: add form seen: light-1366-role-add.png, light-390-role-add.png"
+SET-019,Administration,Doctors list,page,/app/administration/doctors,Fully implemented,verified,"admin-hq: light-1366-doctors.png, light-390-doctors.png; dark-1366-doctors.png"
+SET-020,Administration,Edit doctor dialog (details and signature),dialog,/app/administration/doctors,Fully implemented,verified,"admin-hq: light-1366-doc-edit.png, light-390-doc-edit.png"
+SET-021,Administration,Doctor availability dialog,dialog,/app/administration/doctors,Fully implemented,verified,"admin-hq: light-1366-doc-avail.png, light-390-doc-avail.png"
+SET-022,Administration,Doctor leave requests dialog,dialog,/app/administration/doctors,Fully implemented,verified,"admin-hq: light-1366-doc-leave.png, light-390-doc-leave.png (empty list only)"
+SET-023,Settings,Patient registration fields,page,/app/settings/patient-registration,Fully implemented,verified,settings: light-1366-_app_settings_patient_registration.png; light-390-_app_settings_patient_registration.png
+SET-024,Settings,Add custom field form,view,/app/settings/patient-registration,Fully implemented,verified,settings: dlg-1366-_app_settings_patient-registration.png; dlg-390-_app_settings_patient-registration.png
+SET-025,Settings,Edit custom field panel,view,/app/settings/patient-registration,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-026,Settings,Patient numbers (UHID),page,/app/settings/patient-numbers,Fully implemented,verified,settings: light-1366-_app_settings_patient_numbers.png; light-390-_app_settings_patient_numbers.png
+SET-027,Settings,UHID format designer card,view,/app/settings/patient-numbers,Fully implemented,verified,settings: light-1366-_app_settings_patient_numbers.png; light-390-_app_settings_patient_numbers.png
+SET-028,Settings,UHID start number card,view,/app/settings/patient-numbers,Fully implemented,verified,settings: light-1366-_app_settings_patient_numbers.png; light-390-_app_settings_patient_numbers.png
+SET-029,Settings,OPD rules,page,/app/settings/opd-rules,Fully implemented,verified,settings: light-1366-_app_settings_opd_rules.png; light-390-_app_settings_opd_rules.png
+SET-030,Settings,Vitals fields,page,/app/settings/vitals-fields,Fully implemented,verified,settings: light-1366-_app_settings_vitals_fields.png; light-390-_app_settings_vitals_fields.png
+SET-031,Settings,Add/Edit vitals field dialog,dialog,/app/settings/vitals-fields,Fully implemented,verified,settings: dlg-1366-_app_settings_vitals-fields.png; dlg-390-_app_settings_vitals-fields.png
+SET-032,Settings,Tests (category and modality),page,/app/settings/tests,Fully implemented,verified,settings: light-1366-_app_settings_tests.png; light-390-_app_settings_tests.png
+SET-033,Settings,Edit test dialog,dialog,/app/settings/tests,Fully implemented,verified,settings: dlg-1366-_app_settings_tests.png; dlg-390-_app_settings_tests.png
+SET-034,Settings,Radiology suggestions panel and move confirm,view,/app/settings/tests,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-035,Settings,Prices,page,/app/settings/prices,Fully implemented,verified,settings: light-1366-_app_settings_prices.png; light-390-_app_settings_prices.png
+SET-036,Settings,Price editor (inline),view,/app/settings/prices,Fully implemented,verified,settings: dlg-1366-_app_settings_prices.png; dlg-390-_app_settings_prices.png
+SET-037,Settings,Price history panel,view,/app/settings/prices,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-038,Settings,Payment modes,page,/app/settings/payment-modes,Fully implemented,verified,settings: light-1366-_app_settings_payment_modes.png; light-390-_app_settings_payment_modes.png
+SET-039,Settings,Add/Edit payment mode dialog,dialog,/app/settings/payment-modes,Fully implemented,verified,settings: dlg-1366-_app_settings_payment-modes.png; dlg-390-_app_settings_payment-modes.png
+SET-040,Settings,Bill numbers (number series),page,/app/settings/bill-numbers,Fully implemented,verified,settings: light-1366-_app_settings_bill_numbers.png; light-390-_app_settings_bill_numbers.png
+SET-041,Settings,Number format dialog,dialog,/app/settings/bill-numbers,Fully implemented,verified,settings: dlg-1366-_app_settings_bill-numbers.png; dlg-390-_app_settings_bill-numbers.png
+SET-042,Settings,Start number dialog,dialog,/app/settings/bill-numbers,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-043,Settings,IP number reset dialog,dialog,/app/settings/bill-numbers,Fully implemented,implemented,settings: inherits shared design; not opened in the browser
+SET-044,Settings,Upload lists (Excel imports),page,/app/settings/upload-lists,Fully implemented,verified,settings: light-1366-_app_settings_upload_lists.png; light-390-_app_settings_upload_lists.png
+SET-045,Settings,Upload batch preview and result,wizard-step,/app/settings/upload-lists,Fully implemented,implemented,settings: no file uploaded on the test stack
+SET-046,IPD,IPD setup,page,/app/settings/ipd-setup,Fully implemented,verified,ipd-care: light-1366-setup.png; light-390-_app_settings_ipd_setup.png
+SET-047,Pharmacy,Pharmacy profile,page,/app/settings/pharmacy-profile,Fully implemented,verified,pharmacy-stock: light-1366/390-_app_settings_pharmacy_profile.png
+SET-048,Pharmacy,Pharmacy licences,page,/app/settings/pharmacy-licences,Fully implemented,verified,pharmacy-stock: light-390-_app_settings_pharmacy_licences.png (no-profile state only)
+SET-049,Pharmacy,Pharmacy numbering,page,/app/settings/pharmacy-numbering,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_numbering.png
+SET-050,Pharmacy,Pharmacy billing rules,page,/app/settings/pharmacy-rules,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_rules.png
+SET-051,Pharmacy,Pharmacy prescription validity,page,/app/settings/pharmacy-prescriptions,Fully implemented,verified,pharmacy-stock: light-390-_app_settings_pharmacy_prescriptions.png
+SET-052,Pharmacy,Pharmacy expiry warning,page,/app/settings/pharmacy-stock,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_stock.png
+SET-053,Pharmacy,Pharmacy order settings,page,/app/settings/pharmacy-orders,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_orders.png
+SET-054,Radiology,Radiology scans and prices,page,/app/settings/radiology-scans,Fully implemented,verified,radiology: after/light-390-_app_settings_radiology_scans.png
+SET-055,Radiology,Radiology contrast and film items,page,/app/settings/radiology-consumables,Fully implemented,verified,radiology: after/light-1366-_app_settings_radiology_consumables.png
+SET-056,Radiology,Radiology options (report sending),page,/app/settings/radiology-options,Fully implemented,verified,radiology: after/light-1366-_app_settings_radiology_options.png
+PH-001,Pharmacy,Pharmacy dashboard,page,/app/pharmacy,Fully implemented,verified,pharmacy-counter: dash-320-dark / dash-768-light / dash-1024-dark / dash-1920-light .png
+PH-002,Pharmacy,Setup checklist card,view,/app/pharmacy,Fully implemented,verified,pharmacy-counter: light-1366-_app_pharmacy.png
+PH-003,Pharmacy,Dashboard medicine stock search,view,/app/pharmacy,Fully implemented,implemented,pharmacy-counter: dashboard stock search not exercised
+PH-004,Pharmacy,Pharmacy mode sidebar and tab page shell,view,/app/pharmacy,Fully implemented,verified,pharmacy-counter: light-1366-_app_pharmacy.png; cust-768-light.png (collapsed rail)
+PH-010,Pharmacy,Prescriptions inbox,tab,/app/pharmacy?tab=inbox,Fully implemented,verified,pharmacy-counter: light-1366-_app_pharmacy_tab_inbox.png; inbox-320-dark.png (empty state only)
+PH-011,Pharmacy,Prescription detail and dispensing dialog,dialog,/app/pharmacy?tab=inbox,Fully implemented,implemented,pharmacy-counter: no prescription data on the stack
+PH-012,Pharmacy,Prescription view log,view,/app/pharmacy?tab=inbox,Fully implemented,implemented,pharmacy-counter: not opened
+PH-013,Pharmacy,Prescription print,print,/app/pharmacy/prescriptions/[id]/print,Fully implemented,implemented,auth-portal-profile-print: no prescription data; paper styles untouched
+PH-020,Pharmacy,Counter (new sale),page,/app/pharmacy/counter,Fully implemented,verified,pharmacy-counter: basket-1366-light / basket-1920-dark / basket-390-light / basket-320-light .png
+PH-021,Pharmacy,Counter filled from a prescription,view,/app/pharmacy/counter?rx=<id>,Fully implemented,implemented,pharmacy-counter: no prescription data
+PH-022,Pharmacy,Schedule register details dialog,dialog,/app/pharmacy/counter,Fully implemented,implemented,pharmacy-counter: no schedule H1/X medicine sold
+PH-023,Pharmacy,Sale complete panel,view,/app/pharmacy/counter,Fully implemented,verified,pharmacy-counter: done-1366.png
+PH-024,Pharmacy,Counter batch chooser,view,/app/pharmacy/counter,Fully implemented,verified,pharmacy-counter: review: batch-light-320.png
+PH-025,Pharmacy,Counter payment and credit panel,view,/app/pharmacy/counter,Fully implemented,verified,pharmacy-counter: quote-1366.png
+PH-026,Pharmacy,Counter customer panel,view,/app/pharmacy/counter,Fully implemented,verified,pharmacy-counter: quote-1366.png; basket-1920-dark.png
+PH-030,Pharmacy,Bills list,tab,/app/pharmacy?tab=bills,Fully implemented,verified,pharmacy-counter: bills-1366-light / bills-390-dark .png
+PH-031,Pharmacy,Bill detail dialog,dialog,/app/pharmacy?tab=bills,Fully implemented,verified,pharmacy-counter: billdlg-1366-light.png
+PH-032,Pharmacy,Bill print,print,/app/pharmacy/bills/[id]/print,Fully implemented,verified,pharmacy-counter: review: r0-dark-320.png (phone view after the label fix); r1-light-390.png then text-fixed-390.png (plain text)
+PH-040,Pharmacy,Return items of a bill,page,/app/pharmacy/returns/new?sale=<id>,Fully implemented,verified,pharmacy-counter: return-open-1366 / return-open-320 .png
+PH-041,Pharmacy,Refund step,wizard-step,/app/pharmacy/returns/new,Fully implemented,implemented,pharmacy-counter: refund step not reviewed
+PH-042,Pharmacy,Return done panel,view,/app/pharmacy/returns/new,Fully implemented,implemented,pharmacy-counter: return-done.png captured but not reviewed
+PH-043,Pharmacy,Returns list (credit notes),tab,/app/pharmacy?tab=returns,Fully implemented,verified,pharmacy-counter: returns-1366-light.png
+PH-044,Pharmacy,Credit note print,print,/app/pharmacy/returns/[id]/print,Fully implemented,verified,pharmacy-counter: review: r2-dark-320.png
+PH-050,Pharmacy,Customers list,tab,/app/pharmacy?tab=customers,Fully implemented,verified,pharmacy-counter: cust-768-light.png
+PH-051,Pharmacy,Add or edit customer dialog,dialog,/app/pharmacy?tab=customers,Fully implemented,verified,pharmacy-counter: review: e-customers-light-390.png (add form)
+PH-052,Pharmacy,Customer purchases dialog,dialog,/app/pharmacy?tab=customers,Fully implemented,implemented,pharmacy-counter: dialog not opened
+PH-060,Pharmacy,Dues (credit) list,tab,/app/pharmacy?tab=dues,Fully implemented,verified,pharmacy-counter: light-1366-_app_pharmacy_tab_dues.png (empty state only)
+PH-061,Pharmacy,Customer dues dialog,dialog,/app/pharmacy?tab=dues,Fully implemented,implemented,pharmacy-counter: no credit customer on the stack
+PH-062,Pharmacy,Take dues payment dialog,dialog,/app/pharmacy?tab=dues,Fully implemented,implemented,pharmacy-counter: no credit customer on the stack
+PH-063,Pharmacy,Dues receipt print,print,/app/pharmacy/dues/receipts/[id]/print,Fully implemented,implemented,auth-portal-profile-print: see pharmacy-counter fragment; not rendered here
+PH-070,Pharmacy,Offers list,tab,/app/pharmacy?tab=offers,Fully implemented,verified,pharmacy-counter: review: offers-light-390.png (empty list)
+PH-071,Pharmacy,Add or edit offer dialog,dialog,/app/pharmacy?tab=offers,Fully implemented,verified,pharmacy-counter: review: e-offers-dark-320.png (add form)
+PH-080,Pharmacy,Reports,tab,/app/pharmacy?tab=reports,Fully implemented,verified,pharmacy-stock: light-1366-_app_pharmacy_tab_reports.png
+PH-081,Pharmacy,Day collection,view,/app/pharmacy?tab=reports,Fully implemented,verified,pharmacy-stock: light-1366/390-_app_pharmacy_tab_reports.png
+PH-082,Pharmacy,Daily sales,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-083,Pharmacy,Payment modes,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-084,Pharmacy,GST summary,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-085,Pharmacy,Returns report,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-086,Pharmacy,Discounts report,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-087,Pharmacy,Price changes report,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-088,Pharmacy,Schedule register (H1/X),view,/app/pharmacy?tab=reports,Fully implemented,verified,pharmacy-stock: report-other-1366.png (empty state only)
+PH-089,Pharmacy,Stock value,view,/app/pharmacy?tab=reports,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-090,Pharmacy,Medicines master,tab,/app/pharmacy?tab=medicines,Fully implemented,verified,pharmacy-stock: light-1366/390-_app_pharmacy_tab_medicines.png
+PH-091,Pharmacy,Add or edit medicine dialog,dialog,/app/pharmacy?tab=medicines,Fully implemented,verified,pharmacy-stock: dlg-medicine-1366.png; dlg-medit-390.png
+PH-092,Pharmacy,Missing GST panel,view,/app/pharmacy?tab=medicines#missing-gst,Fully implemented,verified,pharmacy-stock: missing-gst-390.png
+PH-093,Pharmacy,Set GST in bulk dialog,dialog,/app/pharmacy?tab=medicines,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-100,Pharmacy,Suppliers,tab,/app/pharmacy?tab=suppliers,Fully implemented,verified,pharmacy-stock: data-suppliers-1366.png
+PH-101,Pharmacy,Add or edit supplier dialog,dialog,/app/pharmacy?tab=suppliers,Fully implemented,verified,pharmacy-stock: dlg-supplier-390.png
+PH-110,Pharmacy,Stock: shelf view,tab,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: light-1366/390-_app_pharmacy_tab_stock.png
+PH-111,Pharmacy,Stock: batches view,tab,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-batch-390.png (list behind)
+PH-112,Pharmacy,Stock: goods receipts view,tab,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-receipt-1366.png
+PH-113,Pharmacy,Receive goods dialog (purchase entry without order),dialog,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-receive-filled-1366.png; final-dark-receive.png
+PH-114,Pharmacy,Batch detail and adjustment dialog,dialog,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-batch-1366.png
+PH-115,Pharmacy,Goods receipt detail dialog,dialog,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-receipt-390.png
+PH-116,Pharmacy,Low stock and near expiry panels,view,/app/pharmacy?tab=stock,Fully implemented,verified,pharmacy-stock: dlg-receipt-1366.png (empty panels only)
+PH-120,Pharmacy,Opening stock import,tab,/app/pharmacy?tab=opening,Fully implemented,verified,pharmacy-stock: light-1366-_app_pharmacy_tab_opening.png; w1920-opening.png
+PH-121,Pharmacy,Opening stock preview card,view,/app/pharmacy?tab=opening,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-122,Pharmacy,Undo opening stock confirm,dialog,/app/pharmacy?tab=opening,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-130,Pharmacy,Purchase orders list,tab,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-podetail-1366.png (list); data-orders-390.png
+PH-131,Pharmacy,New or edit purchase order dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-po-1366.png; dlg-po-filled-390.png
+PH-132,Pharmacy,Purchase order detail dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-podetail-390.png
+PH-133,Pharmacy,Cancel or close order confirm,dialog,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-pocancel-1366.png (cancel; close not seen)
+PH-134,Pharmacy,Receive delivery against order dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-delivery-390.png
+PH-135,Pharmacy,Price history dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,verified,pharmacy-stock: dlg-price-390.png (empty state)
+PH-136,Pharmacy,Purchase order print,print,/app/pharmacy/purchase-orders/[id]/print,Fully implemented,verified,pharmacy-stock: final-po-print.png
+PH-140,Pharmacy,Branch transfers list,tab,/app/pharmacy?tab=transfers,Fully implemented,verified,pharmacy-stock: dark-390-_app_pharmacy_tab_transfers.png (empty state)
+PH-141,Pharmacy,New transfer dialog,dialog,/app/pharmacy?tab=transfers,Fully implemented,verified,pharmacy-stock: dlg-transfer-1366.png
+PH-142,Pharmacy,Transfer detail and receive dialog,dialog,/app/pharmacy?tab=transfers,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-150,Pharmacy,Stock changes: write off / dispose,tab,/app/pharmacy?tab=changes,Fully implemented,verified,pharmacy-stock: final-changes-1366.png
+PH-151,Pharmacy,Write off dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,verified,pharmacy-stock: dlg-writeoff-390.png
+PH-152,Pharmacy,Dispose expired dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-153,Pharmacy,Returns to supplier list,view,/app/pharmacy?tab=changes,Fully implemented,implemented,pharmacy-stock: shared design; supplier returns list not rendered with data
+PH-154,Pharmacy,New supplier return dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,verified,pharmacy-stock: dlg-supret-1366.png
+PH-155,Pharmacy,Supplier return detail dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,implemented,pharmacy-stock: inherits shared design; not rendered
+PH-156,Pharmacy,Stock count (audit) section,view,/app/pharmacy?tab=changes,Fully implemented,verified,pharmacy-stock: dlg-count-1366.png (audit section)
+PH-157,Pharmacy,Stock count dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,verified,pharmacy-stock: audit-1366.png; audit-390.png
+PH-160,Pharmacy,Old upload address,page,/app/pharmacy/upload,Deprecated,not-applicable,pharmacy-stock: deprecated address; redirects to /app/settings/upload-lists (checked in browser)
+PH-170,Pharmacy,Settings: pharmacy business profile,view,/app/settings/pharmacy-profile,Fully implemented,verified,pharmacy-stock: light-1366/390-_app_settings_pharmacy_profile.png
+PH-171,Pharmacy,Settings: drug licences,view,/app/settings/pharmacy-licences,Fully implemented,verified,pharmacy-stock: light-390-_app_settings_pharmacy_licences.png (no-profile state only)
+PH-172,Pharmacy,Settings: bill numbering,view,/app/settings/pharmacy-numbering,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_numbering.png
+PH-173,Pharmacy,Settings: billing rules,view,/app/settings/pharmacy-rules,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_rules.png
+PH-174,Pharmacy,Settings: prescription validity,view,/app/settings/pharmacy-prescriptions,Fully implemented,verified,pharmacy-stock: light-390-_app_settings_pharmacy_prescriptions.png
+PH-175,Pharmacy,Settings: expiring-soon window,view,/app/settings/pharmacy-stock,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_stock.png
+PH-176,Pharmacy,Settings: purchase orders,view,/app/settings/pharmacy-orders,Fully implemented,verified,pharmacy-stock: light-1366-_app_settings_pharmacy_orders.png
+PH-180,Pharmacy,Shifts and cash counters,view,none (no screen),Backend only,not-applicable,pharmacy-counter: no screen in source
+PH-181,Pharmacy,Department supply sale,view,none (no entry screen),Backend only,not-applicable,pharmacy-counter: no entry screen in source
+PH-182,Pharmacy,Stock availability hint in OPD prescription editor,view,OPD consultation,Fully implemented,implemented,pharmacy-counter: inherits shared design; OPD editor not opened
+AUTH-001,Authentication,Root redirect,view,/,Fully implemented,implemented,auth-portal-profile-print: redirect only; no UI of its own
+AUTH-002,Authentication,"Staff sign in (hospital and Indigo HQ, one form)",page,/login,Fully implemented,verified,auth-portal-profile-print: light/dark-1366/390-_login.png; 320-1920 no overflow
+AUTH-003,Authentication,Forgot password (Hospital tab / Indigo tab),page,/forgot-password,Fully implemented,verified,auth-portal-profile-print: dark-390-_forgot_password.png; 320-1920 no overflow
+AUTH-004,Authentication,Reset password,page,/reset-password,Fully implemented,verified,auth-portal-profile-print: reset/light-1366/390-_reset_password_t_abcdefghij.png (form; dummy link token; not submitted)
+AUTH-005,Authentication,Activate account,page,/activate,Fully implemented,verified,auth-portal-profile-print: reset/light-390-_activate_t_abcdefghij.png (form; dummy link token; not submitted)
+AUTH-006,Authentication,Invalid or expired link,view,/reset-password,Fully implemented,verified,auth-portal-profile-print: dark-1366-_activate.png
+AUTH-007,Authentication,Forced change password,page,/change-password,Fully implemented,verified,auth-portal-profile-print: doc/light-390-_change_password.png; 320-1920 no overflow
+AUTH-008,Authentication,Page not found,view,/not-found,Fully implemented,verified,auth-portal-profile-print: light-1366-_nope.png
+AUTH-009,Authentication,Post-sign-in landing redirect,view,/app/landing,Fully implemented,not-applicable,auth-portal-profile-print: redirect only and shows nothing
+PAT-001,Patient portal,Patient sign in - mobile number,wizard-step,/patient/login,Partially implemented,verified,auth-portal-profile-print: light-1366-_patient_login.png; 320-1920 no overflow
+PAT-002,Patient portal,Patient sign in - verification code,wizard-step,/patient/login,Partially implemented,verified,auth-portal-profile-print: flow-patient-code-390.png
+PAT-003,Patient portal,Patient home,page,/patient,Placeholder,implemented,auth-portal-profile-print: inherits shared public frame; not rendered (needs a patient one-time code)
+PAT-004,Patient portal,Public appointment booking (does not exist),view,none,Planned,not-applicable,auth-portal-profile-print: does not exist in the product; nothing invented
+SHELL-001,Shared shell,Staff app shell and main sidebar,view,/app,Fully implemented,verified,dashboard: superadmin light/dark-1366-_app.png; b-reception light-768-_app.png (collapsed rail)
+SHELL-002,Shared shell,Mobile navigation drawer,drawer,/app,Fully implemented,verified,dashboard: m/drawer.png
+SHELL-003,Shared shell,Top bar: back button and breadcrumbs,view,/app,Fully implemented,verified,dashboard: before/light-1366-_app_activity.png (back button and breadcrumbs); review: radiologist home now ends the crumbs with Dashboard (review/rl2/light-390-_app.png)
+SHELL-004,Shared shell,Branch switcher menu,dialog,/app,Fully implemented,implemented,dashboard: trigger seen in dashboard shots; menu not opened; unchanged
+SHELL-005,Shared shell,Read-only branch chip,view,/app,Fully implemented,verified,dashboard: doctor/light-1024-_app.png (read-only branch chip)
+SHELL-006,Shared shell,Notification bell panel,dialog,/app,Fully implemented,verified,dashboard: m/menu-bell.png
+SHELL-007,Shared shell,Rise toast (new refund/cancellation),view,/app,Fully implemented,implemented,dashboard: not triggered; unchanged shared design
+SHELL-008,Shared shell,Account (user) menu,dialog,/app,Fully implemented,verified,dashboard: m/menu-account.png
+SHELL-009,Shared shell,Pharmacy-mode sidebar,view,/app/pharmacy,Fully implemented,verified,dashboard: m/light-1366-_app_pharmacy.png
+SHELL-010,Shared shell,Radiology-mode sidebar,view,/app/radiology,Fully implemented,verified,dashboard: m/light-1366-_app_radiology.png
+SHELL-011,Shared shell,Settings-mode sidebar,view,/app/settings,Fully implemented,verified,dashboard: m/light-1366-_app_settings.png
+SHELL-012,Dashboard,Dashboard,page,/app,Fully implemented,verified,dashboard: superadmin/b-superadmin/b-reception/doctor shots at 320-1920 light and dark
+SHELL-013,Dashboard,"Dashboard ""All my branches"" toggle",view,/app?branch=ALL,Partially implemented,verified,dashboard: c/dark-1366-_app_branch_ALL.png
+SHELL-023,Shared shell,No-permission / module-off notices,view,/app,Fully implemented,verified,dashboard: c/dark-1366-_app_notice_module_unavailable.png; a/light-*-_app_notice_no_permission.png; shell.spec.tsx
+SHELL-022,Shared shell,Route loading skeletons,view,/app,Fully implemented,verified,dashboard: load/light-1366-_app.png (dashboard skeleton); route loading.tsx unchanged and not captured
+SHELL-014,Activity log,Hospital activity log,page,/app/activity,Fully implemented,verified,dashboard: before/light-1366-_app_activity.png; c/dark-390 and light-320/390/768 activity shots
+SHELL-015,My profile,My profile (hospital staff),page,/app/profile,Fully implemented,verified,auth-portal-profile-print: doc/light/dark-1366/390-_app_profile.png; tall/light-390-_app_profile.png; 320-1920 no overflow
+SHELL-016,My profile,Photo upload and square crop,dialog,/app/profile,Fully implemented,verified,auth-portal-profile-print: flow-crop-390.png; flow-crop-1366.png
+SHELL-017,My profile,"Change email (address + password, then code)",wizard-step,/app/profile,Fully implemented,verified,auth-portal-profile-print: flow-security-1366.png (first step; code step covered by account.spec.tsx)
+SHELL-018,My profile,Change password with emailed code,wizard-step,/app/profile,Fully implemented,verified,auth-portal-profile-print: flow-security-1366.png (first step; code step covered by account.spec.tsx)
+SHELL-019,My profile,Doctor printed details (+ preview),view,/app/profile,Fully implemented,verified,auth-portal-profile-print: tall/light-390-_app_profile.png
+SHELL-020,My profile,My leave requests,view,/app/profile,Fully implemented,verified,auth-portal-profile-print: tall/light-390-_app_profile.png
+SHELL-021,Printing,Patient card test print,print,/app/print/card-test,Fully implemented,verified,auth-portal-profile-print: print/cardtest-dark-390.png; cardtest-print.png
+HQ-001,Indigo HQ console,HQ shell and sidebar,view,/admin,Fully implemented,verified,"admin-hq: light-1366-hq-home.png, light-390-hq-home.png"
+HQ-002,Indigo HQ console,HQ home: KPIs and hospitals table,page,/admin,Fully implemented,verified,"admin-hq: light-1366-hq-home.png, light-390-hq-home.png; dark-1366-home.png"
+HQ-003,Indigo HQ console,Onboard hospital 1: hospital and branches,wizard-step,/admin/onboard,Fully implemented,verified,"admin-hq: light-1366-home/onboard shots: light-1366-onboard.png, dark-390-onboard.png"
+HQ-004,Indigo HQ console,Onboard 2: access codes and Super Admin,wizard-step,/admin/onboard,Fully implemented,verified,"admin-hq: light-1366-onb2.png, light-390-onb2.png"
+HQ-005,Indigo HQ console,Onboard 3: modules and create,wizard-step,/admin/onboard,Fully implemented,verified,admin-hq: light-1366-onb3.png (desktop only)
+HQ-006,Indigo HQ console,Onboard done: one-time password and codes,view,/admin/onboard,Fully implemented,implemented,admin-hq: not run: creating a hospital and account was not done; hq specs
+HQ-007,Indigo HQ console,"Hospital page (header, tabs) - Overview tab",page,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-overview.png, light-390-hosp-overview.png"
+HQ-008,Indigo HQ console,Branches tab,tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-branches.png, light-390-hosp-branches.png; light-1366-branch-table.png, light-390-branch-table.png"
+HQ-009,Indigo HQ console,Edit branch / New access code,dialog,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-branch-edit.png, light-390-branch-edit.png; light-1366-branch-code.png, light-390-branch-code.png"
+HQ-010,Indigo HQ console,Add branch,dialog,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-addbranch.png, light-390-hosp-addbranch.png"
+HQ-011,Indigo HQ console,Modules matrix tab,tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-modules.png, light-390-hosp-modules.png; light-768-h-modules.png"
+HQ-012,Indigo HQ console,Confirm switching a module off,dialog,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-modoff.png, light-390-modoff.png"
+HQ-013,Indigo HQ console,Starter masters block,view,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-whatsapp.png, light-1366-hosp-branches.png"
+HQ-014,Indigo HQ console,Hospital WhatsApp sender block,view,/admin/hospitals/[id],Partially implemented,verified,"admin-hq: light-1366-whatsapp.png, light-390-whatsapp.png"
+HQ-015,Indigo HQ console,Print design tab,tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-print.png, light-390-hosp-print.png; light-1366-print-sel.png, light-390-print-sel.png"
+HQ-016,Indigo HQ console,Terminology tab (read only),tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-terms.png, light-390-hosp-terms.png"
+HQ-017,Indigo HQ console,Data upload tab,tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-upload.png, light-390-hosp-upload.png (upload preview steps not run)"
+HQ-018,Indigo HQ console,Users tab (Super Admins / Admins),tab,/admin/hospitals/[id],Fully implemented,verified,"admin-hq: light-1366-hosp-users.png, light-390-hosp-users.png"
+HQ-019,Indigo HQ console,Unsaved module changes guard,dialog,/admin/hospitals/[id],Fully implemented,verified,admin-hq: light-1366-guard.png (desktop only)
+HQ-020,Indigo HQ console,Template library,page,/admin/library,Fully implemented,verified,"admin-hq: light-1366-library-add.png, light-390-library-add.png"
+HQ-021,Indigo HQ console,HQ print template designer,page,/admin/library/[id],Fully implemented,verified,"admin-hq: light-1366-designer.png, light-390-designer.png; light-320/768/1024/1920-designer.png"
+HQ-022,Indigo HQ console,Terminology editor,page,/admin/terminology,Fully implemented,verified,"admin-hq: light-390-_admin_terminology.png, dark-1366-term.png"
+HQ-023,Indigo HQ console,HQ employees,page,/admin/employees,Fully implemented,verified,"admin-hq: light-1366-employees.png, light-390-employees.png"
+HQ-024,Indigo HQ console,HQ activity log,page,/admin/activity,Partially implemented,verified,"admin-hq: light-1366-activity.png, light-390-activity.png; dark-390-activity.png"
+HQ-025,Indigo HQ console,HQ my profile,page,/admin/profile,Fully implemented,verified,"admin-hq: light-1366-profile.png, light-390-profile.png"
+HQ-026,Indigo HQ console,Coming later: System health,page,/admin/health,Placeholder,verified,"admin-hq: light-1366-health.png, light-390-health.png"
+HQ-027,Indigo HQ console,Coming later: Imports,page,/admin/imports,Placeholder,verified,"admin-hq: light-1366-imports.png, light-390-imports.png"
+HQ-028,Indigo HQ console,Coming later: Modules,page,/admin/modules,Placeholder,verified,"admin-hq: light-1366-modules.png, light-390-modules.png"
+HQ-029,Indigo HQ console,Coming later: HQ staff,page,/admin/staff,Placeholder,verified,"admin-hq: light-1366-hqstaff.png, light-390-hqstaff.png"
+HQ-030,Indigo HQ console,"Hospital radiology modalities (API only, no web screen)",view,/admin/hospitals/[id],Backend only,not-applicable,"admin-hq: API only, no web screen"
+RAD-001,Radiology,Radiology dashboard,page,/app/radiology,Fully implemented,verified,radiology: after/light-1366-_app_radiology.png; flow/dash-320.png
+RAD-002,Radiology,Scan work list,page,/app/radiology/worklist,Fully implemented,verified,radiology: light-1366-_app_radiology_worklist.png
+RAD-003,Radiology,Work list: To do tab,tab,/app/radiology/worklist,Fully implemented,verified,radiology: light-1366-_app_radiology_worklist.png
+RAD-004,Radiology,Work list: Done tab,tab,/app/radiology/worklist,Fully implemented,verified,radiology: flow/light-1366-worklist-done.png
+RAD-005,Radiology,Scan dialog: perform scan,dialog,/app/radiology/worklist,Fully implemented,verified,radiology: flow/light-390-scan-dialog.png
+RAD-006,Radiology,Scan dialog: not-done reason,view,/app/radiology/worklist,Fully implemented,implemented,radiology: not-done reason view not opened; radiology-screens.spec.tsx
+RAD-007,Radiology,Scan dialog: finished scan and report panel,dialog,/app/radiology/worklist,Fully implemented,verified,radiology: flow/light-1366-panel-reported.png; flow/light-390-scan-dialog-done.png
+RAD-008,Radiology,Report panel: upload file form,view,/app/radiology/worklist,Fully implemented,verified,radiology: flow/light-390-panel-form.png
+RAD-009,Radiology,Report panel: typed report form,view,/app/radiology/worklist,Fully implemented,implemented,radiology: typed form in the work list panel not opened (same component as RAD-016)
+RAD-010,Radiology,Report panel: versions list,view,/app/radiology/worklist,Fully implemented,implemented,radiology: versions list inside the work list panel not opened (same component as RAD-018)
+RAD-011,Radiology,Scan reports,page,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-reports-done.png
+RAD-012,Radiology,Reports: To report tab,tab,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-reports-todo.png
+RAD-013,Radiology,Reports: Reported tab,tab,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-reports-done.png; flow/light-390-reports-done.png
+RAD-014,Radiology,Upload report dialog,dialog,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-dlg-upload.png
+RAD-015,Radiology,New report version dialog,dialog,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-390-dlg-newversion.png
+RAD-016,Radiology,Type report dialog,dialog,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-390-dlg-type.png
+RAD-017,Radiology,Edit typed report / type new version dialog,dialog,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-dlg-edit.png
+RAD-018,Radiology,Report versions dialog,dialog,/app/radiology/reports,Fully implemented,verified,radiology: flow/light-1366-dlg-versions.png
+RAD-019,Radiology,Radiology totals,page,/app/radiology/totals,Fully implemented,verified,radiology: flow/light-1366-totals.png; after/dark-1366-_app_radiology_totals.png
+RAD-020,Radiology,Typed radiology report print sheet,print,/print/radiology/reports/[id],Fully implemented,verified,auth-portal-profile-print: print/radiology-print.png; radiology-dark-390.png
+RAD-021,Radiology,"Uploaded report file (view, download, print)",view,/api/staff/radiology/reports/[id]/file,Fully implemented,implemented,auth-portal-profile-print: uploaded report file is served by the API; no web layout
+NEW-auth-portal-profile-print-1,new,,,,,verified,auth-portal-profile-print: print/money-print.png; money-dark-390.png (/print/ipd/admissions/[id]/money)
+NEW-billing-1,new,,,,,verified,billing: Money statement print /print/ipd/admissions/[id]/money: light-320 money.png
+NEW-dashboard-1,new,,,,,verified,dashboard: before/light-1366-_nope_x.png; c/dark-390-_nope_x.png (not-found page; unchanged)
+NEW-dashboard-2,new,,,,,not-applicable,dashboard: app/app/landing: redirect only and shows nothing
+NEW-dashboard-3,new,,,,,verified,dashboard: fail/light-1366-_app.png (dashboard numbers could not load)
+NEW-ipd-care-1,new,,,,,implemented,"ipd-care: IPD loading skeletons (app/app/ipd/**/loading.tsx): shared design, not captured"
+NEW-ipd-care-2,new,,,,,implemented,"ipd-care: Add many rooms at once block in IPD setup: seen in light-390 setup shot, not exercised"
+NEW-opd-1,new,,,,,implemented,opd: Amend completed note panel (consult-amend-panel.tsx); only heading seen in admin/light-1366 consult
+NEW-opd-2,new,,,,,implemented,opd: Pen page discard / unsaved writing dialogs; pen-writing-page.spec
+NEW-opd-3,new,,,,,implemented,opd: Cancel-visit request from queue (refund-request-action.tsx); not viewed
+NEW-patients-1,new,,,,,verified,patients: billpreview-1366.png; light-390 visits_new (New visit page and payment)
+NEW-patients-2,new,,,,,verified,patients: paid-1366.png; paid-390.png; paidband-1366.png (New visit locked paid view)
+NEW-settings-1,new,,,,,verified,"settings: light-1366-_app_settings_opd_rules.png; light-390-_app_settings_opd_rules.png (breadcrumb, category selector, local nav; two selects on phone)"
+NEW-settings-2,new,,,,,verified,settings: dlg-1366-_app_settings_radiology-scans.png; dlg-390-_app_settings_radiology-scans.png
+NEW-settings-3,new,,,,,verified,settings: dlg-1366-_app_settings_radiology-consumables.png; dlg-390-_app_settings_radiology-consumables.png

@@ -7,10 +7,24 @@ import { AccountDetails } from '@/components/account/account-details';
 import { EmailChange } from '@/components/account/email-change';
 import { PasswordChange } from '@/components/account/password-change';
 import { SettingBlock } from '@/components/settings/setting-block';
-import { SettingsHelp } from '@/components/settings/settings-help';
+import { HelpToldContext, SettingsHelp, type HelpPage } from '@/components/settings/settings-help';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
 import type { AccountView } from '@/lib/staff/types';
+
+/** The account help, followed by every line of the other help when there is one. */
+function helpOfPage(moreId: string | undefined): HelpPage | undefined {
+  const pages = staffCopy.settings.help.pages;
+  const own = pages['account'];
+  const more = moreId ? pages[moreId] : undefined;
+  if (!own || !more) return own;
+  return {
+    what: `${own.what} ${more.what}`,
+    steps: [...own.steps, ...more.steps],
+    example: `${own.example} ${more.example}`,
+    good: [...own.good, ...more.good],
+  };
+}
 
 /**
  * "My profile" for every signed-in person: the identity card (photo and read-only facts), then the
@@ -21,12 +35,15 @@ export function AccountPage({
   initial,
   initialErrorCode,
   photoVersion = null,
+  moreHelpPageId,
   children,
 }: {
   initial: AccountView | null;
   initialErrorCode: string | null;
   /** Short tag of my current photo (from the session), or null. */
   photoVersion?: string | null;
+  /** Help of a role-specific part shown below: told in this page's one help block. */
+  moreHelpPageId?: string;
   children?: ReactNode;
 }) {
   const copy = staffCopy.account;
@@ -42,7 +59,7 @@ export function AccountPage({
   }
   return (
     <>
-      <SettingsHelp pageId="account" />
+      <SettingsHelp pageId="account" page={helpOfPage(moreHelpPageId)} />
       <PhotoBlock
         kind="HOSPITAL"
         userId={account.id}
@@ -72,7 +89,7 @@ export function AccountPage({
           <PasswordChange />
         </section>
       </div>
-      {children}
+      <HelpToldContext.Provider value={moreHelpPageId}>{children}</HelpToldContext.Provider>
     </>
   );
 }

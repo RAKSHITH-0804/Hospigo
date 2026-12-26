@@ -2825,6 +2825,37 @@ label.field-label {
   }
 }
 
+/* Phones: the breadcrumb takes its own line, so the page icon sits beside the title. */
+@media (width < 40rem) {
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--sp-3);
+  }
+  .page-header:has(> .page-icon) > div:has(> div > .kit-breadcrumb) {
+    display: contents;
+  }
+  .page-header:has(> .page-icon) > div > div:has(> .kit-breadcrumb) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > .page-icon {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > div > div:has(> h1) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > div > .page-header-text {
+    grid-column: 1 / -1;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > .page-header-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ===================================================== Design v1: shared primitives */
 [data-slot='badge'] {
   border-radius: 0.4rem;

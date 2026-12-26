@@ -34,6 +34,7 @@ export default async function MyProfilePage() {
         initial={me.status === 'ok' ? me.data : null}
         initialErrorCode={me.status === 'ok' ? null : serverErrorCode(me)}
         photoVersion={session.photoVersion ?? null}
+        moreHelpPageId={profile?.status === 'ok' ? 'doctor-profile' : undefined}
       >
         {profile ? (
           profile.status === 'forbidden' ? (

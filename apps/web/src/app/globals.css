@@ -3817,6 +3817,20 @@
   }
 }
 
+/*
+ * A printed page opened on a narrow screen is scaled as a whole to the screen's width, so no column is cut off.
+ * tan(atan2()) turns "available width / paper width" into the plain number zoom needs. Screen only: paper is unchanged.
+ */
+@media screen and (width < 52rem) {
+  .print-bare {
+    container-type: inline-size;
+  }
+
+  .print-bare .print-sheet {
+    zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
+  }
+}
+
 /* Step 7-4: the Printing settings screen. */
 .printing-settings {
   display: flex;
