@@ -497,6 +497,14 @@
   text-overflow: clip;
 }
 
+/* on a phone a chart with many days has room for every fourth label only */
+@media (width < 40rem) {
+  .chart-bars[data-dense='true'] > :nth-child(4n + 3) .chart-bar-label,
+  .chart-line-hits[data-dense='true'] > :nth-child(4n + 3) .chart-bar-label {
+    visibility: hidden;
+  }
+}
+
 /* one branch of the onboarding form: code, name and the main-branch choice on one row when there is room */
 .branch-fieldset {
   display: grid;

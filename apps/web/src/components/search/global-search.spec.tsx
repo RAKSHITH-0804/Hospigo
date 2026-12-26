@@ -397,6 +397,7 @@ describe('phone numbers', () => {
       expect(kinds).toContain('patients');
       expect(kinds).not.toContain('bills');
       expect(kinds).not.toContain('medicines');
+      expect(kinds).not.toContain('testReceipts');
     }
     // a bill number or a short code is not a phone number
     for (const text of ['2026000123', 'PB-9876543210']) {

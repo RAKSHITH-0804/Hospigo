@@ -279,15 +279,26 @@ test('find the ids of a patient, a visit, a hospital and a template', async ({ b
   );
   if (hospital) found.hospital = hospital;
   await hq.goto('/admin/library', { waitUntil: 'domcontentloaded' });
-  await hq.waitForTimeout(1500);
-  const template = await hq.locator('a[href^="/admin/library/"]').evaluateAll((as) =>
-    as
-      .map((a) => a.getAttribute('href') ?? '')
-      .map((h) => /library\/([a-z0-9]+)/i.exec(h)?.[1])
-      .find(Boolean),
-  );
-  if (template) found.template = template;
-  // an admission for the patient file and the slip: the first one there is, else one with no bed
+  // the first library template; an empty library gets the designed samples (the page's own button)
+  const template = await hq.evaluate(async () => {
+    const first = async () => {
+      const res = await fetch('/api/staff/indigo/library');
+      return res.ok
+        ? (((await res.json()) as { templates: { id: string }[] }).templates[0]?.id ?? '')
+        : '';
+    };
+    const id = await first();
+    if (id) return id;
+    await fetch('/api/staff/indigo/library/samples', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return first();
+  });
+  expect(template, 'a library template').not.toBe('');
+  found.template = template;
+  // an admission for the patient file and the prints: the first one there is, else one with no bed
   const admin = await sharedSession(browser, 'superadmin');
   await admin.goto('/app/ipd/admissions', { waitUntil: 'domcontentloaded' });
   const admission = await admin.evaluate(async (patientId) => {
@@ -296,11 +307,16 @@ test('find the ids of a patient, a visit, a hospital and a template', async ({ b
       return res.ok ? ((await res.json()) as T) : null;
     };
     const list = await read<{ items: { id: string }[] }>('/api/staff/ipd/admissions?status=all');
-    if (list?.items[0]) return list.items[0].id;
+    if (list?.items[0]) return { id: list.items[0].id, why: '' };
     const doctors = await read<{ items: { id: string }[] }>('/api/staff/ipd/doctors');
+    // a write carries the branch the page was rendered for (the stale-tab guard)
+    const session = await read<{ activeBranchId: string }>('/api/auth/active-branch');
     const res = await fetch('/api/staff/ipd/admissions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-hospigo-branch': session?.activeBranchId ?? '',
+      },
       body: JSON.stringify({
         patientId,
         source: 'OPD',
@@ -311,9 +327,13 @@ test('find the ids of a patient, a visit, a hospital and a template', async ({ b
         idempotencyKey: `sweep-${patientId}`,
       }),
     });
-    return res.ok ? ((await res.json()) as { id: string }).id : '';
+    const text = await res.text();
+    return res.ok
+      ? { id: (JSON.parse(text) as { id: string }).id, why: '' }
+      : { id: '', why: `${res.status} ${text.slice(0, 300)}` };
   }, found.patient);
-  if (admission) found.admission = admission;
+  expect(admission.id, `an admission (${admission.why})`).not.toBe('');
+  found.admission = admission.id;
   fs.mkdirSync(path.dirname(FOUND_FILE), { recursive: true });
   fs.writeFileSync(FOUND_FILE, JSON.stringify(found));
 });

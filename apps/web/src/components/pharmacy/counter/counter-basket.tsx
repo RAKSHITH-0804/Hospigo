@@ -106,7 +106,6 @@ export function CounterBasket({
                 </div>
                 <SelectField
                   label={copy.unit}
-                  hideLabel
                   aria-label={`${copy.unit} ${l.medicine.name}`}
                   value={l.unit}
                   onChange={(e) => patch(l.key, { unit: e.target.value as UnitLevel })}
@@ -119,7 +118,6 @@ export function CounterBasket({
                 </SelectField>
                 <InputField
                   label={copy.quantity}
-                  hideLabel
                   aria-label={`${copy.quantity} ${l.medicine.name}`}
                   inputMode="numeric"
                   value={l.quantity}

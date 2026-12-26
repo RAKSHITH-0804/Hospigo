@@ -64,6 +64,22 @@
     display: flex;
     flex-wrap: wrap;
   }
+  .pb-counter-main .pb-line .field-shell-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+/* The unit and quantity boxes of a basket line: the column heads name them, except where the heads are not shown. */
+.pb-line .field-shell-label {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Stock changes: the search is wide enough to read what it searches by. */

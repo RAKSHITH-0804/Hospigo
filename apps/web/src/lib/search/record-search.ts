@@ -26,7 +26,7 @@ const allowed = (kind: RecordKind, sources: SearchSources): boolean => Boolean(s
 
 /** An Indian mobile number, with or without its prefix. It finds a patient, never a bill number or a medicine. */
 const PHONE_TEXT = /^(\+?91|0)?[6-9]\d{9}$/;
-const NO_PHONE_SEARCH: readonly RecordKind[] = ['bills', 'medicines'];
+const NO_PHONE_SEARCH: readonly RecordKind[] = ['bills', 'medicines', 'testReceipts'];
 
 /** A phone number is not sent to a list that cannot search by it. */
 const useful = (kind: RecordKind, query: string): boolean =>

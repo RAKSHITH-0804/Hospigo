@@ -529,7 +529,7 @@ a.chart-hit:hover .chart-dot-point {
   text-decoration: underline;
 }
 @media (width < 40rem) {
-  .chart-bar-label:nth-of-type(even) {
+  .chart-hit:nth-child(even) .chart-bar-label {
     visibility: hidden;
   }
 }
