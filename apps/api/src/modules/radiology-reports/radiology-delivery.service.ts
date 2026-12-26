@@ -287,6 +287,8 @@ export class RadiologyDeliveryService {
           branchId: actor.branchId,
           doctorProfileId: profile.id,
           seenAt: null,
+          // only the latest version: an older one still unseen is neither counted nor linked
+          report: { isCurrent: true },
         },
         orderBy: [{ createdAt: 'desc' }],
         take: NOTICE_LIST_MAX,

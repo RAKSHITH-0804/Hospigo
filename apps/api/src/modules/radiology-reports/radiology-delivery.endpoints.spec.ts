@@ -56,6 +56,26 @@ describe('Radiology: doctor view and sending the report (HTTP)', () => {
     };
   }
 
+  describe('GET /radiology/notices with a newer version', () => {
+    it('counts only the latest version of a report, not the one it replaced', async () => {
+      const r = await reported();
+      const before = (await k.get(k.A, 'doc', '/radiology/notices')).body.count as number;
+      const again = await k
+        .http()
+        .put(`/radiology/studies/${r.studyId}/report`)
+        .set(k.as(k.A, 'radiologist'))
+        .field('reason', 'Side corrected')
+        .attach('file', makePdf({ text: 'corrected findings' }), {
+          filename: 'report-2.pdf',
+          contentType: 'application/pdf',
+        });
+      expect(again.status).toBe(200);
+      expect(again.body.report.version).toBe(2);
+      const after = await k.get(k.A, 'doc', '/radiology/notices');
+      expect(after.body.count).toBe(before);
+    });
+  });
+
   describe('GET /radiology/visits/:id/studies', () => {
     it("the visit's own doctor sees the scan with its current report, and can open the file (the opening is logged)", async () => {
       const r = await reported();
