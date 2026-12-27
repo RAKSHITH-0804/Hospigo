@@ -285,6 +285,7 @@ function BillModal({
 
   return (
     <Modal
+      wide
       title={bill ? d.title.replace('{number}', bill.saleNumber) : copy.title}
       onClose={onClose}
       form

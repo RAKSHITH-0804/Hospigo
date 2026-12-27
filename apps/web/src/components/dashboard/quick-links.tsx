@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DateChip } from '@/components/ui/date-chip';
 import { PageHeader } from '@/components/ui/page-header';
 import { BILLING_MODULE } from '@/config/billing';
 import { SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
@@ -69,9 +70,17 @@ export function QuickLinks({
   return (
     <section aria-label={copy.title}>
       <PageHeader
+        icon={false}
         title={greetingFor(displayName)}
-        description={`${branchName} · ${hospitalName}`}
-        actions={actions}
+        description={copy.overviewFor
+          .replace('{hospital}', hospitalName)
+          .replace('{branch}', branchName)}
+        actions={
+          <>
+            {actions}
+            <DateChip />
+          </>
+        }
       />
     </section>
   );

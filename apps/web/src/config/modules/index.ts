@@ -49,7 +49,12 @@ export type ShellNavItem = {
   children?: ShellNavChild[];
 };
 
-export type ShellNavChild = { href: string; label: string };
+export type ShellNavChild = {
+  href: string;
+  label: string;
+  /** The section's list page that also owns the pages of its records (a patient's own pages). */
+  ownsRecords?: boolean;
+};
 
 /**
  * Build sidebar items: Dashboard first, then enabled modules present in the mapping.

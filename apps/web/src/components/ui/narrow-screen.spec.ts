@@ -61,12 +61,13 @@ describe('narrow screens', () => {
     expect(all).toMatch(/& \.ui-table tbody tr:last-child \{\s*border-block-end: 0;/);
   });
 
-  it('a chosen filter has the colour of a chosen section tab in both themes', () => {
+  it('a chosen filter is the accent tab with a primary line in both themes', () => {
     const all = css('kit.css');
     const start = all.indexOf(".kit-filter[aria-pressed='true'] {");
     const body = all.slice(start, all.indexOf('}', start));
-    expect(body).toContain('background: var(--primary-solid)');
-    expect(body).toContain('color: var(--on-solid)');
+    expect(body).toContain('background: var(--accent)');
+    expect(body).toContain('color: var(--accent-foreground)');
+    expect(body).toContain('border-bottom-color: var(--primary)');
   });
 
   it('on a phone the breadcrumb has its own line above the icon and title', () => {

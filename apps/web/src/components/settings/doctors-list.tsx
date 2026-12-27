@@ -257,7 +257,11 @@ export function DoctorsList({
         </div>
       )}
       {editingDoctor && draft ? (
-        <Modal title={copy.editTitle.replace('{name}', editingDoctor.name)} onClose={closeEdit}>
+        <Modal
+          wide
+          title={copy.editTitle.replace('{name}', editingDoctor.name)}
+          onClose={closeEdit}
+        >
           <form
             onSubmit={(event) => void onSubmit(event, editingDoctor.id)}
             noValidate

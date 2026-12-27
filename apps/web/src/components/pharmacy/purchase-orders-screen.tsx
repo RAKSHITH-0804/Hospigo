@@ -425,6 +425,7 @@ function OrderFormModal({
 
   return (
     <Modal
+      wide
       title={order ? f.editTitle.replace('{number}', order.number) : f.newTitle}
       onClose={onClose}
       form
@@ -695,6 +696,7 @@ function OrderModal({
 
   return (
     <Modal
+      wide
       title={order ? d.title.replace('{number}', order.number) : copy.title}
       onClose={onClose}
       form
@@ -945,6 +947,7 @@ function DeliveryModal({
 
   return (
     <Modal
+      wide
       title={r.title.replace('{number}', order.number)}
       onClose={onClose}
       form
@@ -1144,7 +1147,7 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
     },
   ];
   return (
-    <Modal title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose} form>
+    <Modal wide title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose} form>
       {error ? (
         <ErrorState message={error} onRetry={onClose} />
       ) : !data ? (

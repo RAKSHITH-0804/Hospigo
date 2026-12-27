@@ -179,7 +179,7 @@ describe('a settings page header', () => {
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]!.textContent).toBe(staffCopy.settings.sections.pharmacyRules);
-    const row = h1s[0]!.parentElement!;
+    const row = h1s[0]!.closest('header')!;
     expect(row.querySelector('button')!.textContent).toContain(copy.show);
     expect(screen.queryByText(staffCopy.settings.description)).toBeNull();
     fireEvent.click(row.querySelector('button')!);

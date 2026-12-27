@@ -323,6 +323,7 @@ function OfferForm({
   const bad = (key: string) => (field === key ? (error ?? undefined) : undefined);
   return (
     <Modal
+      wide
       title={id ? f.editTitle.replace('{name}', view?.name ?? '') : f.addTitle}
       onClose={onClose}
       form

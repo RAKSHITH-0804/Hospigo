@@ -109,7 +109,7 @@ export function StockBatchModal({
     : copy.title.replace('{batch}', '…');
 
   return (
-    <Modal title={title} onClose={onClose} form>
+    <Modal wide title={title} onClose={onClose} form>
       {loadError ? (
         <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
       ) : !batch ? (

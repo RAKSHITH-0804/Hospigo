@@ -159,6 +159,7 @@ export function PrintLibraryScreen({
       </div>
       {looking ? (
         <Modal
+          wide
           title={copy.viewTitle.replace('{name}', looking.name)}
           onClose={() => setLooking(null)}
         >

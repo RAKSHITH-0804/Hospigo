@@ -70,7 +70,8 @@ describe('OpdQueue', () => {
     expect(screen.getByText('Ravi Kumar')).toBeTruthy();
     expect(screen.getByText(/NHEL0001 · Male · 41 years/)).toBeTruthy();
     expect(screen.getByText(/NHEL0002 · Female · —/)).toBeTruthy();
-    expect(screen.getByText(copy.statusWaiting)).toBeTruthy();
+    // the status chip (the tab of the same name has its count in a chip of its own)
+    expect(screen.getByText(copy.statusWaiting, { selector: '[data-slot="badge"]' })).toBeTruthy();
     expect(screen.getByText(copy.statusInConsultation)).toBeTruthy();
     expect(screen.getByText(copy.vitalsDone)).toBeTruthy();
     expect(screen.getByText(copy.vitalsPending)).toBeTruthy();
@@ -160,15 +161,15 @@ describe('OpdQueue', () => {
     );
     // doctors and nurses act, so they start on Waiting: the completed patient is not in that tab
     expect(
-      screen.getByRole('button', { name: `${copy.tabWaiting} (2)` }).getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: `${copy.tabWaiting} 2` }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.queryByText('Anil Seen')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
     expect(screen.queryByText('Ravi Kumar')).toBeNull();
     expect(screen.getByText(copy.statusCompleted)).toBeTruthy();
     expect(screen.getByText(/^at /)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} (3)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} 3` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
     expect(screen.getByText('Ravi Kumar')).toBeTruthy();
   });
@@ -183,7 +184,7 @@ describe('OpdQueue', () => {
         canRecordVitals
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.queryByRole('link', { name: copy.open })).toBeNull();
     expect(screen.getByRole('link', { name: copy.view }).getAttribute('href')).toBe(
       '/app/opd/visits/v9/consult',
@@ -207,7 +208,7 @@ describe('OpdQueue', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: `${copy.tabAll} (3)` }).getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: `${copy.tabAll} 3` }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByText('Anil Seen')).toBeTruthy();
     expect(screen.getByText('Ravi Kumar')).toBeTruthy();
@@ -246,7 +247,7 @@ describe('OpdQueue', () => {
         canRecordVitals
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (0)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 0` }));
     expect(screen.getByText(copy.emptyCompletedTitle)).toBeTruthy();
   });
 
@@ -546,7 +547,7 @@ describe('OpdQueue: Report review strip', () => {
       />,
     );
     expect(screen.queryByRole('region', { name: reviewCopy.strip.heading })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} 1` }));
     expect(screen.getByText(reviewCopy.tag)).toBeTruthy();
   });
 

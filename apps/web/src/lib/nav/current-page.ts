@@ -51,6 +51,6 @@ export function currentPageLabel({
   // a section lists its pages under it only when there is more than one
   const pages =
     currentItem.children && currentItem.children.length > 1 ? currentItem.children : undefined;
-  const href = pages ? activeChildHref(pathname, currentItem, pages) : undefined;
+  const href = pages ? activeChildHref(pathname, currentItem, pages, tab) : undefined;
   return pages?.find((page) => page.href === href)?.label ?? currentItem.label;
 }

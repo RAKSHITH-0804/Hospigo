@@ -3,8 +3,8 @@
 export type FilterItem = { value: string; label: string; count?: number };
 
 /**
- * A row of filter buttons for a list (All, Waiting, Completed ...). Each is a toggle button
- * (aria-pressed); exactly one is chosen. The count, when given, is shown after the label.
+ * The tabs above a list (All, Waiting, Completed ...), each with its count in a small chip. Each is a
+ * toggle button (aria-pressed); exactly one is chosen.
  */
 export function FilterTabs({
   label,
@@ -27,7 +27,13 @@ export function FilterTabs({
           aria-pressed={item.value === value}
           onClick={() => onChange(item.value)}
         >
-          {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
+          {item.label}
+          {item.count !== undefined ? (
+            <>
+              {' '}
+              <span className="kit-filter-count">{item.count}</span>
+            </>
+          ) : null}
         </button>
       ))}
     </div>

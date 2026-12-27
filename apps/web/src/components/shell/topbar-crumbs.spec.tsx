@@ -67,10 +67,10 @@ describe('the last part of the breadcrumb comes from the menus, so it is there a
   });
 
   it.each([
-    ['/app/ipd/admissions', ['Lakeshore Hospital', 'IPD wards', 'Admissions']],
-    ['/app/ipd/admissions/a1', ['Lakeshore Hospital', 'IPD wards', 'Admissions']],
-    ['/app/pharmacy', ['Lakeshore Hospital', 'Pharmacy', 'Pharmacy dashboard']],
-    ['/app/profile', ['Lakeshore Hospital', staffCopy.account.title]],
+    ['/app/ipd/admissions', ['IPD wards', 'Admissions']],
+    ['/app/ipd/admissions/a1', ['IPD wards', 'Admissions']],
+    ['/app/pharmacy', ['Pharmacy', 'Pharmacy dashboard']],
+    ['/app/profile', [staffCopy.account.title]],
   ])('%s', (path, expected) => {
     mockPath = path;
     render(shell());
@@ -81,15 +81,15 @@ describe('the last part of the breadcrumb comes from the menus, so it is there a
     mockPath = '/app/pharmacy';
     mockQuery = 'tab=stock';
     render(shell());
-    expect(parts()).toEqual(['Lakeshore Hospital', 'Pharmacy', 'Stock']);
+    expect(parts()).toEqual(['Pharmacy', 'Stock']);
   });
 
   it('a page in no menu takes its own title, even one that arrives after the shell', async () => {
     mockPath = '/app/somewhere';
     const view = render(shell());
-    expect(parts()).toEqual(['Lakeshore Hospital']);
+    expect(screen.queryByRole('navigation', { name: staffCopy.kit.breadcrumbLabel })).toBeNull();
     // a loading skeleton first, then the page: the address does not change
     view.rerender(shell(<h1>Late page</h1>));
-    await waitFor(() => expect(parts()).toEqual(['Lakeshore Hospital', 'Late page']));
+    await waitFor(() => expect(parts()).toEqual(['Late page']));
   });
 });

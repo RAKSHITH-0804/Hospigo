@@ -469,6 +469,7 @@ function RxModal({
 
   return (
     <Modal
+      wide
       title={detail ? copy.detail.title.replace('{name}', detail.patient.name) : copy.title}
       onClose={onClose}
       form

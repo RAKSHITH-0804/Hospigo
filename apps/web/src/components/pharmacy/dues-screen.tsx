@@ -222,6 +222,7 @@ function DueModal({
   const owed = data ? data.bills.reduce((n, b) => n + b.duePaise, 0) : 0;
   return (
     <Modal
+      wide
       title={data ? copy.detailTitle.replace('{name}', data.customer.name) : copy.title}
       onClose={onClose}
       form

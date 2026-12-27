@@ -28,11 +28,14 @@ export function SettingsHelp({
   pageId,
   page: own,
   heading,
+  description,
 }: {
   pageId: string;
   page?: HelpPage;
   /** The page title (the one h1 of a Settings page) with the help button beside it. */
   heading?: string;
+  /** With a heading: the muted line under the title. */
+  description?: string;
 }) {
   const page = own ?? copy.pages[pageId];
   const [open, setOpen] = useState(false);
@@ -55,13 +58,14 @@ export function SettingsHelp({
       <>
         <header className="page-header settings-page-head">
           <PageIcon />
-          <div>
+          <div className="page-header-main">
             <WorkspaceEyebrow title={heading} />
-            <div className="settings-title-row">
-              <h1 className="type-title font-semibold text-foreground">{heading}</h1>
-              {toggle}
-            </div>
+            <h1 className="type-title text-foreground">{heading}</h1>
+            {description ? (
+              <p className="page-header-text text-muted-foreground">{description}</p>
+            ) : null}
           </div>
+          {toggle ? <div className="page-header-actions">{toggle}</div> : null}
         </header>
         {page && open ? <HelpBody page={page} /> : null}
       </>

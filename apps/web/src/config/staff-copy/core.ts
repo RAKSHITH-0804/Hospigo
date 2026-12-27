@@ -18,6 +18,7 @@ const helpOf = (h: HelpText) => ({ ...h, steps: [...h.steps], good: [...h.good] 
 export const coreCopy = {
   brand: 'Hospigo',
   brandMark: '✚',
+  brandSubtitle: 'Hospital Management System',
   hqTitle: 'HQ',
   sampleData: 'Sample data',
   comingLater: 'Coming later.',
@@ -31,6 +32,7 @@ export const coreCopy = {
   theme: {
     toDark: 'Switch to dark theme',
     toLight: 'Switch to light theme',
+    darkMode: 'Dark mode',
   },
   shell: {
     collapsedStorageKey: 'hospigo.sidebar.collapsed',
@@ -49,10 +51,18 @@ export const coreCopy = {
     branchSwitcherSwitching: 'Switching branch',
     branchSwitcherCurrent: 'Current branch',
     myProfile: 'My profile',
+    switchBranch: 'Switch branch',
     userMenuAria: 'Account menu',
     hospitalCaption: 'Hospital',
     branchCaption: 'Branch',
     roleCaption: 'Role',
+    /** The small heading of the sidebar above Administration. */
+    managementHeading: 'Management',
+    /** The arrow beside a menu section: opens and closes the list of its pages. */
+    sectionPages: 'Pages of {name}',
+    /** The hospital card at the foot of the sidebar, for people who may change branch. */
+    changeBranchCard: 'Change branch: {hospital}, {branch}',
+    assignedBranches: 'Assigned branches',
   },
   pageTitles: {
     login: 'Sign in',
@@ -92,6 +102,7 @@ export const coreCopy = {
     labRadiology: 'Lab and radiology',
     patients: 'Patients',
     patientsDescription: 'Search and register patients',
+    patientRecords: 'Patient records',
     settings: 'Settings',
     administration: 'Administration',
     groups: { workspace: 'Workspace', modules: 'Modules', manage: 'Manage' },
@@ -1529,6 +1540,7 @@ export const coreCopy = {
     greetingMorning: 'Good morning, {name}',
     greetingAfternoon: 'Good afternoon, {name}',
     greetingEvening: 'Good evening, {name}',
+    overviewFor: 'Overview for {hospital} · {branch}',
     attention: {
       title: 'Attention required',
       none: 'Nothing is waiting for you right now.',
@@ -1557,11 +1569,16 @@ export const coreCopy = {
       mySeen: 'Seen by me today',
       approvals: 'Requests waiting for approval',
       visitsTrend: 'Visits, last 14 days',
-      visitsTrendCaption: 'Patients seen each day. Press a bar to open that day.',
+      visitsTrendCaption: 'Patients seen each day. Press a point to open that day.',
       collectionTrend: 'Money collected, last 14 days',
       collectionTrendCaption: 'Money taken at reception each day, after refunds.',
       paymentMix: 'How patients paid, last 30 days',
       paymentMixCaption: 'Share of the money by payment mode, with the amounts.',
+      paymentTotal: 'Total',
+      daysAgo: '{n} days ago',
+      today: 'Today',
+      viewQueue: 'View queue',
+      collectionReport: 'Collection report',
       topDoctors: 'Busiest doctors, last 30 days',
       topDoctorsCaption: 'Visits per doctor, most visits first.',
     },

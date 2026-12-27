@@ -17,6 +17,7 @@ export function PageHeader({
   breadcrumbs,
   className,
   leading,
+  icon = true,
 }: {
   title: string;
   /** Plain words, or a line of facts (see factLine) that wraps only between them. */
@@ -31,17 +32,14 @@ export function PageHeader({
   className?: string;
   /** Something before the title block (for example the avatar of a person). */
   leading?: ReactNode;
+  /** `false`: no section icon (the dashboard greeting). */
+  icon?: boolean;
 }) {
   return (
-    <header
-      className={cn(
-        'page-header flex flex-wrap items-start justify-between gap-[var(--space-3)]',
-        className,
-      )}
-    >
+    <header className={cn('page-header', className)}>
       {/* a person's picture, or the icon of the section */}
-      {leading ? <div className="shrink-0">{leading}</div> : <PageIcon />}
-      <div className="min-w-0 flex-1 basis-48">
+      {leading ? <div className="shrink-0">{leading}</div> : icon ? <PageIcon /> : null}
+      <div className="page-header-main">
         <WorkspaceEyebrow title={title} />
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <div className="mb-[var(--sp-1)]">
@@ -62,12 +60,10 @@ export function PageHeader({
           ) : backToPrevious ? (
             <HistoryBackButton fallbackHref={backToPrevious} />
           ) : null}
-          <h1 className="type-title font-semibold text-foreground">{title}</h1>
+          <h1 className="type-title text-foreground">{title}</h1>
         </div>
         {description ? (
-          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">
-            {description}
-          </p>
+          <p className="page-header-text text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="page-header-actions">{actions}</div> : null}

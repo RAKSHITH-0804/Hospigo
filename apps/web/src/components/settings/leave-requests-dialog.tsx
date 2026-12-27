@@ -161,7 +161,7 @@ export function LeaveRequestsDialog({
   ];
 
   return (
-    <Modal title={copy.dialogTitle} onClose={onClose}>
+    <Modal wide title={copy.dialogTitle} onClose={onClose}>
       <div className="section-stack">
         <div className="settings-field-narrow">
           <SelectField

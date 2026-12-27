@@ -155,9 +155,7 @@
 .kpi-label,
 .report-tile .type-label {
   font-size: var(--font-size-small);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--label-tone);
 }
 .kpi-value,

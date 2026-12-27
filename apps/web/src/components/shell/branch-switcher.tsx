@@ -1,10 +1,11 @@
 'use client';
 
-import { Check, ChevronDown, MapPin } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Menu } from '@/components/ui/menu';
 import { SkeletonBlock } from '@/components/states/skeletons';
 import { staffCopy } from '@/config/staff-copy';
+import { fill } from '@/lib/opd/clinical-format';
 import {
   branchErrorMessageFor,
   fetchSwitchableBranches,
@@ -26,7 +27,17 @@ type ListState =
  * no token is ever visible here. After a successful switch the page reloads so every
  * server-fetched screen, the sidebar and the permissions are rebuilt for the new branch.
  */
-export function BranchSwitcher({ activeBranchName }: { activeBranchName: string }) {
+export function BranchSwitcher({
+  activeBranchName,
+  hospitalName,
+  card,
+}: {
+  activeBranchName: string;
+  /** With it, the button shows the hospital over the branch, and the list is headed by both. */
+  hospitalName?: string;
+  /** The same list opened from the hospital card at the foot of the sidebar. */
+  card?: { collapsed: boolean; content: ReactNode };
+}) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<ListState>({ status: 'idle' });
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -74,27 +85,64 @@ export function BranchSwitcher({ activeBranchName }: { activeBranchName: string 
   return (
     <Menu
       label={staffCopy.shell.branchSwitcherListAria}
-      className="shell-branch-switcher"
-      panelClassName="shell-branch-switcher-panel"
+      className={card ? 'shell-workspace-switcher' : 'shell-branch-switcher'}
+      panelClassName={cn('shell-branch-switcher-panel', card && 'shell-branch-switcher-panel-up')}
       itemsKey={list.status}
       onOpenChange={setOpen}
-      trigger={(props) => (
-        <button
-          type="button"
-          className="shell-branch-switcher-trigger"
-          aria-label={staffCopy.shell.branchSwitcherAria}
-          aria-busy={busy}
-          title={activeBranchName}
-          {...props}
-        >
-          <MapPin aria-hidden="true" className="shell-branch-chip-icon" />
-          <span className="shell-branch-chip-text" title={activeBranchName}>
-            {activeBranchName}
-          </span>
-          <ChevronDown aria-hidden="true" className="shell-branch-chip-icon" />
-        </button>
-      )}
+      trigger={(props) =>
+        card ? (
+          <button
+            type="button"
+            className={cn(
+              'shell-workspace',
+              'shell-workspace-button',
+              card.collapsed && 'is-collapsed',
+            )}
+            aria-label={fill(staffCopy.shell.changeBranchCard, {
+              hospital: hospitalName ?? '',
+              branch: activeBranchName,
+            })}
+            aria-busy={busy}
+            {...props}
+          >
+            {card.content}
+            {card.collapsed ? null : (
+              <ChevronDown aria-hidden="true" className="shell-workspace-chevron" />
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="shell-branch-switcher-trigger"
+            aria-label={staffCopy.shell.branchSwitcherAria}
+            aria-busy={busy}
+            title={activeBranchName}
+            {...props}
+          >
+            <span className="shell-context-text">
+              {hospitalName ? (
+                <span className="shell-context-hospital" title={hospitalName}>
+                  {hospitalName}
+                </span>
+              ) : null}
+              <span className="shell-branch-chip-text" title={activeBranchName}>
+                {activeBranchName}
+              </span>
+            </span>
+            <ChevronDown aria-hidden="true" className="shell-branch-chip-icon" />
+          </button>
+        )
+      }
     >
+      {hospitalName ? (
+        <>
+          <div className="shell-menu-head">
+            <span className="shell-menu-head-title">{hospitalName}</span>
+            <span className="shell-menu-head-line">{activeBranchName}</span>
+          </div>
+          <p className="shell-menu-label">{staffCopy.shell.assignedBranches}</p>
+        </>
+      ) : null}
       {list.status === 'loading' || list.status === 'idle' ? (
         <div
           role="status"

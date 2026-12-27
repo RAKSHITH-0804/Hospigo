@@ -447,6 +447,7 @@ function ScanDialog({
 
   return (
     <Modal
+      wide
       title={fill(copy.dialogTitle, { scan: study.name, name: study.patient.name })}
       onClose={onClose}
       form

@@ -61,18 +61,55 @@ export function FormCard({
 export function FormGrid({
   children,
   minColumn,
+  columns,
   className,
 }: {
   children: ReactNode;
   /** The narrowest a column may get before the grid wraps (a CSS length, for example "12rem"). */
   minColumn?: string;
+  /** A fixed twelve-column grid: each field sits in a `FieldSpan`. */
+  columns?: 12;
   className?: string;
 }) {
-  return (
+  const grid = (
     <div
-      className={cn('form-grid', className)}
+      className={cn('form-grid', columns === 12 && 'form-grid-12', className)}
       style={minColumn ? ({ '--form-col-min': minColumn } as CSSProperties) : undefined}
     >
+      {children}
+    </div>
+  );
+  return columns === 12 ? <div className="form-grid-12-wrap">{grid}</div> : grid;
+}
+
+/** One part of a form card: a heading with an icon, then its fields; a line between parts. */
+export function FormSection({
+  title,
+  icon,
+  children,
+  className,
+}: {
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const titleId = useId();
+  return (
+    <section className={cn('ui-form-section', className)} aria-labelledby={titleId}>
+      <h2 id={titleId} className="ui-form-section-title">
+        {icon}
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** A field of a twelve-column grid (`<FormGrid columns={12}>`): how many columns it takes. */
+export function FieldSpan({ span, children }: { span: number; children: ReactNode }) {
+  return (
+    <div className="ui-field-span" style={{ '--span': span } as CSSProperties}>
       {children}
     </div>
   );
@@ -237,15 +274,34 @@ export function FileField({
   );
 }
 
-/** Buttons in one row, one height, aligned to the same baseline; `end` puts them at the right (the footer of a window). */
+/**
+ * Buttons in one row, one height, aligned to the same baseline; `end` puts them at the right (the footer of a window).
+ * `footer` is the foot of a form card: a line above, buttons at the right, `info` (a small box) at the left.
+ */
 export function FormActions({
   children,
   end,
+  footer,
+  info,
   className,
 }: {
   children: ReactNode;
   end?: boolean;
+  footer?: boolean;
+  info?: ReactNode;
   className?: string;
 }) {
-  return <div className={cn('form-actions', end && 'form-actions-end', className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        'form-actions',
+        (end || footer) && 'form-actions-end',
+        footer && 'form-actions-footer',
+        className,
+      )}
+    >
+      {info ? <div className="form-actions-info">{info}</div> : null}
+      {children}
+    </div>
+  );
 }

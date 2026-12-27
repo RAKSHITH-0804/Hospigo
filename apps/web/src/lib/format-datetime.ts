@@ -27,6 +27,21 @@ export function dayInZone(now: Date, timeZone: string): string {
   return `${pick('year')}-${pick('month')}-${pick('day')}`;
 }
 
+/** "Sun, 27 Dec, 2026": a day with its weekday, in the hospital time zone (the date chip). */
+export function weekdayDate(
+  date: Date,
+  locale: string = patientsWebConfig.dateLocale,
+  timeZone: string = opdWebConfig.reportTimeZone,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone,
+  }).format(date);
+}
+
 /** The hour (0 to 23) of a moment in the hospital time zone (for the greeting). */
 export function hospitalHour(date: Date = new Date()): number {
   return Number(

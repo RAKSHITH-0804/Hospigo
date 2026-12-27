@@ -36,17 +36,15 @@ export default async function ActivityPageRoute() {
   }
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader
-        title={copy.title}
-        description={`${copy.hospitalDescription} ${
-          filters.data.scope === 'BRANCHES' ? copy.scopeBranches : copy.scopeHospital
-        }`}
-      />
+      <PageHeader title={copy.title} description={copy.hospitalDescription} />
       <ActivityLogView
         variant="hospital"
         endpoint="/api/staff/activity"
         initialPage={page.data}
         filtersData={filters.data}
+        detail={`${copy.hospitalDetail} ${
+          filters.data.scope === 'BRANCHES' ? copy.scopeBranches : copy.scopeHospital
+        }`}
       />
     </div>
   );

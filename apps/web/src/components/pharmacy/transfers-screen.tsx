@@ -302,6 +302,7 @@ function NewTransferModal({
 
   return (
     <Modal
+      wide
       title={f.title}
       onClose={onClose}
       form
@@ -576,7 +577,7 @@ function TransferModal({
     : copy.title;
 
   return (
-    <Modal title={title} onClose={onClose} form>
+    <Modal wide title={title} onClose={onClose} form>
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
       ) : !detail ? (

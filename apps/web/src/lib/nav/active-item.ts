@@ -39,10 +39,16 @@ export function activeMainHref(
 export function activeChildHref(
   pathname: string,
   parent: MainNavTarget,
-  children: readonly { href: string }[],
+  children: readonly { href: string; ownsRecords?: boolean }[],
+  /** The ?tab= value of the address, for sections whose pages are tabs of one page. */
+  tab?: string | null,
 ): string | undefined {
   const path = pathname.replace(/\/+$/, '');
   const root = parent.match ?? parent.href;
+  if (tab) {
+    const onTab = children.find((child) => child.href === `${path}?tab=${tab}`);
+    if (onTab) return onTab.href;
+  }
   let best: string | undefined;
   for (const { href } of children) {
     const hit = path === href || (href !== root && path.startsWith(`${href}/`));
@@ -50,7 +56,10 @@ export function activeChildHref(
       best = href;
     }
   }
-  return best;
+  // a record page that no other page claims belongs to the list it was opened from
+  return (
+    best ?? children.find((child) => child.ownsRecords && path.startsWith(`${child.href}/`))?.href
+  );
 }
 
 export type PharmacyNavTarget = {

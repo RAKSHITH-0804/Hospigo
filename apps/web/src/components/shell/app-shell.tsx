@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Building2, PanelLeft } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Building2, ChevronDown, ChevronRight, Menu as MenuLines } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { BackButton } from '@/components/shell/back-button';
 import { NavHistoryProvider } from '@/lib/nav/nav-history';
 import { BranchChip } from '@/components/shell/branch-chip';
@@ -28,6 +28,7 @@ import { BILLING_HREF, OPD_REFUNDS_OUTSIDE_BILLING_HREF } from '@/config/billing
 import { RAIL_SCREEN_QUERY, WIDE_SCREEN_QUERY } from '@/config/layout';
 import { staffCopy } from '@/config/staff-copy';
 import { AuthGuard } from '@/lib/auth-guard';
+import { fill } from '@/lib/opd/clinical-format';
 import { cn } from '@/lib/utils';
 import {
   activeChildHref,
@@ -42,22 +43,6 @@ export type ShellNavGroup = {
   label: string;
   items: ShellNavItem[];
 };
-
-/** The design's menu groups: WORKSPACE, MODULES, MANAGE (by the item icon; anything else stays in WORKSPACE). */
-function groupItems(items: ShellNavItem[]): ShellNavGroup[] {
-  const labels = staffCopy.nav.groups;
-  const modules = new Set(['ipd', 'pharmacy', 'lab']);
-  const manage = new Set(['administration', 'activity', 'settings']);
-  const out: ShellNavGroup[] = [
-    {
-      label: labels.workspace,
-      items: items.filter((i) => !modules.has(i.icon ?? '') && !manage.has(i.icon ?? '')),
-    },
-    { label: labels.modules, items: items.filter((i) => modules.has(i.icon ?? '')) },
-    { label: labels.manage, items: items.filter((i) => manage.has(i.icon ?? '')) },
-  ];
-  return out.filter((g) => g.items.length > 0);
-}
 
 function flattenGroups(groups: ShellNavGroup[]): ShellNavItem[] {
   return groups.flatMap((g) => g.items);
@@ -91,6 +76,110 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable;
 }
 
+type NavSectionProps = {
+  item: ShellNavItem;
+  /** The pages of the section, only when there is more than one. */
+  pages: ShellNavItem['children'] | null;
+  pathname: string;
+  isCurrent: boolean;
+  collapsed: boolean;
+  /** What the person chose with the arrow; nothing until they do. */
+  chosenOpen: boolean | undefined;
+  onToggle: (open: boolean) => void;
+  onNavigate?: () => void;
+  /** The ?tab= value of the address. */
+  tab?: string | null;
+};
+
+/** A section whose pages are tabs of one page needs the address's ?tab= to mark the current one. */
+function NavSectionWithTab(props: NavSectionProps) {
+  const tab = useSearchParams()?.get('tab') ?? null;
+  return <NavSection {...props} tab={tab} />;
+}
+
+/** One menu entry: the link, and for a section with more than one page an arrow that lists them under it. */
+function NavSection({
+  item,
+  pages,
+  pathname,
+  isCurrent,
+  collapsed,
+  chosenOpen,
+  onToggle,
+  onNavigate,
+  tab,
+}: NavSectionProps) {
+  const listId = useId();
+  // never on the icon rail
+  const open = !!pages && !collapsed && (chosenOpen ?? isCurrent);
+  const currentChild =
+    open && pages && isCurrent ? activeChildHref(pathname, item, pages, tab) : undefined;
+  const link = (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={isCurrent ? (currentChild ? 'true' : 'page') : undefined}
+      aria-label={item.label}
+      className={cn(
+        'shell-nav-link',
+        collapsed && 'shell-nav-link-icon',
+        !!pages && !collapsed && 'shell-nav-link-parent',
+        open && 'is-open',
+      )}
+    >
+      <NavIcon name={item.icon} />
+      <span className={cn('shell-nav-label', collapsed && 'visually-hidden')}>{item.label}</span>
+      {item.href === BILLING_HREF || item.href === OPD_REFUNDS_OUTSIDE_BILLING_HREF ? (
+        <PendingBadge />
+      ) : null}
+      {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
+      {item.icon === 'administration' ? <PendingLeaveBadge /> : null}
+    </Link>
+  );
+  if (collapsed) {
+    return (
+      <Tooltip content={item.label} side="right">
+        {link}
+      </Tooltip>
+    );
+  }
+  if (!pages) return link;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div className="shell-nav-section">
+      <div className="shell-nav-row">
+        {link}
+        <button
+          type="button"
+          className="shell-nav-toggle"
+          aria-label={fill(staffCopy.shell.sectionPages, { name: item.label })}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => onToggle(!open)}
+        >
+          <Chevron aria-hidden="true" className="shell-nav-chevron" />
+        </button>
+      </div>
+      {open ? (
+        <span id={listId} className="shell-nav-children" data-nav-children>
+          {pages.map((child) => (
+            <Link
+              key={child.href}
+              href={child.href}
+              onClick={onNavigate}
+              aria-current={child.href === currentChild ? 'page' : undefined}
+              className="shell-nav-child"
+            >
+              <span className="shell-nav-child-mark" aria-hidden="true" />
+              <span className="shell-nav-label">{child.label}</span>
+            </Link>
+          ))}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function NavLinks({
   groups,
   pathname,
@@ -113,6 +202,8 @@ function NavLinks({
   const flat = flattenGroups(groups);
   const activeHref = activeMainHref(pathname, flat);
   const ref = useRef<HTMLElement>(null);
+  // the sections the person opened or closed by their arrow (the current one is open until they close it)
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const pharmacyMode = isPharmacyPath(pathname) && !!pharmacyGroups && pharmacyGroups.length > 0;
   const radiologyMode = isRadiologyPath(pathname) && !!radiologyItems && radiologyItems.length > 0;
 
@@ -166,58 +257,34 @@ function NavLinks({
             ) : null}
             {group.items.map((item) => {
               const isCurrent = activeHref === item.href;
-              // the pages of the section are listed under it while the person is in it (never on the icon rail)
-              const subPages =
-                isCurrent && !collapsed && item.children && item.children.length > 1
-                  ? item.children
-                  : null;
-              const currentChild = subPages ? activeChildHref(pathname, item, subPages) : undefined;
-              const link = (
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={isCurrent ? (currentChild ? 'true' : 'page') : undefined}
-                  aria-label={item.label}
-                  className={cn('shell-nav-link', collapsed && 'shell-nav-link-icon')}
-                >
-                  <NavIcon name={item.icon} />
-                  <span className={cn('shell-nav-label', collapsed && 'visually-hidden')}>
-                    {item.label}
-                  </span>
-                  {item.href === BILLING_HREF || item.href === OPD_REFUNDS_OUTSIDE_BILLING_HREF ? (
-                    <PendingBadge />
-                  ) : null}
-                  {item.href === '/app/opd' ? <ReportNoticesBadge /> : null}
-                  {item.icon === 'administration' ? <PendingLeaveBadge /> : null}
-                </Link>
-              );
-              if (collapsed) {
-                return (
-                  <Tooltip key={`${groupIndex}-${item.href}`} content={item.label} side="right">
-                    {link}
-                  </Tooltip>
-                );
-              }
+              const pages = item.children && item.children.length > 1 ? item.children : null;
+              const Section = pages?.some((page) => page.href.includes('?'))
+                ? NavSectionWithTab
+                : NavSection;
               return (
-                <span key={`${groupIndex}-${item.href}`}>
-                  {link}
-                  {subPages ? (
-                    <span className="shell-nav-children" data-nav-children>
-                      {subPages.map((child) => (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          onClick={onNavigate}
-                          aria-current={child.href === currentChild ? 'page' : undefined}
-                          className="shell-nav-child"
-                        >
-                          <span className="shell-nav-child-mark" aria-hidden="true" />
-                          <span className="shell-nav-label">{child.label}</span>
-                        </Link>
-                      ))}
-                    </span>
+                <Fragment key={`${groupIndex}-${item.href}`}>
+                  {item.icon === 'administration' ? (
+                    <p
+                      className={cn(
+                        'shell-nav-group-label',
+                        'shell-nav-heading',
+                        collapsed && 'visually-hidden',
+                      )}
+                    >
+                      {staffCopy.shell.managementHeading}
+                    </p>
                   ) : null}
-                </span>
+                  <Section
+                    item={item}
+                    pages={pages}
+                    pathname={pathname}
+                    isCurrent={isCurrent}
+                    collapsed={collapsed}
+                    chosenOpen={openSections[item.href]}
+                    onToggle={(open) => setOpenSections((all) => ({ ...all, [item.href]: open }))}
+                    onNavigate={onNavigate}
+                  />
+                </Fragment>
               );
             })}
           </div>
@@ -292,8 +359,11 @@ export function AppShell({
   const [modKey, setModKey] = useState<string>(staffCopy.shell.sidebarShortcutCtrl);
   const panelId = useId();
   const navId = useId();
+  const contextRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname() ?? '';
-  const resolvedGroups: ShellNavGroup[] = groups?.length ? groups : groupItems(items ?? []);
+  const resolvedGroups: ShellNavGroup[] = groups?.length
+    ? groups
+    : [{ label: '', items: items ?? [] }];
   const brand = brandLabel ?? staffCopy.brand;
   const hospitalText = typeof title === 'string' ? title : '';
 
@@ -367,14 +437,17 @@ export function AppShell({
   const currentHref = activeMainHref(pathname, flatItems);
   const currentItem = flatItems.find((item) => item.href === currentHref);
   const homeHref = flatItems[0]?.href;
+  // the path starts with the section of the menu (never the hospital's name); the home page has none
   const crumbs: Crumb[] = [];
-  if (hospitalText) {
-    const atHome = !currentItem || currentItem.href === homeHref;
-    crumbs.push({ label: hospitalText, href: atHome ? undefined : homeHref });
-  }
   if (currentItem && currentItem.href !== homeHref) {
+    // (the hospital's log only: the HQ menu has no Management group)
+    if (currentItem.href === '/app/activity') {
+      crumbs.push({ label: staffCopy.shell.managementHeading });
+    }
     crumbs.push({ label: currentItem.label });
   }
+  // the dashboard too, for a person whose menu does not list it
+  const onHome = pathname === '/app' || (!!homeHref && pathname === homeHref);
 
   const pageFor = (tab: string | null) =>
     currentPageLabel({
@@ -426,7 +499,7 @@ export function AppShell({
             aria-controls={navId}
             onClick={toggleCollapsed}
           >
-            <PanelLeft aria-hidden="true" className="shell-menu-icon" />
+            <MenuLines aria-hidden="true" className="shell-menu-icon" />
           </button>
         </Tooltip>
       ) : null;
@@ -442,15 +515,20 @@ export function AppShell({
               <span className="shell-brand-mark" aria-hidden="true">
                 {staffCopy.brandMark}
               </span>
-              <span
-                className={cn(
-                  'shell-brand-wordmark',
-                  'whitespace-nowrap',
-                  'shrink-0',
-                  collapsedHere && 'visually-hidden',
-                )}
-              >
-                {brand}
+              <span className="shell-brand-text">
+                <span
+                  className={cn(
+                    'shell-brand-wordmark',
+                    'whitespace-nowrap',
+                    'shrink-0',
+                    collapsedHere && 'visually-hidden',
+                  )}
+                >
+                  {brand}
+                </span>
+                <span className={cn('shell-brand-subtitle', collapsedHere && 'visually-hidden')}>
+                  {staffCopy.brandSubtitle}
+                </span>
               </span>
             </div>
             {collapseControl}
@@ -478,6 +556,31 @@ export function AppShell({
   /** The hospital and branch the person works in, at the foot of the sidebar (from the session). */
   function renderContextCard(collapsedHere: boolean) {
     const tip = [hospitalText || String(title), workspaceHint].filter(Boolean).join(' · ');
+    const content = (
+      <>
+        <span className="shell-workspace-tile" aria-hidden="true">
+          <Building2 className="shell-workspace-icon" />
+        </span>
+        {collapsedHere ? (
+          <span className="visually-hidden">{title}</span>
+        ) : (
+          <span className="shell-workspace-text">
+            <span className="shell-brand-hospital truncate">{title}</span>
+            {workspaceHint ? <span className="shell-workspace-hint">{workspaceHint}</span> : null}
+          </span>
+        )}
+      </>
+    );
+    // a person who may change branch: the card opens the same list as the top bar
+    if (branchName && canSwitchBranch && activeBranchId) {
+      return (
+        <BranchSwitcher
+          activeBranchName={branchName}
+          hospitalName={hospitalText || String(title)}
+          card={{ collapsed: collapsedHere, content }}
+        />
+      );
+    }
     return (
       <Tooltip
         className="shell-brand-hospital-tip"
@@ -485,15 +588,7 @@ export function AppShell({
         side={collapsedHere ? 'right' : 'bottom'}
       >
         <span className={cn('shell-workspace', collapsedHere && 'is-collapsed')} tabIndex={0}>
-          <Building2 aria-hidden="true" className="shell-workspace-icon" />
-          {collapsedHere ? (
-            <span className="visually-hidden">{title}</span>
-          ) : (
-            <span className="shell-workspace-text">
-              <span className="shell-brand-hospital truncate">{title}</span>
-              {workspaceHint ? <span className="shell-workspace-hint">{workspaceHint}</span> : null}
-            </span>
-          )}
+          {content}
         </span>
       </Tooltip>
     );
@@ -550,22 +645,23 @@ export function AppShell({
                 <BackButton />
               </div>
               {hospitalText || branchName ? (
-                <div className="shell-context" data-testid="shell-context">
-                  <Building2 aria-hidden="true" className="shell-context-icon" />
-                  <div className="shell-context-text">
-                    {hospitalText ? (
-                      <span className="shell-context-hospital">{hospitalText}</span>
-                    ) : null}
-                    {branchName ? (
-                      canSwitchBranch && activeBranchId ? (
-                        <BranchSwitcher activeBranchName={branchName} />
-                      ) : (
+                <div ref={contextRef} className="shell-context" data-testid="shell-context">
+                  {branchName && canSwitchBranch && activeBranchId ? (
+                    <BranchSwitcher activeBranchName={branchName} hospitalName={hospitalText} />
+                  ) : (
+                    <div className="shell-context-text">
+                      {hospitalText ? (
+                        <span className="shell-context-hospital" title={hospitalText}>
+                          {hospitalText}
+                        </span>
+                      ) : null}
+                      {branchName ? (
                         <BranchChip name={branchName} />
-                      )
-                    ) : workspaceHint ? (
-                      <span className="shell-context-hint">{workspaceHint}</span>
-                    ) : null}
-                  </div>
+                      ) : workspaceHint ? (
+                        <span className="shell-context-hint">{workspaceHint}</span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               ) : null}
               {search ? <div className="shell-topbar-search">{search}</div> : null}
@@ -584,12 +680,21 @@ export function AppShell({
                     userId={userId}
                     photoVersion={photoVersion}
                     photoKind={photoKind}
+                    onSwitchBranch={
+                      branchName && canSwitchBranch && activeBranchId
+                        ? () =>
+                            // after this menu has closed, so the branch list takes the focus
+                            requestAnimationFrame(() =>
+                              contextRef.current?.querySelector('button')?.click(),
+                            )
+                        : undefined
+                    }
                   />
                 ) : null}
               </div>
             </header>
             <main id={staffCopy.mainLandmarkId} className="shell-main">
-              {crumbs.length > 0 ? (
+              {!onHome ? (
                 <div className="shell-crumbs no-print">
                   <TopbarCrumbs crumbs={crumbs} pageFor={pageFor} />
                 </div>

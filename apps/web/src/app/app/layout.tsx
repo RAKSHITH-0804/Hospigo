@@ -96,6 +96,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   if (session.permissions?.includes('opd.queue.read')) {
     navItems.push(...modules.filter((item) => item.href === '/app/opd'));
   }
+  // the order of the approved design: IPD, Investigations, Radiology, Pharmacy, any other module, then Billing
+  navItems.push(
+    ...modules
+      .filter((item) => item.href === '/app/ipd')
+      .map((item) => ({ ...item, children: ipdSections(session.permissions) })),
+  );
   if (
     hasInvestigations(
       investigationsAccess(
@@ -110,6 +116,14 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'investigations',
     });
   }
+  navItems.push(...radiologyFlatItems);
+  navItems.push(...modules.filter((item) => item.href === RADIOLOGY_HOME_HREF));
+  navItems.push(...modules.filter((item) => item.href === '/app/pharmacy'));
+  navItems.push(
+    ...modules.filter(
+      (item) => !['/app/opd', '/app/ipd', '/app/pharmacy', RADIOLOGY_HOME_HREF].includes(item.href),
+    ),
+  );
   if (
     showsBillingMenu(
       session.permissions,
@@ -142,14 +156,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'refunds',
     });
   }
-  navItems.push(...radiologyFlatItems);
-  navItems.push(
-    ...modules
-      .filter((item) => item.href !== '/app/opd')
-      .map((item) =>
-        item.href === '/app/ipd' ? { ...item, children: ipdSections(session.permissions) } : item,
-      ),
-  );
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
@@ -234,6 +240,37 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     investigations: investigationsAccess(session.permissions, enabledCodes),
     profileHref: '/app/profile',
   });
+  // The sidebar alone lists a few more things under the same rights: the pages inside Patients and
+  // Investigations, and the person's own profile at the end (the search box already offers these).
+  const investigations = investigationsAccess(session.permissions, enabledCodes);
+  const investigationPages = [
+    investigations.bill ? 'bill' : null,
+    investigations.receipts ? 'receipts' : null,
+    investigations.status ? 'status' : null,
+  ]
+    .filter((tab): tab is 'bill' | 'receipts' | 'status' => tab !== null)
+    .map((tab) => ({
+      href: tab === 'bill' ? INVESTIGATIONS_HREF : `${INVESTIGATIONS_HREF}?tab=${tab}`,
+      label: staffCopy.investigations.tabs[tab],
+    }));
+  const sidebarItems: ShellNavItem[] = [
+    ...navItems.map((item) => {
+      if (
+        item.href === '/app/patients' &&
+        session.permissions?.includes('patients.registry.write')
+      ) {
+        return {
+          ...item,
+          children: [
+            { href: '/app/patients', label: staffCopy.nav.patientRecords, ownsRecords: true },
+            { href: '/app/patients/new', label: staffCopy.pageTitles.patientRegister },
+          ],
+        };
+      }
+      return item.href === INVESTIGATIONS_HREF ? { ...item, children: investigationPages } : item;
+    }),
+    { href: '/app/profile', label: staffCopy.shell.myProfile, icon: 'profile' },
+  ];
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
@@ -248,7 +285,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             brandLabel={staffCopy.brand}
             title={hospitalTitle}
             workspaceHint={branchName}
-            groups={[{ label: '', items: navItems }]}
+            groups={[{ label: '', items: sidebarItems }]}
             branchName={branchName}
             activeBranchId={session.activeBranchId}
             canSwitchBranch={session.canSwitchBranch === true}

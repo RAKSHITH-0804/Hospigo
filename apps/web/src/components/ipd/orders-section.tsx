@@ -205,7 +205,7 @@ export function OrderDialog({
   }
 
   return (
-    <Modal form title={words.order} onClose={close}>
+    <Modal wide form title={words.order} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}

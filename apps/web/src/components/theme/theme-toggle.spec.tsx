@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { AuthLayout } from '@/components/auth/auth-layout';
@@ -99,15 +99,20 @@ describe('theme script (before first paint)', () => {
 });
 
 describe('theme switch', () => {
-  it('switches the page, remembers the choice and names the next action', async () => {
+  it('switches the page, remembers the choice and says whether dark is on', async () => {
     runScript();
     render(<ThemeToggle />);
+    const toggle = () => screen.getByRole('switch', { name: staffCopy.theme.darkMode });
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(toggle().title).toBe(staffCopy.theme.toDark);
 
-    fireEvent.click(screen.getByRole('button', { name: staffCopy.theme.toDark }));
+    fireEvent.click(toggle());
     expect(themeOnPage()).toBe('dark');
     expect(window.localStorage.getItem(themeConfig.storageKey)).toBe('dark');
+    await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('true'));
+    expect(toggle().title).toBe(staffCopy.theme.toLight);
 
-    fireEvent.click(await screen.findByRole('button', { name: staffCopy.theme.toLight }));
+    fireEvent.click(toggle());
     expect(themeOnPage()).toBe('light');
     expect(window.localStorage.getItem(themeConfig.storageKey)).toBe('light');
   });
@@ -116,21 +121,22 @@ describe('theme switch', () => {
     window.localStorage.setItem(themeConfig.storageKey, 'dark');
     runScript();
     render(<ThemeToggle />);
-    expect(screen.getByRole('button', { name: staffCopy.theme.toLight })).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: staffCopy.theme.darkMode });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
 
     act(() => otherTabChose('light'));
-    expect(await screen.findByRole('button', { name: staffCopy.theme.toDark })).toBeTruthy();
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
   });
 });
 
 describe('where the switch is', () => {
   it('is on the sign-in pages and on the public frame', () => {
     const auth = render(<AuthLayout>form</AuthLayout>);
-    expect(screen.getByRole('button', { name: staffCopy.theme.toDark })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: staffCopy.theme.darkMode })).toBeTruthy();
     auth.unmount();
 
     render(<PublicFrame>page</PublicFrame>);
-    expect(screen.getByRole('button', { name: staffCopy.theme.toDark })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: staffCopy.theme.darkMode })).toBeTruthy();
   });
 
   it('is in the shared top bar, and the root layout runs the script in the head', () => {

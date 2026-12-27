@@ -63,6 +63,12 @@
 .settings-workspace .page-eyebrow {
   display: none;
 }
+/* in Settings the parents of the breadcrumb are links in the link colour */
+.kit-breadcrumb:has(~ .settings-workspace) a {
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
 .settings-page-head {
   display: flex;
   align-items: center;
@@ -89,6 +95,11 @@
   width: 100%;
   min-width: 0;
   min-height: var(--size-touch);
+  padding-inline: 0.625rem;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
   font-weight: 600;
 }
 .settings-local-links {
@@ -122,6 +133,8 @@
   .settings-local-links {
     display: grid;
     gap: var(--sp-1);
+    padding-block-start: var(--sp-3);
+    border-top: var(--border-width) solid var(--border);
   }
   .settings-local-page {
     display: none;

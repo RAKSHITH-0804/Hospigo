@@ -384,6 +384,7 @@ function ReportDialog({
           : copy.versionsTitle;
   return (
     <Modal
+      wide
       title={fill(title, { name: row.patient.name })}
       onClose={onClose}
       form={dialog.mode !== 'versions'}

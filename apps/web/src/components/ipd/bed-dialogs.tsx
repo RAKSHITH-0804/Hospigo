@@ -129,6 +129,7 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
 
   return (
     <Modal
+      wide
       form
       title={fill(staffCopy.ipd.waiting.giveTitle, { name: patientName })}
       onClose={close}
@@ -227,7 +228,7 @@ export function TransferDialog({
   }
 
   return (
-    <Modal form title={copy.transferTitle} onClose={close}>
+    <Modal wide form title={copy.transferTitle} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         <p className="type-small text-muted-foreground">
           {fill(copy.transferWho, { name: patientName, ip: ipNumber })}

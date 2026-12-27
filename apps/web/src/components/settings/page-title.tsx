@@ -9,9 +9,32 @@ import { cn } from '@/lib/utils';
  * the card names stay the same while the screen shows the title once.
  */
 const PageTitleContext = createContext<string | null>(null);
+/** The line the page header already says under its title. */
+const PageDescriptionContext = createContext<string | undefined>(undefined);
 
-export function PageTitleProvider({ title, children }: { title: string; children: ReactNode }) {
-  return <PageTitleContext.Provider value={title}>{children}</PageTitleContext.Provider>;
+export function PageTitleProvider({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <PageTitleContext.Provider value={title}>
+      <PageDescriptionContext.Provider value={description}>
+        {children}
+      </PageDescriptionContext.Provider>
+    </PageTitleContext.Provider>
+  );
+}
+
+/** The one-line description of a block; not said again when it is the page's own subtitle. */
+export function BlockDescription({ children }: { children: string }) {
+  const told = useContext(PageDescriptionContext);
+  if (!children || told === children) return null;
+  return <p className="type-label text-muted-foreground">{children}</p>;
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

@@ -177,15 +177,10 @@
 }
 
 /* --------------------------------------------------------------- StatCard */
+/* the layout and sizes are in patterns.css */
 .kit-stat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-4);
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-panel);
   background: var(--card);
-  box-shadow: var(--shadow-panel);
   color: inherit;
   text-decoration: none;
 }
@@ -193,55 +188,22 @@ a.kit-stat:hover,
 button.kit-stat:hover {
   border-color: var(--primary);
 }
-.kit-stat-label {
-  color: var(--muted-foreground);
-  font-size: var(--font-size-small);
-}
-.kit-stat-value {
-  font-size: var(--size-stat-value);
-  font-weight: 700;
-  line-height: 1.15;
-}
+.kit-stat-label,
 .kit-stat-hint {
   color: var(--muted-foreground);
-  font-size: var(--font-size-small);
 }
 
 /* ------------------------------------------------- FilterTabs and SearchBox */
-.kit-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-.kit-filter {
-  min-height: var(--size-input-height);
-  padding: 0 var(--sp-3);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  color: var(--foreground);
-  font-size: var(--font-size-body);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.kit-filter:hover:not(:disabled) {
-  border-color: var(--primary);
-}
-/* the chosen filter looks like the chosen section tab: the filled button colour in both themes */
-.kit-filter[aria-pressed='true'] {
-  border-color: var(--primary-solid);
-  background: var(--primary-solid);
-  color: var(--on-solid);
-}
+/* the tabs with counts are in patterns.css */
 .kit-filter:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.kit-filter-count {
-  margin-left: var(--sp-2);
-  opacity: 0.8;
+/* the chosen tab has the accent of the design in both themes */
+.kit-filter[aria-pressed='true'] {
+  border-bottom-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 .kit-search {
@@ -446,46 +408,11 @@ button.kit-stat:hover {
 }
 
 /* -------------------------------------------------------------- Shell (b) */
-.shell-workspace {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  width: 100%;
-  min-width: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border: var(--border-width) solid var(--sidebar-border);
-  border-radius: var(--radius-control);
-  outline: none;
-}
-.shell-workspace:focus-visible {
-  outline: 0.125rem solid var(--sidebar-ring);
-  outline-offset: 0.125rem;
-}
-.shell-workspace .shell-brand-hospital {
-  color: var(--sidebar-accent-foreground);
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-.shell-workspace-hint {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--sidebar-muted);
-  font-size: var(--font-size-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .shell-topbar-left {
   /* like the right group: its buttons are never squeezed (the Back button would lose its arrow) */
   min-width: min-content;
   flex-shrink: 1;
 }
-.shell-nav-link[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-ring);
-}
-
 /* A table that turns into cards on a phone: one line between cards, not a broken line on every cell. */
 @media (width < 40rem) {
   .data-table-stack tbody td,
@@ -719,63 +646,6 @@ html:has(.consult-page),
   scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
 }
 /* ------------------------------------------- Design alignment (redesign) */
-/* Sidebar: logo with the plus mark, hospital card, small-caps labels, one active item. */
-.shell-brand-mark {
-  background: var(--brand-mark);
-  color: var(--sidebar-primary-foreground);
-  width: 2.125rem;
-  height: 2.125rem;
-  border-radius: 0.625rem;
-  font-size: 1.25rem;
-  font-weight: 500;
-}
-.shell-brand-wordmark {
-  color: var(--sidebar-primary-foreground);
-  font-size: 1.3125rem;
-  font-weight: 730;
-  letter-spacing: -0.03em;
-}
-.shell-sidebar-title {
-  padding: 1.25rem 1.125rem 0.875rem;
-  border-bottom: 0;
-}
-.shell-workspace {
-  background: var(--sidebar-card);
-  border-radius: 0.5625rem;
-}
-.shell-nav-group-label {
-  padding: 0.625rem 0.625rem 0.25rem;
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.095em;
-  color: var(--sidebar-muted);
-}
-.shell-nav-link {
-  gap: 0.625rem;
-  padding: 0.375rem 0.625rem;
-  font-weight: 500;
-  border-radius: var(--radius-control);
-}
-.shell-nav-link:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-primary-foreground);
-}
-.shell-nav-link[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
-}
-.shell-sidebar-footer {
-  border-top-color: var(--sidebar-border);
-}
-
-/* Top bar: 64 high, white, hairline border. */
-.shell-topbar {
-  min-height: var(--size-header-height);
-  padding-block: 0;
-}
-
 /* Page header: small workspace label, title, one purpose sentence. */
 .page-eyebrow {
   margin: 0 0 0.3125rem;
@@ -861,26 +731,6 @@ h1.type-heading {
   letter-spacing: -0.015em;
 }
 
-/* Tabs: quieter, 13 px labels. */
-.kit-tab {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-/* Empty and placeholder states: a calm panel, 56 px icon tile. */
-.kit-state {
-  gap: 0.625rem;
-  padding: 2rem 1.5rem;
-}
-.kit-state-icon {
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 1rem;
-}
-.kit-state .type-label-strong {
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
 .coming-later-card {
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-panel);
@@ -902,31 +752,6 @@ h1.type-heading {
   border-color: var(--primary);
 }
 
-/* Pharmacy sub-items look exactly like the main menu items: icon, label, blue edge when current. */
-.shell-nav-sublink {
-  gap: 0.625rem;
-  padding: 0.375rem 0.625rem;
-  font-weight: 500;
-}
-.shell-nav-sublink:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-primary-foreground);
-}
-.shell-nav-sublink[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
-}
-.shell-nav-sublink .count-badge {
-  margin-left: auto;
-}
-.shell-nav-link .shell-menu-icon,
-.shell-nav-sublink .shell-menu-icon {
-  flex: none;
-  opacity: 0.9;
-}
-
 /* Controls are 40 high on a desktop and 44 for touch and small screens (the scopes above set 40). */
 @media (pointer: coarse), (max-width: 48rem) {
   .form-card,
@@ -936,12 +761,6 @@ h1.type-heading {
     --size-input-height: 2.75rem;
     --size-button-height: 2.75rem;
   }
-}
-
-/* Segmented tabs and filter chips of a screen: quiet, 13 px, not big blue blocks. */
-.kit-filter {
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 /* Page header: label, title, one purpose sentence (14 px, muted), 20 px of air below. */
@@ -957,25 +776,6 @@ h1.type-heading {
 }
 .shell-main > * + * {
   margin-top: 0;
-}
-
-/* Metric tiles (kit StatCard): small label, big value, quiet hint. */
-.kit-stat {
-  gap: 0.125rem;
-  padding: 1rem 1.125rem;
-}
-.kit-stat-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.kit-stat-value {
-  margin-block: 0.4375rem 0.0625rem;
-  font-size: 1.8125rem;
-  font-weight: 740;
-  letter-spacing: -0.03em;
-}
-.kit-stat-hint {
-  font-size: 0.6875rem;
 }
 
 /* Home hero: no coloured banner, just the page header pattern; branch and hospital as quiet text. */
@@ -1053,13 +853,6 @@ h1.type-heading {
   min-height: 0;
   padding: 0;
   max-width: none;
-}
-
-/* Hospital card: the name may use two lines instead of being cut. */
-.shell-workspace .shell-brand-hospital {
-  white-space: normal;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
 }
 
 /* Links inside tables: blue, no underline (design "Open →" actions). */
@@ -2151,13 +1944,6 @@ label.field-label {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     gap: var(--sp-2);
   }
-  .kit-stat {
-    padding: var(--sp-3);
-  }
-  .kit-stat-value {
-    font-size: 1.5rem;
-    overflow-wrap: anywhere;
-  }
 }
 /* the menu drawer has its own visible close button (top right of the panel) */
 .kit-drawer-close {
@@ -2309,7 +2095,7 @@ label.field-label {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
   .shell-main .kit-stat .kit-stat-value {
-    font-size: clamp(1.125rem, 5vw, 1.5rem);
+    font-size: clamp(1.125rem, 5vw, 1.40625rem);
     overflow-wrap: normal;
     white-space: nowrap;
   }
@@ -2446,99 +2232,16 @@ label.field-label {
 }
 
 /* ===================================================== Design v1: the shell */
-/* The context card at the foot of the sidebar: the hospital and the branch of the session. */
-.shell-workspace {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-block-end: var(--sp-2);
-}
-.shell-workspace.is-collapsed {
-  justify-content: center;
-  padding-inline: 0;
-}
-.shell-workspace-icon {
-  flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
-  color: var(--sidebar-foreground);
-}
-.shell-workspace-text {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.125rem;
-  line-height: 1.3;
-}
-/* a long name wraps: it is never cut */
-.shell-workspace .shell-brand-hospital,
-.shell-workspace .shell-workspace-hint {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-/* The pages of the current section, indented under it. */
-.shell-nav-children {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  padding: 0.125rem 0 0.25rem 1.125rem;
-}
-.shell-nav-child {
-  display: flex;
-  min-height: var(--size-nav-item);
-  align-items: center;
-  gap: var(--sp-2);
-  border-radius: var(--radius-control);
-  padding: var(--sp-1) 0.625rem;
-  font-size: var(--font-size-label);
-  font-weight: 500;
-}
-.shell-nav-child:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-primary-foreground);
-}
-.shell-nav-child[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
-}
-.shell-nav-child:focus-visible {
-  outline: 0.125rem solid var(--sidebar-ring);
-  outline-offset: -0.125rem;
-}
-.shell-nav-child-mark {
-  flex: none;
-  width: 0.3125rem;
-  height: 0.3125rem;
-  border-radius: var(--radius-pill);
-  background: var(--sidebar-muted);
-}
-/* the section that holds the current page */
-.shell-nav-link[aria-current='true'] {
-  background: var(--sidebar-card);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-}
-@media (width < 64rem), (pointer: coarse) {
-  .shell-nav-child {
-    min-height: var(--size-touch);
-  }
-}
 /* while the sidebar lists a section's pages, the same links are not repeated as tabs on the page */
 @media (width >= 64rem) {
-  .shell-root:has(> .shell-sidebar [data-nav-children]) .module-tabs {
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page']) .module-tabs {
     display: none;
   }
-  .shell-root:has(> .shell-sidebar [data-nav-children])
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page'])
     .settings-layout:not(.settings-layout-single) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .shell-root:has(> .shell-sidebar [data-nav-children])
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page'])
     .settings-layout:not(.settings-layout-single)
     > .settings-nav {
     display: none;
@@ -2902,17 +2605,9 @@ label.field-label {
 }
 
 /* ===================================================== Design v1: shared primitives */
+/* a long status may wrap inside a narrow cell */
 [data-slot='badge'] {
-  border-radius: 0.4rem;
-  padding: 0.2rem 0.5rem;
-  font-size: var(--font-size-small);
   white-space: normal;
-}
-.kit-tab[aria-selected='true'] {
-  border-start-start-radius: var(--radius-control);
-  border-start-end-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-foreground);
 }
 /* nothing to show, failed, not allowed: a calm dashed block */
 .kit-state {
@@ -2964,7 +2659,7 @@ label.field-label {
 :is(.stat-grid, .kit-card-grid) .kit-stat .kit-stat-value {
   overflow-wrap: normal;
   white-space: nowrap;
-  font-size: clamp(1rem, 13cqi, 1.8125rem);
+  font-size: clamp(1rem, 13cqi, 1.40625rem);
 }
 @media (40rem <= width < 80rem) {
   :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(6):last-child),

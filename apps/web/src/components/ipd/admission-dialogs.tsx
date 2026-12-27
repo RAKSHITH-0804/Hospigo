@@ -112,7 +112,7 @@ export function EditAdmissionDialog({ file, onClose, onDone }: Props) {
   };
 
   return (
-    <Modal form title={fill(copy.editTitle, { name: file.patient.name })} onClose={close}>
+    <Modal wide form title={fill(copy.editTitle, { name: file.patient.name })} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <AdmissionFields

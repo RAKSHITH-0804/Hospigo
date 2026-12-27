@@ -207,6 +207,7 @@ function NewReturnModal({
 
   return (
     <Modal
+      wide
       title={f.title}
       onClose={onClose}
       form
@@ -363,6 +364,7 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
 
   return (
     <Modal
+      wide
       title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')}
       onClose={onClose}
       form

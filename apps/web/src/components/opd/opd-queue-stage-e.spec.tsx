@@ -58,7 +58,7 @@ describe('OPD queue for reception (stage e)', () => {
     expect(screen.getByText(copy.cardWithDoctor).nextElementSibling?.textContent).toBe('1');
     expect(screen.getByText(copy.cardCompleted).nextElementSibling?.textContent).toBe('1');
     expect(
-      screen.getByRole('button', { name: `${copy.tabAll} (3)` }).getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: `${copy.tabAll} 3` }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByRole('searchbox', { name: copy.searchLabel })).toBeTruthy();
   });
@@ -80,7 +80,7 @@ describe('OPD queue for reception (stage e)', () => {
 
   it('a tab filter and the search work together', () => {
     reception();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
     expect(screen.queryByText('Sita Devi')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: copy.searchLabel }), {

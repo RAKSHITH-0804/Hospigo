@@ -71,8 +71,8 @@ describe('palette contrast (tokens.css)', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
 
-  it('controls are 44 high on touch screens and on screens up to 768 wide (36 for a desktop mouse)', () => {
-    expect(css).toMatch(/--size-button-height:\s*2\.25rem/);
+  it('controls are 44 high on touch screens and on screens up to 768 wide (38 for a desktop mouse)', () => {
+    expect(css).toMatch(/--size-button-height:\s*2\.375rem/);
     const media = css.match(
       /@media \(pointer: coarse\), \(max-width: 48rem\)\s*\{\s*html:root\s*\{([^}]*)\}/,
     );

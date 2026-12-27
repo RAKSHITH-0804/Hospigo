@@ -6,7 +6,7 @@ import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { staffCopy } from '@/config/staff-copy';
 
 /**
- * The breadcrumb of the top bar: hospital / section / the page the person is on. The last part comes from the menu
+ * The breadcrumb above a page: menu section / the page the person is on. The last part comes from the menu
  * data (`pageFor`), so it is in the first paint. Only for a page no menu knows is it read from the page's own title,
  * again whenever the page's content changes (a page can arrive after its loading skeleton).
  */
@@ -59,5 +59,5 @@ export function TopbarCrumbs({
   const page = known ?? (title.address === address ? title.text : '');
   const last = crumbs[crumbs.length - 1]?.label;
   const items = page && page !== last ? [...crumbs, { label: page }] : crumbs;
-  return <Breadcrumb items={items} />;
+  return items.length ? <Breadcrumb items={items} /> : null;
 }

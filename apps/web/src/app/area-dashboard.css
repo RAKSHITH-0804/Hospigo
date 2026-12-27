@@ -5,7 +5,7 @@
 .dash-loading {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--gap-block);
   min-width: 0;
 }
 .dash-home .dash-insights {
@@ -27,117 +27,19 @@
   font-weight: 600;
 }
 
-/* Number tiles: two to a row when narrow, balanced rows by how many there are. */
-.dash-stats {
-  display: grid;
-  gap: var(--sp-3);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.dash-stats > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-.dash-stats .kit-stat {
-  flex-flow: row wrap;
-  align-items: center;
-  align-content: center;
-  gap: var(--sp-2) var(--sp-3);
-  min-width: 0;
-  padding: var(--sp-3);
-  container-type: inline-size;
-}
-.dash-stats .icon-tile {
-  flex: none;
-  width: var(--size-button-height);
-  height: var(--size-button-height);
-}
-.dash-stats .kit-stat-main {
-  display: flex;
-  flex: 1 1 7.5rem;
-  flex-direction: column;
-  min-width: 0;
-}
-/* a money amount is never split: it shrinks with its tile */
-.dash-stats .kit-stat .kit-stat-value {
-  margin-block: var(--sp-1) 0;
-  font-size: clamp(1.15rem, 13cqi, 1.65rem);
-  white-space: nowrap;
-}
-@media (width < 40rem) {
-  .dash-stats .kit-stat {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .dash-stats .kit-stat-main {
-    flex: none;
-    width: 100%;
-  }
-}
-@container (min-width: 44rem) {
-  .dash-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .dash-stats > :last-child:nth-child(odd) {
-    grid-column: auto;
-  }
-  .dash-stats:has(> :nth-child(1):last-child) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dash-stats:has(> :nth-child(2):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .dash-stats:has(> :nth-child(3):last-child),
-  .dash-stats:has(> :nth-child(5):last-child),
-  .dash-stats:has(> :nth-child(6):last-child),
-  .dash-stats:has(> :nth-child(9):last-child) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  /* five and seven: the last row is filled, never one tile alone beside a hole */
-  .dash-stats:has(> :nth-child(5):last-child) > :last-child,
-  .dash-stats:has(> :nth-child(7):last-child) > :last-child {
-    grid-column: span 2;
-  }
-}
-@container (min-width: 76rem) {
-  .dash-stats:has(> :nth-child(5):last-child) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .dash-stats:has(> :nth-child(6):last-child) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .dash-stats:has(> :nth-child(5):last-child) > :last-child {
-    grid-column: auto;
-  }
-}
-
-/* Quick actions: a row of real buttons. */
-.dash-quick {
-  display: grid;
-  gap: var(--sp-2);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-}
-.dash-quick .dash-quick-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-2);
-  height: 100%;
-  min-height: var(--size-input-height);
-  padding-block: var(--sp-2);
-  white-space: normal;
-  /* one line sits centred; a label that wraps stays beside its icon */
-  text-align: start;
-}
-.dash-quick .dash-quick-link svg {
-  flex: none;
-  width: var(--size-icon-menu);
-  height: var(--size-icon-menu);
+/* what the combined view means: its own compact line under the header, so the title keeps one line */
+.dash-branch-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--font-size-label);
 }
 
 /* Charts and the attention list: panels side by side when there is room. */
 .dash-row {
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--gap-panel);
   grid-template-columns: minmax(0, 1fr);
+  align-items: start;
 }
 .dash-row:empty {
   display: none;
@@ -164,54 +66,38 @@
     grid-column: auto;
   }
 }
-.dash-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-  box-shadow: var(--shadow-panel);
+.dash-row .ui-panel-head {
+  margin-block-end: 0.75rem;
 }
-.dash-panel .attention-item {
-  flex-wrap: wrap;
-  /* mixed in oklab: an amber tint over the navy card keeps its own hue */
-  background: color-mix(in oklab, var(--tone-bg) 45%, var(--card));
-}
-.dash-row .chart-donut-row {
-  flex-wrap: wrap;
-}
-
-/* Busiest doctors: name, count and a bar of the same number. */
-.dash-bars {
-  display: grid;
-  gap: var(--sp-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--font-size-label);
-}
-.dash-bars li {
-  display: grid;
-  gap: var(--sp-1);
-}
-.dash-bar-track {
-  display: block;
-  height: var(--size-progress);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-}
-.dash-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-control);
-  background: var(--chart-primary);
+/* the two big panels of a row are one height */
+.dash-row-analytics > * {
+  align-self: stretch;
 }
 
 .dash-skeleton-tile {
-  height: var(--size-kpi-skeleton);
+  height: 7.5rem;
 }
 .dash-skeleton-panel {
   height: var(--size-chart-height);
+}
+
+/* a person with no number cards (a pharmacist) leaves no empty gap above the tiles */
+.dash-insights > .kit-stat-wrap:has(> .kit-stat-row:empty) {
+  display: none;
+}
+
+/* the money line has the wide panel of its row, so its plot is taller */
+.dash-row-bottom .area-chart {
+  grid-template-rows: clamp(6.4375rem, 11.75vw, 13.125rem) auto;
+}
+
+/* phone cards are as tall as their words: no room is held for a second label line */
+@media (width < 40rem) {
+  .dash-insights .kit-stat-row[data-layout='stacked'] > .kit-stat {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+  .dash-insights .kit-stat-row[data-layout='stacked'] > .kit-stat .kit-stat-label {
+    min-height: 0;
+  }
 }

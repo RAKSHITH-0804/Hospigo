@@ -162,7 +162,7 @@ export function ReceiveGoodsModal({
   };
 
   return (
-    <Modal title={copy.title} onClose={onClose} form>
+    <Modal wide title={copy.title} onClose={onClose} form>
       <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}

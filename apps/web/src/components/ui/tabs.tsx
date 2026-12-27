@@ -4,7 +4,7 @@ import { Fragment, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /** `group` (optional) puts a small label before the first tab of a group, so many tabs stay readable. */
-export type TabItem = { value: string; label: string; group?: string };
+export type TabItem = { value: string; label: string; group?: string; count?: number };
 
 /** The ids that tie a tab to its panel: pass the same `idBase` to Tabs and to each TabPanel. */
 const tabId = (idBase: string, value: string) => `${idBase}-tab-${value}`;
@@ -72,6 +72,12 @@ export function Tabs({
               onClick={() => onChange(item.value)}
             >
               {item.label}
+              {item.count !== undefined ? (
+                <>
+                  {' '}
+                  <span className="kit-filter-count">{item.count}</span>
+                </>
+              ) : null}
             </button>
           </Fragment>
         );

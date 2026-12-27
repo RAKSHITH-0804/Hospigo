@@ -79,6 +79,13 @@ describe('the pages of a section in the sidebar', () => {
     expect(activeChildHref('/app/ipd/reports', parent, children)).toBeUndefined();
   });
 
+  it('give a record page to the list that owns its records', () => {
+    const parent = { href: '/app/patients' };
+    const children = [{ href: '/app/patients', ownsRecords: true }, { href: '/app/patients/new' }];
+    expect(activeChildHref('/app/patients/abc', parent, children)).toBe('/app/patients');
+    expect(activeChildHref('/app/patients/new', parent, children)).toBe('/app/patients/new');
+  });
+
   it('follow the permissions of the person, as the section tabs do', () => {
     expect(ipdSections(['ipd.tally.sign']).map((i) => i.href)).toEqual(['/app/ipd/tally']);
     expect(ipdSections([])).toEqual([]);

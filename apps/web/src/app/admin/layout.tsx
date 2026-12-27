@@ -30,7 +30,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         brandLabel={staffCopy.brand}
         title={staffCopy.shell.hqWorkspaceName}
         workspaceHint={staffCopy.shell.hqWorkspaceHint}
-        groups={[{ label: '', items: nav }]}
+        groups={[
+          {
+            label: '',
+            items: [
+              ...nav,
+              { href: '/admin/profile', label: staffCopy.shell.myProfile, icon: 'profile' },
+            ],
+          },
+        ]}
         userDisplayName={session.displayName}
         userEmail={session.email}
         roleCodes={roleCodes}

@@ -529,7 +529,7 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
   }, [customer.id, page]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <Modal title={copy.historyTitle.replace('{name}', customer.name)} onClose={onClose} form>
+    <Modal wide title={copy.historyTitle.replace('{name}', customer.name)} onClose={onClose} form>
       <div className="section-stack" data-testid="pb-purchases">
         {owes !== null && owes > 0 ? (
           <Alert tone="info">{copy.owes.replace('{amount}', formatPaise(owes))}</Alert>

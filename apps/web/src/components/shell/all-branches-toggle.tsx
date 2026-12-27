@@ -11,7 +11,16 @@ const copy = staffCopy.allBranches;
  * A real button (a link that adds or removes ?branch=ALL); the API decides who may (two or more
  * branches). Changes (taking cash, starting a visit) always need one active branch.
  */
-export function AllBranchesToggle({ href, active }: { href: string; active: boolean }) {
+export function AllBranchesToggle({
+  href,
+  active,
+  note = true,
+}: {
+  href: string;
+  active: boolean;
+  /** False where the page says the note itself (the dashboard, under its header). */
+  note?: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-[var(--space-3)] pb-[var(--space-3)]">
       <Link
@@ -21,7 +30,9 @@ export function AllBranchesToggle({ href, active }: { href: string; active: bool
         {active ? <Building2 aria-hidden="true" /> : <Layers aria-hidden="true" />}
         {active ? copy.off : copy.on}
       </Link>
-      {active ? <span className="type-label text-muted-foreground">{copy.note}</span> : null}
+      {active && note ? (
+        <span className="type-label text-muted-foreground">{copy.note}</span>
+      ) : null}
     </div>
   );
 }

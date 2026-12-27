@@ -289,6 +289,7 @@ export function RolesManager({
       ) : null}
       {editing ? (
         <Modal
+          wide
           title={
             editing === 'new'
               ? copy.form.addTitle

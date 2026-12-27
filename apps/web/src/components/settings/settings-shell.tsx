@@ -12,6 +12,23 @@ import {
 } from '@/config/settings-sections';
 import { staffCopy } from '@/config/staff-copy';
 
+/** The pages whose main block has a one-line description: it is the subtitle under the page title. */
+const SECTION_DESCRIPTIONS: Partial<Record<string, string>> = {
+  branding: staffCopy.pictures.logo.description,
+  staff: staffCopy.staffAdmin.staff.description,
+  roles: staffCopy.staffAdmin.roles.description,
+  doctors: staffCopy.settings.doctors.description,
+  'patient-registration': staffCopy.settings.patientFields.description,
+  'opd-rules': staffCopy.settings.opdRules.description,
+  'vitals-fields': staffCopy.masters.vitals.description,
+  tests: staffCopy.masters.tests.description,
+  prices: staffCopy.prices.description,
+  'payment-modes': staffCopy.masters.paymentModes.description,
+  'bill-numbers': staffCopy.masters.numberSeries.description,
+  'upload-lists': staffCopy.imports.description,
+  'print-values': staffCopy.printValues.description,
+};
+
 /**
  * The frame of one page. Settings: breadcrumb (Settings / category / page), the category's own navigation on the
  * left and the content on the right. Administration keeps its section list. Server component.
@@ -36,9 +53,10 @@ export function SettingsShell({
   const inSettings = area === 'settings';
   const categories = inSettings ? categorizeSettingsSections(sections) : [];
   const category = categories.find((c) => c.sections.some((s) => s.id === activeId));
+  const description = activeSection ? SECTION_DESCRIPTIONS[activeSection.id] : undefined;
 
   const header = activeSection ? (
-    <SettingsHelp pageId={activeSection.id} heading={title} />
+    <SettingsHelp pageId={activeSection.id} heading={title} description={description} />
   ) : (
     <PageHeader
       title={area === 'administration' ? staffCopy.administration.title : staffCopy.settings.title}
@@ -48,7 +66,9 @@ export function SettingsShell({
     <div className={wide ? 'settings-content settings-content-wide' : 'settings-content'}>
       {inSettings ? header : null}
       <section className="form-card settings-card" data-testid="settings-card">
-        <PageTitleProvider title={title}>{children}</PageTitleProvider>
+        <PageTitleProvider title={title} description={description}>
+          {children}
+        </PageTitleProvider>
       </section>
     </div>
   );

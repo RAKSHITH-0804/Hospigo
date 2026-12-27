@@ -4,8 +4,6 @@
  */
 .form-card,
 .form-card-scope {
-  --size-input-height: 2.5rem;
-  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 
@@ -225,8 +223,6 @@
 }
 
 .modal-body-form {
-  --size-input-height: 2.5rem;
-  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 
@@ -288,13 +284,6 @@
   margin-bottom: 0;
 }
 
-.settings-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 /* ---- redesign: form cards and the item grid in the design's style ---- */
 .form-card {
   gap: 1.125rem;
@@ -309,10 +298,8 @@
   background: var(--table-header);
 }
 .item-grid-head .item-head-cell {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.725rem;
+  font-weight: 650;
 }
 
 /* ---- UI sweep: one form grid (label above, control, hint in its own slot) ---- */

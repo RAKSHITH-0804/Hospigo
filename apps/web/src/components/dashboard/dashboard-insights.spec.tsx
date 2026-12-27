@@ -46,8 +46,9 @@ describe('DashboardInsights', () => {
     reply(base());
     render(<DashboardInsights />);
     await waitFor(() => expect(screen.getByText(copy.visitsToday)).toBeTruthy());
-    // the day labels are full dates (10 Nov ...) and each bar has a hover tip with the full date and the value
-    expect(screen.getAllByText('10 Nov').length).toBeGreaterThan(0);
+    // the first and last day are named under the line; each point has a hover tip with the full date and the value
+    expect(screen.getAllByText('14 days ago').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(copy.today).length).toBeGreaterThan(0);
     expect(document.querySelector('[data-tip="10 Nov 2026: 0"]')).toBeTruthy();
     expect(screen.getByText(copy.visitsTrendCaption)).toBeTruthy();
     expect(screen.getByText(copy.collectionTrend)).toBeTruthy();
@@ -192,7 +193,7 @@ describe('a day with more money returned than taken', () => {
     global.fetch = originalFetchForRefunds;
   });
 
-  it('shows the minus sign and draws the point on the baseline, not outside the card', async () => {
+  it('keeps the minus sign in the words and draws the point on the baseline, not outside the card', async () => {
     const body = base();
     body.trend[13] = { date: '2026-11-23', visits: 1, collectionPaise: -500_000 };
     global.fetch = jest.fn().mockResolvedValue({
@@ -200,9 +201,83 @@ describe('a day with more money returned than taken', () => {
       json: async () => body,
     }) as unknown as typeof fetch;
     render(<DashboardInsights />);
-    await waitFor(() => expect(screen.getByText('-₹5k')).toBeTruthy());
-    expect(document.querySelector('[data-tip^="23 Nov 2026: -"]')).not.toBeNull();
-    const last = document.querySelector('.chart-line')!.getAttribute('points')!.split(' ').at(-1)!;
-    expect(Number(last.split(',')[1])).toBeLessThanOrEqual(38);
+    await waitFor(() =>
+      expect(document.querySelector('[data-tip^="23 Nov 2026: -"]')).not.toBeNull(),
+    );
+    const money = document.querySelectorAll('.chart-line')[1]!;
+    const last = money.getAttribute('points')!.split(' ').at(-1)!;
+    // the chart is drawn in a 100 by 100 box: the baseline is 100
+    expect(Number(last.split(',')[1])).toBe(100);
+  });
+});
+
+describe('a person who works only in a module, and a phone', () => {
+  const originalFetchForModules = global.fetch;
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    global.fetch = originalFetchForModules;
+    window.matchMedia = originalMatchMedia;
+  });
+  const reply = (body: unknown) => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => body,
+    }) as unknown as typeof fetch;
+  };
+  const nothing = {
+    sections: { money: false, queue: false, vitals: false, doctor: false, approvals: false },
+    trend: [],
+    paymentMix: [],
+    topDoctors: [],
+  };
+  const hrefs = () =>
+    Array.from(document.querySelectorAll('[data-testid="home-quick"] a'), (a) =>
+      a.getAttribute('href'),
+    );
+
+  it('gets the tiles of the module menu they may open, only where the module is on', async () => {
+    reply(base(nothing));
+    const { unmount } = render(
+      <DashboardInsights
+        permissions={['radiology.worklist.read', 'radiology.scan.perform']}
+        modules={['RADIOLOGY']}
+      />,
+    );
+    await waitFor(() => expect(hrefs()).toEqual(['/app/radiology/worklist', '/app/radiology']));
+    unmount();
+    render(<DashboardInsights permissions={['radiology.worklist.read']} modules={[]} />);
+    await waitFor(() => expect(document.querySelector('.dash-insights')).toBeTruthy());
+    expect(hrefs()).toEqual([]);
+  });
+
+  it('keeps the hospital links for a person who has them: no module tiles are added', async () => {
+    reply(base());
+    render(
+      <DashboardInsights
+        permissions={['opd.queue.read', 'pharmacy.stock.read']}
+        modules={['PHARMACY']}
+      />,
+    );
+    await waitFor(() => expect(hrefs()).toEqual(['/app/opd']));
+  });
+
+  it('puts what waits above the numbers on a phone, and below them elsewhere', async () => {
+    const attentionIsFirst = () =>
+      document.querySelector('.dash-insights')!.firstElementChild!.matches('.dash-attention');
+    reply(base());
+    const first = render(<DashboardInsights />);
+    await waitFor(() => expect(screen.getByText(staffCopy.dashboard.attention.title)).toBeTruthy());
+    expect(attentionIsFirst()).toBe(false);
+    first.unmount();
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: true,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }) as unknown as typeof window.matchMedia;
+    reply(base());
+    render(<DashboardInsights />);
+    await waitFor(() => expect(screen.getByText(staffCopy.dashboard.attention.title)).toBeTruthy());
+    expect(attentionIsFirst()).toBe(true);
+    expect(screen.getAllByText(staffCopy.dashboard.attention.title)).toHaveLength(1);
   });
 });

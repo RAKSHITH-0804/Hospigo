@@ -183,21 +183,16 @@ describe('top bar and sidebar', () => {
     expect(chip?.textContent).toContain('North Main');
   });
 
-  it('shows breadcrumbs: the workspace, then the section; the workspace alone on the home page', () => {
+  it('shows breadcrumbs that start at the section, never the hospital; none on the home page', () => {
     mockPath = '/app/opd/visits/1/consult';
     const { unmount } = shell();
     const crumbs = screen.getByRole('navigation', { name: staffCopy.kit.breadcrumbLabel });
-    expect(crumbs.textContent).toContain('Demo Hospital');
+    expect(crumbs.textContent).not.toContain('Demo Hospital');
     expect(within(crumbs).getByText('OPD queue').getAttribute('aria-current')).toBe('page');
-    expect(within(crumbs).getByRole('link', { name: 'Demo Hospital' }).getAttribute('href')).toBe(
-      '/app',
-    );
     unmount();
     mockPath = '/app';
     shell();
-    const home = screen.getByRole('navigation', { name: staffCopy.kit.breadcrumbLabel });
-    expect(within(home).queryByRole('link')).toBeNull();
-    expect(within(home).getByText('Demo Hospital').getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('navigation', { name: staffCopy.kit.breadcrumbLabel })).toBeNull();
   });
 
   it('keeps the branch chip in the top bar, beside the hospital', () => {

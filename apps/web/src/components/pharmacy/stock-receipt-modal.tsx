@@ -74,6 +74,7 @@ export function StockReceiptModal({
 
   return (
     <Modal
+      wide
       title={copy.detailTitle.replace('{invoice}', receipt?.supplierInvoiceNo ?? '…')}
       onClose={onClose}
       form

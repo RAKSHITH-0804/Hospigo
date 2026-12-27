@@ -1,11 +1,14 @@
 'use client';
 
+import { Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { Panel } from '@/components/ui/panel';
 import { SearchBox } from '@/components/ui/search-box';
+import { TwoLine } from '@/components/ui/two-line';
 import { staffCopy, formatRoleLabel } from '@/config/staff-copy';
 import { fetchActivityPage } from '@/lib/activity/client';
 import { routeSentence } from '@/lib/activity/wording';
@@ -34,18 +37,18 @@ function humanAction(action: string): string {
 /** What happened, in words. A sentence about a request says it all; the kind under it would mislead. */
 function ActionCell({ item }: { item: ActivityItem }) {
   const sentence = routeSentence(item);
-  if (sentence) return <span className="type-label">{sentence}</span>;
+  if (sentence) return <TwoLine primary={sentence} />;
   return (
-    <div className="flex flex-col">
-      <span className="type-label">{humanAction(item.action)}</span>
-      {item.result === 'FAILURE' ? null : (
-        <span className="type-small text-muted-foreground">
-          {(item.note ? copy.notes[item.note] : undefined) ??
+    <TwoLine
+      primary={humanAction(item.action)}
+      secondary={
+        item.result === 'FAILURE'
+          ? null
+          : ((item.note ? copy.notes[item.note] : undefined) ??
             copy.actionTypes[item.actionType] ??
-            item.actionType}
-        </span>
-      )}
-    </div>
+            item.actionType)
+      }
+    />
   );
 }
 
@@ -69,11 +72,14 @@ export function ActivityLogView({
   endpoint,
   initialPage,
   filtersData,
+  detail,
 }: {
   variant: 'hospital' | 'hq';
   endpoint: string;
   initialPage: ActivityPage;
   filtersData: ActivityFiltersPayload;
+  /** What is logged and who sees it, said once under the lines. */
+  detail?: string;
 }) {
   const [query, setQuery] = useState<ActivityQuery>({});
   const [search, setSearch] = useState('');
@@ -196,14 +202,34 @@ export function ActivityLogView({
   ];
 
   return (
-    <div className="section-stack">
+    <Panel
+      table
+      className="activity-panel"
+      title={variant === 'hq' ? copy.hqPanelTitle : copy.panelTitle}
+      action={
+        <div className="activity-tools">
+          {filtered ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setQuery({});
+                setSearch('');
+              }}
+            >
+              {copy.clear}
+            </Button>
+          ) : null}
+          <SearchBox
+            label={copy.search}
+            placeholder={variant === 'hq' ? copy.searchPlaceholderHq : copy.searchPlaceholder}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      }
+    >
       <section className="activity-filters" aria-label={copy.filtersLabel}>
-        <SearchBox
-          label={copy.search}
-          placeholder={variant === 'hq' ? copy.searchPlaceholderHq : copy.searchPlaceholder}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
         {variant === 'hq' && filtersData.hospitals ? (
           <SelectField
             label={copy.hospital}
@@ -312,20 +338,6 @@ export function ActivityLogView({
           value={query.to ?? ''}
           onChange={(event) => set('to')(event.target.value)}
         />
-        {filtered ? (
-          <div className="activity-filters-clear">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setQuery({});
-                setSearch('');
-              }}
-            >
-              {copy.clear}
-            </Button>
-          </div>
-        ) : null}
       </section>
 
       {error ? (
@@ -333,21 +345,21 @@ export function ActivityLogView({
           {error}
         </p>
       ) : null}
+      <DataTable<ActivityItem>
+        caption={copy.title}
+        rows={rows}
+        columns={columns}
+        stackOnPhone
+        stacksBelow="medium"
+      />
       {rows.length === 0 && !loading ? (
-        <p className="type-label text-muted-foreground" role="status">
-          {filtered ? copy.empty : copy.emptyAll}
-        </p>
-      ) : (
-        <DataTable<ActivityItem>
-          caption={copy.title}
-          rows={rows}
-          columns={columns}
-          stackOnPhone
-          stacksBelow="medium"
-        />
-      )}
+        <div className="activity-empty">
+          <Search aria-hidden="true" />
+          <p role="status">{filtered ? copy.empty : copy.emptyAll}</p>
+        </div>
+      ) : null}
       <div className="activity-foot">
-        <span className="type-small text-muted-foreground" role="status">
+        <span role="status">
           {loading ? copy.loading : copy.shown.replace('{n}', String(rows.length))}
         </span>
         {next ? (
@@ -361,6 +373,7 @@ export function ActivityLogView({
           </Button>
         ) : null}
       </div>
-    </div>
+      {variant === 'hospital' && detail ? <p className="activity-detail">{detail}</p> : null}
+    </Panel>
   );
 }

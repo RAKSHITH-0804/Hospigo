@@ -570,6 +570,7 @@ export function MedicinesScreen({
 
       {editing ? (
         <Modal
+          wide
           title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
           onClose={() => setEditing(null)}
           form

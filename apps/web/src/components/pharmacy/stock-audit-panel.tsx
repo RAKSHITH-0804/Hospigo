@@ -461,6 +461,7 @@ function AuditModal({
 
   return (
     <Modal
+      wide
       title={copy.detailTitle.replace('{when}', audit ? formatDateTime(audit.createdAt) : '…')}
       onClose={onClose}
       form

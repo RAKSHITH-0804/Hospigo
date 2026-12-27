@@ -332,6 +332,13 @@ export function GlobalSearch({
         }}
       >
         <Search aria-hidden="true" className="gsearch-icon" />
+        {/* on a phone the button looks like the box it opens */}
+        <span className="gsearch-trigger-text" aria-hidden="true">
+          {copy.placeholder}
+        </span>
+        <span className="gsearch-trigger-kbd" aria-hidden="true">
+          {modKey} {copy.shortcutKey}
+        </span>
       </button>
       <div
         ref={panelRef}
