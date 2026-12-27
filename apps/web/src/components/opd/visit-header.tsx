@@ -1,5 +1,6 @@
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { factLine, whole } from '@/components/ui/facts';
 import { staffCopy } from '@/config/staff-copy';
 import type { ClinicalVisit, ClinicalVisitStatus } from '@/lib/opd/clinical-types';
 import { fill } from '@/lib/opd/clinical-format';
@@ -29,7 +30,11 @@ export function VisitHeader({ visit }: { visit: ClinicalVisit }) {
         <div className="opd-band-person">
           <p className="type-heading font-medium">{p.name}</p>
           <p className="type-label text-muted-foreground">
-            {copy.patient.uhid} {p.uhid} · {genderLabel(p.gender)} · {ageText(p.ageYears)}
+            {factLine([
+              whole(`${copy.patient.uhid} ${p.uhid}`),
+              genderLabel(p.gender),
+              whole(ageText(p.ageYears)),
+            ])}
           </p>
         </div>
         <p className="opd-band-fact">

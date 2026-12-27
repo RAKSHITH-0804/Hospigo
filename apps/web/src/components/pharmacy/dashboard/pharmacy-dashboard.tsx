@@ -515,6 +515,8 @@ export function PharmacyDashboard({
                 rows={data.prescriptions.items.map((r) => ({ ...r, id: r.consultationId }))}
                 ariaLabel={copy.waiting.title}
                 stackOnPhone
+                // six short columns fit the main column of a laptop; a phone's box is still too narrow for them
+                stacksBelow="tight"
               />
             </ListCard>
           ) : null}

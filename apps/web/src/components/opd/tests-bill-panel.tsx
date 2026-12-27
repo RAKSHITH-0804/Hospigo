@@ -7,6 +7,7 @@ import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { whole } from '@/components/ui/facts';
 import { InputField } from '@/components/ui/field';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -258,7 +259,8 @@ export function TestsBillPanel({
       <CardHeader>
         <CardTitle>{fill(copy.panelTitle, { name: visit.patient.name })}</CardTitle>
         <p className="type-small text-muted-foreground">
-          {visit.patient.uhid} · {visit.doctor?.name ?? staffCopy.investigations.scanOrder.walkIn}
+          {whole(visit.patient.uhid)} ·{' '}
+          {visit.doctor?.name ?? staffCopy.investigations.scanOrder.walkIn}
           {visit.token ? ` · ${visit.token}` : ''}
         </p>
       </CardHeader>

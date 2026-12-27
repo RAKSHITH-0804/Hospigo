@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -50,7 +51,7 @@ export function PenWritingPage({
   onCancel,
 }: {
   title: string;
-  patientLine: string;
+  patientLine: ReactNode;
   receptionLine: string | null;
   initial: InkDoc | null;
   allowMouse: boolean;

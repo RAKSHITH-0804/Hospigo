@@ -126,7 +126,9 @@ describe('PatientRecord', () => {
     render(<PatientRecord patient={detail} formFields={formFields} canWrite />);
     expect(screen.getByRole('img', { name: /Mock Alpha/ }).textContent).toBe('MA');
     expect(screen.getByRole('heading', { name: 'Mock Alpha' })).toBeTruthy();
-    expect(screen.getByText('NREG0001 · Female · 36 y · +91 98765 43210')).toBeTruthy();
+    const line = screen.getByText('NREG0001 · Female · 36 y · +91 98765 43210');
+    // on a narrow screen the line wraps between facts, never inside the phone number
+    expect(line.textContent).toContain('+91\u00a098765\u00a043210');
   });
 
   it('the overview cards sit in a grid: 3 columns wide, 2 medium, 1 narrow; the visits table spans two', () => {

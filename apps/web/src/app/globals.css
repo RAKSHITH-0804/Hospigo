@@ -5176,6 +5176,10 @@
   & .ui-table tbody tr + tr {
     border-block-start: 1px solid var(--row-divider);
   }
+  /* the box has its own edge: a line under the last card would be a second, offset one */
+  & .ui-table tbody tr:last-child {
+    border-block-end: 0;
+  }
   /* a table that sorts keeps its sort buttons above the rows */
   & .ui-table thead:has(.data-table-sort) {
     position: static;

@@ -6,6 +6,7 @@ import { PatientOverview } from '@/components/patients/patient-overview';
 import { PrintMenu } from '@/components/print/print-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
+import { factLine, whole } from '@/components/ui/facts';
 import { ageDisplay, EMPTY_VALUE, formatPhoneDisplay, genderLabel } from '@/lib/patients/format';
 import { initialsOf } from '@/lib/patients/overview';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
@@ -71,14 +72,18 @@ export function PatientRecord({
   initialTab?: string;
 }) {
   const base = `/app/patients/${encodeURIComponent(patient.id)}`;
-  const line = [
-    patient.uhid,
-    genderLabel(patient.gender),
-    patient.ageYears === null || patient.ageYears === undefined ? EMPTY_VALUE : ageDisplay(patient),
-    formatPhoneDisplay(patient.phone),
-  ]
-    .filter((part) => part && part !== EMPTY_VALUE)
-    .join(' · ');
+  const line = factLine(
+    [
+      patient.uhid,
+      genderLabel(patient.gender),
+      patient.ageYears === null || patient.ageYears === undefined
+        ? EMPTY_VALUE
+        : ageDisplay(patient),
+      formatPhoneDisplay(patient.phone),
+    ]
+      .filter((part) => part && part !== EMPTY_VALUE)
+      .map(whole),
+  );
 
   const hrefFor = (tab: string, pageParam: string) => (page: number) =>
     `${base}?tab=${tab}&${pageParam}=${page}`;

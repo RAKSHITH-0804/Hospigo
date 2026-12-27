@@ -28,6 +28,7 @@ import { OrderDialog, OrdersSection } from '@/components/ipd/orders-section';
 import { RefundActions, refundChoices } from '@/components/ipd/refund-actions';
 import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { factLine, whole } from '@/components/ui/facts';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -347,16 +348,14 @@ export function PatientFile({
       <PageHeader
         className="ipd-patient-band"
         title={file.patient.name}
-        description={[
+        description={factLine([
           [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '),
-          fill(copy.ipNumber, { n: file.ipNumber }),
+          whole(fill(copy.ipNumber, { n: file.ipNumber })),
           [file.bed?.categoryName, bedNow].filter(Boolean).join(', '),
           fill(copy.headAdmitted, { time: formatDateAndTime(file.admittedAt) }),
           day ? fill(copy.headDay, { n: String(day) }) : '',
           fill(copy.headConsultant, { name: file.consultantName }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
+        ])}
         leading={
           <span className="patient-avatar" aria-hidden="true">
             {initialsOf(file.patient.name)}

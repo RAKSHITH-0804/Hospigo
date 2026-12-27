@@ -16,6 +16,7 @@ import { VitalsSummary } from '@/components/opd/vitals-summary';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { PenWritingPage } from '@/components/opd/pen-writing-page';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
@@ -460,15 +461,13 @@ export function ConsultScreen({
           text: visit.receptionSymptoms,
         })
       : null;
-    const patientLine = [
+    const patientLine = factLine([
       visit.patient.name,
-      visit.patient.uhid,
+      whole(visit.patient.uhid),
       visit.token?.label,
       visit.patient.gender ? genderLabel(visit.patient.gender) : null,
       visit.patient.ageYears === null ? null : ageDisplay(visit.patient),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    ]);
     penPage = (
       <div className="consult-page content-container-inner">
         <PenWritingPage

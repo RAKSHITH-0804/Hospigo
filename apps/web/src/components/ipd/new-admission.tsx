@@ -28,6 +28,7 @@ import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { factLine, whole } from '@/components/ui/facts';
 import { FieldError } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
@@ -259,7 +260,12 @@ export function NewAdmissionScreen({
   }
 
   const patientLine = (p: PatientListItem) =>
-    [ageDisplay(p), genderLabel(p.gender), p.phone, p.uhid].filter(Boolean).join(' · ');
+    factLine([
+      ageDisplay(p),
+      genderLabel(p.gender),
+      p.phone ? whole(p.phone) : null,
+      whole(p.uhid),
+    ]);
   const doctor =
     form.consultantId === OUTSIDE_CHOICE
       ? form.outsideName.trim()

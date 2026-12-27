@@ -229,10 +229,11 @@ button.kit-stat:hover {
 .kit-filter:hover:not(:disabled) {
   border-color: var(--primary);
 }
+/* the chosen filter looks like the chosen section tab: the filled button colour in both themes */
 .kit-filter[aria-pressed='true'] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-color: var(--primary-solid);
+  background: var(--primary-solid);
+  color: var(--on-solid);
 }
 .kit-filter:disabled {
   cursor: not-allowed;
@@ -475,7 +476,8 @@ button.kit-stat:hover {
   white-space: nowrap;
 }
 .shell-topbar-left {
-  min-width: 0;
+  /* like the right group: its buttons are never squeezed (the Back button would lose its arrow) */
+  min-width: min-content;
   flex-shrink: 1;
 }
 .shell-nav-link[aria-current='page'] {
@@ -1158,6 +1160,13 @@ h1.type-heading {
   margin-inline: calc(var(--sp-4) * -1);
   width: calc(100% + var(--sp-4) * 2);
   max-width: none;
+  /* the card is the edge: only the line above the table stays, or the sides and the foot are drawn twice */
+  border-width: var(--border-width) 0 0;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  box-shadow: none;
+}
+.pd-card > .ui-table-wrap .ui-table tbody tr:last-child {
+  border-bottom: 0;
 }
 .pd-tiles-extra {
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -1950,9 +1959,10 @@ h1.type-heading {
   }
 }
 
-/* Top bar: the left and right groups share the row instead of pushing through each other. */
+/* Top bar: the left and right groups share the row instead of pushing through each other. The right group never
+   goes under its own content (a long hospital name would squeeze the account button off the screen). */
 .shell-topbar-right {
-  min-width: 0;
+  min-width: min-content;
   flex-shrink: 1;
 }
 .shell-topbar-right > * {
@@ -2578,6 +2588,17 @@ label.field-label {
     min-height: var(--size-touch);
   }
 }
+/* a long branch name wraps at every width, on the button and in its list, and is never cut off */
+.shell-context .shell-branch-chip,
+.shell-context .shell-branch-switcher-trigger {
+  max-width: 100%;
+}
+.shell-context .shell-branch-chip-text,
+.shell-context .shell-branch-switcher-item-name {
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
 .shell-topbar-search {
   min-width: 0;
   max-width: 33rem;
@@ -2711,11 +2732,20 @@ label.field-label {
   /* the hospital and branch take a line of their own under the buttons; the search is a button among them */
   .shell-topbar {
     flex-wrap: wrap;
-    padding-block: var(--sp-2);
+    row-gap: 0;
+    padding-block: var(--sp-1);
   }
   .shell-context {
+    position: relative;
     order: 4;
     flex-basis: 100%;
+  }
+  /* one line: the hospital beside the branch, each taking a line of its own only when a name is long */
+  .shell-context-text {
+    flex: 1 1 auto;
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--sp-3);
   }
   .shell-context-icon {
     display: none;
@@ -2773,7 +2803,10 @@ label.field-label {
     border: 0;
     box-shadow: none;
   }
-  /* the branch list opens under its button, wherever the line of the button is */
+  /* the branch list opens under its button, from the start of the line so it stays on the screen */
+  .shell-context .shell-branch-switcher {
+    position: static;
+  }
   .shell-context .shell-branch-switcher-panel {
     top: auto;
   }

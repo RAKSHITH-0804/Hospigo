@@ -6,29 +6,57 @@ import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { staffCopy } from '@/config/staff-copy';
 
 /**
- * The breadcrumb of the top bar: hospital / section / the page the person is on. The last part is read from the
- * page itself (the current Pharmacy menu item, else the page title) after it has painted, so no page has to pass it.
+ * The breadcrumb of the top bar: hospital / section / the page the person is on. The last part comes from the menu
+ * data (`pageFor`), so it is in the first paint. Only for a page no menu knows is it read from the page's own title,
+ * again whenever the page's content changes (a page can arrive after its loading skeleton).
  */
 /** Always defined in the app; the fallbacks keep specs that mock next/navigation working. */
 const usePath: () => string | null = navigation.usePathname ?? (() => null);
 const useSearch: () => URLSearchParams | null = navigation.useSearchParams ?? (() => null);
 
-export function TopbarCrumbs({ crumbs }: { crumbs: readonly Crumb[] }) {
-  const pathname = usePath();
-  const search = useSearch()?.toString() ?? '';
-  const [page, setPage] = useState('');
+export function TopbarCrumbs({
+  crumbs,
+  pageFor,
+}: {
+  crumbs: readonly Crumb[];
+  pageFor: (tab: string | null) => string | undefined;
+}) {
+  const pathname = usePath() ?? '';
+  const query = useSearch();
+  const search = query?.toString() ?? '';
+  const known = pageFor(query?.get('tab') ?? null);
+  const address = `${pathname}?${search}`;
+  // kept with the address it was read on, so a title never shows on the next page
+  const [title, setTitle] = useState({ address: '', text: '' });
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const current = document.querySelector<HTMLElement>('.shell-nav [aria-current="page"]');
-      const h1 = document.querySelector<HTMLElement>('main h1');
-      // the home page's title is a greeting, so it is named here when no menu item is current
-      const home = pathname === '/app' ? staffCopy.nav.dashboard : undefined;
-      setPage((current?.textContent ?? home ?? h1?.textContent ?? '').replace(/\d+$/, '').trim());
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [pathname, search]);
+    if (known) return;
+    const main = document.querySelector('main');
+    let frame = 0;
+    const read = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // the home page's title is a greeting, so it is named here
+        const text = (
+          pathname === '/app'
+            ? staffCopy.nav.dashboard
+            : (main?.querySelector('h1')?.textContent ?? '')
+        ).trim();
+        setTitle((before) =>
+          before.address === address && before.text === text ? before : { address, text },
+        );
+      });
+    };
+    read();
+    const observer = main ? new MutationObserver(read) : null;
+    if (main) observer?.observe(main, { childList: true, subtree: true, characterData: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [known, pathname, address]);
 
+  const page = known ?? (title.address === address ? title.text : '');
   const last = crumbs[crumbs.length - 1]?.label;
   const items = page && page !== last ? [...crumbs, { label: page }] : crumbs;
   return <Breadcrumb items={items} />;

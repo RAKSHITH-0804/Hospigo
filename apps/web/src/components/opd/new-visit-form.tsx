@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { PaymentLines } from '@/components/opd/payment-lines';
 import { EmptyState } from '@/components/states/empty-state';
@@ -222,7 +223,7 @@ export function NewVisitForm({
       <PageHeader
         className="patient-band"
         title={copy.title}
-        description={`${patient.name} · ${patient.uhid}`}
+        description={factLine([patient.name, whole(patient.uhid)])}
         backHref={patientPath}
       />
 

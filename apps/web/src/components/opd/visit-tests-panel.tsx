@@ -2,6 +2,7 @@ import { RefundRequestAction } from '@/components/opd/refund-request-action';
 import { EmptyState } from '@/components/states/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -90,7 +91,7 @@ export function VisitTestsPanel({
     <div className="section-stack content-container-inner">
       <PageHeader
         title={copy.title}
-        description={`${visit.patient.name} · ${visit.patient.uhid}`}
+        description={factLine([visit.patient.name, whole(visit.patient.uhid)])}
         backHref={patientPath}
       />
       <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.ordersHeading}>

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { AfterCashPrints } from '@/components/opd/after-cash-prints';
 import { buttonVariants } from '@/components/ui/button';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -52,7 +53,7 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
       <PageHeader
         className="patient-band"
         title={copy.title}
-        description={`${visit.patient.name} · ${visit.patient.uhid}`}
+        description={factLine([visit.patient.name, whole(visit.patient.uhid)])}
         backHref={patientPath}
       />
       <div className="after-cash-banner" role="status">

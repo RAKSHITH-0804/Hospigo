@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { whole } from '@/components/ui/facts';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
@@ -390,7 +391,7 @@ function ReportDialog({
       <div className="section-stack">
         {dialog.mode !== 'versions' ? (
           <p className="type-small text-muted-foreground">
-            {row.name} · {row.patient.uhid}
+            {row.name} · {whole(row.patient.uhid)}
           </p>
         ) : null}
         {dialog.mode === 'upload' || dialog.mode === 'replace' ? (

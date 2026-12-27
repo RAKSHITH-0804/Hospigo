@@ -1,5 +1,6 @@
 import { PrintButton } from '@/components/patients/print-button';
 import { EmptyState } from '@/components/states/empty-state';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -65,7 +66,7 @@ export function VisitReceipt({ visit, hospitalName }: { visit: VisitView; hospit
       <div className="no-print">
         <PageHeader
           title={copy.title}
-          description={`${visit.patient.name} · ${visit.patient.uhid}`}
+          description={factLine([visit.patient.name, whole(visit.patient.uhid)])}
           backHref={patientPath}
           actions={<PrintButton label={copy.print} />}
         />

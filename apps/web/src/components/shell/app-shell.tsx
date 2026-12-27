@@ -35,6 +35,7 @@ import {
   isPharmacyPath,
   isRadiologyPath,
 } from '@/lib/nav/active-item';
+import { currentPageLabel } from '@/lib/nav/current-page';
 import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 
 export type ShellNavGroup = {
@@ -375,6 +376,16 @@ export function AppShell({
     crumbs.push({ label: currentItem.label });
   }
 
+  const pageFor = (tab: string | null) =>
+    currentPageLabel({
+      pathname,
+      tab,
+      currentItem,
+      pharmacyGroups,
+      radiologyItems,
+      profile: profileHref ? { href: profileHref, label: staffCopy.account.title } : undefined,
+    });
+
   function closeMenu() {
     setMenuOpen(false);
   }
@@ -580,7 +591,7 @@ export function AppShell({
             <main id={staffCopy.mainLandmarkId} className="shell-main">
               {crumbs.length > 0 ? (
                 <div className="shell-crumbs no-print">
-                  <TopbarCrumbs crumbs={crumbs} />
+                  <TopbarCrumbs crumbs={crumbs} pageFor={pageFor} />
                 </div>
               ) : null}
               {children}

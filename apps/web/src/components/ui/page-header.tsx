@@ -19,7 +19,8 @@ export function PageHeader({
   leading,
 }: {
   title: string;
-  description?: string;
+  /** Plain words, or a line of facts (see factLine) that wraps only between them. */
+  description?: ReactNode;
   actions?: ReactNode;
   /** Optional back control; hidden when printing via `.no-print`. */
   backHref?: string;

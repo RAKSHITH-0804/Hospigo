@@ -174,6 +174,14 @@ describe('the Pharmacist dashboard', () => {
     expect(screen.getByRole('link', { name: 'See all 36' })).toBeTruthy();
   });
 
+  it('keeps the waiting prescriptions a table in the main column of a laptop, stacking only on a phone', () => {
+    view(pharmacistData);
+    const table = within(screen.getByTestId('pd-rx-list')).getByRole('table');
+    // the smallest box width of the table tiers: the six short columns are a table from 36rem
+    expect(table.parentElement?.className).toContain('table-stacks-tight');
+    expect(table.className).toContain('data-table-stack');
+  });
+
   it('shows low stock and expiring rows with the figures from the API', () => {
     view(pharmacistData);
     const low = within(screen.getByTestId('pd-low-row'));
