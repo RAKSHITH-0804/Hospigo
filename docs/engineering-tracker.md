@@ -340,3 +340,16 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Results from before an admission (read only, version 1)            | Built, not pushed | `feature/billing-module`; no migration; `decisions-earlier-results.md`                |
 | Approvals steps 3 and 4: one-person refund, refund alone limit     | Built, not pushed | `feature/approvals`; migrations `20261231140000`, `...140100`, `...140200`            |
 | Phase 5 onward (final bill, discharge, sheets)                     | Not started       |                                                                                       |
+
+## UI redesign (26 to 27 Dec 2026)
+
+| Item                                                   | Status            | Where                               |
+| ------------------------------------------------------ | ----------------- | ----------------------------------- |
+| Long handwriting print, pen guard, five pending fixes  | Built, not pushed | `ui/0-fixes` (procedure code held)  |
+| Tokens, dark theme, shell, stacking tables, search     | Built, not pushed | `ui/1-foundation`                   |
+| Dashboards, patients, OPD                              | Built, not pushed | `ui/2-core`                         |
+| IPD and Billing                                        | Built, not pushed | `ui/3-ipd`                          |
+| Pharmacy, radiology, investigations                    | Built, not pushed | `ui/4-modules`                      |
+| Settings hub, admin, HQ, profile, auth, portal, prints | Built, not pushed | `ui/5-admin`                        |
+| Review, sweep, ledger, manual test                     | Built, not pushed | `ui/6-regression`                   |
+| Hardware, Safari, Firefox, real printers               | Not tested        | `guides/manual-test-ui-redesign.md` |

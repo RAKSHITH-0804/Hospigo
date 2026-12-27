@@ -2,6 +2,14 @@
 
 ## CURRENT STATE
 
+### UI redesign (27 Dec 2026)
+
+On `ui/0-fixes` to `ui/6-regression` (stacked, committed, **not pushed**). Design rules: `docs/design-system/`, and the new section in `CLAUDE.md`. Report: `docs/overnight/ui-morning-report.md` (untracked); decisions: [decisions-ui-redesign.md](decisions/decisions-ui-redesign.md); screen ledger: `docs/ui-implementation/COVERAGE_LEDGER.csv`.
+
+**Next:** Rakshith's review and [hand test](guides/manual-test-ui-redesign.md), including a real pen, a real phone and real printers.
+
+**Open:** editable procedure code (needs an API field); amending a consultation with pen writing likely fails on the size limit; whether Back in Settings always goes to the hub; where "Attention required" sits on the dashboard; a print line in the Activity log for the money statement; 84 ledger rows changed but not seen in a browser.
+
 ### Four open items (25 Dec 2026)
 
 On `feature/billing-module`, committed, not pushed: the Orders tab report route writes its own Activity line (`ownLine`), a corrected admission time counts 24-hour periods from `created_at` (`withinBackDays`, one rule for admit, move and correction), the admissions search hint fits 320px, and the radiology collection completes its own consultation before the Report review (191 assertions, 0 failed, twice on `hospigo_test` with the showcase fill). No migration or grant.
