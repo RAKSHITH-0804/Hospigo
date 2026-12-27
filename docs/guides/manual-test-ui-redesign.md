@@ -19,6 +19,9 @@ Note what fails with the screen, the width, the theme and what you saw.
 | Press Ctrl+K and type a patient's name         | Pages and patients grouped; arrows move, Enter opens, Escape closes   |
 | Sign in as Reception and search for "Settings" | No settings result                                                    |
 
+On a phone also check: the top bar shows hospital and branch on one line, the breadcrumb ends with the page
+you are on, and no phone number or UHID is broken over two lines.
+
 ## 2. Dashboard, patients, OPD
 
 | Do this                                            | You should see                                            |

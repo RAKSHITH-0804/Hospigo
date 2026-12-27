@@ -683,3 +683,38 @@ describe('the registration number reminder', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 });
+
+describe('the pinned save bar', () => {
+  const box = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+
+  function place(fieldTop: number) {
+    const { container } = renderScreen();
+    const bar = container.querySelector('.consult-area-actions') as HTMLElement;
+    bar.getBoundingClientRect = () => box(700, 140);
+    const field = screen.getByLabelText('Symptoms') as HTMLElement;
+    field.getBoundingClientRect = () => box(fieldTop, 80);
+    field.scrollIntoView = jest.fn();
+    return field;
+  }
+
+  it('brings a box that takes focus under the bar wholly above it', () => {
+    const field = place(660);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('leaves the page still for a box that is clear of the bar', () => {
+    const field = place(400);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('waits for a press to end before moving the page', () => {
+    const field = place(660);
+    fireEvent.pointerDown(field);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.pointerUp(field);
+    expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+});

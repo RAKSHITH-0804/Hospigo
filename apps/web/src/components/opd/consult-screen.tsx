@@ -20,6 +20,7 @@ import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
 import { PenWritingPage } from '@/components/opd/pen-writing-page';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
+import { showWholeField } from '@/lib/show-whole-field';
 import { printPaths } from '@/lib/print/direct-print';
 import { penConfig } from '@/config/pen';
 import { staffCopy } from '@/config/staff-copy';
@@ -138,6 +139,10 @@ export function ConsultScreen({
   const [completing, setCompleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  const pointerDown = useRef(false);
+
+  // A box that takes focus is brought wholly above the pinned bar. After a press, only once the press has
+  // ended: moving the page under a held pointer would select text.
 
   // The save bar is pinned to the bottom of the screen. Its real height is published as a CSS variable
   // (--consult-bar-height) so the page keeps that much room under the last field and a field that
@@ -492,7 +497,23 @@ export function ConsultScreen({
   return (
     <>
       {penPage}
-      <div hidden={writing !== null} className="consult-page content-container-inner">
+      <div
+        hidden={writing !== null}
+        className="consult-page content-container-inner"
+        onPointerDownCapture={() => {
+          pointerDown.current = true;
+        }}
+        onPointerUp={(e) => {
+          pointerDown.current = false;
+          showWholeField(barRef.current, e.target);
+        }}
+        onPointerCancel={() => {
+          pointerDown.current = false;
+        }}
+        onFocus={(e) => {
+          if (!pointerDown.current) showWholeField(barRef.current, e.target);
+        }}
+      >
         <PageHeader title={copy.title} backHref={backHref} />
         <div className="consult-area-header">
           <VisitHeader visit={visit} />
