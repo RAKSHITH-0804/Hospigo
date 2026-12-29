@@ -91,3 +91,16 @@ Scan receipt: print a bill with a scan. "No refund once the scan is done." must 
 | Print from the dark theme                            | Still black on white                          |
 | iPad with Apple Pencil, Android tablet with stylus   | Ink follows the pen; the page does not scroll |
 | Safari and Firefox: section 1                        | The same result                               |
+
+## 8. Fixes of 29 Dec 2026
+
+| Click                                                    | You should see                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Sign-in page, narrow and wide                            | Access code and Email side by side where there is room; Password takes the whole row  |
+| IPD dashboard: hover, tap or Tab to a bar of the chart   | Its day and count; every bar has its value above and its day under it                 |
+| IPD dashboard with beds set up                           | Occupancy as a compact table with bars; the two cards of a row are one height         |
+| Billing tally, "What was done", pick a priced procedure  | The name and the whole price                                                          |
+| Settings, Upload lists (and a scan report upload)        | "Choose file" box as tall as the List field; a long file name wraps                   |
+| Administration, Roles, Add role                          | Sections with "x of y ticked", Select all, Clear, search; one scroll; total at bottom |
+| Roles table, a role somebody holds                       | Deactivate is there but off, with how many people hold the role                       |
+| Settings, Clinical, Tests; Billing, Prices; Scans screen | The new wording that says which screen changes what                                   |

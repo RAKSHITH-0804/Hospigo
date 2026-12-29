@@ -246,7 +246,7 @@ export function IpdDashboard({
             <IpdCard title={copy.moneyTitle}>
               <DataTable
                 ariaLabel={copy.moneyTitle}
-                  stacksBelow="never"
+                stacksBelow="never"
                 rows={money}
                 columns={[
                   { id: 'what', header: copy.moneyItem, cell: (m) => m.what },
