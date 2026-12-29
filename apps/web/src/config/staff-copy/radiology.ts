@@ -595,7 +595,7 @@ export const radiologyCopy = {
       modalityOff: 'Not switched on by Indigo',
     },
     help: {
-      what: 'The scans your hospital offers, with their prices. Doctors order from this list.',
+      what: 'The scans your hospital offers: name, kind, price, contrast and preparation note. Doctors order from this list. These are the same scans shown under Radiology in Tests and Prices.',
       steps: [
         'Press Add a scan, choose the kind of scan, type the code and name and the price.',
         'Or press Upload a list to load many scans from an Excel file.',

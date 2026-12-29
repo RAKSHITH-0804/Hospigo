@@ -2704,7 +2704,7 @@ export const coreCopy = {
     tests: {
       title: 'Tests',
       description:
-        'Every test with its category. Radiology tests also say which kind of scan they are. Doctors and the desk still see both kinds.',
+        'Choose whether each test is Lab or Radiology, and the kind of scan. Names, contrast and notes of scans are changed in Radiology, Scans and prices; prices also in Prices.',
       searchLabel: 'Search tests',
       searchPlaceholder: 'Name or code',
       filterLabel: 'Category',
@@ -3154,19 +3154,19 @@ export const coreCopy = {
   prices: {
     title: 'Prices',
     description:
-      'The registration fee, the price of each test and each doctor fee. A change starts on the date you choose and only new bills use it.',
+      'The registration fee, the price of each test and scan, and each doctor fee. A change starts on the date you choose and only new bills use it.',
     searchLabel: 'Search prices',
     searchPlaceholder: 'Name or code',
     kindLabel: 'Show',
     kinds: {
       ALL: 'Everything',
       REGISTRATION: 'Registration fee',
-      INVESTIGATION: 'Tests',
+      INVESTIGATION: 'Tests and scans',
       DOCTOR_FEE: 'Doctor fees',
     } as Record<string, string>,
     types: {
       REGISTRATION: 'Registration fee',
-      INVESTIGATION: 'Test',
+      INVESTIGATION: 'Test or scan',
       NEW: 'Doctor fee, new visit',
       FOLLOW_UP: 'Doctor fee, follow-up',
     } as Record<string, string>,
@@ -3278,7 +3278,7 @@ export const coreCopy = {
     } as Record<string, string>,
     typeHints: {
       TESTS:
-        'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests.',
+        'Columns: Code, Name, Price. Start date, Active, Category and Modality are optional. Modality is for Radiology tests only and stays empty for lab tests. To load scans, use the list Radiology scans and prices.',
       DOCTOR_FEES:
         'Columns: Doctor code, Visit type (NEW or FOLLOW_UP), Fee. Start date and Branch code are optional. Leave Branch code empty for the hospital-wide fee of the doctor, or type a branch code for the fee of that branch only (an Admin may use only the code of their own branch). Every doctor needs a NEW row (or one already saved). A FOLLOW_UP row is optional: without it a follow-up costs the new-visit fee.',
       MEDICINES:
