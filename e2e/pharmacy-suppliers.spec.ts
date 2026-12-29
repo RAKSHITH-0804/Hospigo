@@ -186,12 +186,13 @@ test('a PharmacyAdmin uploads a supplier list: preview, approve, save, and the s
   await page.goto('/app/pharmacy?tab=medicines');
   await openFromMenu(page, copy.pharmacy.nav.items.suppliers!);
   await search(page, good);
-  const row = rowOf(page, supplierNameFor(good));
+  const row = rowOf(page, supplierNameFor(good)).filter({ hasText: good });
   await expect(row).toBeVisible();
   await expect(row.getByText('A. Rao')).toBeVisible();
   await expect(row.getByText('GST-X')).toBeVisible();
   await search(page, small);
-  await expect(rowOf(page, supplierNameFor(small))).toBeVisible();
+  // by code too: two codes may draw the same made-up name
+  await expect(rowOf(page, supplierNameFor(small)).filter({ hasText: small })).toBeVisible();
   await search(page, bad);
   await expect(page.getByText(s.empty)).toBeVisible();
 });

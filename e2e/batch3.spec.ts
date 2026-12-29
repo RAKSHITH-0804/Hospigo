@@ -139,6 +139,8 @@ test.describe('Receptionist: Scan status and the patient form', () => {
 
 async function photoFlow(page: Page, url: string) {
   await page.goto(url);
+  // the page is rendered on the server first: a file chosen before it is interactive is lost
+  await page.waitForLoadState('networkidle');
   const input = page.locator('input[type=file]');
   await input.setInputFiles({
     name: 'me.png',
