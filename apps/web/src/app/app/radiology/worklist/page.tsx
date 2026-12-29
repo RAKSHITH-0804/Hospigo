@@ -15,7 +15,7 @@ export default async function RadiologyWorklistPage() {
   const [result, other] = await Promise.all([
     fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=BILLED,IN_PROGRESS`),
     // only its total is used: the count on the Done tab
-    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE,REPORTED`),
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE,REPORTED&pageSize=1`),
   ]);
   return (
     <RadiologyWorklist

@@ -21,7 +21,7 @@ export default async function RadiologyReportsPage() {
   const [result, other] = await Promise.all([
     fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE`),
     // only its total is used: the count on the Reported tab
-    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=REPORTED`),
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=REPORTED&pageSize=1`),
   ]);
   return (
     <RadiologyReports
