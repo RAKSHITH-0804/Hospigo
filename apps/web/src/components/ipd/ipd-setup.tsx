@@ -966,7 +966,7 @@ export function IpdSetupScreen({
                 }
               );
             },
-            <>
+            <div className={dialog.category ? undefined : 'ipd-pair'}>
               <InputField
                 label={cat.name}
                 value={form.name ?? ''}
@@ -982,7 +982,7 @@ export function IpdSetupScreen({
                   onChange={set('rate')}
                 />
               )}
-            </>,
+            </div>,
           )
         : null}
 
@@ -999,20 +999,22 @@ export function IpdSetupScreen({
                 body: { ratePaise: money('rate'), effectiveFrom: form.effectiveFrom ?? '' },
               },
             <>
-              <InputField
-                label={cat.rate}
-                inputMode="decimal"
-                value={form.rate ?? ''}
-                error={windowFields.errors.rate}
-                onChange={set('rate')}
-              />
-              <DateTimePicker
-                label={cat.from}
-                min={setup.today}
-                value={form.effectiveFrom ?? ''}
-                error={windowFields.errors.effectiveFrom}
-                onChange={(value) => set('effectiveFrom')({ target: { value } })}
-              />
+              <div className="ipd-pair">
+                <InputField
+                  label={cat.rate}
+                  inputMode="decimal"
+                  value={form.rate ?? ''}
+                  error={windowFields.errors.rate}
+                  onChange={set('rate')}
+                />
+                <DateTimePicker
+                  label={cat.from}
+                  min={setup.today}
+                  value={form.effectiveFrom ?? ''}
+                  error={windowFields.errors.effectiveFrom}
+                  onChange={(value) => set('effectiveFrom')({ target: { value } })}
+                />
+              </div>
               <p className="type-label-strong">{cat.history}</p>
               <ul className="row-list">
                 {dialog.category.rates.map((r, i) => (
@@ -1046,7 +1048,7 @@ export function IpdSetupScreen({
                 ? { method: 'PUT', path: `wards/${dialog.ward.id}`, body }
                 : { method: 'POST', path: 'wards', body: { ...body, beds: count('beds') } };
             },
-            <>
+            <div className="ipd-pair">
               <InputField
                 label={wardCopy.name}
                 value={form.name ?? ''}
@@ -1064,7 +1066,7 @@ export function IpdSetupScreen({
                   onChange={set('beds')}
                 />
               )}
-            </>,
+            </div>,
           )
         : null}
 
@@ -1080,7 +1082,7 @@ export function IpdSetupScreen({
                 path: `visit-fees/${dialog.doctor.doctorId}`,
                 body: { feePaise: money('fee'), effectiveFrom: form.effectiveFrom ?? '' },
               },
-            <>
+            <div className="ipd-pair">
               <InputField
                 label={copy.visitFees.amount}
                 inputMode="decimal"
@@ -1095,7 +1097,7 @@ export function IpdSetupScreen({
                 error={windowFields.errors.effectiveFrom}
                 onChange={(value) => set('effectiveFrom')({ target: { value } })}
               />
-            </>,
+            </div>,
           )
         : null}
 

@@ -429,7 +429,7 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                   effectiveFrom: form.effectiveFrom ?? '',
                 },
               },
-            <>
+            <div className="ipd-pair">
               <InputField
                 label={copy.code}
                 value={form.code ?? ''}
@@ -444,7 +444,7 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
               />
               {money('price', copy.amount)}
               {startDate(list.today)}
-            </>,
+            </div>,
           )
         : null}
 
@@ -479,10 +479,10 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                   effectiveFrom: form.effectiveFrom ?? '',
                 },
               },
-            <>
+            <div className="ipd-pair">
               {money('price', copy.newPrice)}
               {startDate(list.today)}
-            </>,
+            </div>,
             <History id={dialog.item.id} />,
           )
         ) : (

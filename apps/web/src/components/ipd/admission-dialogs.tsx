@@ -170,7 +170,7 @@ export function BillingTypeDialog({ file, onClose, onDone }: Props) {
   }
 
   return (
-    <Modal form size="small" title={fill(copy.title, { name: file.patient.name })} onClose={close}>
+    <Modal form title={fill(copy.title, { name: file.patient.name })} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">{copy.hint}</p>
@@ -250,25 +250,22 @@ export function CorrectTimeDialog({ file, onClose, onDone }: Props) {
   }
 
   return (
-    <Modal
-      form
-      size="small"
-      title={fill(copy.correctTitle, { name: file.patient.name })}
-      onClose={close}
-    >
+    <Modal form title={fill(copy.correctTitle, { name: file.patient.name })} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
-        <DateTimePicker
-          label={copy.correctAt}
-          withTime
-          max={hospitalTodayIso()}
-          value={at}
-          error={change.fields.errors.at}
-          onChange={(value) => {
-            change.fields.clear('at');
-            setAt(value);
-          }}
-        />
+        <div className="ipd-pair">
+          <DateTimePicker
+            label={copy.correctAt}
+            withTime
+            max={hospitalTodayIso()}
+            value={at}
+            error={change.fields.errors.at}
+            onChange={(value) => {
+              change.fields.clear('at');
+              setAt(value);
+            }}
+          />
+        </div>
         <InputField
           label={copy.correctReason}
           value={reason}
@@ -310,12 +307,7 @@ export function AskCancelDialog({ file, onClose, onDone }: Props) {
   }
 
   return (
-    <Modal
-      size="small"
-      form
-      title={fill(copy.askCancelTitle, { name: file.patient.name })}
-      onClose={close}
-    >
+    <Modal form title={fill(copy.askCancelTitle, { name: file.patient.name })} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">{copy.askCancelText}</p>
@@ -361,12 +353,7 @@ export function CancelAdmissionDialog({ file, onClose, onDone }: Props) {
   }
 
   return (
-    <Modal
-      size="small"
-      form
-      title={fill(copy.cancelTitle, { name: file.patient.name })}
-      onClose={close}
-    >
+    <Modal form title={fill(copy.cancelTitle, { name: file.patient.name })} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">{copy.cancelText}</p>

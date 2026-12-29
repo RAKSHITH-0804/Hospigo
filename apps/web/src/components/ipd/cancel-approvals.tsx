@@ -14,6 +14,7 @@ import { refusalOf } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { StatCard } from '@/components/ui/stat-card';
 import { StatRow } from '@/components/ui/stat-row';
+import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -39,16 +40,18 @@ const TONES: Record<CancelRequestStatus, BadgeVariant> = {
 /** The patient and the IP number, linked to the patient file for who may open it. */
 function Who({ request, link }: { request: DecidedCancel; link: boolean }) {
   return (
-    <>
-      <strong className="type-label-strong">{request.patientName}</strong>{' '}
-      {link ? (
-        <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
-          {request.ipNumber}
-        </Link>
-      ) : (
-        <span>{request.ipNumber}</span>
-      )}
-    </>
+    <TwoLine
+      primary={request.patientName}
+      secondary={
+        link ? (
+          <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
+            {request.ipNumber}
+          </Link>
+        ) : (
+          request.ipNumber
+        )
+      }
+    />
   );
 }
 

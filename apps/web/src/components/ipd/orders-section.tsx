@@ -330,7 +330,7 @@ function MoveDialog({
   }
 
   return (
-    <Modal form size="small" title={words.moveTitle} onClose={close}>
+    <Modal form title={words.moveTitle} onClose={close}>
       <form
         ref={change.fields.box}
         className="section-stack"
@@ -387,7 +387,7 @@ function CancelDialog({
   const close = () => change.close(onClose);
   const key = useRef(newIdempotencyKey());
   return (
-    <Modal form size="small" title={ask ? words.askTitle : words.cancelTitle} onClose={close}>
+    <Modal form title={ask ? words.askTitle : words.cancelTitle} onClose={close}>
       <form
         ref={change.fields.box}
         className="section-stack"
@@ -422,7 +422,7 @@ function CancelDialog({
         />
         <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {words.cancelWindow}
+            {words.keepOrder}
           </Button>
           <Button
             type="submit"

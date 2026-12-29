@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, FileText, Printer, Receipt } from 'lucide-react';
+import { Check, FileText, Plus, Printer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { Workspace } from '@/components/ui/workspace';
 import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
@@ -143,6 +144,9 @@ export function CounterScreen({
   // the answer to "make the bill" never arrived: the bill may or may not exist. The basket stays locked and the same
   // key is asked again, until the API gives an answer.
   const [unsure, setUnsure] = useState(false);
+  const [askClear, setAskClear] = useState(false);
+  // bumped by reset: the payment box starts again, with its own "Cash received"
+  const [saleNo, setSaleNo] = useState(0);
   const submittingRef = useRef(false);
   const attempt = useRef<{ key: string; sig: string } | null>(null);
 
@@ -364,7 +368,15 @@ export function CounterScreen({
     setDone(null);
     setRx(undefined);
     setUnsure(false);
+    setAskClear(false);
+    setSaleNo((n) => n + 1);
     attempt.current = null;
+  }
+
+  /** Medicines in the basket are not thrown away without a yes. */
+  function askReset() {
+    if (lines.length > 0) setAskClear(true);
+    else reset();
   }
 
   // closing the page while the outcome is unknown would lose the key: ask first
@@ -429,28 +441,29 @@ export function CounterScreen({
         title={copy.title}
         description={copy.purpose}
         actions={
-          can.inbox || can.bills ? (
-            <>
-              {can.inbox ? (
-                <Link
-                  href={pharmacyTabHref('inbox')}
-                  className={buttonVariants({ variant: 'outline' })}
-                >
-                  <FileText aria-hidden="true" />
-                  {shortcuts.prescriptions}
-                </Link>
-              ) : null}
-              {can.bills ? (
-                <Link
-                  href={pharmacyTabHref('bills')}
-                  className={buttonVariants({ variant: 'outline' })}
-                >
-                  <Receipt aria-hidden="true" />
-                  {shortcuts.bills}
-                </Link>
-              ) : null}
-            </>
-          ) : null
+          <>
+            <Button type="button" disabled={submitting || unsure} onClick={askReset}>
+              <Plus aria-hidden="true" />
+              {shortcuts.newSale}
+            </Button>
+            {can.inbox ? (
+              <Link
+                href={pharmacyTabHref('inbox')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <FileText aria-hidden="true" />
+                {shortcuts.prescriptions}
+              </Link>
+            ) : null}
+            {can.bills ? (
+              <Link
+                href={pharmacyTabHref('bills')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {shortcuts.bills}
+              </Link>
+            ) : null}
+          </>
         }
       />
       {rx ? (
@@ -506,14 +519,9 @@ export function CounterScreen({
             <CounterSearch onPick={pick} disabled={submitting} canSetGst={can.setGst} />
           </section>
           <section className="pb-panel pb-items" aria-labelledby="pb-basket-title">
-            <div className="pb-items-head">
-              <h2 id="pb-basket-title" className="type-section-title">
-                {copy.basket.title}
-              </h2>
-              <span className="kit-filter-count" aria-hidden="true">
-                {lines.length}
-              </span>
-            </div>
+            <h2 id="pb-basket-title" className="type-section-title">
+              {copy.basket.title} ({lines.length})
+            </h2>
             <CounterBasket
               lines={lines}
               quoteByKey={quoteByKey}
@@ -539,12 +547,16 @@ export function CounterScreen({
                 </div>
                 {totals ? (
                   <>
-                    {totals.mrpTotalPaise > 0 ? (
-                      <div>
-                        <dt>{copy.totals.mrp}</dt>
-                        <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
-                      </div>
-                    ) : null}
+                    <div>
+                      <dt>{copy.totals.quantity}</dt>
+                      <dd data-testid="pb-units">
+                        {q.quote!.lines.reduce((n, l) => n + l.quantityUnits, 0)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{copy.totals.mrp}</dt>
+                      <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
+                    </div>
                     {totals.discountPaise > 0 ? (
                       <div>
                         <dt>{copy.totals.discount}</dt>
@@ -571,10 +583,20 @@ export function CounterScreen({
                     </div>
                   </>
                 ) : lines.length === 0 ? (
-                  <div className="pb-grand">
-                    <dt>{copy.totals.total}</dt>
-                    <dd>{formatPaise(0)}</dd>
-                  </div>
+                  <>
+                    <div>
+                      <dt>{copy.totals.quantity}</dt>
+                      <dd data-testid="pb-units">0</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.totals.mrp}</dt>
+                      <dd>{formatPaise(0)}</dd>
+                    </div>
+                    <div className="pb-grand">
+                      <dt>{copy.totals.total}</dt>
+                      <dd>{formatPaise(0)}</dd>
+                    </div>
+                  </>
                 ) : null}
               </dl>
               {pricing ? (
@@ -590,6 +612,7 @@ export function CounterScreen({
             </section>
             <fieldset className="pb-lock" disabled={unsure}>
               <CounterPayment
+                key={saleNo}
                 modes={modes}
                 entries={payments}
                 totalPaise={total}
@@ -616,7 +639,7 @@ export function CounterScreen({
                 type="button"
                 variant="outline"
                 disabled={submitting || unsure || lines.length === 0}
-                onClick={reset}
+                onClick={askReset}
               >
                 {copy.submit.reset}
               </Button>
@@ -654,6 +677,18 @@ export function CounterScreen({
             {submitting ? copy.submit.busy : unsure ? copy.submit.checkAgain : copy.submit.button}
           </Button>
         </div>
+      ) : null}
+      {askClear ? (
+        <ConfirmDialog
+          title={copy.submit.confirmClear.title}
+          confirmLabel={copy.submit.confirmClear.confirm}
+          cancelLabel={copy.submit.confirmClear.cancel}
+          destructive
+          onConfirm={reset}
+          onCancel={() => setAskClear(false)}
+        >
+          {copy.submit.confirmClear.body}
+        </ConfirmDialog>
       ) : null}
       {askRegister ? (
         <CounterRegisterDialog

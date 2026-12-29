@@ -18,7 +18,7 @@ import { StatRow } from '@/components/ui/stat-row';
 import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
-import { formatDateAndTime } from '@/lib/format-datetime';
+import { formatClock, formatDate } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
 import { ipdGet } from '@/lib/ipd/client';
 import { ipdErrorMessage } from '@/lib/ipd/errors';
@@ -120,15 +120,20 @@ export function AdmissionsList({
   const lines = (main: string, quiet?: string) => (
     <span className="ui-two-line">
       <span>{main}</span>
-      {quiet ? <small>{quiet}</small> : null}
+      {quiet ? <small className="ipd-admitted-time">{quiet}</small> : null}
     </span>
   );
   const admittedOf = (r: AdmissionListItem) =>
     lines(
-      formatDateAndTime(r.admittedAt),
-      r.status === 'ADMITTED' || r.status === 'DISCHARGE_REQUESTED'
-        ? fill(copy.day, { n: String(stayDay(r.admittedAt)) })
-        : undefined,
+      formatDate(r.admittedAt),
+      [
+        formatClock(new Date(r.admittedAt)),
+        r.status === 'ADMITTED' || r.status === 'DISCHARGE_REQUESTED'
+          ? fill(copy.day, { n: String(stayDay(r.admittedAt)) })
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
     );
 
   const columns: DataTableColumn<AdmissionListItem>[] = [
@@ -184,9 +189,15 @@ export function AdmissionsList({
     {
       id: 'status',
       header: copy.status,
+      nowrap: true,
       cell: (r) => (
         <span className="ipd-badges">
-          <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
+          {/* admitted without a bed reads as waiting, as on the bed board */}
+          {r.status === 'ADMITTED' && !r.bed ? (
+            <Badge variant="warning">{copy.waitingBed}</Badge>
+          ) : (
+            <Badge variant={STATUS_TONE[r.status]}>{staffCopy.ipd.statuses[r.status]}</Badge>
+          )}
           {r.billAlert ? <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge> : null}
         </span>
       ),

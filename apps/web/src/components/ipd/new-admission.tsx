@@ -26,7 +26,6 @@ import {
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { factLine, whole } from '@/components/ui/facts';
 import { FieldError } from '@/components/ui/field';
@@ -431,6 +430,7 @@ export function NewAdmissionScreen({
                   // half typed text must not stay behind when the form is emptied for another patient
                   key={formCopy}
                   label={copy.admittedAt}
+                  hint={copy.admittedAtHint}
                   withTime
                   max={hospitalTodayIso()}
                   disabled={saving}
@@ -562,12 +562,7 @@ export function NewAdmissionScreen({
                 ...(depositPaise
                   ? [[copy.summaryDeposit, formatPaise(depositPaise)] as [string, string]]
                   : []),
-                [
-                  copy.billing,
-                  <Badge key="billing" variant={form.insured ? 'info' : 'neutral'}>
-                    {form.insured ? copy.insurance : copy.selfPay}
-                  </Badge>,
-                ],
+                [copy.billing, form.insured ? copy.insurance : copy.selfPay],
               ]}
             />
             <p className="type-small text-muted-foreground">{copy.ipNote}</p>

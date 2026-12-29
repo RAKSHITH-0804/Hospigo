@@ -1,13 +1,5 @@
 /* ipd screens: area styles of the design system. Semantic tokens only. */
 
-/*
- * The dashboard's small tables (two to four short columns) stay tables inside their cards instead of stacking at the
- * general tier; TableFit still stacks one whose content is wider than its box.
- */
-.ipd-dashboard .ui-table-wrap {
-  container: none;
-}
-
 /* A column that never wraps keeps its pill in one piece too ("Self-pay" must not break at the hyphen). */
 .ui-table .data-table-nowrap [data-slot='badge'] {
   white-space: nowrap;
@@ -209,6 +201,14 @@
 .ipd-admit .ipd-narrow-fields {
   --form-col-min: 13.125rem;
 }
+/* the search box and "New patient" stay on one line, on a phone too */
+.ipd-admit .kit-toolbar {
+  flex-wrap: nowrap;
+}
+.ipd-admit .kit-toolbar .kit-search {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .ipd-admit .form-actions {
   padding-block-start: 0.75rem;
   border-top: var(--border-width) solid var(--border);
@@ -235,6 +235,12 @@
   border-radius: var(--radius-card);
   background: var(--card);
   box-shadow: var(--shadow-panel);
+}
+/* stacked rows: a column name of two lines ("Who can be placed here") keeps clear of the next one */
+@container stacking-table (width < 34.6875rem) {
+  .ipd-setup-screen .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label]:not(:empty) {
+    min-height: 2.5rem;
+  }
 }
 .ipd-setup-cards {
   display: grid;
@@ -271,6 +277,13 @@
   --form-col-min: 9.5rem;
 }
 
+/* the admission slip opened on a screen keeps its words off the edges; the paper keeps its own margin */
+@media screen {
+  .print-bare:has(.ipd-slip) {
+    padding: var(--space-4);
+  }
+}
+
 /* ============================================================== Scan reports */
 .ipd-report-list {
   margin: 0;
@@ -293,4 +306,9 @@
   gap: 0.5rem;
   padding-block-start: 0.75rem;
   border-top: var(--border-width) solid var(--border);
+}
+
+/* The admitted time and day stay on their own single line. */
+.ipd-admitted-time {
+  white-space: nowrap;
 }

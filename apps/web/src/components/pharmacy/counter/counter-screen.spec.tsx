@@ -489,6 +489,51 @@ describe('the counter', () => {
   });
 });
 
+describe('the counter: clearing a sale', () => {
+  const clearButton = () => screen.getByRole('button', { name: copy.submit.reset });
+  const newSaleButton = () => screen.getByRole('button', { name: copy.shortcuts.newSale });
+
+  it('asks first when the basket has lines: Keep sale keeps it, Clear sale empties it', async () => {
+    setup();
+    await addMedicine();
+    for (const button of [clearButton, newSaleButton]) {
+      fireEvent.click(button());
+      expect(screen.getByText(copy.submit.confirmClear.body)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: copy.submit.confirmClear.cancel }));
+      expect(screen.queryByText(copy.submit.confirmClear.body)).toBeNull();
+      expect(screen.getByTestId('pb-line')).toBeTruthy();
+    }
+    fireEvent.click(newSaleButton());
+    fireEvent.click(screen.getByRole('button', { name: copy.submit.confirmClear.confirm }));
+    expect(screen.queryByTestId('pb-line')).toBeNull();
+  });
+
+  it('does not ask when the basket is empty', () => {
+    setup();
+    fireEvent.click(newSaleButton());
+    expect(screen.queryByText(copy.submit.confirmClear.body)).toBeNull();
+    expect(screen.getByTestId('pb-units').textContent).toBe('0');
+  });
+
+  it('forgets the cash received of the cleared sale', async () => {
+    setup();
+    const fillCash = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: copy.pay.fillLabel.replace('{mode}', 'Cash') }),
+      );
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    fillCash();
+    fireEvent.change(screen.getByLabelText(copy.pay.received), { target: { value: '500' } });
+    fireEvent.click(clearButton());
+    fireEvent.click(screen.getByRole('button', { name: copy.submit.confirmClear.confirm }));
+    await addMedicine();
+    await waitFor(() => expect(screen.getByTestId('pb-total').textContent).toContain('100'));
+    fillCash();
+    expect((screen.getByLabelText(copy.pay.received) as HTMLInputElement).value).toBe('');
+  });
+});
+
 describe('the counter: prescription quantities and the batch menu', () => {
   it('starts the lines at the prescribed unit and quantity and names the ones the prescription did not give', async () => {
     getMock.mockResolvedValue({ ok: false });

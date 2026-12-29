@@ -37,6 +37,21 @@
   width: 100%;
 }
 
+/* the customer fields: dark labels, one even gap between them */
+.pb-desk-customer .field-shell-label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pb-desk-customer .form-grid > .field-shell {
+  padding-bottom: 0.5rem;
+}
+.pb-desk-customer .form-grid + .form-grid {
+  margin-top: -0.5rem;
+}
+.pb-desk-main .kit-search-input {
+  background: var(--surface-2);
+}
+
 /* medicines found: rows inside the panel, not a list floating over the page */
 .pb-desk-main .pb-results {
   position: static;
@@ -100,11 +115,6 @@
 /* the sale items */
 .pb-items {
   container: pb-items / inline-size;
-}
-.pb-items-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 @container pb-items (width < 46rem) {
   .pb-items .pb-lines-head {
@@ -182,8 +192,13 @@
   gap: 0.5rem;
 }
 .pb-billcard .pb-pay-amount {
-  grid-template-columns: minmax(3.75rem, auto) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 6.75rem) auto;
   align-items: center;
+}
+@media (width < 40rem) {
+  .pb-billcard .pb-pay-amount {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto;
+  }
 }
 .pb-billcard .pb-pay-label {
   display: flex;
@@ -197,9 +212,11 @@
   height: 1rem;
 }
 .pb-billcard .pb-pay-amount > button {
+  min-width: 2.75rem;
   padding-inline: 0.25rem;
+  background: transparent;
+  box-shadow: none;
   font-size: 0.75rem;
-  white-space: normal;
 }
 .pb-desk-actions {
   display: grid;
@@ -210,6 +227,23 @@
 }
 .pb-desk-actions > button {
   white-space: normal;
+}
+
+/* the register dialog: plain fields under the medicine name, no box around them */
+[data-testid='pb-register'] .pb-register-block {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+[data-testid='pb-register'] .field-shell-label {
+  font-weight: 600;
+}
+
+@media (width < 40rem) {
+  [data-testid='pb-register'] .pb-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ================================================================ Dashboard */

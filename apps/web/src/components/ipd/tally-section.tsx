@@ -117,7 +117,7 @@ function ReverseEntryDialog({
   }
 
   return (
-    <Modal form size="small" title={title} onClose={close}>
+    <Modal form title={title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
@@ -196,7 +196,7 @@ function VisitAmountDialog({
   }
 
   return (
-    <Modal form size="small" title={copy.title} onClose={close}>
+    <Modal form title={copy.title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
@@ -411,7 +411,7 @@ function AddEntry({
             {copy.priceOfDate}
           </p>
         ) : null}
-        <div>
+        <div className="ipd-tally-foot">
           <Button type="submit" disabled={saving} className="touch-target">
             {saving ? staffCopy.ipd.admit.saving : copy.add}
           </Button>

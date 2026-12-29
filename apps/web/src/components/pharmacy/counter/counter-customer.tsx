@@ -41,7 +41,7 @@ export const EMPTY_CUSTOMER: CustomerState = {
   billDiscountReason: '',
 };
 
-/** The customer box (walk-in or a saved customer), the doctor, a coupon, a coupon and a bill discount. */
+/** The customer box (walk-in or a saved customer), the doctor, a coupon and a bill discount. */
 export function CounterCustomerBox({
   value,
   onChange,
@@ -120,7 +120,7 @@ export function CounterCustomerBox({
           <Badge variant="neutral">
             {copy.types[value.picked.customerType] ?? value.picked.customerType}
           </Badge>
-          <Badge variant={value.picked.creditAllowed ? 'navy' : 'neutral'}>
+          <Badge variant={value.picked.creditAllowed ? 'success' : 'neutral'}>
             {value.picked.creditAllowed
               ? value.picked.creditLimitPaise !== null
                 ? `${copy.creditAllowed}, ${copy.creditLimit.replace('{limit}', formatPaise(value.picked.creditLimitPaise))}`
@@ -135,6 +135,7 @@ export function CounterCustomerBox({
         <FormGrid minColumn="12rem">
           <InputField
             label={copy.walkIn}
+            placeholder={copy.walkInPlaceholder}
             value={value.walkInName}
             maxLength={120}
             disabled={fromPrescription}
@@ -142,6 +143,7 @@ export function CounterCustomerBox({
           />
           <InputField
             label={copy.phone}
+            placeholder={copy.phonePlaceholder}
             inputMode="tel"
             value={value.walkInPhone}
             maxLength={20}
@@ -180,7 +182,9 @@ export function CounterCustomerBox({
                       {c.phone ? ` · ${c.phone}` : ''}
                     </span>
                     <span className="pb-result-badges">
-                      {c.creditAllowed ? <Badge variant="navy">{copy.creditAllowed}</Badge> : null}
+                      {c.creditAllowed ? (
+                        <Badge variant="success">{copy.creditAllowed}</Badge>
+                      ) : null}
                     </span>
                   </button>
                 </li>

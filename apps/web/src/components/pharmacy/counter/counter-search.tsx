@@ -36,6 +36,7 @@ export function CounterSearch({
   const [loading, setLoading] = useState(false);
   const [blocked, setBlocked] = useState<CounterMedicine | null>(null);
   const listId = useId();
+  const hintId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -97,11 +98,13 @@ export function CounterSearch({
       <SearchBox
         label={copy.label}
         placeholder={copy.placeholder}
+        title={copy.hint}
         value={q}
         disabled={disabled}
         autoFocus
         autoComplete="off"
         aria-controls={listId}
+        aria-describedby={hintId}
         data-testid="pb-search"
         onChange={(e) => {
           setQ(e.target.value);
@@ -117,7 +120,9 @@ export function CounterSearch({
           }
         }}
       />
-      <p className="type-small text-muted-foreground">{copy.hint}</p>
+      <p id={hintId} className="sr-only">
+        {copy.hint}
+      </p>
       {blocked ? (
         <p role="alert" className="type-small text-destructive" data-testid="pb-blocked">
           {(copy.blocked[blocked.blockedReason ?? 'OUT_OF_STOCK'] ?? '').replace(

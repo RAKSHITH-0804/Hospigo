@@ -215,6 +215,7 @@ export function IpdDashboard({
               ) : (
                 <DataTable
                   ariaLabel={copy.occupancy}
+                  stackOnPhone
                   rows={occupancy}
                   columns={[
                     {
@@ -245,6 +246,7 @@ export function IpdDashboard({
             <IpdCard title={copy.moneyTitle}>
               <DataTable
                 ariaLabel={copy.moneyTitle}
+                stackOnPhone
                 rows={money}
                 columns={[
                   { id: 'what', header: copy.moneyItem, cell: (m) => m.what },
@@ -265,6 +267,7 @@ export function IpdDashboard({
               ) : (
                 <DataTable
                   ariaLabel={copy.todo}
+                  stackOnPhone
                   rows={todo}
                   columns={[
                     {
