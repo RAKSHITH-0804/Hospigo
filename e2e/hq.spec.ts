@@ -387,7 +387,12 @@ test('Template library: samples (twice), a logo, and assigning designs and the l
     ).toBeVisible({ timeout: 60_000 });
   }
   // the Tests receipt designs are in the library (item 5)
-  await expect(page.getByRole('table').getByText(/Tests receipt/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole('table')
+      .getByText(/Tests receipt/)
+      .first(),
+  ).toBeVisible();
   // add a logo
   await page.getByLabel(/^Logo name/).fill(`${hospitalNameFor(suffix).split(' ')[0]} logo`);
   await page
