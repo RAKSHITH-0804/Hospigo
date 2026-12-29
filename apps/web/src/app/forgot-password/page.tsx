@@ -130,6 +130,7 @@ export default function ForgotPasswordPage() {
           label={copy.email}
           name="email"
           type="email"
+          className={tab === 'hospital' ? undefined : 'auth-field auth-full'}
           autoComplete="username"
           required
           disabled={pending}

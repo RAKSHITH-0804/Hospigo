@@ -104,6 +104,7 @@ export default function ChangePasswordPage() {
         <AuthField
           label={copy.currentPassword}
           name="currentPassword"
+          className="auth-field auth-full"
           type="password"
           autoComplete="current-password"
           required

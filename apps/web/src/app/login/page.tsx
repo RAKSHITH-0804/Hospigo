@@ -131,6 +131,7 @@ export default function LoginPage() {
           label={copy.password}
           name="password"
           type="password"
+          className="auth-field auth-full"
           autoComplete="current-password"
           required
           disabled={pending}
