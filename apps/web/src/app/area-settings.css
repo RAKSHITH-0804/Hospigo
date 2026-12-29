@@ -214,13 +214,9 @@
     min-width: var(--size-touch);
     min-height: var(--size-touch);
   }
+  /* the icon alone is shown; the words still name the button */
   .settings-page-head .settings-help-label {
-    position: absolute;
-    width: 0.0625rem;
-    height: 0.0625rem;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    font-size: 0;
   }
   /* the page's own action takes the row under the title */
   .settings-page-head .page-header-actions > :not(.settings-help-toggle) {

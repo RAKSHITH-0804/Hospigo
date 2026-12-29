@@ -40,12 +40,16 @@ async function goHospital(page: Page, tab?: string): Promise<void> {
   if (tab) {
     await page.getByRole('tab', { name: tab }).click();
   }
+  // the branches are a table by default; these tests read them as cards
+  if (tab === hq.tabBranches) {
+    await page.getByRole('button', { name: copy.hqUi.branches.viewCards }).click();
+  }
 }
 
 test('HQ Admin: home lists the hospitals, health and the Onboard button', async ({ browser }) => {
   const page = await hqSession(browser, 'admin');
   await page.goto('/admin', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: hq.homeTitle })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hospitals' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Lakeshore Hospital/ })).toBeVisible();
   await expect(
     page.getByRole('link', { name: copy.admin.console.navOnboard }).first(),
@@ -383,7 +387,7 @@ test('Template library: samples (twice), a logo, and assigning designs and the l
     ).toBeVisible({ timeout: 60_000 });
   }
   // the Tests receipt designs are in the library (item 5)
-  await expect(page.getByText(/Tests receipt/).first()).toBeVisible();
+  await expect(page.getByRole('table').getByText(/Tests receipt/).first()).toBeVisible();
   // add a logo
   await page.getByLabel(/^Logo name/).fill(`${hospitalNameFor(suffix).split(' ')[0]} logo`);
   await page
@@ -419,7 +423,7 @@ test('Print design and logo: Receipt and Tests receipt design, the logo, and the
     expect(options.length).toBeGreaterThan(1);
     await select.selectOption({ index: 1 });
     await select
-      .locator('xpath=ancestor::div[contains(@class,"hq-card")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"hq-print-cell")][1]')
       .getByRole('button', { name: hq.printApply })
       .click();
     await expect(page.getByText(hq.printApplied)).toBeVisible({ timeout: 30_000 });
