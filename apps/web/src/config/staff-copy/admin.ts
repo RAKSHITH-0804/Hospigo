@@ -15,7 +15,5 @@ export const adminTableCopy = {
     powers: 'Powers',
     holders: 'Holders',
     action: 'Action',
-    heldCannotDeactivate:
-      'To deactivate a role that people hold, first take it off those people (Settings, Staff).',
   },
 } as const;

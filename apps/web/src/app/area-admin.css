@@ -166,14 +166,95 @@
 .staff-box-roles .staff-choices {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
 }
-.staff-powers {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+
+/* The Add / Change role window: the window body is the only thing that scrolls. */
+.role-plain-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-@media (width >= 48rem) {
-  .staff-powers {
-    max-block-size: 45dvh;
-    overflow-y: auto;
-  }
+.role-powers > * + * {
+  margin-block-start: var(--space-2);
+}
+.role-section {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.role-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+.role-section-toggle {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 2.75rem;
+  text-align: start;
+  cursor: pointer;
+}
+.role-section-toggle svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.role-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+.role-section-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--border);
+}
+.role-section-body[hidden] {
+  display: none;
+}
+.role-permission {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.role-permission input {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.role-permission label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.role-permission p {
+  grid-column: 2;
+  margin: 0;
+}
+.role-summary {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.role-summary p {
+  margin: 0;
+}
+.role-held {
+  max-width: 18rem;
+  margin: 0;
 }
 
 /* HQ console: home, onboarding and the hospital page. */
