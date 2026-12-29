@@ -77,7 +77,8 @@ test('a PharmacyAdmin adds a medicine, edits it, switches it off and finds it by
   await search(page, c);
   const row = rowOf(page, name);
   await expect(row).toBeVisible();
-  await expect(row.getByText(m.units.CAPSULE!)).toBeVisible();
+  // exact: the medicine's own name may hold the unit word ("... Capsule, Lupin")
+  await expect(row.getByText(m.units.CAPSULE!, { exact: true })).toBeVisible();
   // three levels: capsules, a strip of 10, a box of 10 strips, sold loose (it follows the units per pack)
   await expect(row.getByText(packText('Strip', 10, 10))).toBeVisible();
   await expect(row.getByText(m.schedules.H!)).toBeVisible();
