@@ -12,21 +12,22 @@ const copy = staffCopy.opd.tabs;
 
 /**
  * Prints a document straight from a hidden frame: no page opens. If it fails, a small message shows next to the
- * button on the same page. `linkStyle` draws it like a text link (used in the Visits list).
+ * button on the same page.
  */
 export function DirectPrintButton({
   path,
   label,
   variant = 'outline',
   size = 'sm',
-  linkStyle = false,
   icon = false,
+  shortLabel,
 }: {
   path: string;
   label: string;
+  /** Fewer words on the button (a narrow row); `label` stays its accessible name. */
+  shortLabel?: string;
   variant?: VariantProps<typeof buttonVariants>['variant'];
   size?: VariantProps<typeof buttonVariants>['size'];
-  linkStyle?: boolean;
   icon?: boolean;
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
@@ -45,28 +46,19 @@ export function DirectPrintButton({
 
   return (
     <span className="direct-print">
-      {linkStyle ? (
-        <button
-          type="button"
-          className="text-primary underline-offset-4 hover:underline"
-          disabled={state === 'busy'}
-          onClick={() => void onClick()}
-        >
-          {state === 'busy' ? copy.printing : label}
-        </button>
-      ) : (
-        <Button
-          type="button"
-          variant={variant}
-          size={size}
-          className={cn('touch-target')}
-          disabled={state === 'busy'}
-          onClick={() => void onClick()}
-        >
-          {icon ? <Printer aria-hidden="true" className="size-4" /> : null}
-          {state === 'busy' ? copy.printing : label}
-        </Button>
-      )}
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        className={cn('touch-target')}
+        disabled={state === 'busy'}
+        aria-label={shortLabel && state !== 'busy' ? label : undefined}
+        title={shortLabel ? label : undefined}
+        onClick={() => void onClick()}
+      >
+        {icon ? <Printer aria-hidden="true" className="size-4" /> : null}
+        {state === 'busy' ? copy.printing : (shortLabel ?? label)}
+      </Button>
       {state === 'error' ? (
         <span role="alert" className="type-small text-destructive">
           {copy.printError}

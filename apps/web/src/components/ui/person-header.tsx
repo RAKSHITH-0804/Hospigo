@@ -19,6 +19,7 @@ export function PersonHeader({
   avatarLabel,
   className,
   testId,
+  nameAs: Name = 'p',
 }: {
   id: string;
   name: string;
@@ -31,6 +32,8 @@ export function PersonHeader({
   avatarLabel?: string;
   className?: string;
   testId?: string;
+  /** `h2` when the name is the heading a person looks for (the page title says something else). */
+  nameAs?: 'p' | 'h2';
 }) {
   return (
     <div className={cn('ui-person-header-wrap', className)} data-testid={testId}>
@@ -43,7 +46,7 @@ export function PersonHeader({
         <div className="ui-person-header-person">
           <PersonAvatar id={id} name={name} size="lg" label={avatarLabel} />
           <div className="min-w-0">
-            <p className="ui-person-header-name">{name}</p>
+            <Name className="ui-person-header-name">{name}</Name>
             {line ? <p className="ui-person-header-line">{line}</p> : null}
             {phone ? (
               <p className="ui-person-header-line">

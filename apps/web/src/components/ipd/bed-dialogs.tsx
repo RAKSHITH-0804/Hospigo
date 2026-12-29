@@ -147,12 +147,12 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
           }}
           reloadKey={change.reloadKey}
         />
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
           </Button>
         </div>
       </form>
@@ -306,12 +306,12 @@ export function TransferDialog({
           }}
         />
         <Alert tone="warning">{fill(copy.transferNote, { date: day, bed: fromBed })}</Alert>
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.move}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.move}
           </Button>
         </div>
       </form>

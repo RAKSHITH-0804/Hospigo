@@ -11,9 +11,11 @@
 @import './area-dashboard.css';
 @import './area-patients.css';
 @import './area-opd.css';
+@import './area-consult.css';
 @import './area-ipd.css';
 @import './area-billing.css';
 @import './area-pharmacy.css';
+@import './area-pharmacy-counter.css';
 @import './area-radiology.css';
 @import './area-admin.css';
 @import './area-settings.css';
@@ -753,71 +755,6 @@
     .layout-cols {
       grid-template-columns: 1fr 1fr;
     }
-  }
-
-  /* Patient register/edit: 12-col wide, 6-col medium, 1-col phone. */
-  .patient-form-grid {
-    display: grid;
-    gap: var(--space-field-gap);
-    grid-template-columns: 1fr;
-  }
-
-  .patient-form-cell {
-    grid-column: span 1;
-    min-width: 0;
-  }
-
-  @media (width >= 40rem) {
-    .patient-form-grid {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
-    .patient-form-cell[data-span='2'] {
-      grid-column: span 2;
-    }
-
-    .patient-form-cell[data-span='3'] {
-      grid-column: span 3;
-    }
-
-    .patient-form-cell[data-span='4'] {
-      grid-column: span 3;
-    }
-  }
-
-  @media (width >= 64rem) {
-    .patient-form-grid {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-
-    .patient-form-cell[data-span='2'] {
-      grid-column: span 2;
-    }
-
-    .patient-form-cell[data-span='3'] {
-      grid-column: span 3;
-    }
-
-    .patient-form-cell[data-span='4'] {
-      grid-column: span 4;
-    }
-  }
-
-  .patient-form-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-form-section-gap);
-  }
-
-  .patient-form-section-title {
-    margin: 0;
-    padding-block-end: var(--space-1);
-    border-block-end: 1px solid var(--border);
-    font-size: var(--font-size-label);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted-foreground);
   }
 
   .patient-age-cell {
@@ -1956,19 +1893,6 @@
     text-decoration: underline;
   }
 
-  .patients-search-layout {
-    display: grid;
-    align-items: start;
-    gap: var(--space-4);
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (width >= 43.75rem) {
-    .patients-search-layout[data-panel='open'] {
-      grid-template-columns: minmax(0, 1fr) var(--size-side-panel);
-    }
-  }
-
   .patient-slip {
     width: 100%;
     max-width: var(--size-slip-max);
@@ -2296,18 +2220,6 @@
     list-style: none;
   }
 
-  /* Inpatient: ward cards side by side, and small bed tiles inside each */
-  /* ward cards flow down columns, so a short card leaves no hole beside a tall one */
-  .ipd-ward-grid {
-    column-width: 20rem;
-    column-gap: var(--space-4);
-  }
-
-  .ipd-ward-grid > * {
-    break-inside: avoid;
-    margin-block-end: var(--space-4);
-  }
-
   .ipd-bed-grid {
     display: grid;
     gap: var(--space-2);
@@ -2399,16 +2311,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-kv-column)), 1fr));
   }
 
-  .ipd-kv.ipd-kv-paired > div {
-    display: grid;
-    align-items: baseline;
-    grid-template-columns: var(--size-kv-label) minmax(0, 1fr);
-  }
-
-  .ipd-kv.ipd-kv-paired dd {
-    text-align: start;
-  }
-
   .ipd-with-column {
     display: grid;
     align-items: start;
@@ -2427,10 +2329,6 @@
     .ipd-with-column > .ipd-first {
       order: -1;
     }
-  }
-
-  .ipd-search {
-    min-inline-size: min(100%, 22rem);
   }
 
   .ipd-side {
@@ -2461,62 +2359,6 @@
   /* four short boxes in one row */
   .ipd-narrow-fields {
     --form-col-min: 9rem;
-  }
-
-  /* a small column chart: thin bars from one baseline, quiet grid lines */
-  .ipd-chart {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .ipd-chart-axis {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    block-size: 10rem;
-    text-align: end;
-  }
-
-  .ipd-chart-plot {
-    display: grid;
-    flex: 1;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .ipd-chart-plot > li {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-    min-inline-size: 0;
-  }
-
-  .ipd-chart-date {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .ipd-chart-track {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    inline-size: 100%;
-    block-size: 10rem;
-    border-block: 1px solid var(--row-divider);
-    background: linear-gradient(var(--row-divider), var(--row-divider)) center / 100% 1px no-repeat;
-  }
-
-  .ipd-chart-bar {
-    inline-size: 60%;
-    max-inline-size: var(--space-6);
-    border-start-start-radius: var(--radius-control);
-    border-start-end-radius: var(--radius-control);
-    background: var(--primary);
   }
 
   .ipd-free {
@@ -2978,6 +2820,17 @@
     padding-bottom: var(--space-1);
   }
 
+  /* each box is named above itself when the column heads cannot be shown */
+  .rx-field {
+    min-width: 0;
+  }
+
+  .rx-label {
+    display: none;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+
   .rx-row .field-control,
   .rx-row input {
     min-width: 0;
@@ -2991,6 +2844,14 @@
   @container (max-width: 48rem) {
     .rx-head {
       display: none;
+    }
+
+    .rx-label {
+      display: block;
+    }
+
+    .rx-row > :last-child {
+      align-self: end;
     }
 
     .rx-row {
@@ -3013,6 +2874,14 @@
   @media (width < 48rem) {
     .rx-head {
       display: none;
+    }
+
+    .rx-label {
+      display: block;
+    }
+
+    .rx-row > :last-child {
+      align-self: end;
     }
 
     .rx-row {
@@ -4163,7 +4032,9 @@
 }
 
 .action-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
   padding: var(--space-2) var(--space-3);
   border: 0;
@@ -4232,27 +4103,6 @@
   outline: 2px solid var(--primary);
 }
 
-/* Doctor consultation: named areas; Note and Prescription equal columns from 1100px up. */
-.consult-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.consult-grid {
-  display: grid;
-  align-items: stretch;
-  gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'vitals'
-    'note'
-    'rx'
-    'addenda'
-    'actions'
-    'footer';
-}
-
 /* Notes: Symptoms, Diagnosis and Advice side by side on a wide screen, each a large ruled area. */
 .consult-card .note-grid {
   display: grid;
@@ -4273,98 +4123,7 @@
   background-attachment: local;
 }
 
-.consult-note-head,
-.consult-vitals-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.consult-input-toggle {
-  display: inline-flex;
-  border: var(--border-width) solid var(--input-border);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-}
-
-.consult-input-toggle button {
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
-  background: var(--card);
-  font-size: var(--font-size-label);
-}
-
-.consult-input-toggle .consult-toggle-on {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.consult-input-toggle [aria-disabled='true'] {
-  color: var(--muted-foreground);
-  cursor: not-allowed;
-}
-
-.consult-vitals-band {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.consult-vitals-tiles {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-}
-
-.consult-vitals-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--muted);
-}
-
-.consult-grid:not(:has(.consult-area-note)) {
-  grid-template-areas:
-    'vitals'
-    'actions'
-    'footer';
-}
-
-.consult-area-header {
-  min-width: 0;
-}
-
-.consult-area-vitals {
-  grid-area: vitals;
-}
-
-.consult-area-note {
-  grid-area: note;
-}
-
-.consult-area-rx {
-  grid-area: rx;
-}
-
-.consult-area-addenda {
-  grid-area: addenda;
-}
-
-.consult-area-actions {
-  grid-area: actions;
-}
-
-.consult-area-footer {
-  grid-area: footer;
-}
-
+/* A plain card block (scan reports, patient history, print library). */
 .consult-card {
   display: flex;
   flex-direction: column;
@@ -4376,83 +4135,6 @@
   color: var(--card-foreground);
   padding: var(--space-card-padding);
   box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
-}
-
-.consult-card-fill > .note-grid {
-  flex: 1 1 auto;
-  align-content: stretch;
-}
-
-.consult-card-fill .note-grid > * {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* The box grows to fill its row, so the note card has no empty band under the labels. */
-.consult-card-fill .note-grid textarea {
-  min-height: var(--size-textarea-min);
-  flex: 1 1 auto;
-}
-
-.consult-vitals-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.consult-vitals-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-}
-
-.consult-vitals-values {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.consult-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* Messages and the action buttons share one grid area: stack them instead of overlapping. */
-.consult-actions-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* Under the note: the way back first, then the scan reports and the previous visits, each using the full width. */
-.consult-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-}
-
-.consult-footer-back {
-  align-self: flex-start;
-}
-
-.consult-footer-previous {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
 }
 
 /* One scan of a visit: name, step, report and the buttons in aligned columns (stacked on a phone). */
@@ -4475,10 +4157,6 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
-}
-
-.consult-footer-previous .section-heading {
-  margin: 0;
 }
 
 /*
@@ -4875,25 +4553,6 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.pen-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.pen-kicker {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.pen-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .pen-scroll {
   position: relative;
   overflow-x: hidden;
@@ -4934,9 +4593,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-.pen-error {
-  color: var(--destructive);
 }
 
 /* Scan status: the Times cell is one compact block of fixed width (a highlighted label, then its time, one line each),

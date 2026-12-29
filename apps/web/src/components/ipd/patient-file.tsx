@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import {
   AskCancelDialog,
   BillingTypeDialog,
@@ -28,14 +30,15 @@ import { OrderDialog, OrdersSection } from '@/components/ipd/orders-section';
 import { RefundActions, refundChoices } from '@/components/ipd/refund-actions';
 import { TallySection } from '@/components/ipd/tally-section';
 import { DirectPrintButton } from '@/components/print/direct-print-button';
-import { factLine, whole } from '@/components/ui/facts';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatCard } from '@/components/ui/stat-card';
+import { PersonHeader } from '@/components/ui/person-header';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
+import { TokenChip } from '@/components/ui/token-chip';
+import { DetailsList, Workspace } from '@/components/ui/workspace';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -47,7 +50,6 @@ import type { AccountView, AdmissionChange, AdmissionFile, AdmissionStatus } fro
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import { ageDisplay, genderLabel } from '@/lib/patients/format';
-import { initialsOf } from '@/lib/patients/overview';
 import { printPaths } from '@/lib/print/direct-print';
 
 const STATUS_TONE: Record<AdmissionStatus, BadgeVariant> = {
@@ -214,6 +216,7 @@ export function PatientFile({
   canAskRefund = false,
   canOrder = false,
   canSheets = false,
+  canViewProfile = false,
   initialTab = 'overview',
   money = null,
   tally = null,
@@ -236,6 +239,8 @@ export function PatientFile({
   canOrder?: boolean;
   /** ipd.sheets.read: the results from before this admission. */
   canSheets?: boolean;
+  /** patients.registry.read: the patient's own record. */
+  canViewProfile?: boolean;
   /** The tab a link may open the file on. */
   initialTab?: string;
   /** Present with ipd.tally.write, ipd.tally.sign or ipd.charges.read. */
@@ -343,43 +348,90 @@ export function PatientFile({
     ...(tally ? [{ value: 'tally', label: staffCopy.ipd.tally.tab }] : []),
   ];
 
+  const sex = genderLabel(file.patient.gender);
+  const who = [age, sex].filter(Boolean).join(' / ');
+  // the slip speaks of charges: it is for those who may see amounts
+  const canPrintSlip = !file.cancelled && Boolean(money);
+  const actionable =
+    open && (canOrder || canAllot || canEdit || canBilling || canAdmin || canCollect);
+  const overview = (
+    [
+      [staffCopy.ipd.admit.ipNumber, file.ipNumber],
+      [copy.bed, [file.bed?.categoryName, bedNow].filter(Boolean).join(', ')],
+      [copy.consultant, file.consultantName],
+      [copy.dayOfStay, day],
+      [copy.billing, billing],
+      [
+        staffCopy.ipd.money.depositHeld,
+        account && account.depositPaise > 0 ? formatPaise(account.depositHeldPaise) : null,
+      ],
+      [copy.pendingOrders, file.pendingOrders || null],
+      [copy.admitted, formatDateAndTime(file.admittedAt)],
+      [copy.source, staffCopy.ipd.sources[file.source]],
+      [copy.reason, file.reason],
+      [copy.referredBy, file.referredBy],
+      [copy.mlcCase, file.mlc ? copy.yes : copy.no],
+      [copy.attender, attender],
+      [staffCopy.ipd.admit.address, file.attender.address],
+      [
+        copy.recordedLabel,
+        file.recordedAdmittedAt ? formatDateAndTime(file.recordedAdmittedAt) : null,
+      ],
+      [copy.discharge, !file.cancelled && open ? copy.notYet : null],
+    ] as [string, ReactNode][]
+  )
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([label, value]) => ({ label, value }));
+
   return (
     <div className="section-stack">
       <PageHeader
-        className="ipd-patient-band"
-        title={file.patient.name}
-        description={factLine([
-          [age, genderLabel(file.patient.gender)].filter(Boolean).join(' / '),
-          whole(fill(copy.ipNumber, { n: file.ipNumber })),
-          [file.bed?.categoryName, bedNow].filter(Boolean).join(', '),
-          fill(copy.headAdmitted, { time: formatDateAndTime(file.admittedAt) }),
-          day ? fill(copy.headDay, { n: String(day) }) : '',
-          fill(copy.headConsultant, { name: file.consultantName }),
-        ])}
-        leading={
-          <span className="patient-avatar" aria-hidden="true">
-            {initialsOf(file.patient.name)}
-          </span>
-        }
+        title={copy.title}
+        description={[file.ipNumber, file.bed?.wardName].filter(Boolean).join(' · ')}
         actions={
-          <div className="cluster">
-            <Badge variant="info">
-              {file.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}
-            </Badge>
-            <Badge variant={STATUS_TONE[file.status]}>{staffCopy.ipd.statuses[file.status]}</Badge>
-            {account?.billAlert ? (
-              <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
-            ) : null}
-            {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
-            {/* the slip speaks of charges: it is for those who may see amounts */}
-            {file.cancelled || !money ? null : (
-              <DirectPrintButton
-                path={printPaths.admissionSlip(file.id)}
-                label={copy.printSlip}
-                variant="outline"
-              />
-            )}
-          </div>
+          <Link href="/app/ipd/admissions" className={buttonVariants({ variant: 'outline' })}>
+            <ArrowLeft aria-hidden="true" />
+            {copy.back}
+          </Link>
+        }
+      />
+      <PersonHeader
+        id={file.patient.id}
+        name={file.patient.name}
+        nameAs="h2"
+        line={[file.patient.uhid, who].filter(Boolean).join(' · ')}
+        phone={file.patient.phone ?? undefined}
+        facts={[
+          { label: copy.factIp, value: <TokenChip>{file.ipNumber}</TokenChip> },
+          { label: copy.consultant, value: file.consultantName },
+          { label: copy.bed, value: bedNow || staffCopy.ipd.statuses[file.status] },
+          {
+            label: copy.status,
+            value: (
+              <span className="ipd-head-badges">
+                <Badge variant={STATUS_TONE[file.status]}>
+                  {staffCopy.ipd.statuses[file.status]}
+                </Badge>
+                <Badge variant="info">
+                  {file.insured ? staffCopy.ipd.admit.insurance : staffCopy.ipd.admit.selfPay}
+                </Badge>
+                {account?.billAlert ? (
+                  <Badge variant="warning">{staffCopy.ipd.money.billAlert}</Badge>
+                ) : null}
+                {file.mlc ? <Badge variant="warning">{copy.mlc}</Badge> : null}
+              </span>
+            ),
+          },
+        ]}
+        actions={
+          canViewProfile ? (
+            <Link
+              href={`/app/patients/${file.patient.id}`}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {copy.viewProfile}
+            </Link>
+          ) : undefined
         }
       />
       {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -421,55 +473,11 @@ export function PatientFile({
       <TabPanel when="overview" value={tab} idBase="ipd-file">
         <div className="section-stack">
           {money && accountState.error ? <Alert tone="danger">{accountState.error}</Alert> : null}
-          <div className="stat-grid">
-            {day ? <StatCard label={copy.dayOfStay} value={day} /> : null}
-            {file.pendingOrders ? (
-              <StatCard label={copy.pendingOrders} value={file.pendingOrders} />
-            ) : null}
-            {totals && account ? (
-              <>
-                <StatCard label={copy.billedDays} value={totals.days} hint={copy.billedDaysHint} />
-                <StatCard label={copy.chargesSoFar} value={formatPaise(account.chargesPaise)} />
-                <StatCard label={copy.balance} value={formatPaise(account.balancePaise)} />
-                {account.depositPaise > 0 ? (
-                  <StatCard
-                    label={staffCopy.ipd.money.depositHeld}
-                    value={formatPaise(account.depositHeldPaise)}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </div>
-          <div className="ipd-with-column">
+          <Workspace layout="details">
             <div className="ipd-side">
-              <IpdCard title={copy.details}>
+              <IpdCard title={copy.overview}>
                 <div className="ipd-details">
-                  <KeyValues
-                    paired
-                    rows={[
-                      [staffCopy.ipd.admit.ipNumber, file.ipNumber],
-                      [copy.source, staffCopy.ipd.sources[file.source]],
-                      [copy.consultant, file.consultantName],
-                      [copy.reason, file.reason],
-                      [copy.referredBy, file.referredBy],
-                      [copy.mlcCase, file.mlc ? copy.yes : copy.no],
-                      [copy.billing, billing],
-                    ]}
-                  />
-                  <KeyValues
-                    paired
-                    rows={[
-                      [copy.uhid, file.patient.uhid],
-                      [copy.phone, file.patient.phone],
-                      [copy.attender, attender],
-                      [staffCopy.ipd.admit.address, file.attender.address],
-                      [
-                        copy.recordedLabel,
-                        file.recordedAdmittedAt ? formatDateAndTime(file.recordedAdmittedAt) : null,
-                      ],
-                      [copy.discharge, file.cancelled ? null : open ? copy.notYet : null],
-                    ]}
-                  />
+                  <DetailsList rows={overview} />
                 </div>
               </IpdCard>
               <IpdCard title={copy.activity}>
@@ -515,20 +523,13 @@ export function PatientFile({
                 </IpdCard>
               ) : null}
             </div>
-            <div className="ipd-side ipd-first">
-              {showRefunds ||
-              (open &&
-                (canOrder || canAllot || canEdit || canBilling || canAdmin || canCollect)) ? (
+            <div className="ipd-side">
+              {showRefunds || actionable || canPrintSlip ? (
                 <IpdCard title={copy.actions}>
-                  <div className="stack-tight">
+                  <div className="ipd-actions">
                     {open && canOrder ? (
-                      <Button type="button" onClick={() => setDialog('order')}>
+                      <Button type="button" variant="outline" onClick={() => setDialog('order')}>
                         {copy.order}
-                      </Button>
-                    ) : null}
-                    {canCollect ? (
-                      <Button type="button" onClick={() => setDialog('deposit')}>
-                        {copy.addDeposit}
                       </Button>
                     ) : null}
                     {open && canAllot && !file.bed ? (
@@ -537,12 +538,13 @@ export function PatientFile({
                       </Button>
                     ) : null}
                     {open && canAllot && file.bed ? (
-                      <Button
-                        type="button"
-                        variant={canCollect ? 'outline' : 'default'}
-                        onClick={() => setDialog('transfer')}
-                      >
+                      <Button type="button" variant="outline" onClick={() => setDialog('transfer')}>
                         {copy.transfer}
+                      </Button>
+                    ) : null}
+                    {canCollect ? (
+                      <Button type="button" variant="outline" onClick={() => setDialog('deposit')}>
+                        {copy.addDeposit}
                       </Button>
                     ) : null}
                     {open && canBilling ? (
@@ -554,6 +556,14 @@ export function PatientFile({
                       <Button type="button" variant="outline" onClick={() => setDialog('edit')}>
                         {copy.edit}
                       </Button>
+                    ) : null}
+                    {canPrintSlip ? (
+                      <DirectPrintButton
+                        path={printPaths.admissionSlip(file.id)}
+                        label={copy.printSlip}
+                        variant="outline"
+                        size="default"
+                      />
                     ) : null}
                     <RefundActions
                       account={account}
@@ -587,28 +597,27 @@ export function PatientFile({
                 <IpdCard title={copy.moneySoFar}>
                   <KeyValues
                     rows={[
+                      [copy.billedDays, totals.days],
                       [staffCopy.ipd.money.roomFees, formatPaise(totals.roomFees)],
                       [staffCopy.ipd.money.other, formatPaise(totals.other)],
+                      [copy.chargesSoFar, formatPaise(account.chargesPaise)],
                       [staffCopy.ipd.money.discounts, formatPaise(account.discountPaise)],
                       [copy.balance, formatPaise(account.balancePaise)],
-                      [
-                        staffCopy.ipd.money.depositHeld,
-                        account.depositPaise > 0 ? formatPaise(account.depositHeldPaise) : null,
-                      ],
                     ]}
                   />
-                  {account.billAlertPaise > 0 ? (
-                    <p className="type-small text-muted-foreground">
-                      {fill(staffCopy.ipd.money.alertAt, {
-                        amount: formatPaise(account.billAlertPaise),
-                      })}
-                    </p>
-                  ) : null}
+                  <p className="type-small text-muted-foreground">
+                    {copy.billedDaysHint}
+                    {account.billAlertPaise > 0
+                      ? ` ${fill(staffCopy.ipd.money.alertAt, {
+                          amount: formatPaise(account.billAlertPaise),
+                        })}`
+                      : ''}
+                  </p>
                 </IpdCard>
               ) : null}
               <BedHistory title={copy.history} rows={beds} />
             </div>
-          </div>
+          </Workspace>
         </div>
       </TabPanel>
 

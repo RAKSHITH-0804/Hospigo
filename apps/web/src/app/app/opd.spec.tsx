@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import StaffLayout from './layout';
 import OpdPage from './opd/page';
@@ -63,7 +63,9 @@ describe('OPD queue page inside the staff shell', () => {
       data: { date: 'd', scope: 'OWN', total: 1, items: [makeQueueItem()] },
     });
     render(await StaffLayout({ children: await OpdPage() }));
-    expect(screen.getByText('Ravi Kumar')).toBeTruthy();
+    // the side panel "Current queue" repeats the names, so this is looked up in the list itself
+    const list = within(screen.getByRole('table', { name: copy.title }));
+    expect(list.getByText('Ravi Kumar')).toBeTruthy();
     expect(screen.queryByText('Sample data')).toBeNull();
     expect(screen.getAllByText('Demo Hospital One').length).toBeGreaterThan(0);
     const current = screen

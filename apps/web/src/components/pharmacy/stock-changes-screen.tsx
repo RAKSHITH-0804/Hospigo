@@ -25,6 +25,7 @@ import { listBatches } from '@/lib/pharmacy/stock-client';
 import type { BatchRow, BatchesResponse } from '@/lib/pharmacy/stock-types';
 import { listNotices, markNoticeRead } from '@/lib/pharmacy/transfer-client';
 import type { PharmacyNotice } from '@/lib/pharmacy/transfer-types';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.actions;
 const paging = staffCopy.pagination;
@@ -78,7 +79,7 @@ export function StockChangesScreen({
 
   return (
     <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
+      <p className="sr-only">{copy.description}</p>
       {notices.map((n) => (
         <Alert key={n.id} tone="info" title={copy.notices.title}>
           <span>
@@ -95,12 +96,14 @@ export function StockChangesScreen({
         </Alert>
       ))}
       {sections.length > 1 ? (
-        <FilterTabs
-          label={copy.sectionsLabel}
-          items={sections.map((value) => ({ value, label: copy.sections[value] ?? value }))}
-          value={section}
-          onChange={(value) => setSection(value as Section)}
-        />
+        <div className="ph-page-tabs" title={copy.description}>
+          <FilterTabs
+            label={copy.sectionsLabel}
+            items={sections.map((value) => ({ value, label: copy.sections[value] ?? value }))}
+            value={section}
+            onChange={(value) => setSection(value as Section)}
+          />
+        </div>
       ) : null}
       {section === 'shelf' && canWriteOff ? <ShelfPanel onChanged={loadNotices} /> : null}
       {section === 'returns' && canWriteOff ? <StockReturnsPanel onChanged={loadNotices} /> : null}
@@ -203,19 +206,25 @@ function ShelfPanel({ onChanged }: { onChanged: () => void }) {
   ];
 
   return (
-    <div className="section-stack">
-      <FormActions className="page-toolbar">
-        <SearchBox
-          className="ph-shelf-search"
-          label={c.searchLabel}
-          placeholder={c.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
+    <Panel
+      title={staffCopy.pharmacy.nav.items.changes ?? copy.sections.shelf ?? ''}
+      table
+      action={
+        <div className="ph-tools">
+          <SearchBox
+            label={c.searchLabel}
+            placeholder={c.searchPlaceholder}
+            value={q}
+            maxLength={60}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+      }
+    >
+      <div className="ph-panel-body">
         <FilterTabs
           label={c.filterLabel}
           items={(['available', 'expired'] as const).map((value) => ({
@@ -228,42 +237,42 @@ function ShelfPanel({ onChanged }: { onChanged: () => void }) {
             setPage(1);
           }}
         />
-      </FormActions>
-      {flash ? <Alert tone="success">{flash}</Alert> : null}
-      {error && !data ? (
-        <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{copy.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{c.empty}</p>
-      ) : (
-        <DataTable columns={columns} rows={data.items} ariaLabel={c.columns.batch} stackOnPhone />
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={data ? data.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {action ? (
-        <ShelfActionModal
-          kind={action.kind}
-          batch={action.batch}
-          onClose={() => setAction(null)}
-          onDone={(text) => {
-            setAction(null);
-            setFlash(text);
-            setTick((n) => n + 1);
-            onChanged();
-          }}
+        {flash ? <Alert tone="success">{flash}</Alert> : null}
+        {error && !data ? (
+          <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
+        ) : !data ? (
+          <p className="type-label text-muted-foreground">{copy.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">{c.empty}</p>
+        ) : (
+          <DataTable columns={columns} rows={data.items} ariaLabel={c.columns.batch} stackOnPhone />
+        )}
+        <Pagination
+          page={data ? data.page : 1}
+          totalPages={totalPages}
+          total={data ? data.total : 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
         />
-      ) : null}
-    </div>
+        {action ? (
+          <ShelfActionModal
+            kind={action.kind}
+            batch={action.batch}
+            onClose={() => setAction(null)}
+            onDone={(text) => {
+              setAction(null);
+              setFlash(text);
+              setTick((n) => n + 1);
+              onChanged();
+            }}
+          />
+        ) : null}
+      </div>
+    </Panel>
   );
 }
 

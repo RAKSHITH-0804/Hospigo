@@ -228,10 +228,11 @@ describe('the Pharmacy Admin dashboard', () => {
     expect(screen.queryByRole('heading', { name: copy.search.title })).toBeNull();
   });
 
-  it('shows the money cards with the API figures (dark Sales today card with the bill count)', () => {
+  it('shows the money cards with the API figures (the Sales today card with the bill count)', () => {
     view(adminData);
     const sales = screen.getByTestId('pd-card-sales');
-    expect(sales.getAttribute('data-tone')).toBe('navy');
+    // the approved design has no dark card: a money card like the others
+    expect(sales.className).toContain('kit-stat-money');
     expect(within(sales).getByText('₹18,420.00')).toBeTruthy();
     expect(within(sales).getByText('42 bills')).toBeTruthy();
     expect(within(screen.getByTestId('pd-card-cash')).getByText('₹11,240.00')).toBeTruthy();

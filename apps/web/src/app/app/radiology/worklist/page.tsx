@@ -12,13 +12,16 @@ export const metadata: Metadata = { title: staffCopy.radiology.pageTitles.workli
 export default async function RadiologyWorklistPage() {
   const session = await requirePermission(RADIOLOGY_PERMISSION.worklistRead);
   const held = new Set(session.permissions ?? []);
-  const result = await fetchStaffOnServer<StudiesResponse>(
-    `${API_RADIOLOGY_STUDIES}?status=BILLED,IN_PROGRESS`,
-  );
+  const [result, other] = await Promise.all([
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=BILLED,IN_PROGRESS`),
+    // only its total is used: the count on the Done tab
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE,REPORTED`),
+  ]);
   return (
     <RadiologyWorklist
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
+      otherTotal={other.status === 'ok' ? other.data.total : undefined}
       canPerform={held.has(RADIOLOGY_PERMISSION.scanPerform)}
       report={{
         read: held.has(RADIOLOGY_PERMISSION.reportRead),

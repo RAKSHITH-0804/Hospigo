@@ -1,21 +1,326 @@
 /* radiology screens: area styles of the design system. Semantic tokens only. */
 
-/* The sections of Investigations: a row of links under the page heading. */
+/* The sections of Investigations: underline tabs (links) under the page heading. */
 .investigations-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0.1875rem;
+  border-bottom: var(--border-width) solid var(--border);
 }
 
-/* Money in the two-by-two tiles of the dashboard stays whole: it shrinks with its tile. */
-.radiology-pairs .kit-stat {
-  min-inline-size: 0;
-  container-type: inline-size;
+.investigations-tabs .investigations-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(2.5rem, var(--size-button-height));
+  padding: 0 0.6875rem;
+  border-bottom: 0.1875rem solid transparent;
+  color: var(--muted-foreground);
+  font-size: 0.8375rem;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.radiology-pairs .kit-stat-value {
-  font-size: clamp(1rem, 12cqi, 1.8125rem);
+.investigations-tabs .investigations-tab:hover {
+  color: var(--foreground);
+}
+
+.investigations-tabs .investigations-tab[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+
+/* A list panel: tabs, the tools row, the table, the pager. */
+.rad-list {
+  container: rad-list / inline-size;
+}
+
+.rad-list .kit-filters {
+  margin-block-end: 0.75rem;
+}
+
+.rad-list .ui-panel-head > .kit-search {
+  flex: 0 1 19rem;
+  min-width: min(100%, 14rem);
+}
+
+.rad-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+}
+
+.rad-tools > .kit-search {
+  flex: 0 1 22.5rem;
+  min-width: min(100%, 14rem);
+}
+
+/* "Sort by date" or "Doctor": the label beside its select */
+.rad-inline-select {
+  margin-inline-start: auto;
+}
+
+.rad-inline-select > * {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rad-inline-select select {
+  width: auto;
+  min-width: 7rem;
+}
+
+/* A panel head with more than one control at its right (a filter and the search, or two actions) */
+.rad-head-tools,
+.rad-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.rad-head-tools {
+  flex: 1 1 24rem;
+}
+
+.rad-head-tools > .kit-search {
+  flex: 0 1 19rem;
+  min-width: min(100%, 14rem);
+}
+
+.rad-head-tools > .rad-inline-select {
+  margin-inline-start: 0;
+}
+
+.rad-head-actions .touch-target {
   white-space: nowrap;
+}
+
+.rad-pager {
+  margin-block-start: 0.8125rem;
+}
+
+/* a tag ("Scan") is never broken in the middle of its word */
+.rad-list [data-slot='badge'] {
+  white-space: nowrap;
+}
+
+/* nine totals: five and four, never one card alone */
+@container stat-row (width >= 62rem) {
+  .kit-stat-row.rad-totals-row:has(> :nth-child(9)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* The actions of a report row: quiet text buttons of one size, on one line when there is room */
+.rad-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.125rem;
+}
+
+.rad-links > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-button-height);
+  padding-inline: 0.3125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Dashboard shortcuts and panels */
+.rad-hub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rad-hub a {
+  min-height: max(2.75rem, var(--size-button-height));
+}
+
+.rad-panels,
+.rad-tables {
+  display: grid;
+  align-items: start;
+  gap: var(--gap-panel);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+
+/* the two tables stand side by side only when neither has to stack */
+.rad-tables {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 38rem), 1fr));
+}
+
+/* Rows with a line between them: report versions, low stock */
+.rad-versions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rad-versions > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+  border-bottom: var(--border-width) solid var(--row-divider);
+}
+
+.rad-versions > li:last-child {
+  border-bottom: 0;
+}
+
+/* Scan and report windows: the patient and scan strip, then plain groups with a line between */
+.rad-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  padding: 0.6875rem 0.8125rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.rad-dialog .dialog-group {
+  gap: 0.5rem;
+  padding: 0.875rem 0 0;
+  border: 0;
+  border-block-start: var(--border-width) solid var(--border);
+  border-radius: 0;
+}
+
+/* a legend sits on the line of its fieldset: float it so the line stays above it */
+.rad-dialog .dialog-group > legend {
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+}
+
+.rad-dialog .dialog-group > legend + * {
+  clear: both;
+}
+
+.rad-dialog .form-actions-footer {
+  margin-block-start: 0.25rem;
+}
+
+/* boxes for a few lines of text start taller than one line */
+.rad-dialog textarea.textarea-grow {
+  min-height: 3.5rem;
+}
+
+/* one part of a report as a row: what it is at the left, its buttons at the right */
+.rad-dialog .dialog-group.rad-report-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.rad-report-row > .dialog-group-head {
+  flex: 1 1 14rem;
+}
+
+.rad-report-row > p {
+  flex: 1 1 100%;
+}
+
+/* New scan order: the scans and the doctor side by side when the window is wide enough */
+.rad-order-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: 0.9375rem;
+}
+
+/* Settings, Radiology: the help button stays beside the title instead of taking a row of its own */
+@media (width < 40rem) {
+  .settings-content:has(.rad-settings) .settings-page-head {
+    flex-wrap: nowrap;
+  }
+
+  .settings-content:has(.rad-settings) .settings-page-head .page-header-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .settings-content:has(.rad-settings) .settings-page-head .page-header-actions {
+    flex: 0 0 auto;
+    width: auto;
+  }
+}
+
+/* Scan status: one line each for started, done and reported, and the actions side by side */
+.rad-list .scan-status-table .scan-times {
+  gap: 0.125rem;
+}
+
+.rad-list .scan-status-table .scan-times-line {
+  display: grid;
+  grid-template-columns: 4.5rem auto;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
+.rad-list .scan-status-table .scan-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rad-list .scan-status-table .scan-actions-slot:empty {
+  display: none;
+}
+
+/* The sort heading of a stacked list is a plain button at the right, not a stray box */
+.rad-list .table-fit.is-stacked thead th,
+.rad-list .data-table-stack thead th {
+  background: transparent;
+}
+
+/* a receipt or report opened on screen stands in the middle of the window */
+/* only where the sheet is not scaled: below, the box is a size container and fit-content would make it 0 wide */
+@media screen and (width >= 52rem) {
+  .print-root .print-bare {
+    margin-inline: auto;
+    width: fit-content;
+    max-width: 100%;
+  }
+}
+
+/* The lines of the bill panel of Tests to bill */
+.rad-bill-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rad-bill-lines > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+  border-bottom: var(--border-width) solid var(--row-divider);
 }
 
 /* Scan status: the three times wrap inside a narrow card instead of holding a fixed width. */
@@ -23,54 +328,47 @@
   max-inline-size: 100%;
 }
 
-.scan-status-table .scan-times-line {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-/* Number tiles of the dashboard and the totals: balanced rows, no tile left alone. */
-@media (40rem <= width < 80rem) {
-  .radiology-tiles:has(> :nth-child(6):last-child),
-  .radiology-totals-grid:has(> :nth-child(6):last-child),
-  .radiology-totals-grid:has(> :nth-child(9):last-child) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .radiology-totals-grid:has(> :nth-child(8):last-child) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (width >= 80rem) {
-  .radiology-tiles:has(> :nth-child(6):last-child) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .radiology-totals-grid:has(> :nth-child(8):last-child) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .radiology-totals-grid:has(> :nth-child(9):last-child) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
 @media (width < 40rem) {
   .scan-status-table .scan-times {
     inline-size: auto;
   }
-}
 
-/* The three "Waiting now" numbers stay on one row once there is room for them. */
-@media (width >= 40rem) {
-  .radiology-waiting:has(> :nth-child(3):last-child) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .rad-list .kit-filters {
+    flex-wrap: nowrap;
   }
-}
 
-/* Even the narrowest phone takes two count tiles to a row (counts are short numbers). */
-@media (width < 40rem) {
-  .radiology-tiles:has(> :nth-child(2)) {
+  .rad-list .kit-filter {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  .rad-links {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+    width: 100%;
+  }
+
+  .rad-links > * {
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .rad-head-tools > *,
+  .rad-inline-select,
+  .rad-tools > .kit-search,
+  .rad-list .ui-panel-head > .kit-search {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+
+  .rad-hub > li {
+    flex: 1 1 9rem;
+  }
+
+  .rad-hub a {
+    width: 100%;
   }
 }

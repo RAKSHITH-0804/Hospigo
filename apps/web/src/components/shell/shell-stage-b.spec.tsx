@@ -188,7 +188,10 @@ describe('top bar and sidebar', () => {
     const { unmount } = shell();
     const crumbs = screen.getByRole('navigation', { name: staffCopy.kit.breadcrumbLabel });
     expect(crumbs.textContent).not.toContain('Demo Hospital');
-    expect(within(crumbs).getByText('OPD queue').getAttribute('aria-current')).toBe('page');
+    expect(crumbs.textContent).toContain('OPD queue');
+    expect(
+      within(crumbs).getByText(staffCopy.opd.clinical.consult.crumb).getAttribute('aria-current'),
+    ).toBe('page');
     unmount();
     mockPath = '/app';
     shell();

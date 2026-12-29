@@ -5,7 +5,10 @@ import { HospitalPrintHeader, PrintPageNoMargin } from '@/components/print/hospi
 import { printLogoId } from '@/lib/pharmacy/print-brand';
 import { PrintButton } from '@/components/patients/print-button';
 import { EmptyState } from '@/components/states/empty-state';
+import { PaperPreview } from '@/components/pharmacy/paper-preview';
+import { PageHeader } from '@/components/ui/page-header';
 import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
 import { formatPaise } from '@/config/money';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { sessionConfig } from '@/config/session';
@@ -55,76 +58,85 @@ export default async function DuesReceiptPrintPage({
   return (
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
       <PrintPageNoMargin />
-      <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
-        <PrintButton label={copy.print} />
-        <Link
-          href={pharmacyTabHref('dues')}
-          className="type-label text-primary underline-offset-4 hover:underline"
-        >
-          {copy.back}
-        </Link>
-      </div>
-      <article className="pb-bill" data-layout="A5" data-testid="pb-receipt-sheet">
-        <HospitalPrintHeader
-          header={r.header}
-          logoId={logoId}
-          hospitalName={session.hospitalName}
-          branchName={session.activeBranchName}
+      <div className="no-print">
+        <PageHeader
+          title={copy.pageTitle}
+          actions={
+            <>
+              <Link
+                href={pharmacyTabHref('dues')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {copy.back}
+              </Link>
+              <PrintButton label={copy.print} />
+            </>
+          }
         />
-        <h2 className="type-section-title" data-testid="pb-receipt-number">
-          {copy.heading.replace('{number}', r.receiptNumber)}
-        </h2>
-        <dl className="pb-bill-meta">
-          <div>
-            <dt>{copy.date}</dt>
-            <dd>{formatDateAndTime(r.createdAt)}</dd>
-          </div>
-          <div>
-            <dt>{copy.from}</dt>
-            <dd>{r.customer.name}</dd>
-          </div>
-          {r.customer.phone ? (
+      </div>
+      <PaperPreview>
+        <article className="pb-bill" data-layout="A5" data-testid="pb-receipt-sheet">
+          <HospitalPrintHeader
+            header={r.header}
+            logoId={logoId}
+            hospitalName={session.hospitalName}
+            branchName={session.activeBranchName}
+          />
+          <h2 className="type-section-title" data-testid="pb-receipt-number">
+            {copy.heading.replace('{number}', r.receiptNumber)}
+          </h2>
+          <dl className="pb-bill-meta">
             <div>
-              <dt>{copy.phone}</dt>
-              <dd>{r.customer.phone}</dd>
+              <dt>{copy.date}</dt>
+              <dd>{formatDateAndTime(r.createdAt)}</dd>
             </div>
-          ) : null}
-        </dl>
-        <table className="pb-bill-table">
-          <thead>
-            <tr>
-              <th scope="col">{copy.bill}</th>
-              <th scope="col">{copy.mode}</th>
-              <th scope="col" className="pb-num">
-                {copy.amount}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.payments.map((p, i) => (
-              <tr key={i}>
-                <td data-label={copy.bill}>{p.saleNumber}</td>
-                <td data-label={copy.mode}>
-                  {p.modeName}
-                  {p.referenceNo ? ` (${p.referenceNo})` : ''}
-                </td>
-                <td className="pb-num" data-label={copy.amount}>
-                  {formatPaise(p.amountPaise)}
-                </td>
+            <div>
+              <dt>{copy.from}</dt>
+              <dd>{r.customer.name}</dd>
+            </div>
+            {r.customer.phone ? (
+              <div>
+                <dt>{copy.phone}</dt>
+                <dd>{r.customer.phone}</dd>
+              </div>
+            ) : null}
+          </dl>
+          <table className="pb-bill-table">
+            <thead>
+              <tr>
+                <th scope="col">{copy.bill}</th>
+                <th scope="col">{copy.mode}</th>
+                <th scope="col" className="pb-num">
+                  {copy.amount}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <dl className="pb-bill-totals">
-          <div className="pb-bill-grand">
-            <dt>{copy.total}</dt>
-            <dd data-testid="pb-receipt-total">{formatPaise(r.totalPaise)}</dd>
-          </div>
-        </dl>
-        {r.receivedByName ? (
-          <p className="pb-bill-small">{copy.receivedBy.replace('{name}', r.receivedByName)}</p>
-        ) : null}
-      </article>
+            </thead>
+            <tbody>
+              {r.payments.map((p, i) => (
+                <tr key={i}>
+                  <td data-label={copy.bill}>{p.saleNumber}</td>
+                  <td data-label={copy.mode}>
+                    {p.modeName}
+                    {p.referenceNo ? ` (${p.referenceNo})` : ''}
+                  </td>
+                  <td className="pb-num" data-label={copy.amount}>
+                    {formatPaise(p.amountPaise)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <dl className="pb-bill-totals">
+            <div className="pb-bill-grand">
+              <dt>{copy.total}</dt>
+              <dd data-testid="pb-receipt-total">{formatPaise(r.totalPaise)}</dd>
+            </div>
+          </dl>
+          {r.receivedByName ? (
+            <p className="pb-bill-small">{copy.receivedBy.replace('{name}', r.receivedByName)}</p>
+          ) : null}
+        </article>
+      </PaperPreview>
     </div>
   );
 }

@@ -104,7 +104,7 @@ function Money({ canCollect }: { canCollect: boolean }) {
   );
 }
 
-const type = (label: string, value: string) =>
+const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
@@ -216,8 +216,9 @@ describe('the deposit on New admission', () => {
     });
     jest.useRealTimers();
     fireEvent.click(screen.getByRole('button', { name: /Mahesh Hegde/ }));
-    type(copy.admit.consultant, 'd-1');
-    type(copy.admit.reason, 'Fever');
+    // a required field's label ends with its mark
+    type(RegExp(`^${copy.admit.consultant.replace(/[()]/g, '\\$&')}`), 'd-1');
+    type(RegExp(`^${copy.admit.reason}`), 'Fever');
     await screen.findByLabelText(copy.deposit.amount);
   }
   const save = () =>

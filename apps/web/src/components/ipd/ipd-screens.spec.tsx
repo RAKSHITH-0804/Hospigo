@@ -94,7 +94,9 @@ describe('Bed board', () => {
     expect(screen.getByRole('region', { name: 'First floor' })).toBeTruthy();
     // a single room sits in the card of its category, under its own name
     expect(within(screen.getByRole('region', { name: 'Private' })).getByText('P1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Private' }));
+    fireEvent.change(screen.getByLabelText(staffCopy.ipd.board.filterLabel), {
+      target: { value: 'c-pri' },
+    });
     expect(screen.queryByRole('region', { name: 'First floor' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Private' })).getByText('P1')).toBeTruthy();
   });
@@ -105,7 +107,9 @@ describe('Bed board', () => {
       data: { categories: [board.categories[0]], wards: [board.wards[0]], waiting: [] },
     });
     render(<BedBoardScreen initial={board} initialErrorCode={null} canSetup={false} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Private' }));
+    fireEvent.change(screen.getByLabelText(staffCopy.ipd.board.filterLabel), {
+      target: { value: 'c-pri' },
+    });
     fireEvent.click(screen.getByRole('button', { name: staffCopy.ipd.board.refresh }));
     expect(await screen.findByRole('region', { name: 'First floor' })).toBeTruthy();
   });

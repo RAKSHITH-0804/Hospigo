@@ -18,7 +18,6 @@
 }
 
 /* A field that stands alone is not stretched across the whole card. */
-[data-testid='pb-reports'] > .pb-filters > :only-child,
 .ph-order-settings .form-grid {
   width: 100%;
   max-width: 28rem;
@@ -41,37 +40,6 @@
 }
 
 /* -- pharmacy counter and selling screens -- */
-/* a very wide screen: the design's three columns (customer, medicines and basket, bill and payment) */
-@media (min-width: 100rem) {
-  .pb-counter > .pb-counter-main {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.7fr);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-  }
-  .pb-counter > .pb-counter-main > .pb-lock > * {
-    grid-column: 2;
-  }
-  .pb-counter > .pb-counter-main > .pb-lock > section[aria-labelledby='pb-customer-title'] {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  /* the middle column is narrower here: a basket line wraps as it does on a phone */
-  .pb-counter-main .pb-lines-head {
-    display: none;
-  }
-  .pb-counter-main .pb-line {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .pb-counter-main .pb-line .field-shell-label {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-  }
-}
-
 /* The unit and quantity boxes of a basket line: the column heads name them, except where the heads are not shown. */
 .pb-line .field-shell-label {
   position: absolute;
@@ -80,12 +48,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* Stock changes: the search is wide enough to read what it searches by. */
-.page-toolbar > .ph-shelf-search {
-  width: 100%;
-  max-width: 28rem;
 }
 
 /* -- pharmacy counter: return lines and the bill on a phone screen -- */
@@ -181,4 +143,160 @@
   .ph-po-print .visit-receipt-lines th.visit-receipt-amount {
     white-space: normal;
   }
+}
+
+/* -- the approved page pattern of the Pharmacy lists: page header, one panel with its title, tools and table -- */
+
+/* The buttons of the open list sit beside the page title (see PageActions). */
+.ph-header-slot {
+  display: contents;
+}
+.page-header-actions:has(> .ph-header-slot:only-child:empty) {
+  display: none;
+}
+/* one filled button in a header: beside a list's own button, New sale is the bordered one */
+.page-header-actions:has(> .ph-header-slot > *) > [data-testid='pb-new-sale-link'] {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+/* Right of a panel heading: the search, small selects and text links. A phone gives them their own line. */
+.ph-tools {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ph-tools > .kit-search {
+  flex: 1 1 12rem;
+  max-width: 19rem;
+}
+@media (width < 40rem) {
+  .ph-tools > .kit-search {
+    max-width: none;
+  }
+}
+/* tabs, notices, toolbar, table and pager inside a panel: the panel's heading keeps its own margin */
+.ph-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.ph-panel-body > .kit-filters {
+  margin-block-end: 0;
+}
+/* a toolbar of labelled selects and dates: each keeps a readable width, never the whole row on a wide screen */
+.ph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+}
+.ph-toolbar > * {
+  flex: 1 1 11rem;
+  max-width: 17rem;
+  min-width: 0;
+}
+@media (width < 40rem) {
+  .ph-toolbar > * {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* The page tabs of Stock and Stock changes: a line under the chosen one, no tint. */
+.ph-page-tabs .kit-filters {
+  margin-block-end: 0;
+}
+.ph-page-tabs .kit-filter[aria-pressed='true'] {
+  background: transparent;
+  color: var(--primary);
+}
+
+/* The batch counts (and similar) under the list: two panels side by side on a wide screen. */
+.ph-panel-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--gap-panel);
+}
+.ph-panel-hint {
+  margin: -0.5rem 0 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+/* A dialog's buttons: a line above them, at the right, Cancel before the main button. */
+.ph-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6875rem;
+  padding-block-start: 0.75rem;
+  border-block-start: var(--border-width) solid var(--border);
+}
+/* A dialog of many short fields: two columns, one on a phone. */
+.ph-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.875rem 0.9375rem;
+}
+.ph-dialog-grid > .ph-span {
+  grid-column: 1 / -1;
+}
+@media (width <= 48rem) {
+  .ph-dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A day-collection card keeps its own test box inside the card row. */
+.ph-kpi-cell {
+  display: grid;
+  min-width: 0;
+}
+
+/* Purchase order on screen: the paper in the middle of its panel. Paper itself is unchanged. */
+@media screen {
+  .ph-po-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .ph-po-preview > .ui-panel-head {
+    align-self: stretch;
+  }
+  .ph-po-preview > .ph-po-print {
+    width: 100%;
+    max-width: 42.1875rem;
+    margin-inline: auto;
+  }
+}
+@media print {
+  .ph-po-preview {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .ph-po-preview > .ui-panel-head {
+    display: none;
+  }
+}
+
+/* on a phone the header's buttons share the row evenly */
+@media (width < 40rem) {
+  .ph-header-slot > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* Settings > Pharmacy, the one-box settings: the box keeps a readable width above the card's foot. */
+.ph-day-form > .field-shell {
+  max-width: 28rem;
 }

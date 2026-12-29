@@ -36,7 +36,7 @@ const STATUS_LABEL: Record<VisitView['status'], string> = {
 
 const STATUS_VARIANT: Record<VisitView['status'], BadgeVariant> = {
   AWAITING_PAYMENT: 'warning',
-  WAITING: 'info',
+  WAITING: 'warning',
   IN_CONSULTATION: 'info',
   COMPLETED: 'success',
   CANCELLED: 'neutral',
@@ -206,11 +206,7 @@ export function VisitsPanel({
             id: 'receipt',
             header: copy.receiptLink,
             cell: (v: VisitView) => (
-              <DirectPrintButton
-                path={printPaths.feeReceipt(v.id)}
-                label={copy.receiptLink}
-                linkStyle
-              />
+              <DirectPrintButton path={printPaths.feeReceipt(v.id)} label={copy.receiptLink} />
             ),
           } satisfies DataTableColumn<VisitView>,
         ]
@@ -225,7 +221,10 @@ export function VisitsPanel({
                 {canSeeTests && (v.status === 'IN_CONSULTATION' || v.status === 'COMPLETED') ? (
                   <Link
                     href={visitTestsPath(v.id)}
-                    className="text-primary underline-offset-4 hover:underline"
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'touch-target',
+                    )}
                   >
                     {staffCopy.opd.tests.refund.testsLink}
                   </Link>

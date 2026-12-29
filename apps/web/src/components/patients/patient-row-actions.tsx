@@ -1,17 +1,17 @@
 'use client';
 
-import { Pencil, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { PrintMenu } from '@/components/print/print-menu';
 import { staffCopy } from '@/config/staff-copy';
 import { newVisitPath } from '@/lib/opd/client';
+import { cn } from '@/lib/utils';
 
 const copy = staffCopy.patients.search.actions;
 
 /**
- * The three icon buttons of a row in the Patients list: a new visit, the Print drop-down (the patient file label or
- * the fee receipt of the last visit, printed directly, no preview page) and the edit page. Every button has its own
- * label. The drop-down floats over the page, so it never changes the height of the row.
+ * The buttons of a row in the Patients list: a new visit, the Print drop-down (the patient file label or the fee
+ * receipt of the last visit, printed directly, no preview page) and "Edit". Every button has its own label. The drop-down floats over the page, so it never changes the height of the row.
  */
 export function PatientRowActions({
   patientId,
@@ -44,9 +44,9 @@ export function PatientRowActions({
           href={`/app/patients/${encodeURIComponent(patientId)}/edit`}
           aria-label={copy.edit.replace('{name}', name)}
           title={copy.edit.replace('{name}', name)}
-          className={iconButton}
+          className={cn(iconButton, 'patient-action-text')}
         >
-          <Pencil aria-hidden="true" className="patient-action-icon" />
+          {staffCopy.patients.record.editAction}
         </Link>
       ) : null}
     </div>

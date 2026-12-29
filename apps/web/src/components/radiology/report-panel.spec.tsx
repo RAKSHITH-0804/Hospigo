@@ -93,10 +93,10 @@ describe('the report part of a finished scan', () => {
     fireEvent.click(screen.getByRole('button', { name: /Type the report of Meena Rao/ }));
     const save = screen.getByRole('button', { name: rep.saveTyped }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(rep.findingsLabel), {
+    fireEvent.change(screen.getByLabelText(rep.findingsLabel, { exact: false }), {
       target: { value: 'The lungs are clear.' },
     });
-    fireEvent.change(screen.getByLabelText(rep.impressionLabel), {
+    fireEvent.change(screen.getByLabelText(rep.impressionLabel, { exact: false }), {
       target: { value: 'Normal chest.' },
     });
     expect(save.disabled).toBe(false);
@@ -143,8 +143,12 @@ describe('the report part of a finished scan', () => {
         <ReportPanel study={study()} rights={RADIOLOGIST} onChanged={() => undefined} />,
       );
       fireEvent.click(screen.getByRole('button', { name: /Type the report of/ }));
-      fireEvent.change(screen.getByLabelText(rep.findingsLabel), { target: { value: 'a' } });
-      fireEvent.change(screen.getByLabelText(rep.impressionLabel), { target: { value: 'b' } });
+      fireEvent.change(screen.getByLabelText(rep.findingsLabel, { exact: false }), {
+        target: { value: 'a' },
+      });
+      fireEvent.change(screen.getByLabelText(rep.impressionLabel, { exact: false }), {
+        target: { value: 'b' },
+      });
       fireEvent.click(screen.getByRole('button', { name: rep.saveTyped }));
       expect(await screen.findByText(new RegExp(rep.delivery[status]!))).toBeTruthy();
       unmount();
@@ -196,19 +200,20 @@ describe('the report part of a finished scan', () => {
       <ReportPanel study={reported('TYPED')} rights={RADIOLOGIST} onChanged={() => undefined} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Edit the typed report of Meena Rao/ }));
-    expect(((await screen.findByLabelText(rep.findingsLabel)) as HTMLTextAreaElement).value).toBe(
-      'Old findings',
-    );
-    expect((screen.getByLabelText(rep.impressionLabel) as HTMLTextAreaElement).value).toBe(
-      'Old impression',
-    );
+    expect(
+      ((await screen.findByLabelText(rep.findingsLabel, { exact: false })) as HTMLTextAreaElement)
+        .value,
+    ).toBe('Old findings');
+    expect(
+      (screen.getByLabelText(rep.impressionLabel, { exact: false }) as HTMLTextAreaElement).value,
+    ).toBe('Old impression');
     const save = screen.getByRole('button', { name: rep.saveTypedEdit }) as HTMLButtonElement;
     // a reason is needed for a new version
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(rep.typedReasonLabel), {
+    fireEvent.change(screen.getByLabelText(rep.typedReasonLabel, { exact: false }), {
       target: { value: 'Added a finding' },
     });
-    fireEvent.change(screen.getByLabelText(rep.findingsLabel), {
+    fireEvent.change(screen.getByLabelText(rep.findingsLabel, { exact: false }), {
       target: { value: 'New findings' },
     });
     fireEvent.click(save);
@@ -246,7 +251,13 @@ describe('the report part of a finished scan', () => {
       expect(group.textContent).toContain(hint);
     }
     const view = screen.getByRole('group', { name: rep.groupView });
-    expect(view.querySelectorAll('button')).toHaveLength(2);
+    // approved design: Open is the main action in the foot, Download stays in the View row
+    expect(view.querySelectorAll('button')).toHaveLength(1);
+    expect(
+      screen
+        .getByRole('button', { name: /Open the report of Meena Rao/ })
+        .closest('.form-actions-footer'),
+    ).toBeTruthy();
     const opened = jest.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.click(screen.getByRole('button', { name: /Open the report of Meena Rao/ }));
     expect(opened).toHaveBeenCalledWith(
@@ -305,7 +316,7 @@ describe('the report part of a finished scan', () => {
     });
     const save = screen.getByRole('button', { name: rep.saveReplace }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(rep.reasonLabel), {
+    fireEvent.change(screen.getByLabelText(rep.reasonLabel, { exact: false }), {
       target: { value: 'Radiologist corrected the file' },
     });
     fireEvent.click(save);

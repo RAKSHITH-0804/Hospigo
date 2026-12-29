@@ -18,6 +18,7 @@ export function ReceptionSymptomsEditor({
   initial,
   onSaved,
   onCancel,
+  hideLabel = false,
 }: {
   visitId: string;
   initial: string | null;
@@ -25,6 +26,8 @@ export function ReceptionSymptomsEditor({
   onSaved?: (text: string | null) => void;
   /** When given, a Cancel button closes the editor. */
   onCancel?: () => void;
+  /** A list already names the box (column header): keep the label for screen readers only. */
+  hideLabel?: boolean;
 }) {
   const [text, setText] = useState(initial ?? '');
   const [saving, setSaving] = useState(false);
@@ -51,6 +54,7 @@ export function ReceptionSymptomsEditor({
     <section className="no-print flex flex-col gap-[var(--space-2)]">
       <TextareaField
         label={copy.label}
+        hideLabel={hideLabel}
         hint={copy.hint}
         placeholder={copy.placeholder}
         maxLength={copy.maxLength}
@@ -61,16 +65,8 @@ export function ReceptionSymptomsEditor({
           setMessage(null);
         }}
       />
-      <div className="flex flex-wrap items-center gap-[var(--space-3)]">
-        <Button
-          type="button"
-          variant="outline"
-          className="touch-target"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          {saving ? copy.saving : copy.save}
-        </Button>
+      {/* Cancel first, then the one primary action, at the right */}
+      <div className="flex flex-wrap items-center justify-end gap-[var(--space-2)]">
         {onCancel ? (
           <Button
             type="button"
@@ -82,6 +78,14 @@ export function ReceptionSymptomsEditor({
             {copy.cancel}
           </Button>
         ) : null}
+        <Button
+          type="button"
+          className="touch-target"
+          disabled={saving}
+          onClick={() => void save()}
+        >
+          {saving ? copy.saving : copy.save}
+        </Button>
         {message ? (
           <p
             role={message.kind === 'error' ? 'alert' : 'status'}

@@ -134,7 +134,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
       {startAdornment ? (
         <div
           className={cn(
-            'flex h-[var(--size-input-height)] min-h-[var(--size-input-height)] w-full overflow-hidden rounded-[var(--radius-control)] border bg-card',
+            'field-adorned flex h-[var(--size-input-height)] min-h-[var(--size-input-height)] w-full overflow-hidden rounded-[var(--radius-control)] border bg-card',
             borderClass,
             widthClass,
           )}

@@ -17,9 +17,12 @@ export type ActionTile = {
 export function ActionTiles({
   items,
   variant = 'grid',
+  plain = false,
 }: {
   items: readonly ActionTile[];
   variant?: 'grid' | 'row';
+  /** No filled first button: the page already has its one primary action in the header. */
+  plain?: boolean;
 }) {
   return (
     <div className="ui-tiles-wrap">
@@ -28,7 +31,10 @@ export function ActionTiles({
           <Link
             key={item.key}
             href={item.href}
-            className={cn(buttonVariants({ variant: i === 0 ? 'default' : 'outline' }), 'ui-tile')}
+            className={cn(
+              buttonVariants({ variant: i === 0 && !plain ? 'default' : 'outline' }),
+              'ui-tile',
+            )}
           >
             {item.icon}
             <span>{item.label}</span>

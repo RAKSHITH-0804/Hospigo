@@ -4,6 +4,7 @@ import * as navigation from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { staffCopy } from '@/config/staff-copy';
+import { useCrumbOverride } from '@/lib/nav/crumb-override';
 
 /**
  * The breadcrumb above a page: menu section / the page the person is on. The last part comes from the menu
@@ -56,7 +57,8 @@ export function TopbarCrumbs({
     };
   }, [known, pathname, address]);
 
-  const page = known ?? (title.address === address ? title.text : '');
+  const override = useCrumbOverride();
+  const page = override ?? known ?? (title.address === address ? title.text : '');
   const last = crumbs[crumbs.length - 1]?.label;
   const items = page && page !== last ? [...crumbs, { label: page }] : crumbs;
   return items.length ? <Breadcrumb items={items} /> : null;

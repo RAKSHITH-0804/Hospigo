@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
 import { SearchBox } from '@/components/ui/search-box';
 import { formatPaise } from '@/config/money';
 import { staffScreenConfig } from '@/config/settings';
@@ -35,12 +37,15 @@ export function ReceiptsList({
   initial,
   initialErrorCode,
   canRefund,
+  panel,
 }: {
   /** The sections of the page, drawn under its heading. */
   tabs?: ReactNode;
   initial: ReceiptsResponse | null;
   initialErrorCode: string | null;
   canRefund: boolean;
+  /** A list inside another page (Billing, Bills): a panel with the search at its head. */
+  panel?: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState('');
@@ -103,7 +108,9 @@ export function ReceiptsList({
     {
       id: 'date',
       header: copy.columns.date,
-      cell: (r) => <span className="type-label">{formatDateAndTime(r.createdAt)}</span>,
+      cell: (r) => (
+        <span className="type-label billing-nowrap">{formatDateAndTime(r.createdAt)}</span>
+      ),
     },
     {
       // one column for both numbers: the receipt number shows under the bill number only when it differs
@@ -127,16 +134,19 @@ export function ReceiptsList({
       id: 'patient',
       header: copy.columns.patient,
       cell: (r) => (
-        <div className="flex flex-col">
-          <span className="type-label-strong">{r.patient.name}</span>
-          <span className="type-small text-muted-foreground">{r.patient.uhid}</span>
-        </div>
+        <span className="billing-nowrap">
+          <TwoLine primary={r.patient.name} secondary={r.patient.uhid} />
+        </span>
       ),
     },
     {
       id: 'doctor',
       header: copy.columns.doctor,
-      cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
+      cell: (r) => (
+        <span className="billing-nowrap">
+          {r.doctorName ?? staffCopy.investigations.scanOrder.walkIn}
+        </span>
+      ),
       hideOnPhone: true,
       nowrap: true,
     },
@@ -144,8 +154,8 @@ export function ReceiptsList({
       id: 'items',
       header: copy.columns.items,
       cell: (r) => (
-        <span className="type-label flex flex-wrap items-center gap-x-[var(--space-2)]">
-          {r.items.join(', ')}
+        <span className="type-label flex items-center gap-x-[var(--space-2)]">
+          <span className="min-w-0">{r.items.join(', ')}</span>
           {r.scans.length > 0 ? (
             <Badge variant="info">{staffCopy.investigations.scanTag}</Badge>
           ) : null}
@@ -163,6 +173,16 @@ export function ReceiptsList({
           {r.refundedPaise > 0 ? (
             <span className="type-small text-muted-foreground">
               {fill(copy.refunded, { amount: formatPaise(r.refundedPaise) })}
+            </span>
+          ) : null}
+          {r.refundBlocked ? (
+            // the short words take no extra line in the row; the whole reason is the tip and is read out
+            <span
+              className="type-small text-muted-foreground billing-nowrap"
+              title={staffCopy.radiology.refundBlocked}
+            >
+              <span aria-hidden="true">{copy.refundBlockedShort}</span>
+              <span className="sr-only">{staffCopy.radiology.refundBlocked}</span>
             </span>
           ) : null}
         </div>
@@ -186,31 +206,27 @@ export function ReceiptsList({
                 onSent={() => setTick((n) => n + 1)}
               />
             ) : null}
-            {r.refundBlocked ? (
-              <span className="type-small text-muted-foreground">
-                {staffCopy.radiology.refundBlocked}
-              </span>
-            ) : null}
           </div>
         );
       },
     },
   ];
 
-  return (
-    <div className="section-stack content-container-inner">
-      <PageHeader title={copy.title} description={copy.description} />
-      {tabs}
-      <SearchBox
-        label={copy.searchLabel}
-        placeholder={copy.searchPlaceholder}
-        value={q}
-        maxLength={60}
-        onChange={(event) => {
-          setQ(event.target.value);
-          setPage(1);
-        }}
-      />
+  const search = (
+    <SearchBox
+      className={panel ? 'billing-panel-search' : undefined}
+      label={copy.searchLabel}
+      placeholder={copy.searchPlaceholder}
+      value={q}
+      maxLength={60}
+      onChange={(event) => {
+        setQ(event.target.value);
+        setPage(1);
+      }}
+    />
+  );
+  const listing = (
+    <>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {data.items.length === 0 ? (
         <EmptyState title={q ? copy.empty : copy.emptyAll} />
@@ -237,6 +253,29 @@ export function ReceiptsList({
           />
         </div>
       )}
+    </>
+  );
+
+  if (panel) {
+    return (
+      <Panel
+        table
+        title={copy.title}
+        hint={copy.description}
+        className="billing-list"
+        action={search}
+      >
+        {listing}
+      </Panel>
+    );
+  }
+  return (
+    <div className="section-stack content-container-inner">
+      <PageHeader title={copy.title} description={copy.description} />
+      {tabs}
+      <Panel table title={copy.title} className="rad-list" action={search}>
+        {listing}
+      </Panel>
     </div>
   );
 }

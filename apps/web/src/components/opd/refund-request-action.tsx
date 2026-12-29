@@ -1,9 +1,10 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { Alert } from '@/components/ui/alert';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { InputField } from '@/components/ui/field';
+import { InputField, TextareaField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { formatPaise, paiseToRupeesText, parseRupeesToPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
@@ -63,6 +64,7 @@ export function RefundRequestAction({
   const [sentPaise, setSentPaise] = useState<number | null>(null);
   const keyRef = useRef<string | null>(null);
   const inFlight = useRef(false);
+  const formId = useId();
 
   const amount = parseRupeesToPaise(amountText);
   const refundable = bill?.refundablePaise ?? 0;
@@ -178,79 +180,89 @@ export function RefundRequestAction({
         {label}
       </Button>
       {error && !open ? <Alert tone="danger">{error}</Alert> : null}
-      {open && bill ? (
-        <Modal
-          narrow
-          title={fill(cancel ? copy.cancelTitle : copy.refundTitle, { bill: bill.billNumber })}
-          onClose={closeDialog}
-        >
-          <form
-            className="flex flex-col gap-[var(--space-2)]"
-            aria-label={fill(cancel ? copy.cancelTitle : copy.refundTitle, {
-              bill: bill.billNumber,
-            })}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <p className="type-small text-muted-foreground">
-              {fill(copy.refundableLine, { amount: formatPaise(bill.refundablePaise) })}
-              {cancel ? ` ${copy.cancelAmountHint}` : ''}
-            </p>
-            <InputField
-              label={copy.amountLabel}
-              inputMode="decimal"
-              autoComplete="off"
-              value={amountText}
-              disabled={submitting}
-              error={
-                amountText !== '' && !amountOk
-                  ? cancel
-                    ? copy.cancelAmountInvalid
-                    : copy.amountInvalid
-                  : undefined
+      {/* outside the table: a window inside a row would turn off the row's phone layout */}
+      {open && bill
+        ? createPortal(
+            <Modal
+              title={fill(cancel ? copy.cancelTitle : copy.refundTitle, { bill: bill.billNumber })}
+              onClose={closeDialog}
+              form
+              footer={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="touch-target"
+                    disabled={submitting}
+                    onClick={closeDialog}
+                  >
+                    {copy.close}
+                  </Button>
+                  <Button
+                    type="submit"
+                    form={formId}
+                    className="touch-target"
+                    disabled={submitting || !amountOk || !reasonOk}
+                    aria-busy={submitting}
+                  >
+                    {submitting ? copy.sending : copy.send}
+                  </Button>
+                </>
               }
-              onChange={(e) => {
-                keyRef.current = null;
-                setError(null);
-                setAmountText(e.target.value);
-              }}
-            />
-            <InputField
-              label={copy.reasonLabel}
-              autoComplete="off"
-              value={reason}
-              disabled={submitting}
-              onChange={(e) => {
-                keyRef.current = null;
-                setError(null);
-                setReason(e.target.value);
-              }}
-            />
-            {error ? <Alert tone="danger">{error}</Alert> : null}
-            <div className="flex gap-[var(--space-2)]">
-              <Button
-                type="submit"
-                className="touch-target"
-                disabled={submitting || !amountOk || !reasonOk}
-                aria-busy={submitting}
+            >
+              <form
+                id={formId}
+                className="flex flex-col gap-[var(--space-3)]"
+                aria-label={fill(cancel ? copy.cancelTitle : copy.refundTitle, {
+                  bill: bill.billNumber,
+                })}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit();
+                }}
               >
-                {submitting ? copy.sending : copy.send}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="touch-target"
-                disabled={submitting}
-                onClick={closeDialog}
-              >
-                {copy.close}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
+                <p className="type-small text-muted-foreground">
+                  {fill(copy.refundableLine, { amount: formatPaise(bill.refundablePaise) })}
+                  {cancel ? ` ${copy.cancelAmountHint}` : ''}
+                </p>
+                <InputField
+                  label={copy.amountLabel}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={amountText}
+                  disabled={submitting}
+                  error={
+                    amountText !== '' && !amountOk
+                      ? cancel
+                        ? copy.cancelAmountInvalid
+                        : copy.amountInvalid
+                      : undefined
+                  }
+                  onChange={(e) => {
+                    keyRef.current = null;
+                    setError(null);
+                    setAmountText(e.target.value);
+                  }}
+                />
+                <TextareaField
+                  label={copy.reasonLabel}
+                  required
+                  rows={2}
+                  autoComplete="off"
+                  value={reason}
+                  disabled={submitting}
+                  onChange={(e) => {
+                    keyRef.current = null;
+                    setError(null);
+                    setReason(e.target.value);
+                  }}
+                />
+                {error ? <Alert tone="danger">{error}</Alert> : null}
+              </form>
+            </Modal>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

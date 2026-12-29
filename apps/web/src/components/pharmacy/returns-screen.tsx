@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -18,7 +19,14 @@ const copy = staffCopy.pharmacy.billing.returns.list;
 const paging = staffCopy.pagination;
 
 /** The Returns tab: the credit notes of the branch, with a link to print each. */
-export function ReturnsScreen({ initial }: { initial: Paged<ReturnRow> | null }) {
+export function ReturnsScreen({
+  initial,
+  title = copy.title,
+}: {
+  initial: Paged<ReturnRow> | null;
+  /** The panel heading where the list is one section of another page. */
+  title?: string;
+}) {
   const [data, setData] = useState<Paged<ReturnRow> | null>(initial);
   const [error, setError] = useState<string | null>(initial ? null : copy.loadError);
   const [q, setQ] = useState('');
@@ -85,7 +93,8 @@ export function ReturnsScreen({ initial }: { initial: Paged<ReturnRow> | null })
         <Link
           href={`/app/pharmacy/returns/${r.id}/print`}
           target="_blank"
-          className="type-label text-primary underline-offset-4 hover:underline"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          data-slot="button"
           data-testid="pb-credit-note-print"
         >
           {copy.print}
@@ -95,22 +104,24 @@ export function ReturnsScreen({ initial }: { initial: Paged<ReturnRow> | null })
   ];
 
   return (
-    <section className="section-stack" aria-labelledby="pb-returns-title" data-testid="pb-returns">
-      <div>
-        <h2 id="pb-returns-title" className="type-section-title visually-hidden">
-          {copy.title}
+    <section className="ph-panel-body" aria-labelledby="pb-returns-title" data-testid="pb-returns">
+      <div className="ui-panel-head" title={copy.hint}>
+        <h2 id="pb-returns-title" className="ui-panel-title">
+          {title}
         </h2>
-        <p className="type-small text-muted-foreground">{copy.hint}</p>
+        <p className="sr-only">{copy.hint}</p>
+        <div className="ph-tools">
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.search}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
-      <SearchBox
-        label={copy.search}
-        placeholder={copy.search}
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setPage(1);
-        }}
-      />
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {data && data.items.length === 0 ? (
         <p className="type-small text-muted-foreground">{copy.empty}</p>

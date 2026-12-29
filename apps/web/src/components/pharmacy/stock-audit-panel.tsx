@@ -30,6 +30,7 @@ import type {
   Paged,
 } from '@/lib/pharmacy/actions-types';
 import { dateText } from '@/lib/pharmacy/stock-format';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.actions.audit;
 const paging = staffCopy.pagination;
@@ -158,120 +159,133 @@ export function StockAuditPanel({
 
   return (
     <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
-      {open ? (
-        <Alert tone="info" title={copy.openTitle}>
-          <span>
-            {copy.started.replace('{when}', formatDateTime(open.createdAt))}.{' '}
-            {copy.progress
-              .replace('{counted}', String(open.countedCount))
-              .replace('{total}', String(open.lineCount))
-              .replace('{differences}', String(open.differenceLines))}
-          </span>{' '}
-          <Button type="button" size="sm" variant="outline" onClick={() => setOpenId(open.id)}>
-            {copy.open}
-          </Button>
-        </Alert>
-      ) : history ? (
-        <div className="section-stack">
-          <h3 className="type-label-strong">{copy.selectionTitle}</h3>
-          <p className="type-small text-muted-foreground">{copy.selectionHint}</p>
-          <div className="cluster-end">
-            <InputField
-              label={copy.selectionSearch}
-              value={selection.q}
-              maxLength={60}
-              onChange={(event) => setSelection((x) => ({ ...x, q: event.target.value }))}
-            />
-            <InputField
-              label={copy.selectionCategory}
-              value={selection.category}
-              maxLength={60}
-              onChange={(event) => setSelection((x) => ({ ...x, category: event.target.value }))}
-            />
-            <SelectField
-              label={copy.selectionFrom}
-              value={selection.letterFrom}
-              onChange={(event) =>
-                setSelection((x) => ({
-                  ...x,
-                  letterFrom: event.target.value,
-                  letterTo: event.target.value ? x.letterTo : '',
-                }))
-              }
-            >
-              <option value="">{copy.selectionAny}</option>
-              {LETTERS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label={copy.selectionTo}
-              value={selection.letterTo}
-              disabled={!selection.letterFrom}
-              onChange={(event) => setSelection((x) => ({ ...x, letterTo: event.target.value }))}
-            >
-              <option value="">{copy.selectionAny}</option>
-              {LETTERS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          <div className="cluster-end">
-            <InputField
-              label={copy.note}
-              value={selection.note}
-              maxLength={300}
-              onChange={(event) => setSelection((x) => ({ ...x, note: event.target.value }))}
-            />
-            <Button type="button" onClick={() => void onStart()} disabled={busy}>
-              {busy ? copy.starting : copy.start}
-            </Button>
-          </div>
+      <Panel title={staffCopy.pharmacy.actions.sections.audit ?? ''}>
+        <p className="ph-panel-hint">{copy.description}</p>
+        <div className="ph-panel-body">
+          {open ? (
+            <Alert tone="info" title={copy.openTitle}>
+              <span>
+                {copy.started.replace('{when}', formatDateTime(open.createdAt))}.{' '}
+                {copy.progress
+                  .replace('{counted}', String(open.countedCount))
+                  .replace('{total}', String(open.lineCount))
+                  .replace('{differences}', String(open.differenceLines))}
+              </span>{' '}
+              <Button type="button" size="sm" variant="outline" onClick={() => setOpenId(open.id)}>
+                {copy.open}
+              </Button>
+            </Alert>
+          ) : history ? (
+            <div className="section-stack">
+              <h3 className="type-label-strong">{copy.selectionTitle}</h3>
+              <p className="type-small text-muted-foreground">{copy.selectionHint}</p>
+              <div className="ph-toolbar">
+                <InputField
+                  label={copy.selectionSearch}
+                  value={selection.q}
+                  maxLength={60}
+                  onChange={(event) => setSelection((x) => ({ ...x, q: event.target.value }))}
+                />
+                <InputField
+                  label={copy.selectionCategory}
+                  value={selection.category}
+                  maxLength={60}
+                  onChange={(event) =>
+                    setSelection((x) => ({ ...x, category: event.target.value }))
+                  }
+                />
+                <SelectField
+                  label={copy.selectionFrom}
+                  value={selection.letterFrom}
+                  onChange={(event) =>
+                    setSelection((x) => ({
+                      ...x,
+                      letterFrom: event.target.value,
+                      letterTo: event.target.value ? x.letterTo : '',
+                    }))
+                  }
+                >
+                  <option value="">{copy.selectionAny}</option>
+                  {LETTERS.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </SelectField>
+                <SelectField
+                  label={copy.selectionTo}
+                  value={selection.letterTo}
+                  disabled={!selection.letterFrom}
+                  onChange={(event) =>
+                    setSelection((x) => ({ ...x, letterTo: event.target.value }))
+                  }
+                >
+                  <option value="">{copy.selectionAny}</option>
+                  {LETTERS.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+              <div className="ph-toolbar">
+                <InputField
+                  label={copy.note}
+                  value={selection.note}
+                  maxLength={300}
+                  onChange={(event) => setSelection((x) => ({ ...x, note: event.target.value }))}
+                />
+              </div>
+              <div className="ph-dialog-foot">
+                <Button type="button" onClick={() => void onStart()} disabled={busy}>
+                  {busy ? copy.starting : copy.start}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {message ? <Alert tone="danger">{message}</Alert> : null}
         </div>
-      ) : null}
-      {message ? <Alert tone="danger">{message}</Alert> : null}
-      <h3 className="type-label-strong">{copy.historyTitle}</h3>
-      {error && !history ? (
-        <ErrorState
-          message={staffCopy.pharmacy.actions.loadError}
-          onRetry={() => setTick((n) => n + 1)}
-        />
-      ) : !history ? (
-        <p className="type-label text-muted-foreground">{staffCopy.pharmacy.actions.loading}</p>
-      ) : history.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.historyEmpty}</p>
-      ) : (
-        <DataTable
-          columns={columns}
-          rows={history.items}
-          ariaLabel={copy.historyTitle}
-          stackOnPhone
-        />
-      )}
-      <Pagination
-        page={history ? history.page : 1}
-        totalPages={totalPages}
-        total={history ? history.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {openId ? (
-        <AuditModal
-          id={openId}
-          canAudit={canAudit}
-          onClose={() => setOpenId(null)}
-          onChanged={reload}
-        />
-      ) : null}
+      </Panel>
+      <Panel title={copy.historyTitle} table>
+        <div className="ph-panel-body">
+          {error && !history ? (
+            <ErrorState
+              message={staffCopy.pharmacy.actions.loadError}
+              onRetry={() => setTick((n) => n + 1)}
+            />
+          ) : !history ? (
+            <p className="type-label text-muted-foreground">{staffCopy.pharmacy.actions.loading}</p>
+          ) : history.items.length === 0 ? (
+            <p className="type-label text-muted-foreground">{copy.historyEmpty}</p>
+          ) : (
+            <DataTable
+              columns={columns}
+              rows={history.items}
+              ariaLabel={copy.historyTitle}
+              stackOnPhone
+            />
+          )}
+          <Pagination
+            page={history ? history.page : 1}
+            totalPages={totalPages}
+            total={history ? history.total : 0}
+            previousLabel={paging.previous}
+            nextLabel={paging.next}
+            pageOfLabel={paging.pageOf}
+            totalLabel={paging.total}
+            onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+            onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+          />
+          {openId ? (
+            <AuditModal
+              id={openId}
+              canAudit={canAudit}
+              onClose={() => setOpenId(null)}
+              onChanged={reload}
+            />
+          ) : null}
+        </div>
+      </Panel>
     </div>
   );
 }
@@ -495,7 +509,7 @@ function AuditModal({
             <p className="type-small text-muted-foreground">{copy.approveNote}</p>
           ) : null}
           {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
-          <FormActions end>
+          <FormActions end className="ph-dialog-foot">
             {isOpen ? (
               <Button type="button" onClick={() => void onSave()} disabled={busy !== null}>
                 {busy === 'save' ? copy.saving : copy.saveCounts}

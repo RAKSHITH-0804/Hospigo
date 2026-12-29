@@ -2,18 +2,26 @@
 
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { EmptyState } from '@/components/states/empty-state';
 import { ErrorState } from '@/components/states/error-state';
+import { ListTools } from './list-tools';
+import { useTabCounts } from './use-tab-counts';
 import { ReportPanel, type ReportRights } from './report-panel';
+import { ScanStrip } from './scan-strip';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
+import { Segmented } from '@/components/ui/segmented';
 import { Pagination } from '@/components/ui/pagination';
-import { SearchBox } from '@/components/ui/search-box';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
+import { DetailsList } from '@/components/ui/workspace';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -83,11 +91,14 @@ type Line = { key: number; consumableId: string; quantity: string };
 export function RadiologyWorklist({
   initial,
   initialErrorCode,
+  otherTotal,
   canPerform,
   report = NO_REPORT_RIGHTS,
 }: {
   initial: StudiesResponse | null;
   initialErrorCode: string | null;
+  /** The number of scans on the tab that is not open first; the tabs show counts only with it. */
+  otherTotal?: number;
   canPerform: boolean;
   /** What the person may do with the report of a finished scan (Open, Print copy, upload, type, send); none by default. */
   report?: ReportRights;
@@ -105,6 +116,7 @@ export function RadiologyWorklist({
   const [openId, setOpenId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const first = useRef(true);
+  const counts = useTabCounts(TABS, tab, tick, initial?.total, otherTotal, q ? null : data);
 
   useEffect(() => {
     if (first.current) {
@@ -148,8 +160,7 @@ export function RadiologyWorklist({
       header: copy.columns.patient,
       cell: (s) => (
         <div className="flex flex-col">
-          <span className="type-label-strong">{s.patient.name}</span>
-          <span className="type-small text-muted-foreground">{s.patient.uhid}</span>
+          <TwoLine primary={s.patient.name} secondary={s.patient.uhid} />
           {s.inpatient ? <span className="type-small">{whereLine(s)}</span> : null}
         </div>
       ),
@@ -182,13 +193,6 @@ export function RadiologyWorklist({
       header: tab === 'todo' ? copy.columns.billed : copy.columns.done,
       hideOnPhone: true,
       nowrap: true,
-      sortable: true,
-      sortDirection: sort,
-      sortAriaLabel: copy.sortDateLabel,
-      onSort: () => {
-        setSort((cur) => (cur === 'asc' ? 'desc' : 'asc'));
-        setPage(1);
-      },
       cell: (s) => formatDateAndTime(tab === 'todo' ? s.createdAt : s.doneAt),
     },
     {
@@ -197,7 +201,7 @@ export function RadiologyWorklist({
       cell: (s) => (
         <Button
           type="button"
-          className="touch-target"
+          size="sm"
           variant={tab === 'todo' && canPerform ? 'default' : 'outline'}
           aria-label={fill(copy.openLabel, { name: s.patient.name })}
           onClick={() => setOpenId(s.id)}
@@ -232,30 +236,6 @@ export function RadiologyWorklist({
           </Button>
         }
       />
-      <div className="cluster-end">
-        <FilterTabs
-          label={copy.tabsLabel}
-          items={[
-            { value: 'todo', label: copy.tabs.todo },
-            { value: 'done', label: copy.tabs.done },
-          ]}
-          value={tab}
-          onChange={(value) => {
-            setTab(value as Tab);
-            setPage(1);
-          }}
-        />
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
       {flash ? (
         <p role="status" className="type-label text-foreground">
           {flash}
@@ -269,31 +249,61 @@ export function RadiologyWorklist({
           </Button>
         </Alert>
       ) : null}
-      {data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">
-          {q ? copy.empty : tab === 'todo' ? copy.emptyTodo : copy.empty}
-        </p>
-      ) : (
-        <div aria-busy={loading || undefined}>
-          <DataTable<StudyRow>
-            ariaLabel={copy.title}
-            columns={columns}
-            rows={data.items}
-            stackOnPhone
-          />
-        </div>
-      )}
-      <Pagination
-        page={data.page}
-        totalPages={totalPages}
-        total={data.total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
+      <Panel table label={copy.title} className="rad-list">
+        <FilterTabs
+          label={copy.tabsLabel}
+          items={[
+            { value: 'todo', label: copy.tabs.todo, count: counts.todo },
+            { value: 'done', label: copy.tabs.done, count: counts.done },
+          ]}
+          value={tab}
+          onChange={(value) => {
+            setTab(value as Tab);
+            setPage(1);
+          }}
+        />
+        <ListTools
+          searchLabel={copy.searchLabel}
+          searchPlaceholder={copy.searchPlaceholder}
+          query={q}
+          onQuery={(value) => {
+            setQ(value);
+            setPage(1);
+          }}
+          sortLabel={copy.sortDateLabel}
+          newestLabel={copy.sortNewest}
+          oldestLabel={copy.sortOldest}
+          sort={sort}
+          onSort={(value) => {
+            setSort(value);
+            setPage(1);
+          }}
+        />
+        {data.items.length === 0 ? (
+          <EmptyState title={q ? copy.empty : tab === 'todo' ? copy.emptyTodo : copy.empty} />
+        ) : (
+          <div aria-busy={loading || undefined}>
+            <DataTable<StudyRow>
+              ariaLabel={copy.title}
+              columns={columns}
+              rows={data.items}
+              stackOnPhone
+            />
+          </div>
+        )}
+        <Pagination
+          className="rad-pager"
+          page={data.page}
+          totalPages={totalPages}
+          total={data.total}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+      </Panel>
       {opened ? (
         <ScanDialog
           key={opened.id}
@@ -444,26 +454,58 @@ function ScanDialog({
     (l) => l.consumableId === '' || /^[1-9]\d{0,3}$/.test(l.quantity.trim()),
   );
   const chosen = new Set(lines.map((l) => l.consumableId).filter(Boolean));
+  const finished = (
+    <>
+      {study.doneAt ? (
+        <p className="type-label">
+          {fill(copy.doneNote, {
+            time: formatDateAndTime(study.doneAt),
+            by: study.technicianName ? fill(copy.doneBy, { name: study.technicianName }) : '',
+          })}
+        </p>
+      ) : null}
+      {usage.length > 0 ? (
+        <ul className="flex flex-col" aria-label={copy.usageHeading}>
+          {usage.map((u) => (
+            <li key={u.consumableId} className="type-label">
+              {fill(copy.usageLine, { name: u.name, quantity: u.quantity, unit: u.unit })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
 
   return (
     <Modal
-      wide
       title={fill(copy.dialogTitle, { scan: study.name, name: study.patient.name })}
       onClose={onClose}
       form
     >
-      <div className="section-stack">
-        <p className="type-small text-muted-foreground">
-          {fill(copy.patientLine, {
-            uhid: study.patient.uhid,
-            doctor: study.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
-          })}
-          {row.inpatient ? ` · ${whereLine(row)}` : ''}
-          {' · '}
-          <Badge variant={STATUS_VARIANT[study.status]}>
-            {status[study.status] ?? study.status}
-          </Badge>
-        </p>
+      <div className="section-stack rad-dialog">
+        <ScanStrip
+          name={study.patient.name}
+          uhid={study.patient.uhid}
+          scan={study.name}
+          kind={study.modality ? (kinds[study.modality] ?? study.modality) : undefined}
+        />
+        <DetailsList
+          rows={[
+            {
+              label: copy.doctorRow,
+              value: study.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
+            },
+            ...(row.inpatient ? [{ label: copy.whereRow, value: whereLine(row) }] : []),
+            {
+              label: copy.statusRow,
+              value: (
+                <Badge variant={STATUS_VARIANT[study.status]}>
+                  {status[study.status] ?? study.status}
+                </Badge>
+              ),
+            },
+          ]}
+        />
         {error ? <Alert tone="danger">{error}</Alert> : null}
 
         {working ? (
@@ -474,9 +516,10 @@ function ScanDialog({
               {study.contrastPossible ? (
                 <>
                   <p className="type-label">{copy.contrastQuestion}</p>
-                  <FilterTabs
+                  <Segmented
                     label={copy.contrastHeading}
-                    items={[
+                    variant="chips"
+                    options={[
                       { value: 'no', label: copy.contrastNo },
                       { value: 'yes', label: copy.contrastYes },
                     ]}
@@ -599,9 +642,58 @@ function ScanDialog({
 
             <fieldset disabled={busy !== null} className="dialog-group">
               <legend className="type-label-strong">{copy.statusGroup}</legend>
-              <div className="dialog-group-actions">
-                {!started ? (
-                  <div className="dialog-group-head">
+              {!started ? (
+                <p className="type-label text-muted-foreground">{copy.startHint}</p>
+              ) : null}
+              <p className="type-label text-muted-foreground">{copy.completeHint}</p>
+              {row.inpatient ? (
+                <p className="type-label text-muted-foreground">{copy.notDoneHint}</p>
+              ) : null}
+              {reasonOpen ? (
+                <InputField
+                  label={copy.notDoneReason}
+                  required
+                  value={reason}
+                  maxLength={160}
+                  autoComplete="off"
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              ) : null}
+            </fieldset>
+            <FormActions footer>
+              <Button
+                type="button"
+                variant="outline"
+                className="touch-target"
+                disabled={busy !== null}
+                onClick={() => (reasonOpen ? setReasonOpen(false) : onClose())}
+              >
+                {reasonOpen ? copy.cancel : copy.close}
+              </Button>
+              {reasonOpen ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="touch-target"
+                  disabled={busy !== null}
+                  onClick={() => void markNotDone()}
+                >
+                  {copy.notDoneConfirm}
+                </Button>
+              ) : (
+                <>
+                  {row.inpatient ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="touch-target"
+                      disabled={busy !== null}
+                      onClick={() => setReasonOpen(true)}
+                    >
+                      {copy.notDone}
+                    </Button>
+                  ) : null}
+                  {!started ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -611,10 +703,7 @@ function ScanDialog({
                     >
                       {busy === 'start' ? copy.starting : copy.start}
                     </Button>
-                    <p className="type-label text-muted-foreground">{copy.startHint}</p>
-                  </div>
-                ) : null}
-                <div className="dialog-group-head">
+                  ) : null}
                   <Button
                     type="button"
                     className="touch-target"
@@ -624,70 +713,22 @@ function ScanDialog({
                   >
                     {busy === 'complete' ? copy.completing : copy.complete}
                   </Button>
-                  <p className="type-label text-muted-foreground">{copy.completeHint}</p>
-                </div>
-                {row.inpatient && !reasonOpen ? (
-                  <div className="dialog-group-head">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="touch-target"
-                      onClick={() => setReasonOpen(true)}
-                    >
-                      {copy.notDone}
-                    </Button>
-                    <p className="type-label text-muted-foreground">{copy.notDoneHint}</p>
-                  </div>
-                ) : null}
-              </div>
-              {reasonOpen ? (
-                <div className="section-stack">
-                  <p className="type-label text-muted-foreground">{copy.notDoneHint}</p>
-                  <InputField
-                    label={copy.notDoneReason}
-                    value={reason}
-                    maxLength={160}
-                    autoComplete="off"
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                  <div>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="touch-target"
-                      onClick={() => void markNotDone()}
-                    >
-                      {copy.notDoneConfirm}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </fieldset>
+                </>
+              )}
+            </FormActions>
           </>
+        ) : study.status === 'DONE' || study.status === 'REPORTED' ? (
+          <ReportPanel study={row} rights={report} onChanged={onChanged} onClose={onClose}>
+            {finished}
+          </ReportPanel>
         ) : (
           <>
-            {study.status === 'DONE' || study.status === 'REPORTED' ? (
-              <ReportPanel study={row} rights={report} onChanged={onChanged} />
-            ) : null}
-            <p className="type-label">
-              {study.doneAt
-                ? fill(copy.doneNote, {
-                    time: formatDateAndTime(study.doneAt),
-                    by: study.technicianName
-                      ? fill(copy.doneBy, { name: study.technicianName })
-                      : '',
-                  })
-                : ''}
-            </p>
-            {usage.length > 0 ? (
-              <ul className="flex flex-col" aria-label={copy.usageHeading}>
-                {usage.map((u) => (
-                  <li key={u.consumableId} className="type-label">
-                    {fill(copy.usageLine, { name: u.name, quantity: u.quantity, unit: u.unit })}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {finished}
+            <FormActions footer>
+              <Button type="button" className="touch-target" onClick={onClose}>
+                {copy.close}
+              </Button>
+            </FormActions>
           </>
         )}
       </div>

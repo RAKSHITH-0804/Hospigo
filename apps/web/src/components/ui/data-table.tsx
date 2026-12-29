@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { TableFit } from '@/components/ui/table-fit';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +44,7 @@ export function DataTable<T extends { id: string }>({
   stackOnPhone,
   cardsWhenNarrow,
   stacksBelow,
+  rowDetail,
 }: {
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -65,6 +66,8 @@ export function DataTable<T extends { id: string }>({
    * `wide` 54rem. Left out, the number of columns decides.
    */
   stacksBelow?: 'tight' | 'snug' | 'medium' | 'wide';
+  /** A full-width line under a row (an editor that would not fit in a cell); nothing when it returns null. */
+  rowDetail?: (row: T) => ReactNode;
 }) {
   return (
     <TableFit
@@ -134,9 +137,9 @@ export function DataTable<T extends { id: string }>({
         <tbody>
           {rows.map((row) => {
             const selected = selectedId === row.id;
-            return (
+            const detail = rowDetail?.(row);
+            const main = (
               <tr
-                key={row.id}
                 aria-selected={selected || undefined}
                 className={cn(
                   'border-b border-[var(--row-divider)]',
@@ -161,6 +164,16 @@ export function DataTable<T extends { id: string }>({
                   </td>
                 ))}
               </tr>
+            );
+            return (
+              <Fragment key={row.id}>
+                {main}
+                {detail ? (
+                  <tr className="data-table-detail">
+                    <td colSpan={columns.length}>{detail}</td>
+                  </tr>
+                ) : null}
+              </Fragment>
             );
           })}
         </tbody>

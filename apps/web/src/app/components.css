@@ -413,38 +413,6 @@ h1.type-title::before {
   align-items: center;
   gap: var(--space-3);
 }
-.quick-avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-  font-size: var(--font-size-body);
-  font-weight: 700;
-}
-.quick-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-4);
-  padding-block: var(--space-3);
-  border-block: 1px solid var(--hairline);
-}
-.quick-facts dt {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--label-tone);
-}
-.quick-facts dd {
-  margin: 0;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
 /* Charts that grow with their card. */
 .chart-bars {
   display: grid;

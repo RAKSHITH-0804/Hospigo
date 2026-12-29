@@ -1,10 +1,11 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { FlaskConical, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { EmptyState } from '@/components/states/empty-state';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { searchTests } from '@/lib/opd/tests-client';
@@ -81,7 +82,7 @@ export function TestsBox({
     <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.heading}>
       <h3 className="type-label-strong">{copy.heading}</h3>
       {chips.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
+        <EmptyState compact tone="violet" icon={<FlaskConical />} title={copy.empty} />
       ) : (
         <ul className="flex flex-wrap gap-[var(--space-2)]" aria-label={copy.heading}>
           {chips.map((chip) => (
@@ -90,59 +91,63 @@ export function TestsBox({
                 {chip.name}
                 {scanTag(chip) ? ` · ${scanTag(chip)}` : ''} ·{' '}
                 {orderStatusText(chip.status, chip.notTakenReason)}
+                {!readOnly && canRemoveChip(chip) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="tests-chip-remove"
+                    aria-label={fill(copy.removeLabel, { name: chip.name })}
+                    onClick={() => onRemove(chip.chargeItemId)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                ) : null}
               </Badge>
-              {!readOnly && canRemoveChip(chip) ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  aria-label={fill(copy.removeLabel, { name: chip.name })}
-                  onClick={() => onRemove(chip.chargeItemId)}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              ) : null}
             </li>
           ))}
         </ul>
       )}
       {readOnly ? null : (
         <div className="relative flex flex-col gap-[var(--space-2)]">
-          <InputField
-            id="tests-search"
-            hideLabel
-            label={copy.searchLabel}
-            placeholder={copy.searchPlaceholder}
-            autoComplete="off"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {state.status === 'error' ? (
-            <p role="alert" className="type-small text-destructive">
-              {copy.searchError}
-            </p>
-          ) : null}
-          {state.status === 'ready' && hits.length === 0 ? (
-            <p className="type-small text-muted-foreground">{copy.searchNone}</p>
-          ) : null}
-          {hits.length > 0 ? (
-            <ul className="rx-hits" aria-label={copy.searchLabel}>
-              {hits.map((hit) => (
-                <li key={hit.id}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      onAdd(hit);
-                      setQuery('');
-                    }}
-                  >
-                    {hit.name}
-                    {scanTag(hit) ? ` · ${scanTag(hit)}` : ''}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {/* a plain block, so the list of matches opens under the box and never over it */}
+          <div className="relative">
+            <InputField
+              id="tests-search"
+              hideLabel
+              label={copy.searchLabel}
+              placeholder={copy.searchPlaceholder}
+              autoComplete="off"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {state.status === 'error' ? (
+              <p role="alert" className="type-small text-destructive">
+                {copy.searchError}
+              </p>
+            ) : null}
+            {state.status === 'ready' && hits.length === 0 ? (
+              <p className="type-small text-muted-foreground">{copy.searchNone}</p>
+            ) : null}
+            {hits.length > 0 ? (
+              <ul className="rx-hits" aria-label={copy.searchLabel}>
+                {hits.map((hit) => (
+                  <li key={hit.id}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        onAdd(hit);
+                        setQuery('');
+                      }}
+                    >
+                      {hit.name}
+                      {scanTag(hit) ? ` · ${scanTag(hit)}` : ''}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <p className="type-small text-muted-foreground">{copy.paidHint}</p>
         </div>
       )}

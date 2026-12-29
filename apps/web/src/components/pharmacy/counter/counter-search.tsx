@@ -1,5 +1,6 @@
 'use client';
 
+import { Pill, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -157,6 +158,9 @@ export function CounterSearch({
                 onClick={() => (m.canSell ? pick(m) : refuse(m))}
                 data-testid="pb-result"
               >
+                <span className="ui-tone-tile tone-blue pb-result-icon" aria-hidden="true">
+                  <Pill />
+                </span>
                 <span className="pb-result-name">{m.name}</span>
                 <span className="pb-result-meta type-small">
                   {m.code}
@@ -179,6 +183,11 @@ export function CounterSearch({
                       {copy.schedule.replace('{s}', m.schedule === 'H1' ? 'H1' : 'X')}
                     </Badge>
                   ) : null}
+                </span>
+                {/* the whole row is the button; this is the look of it */}
+                <span className="pb-result-add" aria-hidden="true">
+                  <Plus />
+                  {copy.add}
                 </span>
               </button>
             </li>

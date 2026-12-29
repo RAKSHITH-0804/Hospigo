@@ -1,6 +1,11 @@
+import type { ReactNode } from 'react';
+import { Activity, BarChart3, ReceiptText, Users } from 'lucide-react';
 import { EmptyState } from '@/components/states/empty-state';
 import { ReportActions, ReportToolbar } from '@/components/opd/report-toolbar';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -47,7 +52,9 @@ function TestsTable({ rows }: { rows: DailyCollectionReport['byTest'] }) {
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.key}-${row.name}`}>
-                <th scope="row">{row.name}</th>
+                <th scope="row" data-label={copy.colTest}>
+                  {row.name}
+                </th>
                 <td data-label={copy.colTestCount}>{row.count}</td>
                 <td className="report-amount" data-label={copy.colTestAmount}>
                   {formatPaise(row.billedPaise)}
@@ -67,7 +74,10 @@ function RowsTable({
   rows,
   showVisits,
   nameOf,
+  footer,
 }: {
+  /** Notes about this table, inside its panel. */
+  footer?: ReactNode;
   title: string;
   rows: CollectionRow[];
   showVisits?: boolean;
@@ -78,7 +88,10 @@ function RowsTable({
     return null;
   }
   return (
-    <section className={`report-section ${tone}`} aria-label={title}>
+    <section
+      className={`report-section ${tone}${showVisits ? ' billing-wide-table' : ''}`}
+      aria-label={title}
+    >
       <h2 className="type-heading font-bold">{title}</h2>
       <TableFit className="report-table-wrap table-fit">
         <table className="report-table">
@@ -102,7 +115,9 @@ function RowsTable({
           <tbody>
             {rows.map((row) => (
               <tr key={row.key}>
-                <th scope="row">{nameOf ? nameOf(row) : row.name}</th>
+                <th scope="row" data-label={copy.colName}>
+                  {nameOf ? nameOf(row) : row.name}
+                </th>
                 {showVisits ? <td data-label={copy.colVisits}>{row.visits ?? 0}</td> : null}
                 <td data-label={copy.colPayments}>{row.payments}</td>
                 <td data-label={copy.colRefunds}>{row.refunds}</td>
@@ -112,7 +127,7 @@ function RowsTable({
                 <td className="report-amount" data-label={copy.colRefunded}>
                   {formatPaise(row.refundedPaise)}
                 </td>
-                <td className="report-amount font-semibold" data-label={copy.colNet}>
+                <td className="report-amount" data-label={copy.colNet}>
                   {formatPaise(row.netPaise)}
                 </td>
               </tr>
@@ -120,29 +135,8 @@ function RowsTable({
           </tbody>
         </table>
       </TableFit>
+      {footer}
     </section>
-  );
-}
-
-function Tile({
-  testId,
-  label,
-  value,
-  note,
-  tone,
-}: {
-  testId: string;
-  tone: string;
-  label: string;
-  value: string | number;
-  note: string;
-}) {
-  return (
-    <div className={`report-tile ${tone}`} data-testid={testId}>
-      <span className="type-label text-muted-foreground">{label}</span>
-      <span className="report-tile-value">{value}</span>
-      <span className="type-small text-muted-foreground">{note}</span>
-    </div>
   );
 }
 
@@ -154,33 +148,38 @@ function DepositTiles({ deposits }: { deposits: DailyCollectionReport['deposits'
   const { takenPaise, returnedPaise, heldNowPaise } = deposits;
   if (takenPaise === 0 && returnedPaise === 0 && heldNowPaise === 0) return null;
   return (
-    <section className="section-stack" aria-label={money.depositsTitle}>
-      <h2 className="type-heading font-bold">{money.depositsTitle}</h2>
-      <div className="report-tiles">
-        <Tile
+    <Panel table title={money.depositsTitle} className="billing-deposits">
+      <StatRow>
+        <StatCard
+          money
           testId="deposits-taken"
-          tone="tone-teal"
+          tone="green"
+          icon={<ReceiptText />}
           label={money.depositsTaken}
           value={formatPaise(takenPaise)}
-          note={money.depositsNoteDay}
+          hint={money.depositsNoteDay}
         />
-        <Tile
+        <StatCard
+          money
           testId="deposits-returned"
-          tone="tone-rose"
+          tone="rose"
+          icon={<Activity />}
           label={money.depositsReturned}
           value={formatPaise(returnedPaise)}
-          note={money.depositsNoteDay}
+          hint={money.depositsNoteDay}
         />
-        <Tile
+        <StatCard
+          money
           testId="deposits-held-now"
-          tone="tone-violet"
+          tone="violet"
+          icon={<BarChart3 />}
           label={money.depositsHeldNow}
           value={formatPaise(heldNowPaise)}
-          note={money.depositsNoteNow}
+          hint={money.depositsNoteNow}
         />
-      </div>
+      </StatRow>
       <p className="type-small text-muted-foreground">{money.depositsRule}</p>
-    </section>
+    </Panel>
   );
 }
 
@@ -195,16 +194,15 @@ function LeftOutNote({ reason }: { reason: string }) {
 /** The pharmacy money on its own: never mixed into the rows above, which are checked against another ledger. */
 function PharmacySection({ block }: { block: NonNullable<DailyCollectionReport['pharmacy']> }) {
   if (block.status === 'LEFT_OUT') {
-    return <LeftOutNote reason={block.reason} />;
+    return (
+      <Panel table label={money.pharmacyTitle}>
+        <LeftOutNote reason={block.reason} />
+      </Panel>
+    );
   }
   const { ledger } = block;
-  return (
-    <div className="section-stack" data-testid="pharmacy-block">
-      {block.byMode.length === 0 ? (
-        <p className="type-label text-muted-foreground">{money.pharmacyNone}</p>
-      ) : (
-        <RowsTable title={money.pharmacyTitle} rows={block.byMode} tone="tone-orange" />
-      )}
+  const notes = (
+    <>
       <p className="type-small text-muted-foreground">{money.pharmacyNote}</p>
       {ledger.matches === false ? (
         <p role="alert" className="type-label text-destructive">
@@ -214,6 +212,23 @@ function PharmacySection({ block }: { block: NonNullable<DailyCollectionReport['
         <p className="type-small text-muted-foreground">
           {ledger.matches === null ? money.pharmacyLedgerFiltered : money.pharmacyLedgerOk}
         </p>
+      )}
+    </>
+  );
+  return (
+    <div className="billing-pharmacy" data-testid="pharmacy-block">
+      {block.byMode.length === 0 ? (
+        <Panel table label={money.pharmacyTitle}>
+          <p className="type-label text-muted-foreground">{money.pharmacyNone}</p>
+          {notes}
+        </Panel>
+      ) : (
+        <RowsTable
+          title={money.pharmacyTitle}
+          rows={block.byMode}
+          tone="tone-orange"
+          footer={notes}
+        />
       )}
     </div>
   );
@@ -226,7 +241,6 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
   const { overall, pharmacy } = report;
   if (!overall || !pharmacy) return null;
   const leftOut = pharmacy.status === 'LEFT_OUT';
-  const title = leftOut ? money.overallTitleLeftOut : money.overallTitle;
   const lines = OVERALL_LINES.flatMap((key) => {
     const row = report.byBillType.find((r) => r.key === key);
     return row ? [{ key: key as string, ...pick(row) }] : [];
@@ -235,8 +249,7 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
     lines.push({ key: 'PHARMACY', ...pick(pharmacy) });
   }
   return (
-    <section className="report-section tone-green" aria-label={title}>
-      <h2 className="type-heading font-bold">{title}</h2>
+    <>
       {pharmacy.status === 'LEFT_OUT' ? <LeftOutNote reason={pharmacy.reason} /> : null}
       <TableFit className="report-table-wrap table-fit">
         <table className="report-table">
@@ -257,7 +270,7 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
           <tbody>
             {[...lines, { key: 'TOTAL', ...pick(overall) }].map((line) => (
               <tr key={line.key} data-testid={`overall-${line.key}`}>
-                <th scope="row">
+                <th scope="row" data-label={money.colSource}>
                   {line.key !== 'TOTAL'
                     ? money.lines[line.key]
                     : leftOut
@@ -270,7 +283,7 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
                 <td className="report-amount" data-label={copy.colRefunded}>
                   {formatPaise(line.refundedPaise)}
                 </td>
-                <td className="report-amount font-semibold" data-label={copy.colNet}>
+                <td className="report-amount" data-label={copy.colNet}>
                   {formatPaise(line.netPaise)}
                 </td>
               </tr>
@@ -278,8 +291,14 @@ function OverallTable({ report }: { report: DailyCollectionReport }) {
           </tbody>
         </table>
       </TableFit>
-    </section>
+    </>
   );
+}
+
+/** The heading of the per source table, only where that table is shown. */
+function sourceTitle({ overall, pharmacy }: DailyCollectionReport): string | undefined {
+  if (!overall || !pharmacy) return undefined;
+  return pharmacy.status === 'LEFT_OUT' ? money.overallTitleLeftOut : money.overallTitle;
 }
 
 const pick = (r: { collectedPaise: number; refundedPaise: number; netPaise: number }) => ({
@@ -316,86 +335,107 @@ export function CollectionReport({
   const choices = chosenLabels(query, options);
 
   return (
-    <div className="section-stack content-container-inner report-root">
+    <div className="section-stack content-container-inner report-root billing-collection">
       <div className="no-print">
         <PageHeader
-          title={copy.title}
+          title={money.title}
           description={copy.description}
           actions={<ReportActions query={query} withoutPharmacy={!!pharmacy} />}
         />
       </div>
 
-      <ReportToolbar query={query} options={options} today={today} weekStart={weekStart} />
-
       <p className="report-print-title type-heading font-semibold">
         {fill(copy.printedFor, { date: report.date })}
       </p>
-      <p className="type-label text-muted-foreground">
-        {fill(copy.covers, { branches: branchNames })} ·{' '}
-        {fill(copy.timezone, { timezone: report.timezone })}
-      </p>
-      {choices.length > 0 ? (
-        <p className="type-label-strong" data-testid="showing-only">
-          {fill(copy.showing, { choices: choices.join(' · ') })}
+
+      {empty ? null : (
+        <StatRow layout="stacked">
+          <StatCard
+            money
+            testId="tile-collected"
+            tone="green"
+            icon={<ReceiptText />}
+            label={copy.collected}
+            value={formatPaise(totals.collectedPaise)}
+            hint={fill(copy.payments, { count: totals.payments })}
+          />
+          <StatCard
+            money
+            testId="tile-refunded"
+            tone="rose"
+            icon={<Activity />}
+            label={copy.refunded}
+            value={formatPaise(totals.refundedPaise)}
+            hint={fill(copy.refundsCount, { count: totals.refunds })}
+          />
+          <StatCard
+            money
+            testId="tile-net"
+            tone="green"
+            icon={<BarChart3 />}
+            label={copy.net}
+            value={formatPaise(totals.netPaise)}
+            hint={fill(copy.bills, { count: counts.bills })}
+          />
+          {showVisits ? (
+            <StatCard
+              layout="stacked"
+              testId="tile-visits"
+              tone="blue"
+              icon={<Users />}
+              label={copy.visits}
+              value={counts.visits!}
+              hint={fill(copy.visitsCancelled, { count: counts.visitsCancelled ?? 0 })}
+            />
+          ) : null}
+        </StatRow>
+      )}
+
+      <Panel
+        table
+        title={empty ? undefined : sourceTitle(report)}
+        label={copy.filtersAria}
+        className="billing-source"
+      >
+        <ReportToolbar query={query} options={options} today={today} weekStart={weekStart} />
+        <p className="type-small text-muted-foreground">
+          {fill(copy.covers, { branches: branchNames })} ·{' '}
+          {fill(copy.timezone, { timezone: report.timezone })}
         </p>
-      ) : null}
-      {query.filters.test ? (
-        <p className="type-small text-muted-foreground">{copy.testFilterNote}</p>
-      ) : null}
+        {choices.length > 0 ? (
+          <p className="type-label-strong" data-testid="showing-only">
+            {fill(copy.showing, { choices: choices.join(' · ') })}
+          </p>
+        ) : null}
+        {query.filters.test ? (
+          <p className="type-small text-muted-foreground">{copy.testFilterNote}</p>
+        ) : null}
 
-      {empty ? (
-        <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
-      ) : (
-        <>
-          <div className="report-tiles">
-            <Tile
-              testId="tile-collected"
-              tone="tone-green"
-              label={copy.collected}
-              value={formatPaise(totals.collectedPaise)}
-              note={fill(copy.payments, { count: totals.payments })}
-            />
-            <Tile
-              testId="tile-refunded"
-              tone="tone-rose"
-              label={copy.refunded}
-              value={formatPaise(totals.refundedPaise)}
-              note={fill(copy.refundsCount, { count: totals.refunds })}
-            />
-            <Tile
-              testId="tile-net"
-              tone="tone-blue"
-              label={copy.net}
-              value={formatPaise(totals.netPaise)}
-              note={fill(copy.bills, { count: counts.bills })}
-            />
-            {showVisits ? (
-              <Tile
-                testId="tile-visits"
-                tone="tone-violet"
-                label={copy.visits}
-                value={counts.visits!}
-                note={fill(copy.visitsCancelled, { count: counts.visitsCancelled ?? 0 })}
-              />
-            ) : null}
-          </div>
-
-          {report.ledger.matches === null ? (
-            <p className="type-label text-muted-foreground" data-testid="ledger-filtered">
-              {copy.ledgerFiltered}
-            </p>
-          ) : report.ledger.matches ? (
-            <p className="type-label text-muted-foreground" data-testid="ledger-ok">
-              {copy.ledgerOk}
-            </p>
-          ) : (
-            <p role="alert" className="type-label text-destructive" data-testid="ledger-bad">
-              {copy.ledgerBad}
-            </p>
-          )}
-
-          <div className="report-sections">
+        {empty ? (
+          <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
+        ) : (
+          <>
             <OverallTable report={report} />
+            {report.ledger.matches === null ? (
+              <p className="type-small text-muted-foreground" data-testid="ledger-filtered">
+                {copy.ledgerFiltered}
+              </p>
+            ) : report.ledger.matches ? (
+              <p className="type-small text-muted-foreground" data-testid="ledger-ok">
+                {copy.ledgerOk}
+              </p>
+            ) : (
+              <p role="alert" className="type-label text-destructive" data-testid="ledger-bad">
+                {copy.ledgerBad}
+              </p>
+            )}
+          </>
+        )}
+      </Panel>
+
+      <div className="report-sections">
+        {empty ? null : (
+          <>
             <RowsTable title={copy.byMode} rows={report.byMode} tone="tone-green" />
             <RowsTable
               title={copy.byDoctor}
@@ -419,15 +459,15 @@ export function CollectionReport({
               <RowsTable title={copy.byBranch} rows={report.byBranch} showVisits={showVisits} />
             ) : null}
             <TestsTable rows={report.byTest} />
-          </div>
-        </>
-      )}
-      {/* outside the "nothing this day" choice: money held now does not depend on the day */}
-      <DepositTiles deposits={report.deposits} />
-      {/* left out: the reason sits beside the total; here only when there is no total table */}
-      {pharmacy && (pharmacy.status === 'INCLUDED' || empty || !report.overall) ? (
-        <PharmacySection block={pharmacy} />
-      ) : null}
+          </>
+        )}
+        {/* outside the "nothing this day" choice: money held now does not depend on the day */}
+        <DepositTiles deposits={report.deposits} />
+        {/* left out: the reason sits beside the total; here only when there is no total table */}
+        {pharmacy && (pharmacy.status === 'INCLUDED' || empty || !report.overall) ? (
+          <PharmacySection block={pharmacy} />
+        ) : null}
+      </div>
     </div>
   );
 }

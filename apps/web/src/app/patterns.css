@@ -577,6 +577,8 @@
     padding: 0.5625rem 0.8125rem;
   }
   .ui-table-wrap.ui-table-wrap .ui-table tbody td {
+    /* the row is a block: its cells must be too, or they sit side by side as letters one above the other */
+    display: block;
     padding-block: 0.25rem;
   }
   .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label]:not(:empty) {
@@ -589,6 +591,32 @@
     inset-inline-start: 0;
     width: 40%;
     font-size: 0.73125rem;
+  }
+  /* a link is a finger tall: its column name sits level with its words */
+  .ui-table-wrap.ui-table-wrap
+    .ui-table
+    tbody
+    td[data-label]:has(> a:last-child, > .ui-name-link:only-child)::before {
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
+
+/* A control with a prefix (+91): the ring goes round the whole box, the input inside draws none of its own. */
+.field-adorned:focus-within {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0;
+}
+.field-adorned input:focus,
+.field-adorned input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Stacked rows: the buttons of a row have no column name, they sit in the value column. */
+@container stacking-table (width < 34.6875rem) {
+  .ui-table-wrap.ui-table-wrap .ui-table tbody td:last-child:not([data-label], :only-child) {
+    padding-inline-start: 42%;
   }
 }
 
@@ -738,8 +766,12 @@
   display: flex;
   grid-column: 1 / -1;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 0.4375rem;
+}
+/* every button of the card is the size of a header button */
+.ui-person-header-actions > :is(a, button),
+.ui-person-header-actions [data-slot='button'] {
+  font-size: 0.8375rem;
 }
 @container person-header (width > 45rem) {
   .ui-person-header {
@@ -759,6 +791,7 @@
   }
   .ui-person-header-actions {
     grid-column: -2 / -1;
+    justify-content: flex-end;
   }
   .ui-person-header-facts > div {
     padding-inline-start: 0.625rem;

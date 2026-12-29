@@ -16,6 +16,7 @@ import { BillsScreen } from '@/components/pharmacy/bills-screen';
 import { StockScreen } from '@/components/pharmacy/stock-screen';
 import { SuppliersScreen } from '@/components/pharmacy/suppliers-screen';
 import Link from 'next/link';
+import { Plus } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
 import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
@@ -78,6 +79,7 @@ export default async function PharmacyPage({
         canSell={may(PHARMACY_PERMISSION.salesWrite) || may(PHARMACY_PERMISSION.dispenseWrite)}
         canBill={may(PHARMACY_PERMISSION.dispenseWrite)}
         canOpenStaff={may('user.read')}
+        canReports={may(PHARMACY_PERMISSION.reportsRead)}
       />
     );
   }
@@ -312,6 +314,7 @@ export default async function PharmacyPage({
             className={buttonVariants({ variant: 'default' })}
             data-testid="pb-new-sale-link"
           >
+            <Plus aria-hidden="true" />
             {staffCopy.pharmacy.billing.newSale}
           </Link>
         ) : null

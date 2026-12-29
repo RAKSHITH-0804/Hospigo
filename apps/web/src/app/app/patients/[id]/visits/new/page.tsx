@@ -1,5 +1,11 @@
 import { Alert } from '@/components/ui/alert';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { factLine, whole } from '@/components/ui/facts';
+import { buttonVariants } from '@/components/ui/button';
+import { PersonHeader } from '@/components/ui/person-header';
+import { ageDisplay, EMPTY_VALUE, formatPhoneDisplay, genderLabel } from '@/lib/patients/format';
+import { cn } from '@/lib/utils';
 import { NewVisitForm } from '@/components/opd/new-visit-form';
 import { VisitPaid } from '@/components/opd/visit-paid';
 import { EmptyState } from '@/components/states/empty-state';
@@ -92,8 +98,31 @@ export default async function NewVisitPage({
     return <EmptyState title={staffCopy.opd.newVisit.noPaymentModes} />;
   }
 
+  const person = patient.data;
+  const age = person.ageYears === null ? EMPTY_VALUE : ageDisplay(person);
+  const ageGender = [age, genderLabel(person.gender)].filter((part) => part !== EMPTY_VALUE);
+  const phone = formatPhoneDisplay(person.phone);
+
   return (
     <NewVisitForm
+      personCard={
+        <PersonHeader
+          id={person.id}
+          name={person.name}
+          line={factLine(
+            [person.uhid, ageGender.join(' / ')].filter((part) => part !== '').map(whole),
+          )}
+          phone={phone === EMPTY_VALUE ? undefined : phone}
+          actions={
+            <Link
+              href={`/app/patients/${encodeURIComponent(person.id)}`}
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+            >
+              {staffCopy.opd.newVisit.viewProfile}
+            </Link>
+          }
+        />
+      }
       patient={{ id: patient.data.id, name: patient.data.name, uhid: patient.data.uhid }}
       doctors={doctors.data.items}
       paymentModes={{

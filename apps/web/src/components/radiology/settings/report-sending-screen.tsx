@@ -66,7 +66,8 @@ export function ReportSendingScreen({
     return <ErrorState message={error ?? copy.loadError} onRetry={() => void reload()} />;
   }
   return (
-    <div className="section-stack">
+    <div className="section-stack rad-settings">
+      <h2 className="ui-panel-title">{staffCopy.settings.pageHeadings.radiologyOptions}</h2>
       <p className="type-label text-muted-foreground">{copy.description}</p>
       <div className="section-stack">
         <div className="flex flex-wrap items-center gap-[var(--space-3)]">

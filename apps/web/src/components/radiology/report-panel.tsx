@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/form-blocks';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
 import { fill } from '@/lib/opd/clinical-format';
@@ -40,10 +41,16 @@ export function ReportPanel({
   study,
   rights,
   onChanged,
+  onClose,
+  children,
 }: {
   study: StudyRow;
   rights: ReportRights;
   onChanged: (row: StudyRow) => void;
+  /** Closes the window around this part; with it the foot of the window carries Close. */
+  onClose?: () => void;
+  /** What the window says below the report (who did the scan, what was used). */
+  children?: ReactNode;
 }) {
   const [row, setRow] = useState(study);
   const [mode, setMode] = useState<Mode>(null);
@@ -112,6 +119,10 @@ export function ReportPanel({
       ? fill(copy.lastSent.sent!, { when: formatDateAndTime(delivery.at ?? '') })
       : (copy.lastSent[delivery.reason ?? 'NOT_TRIED'] ?? copy.lastSent.NOT_TRIED);
   const name = row.patient.name;
+  // the one main action of the foot: the first report, or opening the current one
+  const first = !report && row.status === 'DONE';
+  const canAdd = first && (rights.upload || rights.type);
+  const opens = Boolean(report && rights.read && reportOpensInBrowser(report.format));
 
   return (
     <section className="section-stack" aria-label={copy.panelHeading}>
@@ -130,7 +141,11 @@ export function ReportPanel({
             <p className="type-label text-muted-foreground">{copy.panelNone}</p>
           )}
           {report && rights.read ? (
-            <div role="group" aria-labelledby={`${gid}-view`} className="dialog-group">
+            <div
+              role="group"
+              aria-labelledby={`${gid}-view`}
+              className="dialog-group rad-report-row"
+            >
               <div className="dialog-group-head">
                 <h4 id={`${gid}-view`} className="type-label-strong">
                   {copy.groupView}
@@ -138,17 +153,6 @@ export function ReportPanel({
                 <p className="type-label text-muted-foreground">{copy.groupViewHint}</p>
               </div>
               <div className="dialog-group-actions">
-                {reportOpensInBrowser(report.format) ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={fill(copy.openLabel, { name })}
-                    onClick={() => openReportFile(report.id)}
-                  >
-                    {copy.open}
-                  </Button>
-                ) : null}
                 <Button
                   type="button"
                   variant="outline"
@@ -162,7 +166,11 @@ export function ReportPanel({
             </div>
           ) : null}
           {report && (rights.read || rights.share) ? (
-            <div role="group" aria-labelledby={`${gid}-print`} className="dialog-group">
+            <div
+              role="group"
+              aria-labelledby={`${gid}-print`}
+              className="dialog-group rad-report-row"
+            >
               <div className="dialog-group-head">
                 <h4 id={`${gid}-print`} className="type-label-strong">
                   {copy.groupPrint}
@@ -200,9 +208,12 @@ export function ReportPanel({
               ) : null}
             </div>
           ) : null}
-          {(!report && row.status === 'DONE' && (rights.upload || rights.type)) ||
-          (report && (rights.version || rights.type || rights.read || rights.upload)) ? (
-            <div role="group" aria-labelledby={`${gid}-change`} className="dialog-group">
+          {report && (rights.version || rights.type || rights.read || rights.upload) ? (
+            <div
+              role="group"
+              aria-labelledby={`${gid}-change`}
+              className="dialog-group rad-report-row"
+            >
               <div className="dialog-group-head">
                 <h4 id={`${gid}-change`} className="type-label-strong">
                   {copy.groupChange}
@@ -210,27 +221,6 @@ export function ReportPanel({
                 <p className="type-label text-muted-foreground">{copy.groupChangeHint}</p>
               </div>
               <div className="dialog-group-actions">
-                {!report && row.status === 'DONE' && rights.upload ? (
-                  <Button
-                    type="button"
-                    className="touch-target"
-                    aria-label={fill(copy.uploadLabel, { name })}
-                    onClick={() => setMode('upload')}
-                  >
-                    {copy.upload}
-                  </Button>
-                ) : null}
-                {!report && row.status === 'DONE' && rights.type ? (
-                  <Button
-                    type="button"
-                    variant={rights.upload ? 'outline' : 'default'}
-                    className="touch-target"
-                    aria-label={fill(copy.typeLabel, { name })}
-                    onClick={() => setMode('typed')}
-                  >
-                    {copy.type}
-                  </Button>
-                ) : null}
                 {report && rights.version ? (
                   <Button
                     type="button"
@@ -287,22 +277,69 @@ export function ReportPanel({
           onCancel={() => setMode(null)}
         />
       ) : null}
-      {mode === 'versions' ? (
-        <>
-          <ReportVersionsList studyId={row.id} canRead={rights.read} />
-          <div>
-            <Button type="button" variant="outline" onClick={() => setMode(null)}>
-              {copy.backToReport}
-            </Button>
-          </div>
-        </>
-      ) : null}
+      {mode === 'versions' ? <ReportVersionsList studyId={row.id} canRead={rights.read} /> : null}
       {flash ? (
         <p role="status" className="type-label text-foreground">
           {flash}
         </p>
       ) : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {children}
+      {mode === 'versions' || (mode === null && (onClose || canAdd || opens)) ? (
+        <FormActions footer>
+          {mode === 'versions' ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              onClick={() => setMode(null)}
+            >
+              {copy.backToReport}
+            </Button>
+          ) : null}
+          {onClose ? (
+            <Button
+              type="button"
+              variant={mode === null && (canAdd || opens) ? 'outline' : 'default'}
+              className="touch-target"
+              onClick={onClose}
+            >
+              {copy.close}
+            </Button>
+          ) : null}
+          {mode === null && first && rights.type ? (
+            <Button
+              type="button"
+              variant={rights.upload ? 'outline' : 'default'}
+              className="touch-target"
+              aria-label={fill(copy.typeLabel, { name })}
+              onClick={() => setMode('typed')}
+            >
+              {copy.type}
+            </Button>
+          ) : null}
+          {mode === null && first && rights.upload ? (
+            <Button
+              type="button"
+              className="touch-target"
+              aria-label={fill(copy.uploadLabel, { name })}
+              onClick={() => setMode('upload')}
+            >
+              {copy.upload}
+            </Button>
+          ) : null}
+          {mode === null && opens && report ? (
+            <Button
+              type="button"
+              className="touch-target"
+              aria-label={fill(copy.openLabel, { name })}
+              onClick={() => openReportFile(report.id)}
+            >
+              {copy.open}
+            </Button>
+          ) : null}
+        </FormActions>
+      ) : null}
     </section>
   );
 }

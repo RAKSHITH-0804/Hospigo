@@ -1,15 +1,19 @@
 'use client';
 
+import { Banknote, BedDouble, Check, FileText, ReceiptText, ScanLine, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
+import { DetailsList } from '@/components/ui/workspace';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -89,156 +93,173 @@ export function RadiologyTotals({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.title} description={copy.description} />
-      <form
-        className="cluster-end"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void show({ from, to });
-        }}
-      >
-        <InputField
-          label={copy.fromLabel}
-          type="date"
-          value={from}
-          onChange={(event) => setFrom(event.target.value)}
-          required
-        />
-        <InputField
-          label={copy.toLabel}
-          type="date"
-          value={to}
-          onChange={(event) => setTo(event.target.value)}
-          required
-        />
-        <Button type="submit" disabled={loading}>
-          {copy.show}
-        </Button>
-        <a
-          className={buttonVariants({ variant: 'outline' })}
-          href={`${RADIOLOGY_ROUTES.summaryExport}?${query}`}
+      <Panel title={copy.rangeTitle}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void show({ from, to });
+          }}
         >
-          {copy.export}
-        </a>
-      </form>
+          <div className="form-grid">
+            <InputField
+              label={copy.fromLabel}
+              type="date"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+              required
+            />
+            <InputField
+              label={copy.toLabel}
+              type="date"
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+              required
+            />
+          </div>
+          <FormActions footer>
+            <a
+              className={buttonVariants({ variant: 'outline' })}
+              href={`${RADIOLOGY_ROUTES.summaryExport}?${query}`}
+            >
+              {copy.export}
+            </a>
+            <Button type="submit" disabled={loading}>
+              {copy.show}
+            </Button>
+          </FormActions>
+        </form>
+      </Panel>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div aria-busy={loading || undefined} className="section-stack">
-        <div className="stat-grid stat-grid-row radiology-totals-grid">
-          <StatCard label={copy.cards.scans} value={data.totals.scans} />
-          <StatCard label={copy.cards.billed} value={formatPaise(data.totals.billedPaise)} />
-          <StatCard label={copy.cards.refunded} value={formatPaise(data.totals.refundedPaise)} />
-          <StatCard label={copy.cards.net} value={formatPaise(data.totals.netPaise)} />
-          <StatCard label={copy.cards.done} value={data.totals.done} />
-          <StatCard label={copy.cards.reported} value={data.totals.reported} />
+        <StatRow className="rad-totals-row">
+          <StatCard label={copy.cards.scans} value={data.totals.scans} icon={<ScanLine />} />
+          <StatCard
+            label={copy.cards.billed}
+            value={formatPaise(data.totals.billedPaise)}
+            icon={<ReceiptText />}
+            tone="green"
+            money
+          />
+          <StatCard
+            label={copy.cards.refunded}
+            value={formatPaise(data.totals.refundedPaise)}
+            icon={<Undo2 />}
+            tone="rose"
+            money
+          />
+          <StatCard
+            label={copy.cards.net}
+            value={formatPaise(data.totals.netPaise)}
+            icon={<Banknote />}
+            tone="green"
+            money
+          />
+          <StatCard
+            label={copy.cards.done}
+            value={data.totals.done}
+            icon={<Check />}
+            tone="green"
+          />
+          <StatCard
+            label={copy.cards.reported}
+            value={data.totals.reported}
+            icon={<FileText />}
+            tone="green"
+          />
           {data.inpatient ? (
             <>
-              <StatCard label={copy.cards.inpatientScans} value={data.inpatient.scans} />
-              <StatCard label={copy.cards.inpatientDone} value={data.inpatient.done} />
+              <StatCard
+                label={copy.cards.inpatientScans}
+                value={data.inpatient.scans}
+                icon={<BedDouble />}
+              />
+              <StatCard
+                label={copy.cards.inpatientDone}
+                value={data.inpatient.done}
+                icon={<Check />}
+                tone="green"
+              />
               {data.inpatient.chargedPaise === undefined ? null : (
                 <StatCard
                   label={copy.cards.inpatientCharged}
                   value={formatPaise(data.inpatient.chargedPaise)}
+                  icon={<Banknote />}
+                  money
                 />
               )}
             </>
           ) : null}
-        </div>
+        </StatRow>
         {data.totals.scans === 0 ? (
           // inpatient scans are counted in the cards above: the range is not empty then
           data.inpatient ? null : (
             <p className="type-label text-muted-foreground">{copy.empty}</p>
           )
         ) : (
-          <div className="settings-columns">
-            <Card>
-              <CardHeader>
-                <CardTitle>{copy.kindsTitle}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DataTable<KindRow>
-                  ariaLabel={copy.kindsTitle}
-                  columns={kindColumns}
-                  rows={data.byModality.map((r) => ({ ...r, id: r.modality }))}
-                />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>{copy.scansTitle}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DataTable<ScanRow>
-                  ariaLabel={copy.scansTitle}
-                  columns={scanColumns}
-                  rows={data.topScans.map((r) => ({ ...r, id: r.code }))}
-                />
-              </CardContent>
-            </Card>
+          <div className="rad-tables">
+            <Panel table title={copy.kindsTitle}>
+              <DataTable<KindRow>
+                ariaLabel={copy.kindsTitle}
+                columns={kindColumns}
+                rows={data.byModality.map((r) => ({ ...r, id: r.modality }))}
+              />
+            </Panel>
+            <Panel table title={copy.scansTitle}>
+              <DataTable<ScanRow>
+                ariaLabel={copy.scansTitle}
+                columns={scanColumns}
+                rows={data.topScans.map((r) => ({ ...r, id: r.code }))}
+              />
+            </Panel>
           </div>
         )}
-        <div className="settings-columns">
-          <Card>
-            <CardHeader>
-              <CardTitle>{copy.turnaroundTitle}</CardTitle>
-            </CardHeader>
-            <CardContent className="section-stack">
-              <div className="stat-grid">
-                <StatCard
-                  label={copy.billedToDone}
-                  value={duration(data.turnaround.billedToDoneMinutes)}
-                  className={
-                    data.turnaround.billedToDoneMinutes === null ? 'kit-stat-note' : undefined
-                  }
-                />
-                <StatCard
-                  label={copy.doneToReported}
-                  value={duration(data.turnaround.doneToReportedMinutes)}
-                  className={
-                    data.turnaround.doneToReportedMinutes === null ? 'kit-stat-note' : undefined
-                  }
-                />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{copy.waitingTitle}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="stat-grid stat-grid-row radiology-waiting">
-                <StatCard label={copy.toScan} value={data.waiting.toScan} />
-                <StatCard label={copy.inProgress} value={data.waiting.inProgress} />
-                <StatCard label={copy.toReport} value={data.waiting.toReport} />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="settings-card-wide">
-            <CardHeader>
-              <CardTitle>{copy.stockTitle}</CardTitle>
-            </CardHeader>
-            <CardContent className="section-stack">
-              {data.lowStock.length === 0 ? (
-                <p className="type-label text-muted-foreground">{copy.stockNone}</p>
-              ) : (
-                <ul className="section-stack">
-                  {data.lowStock.map((item) => (
-                    <li key={item.id} className="flex flex-col">
-                      <span className="type-label-strong">
-                        {item.name}{' '}
-                        <Badge variant="warning">{stockKinds[item.kind] ?? item.kind}</Badge>
-                      </span>
-                      <span className="type-small text-muted-foreground">
-                        {fill(copy.stockLine, {
-                          onHand: item.onHand,
-                          unit: item.unit,
-                          level: item.lowStockLevel,
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+        <div className="rad-panels">
+          <Panel title={copy.turnaroundTitle}>
+            <DetailsList
+              rows={[
+                {
+                  label: copy.billedToDone,
+                  value: duration(data.turnaround.billedToDoneMinutes),
+                },
+                {
+                  label: copy.doneToReported,
+                  value: duration(data.turnaround.doneToReportedMinutes),
+                },
+              ]}
+            />
+          </Panel>
+          <Panel title={copy.waitingTitle}>
+            <DetailsList
+              rows={[
+                { label: copy.toScan, value: data.waiting.toScan },
+                { label: copy.inProgress, value: data.waiting.inProgress },
+                { label: copy.toReport, value: data.waiting.toReport },
+              ]}
+            />
+          </Panel>
+          <Panel title={copy.stockTitle}>
+            {data.lowStock.length === 0 ? (
+              <p className="type-label text-muted-foreground">{copy.stockNone}</p>
+            ) : (
+              <ul className="rad-versions">
+                {data.lowStock.map((item) => (
+                  <li key={item.id}>
+                    <span className="type-label-strong">
+                      {item.name}{' '}
+                      <Badge variant="warning">{stockKinds[item.kind] ?? item.kind}</Badge>
+                    </span>
+                    <span className="type-small text-muted-foreground">
+                      {fill(copy.stockLine, {
+                        onHand: item.onHand,
+                        unit: item.unit,
+                        level: item.lowStockLevel,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
         </div>
       </div>
     </div>

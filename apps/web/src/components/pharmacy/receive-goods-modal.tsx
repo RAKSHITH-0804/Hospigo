@@ -274,11 +274,11 @@ export function ReceiveGoodsModal({
         </div>
 
         <div className="settings-actions">
-          <Button type="submit" disabled={saving} className="touch-target">
-            {saving ? copy.saving : copy.save}
-          </Button>
           <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
             {copy.cancel}
+          </Button>
+          <Button type="submit" disabled={saving} className="touch-target">
+            {saving ? copy.saving : copy.save}
           </Button>
         </div>
       </form>

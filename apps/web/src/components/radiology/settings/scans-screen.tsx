@@ -1,5 +1,6 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -24,6 +26,7 @@ import type { ScanActiveFilter, ScanInput, ScanRow, ScansResponse } from '@/lib/
 const copy = staffCopy.radiology.scans;
 const kinds = staffCopy.radiology.modalities;
 const paging = staffCopy.pagination;
+const heading = staffCopy.settings.pageHeadings.radiologyScans;
 
 type Flash = { kind: 'ok' | 'error'; text: string } | null;
 
@@ -261,7 +264,7 @@ export function ScansScreen({
             cell: (r: ScanRow) => (
               <Button
                 type="button"
-                variant="outline"
+                variant="link"
                 size="sm"
                 aria-haspopup="dialog"
                 aria-label={`${r.name}: ${copy.edit}`}
@@ -284,51 +287,35 @@ export function ScansScreen({
   const kindChoices = [...new Set([...enabledKinds, ...(editingRow ? [editingRow.modality] : [])])];
 
   return (
-    <div className="section-stack">
-      <div className="cluster">
-        {canWrite ? (
-          <Button type="button" onClick={openAdd} disabled={enabledKinds.length === 0}>
-            {copy.add}
-          </Button>
-        ) : null}
-        {canUpload ? (
-          <a
-            className="type-label text-primary underline-offset-4 hover:underline"
-            href="/app/settings/upload-lists"
-          >
-            {copy.upload}
-          </a>
-        ) : null}
+    <div className="rad-list rad-settings">
+      <div className="ui-panel-head">
+        <h2 className="ui-panel-title">{heading}</h2>
+        <div className="rad-head-actions">
+          {canUpload ? (
+            <a className="ui-panel-link touch-target" href="/app/settings/upload-lists">
+              {copy.upload}
+            </a>
+          ) : null}
+          {canWrite ? (
+            <Button type="button" onClick={openAdd} disabled={enabledKinds.length === 0}>
+              <Plus aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+              {copy.add}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {enabledKinds.length === 0 ? <Alert tone="info">{copy.noKinds}</Alert> : null}
 
-      <div className="cluster-end">
-        <FilterTabs
-          label={copy.statusLabel}
-          items={statusItems}
-          value={active}
-          onChange={(value) => {
-            setActive(value as ScanActiveFilter);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label={copy.kindLabel}
-          hideLabel
-          narrow
-          value={modality}
-          onChange={(event) => {
-            setModality(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{copy.allKinds}</option>
-          {data.modalities.map((m) => (
-            <option key={m.code} value={m.code}>
-              {kinds[m.code] ?? m.code}
-            </option>
-          ))}
-        </SelectField>
+      <FilterTabs
+        label={copy.statusLabel}
+        items={statusItems}
+        value={active}
+        onChange={(value) => {
+          setActive(value as ScanActiveFilter);
+          setPage(1);
+        }}
+      />
+      <div className="rad-tools">
         <SearchBox
           label={copy.searchLabel}
           placeholder={copy.searchPlaceholder}
@@ -339,6 +326,24 @@ export function ScansScreen({
             setPage(1);
           }}
         />
+        <div className="rad-inline-select">
+          <SelectField
+            label={copy.kindLabel}
+            hideLabel
+            value={modality}
+            onChange={(event) => {
+              setModality(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{copy.allKinds}</option>
+            {data.modalities.map((m) => (
+              <option key={m.code} value={m.code}>
+                {kinds[m.code] ?? m.code}
+              </option>
+            ))}
+          </SelectField>
+        </div>
       </div>
 
       {flash && !editing ? (
@@ -462,10 +467,7 @@ export function ScansScreen({
                 />
               ) : null}
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
+            <FormActions footer>
               <Button
                 type="button"
                 variant="outline"
@@ -474,7 +476,10 @@ export function ScansScreen({
               >
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}

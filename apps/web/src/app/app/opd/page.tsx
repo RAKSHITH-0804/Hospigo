@@ -48,24 +48,31 @@ export default async function OpdPage({
     );
   }
   return (
-    <>
-      {session.canSwitchBranch === true ? <AllBranchesToggle href="/app/opd" active={all} /> : null}
-      <OwnInpatientReports />
-      <OpdQueue
-        allBranches={all}
-        initial={queue.data}
-        refreshSeconds={opdWebConfig.queueRefreshSeconds}
-        canOpenConsultation={permissions.includes('opd.notes.write')}
-        canViewNotes={permissions.includes('opd.notes.read')}
-        canPrintClinical={permissions.includes('opd.prints.clinical')}
-        canRecordVitals={permissions.includes('opd.vitals.write')}
-        canRequestCancel={permissions.includes('opd.refunds.request')}
-        canEditSymptoms={permissions.includes('opd.visits.create')}
-        canRaiseReportReview={
-          permissions.includes('opd.reportreview.create') &&
-          (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
-        }
-      />
-    </>
+    <OpdQueue
+      allBranches={all}
+      initial={queue.data}
+      refreshSeconds={opdWebConfig.queueRefreshSeconds}
+      canOpenConsultation={permissions.includes('opd.notes.write')}
+      canViewNotes={permissions.includes('opd.notes.read')}
+      canPrintClinical={permissions.includes('opd.prints.clinical')}
+      canRecordVitals={permissions.includes('opd.vitals.write')}
+      canRequestCancel={permissions.includes('opd.refunds.request')}
+      canEditSymptoms={permissions.includes('opd.visits.create')}
+      canCreateVisit={
+        permissions.includes('opd.visits.create') &&
+        permissions.includes('opd.billing.collect') &&
+        permissions.includes('patients.registry.read')
+      }
+      canRaiseReportReview={
+        permissions.includes('opd.reportreview.create') &&
+        (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
+      }
+      branchToggle={
+        session.canSwitchBranch === true ? (
+          <AllBranchesToggle href="/app/opd" active={all} inline />
+        ) : null
+      }
+      notices={<OwnInpatientReports />}
+    />
   );
 }

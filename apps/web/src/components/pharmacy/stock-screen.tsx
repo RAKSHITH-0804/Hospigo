@@ -32,6 +32,8 @@ import type {
   StockView,
 } from '@/lib/pharmacy/stock-types';
 import { oneIfOne } from '@/lib/pharmacy/plural';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.stock;
 const paging = staffCopy.pagination;
@@ -165,15 +167,16 @@ export function StockScreen({
 
   return (
     <div className="section-stack">
-      <div className="cluster">
-        {canReceive ? (
+      {canReceive ? (
+        <PageActions>
           <Button type="button" aria-haspopup="dialog" onClick={() => setReceiving(true)}>
+            <NewIcon />
             {copy.receive.button}
           </Button>
-        ) : null}
-      </div>
+        </PageActions>
+      ) : null}
 
-      <div className="cluster-end">
+      <div className="ph-page-tabs">
         <FilterTabs
           label={copy.viewLabel}
           items={viewItems}
@@ -185,94 +188,105 @@ export function StockScreen({
             setReloadTick((n) => n + 1);
           }}
         />
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholders[view] ?? ''}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
       </div>
-      {filterItems.length > 0 ? (
-        <FilterTabs
-          label={copy.filterLabel}
-          items={filterItems}
-          value={filterValue}
-          onChange={(value) => {
-            if (view === 'shelf') setOverviewFilter(value as OverviewFilter);
-            else setBatchFilter(value as BatchFilter);
-            setPage(1);
-          }}
-        />
-      ) : null}
-
-      {flash && !receiving ? (
-        <p
-          role={flash.kind === 'error' ? 'alert' : 'status'}
-          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-        >
-          {flash.text}
-        </p>
-      ) : null}
-
-      {slot.error && !data ? (
-        <ErrorState message={slot.error} onRetry={reload} />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{copy.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">
-          {q || filterValue !== (view === 'shelf' ? 'all' : 'available')
-            ? copy.empty
-            : view === 'shelf'
-              ? copy.emptyShelf
-              : view === 'batches'
-                ? copy.emptyBatches
-                : copy.emptyReceipts}
-        </p>
-      ) : (
-        <div aria-busy={loading || undefined}>
-          {view === 'shelf' ? (
-            <DataTable<OverviewRow & { id: string }>
-              ariaLabel={copy.views.shelf}
-              columns={shelfColumns()}
-              rows={(data as OverviewResponse).items.map((r) => ({ ...r, id: r.medicineId }))}
-              stackOnPhone
+      <Panel
+        title={copy.itemsTitle}
+        table
+        action={
+          <div className="ph-tools">
+            <SearchBox
+              label={copy.searchLabel}
+              placeholder={copy.searchPlaceholders[view] ?? ''}
+              value={q}
+              maxLength={60}
+              onChange={(event) => {
+                setQ(event.target.value);
+                setPage(1);
+              }}
             />
-          ) : view === 'batches' ? (
-            <DataTable<BatchRow>
-              ariaLabel={copy.views.batches}
-              columns={batchColumns((data as BatchesResponse).canSeeCost, setOpenBatch)}
-              rows={(data as BatchesResponse).items}
-              stackOnPhone
+          </div>
+        }
+      >
+        <div className="ph-panel-body">
+          {filterItems.length > 0 ? (
+            <FilterTabs
+              label={copy.filterLabel}
+              items={filterItems}
+              value={filterValue}
+              onChange={(value) => {
+                if (view === 'shelf') setOverviewFilter(value as OverviewFilter);
+                else setBatchFilter(value as BatchFilter);
+                setPage(1);
+              }}
             />
+          ) : null}
+
+          {flash && !receiving ? (
+            <p
+              role={flash.kind === 'error' ? 'alert' : 'status'}
+              className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+            >
+              {flash.text}
+            </p>
+          ) : null}
+
+          {slot.error && !data ? (
+            <ErrorState message={slot.error} onRetry={reload} />
+          ) : !data ? (
+            <p className="type-label text-muted-foreground">{copy.loading}</p>
+          ) : data.items.length === 0 ? (
+            <p className="type-label text-muted-foreground">
+              {q || filterValue !== (view === 'shelf' ? 'all' : 'available')
+                ? copy.empty
+                : view === 'shelf'
+                  ? copy.emptyShelf
+                  : view === 'batches'
+                    ? copy.emptyBatches
+                    : copy.emptyReceipts}
+            </p>
           ) : (
-            <DataTable<ReceiptSummary>
-              ariaLabel={copy.views.receipts}
-              columns={receiptColumns(setOpenReceipt)}
-              rows={(data as ReceiptsResponse).items}
-              stackOnPhone
-            />
+            <div aria-busy={loading || undefined}>
+              {view === 'shelf' ? (
+                <DataTable<OverviewRow & { id: string }>
+                  ariaLabel={copy.views.shelf}
+                  columns={shelfColumns()}
+                  rows={(data as OverviewResponse).items.map((r) => ({ ...r, id: r.medicineId }))}
+                  stackOnPhone
+                />
+              ) : view === 'batches' ? (
+                <DataTable<BatchRow>
+                  ariaLabel={copy.views.batches}
+                  columns={batchColumns((data as BatchesResponse).canSeeCost, setOpenBatch)}
+                  rows={(data as BatchesResponse).items}
+                  stackOnPhone
+                />
+              ) : (
+                <DataTable<ReceiptSummary>
+                  ariaLabel={copy.views.receipts}
+                  columns={receiptColumns(setOpenReceipt)}
+                  rows={(data as ReceiptsResponse).items}
+                  stackOnPhone
+                />
+              )}
+            </div>
           )}
+          <Pagination
+            page={data ? data.page : 1}
+            totalPages={totalPages}
+            total={total}
+            previousLabel={paging.previous}
+            nextLabel={paging.next}
+            pageOfLabel={paging.pageOf}
+            totalLabel={paging.total}
+            onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+            onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+          />
+
+          {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
+
+          <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
         </div>
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-
-      {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
-
-      <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
+      </Panel>
 
       {receiving ? (
         <ReceiveGoodsModal

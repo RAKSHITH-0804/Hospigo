@@ -5,7 +5,7 @@ import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import { dayInZone, hospitalTimeZone } from '@/lib/format-datetime';
-import { IPD_API, type BedBoard } from '@/lib/ipd/types';
+import { IPD_API, type AdmissionList, type BedBoard } from '@/lib/ipd/types';
 import { formatDateOnly } from '@/lib/patients/format';
 import { fetchStaffOnServer, serverErrorCode } from '@/lib/patients/server';
 
@@ -17,7 +17,13 @@ export default async function BedBoardPage() {
   if (!permissions.includes('ipd.board.read')) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
-  const result = await fetchStaffOnServer<BedBoard>(IPD_API.board);
+  const [result, current] = await Promise.all([
+    fetchStaffOnServer<BedBoard>(IPD_API.board),
+    // the table of who is in hospital belongs to the admissions permission
+    permissions.includes('ipd.admissions.read')
+      ? fetchStaffOnServer<AdmissionList>(IPD_API.admissions)
+      : null,
+  ]);
   return (
     <BedBoardScreen
       initial={result.status === 'ok' ? result.data : null}
@@ -26,6 +32,7 @@ export default async function BedBoardPage() {
       canAllot={permissions.includes('ipd.beds.allot')}
       canRead={permissions.includes('ipd.admissions.read')}
       canAdmit={permissions.includes('ipd.admissions.create')}
+      current={current?.status === 'ok' ? current.data : null}
       subtitle={[
         session.activeBranchName,
         formatDateOnly(dayInZone(new Date(), hospitalTimeZone())),

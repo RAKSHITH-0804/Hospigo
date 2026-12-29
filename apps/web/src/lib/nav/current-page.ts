@@ -5,6 +5,7 @@
  */
 import type { ShellNavItem, ShellSubGroup } from '@/config/modules';
 import { activeRadiologyKey } from '@/config/radiology-nav';
+import { staffCopy } from '@/config/staff-copy';
 import {
   activeChildHref,
   activePharmacyKey,
@@ -47,7 +48,18 @@ export function currentPageLabel({
     return radiologyItems.find((item) => item.key === key)?.label;
   }
   if (profile && pathname === profile.href) return profile.label;
+  // a new visit and the vitals of a visit are pages of their own, in no menu
+  if (/^\/app\/patients\/[^/]+\/visits\/new$/.test(pathname)) {
+    return staffCopy.opd.newVisit.title;
+  }
+  if (/^\/app\/opd\/visits\/[^/]+\/vitals$/.test(pathname)) {
+    return staffCopy.opd.clinical.vitals.pageTitle;
+  }
   if (!currentItem) return undefined;
+  // a visit's consultation is a page of its own under the queue, in no menu
+  if (/^\/app\/opd\/visits\/[^/]+\/consult$/.test(pathname)) {
+    return staffCopy.opd.clinical.consult.crumb;
+  }
   // a section lists its pages under it only when there is more than one
   const pages =
     currentItem.children && currentItem.children.length > 1 ? currentItem.children : undefined;

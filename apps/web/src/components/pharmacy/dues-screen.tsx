@@ -1,9 +1,10 @@
 'use client';
 
+import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TableSkeleton } from '@/components/states/skeletons';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField } from '@/components/ui/field';
@@ -28,7 +29,10 @@ export function DuesScreen({
   initial,
   canSettle,
   canExport,
+  title = copy.title,
 }: {
+  /** The panel heading where the list is shown outside the Pharmacy. */
+  title?: string;
   initial: Paged<DueRow> | null;
   canSettle: boolean;
   canExport: boolean;
@@ -70,7 +74,7 @@ export function DuesScreen({
       cell: (r) => (
         <button
           type="button"
-          className="type-label text-primary underline-offset-4 hover:underline"
+          className="ui-name-link"
           onClick={() => setOpenId(r.customerId)}
           data-testid="pb-due-open"
         >
@@ -121,21 +125,20 @@ export function DuesScreen({
   ];
 
   return (
-    <section className="section-stack" aria-labelledby="pb-dues-title" data-testid="pb-dues">
-      <div className="flex flex-wrap items-start justify-between gap-[var(--sp-3)]">
-        <div>
-          <h2 id="pb-dues-title" className="type-section-title visually-hidden">
-            {copy.title}
-          </h2>
-          <p className="type-small text-muted-foreground">{copy.hint}</p>
-        </div>
+    <section className="ph-panel-body" aria-labelledby="pb-dues-title" data-testid="pb-dues">
+      <div className="ui-panel-head" title={copy.hint}>
+        <h2 id="pb-dues-title" className="ui-panel-title">
+          {title}
+        </h2>
+        <p className="sr-only">{copy.hint}</p>
         {canExport ? (
           <a
             href={billingUrl('dues/export')}
-            className={buttonVariants({ variant: 'outline' })}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
             download
             data-testid="pb-dues-export"
           >
+            <Download aria-hidden="true" />
             {copy.export}
           </a>
         ) : null}
@@ -226,9 +229,22 @@ function DueModal({
       title={data ? copy.detailTitle.replace('{name}', data.customer.name) : copy.title}
       onClose={onClose}
       form
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {copy.close}
+          </Button>
+          {canSettle && owed > 0 ? (
+            <Button type="button" onClick={() => setTaking(true)} data-testid="pb-take-payment">
+              {copy.take}
+            </Button>
+          ) : null}
+        </>
+      }
     >
       <div className="section-stack" data-testid="pb-due-detail">
         {error ? <Alert tone="danger">{error}</Alert> : null}
+        {!data && !error ? <TableSkeleton rows={3} /> : null}
         {done ? (
           <Alert tone="info">
             {copy.settle.done.replace('{number}', done.receiptNumber)}{' '}
@@ -243,15 +259,15 @@ function DueModal({
         ) : null}
         {data ? (
           <>
-            <p>
-              <Badge variant="navy">{copy.totalOwed}</Badge>{' '}
+            <p className="pb-owed">
+              <span>{copy.totalOwed}</span>
               <strong data-testid="pb-due-total">{formatPaise(owed)}</strong>
             </p>
             <h3 className="type-label">{copy.openBills}</h3>
             {data.bills.length === 0 ? (
               <p className="type-small text-muted-foreground">{copy.empty}</p>
             ) : (
-              <ul className="pb-facts-list">
+              <ul className="pb-boxed-list">
                 {data.bills.map((b) => (
                   <li key={b.id}>
                     {copy.billLine
@@ -267,7 +283,7 @@ function DueModal({
             {data.receipts.length === 0 ? (
               <p className="type-small text-muted-foreground">{copy.noReceipts}</p>
             ) : (
-              <ul className="pb-facts-list">
+              <ul className="pb-boxed-list">
                 {data.receipts.map((r) => (
                   <li key={r.id}>
                     {copy.receiptLine
@@ -283,16 +299,6 @@ function DueModal({
             )}
           </>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
-          {canSettle && owed > 0 ? (
-            <Button type="button" onClick={() => setTaking(true)} data-testid="pb-take-payment">
-              {copy.take}
-            </Button>
-          ) : null}
-          <Button type="button" variant="outline" onClick={onClose}>
-            {copy.close}
-          </Button>
-        </div>
       </div>
     </Modal>
   );
@@ -405,8 +411,23 @@ function SettleDialog({
         if (!submitting.current) onCancel();
       }}
       form
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {s.cancel}
+          </Button>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => void confirm()}
+            data-testid="pb-settle-confirm"
+          >
+            {busy ? s.busy : s.confirm}
+          </Button>
+        </>
+      }
     >
-      <div className="section-stack" data-testid="pb-settle">
+      <div className="section-stack billing-settle" data-testid="pb-settle">
         <p>{s.owes.replace('{amount}', formatPaise(owed))}</p>
         {modes && modes.length === 0 ? (
           <p className="type-small text-muted-foreground">{s.noModes}</p>
@@ -483,19 +504,6 @@ function SettleDialog({
             <Alert tone="danger">{error}</Alert>
           </div>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {s.cancel}
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void confirm()}
-            data-testid="pb-settle-confirm"
-          >
-            {busy ? s.busy : s.confirm}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

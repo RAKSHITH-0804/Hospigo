@@ -25,6 +25,10 @@ export const pharmacyDashboardCopy = {
     items: 'Items',
     window: 'Window',
     action: 'Action',
+    medicine: 'Medicine',
+    onHand: 'Available',
+    expiry: 'Days left',
+    amount: 'Amount',
     none: '-',
   },
   quick: {
@@ -33,6 +37,7 @@ export const pharmacyDashboardCopy = {
     newSale: 'New sale',
     stock: 'Stock',
     orders: 'Purchase orders',
+    reports: 'Reports',
   },
   cards: {
     prescriptions: 'Prescriptions waiting',

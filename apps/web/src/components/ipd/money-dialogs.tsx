@@ -77,12 +77,12 @@ function MoneyDialog({
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         {children(change.fields)}
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : submitLabel}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : submitLabel}
           </Button>
         </div>
       </form>

@@ -46,6 +46,8 @@ import { breakdownText, dateText, entryUnitWord, entryUnitsFor } from '@/lib/pha
 import { listOverview } from '@/lib/pharmacy/stock-client';
 import { listSuppliers } from '@/lib/pharmacy/supplier-client';
 import type { SupplierRow } from '@/lib/pharmacy/supplier-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.orders;
 const paging = staffCopy.pagination;
@@ -164,80 +166,90 @@ export function PurchaseOrdersScreen({
   ];
 
   return (
-    <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
-      <div className="cluster-end">
+    <Panel
+      title={copy.title}
+      hint={copy.description}
+      table
+      action={
+        <div className="ph-tools">
+          <SearchBox
+            label={copy.searchLabel}
+            placeholder={copy.searchPlaceholder}
+            value={q}
+            maxLength={60}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+      }
+    >
+      <PageActions>
         <Button type="button" aria-haspopup="dialog" onClick={() => setForm({ order: null })}>
+          <NewIcon />
           {copy.newButton}
         </Button>
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
+      </PageActions>
+      <div className="ph-panel-body">
+        <FilterTabs
+          label={copy.statusLabel}
+          items={STATUSES.map((value) => ({
+            value,
+            label: value === 'ALL' ? copy.statusAll : (copy.status[value] ?? value),
+          }))}
+          value={status}
+          onChange={(value) => {
+            setStatus(value as PoStatus | 'ALL');
             setPage(1);
           }}
         />
+        {error && !data ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : !data ? (
+          <p className="type-label text-muted-foreground">{copy.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">{copy.empty}</p>
+        ) : (
+          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
+        )}
+        <Pagination
+          page={data ? data.page : 1}
+          totalPages={totalPages}
+          total={data ? data.total : 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+        {canSettings ? <ChangeInSettings section="pharmacy-orders" /> : null}
+        {form ? (
+          <OrderFormModal
+            order={form.order}
+            onClose={() => setForm(null)}
+            onSaved={(id) => {
+              setForm(null);
+              reload();
+              setOpenId(id);
+            }}
+          />
+        ) : null}
+        {openId ? (
+          <OrderModal
+            id={openId}
+            canApprove={canApprove}
+            onClose={() => setOpenId(null)}
+            onChanged={reload}
+            onEdit={(order) => {
+              setOpenId(null);
+              setForm({ order });
+            }}
+          />
+        ) : null}
       </div>
-      <FilterTabs
-        label={copy.statusLabel}
-        items={STATUSES.map((value) => ({
-          value,
-          label: value === 'ALL' ? copy.statusAll : (copy.status[value] ?? value),
-        }))}
-        value={status}
-        onChange={(value) => {
-          setStatus(value as PoStatus | 'ALL');
-          setPage(1);
-        }}
-      />
-      {error && !data ? (
-        <ErrorState message={error} onRetry={reload} />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{copy.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={data ? data.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {canSettings ? <ChangeInSettings section="pharmacy-orders" /> : null}
-      {form ? (
-        <OrderFormModal
-          order={form.order}
-          onClose={() => setForm(null)}
-          onSaved={(id) => {
-            setForm(null);
-            reload();
-            setOpenId(id);
-          }}
-        />
-      ) : null}
-      {openId ? (
-        <OrderModal
-          id={openId}
-          canApprove={canApprove}
-          onClose={() => setOpenId(null)}
-          onChanged={reload}
-          onEdit={(order) => {
-            setOpenId(null);
-            setForm({ order });
-          }}
-        />
-      ) : null}
-    </div>
+    </Panel>
   );
 }
 
@@ -725,6 +737,7 @@ function OrderModal({
           <DataTable
             columns={columns}
             rows={order.lines}
+            stacksBelow="medium"
             ariaLabel={d.title.replace('{number}', order.number)}
             stackOnPhone
           />
@@ -740,7 +753,7 @@ function OrderModal({
             <p className="type-small text-muted-foreground">{d.waiting}</p>
           ) : null}
           {message ? <Alert tone="danger">{message}</Alert> : null}
-          <div className="cluster">
+          <div className="ph-dialog-foot">
             {status === 'DRAFT' ? (
               <>
                 <Button
@@ -1161,11 +1174,12 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
             <DataTable
               columns={columns}
               rows={data.items}
+              stacksBelow="medium"
               ariaLabel={h.title.replace('{name}', data.medicine.name)}
               stackOnPhone
             />
           )}
-          <div className="cluster">
+          <div className="ph-dialog-foot">
             <Button type="button" variant="outline" onClick={onClose}>
               {h.close}
             </Button>

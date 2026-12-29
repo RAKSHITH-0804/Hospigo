@@ -88,12 +88,12 @@ function LoginDialog({
             ))}
           </SelectField>
         )}
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : ending ? copy.unlink : copy.link}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : ending ? copy.unlink : copy.link}
           </Button>
         </div>
       </form>

@@ -1,13 +1,18 @@
 'use client';
 
+import { ArrowLeft, FileSignature, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { IpdCard } from '@/components/ipd/ipd-ui';
 import { SIGN_AT_ONCE } from '@/components/ipd/tally-section';
+import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
 import { staffCopy } from '@/config/staff-copy';
 import { dayMonth } from '@/lib/format-datetime';
 import { bedName } from '@/lib/ipd/beds';
@@ -95,14 +100,40 @@ export function TallyToSign({
 
   return (
     <div className="section-stack">
-      <PageHeader title={copy.toSignTitle} description={copy.toSignHint} />
+      <PageHeader
+        title={copy.toSignTitle}
+        description={copy.toSignHint}
+        actions={
+          canOpenFiles ? (
+            <Link href="/app/ipd/admissions" className={buttonVariants({ variant: 'outline' })}>
+              <ArrowLeft aria-hidden="true" />
+              {staffCopy.ipd.admissions.title}
+            </Link>
+          ) : null
+        }
+      />
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {list && !list.doctor ? <Alert tone="info">{copy.notDoctor}</Alert> : null}
       {list?.more ? <Alert tone="info">{copy.moreUnsigned}</Alert> : null}
       {list?.doctor ? (
+        <StatRow>
+          <StatCard
+            icon={<Users />}
+            label={copy.patientsToReview}
+            value={new Set(days.map((d) => d.admissionId)).size}
+          />
+          <StatCard
+            icon={<FileSignature />}
+            tone="amber"
+            label={copy.unsignedEntries}
+            value={days.reduce((n, d) => n + d.entries.length, 0)}
+          />
+        </StatRow>
+      ) : null}
+      {list?.doctor ? (
         <IpdCard title={copy.toSignTitle}>
           {days.length === 0 ? (
-            <p className="type-label">{copy.nothingToSign}</p>
+            <EmptyState compact title={copy.nothingToSign} />
           ) : (
             <DataTable<SignRow>
               ariaLabel={copy.toSignTitle}
@@ -110,20 +141,22 @@ export function TallyToSign({
               rows={days}
               columns={[
                 {
+                  id: 'ip',
+                  header: staffCopy.ipd.admissions.ipNumber,
+                  nowrap: true,
+                  cell: (d) => d.ipNumber,
+                },
+                {
                   id: 'patient',
                   header: copy.patient,
-                  cell: (d) => (
-                    <>
-                      {canOpenFiles ? (
-                        <Link href={`/app/ipd/admissions/${d.admissionId}`} className="underline">
-                          {d.patientName}
-                        </Link>
-                      ) : (
-                        <span>{d.patientName}</span>
-                      )}
-                      <span className="type-small text-muted-foreground"> {d.ipNumber}</span>
-                    </>
-                  ),
+                  cell: (d) =>
+                    canOpenFiles ? (
+                      <Link href={`/app/ipd/admissions/${d.admissionId}`} className="ui-name-link">
+                        {d.patientName}
+                      </Link>
+                    ) : (
+                      <span>{d.patientName}</span>
+                    ),
                 },
                 {
                   id: 'bed',
@@ -133,6 +166,11 @@ export function TallyToSign({
                 },
                 { id: 'day', header: copy.day, nowrap: true, cell: (d) => dayMonth(d.date) },
                 { id: 'items', header: copy.items, cell: itemsOf },
+                {
+                  id: 'status',
+                  header: staffCopy.ipd.admissions.status,
+                  cell: () => <Badge variant="warning">{copy.unsignedChip}</Badge>,
+                },
                 {
                   id: 'sign',
                   header: copy.action,
@@ -171,7 +209,7 @@ export function TallyToSign({
       {patients ? (
         <IpdCard title={staffCopy.ipd.visiting.myPatients}>
           {patients.length === 0 ? (
-            <p className="type-label">{staffCopy.ipd.visiting.noPatients}</p>
+            <EmptyState compact title={staffCopy.ipd.visiting.noPatients} />
           ) : (
             <DataTable<VisitingPatients['items'][number] & { id: string }>
               ariaLabel={staffCopy.ipd.visiting.myPatients}
@@ -179,15 +217,12 @@ export function TallyToSign({
               rows={patients.map((p) => ({ ...p, id: p.admissionId }))}
               columns={[
                 {
-                  id: 'patient',
-                  header: copy.patient,
-                  cell: (p) => (
-                    <>
-                      <span>{p.patientName}</span>
-                      <span className="type-small text-muted-foreground"> {p.ipNumber}</span>
-                    </>
-                  ),
+                  id: 'ip',
+                  header: staffCopy.ipd.admissions.ipNumber,
+                  nowrap: true,
+                  cell: (p) => p.ipNumber,
                 },
+                { id: 'patient', header: copy.patient, cell: (p) => p.patientName },
                 {
                   id: 'bed',
                   header: copy.bed,

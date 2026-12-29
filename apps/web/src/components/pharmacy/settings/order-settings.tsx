@@ -67,7 +67,7 @@ export function OrderSettings() {
           onChange={(event) => setFormat(event.target.value)}
         />
       </FormGrid>
-      <FormActions>
+      <FormActions footer>
         <Button type="button" onClick={() => void onSave()}>
           {s.save}
         </Button>

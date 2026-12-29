@@ -272,12 +272,12 @@ export function IpdSetupScreen({
   const count = (field: string) => Number(form[field]);
 
   const footer = (label: string = copy.save) => (
-    <div className="settings-actions">
-      <Button type="submit" disabled={saving} className="touch-target">
-        {saving ? copy.saving : label}
-      </Button>
+    <div className="settings-actions ipd-dialog-foot">
       <Button type="button" variant="outline" disabled={saving} onClick={close}>
         {copy.cancel}
+      </Button>
+      <Button type="submit" disabled={saving} className="touch-target">
+        {saving ? copy.saving : label}
       </Button>
     </div>
   );
@@ -441,7 +441,7 @@ export function IpdSetupScreen({
     setup.wards.filter((w) => w.categoryId === categoryId).reduce((n, w) => n + w.beds.length, 0);
 
   return (
-    <div className="section-stack">
+    <div className="section-stack ipd-setup-screen">
       <p className="type-label text-muted-foreground">{copy.description}</p>
       <div ref={messages} className="section-stack">
         {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
@@ -449,350 +449,432 @@ export function IpdSetupScreen({
         {dialog === null && error ? <Alert tone="danger">{error}</Alert> : null}
       </div>
 
-      <div ref={amountFields.box} className="ipd-with-column">
-        <div className="ipd-side">
-          <IpdCard
-            title={cat.title}
-            hint={cat.hint}
-            actions={
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => open({ kind: 'category', category: null })}
-              >
-                {cat.add}
-              </Button>
-            }
-          >
-            {setup.categories.length === 0 ? (
-              <p className="type-label">{cat.empty}</p>
-            ) : (
-              <DataTable
-                ariaLabel={cat.title}
-                stackOnPhone
-                stacksBelow="tight"
-                rows={setup.categories}
-                columns={[
-                  {
-                    id: 'name',
-                    header: cat.colName,
-                    cell: (c) => (
-                      <>
-                        <strong className="type-label-strong">{c.name}</strong>{' '}
-                        {c.active ? null : <Badge variant="neutral">{copy.inactive}</Badge>}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'rate',
-                    header: cat.colRate,
-                    cell: (c) => (
-                      <>
-                        <span>
-                          {c.ratePaise === null
-                            ? cat.noRate
-                            : fill(cat.perDay, { rate: formatPaise(c.ratePaise) })}
+      <div ref={amountFields.box} className="ipd-side">
+        <IpdCard
+          title={cat.title}
+          hint={cat.hint}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => open({ kind: 'category', category: null })}
+            >
+              {cat.add}
+            </Button>
+          }
+        >
+          {setup.categories.length === 0 ? (
+            <p className="type-label">{cat.empty}</p>
+          ) : (
+            <DataTable
+              ariaLabel={cat.title}
+              stackOnPhone
+              stacksBelow="tight"
+              rows={setup.categories}
+              columns={[
+                {
+                  id: 'name',
+                  header: cat.colName,
+                  cell: (c) => (
+                    <>
+                      <strong className="type-label-strong">{c.name}</strong>{' '}
+                      {c.active ? null : <Badge variant="neutral">{copy.inactive}</Badge>}
+                    </>
+                  ),
+                },
+                {
+                  id: 'rate',
+                  header: cat.colRate,
+                  cell: (c) => (
+                    <>
+                      <span>
+                        {c.ratePaise === null
+                          ? cat.noRate
+                          : fill(cat.perDay, { rate: formatPaise(c.ratePaise) })}
+                      </span>
+                      {c.next ? (
+                        <span className="type-small text-muted-foreground">
+                          {' '}
+                          {fill(cat.next, {
+                            rate: formatPaise(c.next.ratePaise),
+                            date: formatDateOnly(c.next.effectiveFrom),
+                          })}
                         </span>
-                        {c.next ? (
-                          <span className="type-small text-muted-foreground">
-                            {' '}
-                            {fill(cat.next, {
-                              rate: formatPaise(c.next.ratePaise),
-                              date: formatDateOnly(c.next.effectiveFrom),
-                            })}
-                          </span>
-                        ) : null}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'use',
-                    header: cat.colUse,
-                    cell: (c) =>
-                      fill(cat.inUse, { wards: String(c.wardCount), beds: String(bedsOf(c.id)) }),
-                  },
-                  {
-                    id: 'actions',
-                    header: cat.actions,
-                    cell: (c) => (
-                      <div
-                        className={`row-actions ${c.wardCount === 0 ? 'row-actions-four' : 'row-actions-three'}`}
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  id: 'use',
+                  header: cat.colUse,
+                  cell: (c) =>
+                    fill(cat.inUse, { wards: String(c.wardCount), beds: String(bedsOf(c.id)) }),
+                },
+                {
+                  id: 'actions',
+                  header: cat.actions,
+                  cell: (c) => (
+                    <div
+                      className={`row-actions ${c.wardCount === 0 ? 'row-actions-four' : 'row-actions-three'}`}
+                    >
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${c.name}: ${cat.changeRate}`}
+                        onClick={() =>
+                          open(
+                            { kind: 'rate', category: c },
+                            { rate: '', effectiveFrom: setup.today },
+                          )
+                        }
                       >
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          aria-label={`${c.name}: ${cat.changeRate}`}
-                          onClick={() =>
-                            open(
-                              { kind: 'rate', category: c },
-                              { rate: '', effectiveFrom: setup.today },
-                            )
-                          }
-                        >
-                          {cat.changeRate}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          aria-label={`${c.name}: ${copy.edit}`}
-                          onClick={() => open({ kind: 'category', category: c }, { name: c.name })}
-                        >
-                          {copy.edit}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={saving}
-                          aria-label={`${c.name}: ${c.active ? copy.off : copy.on}`}
-                          onClick={() =>
-                            void act({
-                              method: 'PUT',
-                              path: `categories/${c.id}`,
-                              body: { active: !c.active },
-                            })
-                          }
-                        >
-                          {c.active ? copy.off : copy.on}
-                        </Button>
-                        {c.wardCount === 0 ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="danger"
-                            disabled={saving}
-                            aria-label={`${c.name}: ${copy.remove}`}
-                            onClick={() => open({ kind: 'removeCategory', category: c })}
-                          >
-                            {copy.remove}
-                          </Button>
-                        ) : null}
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-            )}
-            <p className="type-small text-muted-foreground">{cat.foot}</p>
-          </IpdCard>
-
-          <IpdCard
-            title={wardCopy.title}
-            hint={wardCopy.hint}
-            actions={
-              <Button
-                type="button"
-                variant="outline"
-                disabled={activeCategories.length === 0}
-                onClick={() => open({ kind: 'ward', ward: null }, { ...newWard(), beds: '1' })}
-              >
-                {wardCopy.add}
-              </Button>
-            }
-          >
-            {activeCategories.length === 0 ? (
-              <p className="type-label">{wardCopy.noCategory}</p>
-            ) : setup.wards.length === 0 ? (
-              <p className="type-label">{wardCopy.empty}</p>
-            ) : null}
-            {setup.wards.length > 0 ? (
-              <DataTable
-                ariaLabel={wardCopy.title}
-                stackOnPhone
-                stacksBelow="tight"
-                rows={setup.wards}
-                columns={[
-                  {
-                    id: 'name',
-                    header: wardCopy.colName,
-                    cell: (w) => (
-                      <>
-                        <strong className="type-label-strong">{w.name}</strong>{' '}
-                        {w.active ? null : <Badge variant="warning">{copy.inactive}</Badge>}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'category',
-                    header: wardCopy.category,
-                    cell: (w) => categoryName(w.categoryId),
-                  },
-                  {
-                    id: 'beds',
-                    header: wardCopy.colBeds,
-                    cell: (w) => (
-                      <div className="bed-chips">
-                        {w.beds.map((b) => {
-                          const name = `${bedName(w.name, b.bedNo, w.beds.length)}${b.active ? '' : ` · ${copy.inactive}`}`;
-                          return (
-                            <Button
-                              key={b.id}
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="bed-chip"
-                              data-off={b.active ? undefined : true}
-                              aria-label={name}
-                              title={b.active ? undefined : name}
-                              onClick={() => open({ kind: 'bed', ward: w, bed: b })}
-                            >
-                              {b.bedNo}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    ),
-                  },
-                  {
-                    id: 'gender',
-                    labelOnPhone: true,
-                    header: wardCopy.gender,
-                    cell: (w) => staffCopy.ipd.genders[w.gender],
-                  },
-                  {
-                    id: 'actions',
-                    header: wardCopy.actions,
-                    cell: (w) => (
-                      <div className="row-actions row-actions-four">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          aria-label={`${w.name}: ${wardCopy.addBeds}`}
-                          onClick={() => open({ kind: 'beds', ward: w }, { count: '1' })}
-                        >
-                          {wardCopy.addBeds}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          aria-label={`${w.name}: ${copy.edit}`}
-                          onClick={() =>
-                            open(
-                              { kind: 'ward', ward: w },
-                              { name: w.name, categoryId: w.categoryId, gender: w.gender },
-                            )
-                          }
-                        >
-                          {copy.edit}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={saving}
-                          aria-label={`${w.name}: ${w.active ? copy.off : copy.on}`}
-                          onClick={() =>
-                            void act({
-                              method: 'PUT',
-                              path: `wards/${w.id}`,
-                              body: { active: !w.active },
-                            })
-                          }
-                        >
-                          {w.active ? copy.off : copy.on}
-                        </Button>
+                        {cat.changeRate}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${c.name}: ${copy.edit}`}
+                        onClick={() => open({ kind: 'category', category: c }, { name: c.name })}
+                      >
+                        {copy.edit}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        aria-label={`${c.name}: ${c.active ? copy.off : copy.on}`}
+                        onClick={() =>
+                          void act({
+                            method: 'PUT',
+                            path: `categories/${c.id}`,
+                            body: { active: !c.active },
+                          })
+                        }
+                      >
+                        {c.active ? copy.off : copy.on}
+                      </Button>
+                      {c.wardCount === 0 ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="danger"
-                          aria-label={`${w.name}: ${copy.remove}`}
-                          onClick={() => open({ kind: 'removeWard', ward: w })}
+                          disabled={saving}
+                          aria-label={`${c.name}: ${copy.remove}`}
+                          onClick={() => open({ kind: 'removeCategory', category: c })}
                         >
                           {copy.remove}
                         </Button>
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-            ) : null}
-            <p className="type-small text-muted-foreground">{wardCopy.foot}</p>
-          </IpdCard>
+                      ) : null}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+          <p className="type-small text-muted-foreground">{cat.foot}</p>
+        </IpdCard>
 
-          {activeCategories.length > 0 ? (
-            <IpdCard title={wardCopy.addMany} hint={wardCopy.manyHint}>
-              <form
-                ref={bulkFields.box}
-                className="section-stack"
-                noValidate
-                onSubmit={(e) => void createMany(e)}
-              >
-                {bulkError ? <Alert tone="danger">{bulkError}</Alert> : null}
-                <fieldset disabled={saving} className="form-grid">
-                  <InputField
-                    label={wardCopy.prefix}
-                    value={bulk.prefix ?? ''}
-                    error={bulkFields.errors.prefix}
-                    onChange={setBulkField('prefix')}
-                  />
-                  <InputField
-                    label={wardCopy.from}
-                    inputMode="numeric"
-                    value={bulk.from ?? ''}
-                    error={bulkFields.errors.from}
-                    onChange={setBulkField('from')}
-                  />
-                  <InputField
-                    label={wardCopy.to}
-                    inputMode="numeric"
-                    value={bulk.to ?? ''}
-                    error={bulkFields.errors.to}
-                    onChange={setBulkField('to')}
-                  />
-                  <SelectField
-                    label={wardCopy.category}
-                    value={bulkCategory}
-                    error={bulkFields.errors.categoryId}
-                    onChange={setBulkField('categoryId')}
-                  >
-                    {activeCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <SelectField
-                    label={wardCopy.gender}
-                    value={bulk.gender || 'ANYONE'}
-                    onChange={setBulkField('gender')}
-                  >
-                    {GENDERS.map((g) => (
-                      <option key={g} value={g}>
-                        {staffCopy.ipd.genders[g]}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <InputField
-                    label={wardCopy.bedsEach}
-                    inputMode="numeric"
-                    value={bulk.beds ?? ''}
-                    error={bulkFields.errors.beds}
-                    onChange={setBulkField('beds')}
-                  />
-                </fieldset>
-                {bulkRange ? (
-                  <p className="type-label" role="status">
-                    {fill(wardCopy.preview, {
-                      first: `${bulk.prefix}${bulkFrom}`,
-                      last: `${bulk.prefix}${bulkTo}`,
-                    })}
-                  </p>
-                ) : null}
-                <div>
-                  <Button type="submit" disabled={saving} className="touch-target">
-                    {bulkRange
-                      ? fill(wardCopy.createMany, { n: String(bulkTo - bulkFrom + 1) })
-                      : wardCopy.create}
-                  </Button>
-                </div>
-              </form>
-            </IpdCard>
+        <IpdCard
+          title={wardCopy.title}
+          hint={wardCopy.hint}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              disabled={activeCategories.length === 0}
+              onClick={() => open({ kind: 'ward', ward: null }, { ...newWard(), beds: '1' })}
+            >
+              {wardCopy.add}
+            </Button>
+          }
+        >
+          {activeCategories.length === 0 ? (
+            <p className="type-label">{wardCopy.noCategory}</p>
+          ) : setup.wards.length === 0 ? (
+            <p className="type-label">{wardCopy.empty}</p>
           ) : null}
+          {setup.wards.length > 0 ? (
+            <DataTable
+              ariaLabel={wardCopy.title}
+              stackOnPhone
+              stacksBelow="tight"
+              rows={setup.wards}
+              columns={[
+                {
+                  id: 'name',
+                  header: wardCopy.colName,
+                  cell: (w) => (
+                    <>
+                      <strong className="type-label-strong">{w.name}</strong>{' '}
+                      {w.active ? null : <Badge variant="warning">{copy.inactive}</Badge>}
+                    </>
+                  ),
+                },
+                {
+                  id: 'category',
+                  header: wardCopy.category,
+                  cell: (w) => categoryName(w.categoryId),
+                },
+                {
+                  id: 'beds',
+                  header: wardCopy.colBeds,
+                  cell: (w) => (
+                    <div className="bed-chips">
+                      {w.beds.map((b) => {
+                        const name = `${bedName(w.name, b.bedNo, w.beds.length)}${b.active ? '' : ` · ${copy.inactive}`}`;
+                        return (
+                          <Button
+                            key={b.id}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="bed-chip"
+                            data-off={b.active ? undefined : true}
+                            aria-label={name}
+                            title={b.active ? undefined : name}
+                            onClick={() => open({ kind: 'bed', ward: w, bed: b })}
+                          >
+                            {b.bedNo}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ),
+                },
+                {
+                  id: 'gender',
+                  labelOnPhone: true,
+                  header: wardCopy.gender,
+                  cell: (w) => staffCopy.ipd.genders[w.gender],
+                },
+                {
+                  id: 'actions',
+                  header: wardCopy.actions,
+                  cell: (w) => (
+                    <div className="row-actions row-actions-four">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${w.name}: ${wardCopy.addBeds}`}
+                        onClick={() => open({ kind: 'beds', ward: w }, { count: '1' })}
+                      >
+                        {wardCopy.addBeds}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${w.name}: ${copy.edit}`}
+                        onClick={() =>
+                          open(
+                            { kind: 'ward', ward: w },
+                            { name: w.name, categoryId: w.categoryId, gender: w.gender },
+                          )
+                        }
+                      >
+                        {copy.edit}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        aria-label={`${w.name}: ${w.active ? copy.off : copy.on}`}
+                        onClick={() =>
+                          void act({
+                            method: 'PUT',
+                            path: `wards/${w.id}`,
+                            body: { active: !w.active },
+                          })
+                        }
+                      >
+                        {w.active ? copy.off : copy.on}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        aria-label={`${w.name}: ${copy.remove}`}
+                        onClick={() => open({ kind: 'removeWard', ward: w })}
+                      >
+                        {copy.remove}
+                      </Button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          ) : null}
+          <p className="type-small text-muted-foreground">{wardCopy.foot}</p>
+        </IpdCard>
 
+        {activeCategories.length > 0 ? (
+          <IpdCard title={wardCopy.addMany} hint={wardCopy.manyHint}>
+            <form
+              ref={bulkFields.box}
+              className="section-stack"
+              noValidate
+              onSubmit={(e) => void createMany(e)}
+            >
+              {bulkError ? <Alert tone="danger">{bulkError}</Alert> : null}
+              <fieldset disabled={saving} className="form-grid">
+                <InputField
+                  label={wardCopy.prefix}
+                  value={bulk.prefix ?? ''}
+                  error={bulkFields.errors.prefix}
+                  onChange={setBulkField('prefix')}
+                />
+                <InputField
+                  label={wardCopy.from}
+                  inputMode="numeric"
+                  value={bulk.from ?? ''}
+                  error={bulkFields.errors.from}
+                  onChange={setBulkField('from')}
+                />
+                <InputField
+                  label={wardCopy.to}
+                  inputMode="numeric"
+                  value={bulk.to ?? ''}
+                  error={bulkFields.errors.to}
+                  onChange={setBulkField('to')}
+                />
+                <SelectField
+                  label={wardCopy.category}
+                  value={bulkCategory}
+                  error={bulkFields.errors.categoryId}
+                  onChange={setBulkField('categoryId')}
+                >
+                  {activeCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </SelectField>
+                <SelectField
+                  label={wardCopy.gender}
+                  value={bulk.gender || 'ANYONE'}
+                  onChange={setBulkField('gender')}
+                >
+                  {GENDERS.map((g) => (
+                    <option key={g} value={g}>
+                      {staffCopy.ipd.genders[g]}
+                    </option>
+                  ))}
+                </SelectField>
+                <InputField
+                  label={wardCopy.bedsEach}
+                  inputMode="numeric"
+                  value={bulk.beds ?? ''}
+                  error={bulkFields.errors.beds}
+                  onChange={setBulkField('beds')}
+                />
+              </fieldset>
+              {bulkRange ? (
+                <p className="type-label" role="status">
+                  {fill(wardCopy.preview, {
+                    first: `${bulk.prefix}${bulkFrom}`,
+                    last: `${bulk.prefix}${bulkTo}`,
+                  })}
+                </p>
+              ) : null}
+              <div>
+                <Button type="submit" disabled={saving} className="touch-target">
+                  {bulkRange
+                    ? fill(wardCopy.createMany, { n: String(bulkTo - bulkFrom + 1) })
+                    : wardCopy.create}
+                </Button>
+              </div>
+            </form>
+          </IpdCard>
+        ) : null}
+
+        <IpdCard title={copy.visitFees.title} hint={copy.visitFees.hint}>
+          {(setup.visitFees ?? []).length === 0 ? (
+            <p className="type-label">{copy.visitFees.noDoctors}</p>
+          ) : (
+            <DataTable
+              ariaLabel={copy.visitFees.title}
+              stackOnPhone
+              rows={(setup.visitFees ?? []).map((v) => ({ ...v, id: v.doctorId }))}
+              columns={[
+                {
+                  id: 'doctor',
+                  header: copy.visitFees.doctor,
+                  cell: (v) => (
+                    <>
+                      {v.name}
+                      {v.cannotSign ? (
+                        <span className="type-small text-muted-foreground">
+                          {' '}
+                          {staffCopy.ipd.visiting.cannotSign}
+                        </span>
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  id: 'department',
+                  header: copy.visitFees.department,
+                  cell: (v) => v.department ?? '',
+                },
+                {
+                  id: 'fee',
+                  labelOnPhone: true,
+                  header: copy.visitFees.fee,
+                  align: 'end',
+                  cell: (v) => (
+                    <>
+                      {v.feePaise === null ? copy.visitFees.notSet : formatPaise(v.feePaise)}
+                      {v.next ? (
+                        <span className="type-small text-muted-foreground">
+                          {' '}
+                          {fill(copy.visitFees.next, {
+                            fee: formatPaise(v.next.feePaise),
+                            date: formatDateOnly(v.next.effectiveFrom),
+                          })}
+                        </span>
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  id: 'change',
+                  header: copy.visitFees.changeColumn,
+                  align: 'end',
+                  cell: (v) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={fill(copy.visitFees.changeTitle, { name: v.name })}
+                      onClick={() =>
+                        open(
+                          { kind: 'visitFee', doctor: v },
+                          {
+                            fee: v.feePaise === null ? '' : paiseToRupeesText(v.feePaise),
+                            effectiveFrom: setup.today,
+                          },
+                        )
+                      }
+                    >
+                      {copy.visitFees.change}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </IpdCard>
+
+        {procedures === undefined ? null : <ProcedureItems initial={procedures} />}
+
+        {setup.hasVisitingDoctors ? <VisitingDoctorsCard onChanged={() => void reload()} /> : null}
+
+        <div className="ipd-setup-cards">
           <IpdCard title={copy.daily.title} hint={copy.daily.hint}>
             {amountError && savedFrom === 'fees' ? (
               <Alert tone="danger">{amountError}</Alert>
@@ -811,105 +893,6 @@ export function IpdSetupScreen({
             </div>
           </IpdCard>
 
-          <IpdCard title={copy.visitFees.title} hint={copy.visitFees.hint}>
-            {(setup.visitFees ?? []).length === 0 ? (
-              <p className="type-label">{copy.visitFees.noDoctors}</p>
-            ) : (
-              <DataTable
-                ariaLabel={copy.visitFees.title}
-                stackOnPhone
-                rows={(setup.visitFees ?? []).map((v) => ({ ...v, id: v.doctorId }))}
-                columns={[
-                  {
-                    id: 'doctor',
-                    header: copy.visitFees.doctor,
-                    cell: (v) => (
-                      <>
-                        {v.name}
-                        {v.cannotSign ? (
-                          <span className="type-small text-muted-foreground">
-                            {' '}
-                            {staffCopy.ipd.visiting.cannotSign}
-                          </span>
-                        ) : null}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'department',
-                    header: copy.visitFees.department,
-                    cell: (v) => v.department ?? '',
-                  },
-                  {
-                    id: 'fee',
-                    labelOnPhone: true,
-                    header: copy.visitFees.fee,
-                    align: 'end',
-                    cell: (v) => (
-                      <>
-                        {v.feePaise === null ? copy.visitFees.notSet : formatPaise(v.feePaise)}
-                        {v.next ? (
-                          <span className="type-small text-muted-foreground">
-                            {' '}
-                            {fill(copy.visitFees.next, {
-                              fee: formatPaise(v.next.feePaise),
-                              date: formatDateOnly(v.next.effectiveFrom),
-                            })}
-                          </span>
-                        ) : null}
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'change',
-                    header: copy.visitFees.changeColumn,
-                    align: 'end',
-                    cell: (v) => (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-label={fill(copy.visitFees.changeTitle, { name: v.name })}
-                        onClick={() =>
-                          open(
-                            { kind: 'visitFee', doctor: v },
-                            {
-                              fee: v.feePaise === null ? '' : paiseToRupeesText(v.feePaise),
-                              effectiveFrom: setup.today,
-                            },
-                          )
-                        }
-                      >
-                        {copy.visitFees.change}
-                      </Button>
-                    ),
-                  },
-                ]}
-              />
-            )}
-          </IpdCard>
-
-          {procedures === undefined ? null : <ProcedureItems initial={procedures} />}
-
-          {setup.hasVisitingDoctors ? (
-            <VisitingDoctorsCard onChanged={() => void reload()} />
-          ) : null}
-
-          <IpdCard title={copy.counting.title}>
-            <div className="form-grid">
-              <div className="ipd-bed">
-                <strong className="type-label-strong">{copy.counting.insurance}</strong>
-                <span className="type-small">{copy.counting.insuranceText}</span>
-              </div>
-              <div className="ipd-bed">
-                <strong className="type-label-strong">{copy.counting.selfPay}</strong>
-                <span className="type-small">{copy.counting.selfPayText}</span>
-              </div>
-            </div>
-          </IpdCard>
-        </div>
-
-        <div className="ipd-side">
           {numberSeriesHref ? <IpNumberCard initial={ipSeries} href={numberSeriesHref} /> : null}
           {setup.refundAloneLimit ? (
             <RefundLimitCard limit={setup.refundAloneLimit} onSaved={() => void reload()} />
@@ -945,6 +928,18 @@ export function IpdSetupScreen({
                 </Button>
               </div>
             </form>
+          </IpdCard>
+          <IpdCard title={copy.counting.title}>
+            <div className="form-grid">
+              <div className="ipd-bed">
+                <strong className="type-label-strong">{copy.counting.insurance}</strong>
+                <span className="type-small">{copy.counting.insuranceText}</span>
+              </div>
+              <div className="ipd-bed">
+                <strong className="type-label-strong">{copy.counting.selfPay}</strong>
+                <span className="type-small">{copy.counting.selfPayText}</span>
+              </div>
+            </div>
           </IpdCard>
         </div>
       </div>
@@ -1132,7 +1127,18 @@ export function IpdSetupScreen({
           <div className="section-stack">
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <p className="type-small text-muted-foreground">{wardCopy.bedHint}</p>
-            <div className="settings-actions">
+            <div className="settings-actions ipd-dialog-foot">
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
+                {copy.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void act({ method: 'POST', path: `beds/${dialog.bed.id}/remove` })}
+              >
+                {copy.remove}
+              </Button>
               <Button
                 type="button"
                 disabled={saving}
@@ -1145,17 +1151,6 @@ export function IpdSetupScreen({
                 }
               >
                 {dialog.bed.active ? copy.off : copy.on}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => void act({ method: 'POST', path: `beds/${dialog.bed.id}/remove` })}
-              >
-                {copy.remove}
-              </Button>
-              <Button type="button" variant="outline" disabled={saving} onClick={close}>
-                {copy.cancel}
               </Button>
             </div>
           </div>
@@ -1171,7 +1166,10 @@ export function IpdSetupScreen({
           <div className="section-stack">
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <p className="type-label">{wardCopy.removeText}</p>
-            <div className="settings-actions">
+            <div className="settings-actions ipd-dialog-foot">
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
+                {copy.cancel}
+              </Button>
               <Button
                 type="button"
                 variant="destructive"
@@ -1181,9 +1179,6 @@ export function IpdSetupScreen({
                 }
               >
                 {copy.remove}
-              </Button>
-              <Button type="button" variant="outline" disabled={saving} onClick={close}>
-                {copy.cancel}
               </Button>
             </div>
           </div>
@@ -1199,7 +1194,10 @@ export function IpdSetupScreen({
           <div className="section-stack">
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <p className="type-label">{wardCopy.removeText}</p>
-            <div className="settings-actions">
+            <div className="settings-actions ipd-dialog-foot">
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
+                {copy.cancel}
+              </Button>
               <Button
                 type="button"
                 variant="destructive"
@@ -1207,9 +1205,6 @@ export function IpdSetupScreen({
                 onClick={() => void act({ method: 'POST', path: `wards/${dialog.ward.id}/remove` })}
               >
                 {copy.remove}
-              </Button>
-              <Button type="button" variant="outline" disabled={saving} onClick={close}>
-                {copy.cancel}
               </Button>
             </div>
           </div>

@@ -31,6 +31,8 @@ export const pharmacyBillingCopy = {
     admin: 'Admin',
   } as Record<string, string>,
   newSale: 'New sale',
+  /** The heading above the paper on a print page. */
+  preview: 'Document preview',
   home: {
     tilesLabel: 'Pharmacy today',
     loadError: 'The numbers of today could not be loaded.',

@@ -5,6 +5,14 @@ import { TokenChip } from '@/components/ui/token-chip';
 
 export type QueueRow = { key: string; token?: string; name: string; time?: string; href?: string };
 
+export type QueueCurrent = {
+  key?: string;
+  status?: { label: string; variant: BadgeVariant };
+  token?: string;
+  name: string;
+  detail?: string;
+};
+
 /**
  * The panel beside a queue: who is being seen now (a tinted box), then who is waiting. Show only
  * what the screen already has.
@@ -18,32 +26,29 @@ export function QueuePanel({
   footer,
 }: {
   title: string;
-  current?: {
-    status?: { label: string; variant: BadgeVariant };
-    token?: string;
-    name: string;
-    detail?: string;
-  };
+  /** One person, or several (a branch with more than one doctor at work). */
+  current?: QueueCurrent | readonly QueueCurrent[];
   /** What to say when nobody is being seen. */
   emptyCurrent?: ReactNode;
   waitingTitle: string;
   rows: readonly QueueRow[];
   footer?: ReactNode;
 }) {
+  const seen: readonly QueueCurrent[] = current ? [current].flat() : [];
   return (
     <Panel title={title} className="ui-queue-panel">
-      {current ? (
-        <div className="ui-queue-current tone-blue">
-          {current.status ? (
-            <Badge variant={current.status.variant}>{current.status.label}</Badge>
-          ) : null}
-          {current.token ? <strong className="ui-queue-token">{current.token}</strong> : null}
-          <span className="ui-queue-name">{current.name}</span>
-          {current.detail ? <small>{current.detail}</small> : null}
-        </div>
-      ) : (
-        emptyCurrent
-      )}
+      {seen.length > 0
+        ? seen.map((person) => (
+            <div key={person.key ?? person.name} className="ui-queue-current tone-blue">
+              {person.status ? (
+                <Badge variant={person.status.variant}>{person.status.label}</Badge>
+              ) : null}
+              {person.token ? <strong className="ui-queue-token">{person.token}</strong> : null}
+              <span className="ui-queue-name">{person.name}</span>
+              {person.detail ? <small>{person.detail}</small> : null}
+            </div>
+          ))
+        : emptyCurrent}
       <h3 className="ui-queue-waiting">{waitingTitle}</h3>
       <ul className="ui-queue-rows">
         {rows.map((row) => (

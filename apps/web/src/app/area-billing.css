@@ -42,7 +42,359 @@
   text-transform: none;
 }
 
-/* Refunds and approvals: the later kinds are sections of one page, so their headings are section headings. */
-.billing-refunds > section ~ section .page-header h1 {
-  font-size: var(--font-size-section);
+/* The Billing sections and the kinds of bill: page tabs, a line under the current one. */
+.billing-tabline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem;
+  min-width: 0;
+  border-bottom: var(--border-width) solid var(--border);
+}
+.billing-tabline > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: max(2.5rem, var(--size-button-height));
+  padding: 0 0.6875rem;
+  border-bottom: 0.1875rem solid transparent;
+  color: var(--muted-foreground);
+  font-size: 0.8375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.billing-tabline > a[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Status filters that are links: the look of the list tabs. */
+.billing-status-tabs {
+  margin-block-end: 0.75rem;
+}
+.billing-status-tabs > a.kit-filter {
+  text-decoration: none;
+}
+.billing-status-tabs > a.kit-filter[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+@media (pointer: coarse), (max-width: 48rem) {
+  .billing-tabline > a {
+    min-height: var(--size-touch);
+  }
+}
+
+/* The search at the head of a list panel: at the right, the whole row when it does not fit beside the title. */
+.billing-list .ui-panel-head .billing-panel-search {
+  flex: 1 1 14rem;
+  max-width: 28rem;
+}
+@media (width < 40rem) {
+  .billing-list .ui-panel-head .billing-panel-search {
+    max-width: 100%;
+  }
+}
+.billing-list > .kit-state {
+  min-height: 8.4375rem;
+}
+
+/* A part inside a panel that holds more than one list. */
+.billing-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-start: 0.8125rem;
+}
+
+/*
+ * Where the section tabs show (no menu at the side) they sit under the page header: the page's own stack is
+ * opened into this frame and its first block, the header, is put first.
+ */
+.billing-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section);
+}
+@media screen and (width < 64rem) {
+  .billing-frame:has(> .module-tabs) > .section-stack {
+    display: contents;
+  }
+  .billing-frame:has(> .module-tabs) > .section-stack > :first-child {
+    order: -2;
+  }
+  .billing-frame > .module-tabs {
+    order: -1;
+  }
+}
+@media (width < 40rem) {
+  .billing-tabline {
+    justify-content: space-between;
+  }
+  .billing-tabline.billing-tabline > a {
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: var(--size-touch);
+    padding-inline: 0.25rem;
+    font-size: 0.78125rem;
+  }
+}
+
+/* Dates and names of a bill row stay on one line where the table has room. */
+@media screen and (width >= 40rem) {
+  .billing-nowrap {
+    white-space: nowrap;
+  }
+}
+
+/* The form of a decision in a table cell, and its two buttons at the right. */
+.billing-decision-form {
+  min-inline-size: min(19rem, 100%);
+}
+/* beside the other columns the form keeps room for both its buttons on one line */
+@media (width >= 64rem) {
+  .billing-decision-form {
+    min-inline-size: 19rem;
+  }
+}
+.billing-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@container stacking-table (width < 34.6875rem) {
+  .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label]:has(.billing-decision-form) {
+    padding-inline-start: 0;
+  }
+  .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label]:has(.billing-decision-form)::before {
+    position: static;
+    display: block;
+    width: auto;
+    margin-block-end: 0.5rem;
+  }
+}
+
+/* The daily collection: the filters and the total per source share one panel; the other tables are panels too. */
+.billing-source {
+  gap: 0.625rem;
+}
+.billing-source > .ui-panel-head {
+  margin-block-end: 0;
+}
+@media screen and (width >= 64rem) {
+  .billing-collection .report-toolbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.billing-collection .report-section {
+  padding: var(--space-panel-table);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.billing-collection .report-section > h2 {
+  margin-block-end: 0.25rem;
+  font-size: 1.0125rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+.billing-collection .report-table-wrap {
+  box-shadow: none;
+}
+
+/* Approve and Reject stay side by side in their cell. */
+.billing-decide-buttons {
+  display: flex;
+  gap: 0.375rem;
+}
+
+/* On a phone the header buttons take their own whole row. */
+@media (width < 40rem) {
+  .billing-collection .page-header-actions,
+  .billing-refunds .page-header-actions {
+    width: 100%;
+  }
+  .billing-collection .report-toolbar-actions,
+  .billing-collection .page-header-actions .action-menu,
+  .billing-refunds .page-header-actions > div {
+    flex: 1 1 100%;
+  }
+  .billing-collection .page-header-actions .action-menu > button,
+  .billing-refunds .page-header-actions a {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* The collection tables: regular cells on the reference's row height, figures under their headings. */
+@media screen {
+  .billing-collection .report-table tbody th,
+  .billing-collection .report-table tbody td {
+    height: 2.25rem;
+    padding-block: 0.375rem;
+    font-size: 0.8375rem;
+    font-weight: 400;
+    text-align: start;
+  }
+  .billing-collection .report-table thead th {
+    text-align: start;
+  }
+  .billing-collection .report-table tbody tr[data-testid='overall-TOTAL'] > * {
+    font-weight: 700;
+  }
+
+  /* the short tables stand side by side where each has room */
+  .billing-collection .report-sections {
+    gap: var(--gap-panel);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+  }
+  .billing-collection .report-sections:empty {
+    display: none;
+  }
+  .billing-collection .report-sections > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .billing-collection .billing-pharmacy > * {
+    height: 100%;
+  }
+  .billing-deposits {
+    gap: 0.625rem;
+  }
+  .billing-collection .report-table th,
+  .billing-collection .report-table td {
+    padding-inline: 0.5rem;
+  }
+}
+@media screen and (width >= 64rem) {
+  .billing-collection .billing-wide-table .report-table th,
+  .billing-collection .billing-wide-table .report-table td {
+    padding-inline: 0.25rem;
+  }
+  .billing-collection .table-fit:not(.is-stacked) .report-table tbody th {
+    white-space: nowrap;
+  }
+}
+
+/* In a narrow box each record is its own bordered block, one fact a line: label at the left, value beside it. */
+@media screen {
+  .billing-collection .table-fit.is-stacked tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .billing-collection .table-fit.is-stacked tbody tr {
+    display: block;
+    padding: 0 0.75rem;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  .billing-collection .table-fit.is-stacked tbody tr > * {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: baseline;
+    gap: 0.5rem;
+    height: auto;
+    padding: 0.5rem 0;
+    border-block-end: var(--border-width) solid var(--row-divider);
+  }
+  .billing-collection .table-fit.is-stacked tbody tr > :last-child {
+    border-block-end: 0;
+  }
+  .billing-collection .table-fit.is-stacked tbody th::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+  }
+  @container table-fit (width < 30rem) {
+    .billing-collection .report-table tbody {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.5rem;
+    }
+    .billing-collection .report-table tbody tr {
+      display: block;
+      padding: 0 0.75rem;
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+    }
+    .billing-collection .report-table tbody tr > * {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      align-items: baseline;
+      gap: 0.5rem;
+      height: auto;
+      padding: 0.5rem 0;
+      border-block-end: var(--border-width) solid var(--row-divider);
+    }
+    .billing-collection .report-table tbody tr > :last-child {
+      border-block-end: 0;
+    }
+    .billing-collection .report-table tbody th::before {
+      content: attr(data-label);
+      color: var(--muted-foreground);
+      font-size: var(--font-size-small);
+      font-weight: 600;
+    }
+  }
+}
+
+/* Taking a due: each payment mode is named above its box. */
+.billing-settle .pb-pay-amount {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.billing-settle .pb-pay-label {
+  grid-column: 1 / -1;
+  padding-top: 0;
+}
+
+/* Number tiles inside a panel are flat: a tint in place of a second card. */
+.billing-list .kit-stat,
+.billing-deposits .kit-stat {
+  border-color: transparent;
+  background: var(--muted);
+  box-shadow: none;
+}
+
+/* Stacked bill rows: the one Print button shares the last line, beside the amount. */
+@container stacking-table (width < 34.6875rem) {
+  .billing-paged .ui-table-wrap.ui-table-wrap .ui-table tbody tr {
+    position: relative;
+  }
+  .billing-paged
+    .ui-table-wrap.ui-table-wrap
+    .ui-table
+    tbody
+    td:last-child:has(> .direct-print:only-child) {
+    position: absolute;
+    inset-inline-end: 0.8125rem;
+    inset-block-end: 0.5625rem;
+    min-height: 0;
+    padding: 0;
+  }
+  .billing-paged
+    .ui-table-wrap.ui-table-wrap
+    .ui-table
+    tbody
+    td:last-child:has(> .direct-print:only-child)::before {
+    content: none;
+  }
+}
+
+/* The touch-sized link of a stacked row keeps its touch area without making the row taller. */
+@container stacking-table (width < 34.6875rem) {
+  .billing-list .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label] > a {
+    margin-block: -0.625rem;
+  }
+}
+
+/* The print menu on a phone is a sheet at the foot: the page behind it is dimmed. */
+@media screen and (width < 40rem) {
+  .billing-collection .action-menu-popup {
+    box-shadow: 0 0 0 100vmax var(--overlay);
+  }
 }

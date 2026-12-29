@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Activity, BedDouble, Clock, Plus, Users } from 'lucide-react';
 import { AdmissionsChart } from '@/components/ipd/admissions-chart';
 import { IpdCard } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
@@ -7,6 +8,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { Progress } from '@/components/ui/progress';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { IPD_SETUP_HREF } from '@/lib/ipd/routes';
@@ -151,6 +153,7 @@ export function IpdDashboard({
         actions={
           canAdmit ? (
             <Link href="/app/ipd/admissions/new" className={buttonVariants()}>
+              <Plus aria-hidden="true" />
               {copy.newAdmission}
             </Link>
           ) : null
@@ -159,8 +162,9 @@ export function IpdDashboard({
       {counts ? null : <Alert tone="danger">{copy.loadError}</Alert>}
       {roomsFailed ? <Alert tone="danger">{copy.roomsError}</Alert> : null}
       {counts ? (
-        <div className="stat-grid">
+        <StatRow>
           <StatCard
+            icon={<BedDouble />}
             label={copy.inUse}
             value={fill(copy.inUseOf, {
               n: String(counts.bedsInUse),
@@ -168,105 +172,128 @@ export function IpdDashboard({
             })}
             href="/app/ipd/beds"
           />
-          <StatCard label={copy.free} value={counts.free} href="/app/ipd/beds" />
           <StatCard
+            icon={<BedDouble />}
+            tone="green"
+            label={copy.free}
+            value={counts.free}
+            href="/app/ipd/beds"
+          />
+          <StatCard
+            icon={<Users />}
             label={copy.today}
             value={counts.admittedToday}
             href={canReadAdmissions ? '/app/ipd/admissions' : undefined}
           />
-          <StatCard label={copy.waiting} value={counts.waiting} href="/app/ipd/beds" />
-          <StatCard label={copy.cleaning} value={counts.cleaning} href="/app/ipd/beds" />
-        </div>
+          <StatCard
+            icon={<Clock />}
+            tone="amber"
+            label={copy.waiting}
+            value={counts.waiting}
+            href="/app/ipd/beds"
+          />
+          <StatCard
+            icon={<Activity />}
+            tone="amber"
+            label={copy.cleaning}
+            value={counts.cleaning}
+            href="/app/ipd/beds"
+          />
+        </StatRow>
       ) : null}
-      <div className="kit-card-grid">
-        {counts ? (
-          <IpdCard title={copy.weekTitle}>
-            <AdmissionsChart days={counts.admissionsByDay} />
-          </IpdCard>
-        ) : null}
-        {occupancy ? (
-          <IpdCard title={copy.occupancy}>
-            {occupancy.length === 0 ? (
-              <p className="type-label">{copy.noBeds}</p>
-            ) : (
+      <div className="ipd-dash-wrap">
+        <div className="ipd-dash-grid">
+          {counts ? (
+            <IpdCard title={copy.weekTitle}>
+              <AdmissionsChart days={counts.admissionsByDay} />
+            </IpdCard>
+          ) : null}
+          {occupancy ? (
+            <IpdCard title={copy.occupancy}>
+              {occupancy.length === 0 ? (
+                <p className="type-label">{copy.noBeds}</p>
+              ) : (
+                <DataTable
+                  ariaLabel={copy.occupancy}
+                  rows={occupancy}
+                  columns={[
+                    {
+                      id: 'name',
+                      header: copy.category,
+                      // the bar sits under the name: as a column of its own it pushed the % off the card
+                      cell: (c) => (
+                        <div className="stack-tight">
+                          <span>{c.name}</span>
+                          <Progress value={c.used} max={c.beds} label={c.name} />
+                        </div>
+                      ),
+                    },
+                    { id: 'beds', header: copy.beds, cell: (c) => c.beds, align: 'end' },
+                    { id: 'used', header: copy.used, cell: (c) => c.used, align: 'end' },
+                    {
+                      id: 'share',
+                      header: '%',
+                      align: 'end',
+                      cell: (c) => `${Math.round((c.used / c.beds) * 100)}%`,
+                    },
+                  ]}
+                />
+              )}
+            </IpdCard>
+          ) : null}
+          {money ? (
+            <IpdCard title={copy.moneyTitle}>
               <DataTable
-                ariaLabel={copy.occupancy}
-                rows={occupancy}
+                ariaLabel={copy.moneyTitle}
+                rows={money}
                 columns={[
+                  { id: 'what', header: copy.moneyItem, cell: (m) => m.what },
                   {
-                    id: 'name',
-                    header: copy.category,
-                    // the bar sits under the name: as a column of its own it pushed the % off the card
-                    cell: (c) => (
-                      <div className="stack-tight">
-                        <span>{c.name}</span>
-                        <Progress value={c.used} max={c.beds} label={c.name} />
-                      </div>
-                    ),
-                  },
-                  { id: 'beds', header: copy.beds, cell: (c) => c.beds, align: 'end' },
-                  { id: 'used', header: copy.used, cell: (c) => c.used, align: 'end' },
-                  {
-                    id: 'share',
-                    header: '%',
+                    id: 'amount',
+                    header: copy.moneyAmount,
                     align: 'end',
-                    cell: (c) => `${Math.round((c.used / c.beds) * 100)}%`,
+                    cell: (m) => formatPaise(m.paise),
                   },
                 ]}
               />
-            )}
-          </IpdCard>
-        ) : null}
-        {money ? (
-          <IpdCard title={copy.moneyTitle}>
-            <DataTable
-              ariaLabel={copy.moneyTitle}
-              rows={money}
-              columns={[
-                { id: 'what', header: copy.moneyItem, cell: (m) => m.what },
-                {
-                  id: 'amount',
-                  header: copy.moneyAmount,
-                  align: 'end',
-                  cell: (m) => formatPaise(m.paise),
-                },
-              ]}
-            />
-          </IpdCard>
-        ) : null}
-        {counts ? (
-          <IpdCard title={copy.todo}>
-            {todo.length === 0 ? (
-              <p className="type-label">{copy.nothing}</p>
-            ) : (
-              <DataTable
-                ariaLabel={copy.todo}
-                rows={todo}
-                columns={[
-                  {
-                    id: 'what',
-                    header: copy.what,
-                    cell: (t) => fill(t.line, { n: String(t.n) }),
-                  },
-                  {
-                    id: 'where',
-                    header: copy.where,
-                    align: 'end',
-                    cell: (t) => (
-                      <span className="flex flex-wrap justify-end gap-[var(--space-2)]">
-                        {(t.links ?? (t.href ? [{ href: t.href, open: t.open! }] : [])).map((l) => (
-                          <Link key={l.href} href={l.href} className="underline">
-                            {l.open}
-                          </Link>
-                        ))}
-                      </span>
-                    ),
-                  },
-                ]}
-              />
-            )}
-          </IpdCard>
-        ) : null}
+            </IpdCard>
+          ) : null}
+          {counts ? (
+            <IpdCard title={copy.todo}>
+              {todo.length === 0 ? (
+                <p className="type-label">{copy.nothing}</p>
+              ) : (
+                <DataTable
+                  ariaLabel={copy.todo}
+                  rows={todo}
+                  columns={[
+                    {
+                      id: 'what',
+                      header: copy.what,
+                      cell: (t) => fill(t.line, { n: String(t.n) }),
+                    },
+                    {
+                      id: 'where',
+                      header: copy.where,
+                      align: 'end',
+                      cell: (t) => (
+                        <span className="flex flex-wrap justify-end gap-[var(--space-2)]">
+                          {(t.links ?? (t.href ? [{ href: t.href, open: t.open! }] : [])).map(
+                            (l) => (
+                              <Link key={l.href} href={l.href} className="underline">
+                                {l.open}
+                              </Link>
+                            ),
+                          )}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </IpdCard>
+          ) : null}
+        </div>
       </div>
     </div>
   );

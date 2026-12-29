@@ -258,7 +258,10 @@ export function OrderDialog({
           clear={(f) => change.fields.clear(f)}
         />
         <p className="type-small text-muted-foreground">{words.charged}</p>
-        <div className="settings-actions">
+        <div className="settings-actions ipd-dialog-foot">
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {words.cancelWindow}
+          </Button>
           {askAnyway ? (
             <Button
               type="button"
@@ -273,9 +276,6 @@ export function OrderDialog({
               {change.saving ? words.saving : words.save}
             </Button>
           )}
-          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {words.cancelWindow}
-          </Button>
         </div>
       </form>
     </Modal>
@@ -347,7 +347,10 @@ function MoveDialog({
           errors={change.fields.errors}
           clear={(f) => change.fields.clear(f)}
         />
-        <div className="settings-actions">
+        <div className="settings-actions ipd-dialog-foot">
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {words.cancelWindow}
+          </Button>
           {askAnyway ? (
             <Button type="button" disabled={change.saving} onClick={() => send(true)}>
               {words.anyway}
@@ -357,9 +360,6 @@ function MoveDialog({
               {change.saving ? words.saving : words.moveConfirm}
             </Button>
           )}
-          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {words.cancelWindow}
-          </Button>
         </div>
       </form>
     </Modal>
@@ -420,7 +420,10 @@ function CancelDialog({
             setReason(e.target.value);
           }}
         />
-        <div className="settings-actions">
+        <div className="settings-actions ipd-dialog-foot">
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {words.cancelWindow}
+          </Button>
           <Button
             type="submit"
             variant={ask ? 'default' : 'destructive'}
@@ -428,9 +431,6 @@ function CancelDialog({
             className="touch-target"
           >
             {change.saving ? words.saving : ask ? words.askSubmit : words.cancelConfirm}
-          </Button>
-          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {words.cancelWindow}
           </Button>
         </div>
       </form>
@@ -495,7 +495,7 @@ export function OrdersSection({
   }
   const money = view.orders.some((o) => o.pricePaise !== undefined);
   return (
-    <div className="section-stack">
+    <div className="section-stack ipd-orders">
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <IpdCard
         title={words.title}
@@ -513,13 +513,14 @@ export function OrdersSection({
           <DataTable<IpdOrderRow>
             ariaLabel={words.title}
             stackOnPhone
+            stacksBelow="medium"
             rows={view.orders}
             columns={[
               {
                 id: 'name',
                 header: words.colName,
                 cell: (o) => (
-                  <span className="cluster">
+                  <span className="ipd-order-actions">
                     <span className="type-label">{o.name}</span>
                     {o.emergency ? <Badge variant="danger">{words.emergencyTag}</Badge> : null}
                   </span>
@@ -532,7 +533,7 @@ export function OrdersSection({
                 id: 'status',
                 header: words.colStatus,
                 cell: (o) => (
-                  <span className="cluster">
+                  <span className="ipd-order-status">
                     <Badge variant={STATUS_TONE[o.status] ?? 'neutral'}>
                       {words.status[o.status] ?? o.status}
                     </Badge>
@@ -581,7 +582,7 @@ export function OrdersSection({
                 id: 'actions',
                 header: words.colActions,
                 cell: (o) => (
-                  <span className="cluster">
+                  <span className="ipd-order-actions">
                     {o.hasReport ? (
                       <a
                         className={buttonVariants({ variant: 'outline', size: 'sm' })}

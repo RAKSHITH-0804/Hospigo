@@ -32,13 +32,17 @@ export function PageHeader({
   className?: string;
   /** Something before the title block (for example the avatar of a person). */
   leading?: ReactNode;
-  /** `false`: no section icon (the dashboard greeting). */
-  icon?: boolean;
+  /** `false`: no section icon (the dashboard greeting). A name: another section's icon than the address says. */
+  icon?: boolean | string;
 }) {
   return (
     <header className={cn('page-header', className)}>
       {/* a person's picture, or the icon of the section */}
-      {leading ? <div className="shrink-0">{leading}</div> : icon ? <PageIcon /> : null}
+      {leading ? (
+        <div className="shrink-0">{leading}</div>
+      ) : icon ? (
+        <PageIcon name={typeof icon === 'string' ? icon : undefined} />
+      ) : null}
       <div className="page-header-main">
         <WorkspaceEyebrow title={title} />
         {breadcrumbs && breadcrumbs.length > 0 ? (

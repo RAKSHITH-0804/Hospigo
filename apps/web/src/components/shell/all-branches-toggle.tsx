@@ -15,14 +15,22 @@ export function AllBranchesToggle({
   href,
   active,
   note = true,
+  inline = false,
 }: {
   href: string;
   active: boolean;
   /** False where the page says the note itself (the dashboard, under its header). */
   note?: boolean;
+  /** Among the header buttons: no space under it. */
+  inline?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-[var(--space-3)] pb-[var(--space-3)]">
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-[var(--space-3)]',
+        !inline && 'pb-[var(--space-3)]',
+      )}
+    >
       <Link
         href={active ? href : `${href}?branch=ALL`}
         className={cn(buttonVariants({ variant: active ? 'default' : 'outline' }), 'gap-2')}

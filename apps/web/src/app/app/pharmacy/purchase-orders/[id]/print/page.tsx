@@ -15,6 +15,9 @@ import type { PoDetail } from '@/lib/pharmacy/po-types';
 import { breakdownText } from '@/lib/pharmacy/stock-format';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
+import { Panel } from '@/components/ui/panel';
+import { buttonVariants } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 
 const copy = staffCopy.pharmacy.orders.printPage;
 
@@ -47,65 +50,74 @@ export default async function PurchaseOrderPrintPage({
   const order = result.data;
 
   return (
-    <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
-      <div className="no-print flex gap-[var(--space-3)]">
-        <PrintButton label={copy.print} />
-        <Link
-          href={pharmacyTabHref('orders')}
-          className="type-label text-primary underline-offset-4 hover:underline"
-        >
-          {copy.back}
-        </Link>
+    <div className="visit-receipt-print-root section-stack content-container-inner">
+      <div className="no-print">
+        <PageHeader
+          title={copy.pageTitle}
+          actions={
+            <>
+              <Link
+                href={pharmacyTabHref('orders')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {copy.back}
+              </Link>
+              <PrintButton label={copy.print} />
+            </>
+          }
+        />
       </div>
-      <section
-        className="visit-receipt ph-po-print"
-        aria-label={copy.heading.replace('{number}', order.number)}
-      >
-        <p className="visit-receipt-hospital type-heading font-semibold">{hospitalName}</p>
-        <p className="type-label text-muted-foreground">
-          {copy.heading.replace('{number}', order.number)}
-        </p>
-        <dl className="patient-slip-details">
-          {[
-            [copy.to, order.supplier.name ?? ''],
-            [copy.date, formatDateOnly(order.createdAt.slice(0, 10))],
-            ...(order.expectedDate ? [[copy.expected, formatDateOnly(order.expectedDate)]] : []),
-            ...(order.note ? [[copy.note, order.note]] : []),
-          ].map(([label, value]) => (
-            <div key={label} className="patient-slip-row">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <table className="visit-receipt-lines">
-          <thead>
-            <tr>
-              <th scope="col">{copy.columns.no}</th>
-              <th scope="col">{copy.columns.medicine}</th>
-              <th scope="col">{copy.columns.quantity}</th>
-              <th scope="col" className="visit-receipt-amount">
-                {copy.columns.price}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {order.lines.map((l, index) => (
-              <tr key={l.id}>
-                <td>{index + 1}</td>
-                <td>
-                  {l.medicineName}
-                  <span className="type-small block text-muted-foreground">{l.medicineCode}</span>
-                </td>
-                <td>{breakdownText(l.ordered, l)}</td>
-                <td className="visit-receipt-amount">
-                  {l.expectedPricePaise === null ? '' : formatPaise(l.expectedPricePaise)}
-                </td>
-              </tr>
+      <Panel label={copy.heading.replace('{number}', order.number)} className="ph-po-preview">
+        <section
+          className="visit-receipt ph-po-print"
+          aria-label={copy.heading.replace('{number}', order.number)}
+        >
+          <p className="visit-receipt-hospital type-heading font-semibold">{hospitalName}</p>
+          <p className="type-label text-muted-foreground">
+            {copy.heading.replace('{number}', order.number)}
+          </p>
+          <dl className="patient-slip-details">
+            {[
+              [copy.to, order.supplier.name ?? ''],
+              [copy.date, formatDateOnly(order.createdAt.slice(0, 10))],
+              ...(order.expectedDate ? [[copy.expected, formatDateOnly(order.expectedDate)]] : []),
+              ...(order.note ? [[copy.note, order.note]] : []),
+            ].map(([label, value]) => (
+              <div key={label} className="patient-slip-row">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-medium">{value}</dd>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </section>
+          </dl>
+          <table className="visit-receipt-lines">
+            <thead>
+              <tr>
+                <th scope="col">{copy.columns.no}</th>
+                <th scope="col">{copy.columns.medicine}</th>
+                <th scope="col">{copy.columns.quantity}</th>
+                <th scope="col" className="visit-receipt-amount">
+                  {copy.columns.price}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.lines.map((l, index) => (
+                <tr key={l.id}>
+                  <td>{index + 1}</td>
+                  <td>
+                    {l.medicineName}
+                    <span className="type-small block text-muted-foreground">{l.medicineCode}</span>
+                  </td>
+                  <td>{breakdownText(l.ordered, l)}</td>
+                  <td className="visit-receipt-amount">
+                    {l.expectedPricePaise === null ? '' : formatPaise(l.expectedPricePaise)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </Panel>
     </div>
   );
 }

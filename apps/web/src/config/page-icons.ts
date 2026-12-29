@@ -6,7 +6,7 @@ export type PageIconRule = { path: string; icon: string; exact?: boolean };
 
 export const PAGE_ICON_RULES: readonly PageIconRule[] = [
   { path: '/app', icon: 'dashboard', exact: true },
-  { path: '/app/patients', icon: 'patients' },
+  { path: '/app/patients', icon: 'profile' },
   { path: '/app/opd', icon: 'opd' },
   { path: '/app/ipd', icon: 'ipd' },
   { path: '/app/pharmacy', icon: 'pharmacy' },
@@ -15,6 +15,9 @@ export const PAGE_ICON_RULES: readonly PageIconRule[] = [
   { path: '/app/investigations', icon: 'investigations' },
   { path: '/app/administration', icon: 'administration' },
   { path: '/app/settings', icon: 'settings' },
+  { path: '/app/settings/radiology-scans', icon: 'radiology' },
+  { path: '/app/settings/radiology-consumables', icon: 'radiology' },
+  { path: '/app/settings/radiology-options', icon: 'radiology' },
   { path: '/app/activity', icon: 'activity' },
   { path: '/app/profile', icon: 'profile' },
   { path: '/admin', icon: 'hospitals' },

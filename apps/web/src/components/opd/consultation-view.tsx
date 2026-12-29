@@ -168,7 +168,20 @@ export function ConsultationViewButton({
         {copy.view}
       </Button>
       {open ? (
-        <Modal title={fill(copy.title, { date })} onClose={() => setOpen(false)}>
+        <Modal
+          title={fill(copy.title, { date })}
+          onClose={() => setOpen(false)}
+          footer={
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              onClick={() => setOpen(false)}
+            >
+              {copy.close}
+            </Button>
+          }
+        >
           {state.phase === 'loading' ? <p className="type-label">{copy.loading}</p> : null}
           {state.phase === 'error' ? (
             <div className="flex flex-col items-start gap-[var(--space-2)]">

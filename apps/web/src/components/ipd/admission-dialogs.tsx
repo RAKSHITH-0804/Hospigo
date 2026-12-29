@@ -57,12 +57,12 @@ function Actions({
   dismiss?: string;
 }) {
   return (
-    <div className="settings-actions">
-      <Button type="submit" disabled={saving} className="touch-target">
-        {saving ? staffCopy.ipd.admit.saving : label}
-      </Button>
+    <div className="settings-actions ipd-dialog-foot">
       <Button type="button" variant="outline" disabled={saving} onClick={close}>
         {dismiss}
+      </Button>
+      <Button type="submit" disabled={saving} className="touch-target">
+        {saving ? staffCopy.ipd.admit.saving : label}
       </Button>
     </div>
   );

@@ -38,6 +38,9 @@ const items = [
 ];
 const data: QueueResponse = { date: '2026-11-19', scope: 'BRANCH', total: 3, doctors: [], items };
 
+/** The list itself: the side panel "Current queue" repeats names and tokens beside it. */
+const list = () => within(screen.getByRole('table', { name: copy.title }));
+
 function reception() {
   return render(
     <OpdQueue
@@ -67,13 +70,13 @@ describe('OPD queue for reception (stage e)', () => {
     reception();
     const box = screen.getByRole('searchbox', { name: copy.searchLabel });
     fireEvent.change(box, { target: { value: 'sita' } });
-    expect(screen.getByText('Sita Devi')).toBeTruthy();
+    expect(list().getByText('Sita Devi')).toBeTruthy();
     expect(screen.queryByText('Anil Seen')).toBeNull();
     fireEvent.change(box, { target: { value: 'nhel0003' } });
     expect(screen.getByText('Anil Seen')).toBeTruthy();
-    expect(screen.queryByText('Sita Devi')).toBeNull();
+    expect(list().queryByText('Sita Devi')).toBeNull();
     fireEvent.change(box, { target: { value: 'dr rao' } });
-    expect(screen.getByText('Sita Devi')).toBeTruthy();
+    expect(list().getByText('Sita Devi')).toBeTruthy();
     fireEvent.change(box, { target: { value: 'zzz' } });
     expect(screen.getByText(copy.emptyTitle)).toBeTruthy();
   });
@@ -82,7 +85,7 @@ describe('OPD queue for reception (stage e)', () => {
     reception();
     fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
-    expect(screen.queryByText('Sita Devi')).toBeNull();
+    expect(list().queryByText('Sita Devi')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: copy.searchLabel }), {
       target: { value: 'sita' },
     });

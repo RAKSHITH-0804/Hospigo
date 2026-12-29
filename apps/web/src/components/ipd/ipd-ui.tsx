@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SkeletonBlock, TableSkeleton } from '@/components/states/skeletons';
+import { StatRow } from '@/components/ui/stat-row';
 
 /** A titled card of an Inpatient screen: heading, a short hint, and what may be done on the right. */
 export function IpdCard({
@@ -28,24 +29,15 @@ export function IpdCard({
 }
 
 /** Label on the left, value on the right; a row with no value is left out. */
-export function KeyValues({
-  rows,
-  paired = false,
-}: {
-  rows: [label: string, value: ReactNode][];
-  /** A record to read: each label bold, its value right beside it, not at the far edge. */
-  paired?: boolean;
-}) {
+export function KeyValues({ rows }: { rows: [label: string, value: ReactNode][] }) {
   return (
-    <dl className={paired ? 'ipd-kv ipd-kv-paired' : 'ipd-kv'}>
+    <dl className="ipd-kv">
       {rows
         .filter(([, value]) => value !== null && value !== undefined && value !== '')
         .map(([label, value]) => (
           <div key={label}>
-            <dt className={paired ? 'type-label-strong' : 'type-small text-muted-foreground'}>
-              {label}
-            </dt>
-            <dd className={paired ? 'type-label' : 'type-label-strong'}>{value}</dd>
+            <dt className="type-small text-muted-foreground">{label}</dt>
+            <dd className="type-label-strong">{value}</dd>
           </div>
         ))}
     </dl>
@@ -55,14 +47,13 @@ export function KeyValues({
 /** A row of number tiles while they load: the same grid, so nothing jumps. */
 export function TilesSkeleton({ count }: { count: number }) {
   return (
-    <div className="stat-grid">
+    <StatRow>
       {Array.from({ length: count }, (_, i) => (
         <SkeletonBlock key={i} className="skeleton-card" />
       ))}
-    </div>
+    </StatRow>
   );
 }
-
 /** A table beside a narrow column, stacked on a small screen. */
 export function SideSkeleton({ rows = 6 }: { rows?: number }) {
   return (

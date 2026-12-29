@@ -8,8 +8,9 @@ import { pageIconFor } from '@/config/page-icons';
 const usePath: () => string | null = navigation.usePathname ?? (() => null);
 
 /** The icon tile beside a page title, chosen by the address (nothing for an address with no section). */
-export function PageIcon() {
-  const icon = pageIconFor(usePath() ?? '');
+export function PageIcon({ name }: { name?: string }) {
+  const path = usePath() ?? '';
+  const icon = name ?? pageIconFor(path);
   if (!icon) return null;
   return (
     <span className="page-icon no-print" aria-hidden="true">

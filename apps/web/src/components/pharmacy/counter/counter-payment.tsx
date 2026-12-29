@@ -1,5 +1,6 @@
 'use client';
 
+import { CreditCard, Smartphone, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
@@ -10,6 +11,7 @@ import { paidOf } from '@/lib/pharmacy/counter-basket';
 import type { PaymentEntry, PaymentMode } from '@/lib/pharmacy/counter-types';
 
 const copy = staffCopy.pharmacy.billing.counter.pay;
+const ICONS: Record<string, typeof Wallet> = { CASH: Wallet, UPI: Smartphone, CARD: CreditCard };
 
 /** Payment by mode (split allowed), the rest on credit, and the change to give for cash. The API checks every amount. */
 export function CounterPayment({
@@ -86,10 +88,14 @@ export function CounterPayment({
             const e = entryOf(m.id);
             const amountBad = e.amountText.trim() !== '' && paiseOfInput(e.amountText) === null;
             const hasAmount = e.amountText.trim() !== '' && !amountBad;
+            const Icon = ICONS[m.code] ?? Wallet;
             return (
               <div key={m.id} className="pb-pay-row">
                 <div className="pb-pay-amount">
-                  <span className="pb-pay-label">{m.name}</span>
+                  <span className="pb-pay-label">
+                    <Icon aria-hidden="true" />
+                    {m.name}
+                  </span>
                   <InputField
                     label={copy.mode.replace('{mode}', m.name)}
                     hideLabel
@@ -100,7 +106,7 @@ export function CounterPayment({
                     data-testid={`pb-pay-${m.code}`}
                     onChange={(ev) => set(m.id, { amountText: ev.target.value })}
                   />
-                  <Button type="button" variant="outline" onClick={() => fill(m.id)}>
+                  <Button type="button" variant="link" onClick={() => fill(m.id)}>
                     {copy.fill}
                   </Button>
                 </div>

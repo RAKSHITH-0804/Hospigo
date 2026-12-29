@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Panel } from '@/components/ui/panel';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { formatDateOnly } from '@/lib/patients/format';
@@ -58,8 +59,7 @@ export function PatientClinicalHistory({ patientId }: { patientId: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.heading}>
-      <h2 className="section-heading">{copy.heading}</h2>
+    <Panel title={copy.heading} className="record-history">
       <p className="type-small text-muted-foreground">{copy.hint}</p>
       {state.phase === 'idle' || state.phase === 'error' ? (
         <div className="flex flex-wrap items-center gap-[var(--space-3)]">
@@ -139,6 +139,6 @@ export function PatientClinicalHistory({ patientId }: { patientId: string }) {
           ))}
         </ul>
       ) : null}
-    </section>
+    </Panel>
   );
 }

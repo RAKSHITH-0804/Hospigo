@@ -34,6 +34,7 @@ import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
+import { Workspace } from '@/components/ui/workspace';
 import { staffCopy } from '@/config/staff-copy';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { hospitalTodayIso } from '@/lib/dates/calendar';
@@ -319,7 +320,7 @@ export function NewAdmissionScreen({
 
   const patientError = fields.errors.patient;
   return (
-    <div ref={fields.box} className="section-stack">
+    <div ref={fields.box} className="section-stack ipd-admit">
       <PageHeader
         title={copy.title}
         breadcrumbs={[
@@ -338,7 +339,7 @@ export function NewAdmissionScreen({
         }
       />
 
-      <div className="ipd-with-column">
+      <Workspace layout="admission">
         <div className="ipd-side">
           <IpdCard title={copy.patientTitle}>
             {patient ? (
@@ -369,6 +370,10 @@ export function NewAdmissionScreen({
               </>
             ) : (
               <>
+                {/* the box carries the name for a screen reader; this line is for the eye */}
+                <p className="type-label ipd-find-label" aria-hidden="true">
+                  {copy.search}
+                </p>
                 <div className="kit-toolbar">
                   <SearchBox
                     label={copy.search}
@@ -528,7 +533,7 @@ export function NewAdmissionScreen({
           </form>
         </div>
 
-        <div className="ipd-side">
+        <div className="ipd-side ipd-admit-summary">
           <IpdCard title={copy.summaryTitle}>
             <KeyValues
               rows={[
@@ -573,7 +578,7 @@ export function NewAdmissionScreen({
             </p>
           </IpdCard>
         </div>
-      </div>
+      </Workspace>
     </div>
   );
 }

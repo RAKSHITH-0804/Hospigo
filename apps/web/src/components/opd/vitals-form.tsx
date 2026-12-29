@@ -1,14 +1,16 @@
 'use client';
 
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { VisitHeader } from '@/components/opd/visit-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { InputField } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { VitalTile, VitalTiles } from '@/components/ui/vital-tile';
 import { staffCopy } from '@/config/staff-copy';
 import { recordVitals } from '@/lib/opd/clinical-client';
 import { fill, formatDateTime } from '@/lib/opd/clinical-format';
@@ -55,6 +57,7 @@ export function VitalsForm({
   canWrite,
   locked = false,
   backHref,
+  canViewProfile = false,
 }: {
   visit: ClinicalVisit;
   fields: VitalsField[];
@@ -63,6 +66,8 @@ export function VitalsForm({
   /** The consultation is completed: the readings can only be looked at. */
   locked?: boolean;
   backHref: string;
+  /** May open the patient record (patients.registry.read). */
+  canViewProfile?: boolean;
 }) {
   const [readings, setReadings] = useState<VitalsReadingView[]>(initial);
   const [drafts, setDrafts] = useState<Record<string, VitalsDraft>>({});
@@ -114,118 +119,146 @@ export function VitalsForm({
 
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={copy.title} description={copy.description} backHref={backHref} />
-      <VisitHeader visit={visit} />
+      <PageHeader
+        title={copy.title}
+        description={copy.description}
+        actions={
+          <Link
+            href={backHref}
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+          >
+            <ArrowLeft aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+            {copy.backToQueue}
+          </Link>
+        }
+      />
+      <VisitHeader
+        visit={visit}
+        actions={
+          canViewProfile ? (
+            <Link
+              href={`/app/patients/${encodeURIComponent(visit.patient.id)}`}
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+            >
+              {copy.viewProfile}
+            </Link>
+          ) : undefined
+        }
+      />
       {fields.length === 0 ? (
         <EmptyState title={copy.noFieldsTitle} description={copy.noFieldsDescription} />
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-[var(--space-4)]" noValidate>
-          {canWrite ? null : (
-            <p className="type-label text-muted-foreground">
-              {locked ? copy.lockedNote : copy.readOnlyNote}
-            </p>
-          )}
-          <div className="vitals-grid">
-            {fields.map((field) => {
-              const existing = current.get(field.code);
-              const draft = drafts[field.code] ?? { value: '', reason: '' };
-              const problem = showProblems ? plan.problems[field.code] : undefined;
-              const needsReason = isCorrection(field, draft.value, existing);
-              return (
-                <Card key={field.code}>
-                  <CardContent className="flex flex-col gap-[var(--space-1)]">
-                    <div className="cluster-between">
-                      <p className="type-label-strong">
-                        {field.name} ({field.unit})
+        <form onSubmit={submit} className="flex flex-col gap-[var(--gap-block)]" noValidate>
+          <Panel title={copy.title}>
+            {canWrite ? null : (
+              <p className="opd-vitals-note">{locked ? copy.lockedNote : copy.readOnlyNote}</p>
+            )}
+            <VitalTiles className="vitals-grid">
+              {fields.map((field) => {
+                const existing = current.get(field.code);
+                const draft = drafts[field.code] ?? { value: '', reason: '' };
+                const problem = showProblems ? plan.problems[field.code] : undefined;
+                const needsReason = isCorrection(field, draft.value, existing);
+                const flag = existing?.outOfRange ? (
+                  <Badge variant="danger">{copy.outOfRange}</Badge>
+                ) : null;
+                const history =
+                  existing && existing.history.length > 1 ? (
+                    <details>
+                      <summary className="opd-vital-history">{copy.history}</summary>
+                      <ul className="stack-tight">
+                        {existing.history.map((h) => (
+                          <li key={h.version} className="type-small">
+                            {fill(copy.historyEntry, {
+                              version: h.version,
+                              value: h.value,
+                              who: h.recordedBy.name,
+                            })}{' '}
+                            <span>{formatDateTime(h.recordedAt)}</span>
+                            {h.correctionReason
+                              ? ` · ${fill(copy.historyReason, { reason: h.correctionReason })}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null;
+                if (!canWrite) {
+                  return (
+                    <VitalTile
+                      key={field.code}
+                      label={field.name}
+                      value={existing ? existing.value : copy.notRecorded}
+                      unit={existing?.unit || undefined}
+                      footer={
+                        flag || history ? (
+                          <>
+                            {flag}
+                            {history}
+                          </>
+                        ) : undefined
+                      }
+                    />
+                  );
+                }
+                return (
+                  <VitalTile key={field.code} label={field.name}>
+                    <InputField
+                      hideLabel
+                      label={`${field.name}: ${copy.newValue}`}
+                      placeholder={existing ? undefined : copy.notRecorded}
+                      inputMode={field.valueKind === 'NUMBER' ? 'decimal' : 'text'}
+                      autoComplete="off"
+                      value={drafts[field.code]?.value ?? existing?.value ?? ''}
+                      error={problem === 'INVALID' ? copy.invalidValue : undefined}
+                      onChange={(e) => setDraft(field.code, { value: e.target.value })}
+                    />
+                    {field.unit ? <span className="ui-vital-unit">{field.unit}</span> : null}
+                    {flag}
+                    {outsideRange(field, draft.value) ? (
+                      <p className="type-small" role="status">
+                        <Badge variant="warning">{copy.outOfRange}</Badge>{' '}
+                        {fill(copy.outOfRangeTyped, { range: rangeOf(field) })}
                       </p>
-                      {existing?.outOfRange ? (
-                        <Badge variant="danger">{copy.outOfRange}</Badge>
-                      ) : null}
-                    </div>
-                    {canWrite ? null : (
-                      <p className="type-body font-semibold">
-                        {existing ? `${existing.value} ${existing.unit}` : copy.notRecorded}
-                      </p>
-                    )}
-                    {canWrite ? (
-                      <div className="flex flex-col gap-[var(--space-2)]">
-                        <InputField
-                          hideLabel
-                          label={`${field.name}: ${copy.newValue}`}
-                          placeholder={existing ? undefined : copy.notRecorded}
-                          inputMode={field.valueKind === 'NUMBER' ? 'decimal' : 'text'}
-                          autoComplete="off"
-                          value={drafts[field.code]?.value ?? existing?.value ?? ''}
-                          error={problem === 'INVALID' ? copy.invalidValue : undefined}
-                          onChange={(e) => setDraft(field.code, { value: e.target.value })}
-                        />
-                        {outsideRange(field, draft.value) ? (
-                          <p className="type-small" role="status">
-                            <Badge variant="warning">{copy.outOfRange}</Badge>{' '}
-                            {fill(copy.outOfRangeTyped, { range: rangeOf(field) })}
-                          </p>
-                        ) : null}
-                        {needsReason ? (
-                          <InputField
-                            label={`${field.name}: ${copy.reason}`}
-                            hint={copy.reasonHint}
-                            autoComplete="off"
-                            value={draft.reason}
-                            error={problem === 'REASON' ? copy.needsReason : undefined}
-                            onChange={(e) => setDraft(field.code, { reason: e.target.value })}
-                          />
-                        ) : null}
-                      </div>
                     ) : null}
-                    {existing && existing.history.length > 1 ? (
-                      <details>
-                        <summary className="type-small cursor-pointer text-muted-foreground">
-                          {copy.history}
-                        </summary>
-                        <ul className="mt-[var(--space-1)] flex flex-col gap-[var(--space-1)]">
-                          {existing.history.map((h) => (
-                            <li key={h.version} className="type-small">
-                              {fill(copy.historyEntry, {
-                                version: h.version,
-                                value: h.value,
-                                who: h.recordedBy.name,
-                              })}{' '}
-                              <span>{formatDateTime(h.recordedAt)}</span>
-                              {h.correctionReason
-                                ? ` · ${fill(copy.historyReason, { reason: h.correctionReason })}`
-                                : ''}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
+                    {needsReason ? (
+                      <InputField
+                        label={`${field.name}: ${copy.reason}`}
+                        hint={copy.reasonHint}
+                        autoComplete="off"
+                        value={draft.reason}
+                        error={problem === 'REASON' ? copy.needsReason : undefined}
+                        onChange={(e) => setDraft(field.code, { reason: e.target.value })}
+                      />
                     ) : null}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-          {error ? (
-            <p role="alert" className="type-label text-destructive">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p role="status" className="type-label text-muted-foreground">
-              {notice}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-[var(--space-3)]">
+                    {history}
+                  </VitalTile>
+                );
+              })}
+            </VitalTiles>
+            {error ? (
+              <p role="alert" className="opd-vitals-note text-destructive">
+                {error}
+              </p>
+            ) : null}
+            {notice ? (
+              <p role="status" className="opd-vitals-note">
+                {notice}
+              </p>
+            ) : null}
+          </Panel>
+          <div className="opd-form-foot">
+            <Link
+              href={backHref}
+              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+            >
+              {copy.cancel}
+            </Link>
             {canWrite ? (
               <Button type="submit" className="touch-target" disabled={submitting}>
                 {submitting ? copy.saving : copy.save}
               </Button>
             ) : null}
-            <Link
-              href={backHref}
-              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-            >
-              {copy.backToQueue}
-            </Link>
           </div>
         </form>
       )}

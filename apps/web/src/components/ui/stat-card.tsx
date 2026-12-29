@@ -24,6 +24,7 @@ export function StatCard({
   tone = 'blue',
   layout = 'row',
   money,
+  testId,
 }: {
   label: string;
   value: ReactNode;
@@ -37,6 +38,7 @@ export function StatCard({
   layout?: 'row' | 'stacked';
   /** A money amount: smaller figures, never split, always stacked. */
   money?: boolean;
+  testId?: string;
 }) {
   const body = (
     <>
@@ -56,6 +58,7 @@ export function StatCard({
     className: cn('kit-stat', money && 'kit-stat-money', className),
     'data-layout': money ? 'stacked' : layout,
     'data-slot': 'stat-card',
+    'data-testid': testId,
   };
   if (href) {
     return (

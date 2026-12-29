@@ -5,8 +5,8 @@ import { EmptyState } from '@/components/states/empty-state';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
+import { Panel } from '@/components/ui/panel';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
@@ -26,7 +26,15 @@ export function PagedList<T extends { id: string }>({
 }: {
   endpoint: string;
   initial: Page<T> | null;
-  words: { title: string; description: string; search: string; empty: string; emptyAll: string };
+  words: {
+    title: string;
+    description: string;
+    search: string;
+    /** Short enough to be read whole on a phone; `search` stays the field's name. */
+    placeholder: string;
+    empty: string;
+    emptyAll: string;
+  };
   columns: DataTableColumn<T>[];
 }) {
   const [data, setData] = useState(initial);
@@ -81,18 +89,25 @@ export function PagedList<T extends { id: string }>({
   }
   const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
   return (
-    <div className="section-stack content-container-inner">
-      <PageHeader title={words.title} description={words.description} />
-      <SearchBox
-        label={words.search}
-        placeholder={words.search}
-        value={q}
-        maxLength={60}
-        onChange={(event) => {
-          setQ(event.target.value);
-          setPage(1);
-        }}
-      />
+    <Panel
+      table
+      title={words.title}
+      hint={words.description}
+      className="billing-list billing-paged"
+      action={
+        <SearchBox
+          className="billing-panel-search"
+          label={words.search}
+          placeholder={words.placeholder}
+          value={q}
+          maxLength={60}
+          onChange={(event) => {
+            setQ(event.target.value);
+            setPage(1);
+          }}
+        />
+      }
+    >
       {failed ? <Alert tone="danger">{staffCopy.billingArea.bills.loadError}</Alert> : null}
       {data.items.length === 0 ? (
         <EmptyState title={q ? words.empty : words.emptyAll} />
@@ -119,6 +134,6 @@ export function PagedList<T extends { id: string }>({
           />
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

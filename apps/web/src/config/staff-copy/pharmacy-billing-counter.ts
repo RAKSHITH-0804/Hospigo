@@ -5,7 +5,9 @@ export const pharmacyBillingCounterCopy = {
     'Search a medicine, add it to the basket, take the payment and make the bill. To bill a doctor’s prescription, open it from Prescriptions.',
   description: 'Search a medicine, set the quantity, take the payment and make the bill.',
   back: 'Back to Pharmacy',
+  shortcuts: { prescriptions: 'Prescriptions', bills: 'Bills' },
   search: {
+    title: 'Add medicines',
     label: 'Find a medicine',
     placeholder: 'Name, code or scan a code',
     hint: 'Type at least 2 letters. Enter adds the first match.',
@@ -65,6 +67,7 @@ export const pharmacyBillingCounterCopy = {
   },
   totals: {
     title: 'Bill',
+    items: 'Items',
     mrp: 'Price before discount',
     discount: 'Discount',
     taxable: 'Amount before GST',

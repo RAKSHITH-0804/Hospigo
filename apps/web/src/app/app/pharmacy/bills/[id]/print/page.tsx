@@ -7,6 +7,8 @@ import { BillSheet } from '@/components/pharmacy/bill-sheet';
 import { PrintButton } from '@/components/patients/print-button';
 import { AutoPrint } from '@/components/print/auto-print';
 import { EmptyState } from '@/components/states/empty-state';
+import { PaperPreview } from '@/components/pharmacy/paper-preview';
+import { PageHeader } from '@/components/ui/page-header';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
@@ -71,36 +73,50 @@ export default async function BillPrintPage({
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
       <PrintPageNoMargin />
       {data.layout !== 'TEXT' ? <style>{pharmacyPrintConfig.billPageCss}</style> : null}
-      <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
-        <PrintButton label={copy.print.print} />
-        <span className="type-label">{copy.print.layoutLabel}</span>
-        {LAYOUTS.map((l) => (
-          <Link
-            key={l}
-            href={`${billPrintHref(id)}?layout=${l}`}
-            className={buttonVariants({
-              variant: l === data.layout ? 'default' : 'outline',
-              size: 'sm',
-            })}
-            aria-current={l === data.layout ? 'true' : undefined}
-          >
-            {l === 'TEXT' ? copy.detail.printText : copy.detail.printBill}
-          </Link>
-        ))}
-        <Link
-          href={pharmacyTabHref('bills')}
-          className="type-label text-primary underline-offset-4 hover:underline"
-        >
-          {copy.print.back}
-        </Link>
+      <div className="no-print">
+        <PageHeader
+          title={copy.print.pageTitle}
+          actions={
+            <>
+              <Link
+                href={pharmacyTabHref('bills')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {copy.print.back}
+              </Link>
+              <PrintButton label={copy.print.print} />
+            </>
+          }
+        />
       </div>
       {auto ? <AutoPrint delayMs={pharmacyPrintConfig.autoPrintDelayMs} /> : null}
-      <BillSheet
-        data={data}
-        logoId={logoId}
-        hospitalName={session.hospitalName}
-        branchName={session.activeBranchName}
-      />
+      <PaperPreview
+        tools={
+          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+            <span className="type-label">{copy.print.layoutLabel}</span>
+            {LAYOUTS.map((l) => (
+              <Link
+                key={l}
+                href={`${billPrintHref(id)}?layout=${l}`}
+                className={buttonVariants({
+                  variant: l === data.layout ? 'default' : 'outline',
+                  size: 'sm',
+                })}
+                aria-current={l === data.layout ? 'true' : undefined}
+              >
+                {l === 'TEXT' ? copy.detail.printText : copy.detail.printBill}
+              </Link>
+            ))}
+          </div>
+        }
+      >
+        <BillSheet
+          data={data}
+          logoId={logoId}
+          hospitalName={session.hospitalName}
+          branchName={session.activeBranchName}
+        />
+      </PaperPreview>
     </div>
   );
 }

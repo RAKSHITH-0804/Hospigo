@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { StockPicker } from '@/components/pharmacy/stock-picker';
 import { StockHint } from '@/components/pharmacy/stock-hint';
+import { Panel } from '@/components/ui/panel';
 import { staffCopy } from '@/config/staff-copy';
 import { listMedicines } from '@/lib/pharmacy/client';
 
@@ -31,11 +32,7 @@ export function DashboardStockSearch() {
   }
 
   return (
-    <section className="pd-card form-card-scope" aria-labelledby="pd-search-title">
-      <h2 id="pd-search-title" className="type-section-title">
-        {copy.title}
-      </h2>
-      <p className="type-small text-muted-foreground">{copy.hint}</p>
+    <Panel title={copy.title} hint={copy.hint} className="pd-panel form-card-scope">
       <StockPicker<Found>
         label={copy.label}
         placeholder={copy.placeholder}
@@ -55,6 +52,6 @@ export function DashboardStockSearch() {
           <StockHint medicineId={picked.id} />
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }

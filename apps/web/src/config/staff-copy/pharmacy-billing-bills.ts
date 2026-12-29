@@ -25,6 +25,7 @@ export const pharmacyBillingBillsCopy = {
     total: 'Total',
     paid: 'Paid',
     status: 'Payment',
+    action: 'Action',
   },
   walkIn: 'Walk-in',
   open: 'Open',

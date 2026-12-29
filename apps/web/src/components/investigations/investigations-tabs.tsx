@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { buttonVariants } from '@/components/ui/button';
 import {
   INVESTIGATIONS_HREF,
   type InvestigationsAccess,
   type InvestigationsTab,
 } from '@/config/investigations';
 import { staffCopy } from '@/config/staff-copy';
-import { cn } from '@/lib/utils';
 
 const copy = staffCopy.investigations.tabs;
 
@@ -40,10 +38,7 @@ export function InvestigationsTabs({
             item.tab === 'bill' ? INVESTIGATIONS_HREF : `${INVESTIGATIONS_HREF}?tab=${item.tab}`
           }
           aria-current={active === item.tab ? 'page' : undefined}
-          className={cn(
-            buttonVariants({ variant: active === item.tab ? 'default' : 'outline' }),
-            'touch-target',
-          )}
+          className="investigations-tab touch-target"
         >
           {item.label}
         </Link>

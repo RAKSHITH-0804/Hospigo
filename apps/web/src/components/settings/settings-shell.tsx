@@ -49,7 +49,10 @@ export function SettingsShell({
   children: ReactNode;
 }) {
   const activeSection = sections.find((section) => section.id === activeId);
-  const title = activeSection ? staffCopy.settings.sections[activeSection.copyKey] : '';
+  const title = activeSection
+    ? (staffCopy.settings.pageHeadings[activeSection.copyKey] ??
+      staffCopy.settings.sections[activeSection.copyKey])
+    : '';
   const inSettings = area === 'settings';
   const categories = inSettings ? categorizeSettingsSections(sections) : [];
   const category = categories.find((c) => c.sections.some((s) => s.id === activeId));

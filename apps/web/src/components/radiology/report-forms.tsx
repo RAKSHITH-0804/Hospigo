@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField, TextareaField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { radiologyReportConfig } from '@/config/radiology-reports';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -104,6 +105,7 @@ export function ReportUploadForm({
       <fieldset disabled={saving} className="section-stack">
         <InputField
           label={copy.fileLabel}
+          required
           hint={fill(copy.fileHint, { size: megabytes })}
           type="file"
           accept={radiologyReportConfig.accept}
@@ -115,8 +117,9 @@ export function ReportUploadForm({
         {/* the chooser cuts a long name short, so the chosen name is repeated here where it can wrap */}
         {file ? <p className="type-small min-w-0 break-all">{file.name}</p> : null}
         {replacing ? (
-          <InputField
+          <TextareaField
             label={copy.reasonLabel}
+            required
             hint={copy.reasonHint}
             value={reason}
             maxLength={300}
@@ -125,14 +128,14 @@ export function ReportUploadForm({
           />
         ) : null}
       </fieldset>
-      <div className="cluster">
-        <Button type="submit" className="touch-target" disabled={saving || !file || !reasonOk}>
-          {saving ? copy.saving : replacing ? copy.saveReplace : copy.save}
-        </Button>
+      <FormActions footer>
         <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
           {copy.cancel}
         </Button>
-      </div>
+        <Button type="submit" className="touch-target" disabled={saving || !file || !reasonOk}>
+          {saving ? copy.saving : replacing ? copy.saveReplace : copy.save}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -237,6 +240,7 @@ export function ReportTypedForm({
       <fieldset disabled={saving || loading} className="section-stack">
         <TextareaField
           label={copy.findingsLabel}
+          required
           hint={copy.findingsHint}
           value={findings}
           maxLength={20000}
@@ -244,14 +248,16 @@ export function ReportTypedForm({
         />
         <TextareaField
           label={copy.impressionLabel}
+          required
           hint={copy.impressionHint}
           value={impression}
           maxLength={5000}
           onChange={(event) => setImpression(event.target.value)}
         />
         {editing ? (
-          <InputField
+          <TextareaField
             label={copy.typedReasonLabel}
+            required
             hint={copy.reasonHint}
             value={reason}
             maxLength={300}
@@ -260,14 +266,14 @@ export function ReportTypedForm({
           />
         ) : null}
       </fieldset>
-      <div className="cluster">
-        <Button type="submit" className="touch-target" disabled={saving || !ready}>
-          {saving ? copy.typedSaving : editing ? copy.saveTypedEdit : copy.saveTyped}
-        </Button>
+      <FormActions footer>
         <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
           {copy.cancel}
         </Button>
-      </div>
+        <Button type="submit" className="touch-target" disabled={saving || !ready}>
+          {saving ? copy.typedSaving : editing ? copy.saveTypedEdit : copy.saveTyped}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -300,9 +306,9 @@ export function ReportVersionsList({ studyId, canRead }: { studyId: string; canR
       {items && items.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.noVersions}</p>
       ) : null}
-      <ul className="flex flex-col gap-[var(--space-3)]">
+      <ul className="rad-versions">
         {(items ?? []).map((v) => (
-          <li key={v.id} className="flex flex-col gap-[var(--space-1)]">
+          <li key={v.id}>
             <p className="type-label-strong">
               {fill(copy.versionRow, {
                 version: v.version,

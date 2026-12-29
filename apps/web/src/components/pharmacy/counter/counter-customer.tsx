@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
-import { FilterTabs } from '@/components/ui/filter-tabs';
 import { FormGrid } from '@/components/ui/form-blocks';
 import { SearchBox } from '@/components/ui/search-box';
+import { Segmented } from '@/components/ui/segmented';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { billingGet } from '@/lib/pharmacy/billing-api';
@@ -99,9 +99,9 @@ export function CounterCustomerBox({
         {copy.title}
       </h2>
       {canPickCustomer ? (
-        <FilterTabs
+        <Segmented
           label={copy.modeLabel}
-          items={[
+          options={[
             { value: 'walkin', label: copy.modes.walkin },
             { value: 'saved', label: copy.modes.saved },
             { value: 'staff', label: copy.modes.staff },

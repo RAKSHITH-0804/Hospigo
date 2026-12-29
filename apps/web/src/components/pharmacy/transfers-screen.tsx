@@ -38,6 +38,8 @@ import type {
   TransferStatus,
   TransferSummary,
 } from '@/lib/pharmacy/transfer-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.transfers;
 const paging = staffCopy.pagination;
@@ -148,34 +150,36 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
   ];
 
   return (
-    <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
-      {notices.map((n) => (
-        <Alert key={n.id} tone="warning" title={copy.notices.title}>
-          <span>
-            {(copy.notices[n.kind] ?? '')
-              .replace('{lines}', String(n.details.linesShort ?? 0))
-              .replace('{units}', String(n.details.unitsShort ?? 0))}
-          </span>{' '}
-          {n.referenceId ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setOpenId(n.referenceId)}
-            >
-              {copy.notices.open}
-            </Button>
-          ) : null}{' '}
-          <Button type="button" size="sm" variant="outline" onClick={() => void onRead(n.id)}>
-            {copy.notices.markRead}
-          </Button>
-        </Alert>
-      ))}
-      <FormActions className="page-toolbar">
+    <Panel title={copy.title} hint={copy.description} table>
+      <PageActions>
         <Button type="button" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <NewIcon />
           {copy.newButton}
         </Button>
+      </PageActions>
+      <div className="ph-panel-body">
+        {notices.map((n) => (
+          <Alert key={n.id} tone="warning" title={copy.notices.title}>
+            <span>
+              {(copy.notices[n.kind] ?? '')
+                .replace('{lines}', String(n.details.linesShort ?? 0))
+                .replace('{units}', String(n.details.unitsShort ?? 0))}
+            </span>{' '}
+            {n.referenceId ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setOpenId(n.referenceId)}
+              >
+                {copy.notices.open}
+              </Button>
+            ) : null}{' '}
+            <Button type="button" size="sm" variant="outline" onClick={() => void onRead(n.id)}>
+              {copy.notices.markRead}
+            </Button>
+          </Alert>
+        ))}
         <FilterTabs
           label={copy.boxLabel}
           items={BOXES.map((value) => ({ value, label: copy.boxes[value] ?? value }))}
@@ -185,46 +189,46 @@ export function TransfersScreen({ activeBranchId }: { activeBranchId: string }) 
             setPage(1);
           }}
         />
-      </FormActions>
-      {error && !data ? (
-        <ErrorState message={error} onRetry={reload} />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{copy.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={data ? data.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {creating ? (
-        <NewTransferModal
-          onClose={() => setCreating(false)}
-          onSent={(id) => {
-            setCreating(false);
-            reload();
-            setOpenId(id);
-          }}
+        {error && !data ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : !data ? (
+          <p className="type-label text-muted-foreground">{copy.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">{copy.empty}</p>
+        ) : (
+          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
+        )}
+        <Pagination
+          page={data ? data.page : 1}
+          totalPages={totalPages}
+          total={data ? data.total : 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
         />
-      ) : null}
-      {openId ? (
-        <TransferModal
-          id={openId}
-          activeBranchId={activeBranchId}
-          onClose={() => setOpenId(null)}
-          onChanged={reload}
-        />
-      ) : null}
-    </div>
+        {creating ? (
+          <NewTransferModal
+            onClose={() => setCreating(false)}
+            onSent={(id) => {
+              setCreating(false);
+              reload();
+              setOpenId(id);
+            }}
+          />
+        ) : null}
+        {openId ? (
+          <TransferModal
+            id={openId}
+            activeBranchId={activeBranchId}
+            onClose={() => setOpenId(null)}
+            onChanged={reload}
+          />
+        ) : null}
+      </div>
+    </Panel>
   );
 }
 
@@ -609,15 +613,15 @@ function TransferModal({
             )
           ) : null}
           {message ? <Alert tone="danger">{message}</Alert> : null}
-          <div className="cluster">
+          <div className="ph-dialog-foot">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {d.close}
+            </Button>
             {incoming && detail.status === 'IN_TRANSIT' ? (
               <Button type="button" onClick={() => void onConfirm()} disabled={busy}>
                 {busy ? d.confirming : d.confirm}
               </Button>
             ) : null}
-            <Button type="button" variant="outline" onClick={onClose}>
-              {d.close}
-            </Button>
           </div>
         </div>
       )}

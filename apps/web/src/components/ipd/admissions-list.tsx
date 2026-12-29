@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Banknote, BedDouble, Clock, Plus, ShieldCheck, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -10,8 +11,11 @@ import { SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
+import { Panel } from '@/components/ui/panel';
 import { SearchBox } from '@/components/ui/search-box';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
+import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -112,10 +116,20 @@ export function AdmissionsList({
       : r.status === 'DISCHARGED' || r.status === 'CANCELLED'
         ? ''
         : copy.waitingBed;
+  // only the person is bold in a row (the design): the rest is plain with a quiet second line
+  const lines = (main: string, quiet?: string) => (
+    <span className="ui-two-line">
+      <span>{main}</span>
+      {quiet ? <small>{quiet}</small> : null}
+    </span>
+  );
   const admittedOf = (r: AdmissionListItem) =>
-    r.status === 'ADMITTED' || r.status === 'DISCHARGE_REQUESTED'
-      ? `${formatDateAndTime(r.admittedAt)} · ${fill(copy.day, { n: String(stayDay(r.admittedAt)) })}`
-      : formatDateAndTime(r.admittedAt);
+    lines(
+      formatDateAndTime(r.admittedAt),
+      r.status === 'ADMITTED' || r.status === 'DISCHARGE_REQUESTED'
+        ? fill(copy.day, { n: String(stayDay(r.admittedAt)) })
+        : undefined,
+    );
 
   const columns: DataTableColumn<AdmissionListItem>[] = [
     {
@@ -123,7 +137,7 @@ export function AdmissionsList({
       header: copy.ipNumber,
       nowrap: true,
       cell: (r) => (
-        <Link href={`/app/ipd/admissions/${r.id}`} className="underline">
+        <Link href={`/app/ipd/admissions/${r.id}`} className="ui-name-link">
           {r.ipNumber}
         </Link>
       ),
@@ -131,25 +145,13 @@ export function AdmissionsList({
     {
       id: 'patient',
       header: copy.patient,
-      cell: (r) => (
-        <>
-          <span className="type-label-strong">{r.patientName}</span>
-          <span className="type-small text-muted-foreground"> {r.uhid}</span>
-        </>
-      ),
+      cell: (r) => <TwoLine primary={r.patientName} secondary={r.uhid} />,
     },
     { id: 'admitted', header: copy.admitted, cell: admittedOf, hideOnPhone: true },
     {
       id: 'bed',
       header: copy.bed,
-      cell: (r) => (
-        <>
-          {bedOf(r)}
-          {r.bed ? (
-            <span className="type-small text-muted-foreground"> {r.bed.categoryName}</span>
-          ) : null}
-        </>
-      ),
+      cell: (r) => (r.bed ? lines(bedOf(r), r.bed.categoryName) : bedOf(r)),
     },
     {
       id: 'doctor',
@@ -191,7 +193,7 @@ export function AdmissionsList({
     },
     {
       id: 'open',
-      header: '',
+      header: copy.action,
       align: 'end',
       cell: (r) => (
         <Link
@@ -215,21 +217,42 @@ export function AdmissionsList({
         actions={
           canAdmit ? (
             <Link href="/app/ipd/admissions/new" className={buttonVariants()}>
+              <Plus aria-hidden="true" />
               {copy.newAdmission}
             </Link>
           ) : null
         }
       />
-      <div className="stat-grid">
-        {initial ? <StatCard label={copy.inHospitalNow} value={initial.total} /> : null}
-        {counts ? <StatCard label={copy.admittedToday} value={counts.admittedToday} /> : null}
-        {counts ? <StatCard label={copy.waiting} value={counts.waiting} /> : null}
-        {initial ? <StatCard label={copy.insured} value={initial.insuredInHospital} /> : null}
-        {initial?.depositsHeldPaise !== undefined ? (
-          <StatCard label={copy.depositsHeld} value={formatPaise(initial.depositsHeldPaise)} />
+      <StatRow>
+        {initial ? (
+          <StatCard icon={<BedDouble />} label={copy.inHospitalNow} value={initial.total} />
         ) : null}
-      </div>
-      <div className="kit-toolbar">
+        {counts ? (
+          <StatCard icon={<Users />} label={copy.admittedToday} value={counts.admittedToday} />
+        ) : null}
+        {counts ? (
+          <StatCard icon={<Clock />} tone="amber" label={copy.waiting} value={counts.waiting} />
+        ) : null}
+        {initial ? (
+          <StatCard
+            icon={<ShieldCheck />}
+            tone="violet"
+            label={copy.insured}
+            value={initial.insuredInHospital}
+          />
+        ) : null}
+        {initial?.depositsHeldPaise !== undefined ? (
+          <StatCard
+            icon={<Banknote />}
+            tone="green"
+            money
+            label={copy.depositsHeld}
+            value={formatPaise(initial.depositsHeldPaise)}
+          />
+        ) : null}
+      </StatRow>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <Panel title={copy.title} table className="ipd-list">
         <FilterTabs
           label={copy.statusLabel}
           value={filter.status}
@@ -240,57 +263,51 @@ export function AdmissionsList({
             { value: 'all', label: copy.filterAll },
           ]}
         />
-        <SelectField
-          label={copy.doctor}
-          value={filter.doctorId}
-          narrow
-          onChange={(e) => change({ doctorId: e.target.value })}
-        >
-          <option value="">{copy.allDoctors}</option>
-          {doctors.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </SelectField>
-        {categories.length > 0 ? (
+        <div className="ipd-tools">
           <SelectField
-            label={copy.category}
-            value={filter.categoryId}
-            narrow
-            onChange={(e) => change({ categoryId: e.target.value })}
+            label={copy.doctor}
+            hideLabel
+            value={filter.doctorId}
+            onChange={(e) => change({ doctorId: e.target.value })}
           >
-            <option value="">{copy.allCategories}</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+            <option value="">{copy.allDoctors}</option>
+            {doctors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
               </option>
             ))}
           </SelectField>
-        ) : null}
-        <SelectField
-          label={copy.billing}
-          value={filter.billing}
-          narrow
-          onChange={(e) => change({ billing: e.target.value })}
-        >
-          <option value="">{copy.allBilling}</option>
-          <option value="insurance">{staffCopy.ipd.admit.insurance}</option>
-          <option value="selfpay">{staffCopy.ipd.admit.selfPay}</option>
-        </SelectField>
-      </div>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {/* the page title already says Admissions: the card is named for screen readers only */}
-      <section className="form-card" aria-label={copy.title}>
-        <div className="form-card-head">
-          <div className="ipd-search">
-            <SearchBox
-              label={copy.search}
-              placeholder={copy.searchHint}
-              value={filter.q}
-              onChange={(e) => change({ q: e.target.value })}
-            />
-          </div>
+          {categories.length > 0 ? (
+            <SelectField
+              label={copy.category}
+              hideLabel
+              value={filter.categoryId}
+              onChange={(e) => change({ categoryId: e.target.value })}
+            >
+              <option value="">{copy.allCategories}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectField>
+          ) : null}
+          <SelectField
+            label={copy.billing}
+            hideLabel
+            value={filter.billing}
+            onChange={(e) => change({ billing: e.target.value })}
+          >
+            <option value="">{copy.allBilling}</option>
+            <option value="insurance">{staffCopy.ipd.admit.insurance}</option>
+            <option value="selfpay">{staffCopy.ipd.admit.selfPay}</option>
+          </SelectField>
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.searchHint}
+            value={filter.q}
+            onChange={(e) => change({ q: e.target.value })}
+          />
         </div>
         {data && data.items.length === 0 ? <p className="type-label">{copy.empty}</p> : null}
         {data && data.items.length > 0 ? (
@@ -315,7 +332,7 @@ export function AdmissionsList({
             onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
           />
         ) : null}
-      </section>
+      </Panel>
     </div>
   );
 }

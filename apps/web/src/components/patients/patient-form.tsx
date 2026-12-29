@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { TriangleAlert } from 'lucide-react';
+import { Hospital, Search, TriangleAlert, User, Users } from 'lucide-react';
 import {
   Fragment,
   useCallback,
@@ -19,7 +19,10 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
+import { Workspace } from '@/components/ui/workspace';
+import { PatientLookup } from '@/components/patients/patient-lookup';
 import { citiesOfState, INDIA_STATE_NAMES } from '@/data/india-states-cities';
 import { hospitalTodayIso } from '@/lib/dates/calendar';
 import {
@@ -61,6 +64,7 @@ import type {
   FormConfigResponse,
   NextUhidResponse,
   PatientDetail,
+  PatientListItem,
   PatientSearchResponse,
 } from '@/lib/patients/types';
 import {
@@ -93,6 +97,8 @@ type Props = ({ mode: 'register'; patientId?: undefined } | { mode: 'edit'; pati
   title: string;
   backHref: string;
   boot?: PatientFormBoot;
+  /** The latest patients, for the lookup beside the registration form (absent: no lookup). */
+  recent?: readonly PatientListItem[];
 };
 
 function bootState(boot: PatientFormBoot | undefined) {
@@ -127,6 +133,7 @@ function wrapCell(field: FormConfigField, node: ReactNode, span?: number, key?: 
       key={key ?? field.key ?? field.code ?? String(cells)}
       className="patient-form-cell"
       data-span={String(cells)}
+      data-field={key ?? patientFormFieldId(field)}
     >
       {node}
     </div>
@@ -178,7 +185,7 @@ function isValidEmail(value: string): boolean {
 }
 
 export function PatientForm(props: Props) {
-  const { mode, patientId, title, backHref, boot } = props;
+  const { mode, patientId, title, backHref, boot, recent } = props;
   const router = useRouter();
   const [seed] = useState(() => bootState(boot));
   const [phase, setPhase] = useState<Phase>(seed?.phase ?? 'loading');
@@ -621,31 +628,13 @@ export function PatientForm(props: Props) {
 
   const cancelHref = mode === 'edit' && patientId ? recordHref(patientId) : '/app/patients';
 
-  const headerActions = (
-    <>
-      {mode === 'register' && nextUhid ? (
-        <div className="next-uhid-box" data-testid="next-uhid">
-          <div>
-            <p className="next-uhid-label">{formCopy.nextUhidLabel}</p>
-            <p className="next-uhid-note">{formCopy.nextUhidNote}</p>
-          </div>
-          <b className="next-uhid-value" data-testid="next-uhid-value">
-            {nextUhid}
-          </b>
-        </div>
-      ) : null}
-      <Link href={cancelHref} className={cn(buttonVariants({ variant: 'outline' }))}>
-        {formCopy.cancel}
+  const headerActions =
+    mode === 'register' ? (
+      <Link href="/app/patients" className={cn(buttonVariants({ variant: 'outline' }))}>
+        <Search aria-hidden="true" />
+        {formCopy.searchExisting}
       </Link>
-      <Button type="submit" form={PATIENT_FORM_ELEMENT_ID} disabled={submitting}>
-        {submitting
-          ? formCopy.submitting
-          : mode === 'edit'
-            ? formCopy.submitSave
-            : formCopy.submitRegister}
-      </Button>
-    </>
-  );
+    ) : undefined;
   const headerDescription = mode === 'register' ? formCopy.registerLead : undefined;
 
   if (phase === 'loading') {
@@ -1021,153 +1010,189 @@ export function PatientForm(props: Props) {
         : formCopy.sectionAddress;
   }
 
+  function blockIcon(block: (typeof FORM_BLOCKS)[number]['id']): ReactNode {
+    const Icon = block === 'PATIENT' ? User : block === 'KIN' ? Users : Hospital;
+    return <Icon aria-hidden="true" />;
+  }
+
   return (
     <div className="flex flex-col gap-[var(--space-4)]">
-      <PageHeader
-        title={title}
-        description={headerDescription}
-        backHref={backHref}
-        actions={headerActions}
-      />
-      <Card>
-        <CardContent>
-          <form
-            id={PATIENT_FORM_ELEMENT_ID}
-            onSubmit={onSubmit}
-            noValidate
-            className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
-            aria-busy={submitting || undefined}
-          >
-            {summaryCount ? (
-              <p role="alert" className="type-label-strong text-destructive">
-                {formCopy.validationSummary.replace('{count}', String(summaryCount))}
-              </p>
-            ) : null}
-            {formError ? (
-              <p role="alert" className="type-label-strong text-destructive">
-                {formError}
-              </p>
-            ) : null}
-            {sessionPrompt ? (
-              <div
-                role="alert"
-                className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
-              >
-                <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
-                <p>{formCopy.sessionExpiredBody}</p>
-                <a
-                  href={sessionConfig.loginPath}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-primary underline"
+      <PageHeader title={title} description={headerDescription} actions={headerActions} />
+      <Workspace layout="main-side">
+        <Card>
+          <CardContent>
+            <form
+              id={PATIENT_FORM_ELEMENT_ID}
+              onSubmit={onSubmit}
+              noValidate
+              className="patient-form flex flex-col gap-[var(--space-form-section-gap)]"
+              aria-busy={submitting || undefined}
+            >
+              {summaryCount ? (
+                <p role="alert" className="type-label-strong text-destructive">
+                  {formCopy.validationSummary.replace('{count}', String(summaryCount))}
+                </p>
+              ) : null}
+              {formError ? (
+                <p role="alert" className="type-label-strong text-destructive">
+                  {formError}
+                </p>
+              ) : null}
+              {sessionPrompt ? (
+                <div
+                  role="alert"
+                  className="type-label flex flex-col gap-[var(--space-2)] text-destructive"
                 >
-                  {formCopy.signInAgain}
-                </a>
-              </div>
-            ) : null}
+                  <p className="font-medium text-foreground">{formCopy.sessionExpiredTitle}</p>
+                  <p>{formCopy.sessionExpiredBody}</p>
+                  <a
+                    href={sessionConfig.loginPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline"
+                  >
+                    {formCopy.signInAgain}
+                  </a>
+                </div>
+              ) : null}
 
-            {mode === 'edit' ? (
-              <div className="settings-field-narrow">
-                <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly />
-              </div>
-            ) : null}
+              {mode === 'edit' ? (
+                <div className="patient-form-section">
+                  <InputField label={formCopy.uhidReadOnly} value={uhid} readOnly />
+                </div>
+              ) : null}
 
-            {FORM_BLOCKS.map((block) => {
-              const content = renderBlock(block.id);
-              if (!content) {
-                return null;
-              }
-              return (
-                <section
-                  key={block.id}
-                  aria-labelledby={`patient-section-${block.id}`}
-                  className="patient-form-section"
-                >
-                  <h2 id={`patient-section-${block.id}`} className="patient-form-section-title">
-                    {blockTitle(block.id)}
-                  </h2>
-                  {block.id === 'PATIENT' && mode === 'register' && phoneMatches.length > 0 ? (
-                    <div
-                      className="patient-match-strip"
-                      role="status"
-                      aria-labelledby="patient-already-title"
-                      data-testid="patient-already-panel"
+              {FORM_BLOCKS.map((block) => {
+                const content = renderBlock(block.id);
+                if (!content) {
+                  return null;
+                }
+                return (
+                  <section
+                    key={block.id}
+                    aria-labelledby={`patient-section-${block.id}`}
+                    className="patient-form-section"
+                  >
+                    <h2
+                      id={`patient-section-${block.id}`}
+                      className="patient-form-section-title ui-form-section-title"
                     >
-                      <TriangleAlert aria-hidden="true" className="patient-match-icon" />
-                      <div className="patient-match-body">
-                        <p id="patient-already-title" className="type-label-strong">
-                          {phoneMatches.length === 1
-                            ? formCopy.alreadyOne
-                            : formCopy.alreadyMany.replace('{n}', String(phoneMatches.length))}
-                        </p>
-                        <ul className="patient-already-list">
-                          {phoneMatches.map((p) => (
-                            <li key={p.id} className="patient-already-item">
-                              <div className="patient-already-who">
-                                <span className="type-label-strong">{p.name}</span>
-                                <span className="type-small text-muted-foreground">
-                                  {p.uhid} · {genderLabel(p.gender)} · {ageDisplay(p)}
-                                </span>
-                              </div>
-                              <div className="patient-already-actions">
-                                <Link
-                                  href={recordHref(p.id)}
-                                  aria-label={formCopy.alreadyOpenAria.replace('{name}', p.name)}
-                                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-                                >
-                                  {formCopy.alreadyOpen}
-                                </Link>
-                                <Link
-                                  href={newVisitPath(p.id)}
-                                  aria-label={formCopy.alreadyVisitAria.replace('{name}', p.name)}
-                                  className={cn(buttonVariants({ size: 'sm' }))}
-                                >
-                                  {formCopy.alreadyVisit}
-                                </Link>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                        <p className="type-small text-muted-foreground">
-                          {formCopy.alreadySame} {formCopy.alreadyShared}
-                        </p>
+                      {blockIcon(block.id)}
+                      {blockTitle(block.id)}
+                    </h2>
+                    {block.id === 'PATIENT' && mode === 'register' && phoneMatches.length > 0 ? (
+                      <div
+                        className="patient-match-strip"
+                        role="status"
+                        aria-labelledby="patient-already-title"
+                        data-testid="patient-already-panel"
+                      >
+                        <TriangleAlert aria-hidden="true" className="patient-match-icon" />
+                        <div className="patient-match-body">
+                          <p id="patient-already-title" className="type-label-strong">
+                            {phoneMatches.length === 1
+                              ? formCopy.alreadyOne
+                              : formCopy.alreadyMany.replace('{n}', String(phoneMatches.length))}
+                          </p>
+                          <ul className="patient-already-list">
+                            {phoneMatches.map((p) => (
+                              <li key={p.id} className="patient-already-item">
+                                <div className="patient-already-who">
+                                  <span className="type-label-strong">{p.name}</span>
+                                  <span className="type-small text-muted-foreground">
+                                    {p.uhid} · {genderLabel(p.gender)} · {ageDisplay(p)}
+                                  </span>
+                                </div>
+                                <div className="patient-already-actions">
+                                  <Link
+                                    href={recordHref(p.id)}
+                                    aria-label={formCopy.alreadyOpenAria.replace('{name}', p.name)}
+                                    className={cn(
+                                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                                    )}
+                                  >
+                                    {formCopy.alreadyOpen}
+                                  </Link>
+                                  <Link
+                                    href={newVisitPath(p.id)}
+                                    aria-label={formCopy.alreadyVisitAria.replace('{name}', p.name)}
+                                    className={cn(buttonVariants({ size: 'sm' }))}
+                                  >
+                                    {formCopy.alreadyVisit}
+                                  </Link>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="type-small text-muted-foreground">
+                            {formCopy.alreadySame} {formCopy.alreadyShared}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
-                  {content}
-                </section>
-              );
-            })}
+                    ) : null}
+                    {content}
+                  </section>
+                );
+              })}
 
-            {duplicates ? (
-              <section
-                aria-labelledby="patient-duplicate-title"
-                className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
+              {duplicates ? (
+                <section
+                  aria-labelledby="patient-duplicate-title"
+                  className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border bg-accent p-[var(--space-3)]"
+                >
+                  <div>
+                    <p id="patient-duplicate-title" className="type-label-strong">
+                      {copy.duplicate.title}
+                    </p>
+                    <p className="type-label">{copy.duplicate.description}</p>
+                  </div>
+                  <DataTable
+                    columns={duplicateColumns}
+                    rows={duplicates}
+                    ariaLabel={copy.duplicate.title}
+                  />
+                  <div className="flex flex-wrap justify-end gap-[var(--space-2)]">
+                    <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
+                      {copy.duplicate.cancel}
+                    </Button>
+                    <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
+                      {copy.duplicate.registerAnyway}
+                    </Button>
+                  </div>
+                </section>
+              ) : null}
+              <FormActions
+                footer
+                info={
+                  mode === 'register' && nextUhid ? (
+                    <div className="next-uhid-box" data-testid="next-uhid">
+                      <div>
+                        <p className="next-uhid-label">{formCopy.nextUhidLabel}</p>
+                        <p className="next-uhid-note">{formCopy.nextUhidNote}</p>
+                      </div>
+                      <b className="next-uhid-value" data-testid="next-uhid-value">
+                        {nextUhid}
+                      </b>
+                    </div>
+                  ) : undefined
+                }
               >
-                <div>
-                  <p id="patient-duplicate-title" className="type-label-strong">
-                    {copy.duplicate.title}
-                  </p>
-                  <p className="type-label">{copy.duplicate.description}</p>
-                </div>
-                <DataTable
-                  columns={duplicateColumns}
-                  rows={duplicates}
-                  ariaLabel={copy.duplicate.title}
-                />
-                <div className="flex flex-wrap gap-[var(--space-2)]">
-                  <Button type="button" disabled={submitting} onClick={() => void submit(true)}>
-                    {copy.duplicate.registerAnyway}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => setDuplicates(null)}>
-                    {copy.duplicate.cancel}
-                  </Button>
-                </div>
-              </section>
-            ) : null}
-          </form>
-        </CardContent>
-      </Card>
+                <Link href={cancelHref} className={cn(buttonVariants({ variant: 'outline' }))}>
+                  {formCopy.cancel}
+                </Link>
+                <Button type="submit" form={PATIENT_FORM_ELEMENT_ID} disabled={submitting}>
+                  {submitting
+                    ? formCopy.submitting
+                    : mode === 'edit'
+                      ? formCopy.submitSave
+                      : formCopy.submitRegister}
+                </Button>
+              </FormActions>
+            </form>
+          </CardContent>
+        </Card>
+        {mode === 'register' && recent ? <PatientLookup recent={recent} /> : null}
+      </Workspace>
     </div>
   );
 }

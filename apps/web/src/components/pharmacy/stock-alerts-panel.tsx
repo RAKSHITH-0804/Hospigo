@@ -11,6 +11,7 @@ import { billingGet } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import type { LowStockRow, NearExpiryRow, Paged } from '@/lib/pharmacy/billing-types';
 import { oneIfOne } from '@/lib/pharmacy/plural';
+import { Panel } from '@/components/ui/panel';
 
 const lists = staffCopy.pharmacy.billing.lists;
 const paging = staffCopy.pagination;
@@ -80,25 +81,22 @@ function LowStock() {
     },
   ];
   return (
-    <section className="section-stack" aria-labelledby="pb-low-title" data-testid="pb-low-list">
-      <div>
-        <h2 id="pb-low-title" className="type-section-title">
-          {c.title}
-        </h2>
-        <p className="type-small text-muted-foreground">{c.hint}</p>
+    <Panel title={c.title} table testId="pb-low-list">
+      <p className="ph-panel-hint">{c.hint}</p>
+      <div className="ph-panel-body">
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {!data ? (
+          <p className="type-small text-muted-foreground">{lists.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-small text-muted-foreground">{c.empty}</p>
+        ) : (
+          <>
+            <DataTable columns={columns} rows={data.items} ariaLabel={c.title} stackOnPhone />
+            <Footer page={page} setPage={setPage} totalPages={totalPages} total={data.total} />
+          </>
+        )}
       </div>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {!data ? (
-        <p className="type-small text-muted-foreground">{lists.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-small text-muted-foreground">{c.empty}</p>
-      ) : (
-        <>
-          <DataTable columns={columns} rows={data.items} ariaLabel={c.title} stackOnPhone />
-          <Footer page={page} setPage={setPage} totalPages={totalPages} total={data.total} />
-        </>
-      )}
-    </section>
+    </Panel>
   );
 }
 
@@ -129,34 +127,29 @@ function NearExpiry() {
     },
   ];
   return (
-    <section className="section-stack" aria-labelledby="pb-near-title" data-testid="pb-near-list">
-      <div>
-        <h2 id="pb-near-title" className="type-section-title">
-          {c.title}
-        </h2>
-        <p className="type-small text-muted-foreground">
-          {c.hint.replace('{days}', String(data?.soonDays ?? ''))}
-        </p>
+    <Panel title={c.title} table testId="pb-near-list">
+      <p className="ph-panel-hint">{c.hint.replace('{days}', String(data?.soonDays ?? ''))}</p>
+      <div className="ph-panel-body">
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {!data ? (
+          <p className="type-small text-muted-foreground">{lists.loading}</p>
+        ) : rows.length === 0 ? (
+          <p className="type-small text-muted-foreground">{c.empty}</p>
+        ) : (
+          <>
+            <DataTable columns={columns} rows={rows} ariaLabel={c.title} stackOnPhone />
+            <Footer page={page} setPage={setPage} totalPages={totalPages} total={data.total} />
+          </>
+        )}
       </div>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {!data ? (
-        <p className="type-small text-muted-foreground">{lists.loading}</p>
-      ) : rows.length === 0 ? (
-        <p className="type-small text-muted-foreground">{c.empty}</p>
-      ) : (
-        <>
-          <DataTable columns={columns} rows={rows} ariaLabel={c.title} stackOnPhone />
-          <Footer page={page} setPage={setPage} totalPages={totalPages} total={data.total} />
-        </>
-      )}
-    </section>
+    </Panel>
   );
 }
 
 /** The low-stock and near-expiry lists of this branch, shown under the Stock overview. */
 export function StockAlertsPanel() {
   return (
-    <div className="grid gap-[var(--sp-5)] [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
+    <div className="ph-panel-pair">
       <LowStock />
       <NearExpiry />
     </div>

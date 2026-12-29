@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
 import { opdWebConfig } from '@/config/opd';
@@ -39,14 +40,16 @@ export async function PreviousVisits({
           .slice(0, limit)
       : [];
   return (
-    <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.previousHeading}>
-      <h2 className="section-heading">{copy.previousHeading}</h2>
+    <section className="ui-panel consult-panel consult-previous" aria-label={copy.previousHeading}>
+      <div className="ui-panel-head">
+        <h2 className="ui-panel-title">{copy.previousHeading}</h2>
+      </div>
       {visits.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.previousEmpty}</p>
+        <EmptyState compact title={copy.previousEmpty} />
       ) : (
-        <ul className="flex flex-col gap-[var(--space-2)]">
+        <ul className="consult-previous-list">
           {visits.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-center gap-[var(--space-3)]">
+            <li key={v.id} className="consult-previous-item">
               <span className="type-label">
                 {fill(copy.previousLine, {
                   date: formatDateOnly(v.visitDate),

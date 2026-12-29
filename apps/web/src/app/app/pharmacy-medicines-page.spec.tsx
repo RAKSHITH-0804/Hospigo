@@ -49,8 +49,8 @@ const copy = staffCopy.pharmacy;
 /** The page of one list (the sidebar links to ?tab=); no tab asks for the default, the first list the person may open. */
 const open = (tab?: string) =>
   PharmacyPage(tab ? { searchParams: Promise.resolve({ tab }) } : undefined);
-/** Each list is a page of its own with its name as the title (there is no tab bar any more). */
-const isOpen = (title: string) => screen.queryByRole('heading', { name: title }) !== null;
+/** Each list is a page of its own with its name as the title (the panel under it repeats the name, as designed). */
+const isOpen = (title: string) => screen.queryByRole('heading', { level: 1, name: title }) !== null;
 
 const medicines = {
   items: [

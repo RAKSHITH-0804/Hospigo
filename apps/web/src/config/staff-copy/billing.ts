@@ -4,14 +4,17 @@ export const billingCopy = {
     title: 'Billing',
     label: 'Billing sections',
     refunds: 'Refunds',
+    // the phone's tab row: four tabs on one line
+    duesTab: 'Dues',
   },
   tabs: {
     collection: 'Daily collection',
     refunds: 'Refunds and approvals',
     bills: 'Bills',
-    dues: 'Dues',
+    dues: 'Pharmacy dues',
   } as Record<string, string>,
   refunds: {
+    title: 'Refunds and approvals',
     opdTitle: 'OPD refund requests',
     ipdTitle: 'Inpatient deposit refunds',
     ipdDescription: 'Deposit refunds waiting for a decision, and those decided in the last 7 days.',
@@ -31,6 +34,7 @@ export const billingCopy = {
       title: 'Consultation bills',
       description: 'Consultation bills of this branch, newest first.',
       search: 'Search by bill number, receipt number, UHID or name',
+      placeholder: 'Bill, receipt, UHID or name',
       empty: 'No bill matches.',
       emptyAll: 'No consultation bill yet.',
     },
@@ -38,6 +42,7 @@ export const billingCopy = {
       title: 'Deposit receipts',
       description: 'Inpatient deposit receipts of this branch, newest first.',
       search: 'Search by receipt number, IP number, UHID or name',
+      placeholder: 'Receipt, IP no., UHID or name',
       empty: 'No receipt matches.',
       emptyAll: 'No deposit receipt yet.',
     },
@@ -57,9 +62,10 @@ export const billingCopy = {
     loadError: 'The list could not be loaded.',
   },
   dues: {
-    title: 'Dues',
+    title: 'Pharmacy dues',
   },
   collection: {
+    title: 'Daily collection',
     pharmacyTitle: 'Pharmacy',
     pharmacyNote:
       'Money taken at the pharmacy (sales and dues paid) less money returned. Sales on credit are not counted until paid.',
@@ -74,9 +80,9 @@ export const billingCopy = {
       FILTER:
         'Pharmacy money is not in this total: it cannot be split by doctor, department, bill type or test.',
     } as Record<string, string>,
-    overallTitle: 'All money of the day',
+    overallTitle: 'Collection by source',
     overallTitleLeftOut: 'Money of the day without pharmacy',
-    colSource: 'From',
+    colSource: 'Source',
     lines: {
       CONSULTATION: 'Consultation',
       INVESTIGATION: 'Lab and scans',

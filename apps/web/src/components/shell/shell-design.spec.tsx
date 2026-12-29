@@ -95,7 +95,7 @@ describe('the pages of a section in the sidebar', () => {
 describe('the icon beside a page title', () => {
   it('is chosen by the longest address', () => {
     expect(pageIconFor('/app')).toBe('dashboard');
-    expect(pageIconFor('/app/patients/1')).toBe('patients');
+    expect(pageIconFor('/app/patients/1')).toBe('profile');
     expect(pageIconFor('/admin/library')).toBe('library');
     expect(pageIconFor('/app/unknown')).toBeUndefined();
   });

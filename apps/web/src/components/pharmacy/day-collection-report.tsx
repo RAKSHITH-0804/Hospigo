@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Banknote, HandCoins, ReceiptIndianRupee, Smartphone } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -10,6 +11,9 @@ import { staffCopy } from '@/config/staff-copy';
 import { dayInZone, hospitalTimeZone } from '@/lib/format-datetime';
 import { billingGet, billingUrl } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
+import { Panel } from '@/components/ui/panel';
+import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
 
 const copy = staffCopy.pharmacy.billing.reports.dayCollection;
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -47,7 +51,14 @@ type TableRow = Money & { id: string; name: string; total?: boolean };
  * Reports > Day collection: money taken at the counter in one day, by person. Every figure is the API's (the same money
  * logic as the bills and the credit notes); nothing is added up here except the table's Total row, which is the API's totals.
  */
-export function DayCollectionReport({ branchName }: { branchName: string }) {
+export function DayCollectionReport({
+  branchName,
+  picker,
+}: {
+  branchName: string;
+  /** The report choice of the Reports tab, first in this report's toolbar. */
+  picker?: ReactNode;
+}) {
   const [date, setDate] = useState(() => dayInZone(new Date(), hospitalTimeZone()));
   const [userId, setUserId] = useState('');
   const [data, setData] = useState<DayCollectionAnswer | null>(null);
@@ -156,40 +167,11 @@ export function DayCollectionReport({ branchName }: { branchName: string }) {
       later.refundUpiPaise > 0);
 
   return (
-    <section
-      className="section-stack"
-      aria-labelledby="pb-dc-title"
-      data-testid="pb-day-collection"
-    >
-      <div>
-        <h2 id="pb-dc-title" className="type-section-title">
-          {copy.title}
-        </h2>
-        <p className="type-small text-muted-foreground">{copy.purpose}</p>
-      </div>
-      <div className="pb-filters">
-        <InputField
-          label={copy.date}
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          data-testid="pb-dc-date"
-        />
-        <InputField label={copy.branch} value={branchName} readOnly data-testid="pb-dc-branch" />
-        <SelectField
-          label={copy.person}
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-          data-testid="pb-dc-person"
-        >
-          <option value="">{copy.everyone}</option>
-          {people.map((p) => (
-            <option key={p.userId} value={p.userId}>
-              {p.name}
-            </option>
-          ))}
-        </SelectField>
-        <div className="flex items-end">
+    <section className="section-stack" data-testid="pb-day-collection">
+      <Panel
+        title={copy.title}
+        table
+        action={
           <a
             href={billingUrl('reports/day-collection/export', {
               date,
@@ -201,37 +183,82 @@ export function DayCollectionReport({ branchName }: { branchName: string }) {
           >
             {copy.excel}
           </a>
+        }
+      >
+        <p className="ph-panel-hint">{copy.purpose}</p>
+        <div className="ph-toolbar">
+          {picker}
+          <InputField
+            label={copy.date}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            data-testid="pb-dc-date"
+          />
+          <InputField label={copy.branch} value={branchName} readOnly data-testid="pb-dc-branch" />
+          <SelectField
+            label={copy.person}
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            data-testid="pb-dc-person"
+          >
+            <option value="">{copy.everyone}</option>
+            {people.map((p) => (
+              <option key={p.userId} value={p.userId}>
+                {p.name}
+              </option>
+            ))}
+          </SelectField>
         </div>
-      </div>
+      </Panel>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {data ? (
         <>
-          <div className="pb-tile-grid" data-testid="pb-dc-cards">
-            <div className="pb-tile" data-testid="pb-dc-cash">
-              <span className="pb-tile-label">{copy.cards.cash}</span>
-              <span className="pb-tile-value">{formatPaise(data.totals.cashPaise)}</span>
-              <span className="pb-tile-hint">{copy.cards.cashHint}</span>
-            </div>
-            <div className="pb-tile" data-testid="pb-dc-upi">
-              <span className="pb-tile-label">{copy.cards.upi}</span>
-              <span className="pb-tile-value">{formatPaise(data.totals.upiPaise)}</span>
-              <span className="pb-tile-hint">{copy.cards.upiHint}</span>
-            </div>
-            <div className="pb-tile" data-testid="pb-dc-credit">
-              <span className="pb-tile-label">{copy.cards.credit}</span>
-              <span className="pb-tile-value">{formatPaise(data.totals.creditPaise)}</span>
-              <span className="pb-tile-hint">{copy.cards.creditHint}</span>
-            </div>
-            <div className="pb-tile" data-tone="navy" data-testid="pb-dc-net">
-              <span className="pb-tile-label">{copy.cards.net}</span>
-              <span className="pb-tile-value">{formatPaise(data.totals.netPaise)}</span>
-              <span className="pb-tile-hint">
-                {fill(copy.cards.netHint, {
-                  sold: formatPaise(data.totals.soldPaise),
-                  returns: formatPaise(data.totals.returnedPaise),
-                })}
-              </span>
-            </div>
+          <div data-testid="pb-dc-cards">
+            <StatRow>
+              <div className="ph-kpi-cell" data-testid="pb-dc-cash">
+                <StatCard
+                  label={copy.cards.cash}
+                  value={formatPaise(data.totals.cashPaise)}
+                  hint={copy.cards.cashHint}
+                  icon={<Banknote />}
+                  tone="green"
+                  money
+                />
+              </div>
+              <div className="ph-kpi-cell" data-testid="pb-dc-upi">
+                <StatCard
+                  label={copy.cards.upi}
+                  value={formatPaise(data.totals.upiPaise)}
+                  hint={copy.cards.upiHint}
+                  icon={<Smartphone />}
+                  tone="green"
+                  money
+                />
+              </div>
+              <div className="ph-kpi-cell" data-testid="pb-dc-credit">
+                <StatCard
+                  label={copy.cards.credit}
+                  value={formatPaise(data.totals.creditPaise)}
+                  hint={copy.cards.creditHint}
+                  icon={<HandCoins />}
+                  tone="amber"
+                  money
+                />
+              </div>
+              <div className="ph-kpi-cell" data-testid="pb-dc-net">
+                <StatCard
+                  label={copy.cards.net}
+                  value={formatPaise(data.totals.netPaise)}
+                  hint={fill(copy.cards.netHint, {
+                    sold: formatPaise(data.totals.soldPaise),
+                    returns: formatPaise(data.totals.returnedPaise),
+                  })}
+                  icon={<ReceiptIndianRupee />}
+                  money
+                />
+              </div>
+            </StatRow>
           </div>
           {hasLater && later ? (
             <p className="type-small text-muted-foreground" data-testid="pb-dc-later">
@@ -246,13 +273,15 @@ export function DayCollectionReport({ branchName }: { branchName: string }) {
               })}
             </p>
           ) : null}
-          {data.rows.length === 0 ? (
-            <p className="type-small text-muted-foreground" data-testid="pb-dc-empty">
-              {copy.empty}
-            </p>
-          ) : (
-            <DataTable columns={columns} rows={rows} ariaLabel={copy.title} stackOnPhone />
-          )}
+          <Panel label={copy.title} table>
+            {data.rows.length === 0 ? (
+              <p className="type-small text-muted-foreground" data-testid="pb-dc-empty">
+                {copy.empty}
+              </p>
+            ) : (
+              <DataTable columns={columns} rows={rows} ariaLabel={copy.title} stackOnPhone />
+            )}
+          </Panel>
         </>
       ) : null}
     </section>

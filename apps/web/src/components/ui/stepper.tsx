@@ -2,7 +2,15 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { staffCopy } from '@/config/staff-copy';
 
-export type Step = string | { label: string; detail?: string; icon?: ReactNode };
+export type Step =
+  | string
+  | {
+      label: string;
+      detail?: string;
+      icon?: ReactNode;
+      /** Says where this step stands when the order alone cannot (a skipped step before the current one). */
+      state?: 'done' | 'current' | 'todo';
+    };
 
 /**
  * The steps of a wizard or of a visit. `current` is the zero-based step in progress; a number past the
@@ -23,8 +31,9 @@ export function Stepper({
   return (
     <ol aria-label={label} className="kit-steps" data-orientation={orientation}>
       {steps.map((step, index) => {
-        const item = typeof step === 'string' ? { label: step } : step;
-        const state = index < current ? 'done' : index === current ? 'current' : 'todo';
+        const item: Exclude<Step, string> = typeof step === 'string' ? { label: step } : step;
+        const state =
+          item.state ?? (index < current ? 'done' : index === current ? 'current' : 'todo');
         return (
           <li
             key={item.label}

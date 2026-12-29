@@ -82,6 +82,12 @@ export default async function PharmacyCounterPage({
           customers: may(PHARMACY_PERMISSION.customersRead),
           setGst: may(PHARMACY_PERMISSION.mastersWrite),
           setProfile: may(PHARMACY_PERMISSION.settingsWrite),
+          // shortcuts to two lists of the pharmacy menu, offered on the same terms as the menu
+          inbox: may(PHARMACY_PERMISSION.inboxRead) || may(PHARMACY_PERMISSION.prescriptionsPrint),
+          bills:
+            may(PHARMACY_PERMISSION.salesRead) ||
+            may(PHARMACY_PERMISSION.salesWrite) ||
+            may(PHARMACY_PERMISSION.dispenseWrite),
         }}
       />
     </div>

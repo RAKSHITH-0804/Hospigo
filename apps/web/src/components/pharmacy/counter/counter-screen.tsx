@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { Check, FileText, Printer, Receipt } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { Workspace } from '@/components/ui/workspace';
+import { pharmacyTabHref } from '@/lib/pharmacy/tab-link';
 import { CounterBasket } from '@/components/pharmacy/counter/counter-basket';
 import {
   CounterCustomerBox,
@@ -46,6 +49,7 @@ import type {
 import { COUNTER_HREF } from '@/lib/pharmacy/billing-links';
 
 const copy = staffCopy.pharmacy.billing.counter;
+const shortcuts = staffCopy.pharmacy.billing.counter.shortcuts;
 const QUOTE_WAIT_MS = 250;
 
 export type CounterCan = {
@@ -57,6 +61,10 @@ export type CounterCan = {
   setGst: boolean;
   /** may change the business profile (Settings, Pharmacy, Business profile) */
   setProfile?: boolean;
+  /** may open the prescriptions of the doctors (the shortcut beside the title) */
+  inbox?: boolean;
+  /** may open the list of bills (the shortcut beside the title) */
+  bills?: boolean;
 };
 
 type QuoteState = {
@@ -371,41 +379,45 @@ export function CounterScreen({
 
   if (done) {
     return (
-      <div className="pb-done pb-panel" data-testid="pb-done">
-        <h2 className="type-section-title">{copy.done.title}</h2>
-        <dl className="pb-sum">
-          <div>
-            <dt>{copy.done.number}</dt>
-            <dd data-testid="pb-done-number">{done.saleNumber}</dd>
-          </div>
-          <div>
-            <dt>{copy.done.total}</dt>
-            <dd>{formatPaise(done.totalPaise)}</dd>
-          </div>
-          <div>
-            <dt>{copy.done.paid}</dt>
-            <dd>{formatPaise(done.paidPaise)}</dd>
-          </div>
-          {done.duePaise > 0 ? (
+      <div className="section-stack">
+        <PageHeader title={copy.title} description={copy.purpose} />
+        <div className="pb-done pb-panel" data-testid="pb-done">
+          <h2 className="type-section-title">{copy.done.title}</h2>
+          <dl className="pb-sum">
             <div>
-              <dt>{copy.done.due}</dt>
-              <dd>{formatPaise(done.duePaise)}</dd>
+              <dt>{copy.done.number}</dt>
+              <dd data-testid="pb-done-number">{done.saleNumber}</dd>
             </div>
-          ) : null}
-        </dl>
-        {done.replay ? <Alert tone="info">{copy.done.replay}</Alert> : null}
-        <div className="flex flex-wrap gap-[var(--sp-3)]">
-          <Link
-            href={billAutoPrintHref(done.id)}
-            className={buttonVariants({ variant: 'default' })}
-            data-testid="pb-print"
-            target="_blank"
-          >
-            {copy.done.print}
-          </Link>
-          <Button type="button" onClick={reset} data-testid="pb-new-sale">
-            {copy.done.newSale}
-          </Button>
+            <div>
+              <dt>{copy.done.total}</dt>
+              <dd>{formatPaise(done.totalPaise)}</dd>
+            </div>
+            <div>
+              <dt>{copy.done.paid}</dt>
+              <dd>{formatPaise(done.paidPaise)}</dd>
+            </div>
+            {done.duePaise > 0 ? (
+              <div>
+                <dt>{copy.done.due}</dt>
+                <dd>{formatPaise(done.duePaise)}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {done.replay ? <Alert tone="info">{copy.done.replay}</Alert> : null}
+          <div className="ph-dialog-foot">
+            <Button type="button" variant="outline" onClick={reset} data-testid="pb-new-sale">
+              {copy.done.newSale}
+            </Button>
+            <Link
+              href={billAutoPrintHref(done.id)}
+              className={buttonVariants({ variant: 'default' })}
+              data-testid="pb-print"
+              target="_blank"
+            >
+              <Printer aria-hidden="true" />
+              {copy.done.print}
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -413,7 +425,34 @@ export function CounterScreen({
 
   return (
     <div className="section-stack" data-counter-href={COUNTER_HREF}>
-      <PageHeader title={copy.title} description={copy.purpose} />
+      <PageHeader
+        title={copy.title}
+        description={copy.purpose}
+        actions={
+          can.inbox || can.bills ? (
+            <>
+              {can.inbox ? (
+                <Link
+                  href={pharmacyTabHref('inbox')}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  <FileText aria-hidden="true" />
+                  {shortcuts.prescriptions}
+                </Link>
+              ) : null}
+              {can.bills ? (
+                <Link
+                  href={pharmacyTabHref('bills')}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  <Receipt aria-hidden="true" />
+                  {shortcuts.bills}
+                </Link>
+              ) : null}
+            </>
+          ) : null
+        }
+      />
       {rx ? (
         <div data-testid="pb-prescription-banner">
           <Alert tone="info">
@@ -444,133 +483,161 @@ export function CounterScreen({
           ) : null}
         </div>
       ) : null}
-      <div className="pb-counter">
-        <div className="pb-counter-main">
-          <fieldset className="pb-lock" disabled={unsure}>
+      {/* three columns: who it is for, the medicines, the money (reading order is the same on a phone) */}
+      <Workspace layout="counter" className="pb-desk">
+        <fieldset className="pb-desk-col pb-desk-customer" disabled={unsure}>
+          <CounterCustomerBox
+            value={customer}
+            onChange={(next) => {
+              setCustomer(next);
+              setSubmitError(null);
+            }}
+            canPickCustomer={can.customers}
+            canCoupon={can.offers}
+            canBillDiscount={can.discount}
+            fromPrescription={rx !== undefined}
+          />
+        </fieldset>
+        <fieldset className="pb-desk-col pb-desk-main" disabled={unsure}>
+          <section className="pb-panel" aria-labelledby="pb-add-title">
+            <h2 id="pb-add-title" className="type-section-title">
+              {copy.search.title}
+            </h2>
             <CounterSearch onPick={pick} disabled={submitting} canSetGst={can.setGst} />
-            <section className="pb-panel" aria-labelledby="pb-basket-title">
+          </section>
+          <section className="pb-panel pb-items" aria-labelledby="pb-basket-title">
+            <div className="pb-items-head">
               <h2 id="pb-basket-title" className="type-section-title">
                 {copy.basket.title}
               </h2>
-              <CounterBasket
-                lines={lines}
-                quoteByKey={quoteByKey}
-                shortByKey={shortByKey}
-                problems={problems}
-                canPrice={can.priceChange}
-                canDiscount={can.discount}
-                onChange={changeLines}
-              />
-              {q.error ? <Alert tone="danger">{q.error}</Alert> : null}
-            </section>
-            <CounterCustomerBox
-              value={customer}
-              onChange={(next) => {
-                setCustomer(next);
-                setSubmitError(null);
-              }}
-              canPickCustomer={can.customers}
-              canCoupon={can.offers}
-              canBillDiscount={can.discount}
-              fromPrescription={rx !== undefined}
-            />
-          </fieldset>
-        </div>
-        <aside className="pb-counter-side">
-          <section className="pb-panel pb-totals" aria-labelledby="pb-totals-title">
-            <h2 id="pb-totals-title" className="type-section-title">
-              {copy.totals.title}
-            </h2>
-            {totals ? (
-              <dl className="pb-sum" data-pricing={pricing ? 'true' : undefined}>
-                {totals.mrpTotalPaise > 0 ? (
-                  <div>
-                    <dt>{copy.totals.mrp}</dt>
-                    <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
-                  </div>
-                ) : null}
-                {totals.discountPaise > 0 ? (
-                  <div>
-                    <dt>{copy.totals.discount}</dt>
-                    <dd>{formatPaise(totals.discountPaise)}</dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt>{copy.totals.taxable}</dt>
-                  <dd>{formatPaise(totals.taxablePaise)}</dd>
-                </div>
-                <div>
-                  <dt>{copy.totals.gst}</dt>
-                  <dd>{formatPaise(totals.gstPaise)}</dd>
-                </div>
-                {totals.roundOffPaise !== 0 ? (
-                  <div>
-                    <dt>{copy.totals.roundOff}</dt>
-                    <dd>{formatPaise(totals.roundOffPaise)}</dd>
-                  </div>
-                ) : null}
-                <div className="pb-grand">
-                  <dt>{copy.totals.total}</dt>
-                  <dd data-testid="pb-total">{formatPaise(totals.totalPaise)}</dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="type-small text-muted-foreground">{copy.basket.empty}</p>
-            )}
-            {pricing ? (
-              <p className="type-small text-muted-foreground" role="status">
-                {copy.totals.pricing}
-              </p>
-            ) : null}
-            {q.quote?.offer?.name ? (
-              <p className="type-small">
-                {copy.totals.offer.replace('{name}', q.quote.offer.name)}
-              </p>
-            ) : null}
-          </section>
-          <fieldset className="pb-lock" disabled={unsure}>
-            <CounterPayment
-              modes={modes}
-              entries={payments}
-              totalPaise={total}
-              onChange={setPayments}
-            />
-          </fieldset>
-          {submitError ? (
-            <div data-testid="pb-submit-error">
-              <Alert tone="danger">
-                {submitError}
-                {can.setProfile && submitError === profileMissingText ? (
-                  <>
-                    {' '}
-                    <Link href={PROFILE_SETTINGS_HREF} className="underline">
-                      {copy.submit.openProfile}
-                    </Link>
-                  </>
-                ) : null}
-              </Alert>
+              <span className="kit-filter-count" aria-hidden="true">
+                {lines.length}
+              </span>
             </div>
-          ) : null}
-          <div className="pb-actions">
-            <Button
-              type="button"
-              disabled={submitting || lines.length === 0}
-              onClick={onMake}
-              data-testid="pb-make-bill"
-            >
-              {submitting ? copy.submit.busy : unsure ? copy.submit.checkAgain : copy.submit.button}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitting || unsure || lines.length === 0}
-              onClick={reset}
-            >
-              {copy.submit.reset}
-            </Button>
+            <CounterBasket
+              lines={lines}
+              quoteByKey={quoteByKey}
+              shortByKey={shortByKey}
+              problems={problems}
+              canPrice={can.priceChange}
+              canDiscount={can.discount}
+              onChange={changeLines}
+            />
+            {q.error ? <Alert tone="danger">{q.error}</Alert> : null}
+          </section>
+        </fieldset>
+        <aside className="pb-counter-side">
+          <div className="pb-billcard">
+            <section className="pb-panel pb-totals" aria-labelledby="pb-totals-title">
+              <h2 id="pb-totals-title" className="type-section-title">
+                {copy.totals.title}
+              </h2>
+              <dl className="pb-sum" data-pricing={pricing ? 'true' : undefined}>
+                <div>
+                  <dt>{copy.totals.items}</dt>
+                  <dd>{lines.length}</dd>
+                </div>
+                {totals ? (
+                  <>
+                    {totals.mrpTotalPaise > 0 ? (
+                      <div>
+                        <dt>{copy.totals.mrp}</dt>
+                        <dd>{formatPaise(totals.mrpTotalPaise)}</dd>
+                      </div>
+                    ) : null}
+                    {totals.discountPaise > 0 ? (
+                      <div>
+                        <dt>{copy.totals.discount}</dt>
+                        <dd>{formatPaise(totals.discountPaise)}</dd>
+                      </div>
+                    ) : null}
+                    <div>
+                      <dt>{copy.totals.taxable}</dt>
+                      <dd>{formatPaise(totals.taxablePaise)}</dd>
+                    </div>
+                    <div>
+                      <dt>{copy.totals.gst}</dt>
+                      <dd>{formatPaise(totals.gstPaise)}</dd>
+                    </div>
+                    {totals.roundOffPaise !== 0 ? (
+                      <div>
+                        <dt>{copy.totals.roundOff}</dt>
+                        <dd>{formatPaise(totals.roundOffPaise)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="pb-grand">
+                      <dt>{copy.totals.total}</dt>
+                      <dd data-testid="pb-total">{formatPaise(totals.totalPaise)}</dd>
+                    </div>
+                  </>
+                ) : lines.length === 0 ? (
+                  <div className="pb-grand">
+                    <dt>{copy.totals.total}</dt>
+                    <dd>{formatPaise(0)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {pricing ? (
+                <p className="type-small text-muted-foreground" role="status">
+                  {copy.totals.pricing}
+                </p>
+              ) : null}
+              {q.quote?.offer?.name ? (
+                <p className="type-small">
+                  {copy.totals.offer.replace('{name}', q.quote.offer.name)}
+                </p>
+              ) : null}
+            </section>
+            <fieldset className="pb-lock" disabled={unsure}>
+              <CounterPayment
+                modes={modes}
+                entries={payments}
+                totalPaise={total}
+                onChange={setPayments}
+              />
+            </fieldset>
+            {submitError ? (
+              <div data-testid="pb-submit-error">
+                <Alert tone="danger">
+                  {submitError}
+                  {can.setProfile && submitError === profileMissingText ? (
+                    <>
+                      {' '}
+                      <Link href={PROFILE_SETTINGS_HREF} className="underline">
+                        {copy.submit.openProfile}
+                      </Link>
+                    </>
+                  ) : null}
+                </Alert>
+              </div>
+            ) : null}
+            <div className="pb-actions pb-desk-actions">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting || unsure || lines.length === 0}
+                onClick={reset}
+              >
+                {copy.submit.reset}
+              </Button>
+              <Button
+                type="button"
+                variant="success"
+                disabled={submitting || lines.length === 0}
+                onClick={onMake}
+                data-testid="pb-make-bill"
+              >
+                <Check aria-hidden="true" />
+                {submitting
+                  ? copy.submit.busy
+                  : unsure
+                    ? copy.submit.checkAgain
+                    : copy.submit.button}
+              </Button>
+            </div>
           </div>
         </aside>
-      </div>
+      </Workspace>
       {lines.length > 0 ? (
         <div className="pb-bottom-bar" data-testid="pb-bottom-bar">
           <p className="pb-bottom-total">
@@ -579,6 +646,7 @@ export function CounterScreen({
           </p>
           <Button
             type="button"
+            variant="success"
             disabled={submitting}
             onClick={onMake}
             data-testid="pb-make-bill-bar"

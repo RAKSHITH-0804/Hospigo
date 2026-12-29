@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -101,7 +102,7 @@ export function CustomersScreen({
       cell: (r) => (
         <button
           type="button"
-          className="type-label text-primary underline-offset-4 hover:underline"
+          className="ui-name-link"
           onClick={() => setHistory(r)}
           data-testid="pb-customer-open"
         >
@@ -163,61 +164,65 @@ export function CustomersScreen({
 
   return (
     <section
-      className="section-stack"
+      className="ph-panel-body"
       aria-labelledby="pb-customers-title"
       data-testid="pb-customers"
     >
-      <div className="flex flex-wrap items-start justify-between gap-[var(--sp-3)]">
-        <div>
-          <h2 id="pb-customers-title" className="type-section-title visually-hidden">
-            {copy.title}
-          </h2>
-          <p className="type-small text-muted-foreground">{copy.hint}</p>
-        </div>
-        {canWrite ? (
+      {canWrite ? (
+        <PageActions>
           <Button type="button" onClick={() => setEditing('new')} data-testid="pb-customer-add">
+            <NewIcon />
             {copy.add}
           </Button>
-        ) : null}
-      </div>
-      <div className="pb-filters">
-        <SearchBox
-          label={copy.search}
-          placeholder={copy.search}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label={copy.typeLabel}
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{copy.typeAll}</option>
-          {(['STAFF', 'IPD', 'OPD_PATIENT', 'WALK_IN'] as const).map((t) => (
-            <option key={t} value={t}>
-              {copy.types[t]}
-            </option>
-          ))}
-        </SelectField>
-        <label className="kit-choice">
-          <input
-            type="checkbox"
-            checked={creditOnly}
+        </PageActions>
+      ) : null}
+      <div className="ui-panel-head" title={copy.hint}>
+        <h2 id="pb-customers-title" className="ui-panel-title">
+          {copy.title}
+        </h2>
+        <p className="sr-only">{copy.hint}</p>
+        <div className="ph-tools">
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.search}
+            value={q}
             onChange={(e) => {
-              setCreditOnly(e.target.checked);
+              setQ(e.target.value);
               setPage(1);
             }}
           />
-          <span className="kit-choice-text">
-            <span>{copy.creditOnly}</span>
-          </span>
-        </label>
+          <div className="ph-type">
+            <SelectField
+              label={copy.typeLabel}
+              hideLabel
+              value={type}
+              onChange={(e) => {
+                setType(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{copy.typeAll}</option>
+              {(['STAFF', 'IPD', 'OPD_PATIENT', 'WALK_IN'] as const).map((t) => (
+                <option key={t} value={t}>
+                  {copy.types[t]}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <label className="kit-choice">
+            <input
+              type="checkbox"
+              checked={creditOnly}
+              onChange={(e) => {
+                setCreditOnly(e.target.checked);
+                setPage(1);
+              }}
+            />
+            <span className="kit-choice-text">
+              <span>{copy.creditOnly}</span>
+            </span>
+          </label>
+        </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {data && data.items.length === 0 ? (
@@ -369,7 +374,7 @@ function CustomerForm({
       onClose={onClose}
       form
     >
-      <form onSubmit={submit} className="section-stack" data-testid="pb-customer-form">
+      <form onSubmit={submit} className="ph-dialog-grid" data-testid="pb-customer-form">
         <SelectField
           label={f.type}
           value={type}
@@ -388,7 +393,7 @@ function CustomerForm({
           ))}
         </SelectField>
         {adding && (type === 'OPD_PATIENT' || type === 'STAFF') ? (
-          <div className="pb-find">
+          <div className="pb-find ph-span">
             <SearchBox
               label={type === 'STAFF' ? f.findStaff : f.findPatient}
               placeholder={type === 'STAFF' ? f.findStaff : f.findPatient}
@@ -455,7 +460,7 @@ function CustomerForm({
         ) : null}
         {canSetCredit && (type === 'STAFF' || type === 'IPD') ? (
           <>
-            <label className="kit-choice">
+            <label className="kit-choice ph-span">
               <input
                 type="checkbox"
                 checked={credit}
@@ -489,9 +494,11 @@ function CustomerForm({
           </label>
         ) : null}
         {error && (!field || !['name', 'phone', 'ipdRef', 'creditLimitPaise'].includes(field)) ? (
-          <Alert tone="danger">{error}</Alert>
+          <div className="ph-span">
+            <Alert tone="danger">{error}</Alert>
+          </div>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
+        <div className="ph-dialog-foot ph-span">
           <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
@@ -529,7 +536,17 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
   }, [customer.id, page]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <Modal wide title={copy.historyTitle.replace('{name}', customer.name)} onClose={onClose} form>
+    <Modal
+      wide
+      title={copy.historyTitle.replace('{name}', customer.name)}
+      onClose={onClose}
+      form
+      footer={
+        <Button type="button" variant="outline" onClick={onClose}>
+          {copy.close}
+        </Button>
+      }
+    >
       <div className="section-stack" data-testid="pb-purchases">
         {owes !== null && owes > 0 ? (
           <Alert tone="info">{copy.owes.replace('{amount}', formatPaise(owes))}</Alert>
@@ -564,7 +581,19 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
               {
                 id: 'status',
                 header: copy.historyStatus,
-                cell: (r) => status[r.paymentStatus] ?? r.paymentStatus,
+                cell: (r) => (
+                  <Badge
+                    variant={
+                      r.paymentStatus === 'PAID'
+                        ? 'success'
+                        : r.paymentStatus === 'PART_PAID'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                  >
+                    {status[r.paymentStatus] ?? r.paymentStatus}
+                  </Badge>
+                ),
               },
             ]}
           />
@@ -580,11 +609,6 @@ function PurchasesModal({ customer, onClose }: { customer: CustomerRow; onClose:
           onPrevious={() => setPage((p) => Math.max(1, p - 1))}
           onNext={() => setPage((p) => Math.min(pages, p + 1))}
         />
-        <div className="flex justify-end">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {copy.close}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

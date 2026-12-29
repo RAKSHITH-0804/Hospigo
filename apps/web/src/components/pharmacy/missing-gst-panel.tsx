@@ -144,101 +144,103 @@ export function MissingGstPanel({
 
   return (
     <section
-      className="section-stack"
+      className="ui-panel ui-panel-table"
       id="missing-gst"
       aria-labelledby="pb-missing-gst-title"
       data-testid="pb-missing-gst"
     >
-      <div>
-        <h2 id="pb-missing-gst-title" className="type-section-title">
+      <div className="ui-panel-head">
+        <h2 id="pb-missing-gst-title" className="ui-panel-title">
           {copy.title}
         </h2>
-        <p className="type-small text-muted-foreground">{copy.hint}</p>
       </div>
-      <div className="flex flex-wrap items-end gap-[var(--sp-3)]">
-        <SearchBox
-          label={copy.search}
-          placeholder={copy.search}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
+      <p className="ph-panel-hint">{copy.hint}</p>
+      <div className="ph-panel-body">
+        <div className="flex flex-wrap items-center gap-[var(--sp-3)]">
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.search}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+          />
+          {canWrite ? (
+            <>
+              <Checkbox checked={allOnPage} onChange={togglePage} label={copy.selectPage} />
+              <Button
+                type="button"
+                disabled={picked.size === 0}
+                onClick={() => {
+                  setFormError(null);
+                  setOpen(true);
+                }}
+              >
+                {copy.setFor.replace('{n}', String(picked.size))}
+              </Button>
+            </>
+          ) : null}
+        </div>
+        {done ? <Alert tone="info">{done}</Alert> : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {data ? (
+          data.items.length === 0 ? (
+            <p className="type-small text-muted-foreground">{copy.empty}</p>
+          ) : (
+            <DataTable columns={columns} rows={rows} ariaLabel={copy.title} stackOnPhone />
+          )
+        ) : (
+          <p className="type-small text-muted-foreground">
+            {staffCopy.pharmacy.billing.lists.loading}
+          </p>
+        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={data?.total ?? 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+          onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
         />
-        {canWrite ? (
-          <>
-            <Checkbox checked={allOnPage} onChange={togglePage} label={copy.selectPage} />
-            <Button
-              type="button"
-              disabled={picked.size === 0}
-              onClick={() => {
-                setFormError(null);
-                setOpen(true);
+        {open ? (
+          <Modal
+            title={oneIfOne(copy.dialogTitle.replace('{n}', String(picked.size)), picked.size)}
+            onClose={() => setOpen(false)}
+            form
+          >
+            <form
+              className="section-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void apply();
               }}
             >
-              {copy.setFor.replace('{n}', String(picked.size))}
-            </Button>
-          </>
+              <InputField
+                label={copy.percentLabel}
+                hint={copy.percentHint}
+                inputMode="decimal"
+                value={percent}
+                maxLength={6}
+                onChange={(e) => setPercent(e.target.value)}
+                error={formError ?? undefined}
+                autoFocus
+              />
+              <div className="ph-dialog-foot">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  {copy.cancel}
+                </Button>
+                <Button type="submit" disabled={busy || percent.trim() === ''}>
+                  {copy.apply}
+                </Button>
+              </div>
+            </form>
+          </Modal>
         ) : null}
       </div>
-      {done ? <Alert tone="info">{done}</Alert> : null}
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {data ? (
-        data.items.length === 0 ? (
-          <p className="type-small text-muted-foreground">{copy.empty}</p>
-        ) : (
-          <DataTable columns={columns} rows={rows} ariaLabel={copy.title} stackOnPhone />
-        )
-      ) : (
-        <p className="type-small text-muted-foreground">
-          {staffCopy.pharmacy.billing.lists.loading}
-        </p>
-      )}
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        total={data?.total ?? 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(1, p - 1))}
-        onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-      />
-      {open ? (
-        <Modal
-          title={oneIfOne(copy.dialogTitle.replace('{n}', String(picked.size)), picked.size)}
-          onClose={() => setOpen(false)}
-          form
-        >
-          <form
-            className="section-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void apply();
-            }}
-          >
-            <InputField
-              label={copy.percentLabel}
-              hint={copy.percentHint}
-              inputMode="decimal"
-              value={percent}
-              maxLength={6}
-              onChange={(e) => setPercent(e.target.value)}
-              error={formError ?? undefined}
-              autoFocus
-            />
-            <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                {copy.cancel}
-              </Button>
-              <Button type="submit" disabled={busy || percent.trim() === ''}>
-                {copy.apply}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
     </section>
   );
 }

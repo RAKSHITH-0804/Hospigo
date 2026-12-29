@@ -93,6 +93,8 @@ export const investigationsCopy = {
     retry: 'Try again',
     searchLabel: 'Search receipts',
     searchPlaceholder: 'Bill, receipt, UHID or name',
+    /** Short form shown in a row; the whole reason (radiology.refundBlocked) is read out and on hover. */
+    refundBlockedShort: 'Scan done, no refund',
     empty: 'No receipt matches your search.',
     emptyAll: 'No test or scan has been billed yet.',
     columns: {
@@ -103,7 +105,7 @@ export const investigationsCopy = {
       doctor: 'Doctor',
       items: 'Tests and scans',
       amount: 'Paid',
-      actions: '',
+      actions: 'Actions',
     },
     print: 'Print receipt',
     printLabel: 'Print the receipt of bill {bill}',
@@ -138,6 +140,8 @@ export const investigationsCopy = {
       doctor: 'Doctor',
       scan: 'Scan',
       status: 'Status',
+      scanDoctor: 'Scan / Doctor',
+      statusSent: 'Status / Report sent',
       sent: 'Report sent',
       times: 'Times',
       actions: 'Actions',

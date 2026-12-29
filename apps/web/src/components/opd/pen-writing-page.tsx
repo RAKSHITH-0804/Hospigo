@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Pencil, Shield, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, Shield, ChevronDown, Undo2, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -14,10 +14,12 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { PageHeader } from '@/components/ui/page-header';
 import { penConfig } from '@/config/pen';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { setCrumbOverride } from '@/lib/nav/crumb-override';
 import {
   emptyDoc,
   hasWriting,
@@ -39,6 +41,7 @@ const page = copy.penPage;
  * the pen is never taken for a pan). Every stroke keeps its points (x, y, pressure, time); the line is smoothed on screen.
  */
 export function PenWritingPage({
+  header,
   title,
   patientLine,
   receptionLine,
@@ -50,6 +53,8 @@ export function PenWritingPage({
   onSave,
   onCancel,
 }: {
+  /** The patient card under the page title; it takes the place of the patient line. */
+  header?: ReactNode;
   title: string;
   patientLine: ReactNode;
   receptionLine: string | null;
@@ -71,6 +76,8 @@ export function PenWritingPage({
   );
   const [strokeCount, setStrokeCount] = useState(docRef.current.strokes.length);
   const [scale, setScale] = useState(1);
+  // the height of the framed pad: the ruled sheet always fills it, so no part of the frame refuses the pen
+  const [padHeight, setPadHeight] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -83,7 +90,7 @@ export function PenWritingPage({
   savingRef.current = saving;
   const closed = useRef(false);
 
-  const cssHeight = lines * penConfig.lineHeightPx * scale;
+  const cssHeight = Math.max(lines * penConfig.lineHeightPx * scale, padHeight);
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -102,13 +109,26 @@ export function PenWritingPage({
     }
   }, [scale]);
 
+  // the writing page takes the place of a long screen: it opens at its own top
+  const pageRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    pageRef.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
+
   // the page scale follows the width the page is shown at
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) {
       return;
     }
-    const measure = () => setScale(Math.max(sheet.clientWidth, 1) / penConfig.pageWidthPx);
+    const measure = () => {
+      setScale(Math.max(sheet.clientWidth, 1) / penConfig.pageWidthPx);
+      const pad = scrollRef.current;
+      if (pad) {
+        const least = parseFloat(getComputedStyle(pad).minHeight) || 0;
+        setPadHeight(Math.max(least - (pad.offsetHeight - pad.clientHeight), 0));
+      }
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') {
       return;
@@ -129,6 +149,11 @@ export function PenWritingPage({
     canvas.height = Math.max(Math.round(cssHeight * dpr), 1);
     redraw();
   }, [scale, cssHeight, redraw]);
+
+  useEffect(() => {
+    setCrumbOverride(page.crumb);
+    return () => setCrumbOverride(null);
+  }, []);
 
   // the browser's Back button closes this page without losing the consultation behind it; unsaved writing is
   // asked about first (the page's history entry is put back while the question is open)
@@ -268,7 +293,14 @@ export function PenWritingPage({
     onSave({
       ...docRef.current,
       width: penConfig.pageWidthPx,
-      height: lines * penConfig.lineHeightPx,
+      // writing on the lines that only fill the frame counts too
+      height:
+        Math.max(
+          lines,
+          ...docRef.current.strokes.flatMap((s) =>
+            s.pts.map((p) => Math.ceil(p[1] / penConfig.lineHeightPx)),
+          ),
+        ) * penConfig.lineHeightPx,
       lineHeight: penConfig.lineHeightPx,
     });
   }
@@ -297,32 +329,89 @@ export function PenWritingPage({
 
   const style = { '--pen-line': `${penConfig.lineHeightPx * scale}px` } as CSSProperties;
   return (
-    <div className="pen-page" data-testid="pen-page">
-      <div className="pen-head">
-        <div>
-          <p className="pen-kicker">{page.kicker}</p>
-          <h1 className="section-heading">{title}</h1>
-          <p className="type-label text-muted-foreground">{patientLine}</p>
+    <div ref={pageRef} className="pen-page" data-testid="pen-page">
+      <PageHeader
+        title={page.kicker}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            disabled={saving}
+            onClick={cancel}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {page.back}
+          </Button>
+        }
+      />
+      {header ?? <p className="type-label text-muted-foreground">{patientLine}</p>}
+      <section className="ui-panel pen-panel" aria-label={title}>
+        <div className="ui-panel-head">
+          <h2 className="ui-panel-title">{title}</h2>
         </div>
-        <div className="pen-actions">
-          <Button
-            type="button"
-            variant="outline"
-            className="touch-target"
-            disabled={strokeCount === 0 || saving}
-            onClick={undo}
-          >
-            {page.undo}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="touch-target"
-            disabled={strokeCount === 0 || saving}
-            onClick={clearPage}
-          >
-            {page.clearPage}
-          </Button>
+        <div className="pen-toolbar">
+          <div className="pen-actions">
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              disabled={strokeCount === 0 || saving}
+              onClick={undo}
+            >
+              <Undo2 aria-hidden="true" />
+              {page.undo}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              disabled={strokeCount === 0 || saving}
+              onClick={clearPage}
+            >
+              <X aria-hidden="true" />
+              {page.clearPage}
+            </Button>
+          </div>
+          <p className="pen-hint">
+            <Pencil aria-hidden="true" className="size-4" />
+            {allowMouse ? page.onlyPenMouse : page.onlyPen}
+          </p>
+        </div>
+        {receptionLine ? (
+          <p className="reception-strip">
+            <span>
+              <strong>{copy.receptionNoted}</strong> · {receptionLine}
+            </span>
+          </p>
+        ) : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <div ref={scrollRef} className="pen-scroll">
+          <div ref={sheetRef} className="pen-sheet" style={style}>
+            <canvas
+              ref={canvasRef}
+              className="pen-canvas"
+              style={{ height: `${cssHeight}px` }}
+              aria-label={fill(page.surfaceLabel, { field: title.toLowerCase() })}
+              data-has-writing={hasWriting(docRef.current) ? 'true' : 'false'}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={finish}
+              onPointerCancel={finish}
+            />
+          </div>
+        </div>
+        <div className="pen-hints">
+          <p className="pen-hint">
+            <ChevronDown aria-hidden="true" className="size-4" />
+            {page.scrollMore}
+          </p>
+          <p className="pen-hint">
+            <Shield aria-hidden="true" className="size-4" />
+            {convertOn ? page.convertNote : page.convertNoteOff}
+          </p>
+        </div>
+        <div className="pen-foot">
           <Button
             type="button"
             variant="outline"
@@ -337,42 +426,7 @@ export function PenWritingPage({
             {saving ? page.saving : page.save}
           </Button>
         </div>
-      </div>
-      {receptionLine ? (
-        <p className="reception-strip">
-          <strong>{copy.receptionNoted}</strong> · {receptionLine}
-        </p>
-      ) : null}
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div ref={scrollRef} className="pen-scroll">
-        <div ref={sheetRef} className="pen-sheet" style={style}>
-          <canvas
-            ref={canvasRef}
-            className="pen-canvas"
-            style={{ height: `${cssHeight}px` }}
-            aria-label={fill(page.surfaceLabel, { field: title.toLowerCase() })}
-            data-has-writing={hasWriting(docRef.current) ? 'true' : 'false'}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={finish}
-            onPointerCancel={finish}
-          />
-        </div>
-      </div>
-      <div className="pen-hints type-label">
-        <p className="pen-hint">
-          <Pencil aria-hidden="true" className="size-4" />
-          {allowMouse ? page.onlyPenMouse : page.onlyPen}
-        </p>
-        <p className="pen-hint">
-          <ChevronDown aria-hidden="true" className="size-4" />
-          {page.scrollMore}
-        </p>
-        <p className="pen-hint">
-          <Shield aria-hidden="true" className="size-4" />
-          {convertOn ? page.convertNote : page.convertNoteOff}
-        </p>
-      </div>
+      </section>
       {leaving ? (
         <ConfirmDialog
           title={page.discardTitle}

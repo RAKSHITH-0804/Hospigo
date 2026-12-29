@@ -5,10 +5,12 @@ import { Search, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PatientRowActions } from '@/components/patients/patient-row-actions';
+import { Drawer } from '@/components/ui/drawer';
 import { Pagination } from '@/components/ui/pagination';
+import { PersonAvatar } from '@/components/ui/person-avatar';
+import { DetailsList } from '@/components/ui/workspace';
 import {
   directionForSort,
   PatientListSortColumn,
@@ -227,7 +229,9 @@ export function PatientsSearch({
   const minHint = copy.search.minLengthHint.replace('{min}', String(minLength));
   const countLine =
     hasFilter && result && result.total > 0
-      ? copy.search.countLine.replace('{total}', String(result.total)).replace('{query}', params.q)
+      ? (result.total === 1 ? copy.search.countLineOne : copy.search.countLine)
+          .replace('{total}', String(result.total))
+          .replace('{query}', params.q)
       : null;
 
   const columns: Array<DataTableColumn<PatientListItem>> = [
@@ -243,7 +247,7 @@ export function PatientsSearch({
       cell: (row) => (
         <Link
           href={recordHref(row.id)}
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="ui-name-link"
           onClick={(event) => event.stopPropagation()}
         >
           {row.name}
@@ -377,12 +381,7 @@ export function PatientsSearch({
             />
           )
         ) : (
-          <div
-            className="patients-search-layout patients-busy"
-            data-panel={selected ? 'open' : 'closed'}
-            aria-busy={busy}
-            data-busy={busy ? 'true' : 'false'}
-          >
+          <div className="patients-busy" aria-busy={busy} data-busy={busy ? 'true' : 'false'}>
             <div className="patients-list flex min-w-0 flex-col gap-[var(--space-3)]">
               {notice ? (
                 <p
@@ -413,99 +412,78 @@ export function PatientsSearch({
                 onNext={() => goToPage(result.page + 1)}
               />
             </div>
-            {selected ? (
-              <aside aria-label={copy.search.quickView.title}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="section-heading">{copy.search.quickView.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-[var(--space-4)]">
-                    <div className="quick-head">
-                      <span className="quick-avatar" aria-hidden="true">
-                        {selected.name
-                          .split(/\s+/)
-                          .filter(Boolean)
-                          .slice(0, 2)
-                          .map((w) => w[0]!.toUpperCase())
-                          .join('')}
-                      </span>
-                      <div className="flex min-w-0 flex-col">
-                        <span className="type-body truncate font-bold">{selected.name}</span>
-                        <span className="type-small text-muted-foreground">
-                          {selected.uhid} · {genderLabel(selected.gender)} ·{' '}
-                          {selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected)}
-                        </span>
-                      </div>
-                    </div>
-                    <dl className="quick-facts type-label">
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.uhid}</dt>
-                        <dd>{selected.uhid}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.name}</dt>
-                        <dd>
-                          <Link
-                            href={recordHref(selected.id)}
-                            className="font-medium text-primary underline-offset-4 hover:underline"
-                          >
-                            {selected.name}
-                          </Link>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.gender}</dt>
-                        <dd>{genderLabel(selected.gender)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.age}</dt>
-                        <dd>{selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.phone}</dt>
-                        <dd>{formatPhoneDisplay(selected.phone)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{copy.search.quickView.branch}</dt>
-                        <dd>{textOrEmpty(selected.registeredBranchName)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">
-                          {copy.search.quickView.registeredOn}
-                        </dt>
-                        <dd>{formatRegisteredOn(selected.createdAt, dateLocale)}</dd>
-                      </div>
-                    </dl>
-                    <div className="flex flex-wrap gap-[var(--space-2)]">
-                      <Link
-                        href={recordHref(selected.id)}
-                        className={cn(buttonVariants(), 'touch-target')}
-                      >
-                        {copy.search.quickView.openRecord}
-                      </Link>
-                      {canWrite ? (
-                        <Link
-                          href={`${recordHref(selected.id)}/edit`}
-                          className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-                        >
-                          {copy.record.editAction}
-                        </Link>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="touch-target"
-                        onClick={() => setSelectedId(undefined)}
-                      >
-                        {copy.search.quickView.close}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </aside>
-            ) : null}
           </div>
         )
+      ) : null}
+
+      {selected ? (
+        <Drawer
+          side="right"
+          label={copy.search.quickView.title}
+          title={copy.search.quickView.title}
+          onClose={() => setSelectedId(undefined)}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="touch-target"
+                onClick={() => setSelectedId(undefined)}
+              >
+                {copy.search.quickView.close}
+              </Button>
+              {canWrite ? (
+                <Link
+                  href={`${recordHref(selected.id)}/edit`}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+                >
+                  {copy.record.editAction}
+                </Link>
+              ) : null}
+              <Link href={recordHref(selected.id)} className={cn(buttonVariants(), 'touch-target')}>
+                {copy.search.quickView.openRecord}
+              </Link>
+            </>
+          }
+        >
+          <div className="quick-head">
+            <PersonAvatar id={selected.id} name={selected.name} size="lg" />
+            <div className="flex min-w-0 flex-col">
+              <span className="type-body truncate font-bold">{selected.name}</span>
+              <span className="type-small text-muted-foreground">
+                {selected.uhid} · {genderLabel(selected.gender)} ·{' '}
+                {selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected)}
+              </span>
+            </div>
+          </div>
+          <DetailsList
+            rows={[
+              { label: copy.search.quickView.uhid, value: selected.uhid },
+              {
+                label: copy.search.quickView.name,
+                value: (
+                  <Link href={recordHref(selected.id)} className="ui-name-link">
+                    {selected.name}
+                  </Link>
+                ),
+              },
+              { label: copy.search.quickView.gender, value: genderLabel(selected.gender) },
+              {
+                label: copy.search.quickView.age,
+                value: selected.ageYears === null ? EMPTY_VALUE : ageDisplay(selected),
+              },
+              { label: copy.search.quickView.phone, value: formatPhoneDisplay(selected.phone) },
+              {
+                label: copy.search.quickView.branch,
+                value: textOrEmpty(selected.registeredBranchName),
+              },
+              {
+                label: copy.search.quickView.registeredOn,
+                value: formatRegisteredOn(selected.createdAt, dateLocale),
+              },
+            ]}
+          />
+        </Drawer>
       ) : null}
     </div>
   );

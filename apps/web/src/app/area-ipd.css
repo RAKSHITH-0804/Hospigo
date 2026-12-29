@@ -1,14 +1,5 @@
 /* ipd screens: area styles of the design system. Semantic tokens only. */
 
-/* The patient context band of the file: who this page is about, on its own panel. */
-.page-header.ipd-patient-band {
-  align-items: center;
-  padding: var(--space-card-padding);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--card);
-}
-
 /*
  * The dashboard's small tables (two to four short columns) stay tables inside their cards instead of stacking at the
  * general tier; TableFit still stacks one whose content is wider than its box.
@@ -20,4 +11,286 @@
 /* A column that never wraps keeps its pill in one piece too ("Self-pay" must not break at the hyphen). */
 .ui-table .data-table-nowrap [data-slot='badge'] {
   white-space: nowrap;
+}
+
+/* ================================================================ Dashboard */
+.ipd-dash-wrap {
+  min-width: 0;
+  container: ipd-dash / inline-size;
+}
+.ipd-dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap-panel);
+}
+@container ipd-dash (width > 46rem) {
+  .ipd-dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Plain columns, one series, first and last day under them. */
+.ipd-columns-plot {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  height: 10.3125rem;
+  margin: 0;
+  padding: 0;
+  border-bottom: var(--border-width) solid var(--border);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 calc(25% - var(--border-width)),
+    var(--row-divider) calc(25% - var(--border-width)) 25%
+  );
+  list-style: none;
+}
+.ipd-columns-plot > li {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+.ipd-columns-bar {
+  width: 100%;
+  border-radius: 0.1875rem 0.1875rem 0 0;
+  background: var(--primary);
+  opacity: 0.82;
+}
+.ipd-columns-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: 0.375rem;
+  font-size: 0.6875rem;
+}
+
+/* ================================================= Tools above a list or board */
+.ipd-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.ipd-tools > .field-shell {
+  flex: 1 1 11rem;
+  max-width: 14rem;
+}
+.ipd-tools > .kit-search {
+  flex: 3 1 14rem;
+  min-width: 0;
+}
+@media (width < 40rem) {
+  .ipd-tools > .field-shell {
+    max-width: none;
+  }
+}
+
+/* ================================================================ Bed board */
+.ipd-census-select {
+  flex: 0 1 12rem;
+}
+.ipd-ward {
+  margin-block-start: 0.875rem;
+}
+.ipd-ward-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+.ipd-ward-head h3 {
+  font-size: 0.8375rem;
+  font-weight: 700;
+}
+.ipd-census .ipd-bed-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(50% - 0.3125rem, 9.5rem), 1fr));
+  gap: 0.625rem;
+}
+.ipd-census .ipd-bed {
+  gap: 0.25rem;
+  padding: 0.625rem 0.6875rem;
+  border: var(--border-width) solid var(--border);
+  border-inline-start: 0.1875rem solid var(--primary);
+  border-radius: 0.4375rem;
+  background: var(--card);
+}
+.ipd-census .ipd-bed[data-status='AVAILABLE'] {
+  border-inline-start-color: var(--badge-success-foreground);
+  background: var(--badge-success);
+}
+.ipd-census .ipd-bed[data-status='CLEANING'] {
+  border-inline-start-color: var(--badge-warning-foreground);
+  background: var(--badge-warning);
+}
+/* the chip sits on the card's own tint, so it gets the card behind it */
+.ipd-census .ipd-bed:not([data-status='OCCUPIED']) [data-slot='badge'] {
+  background: var(--card);
+}
+.ipd-bed-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  width: 100%;
+}
+.ipd-bed-meta {
+  font-size: 0.70625rem;
+}
+.ipd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ipd-legend > li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ipd-waiting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ipd-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.ipd-waiting-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+.ipd-waiting-foot > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ============================================================ Admission file */
+.ipd-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8125rem;
+}
+.ipd-actions > .direct-print {
+  display: flex;
+  flex-direction: column;
+}
+.ipd-actions :is(a, button) {
+  justify-content: center;
+  width: 100%;
+}
+.ipd-head-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* ============================================================= New admission */
+.ipd-admit .ipd-narrow-fields {
+  --form-col-min: 13.125rem;
+}
+.ipd-admit .form-actions {
+  padding-block-start: 0.75rem;
+  border-top: var(--border-width) solid var(--border);
+}
+@media (width >= 64rem) {
+  .ipd-admit-summary {
+    position: sticky;
+    top: 5rem;
+  }
+}
+
+/* ================================================================= IPD setup */
+/* this page is a stack of panels (the design), not the one white card of the other settings pages */
+.settings-card:has(> .ipd-setup-screen) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.settings-card .ipd-setup-screen .form-card {
+  margin-top: 0;
+  padding: var(--space-panel);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.ipd-setup-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: var(--gap-panel);
+}
+
+/* ==================================================================== Orders */
+/* chips and reasons under one another, buttons that wrap: the table stays a table */
+.ipd-order-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  white-space: normal;
+}
+.ipd-order-status > .type-small {
+  max-width: 13rem;
+}
+.ipd-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: normal;
+}
+.ipd-order-actions > .type-small {
+  max-width: 11rem;
+}
+
+/* the four boxes of the tally form in one row where there is room */
+.ipd-tally-form .form-grid {
+  --form-col-min: 9.5rem;
+}
+
+/* ============================================================== Scan reports */
+.ipd-report-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ipd-report-list > li + li {
+  border-top: var(--border-width) solid var(--row-divider);
+}
+.ipd-report-list a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* =================================================================== Dialogs */
+/* the foot of a window: a line, then Cancel and the one main button at the right */
+.settings-actions.ipd-dialog-foot {
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-top: var(--border-width) solid var(--border);
 }

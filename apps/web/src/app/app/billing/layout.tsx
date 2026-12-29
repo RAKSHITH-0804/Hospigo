@@ -26,9 +26,9 @@ export default async function BillingLayout({ children }: { children: ReactNode 
     redirect(`${sessionConfig.homeHospital}?notice=${billingNotice(modules)}`);
   }
   return (
-    <>
+    <div className="billing-frame">
       <BillingTabs tabs={tabs} />
       {children}
-    </>
+    </div>
   );
 }

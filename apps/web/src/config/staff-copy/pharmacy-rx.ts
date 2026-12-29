@@ -17,6 +17,7 @@ export const pharmacyRxCopy = {
   none: '—',
   card: {
     open: 'Open prescription',
+    openShort: 'Open',
     token: 'Token {token}',
     tokenOld: 'Token {token} (an earlier day)',
     doctor: '{name}',

@@ -206,27 +206,25 @@ export function ConsultAmendPanel({
         >
           <h3 className="section-heading">{copy.formTitle}</h3>
           <p className="type-small text-muted-foreground">{copy.explain}</p>
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.complaints}
-            value={complaints}
-            disabled={busy}
-            onChange={(e) => setComplaints(e.target.value)}
-          />
-          {penControls('complaints', staffCopy.opd.clinical.consult.complaints)}
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.diagnosis}
-            value={diagnosis}
-            disabled={busy}
-            onChange={(e) => setDiagnosis(e.target.value)}
-          />
-          {penControls('diagnosis', staffCopy.opd.clinical.consult.diagnosis)}
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.advice}
-            value={advice}
-            disabled={busy}
-            onChange={(e) => setAdvice(e.target.value)}
-          />
-          {penControls('advice', staffCopy.opd.clinical.consult.advice)}
+          <div className="consult-amend-notes">
+            {(
+              [
+                ['complaints', complaints, setComplaints],
+                ['diagnosis', diagnosis, setDiagnosis],
+                ['advice', advice, setAdvice],
+              ] as const
+            ).map(([column, value, set]) => (
+              <div key={column} className="consult-amend-note">
+                <TextareaField
+                  label={staffCopy.opd.clinical.consult[column]}
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => set(e.target.value)}
+                />
+                {penControls(column, staffCopy.opd.clinical.consult[column])}
+              </div>
+            ))}
+          </div>
           <div className="flex flex-col gap-[var(--space-1)]">
             <h4 className="type-small font-medium">{copy.prescriptionHeading}</h4>
             <PrescriptionEditor
@@ -251,7 +249,7 @@ export function ConsultAmendPanel({
             disabled={busy}
             onChange={(e) => setReason(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-[var(--space-3)]">
+          <div className="consult-amend-foot">
             <Button type="submit" className="touch-target" disabled={busy}>
               {busy ? copy.saving : copy.save}
             </Button>

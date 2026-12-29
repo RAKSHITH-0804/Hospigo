@@ -188,7 +188,7 @@ describe('Scan work list', () => {
     );
   });
 
-  it('the scan window has three labelled groups with a hint each, one aligned row per item used, and ONE Close button', async () => {
+  it('the scan window has three labelled groups with a hint each, one aligned row per item used, and Close in the foot', async () => {
     render(<RadiologyWorklist initial={list(study())} initialErrorCode={null} canPerform />);
     fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
     await screen.findByText(work.contrastNotPossible);
@@ -203,7 +203,11 @@ describe('Scan work list', () => {
     // Start the scan and Scan done each carry their one-line hint
     expect(status.textContent).toContain(work.startHint);
     expect(status.textContent).toContain(work.completeHint);
-    expect(status.querySelectorAll('button')).toHaveLength(2);
+    // approved design: the window's actions stand in its foot, the hints stay in the group
+    expect(status.querySelectorAll('button')).toHaveLength(0);
+    for (const name of [work.start, work.complete]) {
+      expect(screen.getByRole('button', { name }).closest('.form-actions-footer')).toBeTruthy();
+    }
     // the row of an item: Item, Quantity and Remove together; Add item sits below the row
     const add = await screen.findByRole('button', { name: work.usageAdd });
     fireEvent.click(add);
@@ -213,11 +217,11 @@ describe('Scan work list', () => {
     expect(row.querySelectorAll('button')).toHaveLength(1);
     expect(row.textContent).toContain(work.usageRemove);
     expect(row.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // the window's own Close is the only one
-    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(1);
+    // the X of the window and Close in its foot
+    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(2);
   });
 
-  it('a finished scan window has one Close button too', async () => {
+  it('a finished scan window has the X and a Close in its foot too', async () => {
     api.loadStudy.mockResolvedValue({
       ok: true,
       data: { ...study({ status: 'DONE' }), usage: [], delivery: null },
@@ -231,7 +235,7 @@ describe('Scan work list', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Open the scan of Meena Rao/ }));
     await screen.findByText(rep.panelHeading);
-    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: work.close })).toHaveLength(2);
   });
 
   it('a person without the technician code can look but has no start or finish', async () => {
@@ -282,7 +286,9 @@ describe('Scan reports', () => {
     const submit = (await screen.findByRole('button', { name: rep.save })) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     const file = new File(['%PDF-1.4'], 'chest.pdf', { type: 'application/pdf' });
-    fireEvent.change(screen.getByLabelText(rep.fileLabel), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(rep.fileLabel, { exact: false }), {
+      target: { files: [file] },
+    });
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
     await waitFor(() => expect(up.uploadReport).toHaveBeenCalledWith('s1', file));
@@ -308,7 +314,9 @@ describe('Scan reports', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Upload the report of Meena Rao/ }));
     const file = new File(['x'], 'chest.doc', { type: 'application/msword' });
-    fireEvent.change(await screen.findByLabelText(rep.fileLabel), { target: { files: [file] } });
+    fireEvent.change(await screen.findByLabelText(rep.fileLabel, { exact: false }), {
+      target: { files: [file] },
+    });
     fireEvent.click(screen.getByRole('button', { name: rep.save }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       staffCopy.radiology.errors.reasons.OLD_WORD_NOT_ACCEPTED,
@@ -338,9 +346,11 @@ describe('Scan reports', () => {
       name: rep.saveReplace,
     })) as HTMLButtonElement;
     const file = new File(['%PDF-1.4'], 'v2.pdf', { type: 'application/pdf' });
-    fireEvent.change(screen.getByLabelText(rep.fileLabel), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(rep.fileLabel, { exact: false }), {
+      target: { files: [file] },
+    });
     expect(submit.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(rep.reasonLabel), {
+    fireEvent.change(screen.getByLabelText(rep.reasonLabel, { exact: false }), {
       target: { value: 'Left and right were swapped' },
     });
     expect(submit.disabled).toBe(false);

@@ -624,27 +624,6 @@ ul.kit-facts > li {
   }
 }
 
-/* -------------------------------------------------------- Consult page (doctor) */
-/* The save bar stays at the bottom of the screen while the doctor writes. It sits in the page flow
-   (sticky), so it never hides a field for good; the page keeps room for it below the last field, and a
-   field that takes focus scrolls clear of it (scroll-padding). */
-.consult-page .consult-area-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  padding: var(--sp-3);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-  box-shadow: var(--shadow-overlay);
-}
-.consult-page {
-  padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
-}
-html:has(.consult-page),
-.shell-main:has(.consult-page) {
-  scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
-}
 /* ------------------------------------------- Design alignment (redesign) */
 /* Page header: small workspace label, title, one purpose sentence. */
 .page-eyebrow {
@@ -1186,76 +1165,6 @@ h1.type-heading {
   text-decoration: underline;
 }
 
-/* Consult page: each card is as tall as its content (no stretched empty space), and the page keeps room under the last
-   field for the sticky action bar. */
-.consult-page .consult-grid {
-  align-items: start;
-}
-.consult-page {
-  padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
-}
-.consult-page .consult-area-actions:not(:has(button, a, [role='status'])) {
-  display: none;
-}
-.consult-page .consult-area-vitals {
-  height: fit-content;
-  min-height: 0;
-  align-self: start;
-}
-
-/* Register patient: one full-width card, 12 columns on a wide screen, 6 on a medium one, 1 on a phone. */
-.patient-form-grid {
-  gap: var(--sp-3) var(--sp-4);
-}
-@media (width >= 40rem) {
-  .patient-form-cell[data-span='5'],
-  .patient-form-cell[data-span='6'],
-  .patient-form-cell[data-span='9'] {
-    grid-column: span 6;
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-cell[data-span='5'] {
-    grid-column: span 5;
-  }
-  .patient-form-cell[data-span='6'] {
-    grid-column: span 6;
-  }
-  .patient-form-cell[data-span='9'] {
-    grid-column: span 9;
-  }
-}
-.patient-form-section {
-  gap: var(--sp-3);
-}
-/* The UHID the next new patient will get, top right of the header. */
-.next-uhid-box {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-4);
-  border: var(--border-width) solid var(--tone-blue-fg);
-  border-radius: var(--radius-card);
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-}
-.next-uhid-label {
-  margin: 0;
-  font-size: var(--font-size-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.next-uhid-note {
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.next-uhid-value {
-  font-size: var(--font-size-section);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
 /* Already registered? A strip across the top of the form once the phone number matches. */
 .patient-match-strip {
   display: flex;
@@ -1490,149 +1399,6 @@ h1.type-heading {
   gap: var(--sp-2);
 }
 
-/* Patient page: the avatar and the Overview cards (3 columns wide, 2 medium, 1 narrow). */
-.patient-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
-.overview-grid {
-  display: grid;
-  gap: var(--sp-4);
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-}
-@media (width >= 40rem) {
-  .overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-card-wide {
-    grid-column: span 2;
-  }
-}
-@media (width >= 64rem) {
-  .overview-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.overview-card {
-  min-width: 0;
-  padding: var(--space-card-padding);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--card);
-}
-.overview-card-title {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
-.overview-facts {
-  display: grid;
-  gap: var(--sp-3) var(--sp-5);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  margin: 0;
-}
-.overview-fact dt {
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.overview-fact dd {
-  margin: var(--sp-1) 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.overview-note-green {
-  margin: var(--sp-3) 0 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--radius-control);
-  background: var(--tone-green-bg);
-  color: var(--tone-green-fg);
-  font-size: var(--font-size-label);
-}
-.overview-line {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--font-size-label);
-}
-.overview-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.overview-list-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: var(--sp-2) 0;
-  border-top: var(--border-width) solid var(--border);
-}
-.overview-sub {
-  display: block;
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.overview-total {
-  font-size: var(--font-size-section);
-}
-.overview-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.overview-table th,
-.overview-table td {
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: var(--border-width) solid var(--border);
-  text-align: start;
-}
-.overview-table th {
-  background: var(--muted);
-  font-size: var(--font-size-small);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.overview-table .overview-num {
-  text-align: end;
-}
-/* on a phone the five columns of Recent visits fit the card */
-@media (width < 40rem) {
-  .overview-table th,
-  .overview-table td {
-    padding-inline: var(--sp-1);
-  }
-  .overview-table th {
-    letter-spacing: normal;
-  }
-}
-.record-view-all {
-  margin-top: var(--sp-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-.record-view-all:hover {
-  text-decoration: underline;
-}
-.record-view-all:focus-visible {
-  outline: var(--border-width) solid var(--ring);
-  outline-offset: var(--sp-1);
-}
-
 /* HQ section box: heading and its one-line description sit close, the divider is the head's bottom border. */
 .hq-section-head {
   display: flex;
@@ -1742,14 +1508,6 @@ h1.type-heading {
     flex: 1 1 8rem;
     justify-content: center;
   }
-  .page-header-actions > .next-uhid-box {
-    flex: 1 1 100%;
-  }
-  .next-uhid-box {
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
 }
 
 /* Top bar: the left and right groups share the row instead of pushing through each other. The right group never
@@ -1815,38 +1573,6 @@ h1.type-heading {
   }
 }
 
-/* Register / Edit patient: one grid. 1 column on a phone, 2 from 40rem, 4 from 64rem; every field one cell wide,
-   long fields (address lines) a whole row, the relative's name two cells. Spans in the settings only choose which. */
-.patient-form-grid {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-@media (width >= 40rem) {
-  .patient-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.patient-form-grid > .patient-form-cell[data-span] {
-  grid-column: span 1;
-}
-.patient-form-grid > .patient-form-cell:is([data-span='6'], [data-span='9']) {
-  grid-column: 1 / -1;
-}
-@media (width >= 40rem) {
-  .patient-form-grid > .patient-form-cell[data-span='5'] {
-    grid-column: 1 / -1;
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-grid > .patient-form-cell[data-span='5'] {
-    grid-column: span 2;
-  }
-}
 /* the hint under a field takes one reserved line, so a hint never makes its row taller than the next row expects */
 .patient-form-cell .field-hint {
   min-height: 1lh;
@@ -2169,7 +1895,8 @@ label.field-label {
 }
 /* an action menu (Print, ...) opens as a sheet at the bottom of a phone screen, so it is always inside it */
 @media (width < 40rem) {
-  .action-menu-popup {
+  /* two classes: the base rule of globals.css comes later and would win */
+  .action-menu .action-menu-popup {
     position: fixed;
     inset-inline: var(--space-page-x);
     bottom: var(--space-page-x);
