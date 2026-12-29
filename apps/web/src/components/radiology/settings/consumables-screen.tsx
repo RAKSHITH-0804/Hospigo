@@ -2,6 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ const copy = staffCopy.radiology.consumables;
 const kinds = staffCopy.radiology.consumableKinds;
 const reasons = staffCopy.radiology.errors.reasons;
 const paging = staffCopy.pagination;
-const heading = staffCopy.settings.pageHeadings.radiologyConsumables;
+const heading = staffCopy.settings.pageHeadings.radiologyConsumables ?? '';
 
 type Dialog =
   { mode: 'add' } | { mode: 'edit'; row: ConsumableRow } | { mode: 'adjust'; row: ConsumableRow };
@@ -324,7 +325,7 @@ export function ConsumablesScreen({
   return (
     <div className="rad-list rad-settings">
       <div className="ui-panel-head">
-        <h2 className="ui-panel-title">{heading}</h2>
+        <CardHeading className="ui-panel-title">{heading}</CardHeading>
         {canManage ? (
           <div className="rad-head-actions">
             <Button type="button" onClick={() => open({ mode: 'add' })}>

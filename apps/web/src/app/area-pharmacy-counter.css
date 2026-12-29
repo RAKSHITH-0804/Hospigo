@@ -604,3 +604,26 @@
     zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
   }
 }
+
+/* Columns side by side: the money column ends inside the window and its buttons stay at its foot */
+@media (width >= 80rem) {
+  .pb-desk .pb-counter-side {
+    max-height: calc(100vh - 12.5rem);
+  }
+
+  .pb-desk .pb-desk-actions {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: 0.5rem;
+    background: var(--card);
+  }
+}
+
+/* Below that the money column follows the others, so it must not float over them */
+@media (64rem <= width < 80rem) {
+  .pb-desk .pb-counter-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}

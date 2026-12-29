@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -106,9 +107,9 @@ export function ReturnsScreen({
   return (
     <section className="ph-panel-body" aria-labelledby="pb-returns-title" data-testid="pb-returns">
       <div className="ui-panel-head" title={copy.hint}>
-        <h2 id="pb-returns-title" className="ui-panel-title">
+        <CardHeading id="pb-returns-title" className="ui-panel-title">
           {title}
-        </h2>
+        </CardHeading>
         <p className="sr-only">{copy.hint}</p>
         <div className="ph-tools">
           <SearchBox

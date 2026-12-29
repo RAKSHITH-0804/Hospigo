@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -67,7 +68,9 @@ export function ReportSendingScreen({
   }
   return (
     <div className="section-stack rad-settings">
-      <h2 className="ui-panel-title">{staffCopy.settings.pageHeadings.radiologyOptions}</h2>
+      <CardHeading className="ui-panel-title">
+        {staffCopy.settings.pageHeadings.radiologyOptions ?? ''}
+      </CardHeading>
       <p className="type-label text-muted-foreground">{copy.description}</p>
       <div className="section-stack">
         <div className="flex flex-wrap items-center gap-[var(--space-3)]">

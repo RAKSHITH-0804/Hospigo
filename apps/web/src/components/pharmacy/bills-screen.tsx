@@ -3,6 +3,7 @@
 import { Printer, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -189,9 +190,9 @@ export function BillsScreen({
   return (
     <section className="ph-panel-body" aria-labelledby="pb-bills-title" data-testid="pb-bills">
       <div className="ui-panel-head" title={mineOnly ? copy.mineHint : copy.hint}>
-        <h2 id="pb-bills-title" className="ui-panel-title">
+        <CardHeading id="pb-bills-title" className="ui-panel-title">
           {mineOnly ? copy.mineTitle : copy.title}
-        </h2>
+        </CardHeading>
         <p className="sr-only">{mineOnly ? copy.mineHint : copy.hint}</p>
       </div>
       <FilterTabs

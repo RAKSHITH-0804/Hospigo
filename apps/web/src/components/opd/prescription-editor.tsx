@@ -2,6 +2,7 @@
 
 import { Pill, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Badge } from '@/components/ui/badge';
 import { StockHint } from '@/components/pharmacy/stock-hint';
 import { EmptyState } from '@/components/states/empty-state';
@@ -198,7 +199,7 @@ export function PrescriptionEditor({
 
   const head = panelHead ? (
     <div className="ui-panel-head">
-      <h2 className="ui-panel-title">{copy.heading}</h2>
+      <CardHeading className="ui-panel-title">{copy.heading}</CardHeading>
       {readOnly ? null : (
         <Button type="button" variant="outline" className="touch-target" onClick={addRow}>
           <Plus aria-hidden="true" />

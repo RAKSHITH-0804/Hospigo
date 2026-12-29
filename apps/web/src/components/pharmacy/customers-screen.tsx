@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -177,9 +178,9 @@ export function CustomersScreen({
         </PageActions>
       ) : null}
       <div className="ui-panel-head" title={copy.hint}>
-        <h2 id="pb-customers-title" className="ui-panel-title">
+        <CardHeading id="pb-customers-title" className="ui-panel-title">
           {copy.title}
-        </h2>
+        </CardHeading>
         <p className="sr-only">{copy.hint}</p>
         <div className="ph-tools">
           <SearchBox

@@ -1,5 +1,6 @@
 import { HeartPulse } from 'lucide-react';
 import Link from 'next/link';
+import { CardHeading } from '@/components/settings/page-title';
 import { EmptyState } from '@/components/states/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { staffCopy } from '@/config/staff-copy';
@@ -22,7 +23,7 @@ export function VitalsSummary({
   return (
     <section className="consult-vitals-band" aria-label={copy.consult.vitalsHeading}>
       <div className="ui-panel-head">
-        <h2 className="ui-panel-title">{copy.consult.vitalsHeading}</h2>
+        <CardHeading className="ui-panel-title">{copy.consult.vitalsHeading}</CardHeading>
         {editHref ? (
           <Link href={editHref} className="ui-panel-link touch-target">
             {copy.consult.vitalsEdit}

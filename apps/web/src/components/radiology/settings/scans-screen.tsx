@@ -2,6 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,7 +27,7 @@ import type { ScanActiveFilter, ScanInput, ScanRow, ScansResponse } from '@/lib/
 const copy = staffCopy.radiology.scans;
 const kinds = staffCopy.radiology.modalities;
 const paging = staffCopy.pagination;
-const heading = staffCopy.settings.pageHeadings.radiologyScans;
+const heading = staffCopy.settings.pageHeadings.radiologyScans ?? '';
 
 type Flash = { kind: 'ok' | 'error'; text: string } | null;
 
@@ -289,7 +290,7 @@ export function ScansScreen({
   return (
     <div className="rad-list rad-settings">
       <div className="ui-panel-head">
-        <h2 className="ui-panel-title">{heading}</h2>
+        <CardHeading className="ui-panel-title">{heading}</CardHeading>
         <div className="rad-head-actions">
           {canUpload ? (
             <a className="ui-panel-link touch-target" href="/app/settings/upload-lists">

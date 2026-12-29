@@ -3,6 +3,7 @@
 import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { TableSkeleton } from '@/components/states/skeletons';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -127,9 +128,9 @@ export function DuesScreen({
   return (
     <section className="ph-panel-body" aria-labelledby="pb-dues-title" data-testid="pb-dues">
       <div className="ui-panel-head" title={copy.hint}>
-        <h2 id="pb-dues-title" className="ui-panel-title">
+        <CardHeading id="pb-dues-title" className="ui-panel-title">
           {title}
-        </h2>
+        </CardHeading>
         <p className="sr-only">{copy.hint}</p>
         {canExport ? (
           <a

@@ -4,6 +4,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { CardHeading } from '@/components/settings/page-title';
 import { ConsultAddenda } from '@/components/opd/consult-addenda';
 import { ConsultAmendPanel } from '@/components/opd/consult-amend-panel';
 import { ConsultNoteFields, type NoteMode } from '@/components/opd/consult-note-fields';
@@ -676,7 +677,7 @@ export function ConsultScreen({
                   >
                     <div className="ui-panel-head">
                       <div className="min-w-0">
-                        <h2 className="ui-panel-title">{copy.notesHeading}</h2>
+                        <CardHeading className="ui-panel-title">{copy.notesHeading}</CardHeading>
                         {completed || editable ? (
                           <p className="type-small text-muted-foreground">
                             {completed
@@ -770,7 +771,9 @@ export function ConsultScreen({
               className="ui-panel consult-panel consult-area-addenda"
               aria-label={staffCopy.opd.clinical.addenda.heading}
             >
-              <h2 className="ui-panel-title">{staffCopy.opd.clinical.addenda.heading}</h2>
+              <CardHeading className="ui-panel-title">
+                {staffCopy.opd.clinical.addenda.heading}
+              </CardHeading>
               <ConsultAddenda
                 visitId={visit.id}
                 addenda={addenda}
@@ -786,12 +789,13 @@ export function ConsultScreen({
               className="ui-panel consult-panel consult-area-addenda"
               aria-label={staffCopy.opd.clinical.amend.heading}
             >
-              <h2 className="ui-panel-title">
-                {staffCopy.opd.clinical.amend.heading}
-                {noteView?.amended
-                  ? ` · ${fill(staffCopy.opd.clinical.amend.amendedMark, { version: noteView.currentVersion ?? 0 })}`
-                  : ''}
-              </h2>
+              <CardHeading className="ui-panel-title">
+                {`${staffCopy.opd.clinical.amend.heading}${
+                  noteView?.amended
+                    ? ` · ${fill(staffCopy.opd.clinical.amend.amendedMark, { version: noteView.currentVersion ?? 0 })}`
+                    : ''
+                }`}
+              </CardHeading>
               <ConsultAmendPanel
                 visitId={visit.id}
                 key={noteView.currentVersion ?? 0}

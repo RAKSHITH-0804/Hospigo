@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { staffCopy } from '@/config/staff-copy';
 
 /**
@@ -9,7 +10,7 @@ export function PaperPreview({ tools, children }: { tools?: ReactNode; children:
   return (
     <div className="pb-preview">
       <div className="pb-preview-head no-print">
-        <h2 className="ui-panel-title">{staffCopy.pharmacy.billing.preview}</h2>
+        <CardHeading className="ui-panel-title">{staffCopy.pharmacy.billing.preview}</CardHeading>
         {tools}
       </div>
       {children}

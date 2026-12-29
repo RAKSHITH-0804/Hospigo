@@ -121,7 +121,7 @@ export function PrintMenu({
   // The first item takes the focus when the menu opens.
   useEffect(() => {
     if (open && panelRef.current && !panelRef.current.contains(document.activeElement)) {
-      panelRef.current.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
+      panelRef.current.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus({ preventScroll: true });
     }
   }, [open]);
 
@@ -142,8 +142,13 @@ export function PrintMenu({
         close(false);
       }
     }
-    // a floating panel would be left behind when the page moves under it
-    const closeOnMove = () => close(false);
+    // a floating panel would be left behind when the page moves under it. A scroll that was already
+    // under way when the menu opened (the button being brought into view) does not move the button any more.
+    const openedAt = triggerRef.current?.getBoundingClientRect().top ?? 0;
+    const closeOnMove = (event: Event) => {
+      const now = triggerRef.current?.getBoundingClientRect().top ?? 0;
+      if (event.type === 'resize' || Math.abs(now - openedAt) > 1) close(false);
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('mousedown', onPointerDown);
     window.addEventListener('resize', closeOnMove);

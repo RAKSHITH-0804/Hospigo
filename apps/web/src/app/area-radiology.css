@@ -387,3 +387,14 @@
     width: 100%;
   }
 }
+
+/* the smallest phones: a long time wraps instead of running past the card */
+@media (width < 23rem) {
+  .rad-list .scan-status-table .scan-times-line {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+
+  .rad-list .scan-status-table .scan-times-time {
+    white-space: normal;
+  }
+}

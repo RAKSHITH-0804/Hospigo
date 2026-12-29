@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -209,11 +210,11 @@ export function ReturnScreen({
 
   return (
     <div className="form-card pb-return-card" data-testid="pb-return">
-      <h2 className="ui-panel-title">
+      <CardHeading className="ui-panel-title">
         {copy.billLine
           .replace('{number}', bill.saleNumber)
           .replace('{customer}', bill.customerName ?? copy.walkIn)}
-      </h2>
+      </CardHeading>
       {bill.duePaise !== 0 ? <Alert tone="info">{copy.creditBill}</Alert> : null}
       {earlier.length !== 0 ? (
         <div>

@@ -1,6 +1,13 @@
 'use client';
 
-import { createContext, useContext, type ElementType, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ElementType,
+  type ReactNode,
+} from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -52,7 +59,14 @@ export function CardHeading({
   id?: string;
 }) {
   const pageTitle = useContext(PageTitleContext);
-  const repeated = pageTitle !== null && same(pageTitle, children);
+  // the page's own h1 is read once it is drawn: outside Settings there is no context
+  const [repeatsH1, setRepeatsH1] = useState(false);
+  useEffect(() => {
+    if (Tag === 'h1') return;
+    const h1 = document.querySelector('h1')?.textContent;
+    setRepeatsH1(Boolean(h1) && same(h1!, children));
+  }, [Tag, children]);
+  const repeated = (pageTitle !== null && same(pageTitle, children)) || repeatsH1;
   return (
     <Tag className={cn(className, repeated && 'visually-hidden')} {...rest}>
       {children}

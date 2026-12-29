@@ -11,6 +11,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -348,7 +349,7 @@ export function PenWritingPage({
       {header ?? <p className="type-label text-muted-foreground">{patientLine}</p>}
       <section className="ui-panel pen-panel" aria-label={title}>
         <div className="ui-panel-head">
-          <h2 className="ui-panel-title">{title}</h2>
+          <CardHeading className="ui-panel-title">{title}</CardHeading>
         </div>
         <div className="pen-toolbar">
           <div className="pen-actions">

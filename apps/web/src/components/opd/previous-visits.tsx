@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CardHeading } from '@/components/settings/page-title';
 import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
 import { staffCopy } from '@/config/staff-copy';
@@ -42,7 +43,7 @@ export async function PreviousVisits({
   return (
     <section className="ui-panel consult-panel consult-previous" aria-label={copy.previousHeading}>
       <div className="ui-panel-head">
-        <h2 className="ui-panel-title">{copy.previousHeading}</h2>
+        <CardHeading className="ui-panel-title">{copy.previousHeading}</CardHeading>
       </div>
       {visits.length === 0 ? (
         <EmptyState compact title={copy.previousEmpty} />
