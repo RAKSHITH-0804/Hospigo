@@ -2324,7 +2324,12 @@ label.field-label {
 }
 
 /* small icon buttons (move, remove) stay side by side on a phone */
+.settings-actions.settings-actions-icons {
+  flex: none;
+  flex-wrap: nowrap;
+}
 .settings-actions.settings-actions-icons > button {
-  flex: 0 0 auto;
-  width: auto;
+  flex: none;
+  width: var(--size-touch);
+  min-width: var(--size-touch);
 }
