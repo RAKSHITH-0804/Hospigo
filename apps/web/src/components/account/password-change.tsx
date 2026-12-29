@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { SettingBlock } from '@/components/settings/setting-block';
+import { Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { sessionConfig } from '@/config/session';
@@ -107,22 +107,34 @@ export function PasswordChange() {
   }
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      {step === 'idle' ? (
-        <div className="settings-actions">
-          <Button type="button" variant="outline" onClick={() => setStep('email')}>
+    <section className="profile-security-part" aria-label={copy.title}>
+      <div className="profile-security-row">
+        <Lock aria-hidden="true" />
+        <h3>{copy.title}</h3>
+        <p className="profile-security-value" aria-hidden="true">
+          ••••••••
+        </p>
+        {step === 'idle' ? (
+          <Button
+            type="button"
+            variant="link"
+            className="profile-security-action touch-target"
+            onClick={() => setStep('email')}
+          >
             {copy.start}
           </Button>
-        </div>
-      ) : null}
-      {step === 'email' ? (
-        <form
-          onSubmit={(event) => void onSend(event)}
-          noValidate
-          className="flex flex-col gap-[var(--space-2)]"
-        >
-          <fieldset disabled={working} className="settings-part">
-            <div className="settings-field-medium">
+        ) : null}
+      </div>
+      <div className="profile-security-flow">
+        {step === 'email' || step === 'code' ? (
+          <>
+            <h3>{copy.start}</h3>
+            <p className="type-small text-muted-foreground">{copy.description}</p>
+          </>
+        ) : null}
+        {step === 'email' ? (
+          <form onSubmit={(event) => void onSend(event)} noValidate className="profile-form">
+            <fieldset disabled={working} className="profile-form">
               <InputField
                 label={copy.email}
                 type="email"
@@ -130,26 +142,20 @@ export function PasswordChange() {
                 autoComplete="email"
                 onChange={(event) => setEmail(event.target.value)}
               />
+            </fieldset>
+            <div className="profile-foot">
+              <Button type="button" variant="outline" disabled={working} onClick={reset}>
+                {copy.cancel}
+              </Button>
+              <Button type="submit" disabled={working} className="touch-target">
+                {working ? copy.sending : copy.sendCode}
+              </Button>
             </div>
-          </fieldset>
-          <div className="settings-actions">
-            <Button type="submit" disabled={working} className="touch-target">
-              {working ? copy.sending : copy.sendCode}
-            </Button>
-            <Button type="button" variant="outline" disabled={working} onClick={reset}>
-              {copy.cancel}
-            </Button>
-          </div>
-        </form>
-      ) : null}
-      {step === 'code' ? (
-        <form
-          onSubmit={(event) => void onChange(event)}
-          noValidate
-          className="flex flex-col gap-[var(--space-2)]"
-        >
-          <fieldset disabled={working} className="settings-part">
-            <div className="settings-field-narrow">
+          </form>
+        ) : null}
+        {step === 'code' ? (
+          <form onSubmit={(event) => void onChange(event)} noValidate className="profile-form">
+            <fieldset disabled={working} className="profile-form">
               <InputField
                 label={copy.code}
                 inputMode="numeric"
@@ -157,8 +163,6 @@ export function PasswordChange() {
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
               />
-            </div>
-            <div className="settings-field-medium">
               <InputField
                 label={copy.newPassword}
                 hint={copy.newPasswordHint}
@@ -167,8 +171,6 @@ export function PasswordChange() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-            </div>
-            <div className="settings-field-medium">
               <InputField
                 label={copy.repeat}
                 type="password"
@@ -176,24 +178,24 @@ export function PasswordChange() {
                 value={repeat}
                 onChange={(event) => setRepeat(event.target.value)}
               />
+            </fieldset>
+            <div className="profile-foot">
+              <Button type="button" variant="outline" disabled={working} onClick={reset}>
+                {copy.cancel}
+              </Button>
+              <Button type="submit" disabled={working} className="touch-target">
+                {working ? copy.changing : copy.change}
+              </Button>
             </div>
-          </fieldset>
-          <div className="settings-actions">
-            <Button type="submit" disabled={working} className="touch-target">
-              {working ? copy.changing : copy.change}
-            </Button>
-            <Button type="button" variant="outline" disabled={working} onClick={reset}>
-              {copy.cancel}
-            </Button>
-          </div>
-        </form>
-      ) : null}
-      <p
-        role={message?.kind === 'error' ? 'alert' : 'status'}
-        className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-      >
-        {message?.text ?? ''}
-      </p>
-    </SettingBlock>
+          </form>
+        ) : null}
+        <p
+          role={message?.kind === 'error' ? 'alert' : 'status'}
+          className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+        >
+          {message?.text ?? ''}
+        </p>
+      </div>
+    </section>
   );
 }

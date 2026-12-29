@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { SettingBlock } from '@/components/settings/setting-block';
+import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
@@ -81,25 +81,32 @@ export function EmailChange({
   }
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      <p className="type-label">
-        {copy.current}: <strong className="break-all">{account.email}</strong>
-      </p>
-      {step === 'idle' ? (
-        <div className="settings-actions">
-          <Button type="button" variant="outline" onClick={() => setStep('typing')}>
+    <section className="profile-security-part" aria-label={copy.title}>
+      <div className="profile-security-row">
+        <Mail aria-hidden="true" />
+        <h3>{copy.title}</h3>
+        <p className="profile-security-value">{account.email}</p>
+        {step === 'idle' ? (
+          <Button
+            type="button"
+            variant="link"
+            className="profile-security-action touch-target"
+            onClick={() => setStep('typing')}
+          >
             {copy.change}
           </Button>
-        </div>
-      ) : null}
-      {step === 'typing' ? (
-        <form
-          onSubmit={(event) => void onSend(event)}
-          noValidate
-          className="flex flex-col gap-[var(--space-2)]"
-        >
-          <fieldset disabled={working} className="settings-part">
-            <div className="settings-field-medium">
+        ) : null}
+      </div>
+      <div className="profile-security-flow">
+        {step !== 'idle' ? (
+          <>
+            <h3>{copy.change}</h3>
+            <p className="type-small text-muted-foreground">{copy.description}</p>
+          </>
+        ) : null}
+        {step === 'typing' ? (
+          <form onSubmit={(event) => void onSend(event)} noValidate className="profile-form">
+            <fieldset disabled={working} className="profile-form">
               <InputField
                 label={copy.newEmail}
                 type="email"
@@ -107,8 +114,6 @@ export function EmailChange({
                 autoComplete="off"
                 onChange={(event) => setEmail(event.target.value)}
               />
-            </div>
-            <div className="settings-field-medium">
               <InputField
                 label={copy.currentPassword}
                 type="password"
@@ -116,27 +121,21 @@ export function EmailChange({
                 autoComplete="current-password"
                 onChange={(event) => setPassword(event.target.value)}
               />
+            </fieldset>
+            <div className="profile-foot">
+              <Button type="button" variant="outline" disabled={working} onClick={reset}>
+                {copy.cancel}
+              </Button>
+              <Button type="submit" disabled={working} className="touch-target">
+                {working ? copy.sending : copy.sendCode}
+              </Button>
             </div>
-          </fieldset>
-          <div className="settings-actions">
-            <Button type="submit" disabled={working} className="touch-target">
-              {working ? copy.sending : copy.sendCode}
-            </Button>
-            <Button type="button" variant="outline" disabled={working} onClick={reset}>
-              {copy.cancel}
-            </Button>
-          </div>
-        </form>
-      ) : null}
-      {step === 'code' ? (
-        <form
-          onSubmit={(event) => void onConfirm(event)}
-          noValidate
-          className="flex flex-col gap-[var(--space-2)]"
-        >
-          <p className="type-small text-muted-foreground">{sentTo}</p>
-          <fieldset disabled={working} className="settings-part">
-            <div className="settings-field-narrow">
+          </form>
+        ) : null}
+        {step === 'code' ? (
+          <form onSubmit={(event) => void onConfirm(event)} noValidate className="profile-form">
+            <p className="type-small text-muted-foreground">{sentTo}</p>
+            <fieldset disabled={working} className="profile-form">
               <InputField
                 label={copy.code}
                 inputMode="numeric"
@@ -144,24 +143,24 @@ export function EmailChange({
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
               />
+            </fieldset>
+            <div className="profile-foot">
+              <Button type="button" variant="outline" disabled={working} onClick={reset}>
+                {copy.cancel}
+              </Button>
+              <Button type="submit" disabled={working} className="touch-target">
+                {working ? copy.confirming : copy.confirm}
+              </Button>
             </div>
-          </fieldset>
-          <div className="settings-actions">
-            <Button type="submit" disabled={working} className="touch-target">
-              {working ? copy.confirming : copy.confirm}
-            </Button>
-            <Button type="button" variant="outline" disabled={working} onClick={reset}>
-              {copy.cancel}
-            </Button>
-          </div>
-        </form>
-      ) : null}
-      <p
-        role={message?.kind === 'error' ? 'alert' : 'status'}
-        className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-      >
-        {message?.text ?? ''}
-      </p>
-    </SettingBlock>
+          </form>
+        ) : null}
+        <p
+          role={message?.kind === 'error' ? 'alert' : 'status'}
+          className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+        >
+          {message?.text ?? ''}
+        </p>
+      </div>
+    </section>
   );
 }

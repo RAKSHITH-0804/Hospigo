@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { SettingBlock } from '@/components/settings/setting-block';
+import { UserRound } from 'lucide-react';
+import { ProfileBlock } from '@/components/account/profile-block';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { settingsScreenConfig } from '@/config/settings';
@@ -56,14 +57,14 @@ export function AccountDetails({
   }
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      <form
-        onSubmit={(event) => void onSubmit(event)}
-        noValidate
-        className="flex flex-col gap-[var(--space-2)]"
-      >
-        <fieldset disabled={saving} className="settings-part">
-          <div className="settings-field-medium">
+    <ProfileBlock
+      title={copy.title}
+      icon={<UserRound aria-hidden="true" />}
+      hint={copy.description}
+    >
+      <form onSubmit={(event) => void onSubmit(event)} noValidate className="profile-form">
+        <fieldset disabled={saving} className="profile-fields">
+          <div>
             <InputField
               label={copy.name}
               value={name}
@@ -72,7 +73,7 @@ export function AccountDetails({
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <div className="settings-field-narrow">
+          <div>
             <InputField
               label={copy.phone}
               type="tel"
@@ -89,12 +90,12 @@ export function AccountDetails({
         >
           {message?.text ?? ''}
         </p>
-        <div className="settings-actions">
+        <div className="profile-foot">
           <Button type="submit" disabled={saving} className="touch-target">
             {saving ? copy.saving : copy.save}
           </Button>
         </div>
       </form>
-    </SettingBlock>
+    </ProfileBlock>
   );
 }

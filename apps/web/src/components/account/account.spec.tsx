@@ -70,7 +70,8 @@ describe('My profile page', () => {
     renderPage(me({ roles: ['Pharmacist'] }), <p>Doctor part here</p>);
     expect(screen.getByText('STF001')).toBeTruthy();
     expect(screen.getByText('Main Branch')).toBeTruthy();
-    expect(screen.getByText('Pharmacist')).toBeTruthy();
+    // under the name in the identity card, and again as a fact
+    expect(screen.getAllByText('Pharmacist')).toHaveLength(2);
     expect(screen.getByText('Doctor part here')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: new RegExp(staffCopy.settings.help.show) }),

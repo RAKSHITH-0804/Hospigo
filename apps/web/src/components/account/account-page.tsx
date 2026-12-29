@@ -2,6 +2,8 @@
 
 import { Alert } from '@/components/ui/alert';
 import { useState, type ReactNode } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { ProfileBlock } from '@/components/account/profile-block';
 import { PhotoBlock } from '@/components/account/photo-block';
 import { AccountDetails } from '@/components/account/account-details';
 import { EmailChange } from '@/components/account/email-change';
@@ -58,13 +60,14 @@ export function AccountPage({
     );
   }
   return (
-    <>
+    <div className="profile-page">
       <SettingsHelp pageId="account" page={helpOfPage(moreHelpPageId)} />
       <PhotoBlock
         kind="HOSPITAL"
         userId={account.id}
         name={account.name}
         photoVersion={photoVersion}
+        subtitle={account.roles.join(', ') || undefined}
       >
         <dl className="profile-meta">
           {[
@@ -73,23 +76,24 @@ export function AccountPage({
             [copy.details.roles, account.roles.join(', ') || copy.details.none],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt className="type-small text-muted-foreground">{label}</dt>
-              <dd className="type-label-strong">{value}</dd>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd>{value}</dd>
             </div>
           ))}
         </dl>
       </PhotoBlock>
-      <div className="settings-columns profile-grid">
+      <div className="profile-grid">
         <AccountDetails account={account} onChanged={setAccount} />
-        <section className="settings-block profile-security" aria-labelledby="profile-security">
-          <h2 id="profile-security" className="section-heading">
-            {copy.security}
-          </h2>
-          <EmailChange account={account} onChanged={setAccount} />
-          <PasswordChange />
-        </section>
+        <ProfileBlock title={copy.security} icon={<ShieldCheck aria-hidden="true" />}>
+          <div className="profile-security-list">
+            <EmailChange account={account} onChanged={setAccount} />
+            <PasswordChange />
+          </div>
+        </ProfileBlock>
       </div>
-      <HelpToldContext.Provider value={moreHelpPageId}>{children}</HelpToldContext.Provider>
-    </>
+      <HelpToldContext.Provider value={moreHelpPageId}>
+        <div className="profile-grid">{children}</div>
+      </HelpToldContext.Provider>
+    </div>
   );
 }

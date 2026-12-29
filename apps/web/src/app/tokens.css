@@ -14,6 +14,9 @@
 html:root {
   color-scheme: light;
 
+  /* The desk behind a print page on screen: resolved here, so the paper override on .print-root keeps it */
+  --print-desk: var(--canvas);
+
   /* Shell sizes of the design: 240 sidebar, 64 top bar */
   --sidebar-width: 15rem;
   --size-sidebar: 15rem;

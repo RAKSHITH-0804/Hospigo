@@ -2,6 +2,8 @@
 
 import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { FileText } from 'lucide-react';
+import { ProfileBlock } from '@/components/account/profile-block';
 import { ImagePicker } from '@/components/images/image-picker';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { SettingsHelp } from '@/components/settings/settings-help';
@@ -102,125 +104,125 @@ export function MyProfileForm({
   const lines = previewLines(profile);
 
   return (
-    <div className="section-stack">
+    <>
       <SettingsHelp pageId="doctor-profile" />
-      <div className="settings-columns">
-        <SettingBlock title={copy.detailsTitle} description="">
-          {profile.missing.length > 0 ? (
-            <div role="note" className="settings-reminder">
-              <p className="type-label-strong">{copy.reminderTitle}</p>
-              <p className="type-label">
-                {copy.reminderBody.replace(
-                  '{list}',
-                  profile.missing.map((m) => copy.missingNames[m]).join(', '),
-                )}
-              </p>
-            </div>
-          ) : null}
-          <dl className="settings-values">
-            <div>
-              <dt className="type-small text-muted-foreground">{copy.loginName}</dt>
-              <dd className="type-body text-foreground">{profile.name}</dd>
-            </div>
-            <div>
-              <dt className="type-small text-muted-foreground">
-                {copy.department} ({copy.departmentHint})
-              </dt>
-              <dd className="type-body text-foreground">{profile.department ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="type-small text-muted-foreground">{copy.worksIn}</dt>
-              <dd className="type-body text-foreground">{profile.branches.join(', ') || '—'}</dd>
-            </div>
-          </dl>
-          <form onSubmit={(event) => void onSubmit(event)} noValidate className="section-stack">
-            <fieldset disabled={saving} className="section-stack">
-              <InputField
-                label={copy.printedName}
-                hint={copy.printedNameHint}
-                value={printedName}
-                maxLength={limits.printedName}
-                autoComplete="off"
-                onChange={(event) => setPrintedName(event.target.value)}
-              />
-              <InputField
-                label={copy.qualifications}
-                hint={copy.qualificationsHint}
-                value={qualifications}
-                maxLength={limits.qualifications}
-                autoComplete="off"
-                onChange={(event) => setQualifications(event.target.value)}
-              />
-              <InputField
-                label={copy.speciality}
-                hint={copy.specialityHint}
-                value={speciality}
-                maxLength={limits.speciality}
-                autoComplete="off"
-                onChange={(event) => setSpeciality(event.target.value)}
-              />
-              <InputField
-                label={copy.registrationNo}
-                hint={copy.registrationNoHint}
-                value={registrationNo}
-                maxLength={limits.registrationNo}
-                autoComplete="off"
-                onChange={(event) => setRegistrationNo(event.target.value)}
-              />
-            </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
-              <span role="status" className="settings-flash type-label text-foreground">
-                {saved ? copy.saved : ''}
-              </span>
-            </div>
-            {error ? <Alert tone="danger">{error}</Alert> : null}
-          </form>
-        </SettingBlock>
-
-        <div className="section-stack">
-          <SettingBlock title={copy.previewLabel} description="">
-            {lines.length > 1 || profile.printedName ? (
-              <p className="settings-sample-block" data-testid="profile-preview">
-                {lines.map((line) => (
-                  <span key={line} className="type-body">
-                    {line}
-                  </span>
-                ))}
-              </p>
-            ) : (
-              <p className="type-label text-muted-foreground">{copy.previewEmpty}</p>
-            )}
-          </SettingBlock>
-          <SettingBlock title={pictures.title} description={pictures.description}>
-            <ImagePicker
-              image={profile.signature}
-              limits={profile.images}
-              canWrite
-              alt={pictures.alt}
-              onUpload={async (file) => {
-                const result = await uploadMySignature(file);
-                if (!result.ok) {
-                  return pictureErrorMessage(result, profile.images);
-                }
-                setProfile(result.data);
-                return null;
-              }}
-              onRemove={async () => {
-                const result = await removeMySignature();
-                if (!result.ok) {
-                  return pictureErrorMessage(result, profile.images);
-                }
-                setProfile(result.data);
-                return null;
-              }}
-            />
-            <p className="type-small text-muted-foreground">{pictures.note}</p>
-          </SettingBlock>
+      <ProfileBlock title={copy.detailsTitle} icon={<FileText aria-hidden="true" />}>
+        {profile.missing.length > 0 ? (
+          <div role="note" className="settings-reminder">
+            <p className="type-label-strong">{copy.reminderTitle}</p>
+            <p className="type-label">
+              {copy.reminderBody.replace(
+                '{list}',
+                profile.missing.map((m) => copy.missingNames[m]).join(', '),
+              )}
+            </p>
+          </div>
+        ) : null}
+        <div className="profile-preview">
+          <h3 className="type-small text-muted-foreground">{copy.previewLabel}</h3>
+          {lines.length > 1 || profile.printedName ? (
+            <p className="settings-sample-block" data-testid="profile-preview">
+              {lines.map((line) => (
+                <span key={line} className="type-body">
+                  {line}
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p className="settings-sample-block type-label text-muted-foreground">
+              {copy.previewEmpty}
+            </p>
+          )}
         </div>
-      </div>
-    </div>
+        <dl className="profile-facts-line profile-divided">
+          <div>
+            <dt className="type-small text-muted-foreground">{copy.loginName}</dt>
+            <dd className="type-label text-foreground">{profile.name}</dd>
+          </div>
+          <div>
+            <dt className="type-small text-muted-foreground">
+              {copy.department} ({copy.departmentHint})
+            </dt>
+            <dd className="type-label text-foreground">{profile.department ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="type-small text-muted-foreground">{copy.worksIn}</dt>
+            <dd className="type-label text-foreground">{profile.branches.join(', ') || '—'}</dd>
+          </div>
+        </dl>
+        <form onSubmit={(event) => void onSubmit(event)} noValidate className="profile-form">
+          <fieldset disabled={saving} className="profile-fields">
+            <InputField
+              label={copy.printedName}
+              hint={copy.printedNameHint}
+              value={printedName}
+              maxLength={limits.printedName}
+              autoComplete="off"
+              onChange={(event) => setPrintedName(event.target.value)}
+            />
+            <InputField
+              label={copy.qualifications}
+              hint={copy.qualificationsHint}
+              value={qualifications}
+              maxLength={limits.qualifications}
+              autoComplete="off"
+              onChange={(event) => setQualifications(event.target.value)}
+            />
+            <InputField
+              label={copy.speciality}
+              hint={copy.specialityHint}
+              value={speciality}
+              maxLength={limits.speciality}
+              autoComplete="off"
+              onChange={(event) => setSpeciality(event.target.value)}
+            />
+            <InputField
+              label={copy.registrationNo}
+              hint={copy.registrationNoHint}
+              value={registrationNo}
+              maxLength={limits.registrationNo}
+              autoComplete="off"
+              onChange={(event) => setRegistrationNo(event.target.value)}
+            />
+          </fieldset>
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+          <div className="profile-foot">
+            <span role="status" className="settings-flash type-label text-foreground">
+              {saved ? copy.saved : ''}
+            </span>
+            <Button type="submit" disabled={saving} className="touch-target">
+              {saving ? copy.saving : copy.save}
+            </Button>
+          </div>
+        </form>
+        <section className="profile-preview profile-divided" aria-label={pictures.title}>
+          <h3 className="type-label-strong">{pictures.title}</h3>
+          <p className="type-small text-muted-foreground">{pictures.description}</p>
+          <ImagePicker
+            image={profile.signature}
+            limits={profile.images}
+            canWrite
+            alt={pictures.alt}
+            onUpload={async (file) => {
+              const result = await uploadMySignature(file);
+              if (!result.ok) {
+                return pictureErrorMessage(result, profile.images);
+              }
+              setProfile(result.data);
+              return null;
+            }}
+            onRemove={async () => {
+              const result = await removeMySignature();
+              if (!result.ok) {
+                return pictureErrorMessage(result, profile.images);
+              }
+              setProfile(result.data);
+              return null;
+            }}
+          />
+          <p className="type-small text-muted-foreground">{pictures.note}</p>
+        </section>
+      </ProfileBlock>
+    </>
   );
 }

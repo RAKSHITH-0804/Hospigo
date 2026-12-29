@@ -29,7 +29,7 @@ export default async function MyProfilePage() {
   ]);
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={account.title} description={account.description} backToPrevious="/app" />
+      <PageHeader title={account.title} backToPrevious="/app" />
       <AccountPage
         initial={me.status === 'ok' ? me.data : null}
         initialErrorCode={me.status === 'ok' ? null : serverErrorCode(me)}

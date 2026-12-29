@@ -1,0 +1,88 @@
+/*
+ * The on-screen frame of the print pages: a canvas with the paper as a card in the middle. Screen only, so paper
+ * sizes, templates and what is printed do not change.
+ */
+@media screen {
+  /* two classes: the dark paper override on .print-root must not paint the desk white */
+  html:root div.print-root.print-root {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 1rem;
+    background: var(--print-desk);
+  }
+
+  .print-root > .print-bare {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  /* template pages keep their real size; only their place and edge change */
+  .print-root .print-bare > .print-sheet {
+    margin-inline: auto;
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* flowing documents (slip, deposit receipt, statement): an A5 wide card */
+  .print-root .print-bare > article {
+    box-sizing: border-box;
+    max-width: 37rem;
+    margin-inline: auto;
+    padding: 0.75rem;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--paper);
+    color: var(--paper-ink);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* prescription, patient report and typed report */
+  .print-root > .csheet {
+    border: var(--border-width) solid var(--border);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .print-root > .print-bare-message {
+    max-width: 35rem;
+    margin: 0 auto 1rem;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* the test card page: the specimen sits in a preview panel */
+  .pr-cardtest .print-paper-wrap {
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .pr-cardtest .print-sheet {
+    margin-inline: auto;
+  }
+}
+
+/* A label wider than a phone is scaled as a whole, so nothing is cut off. */
+@media screen and (width < 52rem) {
+  .pr-cardtest .print-paper-wrap {
+    container-type: inline-size;
+  }
+
+  .pr-cardtest .print-sheet {
+    zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
+  }
+}
+
+/* On a phone the medicine names must not break inside a word: less edge around the sheet and a wider name column. */
+@media screen and (width < 40rem) {
+  .print-root > .csheet {
+    padding: 0.75rem;
+  }
+
+  .print-root .csheet-table th:nth-child(2) {
+    width: 40%;
+  }
+}

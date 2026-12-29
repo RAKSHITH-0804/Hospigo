@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { Camera } from 'lucide-react';
 import { PhotoCropper } from '@/components/account/photo-cropper';
 import { UserAvatar } from '@/components/account/user-avatar';
 import { Alert } from '@/components/ui/alert';
@@ -49,6 +50,8 @@ export function PhotoBlock({
   photoVersion: string | null;
 }) {
   const router = useRouter();
+  const hintId = useId();
+  const hint = kind === 'HQ' ? copy.descriptionHq : copy.description;
   const input = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(photoVersion);
   const [chosen, setChosen] = useState<File | null>(null);
@@ -123,8 +126,11 @@ export function PhotoBlock({
               variant="outline"
               size="sm"
               disabled={busy}
+              title={hint}
+              aria-describedby={hintId}
               onClick={() => input.current?.click()}
             >
+              <Camera aria-hidden="true" />
               {version ? copy.change : copy.add}
             </Button>
             {version ? (
@@ -139,8 +145,8 @@ export function PhotoBlock({
               </Button>
             ) : null}
           </div>
-          <p className="type-small text-muted-foreground">
-            {kind === 'HQ' ? copy.descriptionHq : copy.description}
+          <p id={hintId} className="sr-only">
+            {hint}
           </p>
         </div>
       </div>

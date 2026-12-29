@@ -2,7 +2,8 @@
 
 import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SettingBlock } from '@/components/settings/setting-block';
+import { CalendarDays } from 'lucide-react';
+import { ProfileBlock } from '@/components/account/profile-block';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -115,7 +116,7 @@ export function MyLeave() {
   ];
 
   return (
-    <SettingBlock title={copy.mineTitle} description={copy.mineDescription}>
+    <ProfileBlock title={copy.mineTitle} icon={<CalendarDays aria-hidden="true" />}>
       <p
         role={flash?.kind === 'error' ? 'alert' : 'status'}
         className={`settings-flash settings-flash-lazy type-label ${flash?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
@@ -133,45 +134,11 @@ export function MyLeave() {
         <p className="type-label text-muted-foreground">{copy.loading}</p>
       ) : (
         <>
-          {today ? (
-            <div className="cluster-end">
-              <DatePicker
-                label={copy.from}
-                value={from}
-                min={today}
-                todayIso={today}
-                weekStart={opdWebConfig.calendarWeekStart}
-                quickDays={[]}
-                quickPicks={quickPicks}
-                onChange={(iso) => {
-                  setFrom(iso);
-                  if (to && to < iso) {
-                    setTo(iso);
-                  }
-                }}
-              />
-              <DatePicker
-                label={copy.to}
-                value={to}
-                min={from || today}
-                todayIso={today}
-                weekStart={opdWebConfig.calendarWeekStart}
-                quickDays={[]}
-                quickPicks={quickPicks}
-                onChange={setTo}
-              />
-              <Button
-                type="button"
-                size="sm"
-                disabled={saving !== null}
-                onClick={() => void onAsk()}
-              >
-                {saving === 'ask' ? copy.asking : copy.ask}
-              </Button>
-            </div>
-          ) : null}
           {items.length === 0 ? (
-            <p className="type-label text-muted-foreground">{copy.none}</p>
+            <div className="profile-leave-empty">
+              <CalendarDays aria-hidden="true" />
+              <p className="type-label">{copy.none}</p>
+            </div>
           ) : (
             <ul className="section-stack">
               {items.map((r) => (
@@ -204,9 +171,51 @@ export function MyLeave() {
               ))}
             </ul>
           )}
+          <p className="type-small text-muted-foreground profile-divided">{copy.mineDescription}</p>
+          {today ? (
+            <>
+              <div className="profile-fields">
+                <DatePicker
+                  label={copy.from}
+                  value={from}
+                  min={today}
+                  todayIso={today}
+                  weekStart={opdWebConfig.calendarWeekStart}
+                  quickDays={[]}
+                  quickPicks={quickPicks}
+                  onChange={(iso) => {
+                    setFrom(iso);
+                    if (to && to < iso) {
+                      setTo(iso);
+                    }
+                  }}
+                />
+                <DatePicker
+                  label={copy.to}
+                  value={to}
+                  min={from || today}
+                  todayIso={today}
+                  weekStart={opdWebConfig.calendarWeekStart}
+                  quickDays={[]}
+                  quickPicks={quickPicks}
+                  onChange={setTo}
+                />
+              </div>
+              <div className="profile-foot">
+                <Button
+                  type="button"
+                  className="touch-target"
+                  disabled={saving !== null}
+                  onClick={() => void onAsk()}
+                >
+                  {saving === 'ask' ? copy.asking : copy.ask}
+                </Button>
+              </div>
+            </>
+          ) : null}
           <p className="type-small text-muted-foreground">{copy.pendingNote}</p>
         </>
       )}
-    </SettingBlock>
+    </ProfileBlock>
   );
 }

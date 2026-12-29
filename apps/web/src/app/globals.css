@@ -23,6 +23,8 @@
 @import './area-settings.css';
 @import './area-settings-b.css';
 @import './area-portal.css';
+@import './area-print.css';
+@import './area-profile.css';
 
 /* `dark:` utilities follow the theme attribute on <html> (screen only, like the dark tokens). */
 @custom-variant dark {
