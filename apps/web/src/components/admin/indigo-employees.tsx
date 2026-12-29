@@ -1,10 +1,13 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { OneTimePassword } from '@/components/admin/one-time-password';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
-import { OneTimePassword } from '@/components/admin/one-time-password';
+import { FormActions, FormCard, FormGrid } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import {
@@ -97,93 +100,91 @@ function EmployeeCard({
   }
 
   return (
-    <li className="hq-form-card hq-employee">
-      <p className="type-label font-medium">
-        {employee.displayName} · {email}
-        {active ? '' : ` · ${copy.employeeInactive}`}
-      </p>
-      <p className="type-small font-medium">
-        {fill(copy.employeeAccount, { name: employee.displayName })}
-      </p>
-      <form
-        className="flex flex-wrap items-end gap-[var(--space-3)]"
-        onSubmit={(event) => void changeEmail(event)}
-        noValidate
+    <li>
+      <Panel
+        title={`${employee.displayName} · ${email}`}
+        action={active ? undefined : <Badge variant="neutral">{copy.employeeInactive}</Badge>}
+        className="hq-b-person"
       >
-        <InputField
-          label={copy.employeeNewEmail}
-          type="email"
-          value={newEmail}
-          disabled={busy}
-          onChange={(e) => setNewEmail(e.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={busy || !newEmail.trim()}>
-          {copy.employeeChangeEmail}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void newPassword()}>
-          {copy.employeeNewPassword}
-        </Button>
-      </form>
-      {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
-      {message ? (
-        <p role={message.ok ? 'status' : 'alert'} className="type-small">
-          {message.text}
-        </p>
-      ) : null}
-      <p className="type-small font-medium">
-        {fill(copy.employeeHospitals, { name: employee.displayName })}
-      </p>
-      <div className="flex flex-wrap gap-[var(--space-3)]">
-        {hospitals.map((hospital) => (
-          <label key={hospital.id} className="flex items-center gap-[var(--space-1)] type-small">
-            <input
-              type="checkbox"
-              checked={ids.includes(hospital.id)}
+        <fieldset className="hq-b-group">
+          <legend className="type-label-strong">
+            {fill(copy.employeeAccount, { name: employee.displayName })}
+          </legend>
+          <form className="hq-b-signin" onSubmit={(event) => void changeEmail(event)} noValidate>
+            <InputField
+              label={copy.employeeNewEmail}
+              type="email"
+              value={newEmail}
               disabled={busy}
-              onChange={(event) => {
-                setSaved(false);
-                setIds((current) =>
-                  event.target.checked
-                    ? [...current, hospital.id]
-                    : current.filter((id) => id !== hospital.id),
-                );
-              }}
+              onChange={(e) => setNewEmail(e.target.value)}
             />
-            {hospital.name}
-          </label>
-        ))}
-      </div>
-      <p className="type-small font-medium">
-        {fill(hqCopy.permissionsHeading, { name: employee.displayName })}
-      </p>
-      <div className="flex flex-wrap gap-[var(--space-3)]">
-        {PERMISSION_CODES.map((code) => (
-          <label key={code} className="flex items-center gap-[var(--space-1)] type-small">
-            <input
-              type="checkbox"
-              checked={perms.includes(code)}
+            <Button type="submit" variant="outline" disabled={busy || !newEmail.trim()}>
+              {copy.employeeChangeEmail}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
               disabled={busy}
-              onChange={(event) => {
-                setPermsSaved(false);
-                setPerms((current) =>
-                  event.target.checked ? [...current, code] : current.filter((p) => p !== code),
-                );
-              }}
-            />
-            {hqCopy.permissionLabels[code]}
-          </label>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
-          {copy.employeeSaveHospitals}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void savePerms()}>
-          {hqCopy.permissionsSave}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void toggle()}>
-          {active ? copy.employeeOff : copy.employeeOn}
-        </Button>
+              onClick={() => void newPassword()}
+            >
+              {copy.employeeNewPassword}
+            </Button>
+          </form>
+        </fieldset>
+        {secret ? <OneTimePassword email={secret.email} password={secret.password} /> : null}
+        {message ? (
+          <p role={message.ok ? 'status' : 'alert'} className="type-small">
+            {message.text}
+          </p>
+        ) : null}
+        <fieldset className="hq-b-group">
+          <legend className="type-label-strong">
+            {fill(copy.employeeHospitals, { name: employee.displayName })}
+          </legend>
+          <div className="hq-b-checks">
+            {hospitals.map((hospital) => (
+              <label key={hospital.id} className="hq-b-check">
+                <input
+                  type="checkbox"
+                  checked={ids.includes(hospital.id)}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setSaved(false);
+                    setIds((current) =>
+                      event.target.checked
+                        ? [...current, hospital.id]
+                        : current.filter((id) => id !== hospital.id),
+                    );
+                  }}
+                />
+                {hospital.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="hq-b-group">
+          <legend className="type-label-strong">
+            {fill(hqCopy.permissionsHeading, { name: employee.displayName })}
+          </legend>
+          <div className="hq-b-checks">
+            {PERMISSION_CODES.map((code) => (
+              <label key={code} className="hq-b-check">
+                <input
+                  type="checkbox"
+                  checked={perms.includes(code)}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setPermsSaved(false);
+                    setPerms((current) =>
+                      event.target.checked ? [...current, code] : current.filter((p) => p !== code),
+                    );
+                  }}
+                />
+                {hqCopy.permissionLabels[code]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {permsSaved ? (
           <p role="status" className="type-small">
             {hqCopy.permissionsSaved}
@@ -194,7 +195,18 @@ function EmployeeCard({
             {copy.employeeSaved}
           </p>
         ) : null}
-      </div>
+        <FormActions footer>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void toggle()}>
+            {active ? copy.employeeOff : copy.employeeOn}
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
+            {copy.employeeSaveHospitals}
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void savePerms()}>
+            {hqCopy.permissionsSave}
+          </Button>
+        </FormActions>
+      </Panel>
     </li>
   );
 }
@@ -247,30 +259,29 @@ export function IndigoEmployees({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.employeesTitle} description={copy.employeesHint} />
-      <form className="hq-form-card" onSubmit={(event) => void add(event)} noValidate>
-        <header className="hq-form-head">
-          <h2 className="type-section-title">{copy.employeeCreate}</h2>
-        </header>
-        <div className="hq-form-body hq-form-two">
-          <InputField
-            label={copy.employeeName}
-            value={name}
-            disabled={busy}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <InputField
-            label={copy.employeeEmail}
-            type="email"
-            value={email}
-            disabled={busy}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <footer className="hq-form-foot">
-          <Button type="submit" className="touch-target" disabled={busy}>
-            {busy ? copy.employeeCreating : copy.employeeCreate}
-          </Button>
-        </footer>
+      <form onSubmit={(event) => void add(event)} noValidate>
+        <FormCard title={copy.employeeCreate}>
+          <FormGrid>
+            <InputField
+              label={copy.employeeName}
+              value={name}
+              disabled={busy}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <InputField
+              label={copy.employeeEmail}
+              type="email"
+              value={email}
+              disabled={busy}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </FormGrid>
+          <FormActions footer>
+            <Button type="submit" className="touch-target" disabled={busy}>
+              {busy ? copy.employeeCreating : copy.employeeCreate}
+            </Button>
+          </FormActions>
+        </FormCard>
       </form>
       {temp ? <OneTimePassword email={temp.email} password={temp.password} /> : null}
       {error ? (

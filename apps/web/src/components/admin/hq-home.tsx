@@ -1,10 +1,19 @@
-import { ArrowRight, Building2 } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CircleCheck,
+  LayoutGrid,
+  Plus,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
 import { HqHospitalsTable } from '@/components/admin/hq-hospitals-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -38,27 +47,38 @@ export function HqHome({
     overview.canManage ? { href: '/admin/activity', label: copy.navActivity } : null,
   ];
   const quickLinks = quickAll.filter((l) => l !== null);
+  const activeCount = overview.items.filter((h) => h.status === 'ACTIVE').length;
+  const branchCount = overview.items.reduce((sum, h) => sum + h.branches.length, 0);
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
-        title={copy.homeTitle}
+        title={staffCopy.hqUi.home.hospitalsHeading}
         description={copy.countsHint}
         actions={
-          overview.canManage && overview.items.length === 0 ? (
-            <Link
-              href="/admin/onboard"
-              className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-            >
+          overview.canManage ? (
+            <Link href="/admin/onboard" className={cn(buttonVariants(), 'touch-target')}>
+              <Plus aria-hidden="true" className="size-4" />
               {consoleCopy.navOnboard}
             </Link>
           ) : null
         }
       />
-      <div className="kit-card-grid">
-        <StatCard label={copy.kpiHospitals} value={overview.items.length} />
-        {staffCount !== null ? <StatCard label={copy.kpiStaff} value={staffCount} /> : null}
+      <StatRow>
+        <StatCard icon={<Building2 />} label={copy.kpiHospitals} value={overview.items.length} />
+        <StatCard
+          icon={<CircleCheck />}
+          tone="green"
+          label={copy.kpiActiveHospitals}
+          value={activeCount}
+        />
+        <StatCard icon={<LayoutGrid />} label={copy.tabBranches} value={branchCount} />
+        {staffCount !== null ? (
+          <StatCard icon={<Users />} label={copy.kpiStaff} value={staffCount} />
+        ) : null}
         {health ? (
           <StatCard
+            icon={<Activity />}
+            tone={health.status === 'ok' ? 'green' : 'rose'}
             label={copy.kpiHealth}
             value={
               <StatusBadge
@@ -75,14 +95,14 @@ export function HqHome({
             })}
           />
         ) : null}
-      </div>
+      </StatRow>
       {overview.items.length === 0 ? (
         <EmptyState
           title={staffCopy.admin.indigo.emptyTitle}
           description={staffCopy.admin.indigo.emptyHint}
         />
       ) : (
-        <HqHospitalsTable rows={overview.items} counts={counts} canManage={overview.canManage} />
+        <HqHospitalsTable rows={overview.items} counts={counts} />
       )}
       <section className="pd-card" aria-labelledby="hq-quick-title" data-testid="hq-quick">
         <h2 id="hq-quick-title" className="type-section-title">

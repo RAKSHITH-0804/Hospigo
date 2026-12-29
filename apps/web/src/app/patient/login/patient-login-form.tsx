@@ -154,24 +154,20 @@ export function PatientLoginForm() {
       headline={sessionConfig.patientBrandTitle}
       subtitle={sessionConfig.patientBrandSubtitle}
     >
-      <h1 className="type-heading mb-[var(--space-3)] font-medium">
+      <h1 className="auth-title">
         {step === 'phone'
           ? sessionConfig.patientStepPhoneHeading
           : sessionConfig.patientStepCodeHeading}
       </h1>
 
       {signedOutNotice && step === 'phone' ? (
-        <p
-          role="status"
-          aria-live="polite"
-          className="type-label mb-[var(--space-3)] text-muted-foreground"
-        >
+        <p role="status" aria-live="polite" className="auth-hint">
           {signedOutNotice}
         </p>
       ) : null}
 
       {step === 'phone' ? (
-        <form className="login-form" onSubmit={onPhoneSubmit} noValidate>
+        <form className="login-form auth-form auth-single" onSubmit={onPhoneSubmit} noValidate>
           <label className="field-label" htmlFor="patient-phone">
             {sessionConfig.patientPhoneLabel}
             <input
@@ -197,7 +193,7 @@ export function PatientLoginForm() {
           </Button>
         </form>
       ) : (
-        <form className="login-form" onSubmit={onCodeSubmit} noValidate>
+        <form className="login-form auth-form auth-single" onSubmit={onCodeSubmit} noValidate>
           {notice ? (
             <p role="status" aria-live="polite" className="type-label text-muted-foreground">
               {notice}
@@ -227,7 +223,7 @@ export function PatientLoginForm() {
           <Button type="submit" className="touch-target" disabled={pending}>
             {pending ? sessionConfig.patientVerifyingLabel : sessionConfig.patientVerifyLabel}
           </Button>
-          <div className="stack-tight mt-[var(--space-3)]">
+          <div className="auth-resend">
             <p role="status" aria-live="polite" className="type-label text-muted-foreground">
               {resendAfterSec > 0 ? countdownLabel : null}
             </p>
@@ -244,7 +240,7 @@ export function PatientLoginForm() {
             </Button>
             <button
               type="button"
-              className="type-label text-primary underline-offset-4 hover:underline"
+              className="touch-target type-label text-primary underline-offset-4 hover:underline"
               disabled={pending}
               onClick={() => {
                 setStep('phone');

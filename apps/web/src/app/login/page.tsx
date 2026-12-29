@@ -101,18 +101,16 @@ export default function LoginPage() {
 
   return (
     <AuthLayout headline={copy.brandTagline}>
-      <div className="cluster-between mb-[var(--space-3)]">
-        <h1 className="type-heading font-medium">{copy.signIn}</h1>
-      </div>
-      <p className="login-hint type-label text-muted-foreground">{copy.signInHint}</p>
+      <h1 className="auth-title">{copy.signIn}</h1>
+      <p className="auth-hint">{copy.signInHint}</p>
 
       {notice ? (
-        <div ref={messageRef} tabIndex={-1} className="mb-[var(--space-3)]">
+        <div ref={messageRef} tabIndex={-1}>
           <Alert tone="success">{notice}</Alert>
         </div>
       ) : null}
 
-      <form className="login-form" onSubmit={onSubmit} noValidate>
+      <form className="login-form auth-form" onSubmit={onSubmit} noValidate>
         <AuthField
           label={copy.accessCode}
           name="accessCode"
@@ -140,16 +138,16 @@ export default function LoginPage() {
           aria-describedby={errorText ? 'login-error' : undefined}
         />
         {errorText ? (
-          <div id="login-error" ref={messageRef} tabIndex={-1}>
+          <div id="login-error" ref={messageRef} tabIndex={-1} className="auth-full">
             <Alert tone="danger">{errorText}</Alert>
           </div>
         ) : null}
-        <Button type="submit" className="touch-target" disabled={pending}>
+        <Button type="submit" className="touch-target auth-full" disabled={pending}>
           {pending ? copy.signingIn : copy.signIn}
         </Button>
       </form>
 
-      <p className="type-label mt-[var(--space-3)]">
+      <p className="auth-foot">
         <Link
           href={forgotHref}
           className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"

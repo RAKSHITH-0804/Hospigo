@@ -77,9 +77,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout headline={copy.forgotHeadline}>
-      <div className="cluster-between mb-[var(--space-3)]">
-        <h1 className="type-heading font-medium">{copy.forgotTitle}</h1>
-      </div>
+      <h1 className="auth-title">{copy.forgotTitle}</h1>
 
       <div role="tablist" aria-label={copy.accountType} className="login-tabs">
         <button
@@ -113,12 +111,12 @@ export default function ForgotPasswordPage() {
       </div>
 
       {accepted ? (
-        <p role="status" className="type-label mt-[var(--space-3)] text-muted-foreground">
+        <p role="status" className="auth-hint">
           {sessionConfig.forgotPasswordConfirmation}
         </p>
       ) : null}
 
-      <form className="login-form" onSubmit={onSubmit} noValidate>
+      <form className="login-form auth-form" onSubmit={onSubmit} noValidate>
         {tab === 'hospital' ? (
           <AuthField
             label={copy.accessCode}
@@ -138,16 +136,16 @@ export default function ForgotPasswordPage() {
           aria-describedby={errorText ? 'forgot-error' : undefined}
         />
         {errorText ? (
-          <div id="forgot-error" tabIndex={-1}>
+          <div id="forgot-error" tabIndex={-1} className="auth-full">
             <Alert tone="danger">{errorText}</Alert>
           </div>
         ) : null}
-        <Button type="submit" className="touch-target" disabled={pending}>
+        <Button type="submit" className="touch-target auth-full" disabled={pending}>
           {pending ? copy.sending : copy.sendReset}
         </Button>
       </form>
 
-      <p className="type-label mt-[var(--space-4)]">
+      <p className="auth-foot">
         <Link
           href={sessionConfig.loginPath}
           className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"

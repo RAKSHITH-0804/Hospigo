@@ -230,6 +230,7 @@ export const coreCopy = {
     },
     home: {
       hospitalsHeading: 'Hospitals',
+      directoryHeading: 'Hospital directory',
       searchLabel: 'Search hospitals',
       searchPlaceholder: 'Name or code',
       statusLabel: 'Status',
@@ -2368,6 +2369,7 @@ export const coreCopy = {
       navActivity: 'Activity log',
       homeTitle: 'HQ home',
       kpiHospitals: 'Hospitals',
+      kpiActiveHospitals: 'Active hospitals',
       kpiStaff: 'HQ Staff accounts',
       kpiHealth: 'System health',
       healthOk: 'All systems up',

@@ -1,4 +1,6 @@
 import { EmptyState } from '@/components/states/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
 import { sessionConfig } from '@/config/session';
 import { requirePatient } from '@/lib/auth/guards';
 import { PublicFrame } from '@/components/shell/public-frame';
@@ -10,24 +12,18 @@ export default async function PatientHomePage() {
 
   return (
     <PublicFrame>
-      <main className="flex w-full flex-col gap-[var(--space-section)]">
-        <header className="stack-tight w-full">
-          <p className="type-label font-medium tracking-wide">Hospigo</p>
-          <h1 className="type-title w-full font-medium text-balance">
-            {sessionConfig.patientWelcomeText}
-          </h1>
-          <p className="type-label text-muted-foreground">{session.phone}</p>
-          <div>
-            <PatientSignOutButton />
-          </div>
-        </header>
+      <main className="portal-page">
+        <PageHeader
+          title={sessionConfig.patientWelcomeText}
+          description={session.phone}
+          icon="profile"
+          actions={<PatientSignOutButton />}
+        />
 
-        <section aria-labelledby="linked-profiles">
-          <h2 id="linked-profiles" className="type-heading mb-[var(--space-3)] font-medium">
-            {sessionConfig.patientLinkedProfilesHeading}
-          </h2>
+        <Panel title={sessionConfig.patientLinkedProfilesHeading}>
           {profiles.length === 0 ? (
             <EmptyState
+              compact
               title={sessionConfig.patientEmptyProfilesTitle}
               description={sessionConfig.patientEmptyProfilesDescription}
             />
@@ -48,7 +44,7 @@ export default async function PatientHomePage() {
               })}
             </ul>
           )}
-        </section>
+        </Panel>
       </main>
     </PublicFrame>
   );

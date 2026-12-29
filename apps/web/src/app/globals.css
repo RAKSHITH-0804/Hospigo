@@ -19,6 +19,7 @@
 @import './area-pharmacy-counter.css';
 @import './area-radiology.css';
 @import './area-admin.css';
+@import './area-hq-b.css';
 @import './area-settings.css';
 @import './area-settings-b.css';
 @import './area-portal.css';
@@ -960,28 +961,6 @@
     padding: var(--space-login-bar-y) var(--space-page-x);
   }
 
-  .login-brand-copy {
-    display: none;
-  }
-
-  .login-form-panel {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: flex-start;
-    justify-content: center;
-    padding: var(--space-login-bar-y) var(--space-page-x) var(--space-page-bottom);
-  }
-
-  .login-form-card {
-    width: 100%;
-    max-width: var(--size-form-card-max);
-    border-radius: var(--radius-card);
-    background: var(--card);
-    color: var(--card-foreground);
-    padding: var(--space-card-padding);
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
-  }
-
   .login-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1024,16 +1003,6 @@
       flex-direction: column;
       align-items: stretch;
       justify-content: space-between;
-      padding: var(--space-login-panel);
-    }
-
-    .login-brand-copy {
-      display: block;
-      padding-block: var(--space-6);
-    }
-
-    .login-form-panel {
-      align-items: center;
       padding: var(--space-login-panel);
     }
   }

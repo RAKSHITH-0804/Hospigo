@@ -93,14 +93,14 @@ export default function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      <h1 className="type-heading font-medium">{copy.changeTitle}</h1>
-      <p className="type-label mt-[var(--space-2)] text-muted-foreground">{copy.chooseNew}</p>
+      <h1 className="auth-title">{copy.changeTitle}</h1>
+      <p className="auth-hint">{copy.chooseNew}</p>
       {alertText ? (
-        <p role="alert" className="type-label mt-[var(--space-3)] text-destructive">
+        <p role="alert" className="type-label text-destructive">
           {alertText}
         </p>
       ) : null}
-      <form ref={formRef} className="login-form mt-[var(--space-4)]" onSubmit={onSubmit} noValidate>
+      <form ref={formRef} className="login-form auth-form" onSubmit={onSubmit} noValidate>
         <AuthField
           label={copy.currentPassword}
           name="currentPassword"
@@ -125,7 +125,7 @@ export default function ChangePasswordPage() {
           required
           disabled={pending}
         />
-        <div className="flex flex-wrap gap-[var(--space-2)]">
+        <div className="auth-actions auth-full">
           <Button type="submit" className="touch-target" disabled={pending}>
             {pending ? copy.saving : copy.updatePassword}
           </Button>

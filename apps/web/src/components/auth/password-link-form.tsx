@@ -151,11 +151,11 @@ export function PasswordLinkForm({
   if (!hasToken || error === 'invalid_link') {
     return (
       <AuthLayout>
-        <h1 className="type-heading font-medium">{title}</h1>
-        <div ref={alertRef} tabIndex={-1} className="mt-[var(--space-3)]">
+        <h1 className="auth-title">{title}</h1>
+        <div ref={alertRef} tabIndex={-1}>
           <Alert tone="danger">{sessionConfig.errorInvalidLink}</Alert>
         </div>
-        <p className="type-label mt-[var(--space-4)]">
+        <p className="auth-foot">
           <Link
             href={sessionConfig.forgotPasswordPath}
             className="touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
@@ -169,14 +169,14 @@ export function PasswordLinkForm({
 
   return (
     <AuthLayout>
-      <h1 className="type-heading font-medium">{title}</h1>
-      <p className="type-label mt-[var(--space-2)] text-muted-foreground">{hint}</p>
+      <h1 className="auth-title">{title}</h1>
+      <p className="auth-hint">{hint}</p>
       {alertText ? (
-        <div ref={alertRef} tabIndex={-1} className="mt-[var(--space-3)]">
+        <div ref={alertRef} tabIndex={-1}>
           <Alert tone="danger">{alertText}</Alert>
         </div>
       ) : null}
-      <form ref={formRef} className="login-form mt-[var(--space-4)]" onSubmit={onSubmit} noValidate>
+      <form ref={formRef} className="login-form auth-form" onSubmit={onSubmit} noValidate>
         <AuthField
           ref={newRef}
           label={copy.newPassword}
@@ -197,7 +197,7 @@ export function PasswordLinkForm({
           disabled={pending}
           error={confirmError}
         />
-        <div className="flex flex-wrap gap-[var(--space-2)]">
+        <div className="auth-actions auth-full">
           <Button type="submit" className="touch-target" disabled={pending}>
             {pending ? copy.saving : submitLabel}
           </Button>

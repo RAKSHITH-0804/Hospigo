@@ -15,5 +15,5 @@ export default async function ForgotPasswordLayout({ children }: { children: Rea
   if (session?.mustChangePassword) {
     redirect(sessionConfig.changePasswordPath);
   }
-  return <div className="viewport-fill bg-background">{children}</div>;
+  return <div className="bg-background">{children}</div>;
 }

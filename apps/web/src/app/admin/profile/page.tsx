@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: copy.pageTitle };
  */
 export default async function HqProfilePage() {
   const session = await requireKind('HQ');
+  const roles = (session.roleCodes ?? []).map((code) => formatRoleLabel(code)).join(', ');
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.title} description={hq.description} backToPrevious="/admin" />
@@ -23,12 +24,16 @@ export default async function HqProfilePage() {
         userId={session.id}
         name={session.displayName}
         photoVersion={session.photoVersion ?? null}
-        subtitle={(session.roleCodes ?? []).map((code) => formatRoleLabel(code)).join(', ')}
+        subtitle={roles}
       >
         <dl className="profile-meta" aria-label={hq.detailsTitle}>
           <div>
             <dt className="type-small text-muted-foreground">{hq.email}</dt>
             <dd className="type-label-strong">{session.email}</dd>
+          </div>
+          <div>
+            <dt className="type-small text-muted-foreground">{hq.role}</dt>
+            <dd className="type-label-strong">{roles}</dd>
           </div>
         </dl>
       </PhotoBlock>

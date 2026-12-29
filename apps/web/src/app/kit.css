@@ -595,33 +595,11 @@ ul.kit-facts > li {
   align-items: center;
   gap: var(--sp-2);
 }
-.auth-pulse {
-  width: min(100%, 30rem);
-  margin-bottom: var(--sp-5);
-  fill: none;
-  stroke: var(--sidebar-ring);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.9;
-}
-.auth-pulse circle {
-  stroke: var(--sidebar-border);
-  stroke-width: 1.5;
-}
 
 .auth-brand-word {
   color: var(--login-brand-foreground);
   font-size: var(--font-size-section);
   font-weight: 600;
-}
-.auth-brand-footer {
-  display: none;
-}
-@media (width >= 43.75rem) {
-  .auth-brand-footer {
-    display: block;
-  }
 }
 
 /* ------------------------------------------- Design alignment (redesign) */
@@ -661,24 +639,6 @@ h1.type-heading {
   gap: 0.625rem;
   font-size: 1.3125rem;
   font-weight: 730;
-  letter-spacing: -0.03em;
-}
-.login-form-card {
-  border: var(--border-width) solid var(--border);
-  box-shadow: var(--shadow-panel);
-}
-.login-form-panel {
-  align-items: center;
-}
-.login-form-card h1,
-.login-form-card h2 {
-  font-size: var(--font-size-page-title);
-  font-weight: 720;
-  letter-spacing: -0.03em;
-}
-.auth-split .auth-headline {
-  font-size: 2rem;
-  font-weight: 720;
   letter-spacing: -0.03em;
 }
 
@@ -953,34 +913,6 @@ h1.type-heading {
 }
 .settings-choose-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-}
-
-/* Sign-in and password pages: one bounded split card (brand panel left, form right) on a wide screen (design 89-94). */
-.login-hint {
-  margin-top: calc(var(--sp-2) * -1);
-  margin-bottom: var(--sp-3);
-}
-@media (width >= 43.75rem) {
-  .auth-split {
-    width: min(100% - 2 * var(--sp-5), 72rem);
-    min-height: 34rem;
-    margin: var(--sp-6) auto;
-    border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-    overflow: hidden;
-    grid-template-columns: 1fr 1fr;
-  }
-  .auth-split .login-form-panel {
-    background: var(--card);
-  }
-  .auth-split .login-form-card {
-    border: 0;
-    box-shadow: none;
-    padding: 0;
-    background: transparent;
-    max-width: 26rem;
-  }
 }
 
 /* HQ forms (design 79): a bordered card with a title bar, a body grid and a footer action bar. */
@@ -1940,16 +1872,6 @@ label.field-label {
 .theme-toggle-icon {
   width: var(--size-icon-menu);
   height: var(--size-icon-menu);
-}
-/* room above the card, so the switch never sits on it */
-.login-form-panel {
-  position: relative;
-  padding-block-start: calc(var(--size-button-height) + 2 * var(--sp-2));
-}
-.login-form-panel > .theme-toggle {
-  position: absolute;
-  inset-block-start: var(--sp-2);
-  inset-inline-end: var(--space-page-x);
 }
 .public-frame-bar > .theme-toggle {
   margin-inline-start: auto;
