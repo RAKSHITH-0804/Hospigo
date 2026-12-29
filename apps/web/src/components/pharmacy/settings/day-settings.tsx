@@ -18,6 +18,7 @@ type Flash = { kind: 'ok' | 'error'; text: string } | null;
 export function RxDaysSettings({ initial }: { initial: number | null }) {
   const copy = staffCopy.pharmacy.rx.settings;
   const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [saved, setSaved] = useState(days);
   const [flash, setFlash] = useState<Flash>(null);
   const busy = useRef(false);
 
@@ -38,6 +39,7 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
       return;
     }
     setDays(String(result.data.prescriptionValidDays));
+    setSaved(String(result.data.prescriptionValidDays));
     setFlash({ kind: 'ok', text: copy.saved });
   }
 
@@ -61,6 +63,16 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
           onChange={(event) => setDays(event.target.value)}
         />
         <FormActions footer>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDays(saved);
+              setFlash(null);
+            }}
+          >
+            {staffCopy.kit.cancel}
+          </Button>
           <Button type="submit">{copy.save}</Button>
         </FormActions>
       </form>
@@ -73,6 +85,7 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
 export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
   const copy = staffCopy.pharmacy.stock.settings;
   const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [saved, setSaved] = useState(days);
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState<Flash>(null);
 
@@ -98,6 +111,7 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
       return;
     }
     setDays(String(result.data.expiringSoonDays));
+    setSaved(String(result.data.expiringSoonDays));
     setFlash({ kind: 'ok', text: copy.saved });
   }
 
@@ -121,6 +135,17 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
           onChange={(event) => setDays(event.target.value)}
         />
         <FormActions footer>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              setDays(saved);
+              setFlash(null);
+            }}
+          >
+            {staffCopy.kit.cancel}
+          </Button>
           <Button type="submit" disabled={saving}>
             {saving ? copy.saving : copy.save}
           </Button>

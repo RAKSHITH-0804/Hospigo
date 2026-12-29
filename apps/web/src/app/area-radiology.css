@@ -338,7 +338,7 @@
   }
 
   .rad-list .kit-filter {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     padding-inline: 0.25rem;
     font-size: 0.75rem;
@@ -362,6 +362,21 @@
   .rad-list .ui-panel-head > .kit-search {
     flex: 1 1 100%;
     margin-inline-start: 0;
+  }
+
+  /* the doctor filter and the search each take a full line, flush with the panel */
+  .rad-head-tools > .kit-search,
+  .rad-head-tools > .rad-inline-select {
+    flex: 1 1 100%;
+  }
+
+  .rad-head-tools > .rad-inline-select > * {
+    flex: 1 1 auto;
+  }
+
+  .rad-head-tools > .rad-inline-select select {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .rad-hub > li {

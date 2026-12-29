@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
-import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
+import { FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -311,19 +311,19 @@ function NewTransferModal({
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSend()} disabled={busy}>
             {busy ? f.sending : f.send}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{f.intro}</p>
-        <FormGrid>
+        <FormGrid className="ph-two">
           {branches !== null && branches.length === 0 ? (
             <div className="form-span">
               <Alert tone="warning">{f.toNone}</Alert>

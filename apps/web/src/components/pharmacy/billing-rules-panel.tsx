@@ -79,6 +79,22 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
       set(v);
       setDone(false);
     };
+  function reset() {
+    setRounding(saved.roundingMode);
+    setPaper(saved.printPaperDefault);
+    setChars(String(saved.textCharsPerLine));
+    setStop(String(saved.defaultExpiryStopMonths));
+    setLimit(
+      saved.creditLimitDefaultPaise === null ? '' : inputOfPaise(saved.creditLimitDefaultPaise),
+    );
+    setDays(saved.returnMaxDays === null ? '' : String(saved.returnMaxDays));
+    setGstAfter(saved.gstOnDiscountedPrice);
+    setStacking(saved.allowOfferStacking);
+    setApproval(saved.returnNeedsApproval);
+    setError(null);
+    setField(null);
+    setDone(false);
+  }
   const bad = (key: string) => (field === key ? (error ?? undefined) : undefined);
 
   return (
@@ -151,6 +167,9 @@ export function BillingRulesPanel({ initial }: { initial: BillingSettings }) {
         </CheckField>
         {/* Shifts are hidden from the screens on purpose (9 Dec 2026): the "sell only inside an open shift" rule stays in the API, off by default. */}
         <FormActions className="form-span">
+          <Button type="button" variant="outline" disabled={busy} onClick={reset}>
+            {staffCopy.kit.cancel}
+          </Button>
           <Button type="submit" disabled={busy}>
             {busy ? saving.saving : copy.saveRules}
           </Button>

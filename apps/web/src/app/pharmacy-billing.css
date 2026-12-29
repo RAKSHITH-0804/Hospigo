@@ -652,7 +652,7 @@ a.pb-tile:hover {
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
-  border: var(--border-width) solid var(--brand-ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-panel);
 }
 

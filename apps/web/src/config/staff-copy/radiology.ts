@@ -48,7 +48,7 @@ export const radiologyCopy = {
     scanTag: 'Scan',
   },
   home: {
-    title: 'Radiology',
+    title: 'Radiology dashboard',
     description:
       'Scans waiting to be billed, the scan work and contrast or film that is running low.',
     loadErrorTitle: 'The Radiology dashboard could not be loaded.',
@@ -572,7 +572,7 @@ export const radiologyCopy = {
     priceNext: 'Next: {price} from {date}',
     columns: {
       name: 'Scan',
-      kind: 'Kind',
+      kind: 'Modality',
       price: 'Price',
       contrast: 'Contrast',
       status: 'Status',

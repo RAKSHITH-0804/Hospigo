@@ -366,7 +366,9 @@ export function MedicinesScreen({
       hideOnPhone: true,
       cell: (r) =>
         r.gstRateBp === null ? (
-          <Badge variant="warning">{copy.gstNotSet}</Badge>
+          <Badge variant="warning" className="ph-nowrap">
+            {copy.gstNotSet}
+          </Badge>
         ) : (
           <span data-testid="pb-gst-cell">{gstText(r.gstRateBp)}</span>
         ),
@@ -576,8 +578,33 @@ export function MedicinesScreen({
             title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
             onClose={() => setEditing(null)}
             form
+            footer={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setEditing(null)}
+                >
+                  {copy.cancel}
+                </Button>
+                <Button
+                  type="submit"
+                  form="ph-medicine-form"
+                  disabled={saving}
+                  className="touch-target"
+                >
+                  {saving ? copy.saving : copy.save}
+                </Button>
+              </>
+            }
           >
-            <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
+            <form
+              id="ph-medicine-form"
+              className="section-stack"
+              noValidate
+              onSubmit={(event) => void onSave(event)}
+            >
               {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
               {flash?.kind === 'ok' ? (
                 <p role="status" className="type-label text-foreground">
@@ -752,20 +779,6 @@ export function MedicinesScreen({
                   ))}
                 </fieldset>
               ) : null}
-
-              <div className="ph-dialog-foot">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => setEditing(null)}
-                >
-                  {copy.cancel}
-                </Button>
-                <Button type="submit" disabled={saving} className="touch-target">
-                  {saving ? copy.saving : copy.save}
-                </Button>
-              </div>
             </form>
           </Modal>
         ) : null}

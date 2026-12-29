@@ -68,6 +68,17 @@ export function OrderSettings() {
         />
       </FormGrid>
       <FormActions footer>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setApproval(settings.poRequiresApproval);
+            setFormat(settings.poNumberFormat);
+            setFlash(null);
+          }}
+        >
+          {staffCopy.kit.cancel}
+        </Button>
         <Button type="button" onClick={() => void onSave()}>
           {s.save}
         </Button>

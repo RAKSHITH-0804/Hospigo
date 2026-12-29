@@ -190,7 +190,7 @@ export function StockScreen({
         />
       </div>
       <Panel
-        title={copy.itemsTitle}
+        title={view === 'receipts' ? copy.receiptsTitle : copy.itemsTitle}
         table
         action={
           <div className="ph-tools">
@@ -281,12 +281,13 @@ export function StockScreen({
             onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
             onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
           />
-
-          {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
-
-          <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
         </div>
       </Panel>
+
+      <div className="cluster">
+        {canSettings ? <ChangeInSettings section="pharmacy-stock" /> : null}
+        <SettingsHelp pageId="pharmacy-stock" page={copy.help} />
+      </div>
 
       {receiving ? (
         <ReceiveGoodsModal

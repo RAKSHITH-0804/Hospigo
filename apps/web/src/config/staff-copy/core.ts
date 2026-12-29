@@ -649,8 +649,8 @@ export const coreCopy = {
       pharmacyStock: 'Stock and expiry',
       pharmacyOrders: 'Purchase orders',
       radiologyScans: 'Scans and prices',
-      radiologyConsumables: 'Contrast and film',
-      radiologyOptions: 'Report sending',
+      radiologyConsumables: 'Contrast and film items',
+      radiologyOptions: 'Options (report sending)',
     },
     /** A longer title for the page itself where the menu name alone says too little. */
     pageHeadings: {

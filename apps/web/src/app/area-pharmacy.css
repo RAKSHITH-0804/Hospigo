@@ -300,3 +300,29 @@
 .ph-day-form > .field-shell {
   max-width: 28rem;
 }
+
+/* Dialogs of two short fields: two equal columns that fill the window, one on a phone. */
+.form-grid.ph-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (width < 40rem) {
+  .form-grid.ph-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A long button name in a dialog foot wraps inside its button. */
+.modal-foot > .ph-foot-wrap {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+}
+
+.ph-nowrap.ph-nowrap {
+  white-space: nowrap;
+}
+
+/* The two stock alert lists sit side by side only where each is wide enough to stay a table. */
+.ph-panel-pair.ph-alert-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 36rem), 1fr));
+}

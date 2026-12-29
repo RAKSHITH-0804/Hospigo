@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
-import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
+import { FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -217,19 +217,19 @@ function NewReturnModal({
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
             {busy ? f.saving : f.save}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{f.intro}</p>
-        <FormGrid>
+        <FormGrid className="ph-two">
           <SelectField
             label={f.supplier}
             value={supplierId}

@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { DayCollectionReport } from '@/components/pharmacy/day-collection-report';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/states/empty-state';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Pagination } from '@/components/ui/pagination';
 import { formatPaise } from '@/config/money';
@@ -428,9 +429,9 @@ export function ReportsScreen({
           </Alert>
         ) : null}
         {data && data.items.length === 0 ? (
-          <p className="type-small text-muted-foreground" data-testid="pb-report-empty">
-            {copy.empty}
-          </p>
+          <div data-testid="pb-report-empty">
+            <EmptyState title={copy.empty} />
+          </div>
         ) : data ? (
           <DataTable
             columns={columns}
@@ -455,7 +456,7 @@ export function ReportsScreen({
             )}
           </div>
         ) : null}
-        {def.paged ? (
+        {def.paged && data?.total ? (
           <Pagination
             page={page}
             totalPages={totalPages}

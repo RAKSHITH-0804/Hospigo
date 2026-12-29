@@ -157,7 +157,9 @@ export function ReceiptsList({
         <span className="type-label flex items-center gap-x-[var(--space-2)]">
           <span className="min-w-0">{r.items.join(', ')}</span>
           {r.scans.length > 0 ? (
-            <Badge variant="info">{staffCopy.investigations.scanTag}</Badge>
+            <span className="shrink-0 whitespace-nowrap">
+              <Badge variant="info">{staffCopy.investigations.scanTag}</Badge>
+            </span>
           ) : null}
         </span>
       ),

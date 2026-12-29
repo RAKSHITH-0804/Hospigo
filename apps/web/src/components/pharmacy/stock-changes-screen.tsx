@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, TextareaField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
-import { FormActions, FormGrid } from '@/components/ui/form-blocks';
+import { FormGrid } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -336,14 +336,14 @@ function ShelfActionModal({
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {c.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
             {busy ? c.working : dispose ? c.confirmDispose : c.confirmWriteOff}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">

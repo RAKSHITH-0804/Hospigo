@@ -7,7 +7,6 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
-import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -479,6 +478,41 @@ function AuditModal({
       title={copy.detailTitle.replace('{when}', audit ? formatDateTime(audit.createdAt) : '…')}
       onClose={onClose}
       form
+      footer={
+        audit && !failed ? (
+          <>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {copy.close}
+            </Button>
+            {isOpen && canAudit ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void onCancel()}
+                  disabled={busy !== null}
+                >
+                  {busy === 'cancel' ? copy.cancelling : copy.cancelAudit}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ph-foot-wrap"
+                  onClick={() => void onApprove()}
+                  disabled={busy !== null || audit.movedCount > 0}
+                >
+                  {busy === 'approve' ? copy.approving : copy.approve}
+                </Button>
+              </>
+            ) : null}
+            {isOpen ? (
+              <Button type="button" onClick={() => void onSave()} disabled={busy !== null}>
+                {busy === 'save' ? copy.saving : copy.saveCounts}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
     >
       {failed ? (
         <Alert tone="danger">{staffCopy.pharmacy.actions.loadError}</Alert>
@@ -509,36 +543,6 @@ function AuditModal({
             <p className="type-small text-muted-foreground">{copy.approveNote}</p>
           ) : null}
           {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
-          <FormActions end className="ph-dialog-foot">
-            {isOpen ? (
-              <Button type="button" onClick={() => void onSave()} disabled={busy !== null}>
-                {busy === 'save' ? copy.saving : copy.saveCounts}
-              </Button>
-            ) : null}
-            {isOpen && canAudit ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void onApprove()}
-                  disabled={busy !== null || audit.movedCount > 0}
-                >
-                  {busy === 'approve' ? copy.approving : copy.approve}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void onCancel()}
-                  disabled={busy !== null}
-                >
-                  {busy === 'cancel' ? copy.cancelling : copy.cancelAudit}
-                </Button>
-              </>
-            ) : null}
-            <Button type="button" variant="outline" onClick={onClose}>
-              {copy.close}
-            </Button>
-          </FormActions>
         </div>
       )}
     </Modal>

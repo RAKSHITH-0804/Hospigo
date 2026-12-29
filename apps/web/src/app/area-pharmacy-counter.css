@@ -593,3 +593,14 @@
     white-space: normal;
   }
 }
+
+/* A prescription preview on a narrow screen is scaled as a whole, so no line is cut off. Paper is unchanged. */
+@media screen and (width < 52rem) {
+  .pb-rx-print .print-paper-wrap {
+    container-type: inline-size;
+  }
+
+  .pb-rx-print .print-sheet {
+    zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
+  }
+}

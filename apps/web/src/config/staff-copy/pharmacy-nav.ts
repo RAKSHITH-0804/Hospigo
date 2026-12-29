@@ -35,8 +35,7 @@ export const pharmacyNavCopy = {
       'Prescriptions the doctors have completed at this branch. You only read them here; the doctor’s record never changes. Open one to give the medicines and make the bill.',
     bills: 'The bills made at this branch. Open one to see it, print it again or take items back.',
     returns: 'Credit notes: medicines that were taken back from a bill.',
-    stock:
-      'What is on the shelf at this branch, batch by batch. Receive goods, correct a batch with a reason and see what is low or expiring.',
+    stock: 'Shelf stock, batches and goods receipts at this branch.',
     opening:
       'Use this once, when you start. Tell Hospigo what is already on your shelves so the stock on screen matches the real shelf. It can be done once per branch and financial year.',
     orders: 'Orders sent to suppliers. When the goods arrive, receive them against the order.',

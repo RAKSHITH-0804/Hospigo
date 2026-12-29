@@ -76,7 +76,9 @@ function LowStock() {
       id: 'onhand',
       header: c.onHand,
       cell: (r) => (
-        <Badge variant={r.sellableUnits === 0 ? 'navy' : 'info'}>{String(r.sellableUnits)}</Badge>
+        <Badge variant={r.sellableUnits === 0 ? 'danger' : 'neutral'}>
+          {String(r.sellableUnits)}
+        </Badge>
       ),
     },
   ];
@@ -116,7 +118,7 @@ function NearExpiry() {
       id: 'left',
       header: '',
       cell: (r) => (
-        <Badge variant={r.daysLeft < 0 ? 'navy' : 'info'}>
+        <Badge variant={r.daysLeft < 0 ? 'danger' : 'warning'}>
           {r.daysLeft < 0
             ? c.expired
             : r.daysLeft === 0
@@ -149,7 +151,7 @@ function NearExpiry() {
 /** The low-stock and near-expiry lists of this branch, shown under the Stock overview. */
 export function StockAlertsPanel() {
   return (
-    <div className="ph-panel-pair">
+    <div className="ph-panel-pair ph-alert-pair">
       <LowStock />
       <NearExpiry />
     </div>

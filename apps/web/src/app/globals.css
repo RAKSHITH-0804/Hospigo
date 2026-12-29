@@ -3706,7 +3706,8 @@
  * tan(atan2()) turns "available width / paper width" into the plain number zoom needs. Screen only: paper is unchanged.
  */
 @media screen and (width < 52rem) {
-  .print-bare {
+  /* the flowing clinical sheet has no fixed paper width: as a size container it would collapse */
+  .print-bare:not(.csheet) {
     container-type: inline-size;
   }
 

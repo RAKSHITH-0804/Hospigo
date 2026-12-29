@@ -100,7 +100,7 @@ export function BillingLicencesPanel({ profile }: { profile: BusinessProfile | n
                 {l.validTo ?? ''}
               </span>
               <span className="row-list-status">
-                <Badge variant={l.active ? 'navy' : 'neutral'}>
+                <Badge variant={l.active ? 'success' : 'neutral'}>
                   {l.active ? copy.active : copy.off}
                 </Badge>
               </span>
@@ -133,6 +133,19 @@ export function BillingLicencesPanel({ profile }: { profile: BusinessProfile | n
           onChange={(e) => setValidTo(e.target.value)}
         />
         <FormActions className="form-span">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setLabel('');
+              setNumber('');
+              setValidTo('');
+              setError(null);
+            }}
+          >
+            {staffCopy.kit.cancel}
+          </Button>
           <Button type="submit" disabled={busy || label.trim() === '' || number.trim() === ''}>
             {copy.add}
           </Button>
