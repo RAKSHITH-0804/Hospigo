@@ -176,6 +176,8 @@ export function SearchSelect({
           disabled={disabled}
           placeholder={placeholder}
           value={typed ?? chosen?.label ?? ''}
+          // a label longer than the box can still be read whole
+          title={typed === null ? chosen?.label : undefined}
           onChange={(e) => type(e.target.value)}
           // focus alone does not open: the list would cover the message under the box
           onFocus={(e) => e.target.select()}

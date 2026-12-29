@@ -335,6 +335,12 @@
 .ipd-tally-form .form-grid {
   --form-col-min: 9.5rem;
 }
+/* "What was done" holds a name and a price: it takes two columns where there is room */
+@media (width >= 40rem) {
+  .ipd-tally-form .form-grid > :nth-child(2) {
+    grid-column: span 2;
+  }
+}
 
 /* the admission slip opened on a screen keeps its words off the edges; the paper keeps its own margin */
 @media screen {
