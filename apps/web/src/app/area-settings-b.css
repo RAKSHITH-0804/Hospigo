@@ -1,0 +1,131 @@
+/* Settings: printing, uploads, doctors and leave (approved design). */
+
+/* These pages are panels on the page itself, so the one card around them steps back. */
+.settings-card:has(.sb-page) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sb-page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.sb-page .ui-panel {
+  gap: var(--sp-3);
+}
+.sb-page .ui-panel-head {
+  margin-block-end: 0;
+}
+.sb-table-empty {
+  display: grid;
+  min-height: 8.5rem;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-2);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.sb-table-empty svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* two columns in a dialog or a form, one on a narrow box */
+.sb-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sb-span {
+  grid-column: 1 / -1;
+}
+.sb-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  padding-block-start: var(--sp-3);
+  border-top: var(--border-width) solid var(--border);
+}
+.sb-foot-info {
+  margin-inline-end: auto;
+}
+
+/* print library: one row for each design */
+.sb-design {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+}
+.sb-design + .sb-design {
+  border-top: var(--border-width) solid var(--row-divider);
+}
+.sb-design > .ui-two-line {
+  flex: 1 1 12rem;
+}
+.sb-preview .print-paper-wrap > * {
+  margin-inline: auto;
+}
+/* A sheet wider than its box is scaled as a whole, so no line is cut off. Paper is unchanged. */
+@media screen {
+  .sb-preview .print-paper-wrap,
+  .printing-preview .print-paper-wrap {
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  .sb-preview .print-sheet,
+  .printing-preview .print-sheet {
+    zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
+  }
+}
+
+/* uploads */
+.sb-page .sb-batch {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--space-panel);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.sb-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.sb-field .upload-file-input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* availability dialog: parts divided by a line, one time slot on one line */
+.sb-availability .sb-part {
+  padding-block-start: var(--sp-3);
+  border-top: var(--border-width) solid var(--border);
+}
+@media (width >= 40rem) {
+  .sb-availability .availability-slot {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .sb-availability .availability-slot > :first-child {
+    grid-column: auto;
+  }
+}

@@ -1,7 +1,7 @@
 /* admin screens: area styles of the design system. Semantic tokens only. */
 
 /*
- * Staff and doctors: a dense register instead of a wall of cards. When the list's own box is wide, every person is one
+ * Doctors: a dense register instead of a wall of cards. When the list's own box is wide, every person is one
  * line (name, facts in aligned columns, actions at the end); narrower, the card stays. Every fact and button shows.
  */
 .admin-register {
@@ -50,11 +50,6 @@
     min-width: 0;
   }
 
-  /* a person's email (the first fact) takes two columns, so it is not cut in the middle of a word */
-  .admin-register > .staff-cards > li .settings-doctor-details > div:first-child {
-    grid-column: span 2;
-  }
-
   .admin-register .settings-doctor > .staff-tags,
   .admin-register .settings-doctor > p,
   .admin-register .settings-doctor > .admin-actions {
@@ -98,4 +93,85 @@
 .admin-crumb-head > div > div:has(> h1),
 .admin-crumb-head > div > .page-header-text {
   grid-column: 2;
+}
+
+/* Staff and roles: the directory head (search, status, Add), table cells and the dialog forms. */
+.staff-directory-tools {
+  display: flex;
+  flex: 0 1 36rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.staff-directory-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.staff-directory-status {
+  flex: 0 1 10rem;
+}
+.staff-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.staff-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.staff-email {
+  overflow-wrap: anywhere;
+}
+/* a wide table: an address keeps its line and the row's buttons sit side by side; the other columns wrap */
+@container stacking-table (width >= 64rem) {
+  .staff-email {
+    min-width: 14.5rem;
+  }
+  .staff-row-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.staff-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.staff-form-wide {
+  grid-column: 1 / -1;
+}
+.staff-box {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.staff-box > legend {
+  padding-inline: 0.25rem;
+}
+.staff-box-roles .staff-choices {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+}
+.staff-powers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+@media (width >= 48rem) {
+  .staff-powers {
+    max-block-size: 45dvh;
+    overflow-y: auto;
+  }
 }

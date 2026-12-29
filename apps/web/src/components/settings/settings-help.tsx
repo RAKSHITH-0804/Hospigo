@@ -46,10 +46,12 @@ export function SettingsHelp({
       type="button"
       variant="outline"
       size="sm"
+      className="settings-help-toggle"
       aria-expanded={open}
       onClick={() => setOpen((v) => !v)}
     >
-      <span aria-hidden="true">ⓘ</span> {open ? copy.hide : copy.show}
+      <span aria-hidden="true">ⓘ</span>{' '}
+      <span className="settings-help-label">{open ? copy.hide : copy.show}</span>
     </Button>
   ) : null;
 
@@ -65,7 +67,9 @@ export function SettingsHelp({
               <p className="page-header-text text-muted-foreground">{description}</p>
             ) : null}
           </div>
-          {toggle ? <div className="page-header-actions">{toggle}</div> : null}
+          <div className="page-header-actions" data-settings-actions="">
+            {toggle}
+          </div>
         </header>
         {page && open ? <HelpBody page={page} /> : null}
       </>

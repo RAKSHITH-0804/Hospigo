@@ -6,7 +6,12 @@ import { ImagePicker } from '@/components/images/image-picker';
 import { AvailabilityDialog } from '@/components/settings/availability-panel';
 import { LeaveRequestsDialog } from '@/components/settings/leave-requests-dialog';
 import { SettingBlock } from '@/components/settings/setting-block';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
+import { BlockDescription, HeaderActions } from '@/components/settings/page-title';
 import { Modal } from '@/components/ui/modal';
 import { InputField } from '@/components/ui/field';
 import { settingsScreenConfig } from '@/config/settings';
@@ -136,15 +141,114 @@ export function DoctorsList({
       ? items.filter((d) => d.branches.includes(activeBranchName))
       : items;
 
-  return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
-      {canWrite ? (
-        <div className="cluster-end">
+  const columns: DataTableColumn<DoctorProfile>[] = [
+    {
+      id: 'doctor',
+      header: copy.columnDoctor,
+      cell: (doctor) => (
+        <div className="settings-cell-name">
+          <span className="type-label-strong">{doctor.name}</span>
+          <span className="type-small text-muted-foreground">{doctor.code}</span>
+          {doctor.missing.length ? <Badge variant="warning">{copy.missingTag}</Badge> : null}
+          {canWrite && doctor.locked ? (
+            <span className="type-small text-muted-foreground">{copy.lockedNote}</span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: 'printed',
+      header: copy.columnPrintedAs,
+      cell: (doctor) => (
+        <TwoLine
+          primary={doctor.printName}
+          secondary={
+            <>
+              <span>{copy.columnQualifications}: </span>
+              <span>{value(doctor.qualifications)}</span>
+            </>
+          }
+        />
+      ),
+    },
+    {
+      id: 'department',
+      header: copy.columnDepartment,
+      cell: (doctor) => (
+        <TwoLine
+          primary={value(doctor.department)}
+          secondary={
+            <>
+              <span>{copy.columnSpeciality}: </span>
+              <span>{value(doctor.speciality)}</span>
+            </>
+          }
+        />
+      ),
+    },
+    {
+      id: 'registration',
+      header: copy.columnRegistration,
+      cell: (doctor) => value(doctor.registrationNo),
+    },
+    {
+      id: 'signature',
+      header: copy.columnSignature,
+      cell: (doctor) => (doctor.signature ? copy.signatureAdded : copy.notSet),
+    },
+    {
+      id: 'branches',
+      header: copy.columnWorksIn,
+      cell: (doctor) => doctor.branches.join(', ') || copy.notSet,
+    },
+    {
+      id: 'actions',
+      header: staffCopy.patients.search.columns.actions,
+      cell: (doctor) => (
+        <div className="cluster">
+          {canWrite && !doctor.locked ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-haspopup="dialog"
+              aria-label={`${doctor.name}: ${copy.edit}`}
+              onClick={() => open(doctor)}
+            >
+              {copy.edit}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
             size="sm"
+            aria-haspopup="dialog"
+            aria-label={`${doctor.name}: ${availability.open}`}
+            onClick={() => setAvailabilityId(doctor.id)}
+          >
+            {availability.open}
+          </Button>
+          <a
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            href={`/app/settings/prices?kind=DOCTOR_FEE&q=${encodeURIComponent(doctor.code)}`}
+            aria-label={`${doctor.name}: ${copy.fees}`}
+            title={copy.feesHint}
+          >
+            {copy.fees}
+          </a>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="sb-page">
+      {canWrite ? (
+        <HeaderActions>
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
             aria-haspopup="dialog"
             aria-label={
               pending ? leave.openWithCount.replace('{count}', String(pending)) : leave.open
@@ -158,167 +262,74 @@ export function DoctorsList({
               </span>
             ) : null}
           </Button>
-        </div>
+        </HeaderActions>
       ) : null}
-      <p
-        role={message?.kind === 'error' ? 'alert' : 'status'}
-        className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-      >
-        {message?.text ?? ''}
-      </p>
-      {shown.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <div className="admin-register">
-          <ul className="settings-doctors admin-list">
-            {shown.map((doctor) => (
-              <li key={doctor.id} className="settings-doctor">
-                <div className="settings-doctor-head">
-                  <div className="settings-cell-name">
-                    <span className="type-label-strong">{doctor.name}</span>
-                    <span className="type-small text-muted-foreground">
-                      {doctor.code}
-                      {doctor.missing.length > 0 ? ` · ${copy.missingTag}` : ''}
-                    </span>
-                  </div>
-                </div>
-                {canWrite && doctor.locked ? (
-                  <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
-                ) : null}
-                <dl className="settings-doctor-details">
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnPrintedAs}</dt>
-                    <dd className="type-label">{doctor.printName}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnDepartment}</dt>
-                    <dd className="type-label">{value(doctor.department)}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">
-                      {copy.columnQualifications}
-                    </dt>
-                    <dd className="type-label">{value(doctor.qualifications)}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnSpeciality}</dt>
-                    <dd className="type-label">{value(doctor.speciality)}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnRegistration}</dt>
-                    <dd className="type-label">{value(doctor.registrationNo)}</dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnSignature}</dt>
-                    <dd className="type-label">
-                      {doctor.signature ? copy.signatureAdded : copy.notSet}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="type-small text-muted-foreground">{copy.columnWorksIn}</dt>
-                    <dd className="type-label">{doctor.branches.join(', ') || copy.notSet}</dd>
-                  </div>
-                </dl>
-                <div className="cluster admin-actions">
-                  <a
-                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                    href={`/app/settings/prices?kind=DOCTOR_FEE&q=${encodeURIComponent(doctor.code)}`}
-                    aria-label={`${doctor.name}: ${copy.fees}`}
-                    title={copy.feesHint}
-                  >
-                    {copy.fees}
-                  </a>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-haspopup="dialog"
-                    aria-label={`${doctor.name}: ${availability.open}`}
-                    onClick={() => setAvailabilityId(doctor.id)}
-                  >
-                    {availability.open}
-                  </Button>
-                  {canWrite && !doctor.locked ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-haspopup="dialog"
-                      aria-label={`${doctor.name}: ${copy.edit}`}
-                      onClick={() => open(doctor)}
-                    >
-                      {copy.edit}
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {editingDoctor && draft ? (
-        <Modal
-          wide
-          title={copy.editTitle.replace('{name}', editingDoctor.name)}
-          onClose={closeEdit}
+      <Panel title={copy.title} table>
+        <BlockDescription>{copy.description}</BlockDescription>
+        {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
+        <p
+          role={message?.kind === 'error' ? 'alert' : 'status'}
+          className={`settings-flash settings-flash-lazy type-label ${message?.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
         >
+          {message?.text ?? ''}
+        </p>
+        {shown.length === 0 ? (
+          <p className="type-label text-muted-foreground">{copy.empty}</p>
+        ) : (
+          <DataTable<DoctorProfile>
+            ariaLabel={copy.title}
+            stacksBelow="wide"
+            columns={columns}
+            rows={shown}
+            stackOnPhone
+          />
+        )}
+        <p className="type-small text-muted-foreground">{copy.note}</p>
+      </Panel>
+      {editingDoctor && draft ? (
+        <Modal title={copy.editTitle.replace('{name}', editingDoctor.name)} onClose={closeEdit}>
           <form
             onSubmit={(event) => void onSubmit(event, editingDoctor.id)}
             noValidate
             className="section-stack"
           >
-            <fieldset disabled={saving} className="settings-part">
-              <div className="settings-field-medium">
-                <InputField
-                  label={copy.printedName}
-                  value={draft.printedName}
-                  maxLength={limits.printedName}
-                  autoComplete="off"
-                  onChange={(event) => set({ printedName: event.target.value })}
-                />
-              </div>
-              <div className="settings-field-medium">
-                <InputField
-                  label={copy.qualifications}
-                  value={draft.qualifications}
-                  maxLength={limits.qualifications}
-                  autoComplete="off"
-                  onChange={(event) => set({ qualifications: event.target.value })}
-                />
-              </div>
-              <div className="settings-field-medium">
-                <InputField
-                  label={copy.speciality}
-                  value={draft.speciality}
-                  maxLength={limits.speciality}
-                  autoComplete="off"
-                  onChange={(event) => set({ speciality: event.target.value })}
-                />
-              </div>
-              <div className="settings-field-narrow">
-                <InputField
-                  label={copy.registrationNo}
-                  value={draft.registrationNo}
-                  maxLength={limits.registrationNo}
-                  autoComplete="off"
-                  onChange={(event) => set({ registrationNo: event.target.value })}
-                />
-              </div>
-              <div className="settings-field-medium">
-                <InputField
-                  label={copy.department}
-                  value={draft.department}
-                  maxLength={limits.department}
-                  autoComplete="off"
-                  onChange={(event) => set({ department: event.target.value })}
-                />
-              </div>
+            <fieldset disabled={saving} className="sb-form-grid">
+              <InputField
+                label={copy.printedName}
+                value={draft.printedName}
+                maxLength={limits.printedName}
+                autoComplete="off"
+                onChange={(event) => set({ printedName: event.target.value })}
+              />
+              <InputField
+                label={copy.qualifications}
+                value={draft.qualifications}
+                maxLength={limits.qualifications}
+                autoComplete="off"
+                onChange={(event) => set({ qualifications: event.target.value })}
+              />
+              <InputField
+                label={copy.speciality}
+                value={draft.speciality}
+                maxLength={limits.speciality}
+                autoComplete="off"
+                onChange={(event) => set({ speciality: event.target.value })}
+              />
+              <InputField
+                label={copy.registrationNo}
+                value={draft.registrationNo}
+                maxLength={limits.registrationNo}
+                autoComplete="off"
+                onChange={(event) => set({ registrationNo: event.target.value })}
+              />
+              <InputField
+                label={copy.department}
+                value={draft.department}
+                maxLength={limits.department}
+                autoComplete="off"
+                onChange={(event) => set({ department: event.target.value })}
+              />
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
-            </div>
             <div className="flex flex-col gap-[var(--space-1)]">
               <p className="type-label-strong">{pictures.title}</p>
               <ImagePicker
@@ -348,6 +359,14 @@ export function DoctorsList({
                 }}
               />
             </div>
+            <div className="sb-foot">
+              <Button type="button" variant="outline" className="touch-target" onClick={closeEdit}>
+                {staffCopy.printValues.cancel}
+              </Button>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </div>
           </form>
         </Modal>
       ) : null}
@@ -361,7 +380,6 @@ export function DoctorsList({
           onClose={() => setAvailabilityId(null)}
         />
       ) : null}
-      <p className="type-small text-muted-foreground">{copy.note}</p>
-    </SettingBlock>
+    </div>
   );
 }

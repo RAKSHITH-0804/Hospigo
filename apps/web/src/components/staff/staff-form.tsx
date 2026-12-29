@@ -1,10 +1,10 @@
 'use client';
 
-import { CardHeading } from '@/components/settings/page-title';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { staffCopy } from '@/config/staff-copy';
 import { createStaff, updateStaff } from '@/lib/staff/client';
 import { staffErrorMessage } from '@/lib/staff/errors';
@@ -160,47 +160,38 @@ export function StaffForm({
     <form
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      className="settings-panel"
+      className="staff-form"
       aria-label={member ? copy.editTitle.replace('{name}', member.name) : copy.addTitle}
     >
-      <CardHeading as="p" className="type-label-strong">
-        {member ? copy.editTitle.replace('{name}', member.name) : copy.addTitle}
-      </CardHeading>
-      <fieldset disabled={saving} className="settings-part settings-part-top">
-        <div className="settings-field-medium">
-          <InputField
-            label={copy.name}
-            value={name}
-            maxLength={limits.nameMax}
-            autoComplete="off"
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <div className="settings-field-medium">
-          <InputField
-            label={copy.email}
-            type="email"
-            hint={locked ? copy.ownEmailHint : member ? copy.emailChangeHint : copy.emailHint}
-            readOnly={locked}
-            value={email}
-            maxLength={limits.emailMax}
-            autoComplete="off"
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
-        <div className="settings-field-narrow">
-          <InputField
-            label={copy.phone}
-            type="tel"
-            value={phone}
-            maxLength={limits.phoneMax}
-            autoComplete="off"
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </div>
+      <fieldset disabled={saving} className="staff-form-grid">
+        <InputField
+          label={copy.name}
+          value={name}
+          maxLength={limits.nameMax}
+          autoComplete="off"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <InputField
+          label={copy.email}
+          type="email"
+          hint={locked ? copy.ownEmailHint : member ? copy.emailChangeHint : copy.emailHint}
+          readOnly={locked}
+          value={email}
+          maxLength={limits.emailMax}
+          autoComplete="off"
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <InputField
+          label={copy.phone}
+          type="tel"
+          value={phone}
+          maxLength={limits.phoneMax}
+          autoComplete="off"
+          onChange={(event) => setPhone(event.target.value)}
+        />
       </fieldset>
       {locked ? <p className="type-small text-muted-foreground">{copy.ownRolesNote}</p> : null}
-      <fieldset disabled={saving || locked} className="flex flex-col gap-[var(--space-1)]">
+      <fieldset disabled={saving || locked} className="staff-box">
         <legend className="type-label-strong">{copy.branches}</legend>
         <ul className="staff-choices">
           {options.branches.map((branch) => (
@@ -217,7 +208,7 @@ export function StaffForm({
           ))}
         </ul>
       </fieldset>
-      <fieldset disabled={saving || locked} className="flex flex-col gap-[var(--space-1)]">
+      <fieldset disabled={saving || locked} className="staff-box staff-box-roles">
         <legend className="type-label-strong">{copy.roles}</legend>
         <p className="type-small text-muted-foreground">{copy.rolesHint}</p>
         <ul className="staff-choices">
@@ -249,7 +240,7 @@ export function StaffForm({
         </ul>
       </fieldset>
       {scopeRoles.length > 0 ? (
-        <fieldset disabled={saving || locked} className="flex flex-col gap-[var(--space-1)]">
+        <fieldset disabled={saving || locked} className="staff-box">
           <legend className="type-label-strong">{copy.scopeTitle}</legend>
           <p className="type-small text-muted-foreground">{copy.scopeHint}</p>
           <div className="settings-part settings-part-top">
@@ -300,14 +291,14 @@ export function StaffForm({
       >
         {error ?? ''}
       </p>
-      <div className="settings-actions">
+      <FormActions footer>
+        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
+          {staffCopy.kit.cancel}
+        </Button>
         <Button type="submit" disabled={saving} className="touch-target">
           {saving ? copy.saving : member ? copy.save : copy.addSubmit}
         </Button>
-        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
-          {staffCopy.staffAdmin.staff.done}
-        </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

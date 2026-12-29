@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/form-blocks';
 import { InputField, SelectField } from '@/components/ui/field';
 import {
   oneMessage,
@@ -515,14 +516,14 @@ export function NumberSeriesScreen({
                 <p className="type-small text-muted-foreground">{copy.lockedHint}</p>
               ) : null}
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
+            <FormActions footer>
               <Button type="button" variant="outline" disabled={saving} onClick={close}>
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}
@@ -547,14 +548,14 @@ export function NumberSeriesScreen({
               </SelectField>
               <p className="type-small text-muted-foreground">{copy.ipLockHint}</p>
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
+            <FormActions footer>
               <Button type="button" variant="outline" disabled={saving} onClick={close}>
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}
@@ -610,14 +611,14 @@ export function NumberSeriesScreen({
                 }}
               />
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.saveStart}
-              </Button>
+            <FormActions footer>
               <Button type="button" variant="outline" disabled={saving} onClick={close}>
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.saveStart}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}

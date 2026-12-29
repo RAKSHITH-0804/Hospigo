@@ -20,6 +20,7 @@
 @import './area-radiology.css';
 @import './area-admin.css';
 @import './area-settings.css';
+@import './area-settings-b.css';
 @import './area-portal.css';
 
 /* `dark:` utilities follow the theme attribute on <html> (screen only, like the dark tokens). */

@@ -131,16 +131,16 @@ beforeEach(() => {
 describe('StaffAdmin: the list', () => {
   it('shows each person with code, status, email, branches and roles', () => {
     renderAdmin();
-    const card = screen.getByText('Anita Rao').closest('li') as HTMLElement;
+    const card = screen.getByText('Anita Rao').closest('tr') as HTMLElement;
     expect(within(card).getByText(/STF001/)).toBeTruthy();
     expect(within(card).getByText(copy.statuses.ACTIVE!)).toBeTruthy();
     expect(within(card).getByText('anita@example.test')).toBeTruthy();
     expect(within(card).getByText('Main Branch')).toBeTruthy();
     expect(within(card).getByText('Nurse')).toBeTruthy();
     expect(within(card).getByText(copy.neverSignedIn)).toBeTruthy();
-    const second = screen.getByText('Ravi Kumar').closest('li') as HTMLElement;
+    const second = screen.getByText('Ravi Kumar').closest('tr') as HTMLElement;
     expect(within(second).getByText(copy.statuses.INVITED!)).toBeTruthy();
-    expect(within(second).getByText(copy.notSet, { selector: 'dd' })).toBeTruthy();
+    expect(within(second).getByText(copy.notSet)).toBeTruthy();
   });
 
   it('marks a whole-hospital role and a doctor code, and says (You) for the signed-in person', () => {
@@ -373,7 +373,7 @@ describe('StaffAdmin: add staff', () => {
 });
 
 describe('StaffAdmin: change, switch off and on, resend', () => {
-  it('Edit opens the form with the current values; Save sends them and updates the card', async () => {
+  it('Edit opens the form with the current values; Save sends them and updates the row', async () => {
     updateMock.mockResolvedValue({ ok: true, data: member({ name: 'Anita R. Rao' }) });
     renderAdmin();
     fireEvent.click(screen.getByRole('button', { name: `Anita Rao: ${copy.edit}` }));
@@ -420,9 +420,7 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
     const opener = screen.getByRole('button', { name: `Anita Rao: ${copy.actions.switchOff}` });
     opener.focus();
     fireEvent.click(opener);
-    const dialog = screen.getByRole('dialog', {
-      name: copy.actions.confirmOff.replace('{name}', 'Anita Rao'),
-    });
+    const dialog = screen.getByRole('dialog', { name: copy.actions.switchOff });
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(
       document.querySelector('main, ul')?.closest('[inert]') ?? document.querySelector('[inert]'),
@@ -448,7 +446,7 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
         copy.actions.switchedOff.replace('{name}', 'Anita Rao'),
       ),
     );
-    const card = screen.getByText('Anita Rao').closest('li') as HTMLElement;
+    const card = screen.getByText('Anita Rao').closest('tr') as HTMLElement;
     expect(within(card).getByText(copy.statuses.INACTIVE!)).toBeTruthy();
     expect(
       within(card).getByRole('button', { name: `Anita Rao: ${copy.actions.switchOn}` }),
@@ -480,7 +478,7 @@ describe('StaffAdmin: change, switch off and on, resend', () => {
         staffCopy.staffAdmin.errors.conflicts.LAST_SUPER_ADMIN,
       ),
     );
-    const card = screen.getByText('Anita Rao').closest('li') as HTMLElement;
+    const card = screen.getByText('Anita Rao').closest('tr') as HTMLElement;
     expect(within(card).getByText(copy.statuses.ACTIVE!)).toBeTruthy(); // unchanged
   });
 

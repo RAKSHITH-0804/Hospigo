@@ -5,10 +5,15 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { FormActions } from '@/components/ui/form-blocks';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
 import { Modal } from '@/components/ui/modal';
 import { InputField, SelectField } from '@/components/ui/field';
 import { settingsScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
+import { adminTableCopy } from '@/config/staff-copy/admin';
 import { errorMessageFor } from '@/lib/patients/client';
 import { createRole, roleAction, updateRole } from '@/lib/staff/client';
 import { staffErrorMessage } from '@/lib/staff/errors';
@@ -21,6 +26,7 @@ import {
 } from '@/lib/staff/types';
 
 const copy = staffCopy.staffAdmin.roles;
+const table = adminTableCopy.roles;
 
 type Flash = { kind: 'ok' | 'error'; text: string } | null;
 type Draft = { name: string; description: string; codes: Set<string> };
@@ -175,7 +181,7 @@ export function RolesManager({
     <form
       onSubmit={(event) => void onSubmit(event, role)}
       noValidate
-      className="section-stack"
+      className="staff-form"
       aria-label={role ? copy.form.editTitle.replace('{name}', role.name) : copy.form.addTitle}
     >
       {flash ? (
@@ -186,8 +192,8 @@ export function RolesManager({
           {flash.text}
         </p>
       ) : null}
-      <fieldset disabled={saving} className="settings-part">
-        <div className="settings-field-medium">
+      <fieldset disabled={saving} className="staff-form-grid">
+        <div>
           <InputField
             label={copy.form.name}
             value={draft.name}
@@ -195,7 +201,7 @@ export function RolesManager({
             onChange={(event) => setDraft((d) => ({ ...d, name: event.target.value }))}
           />
         </div>
-        <div className="settings-field-medium">
+        <div>
           <InputField
             label={copy.form.description}
             value={draft.description}
@@ -203,7 +209,7 @@ export function RolesManager({
             onChange={(event) => setDraft((d) => ({ ...d, description: event.target.value }))}
           />
         </div>
-        <div className="settings-field-medium">
+        <div className="staff-form-wide">
           <SelectField
             label={copy.form.template}
             value={templateKey}
@@ -218,14 +224,14 @@ export function RolesManager({
           </SelectField>
         </div>
       </fieldset>
-      <fieldset disabled={saving} className="flex flex-col gap-[var(--space-2)]">
+      <fieldset disabled={saving} className="staff-box">
         <legend className="type-label-strong">
           {copy.form.powersHeading}{' '}
           <span className="type-small text-muted-foreground">
             ({copy.form.selected.replace('{n}', String(draft.codes.size))})
           </span>
         </legend>
-        <div className="staff-groups">
+        <div className="staff-groups staff-powers">
           {groups.map(([group, items]) => (
             <fieldset key={group} className="staff-group">
               <legend className="type-label-strong">{copy.groupNames[group] ?? group}</legend>
@@ -258,27 +264,101 @@ export function RolesManager({
           {copy.form.becomesAdmin}
         </p>
       ) : null}
-      <div className="settings-actions">
-        <Button type="submit" disabled={saving} className="touch-target">
-          {saving ? copy.form.saving : copy.form.save}
-        </Button>
+      <FormActions footer>
         <Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(null)}>
           {copy.form.cancel}
         </Button>
-      </div>
+        <Button type="submit" disabled={saving} className="touch-target">
+          {saving ? copy.form.saving : copy.form.save}
+        </Button>
+      </FormActions>
     </form>
   );
 
+  const actions = (role: RoleView) =>
+    role.isSystem ? (
+      <span className="type-small text-muted-foreground">{copy.fixedNote}</span>
+    ) : role.locked ? (
+      <span className="type-small text-muted-foreground">{copy.lockedNote}</span>
+    ) : canWrite ? (
+      <div className="staff-row-actions">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-haspopup="dialog"
+          aria-label={`${role.name}: ${copy.edit}`}
+          onClick={() => open(role)}
+        >
+          {copy.edit}
+        </Button>
+        {role.isActive && role.assignedCount === 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`${role.name}: ${copy.actions.switchOff}`}
+            onClick={() => void toggleActive(role)}
+          >
+            {copy.actions.switchOff}
+          </Button>
+        ) : null}
+        {!role.isActive ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`${role.name}: ${copy.actions.switchOn}`}
+            onClick={() => void toggleActive(role)}
+          >
+            {copy.actions.switchOn}
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
+
+  const columns: DataTableColumn<RoleView>[] = [
+    {
+      id: 'role',
+      header: table.role,
+      cell: (role) => <TwoLine primary={role.name} secondary={role.description} />,
+    },
+    {
+      id: 'type',
+      header: table.type,
+      nowrap: true,
+      cell: (role) => (
+        <div className="staff-tags">
+          {role.isSystem ? (
+            <Badge variant="info">{copy.readyMade}</Badge>
+          ) : role.isActive ? (
+            <Badge variant="neutral">{table.custom}</Badge>
+          ) : null}
+          {!role.isActive ? <Badge variant="neutral">{copy.switchedOff}</Badge> : null}
+        </div>
+      ),
+    },
+    { id: 'powers', header: table.powers, cell: (role) => role.permissionCodes.length },
+    { id: 'holders', header: table.holders, cell: (role) => role.assignedCount },
+    { id: 'action', header: table.action, cell: actions },
+  ];
+
+  const someHeld =
+    canWrite && roles.some((r) => !r.isSystem && !r.locked && r.isActive && r.assignedCount > 0);
+
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
-      {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
-      {canWrite ? (
-        <div className="settings-actions">
+    <Panel
+      title={table.templates}
+      table
+      action={
+        canWrite ? (
           <Button type="button" className="touch-target" onClick={() => open(null)}>
             {copy.add}
           </Button>
-        </div>
-      ) : null}
+        ) : null
+      }
+    >
+      {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
       {editing === null && flash ? (
         <p
           role={flash.kind === 'error' ? 'alert' : 'status'}
@@ -306,76 +386,16 @@ export function RolesManager({
       {roles.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.empty}</p>
       ) : (
-        <ul className="staff-cards">
-          {roles.map((role) => (
-            <li key={role.id} className="settings-doctor">
-              <div className="settings-doctor-head">
-                <div className="settings-cell-name">
-                  <span className="type-label-strong">{role.name}</span>
-                  <span className="type-small text-muted-foreground">{role.description ?? ''}</span>
-                </div>
-                <div className="staff-tags">
-                  {role.isSystem ? <Badge variant="info">{copy.readyMade}</Badge> : null}
-                  {!role.isActive ? <Badge variant="neutral">{copy.switchedOff}</Badge> : null}
-                </div>
-              </div>
-              <p className="type-small text-muted-foreground">
-                {copy.powers.replace('{n}', String(role.permissionCodes.length))} ·{' '}
-                {role.assignedCount > 0
-                  ? copy.heldBy.replace('{n}', String(role.assignedCount))
-                  : copy.heldByNone}
-              </p>
-              {role.isSystem ? (
-                <p className="type-small text-muted-foreground">{copy.fixedNote}</p>
-              ) : role.locked ? (
-                <p className="type-small text-muted-foreground">{copy.lockedNote}</p>
-              ) : canWrite ? (
-                <div className="staff-tags">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-haspopup="dialog"
-                    aria-label={`${role.name}: ${copy.edit}`}
-                    onClick={() => open(role)}
-                  >
-                    {copy.edit}
-                  </Button>
-                  {role.isActive && role.assignedCount === 0 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`${role.name}: ${copy.actions.switchOff}`}
-                      onClick={() => void toggleActive(role)}
-                    >
-                      {copy.actions.switchOff}
-                    </Button>
-                  ) : null}
-                  {!role.isActive ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`${role.name}: ${copy.actions.switchOn}`}
-                      onClick={() => void toggleActive(role)}
-                    >
-                      {copy.actions.switchOn}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-              {!role.isSystem &&
-              !role.locked &&
-              canWrite &&
-              role.isActive &&
-              role.assignedCount > 0 ? (
-                <p className="type-small text-muted-foreground">{copy.cannotDeactivate}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <DataTable<RoleView>
+          ariaLabel={table.templates}
+          rows={roles}
+          columns={columns}
+          stacksBelow="medium"
+        />
       )}
-    </SettingBlock>
+      {someHeld ? (
+        <p className="type-small text-muted-foreground">{table.heldCannotDeactivate}</p>
+      ) : null}
+    </Panel>
   );
 }

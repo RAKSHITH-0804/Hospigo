@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { settingsScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { errorMessageFor } from '@/lib/patients/client';
@@ -81,10 +82,10 @@ export function CodeFormatCard({
         <form
           onSubmit={(event) => void onSubmit(event)}
           noValidate
-          className="staff-strip"
+          className="staff-form"
           aria-label={copy.title}
         >
-          <div className="settings-field-narrow">
+          <div className="staff-form-grid">
             <InputField
               label={copy.prefix}
               title={copy.prefixHint}
@@ -94,8 +95,6 @@ export function CodeFormatCard({
               disabled={saving}
               onChange={(event) => setPrefix(event.target.value)}
             />
-          </div>
-          <div className="settings-field-narrow">
             <InputField
               label={copy.minWidth}
               title={copy.minWidthHint}
@@ -108,12 +107,30 @@ export function CodeFormatCard({
               onChange={(event) => setMinWidth(event.target.value)}
             />
           </div>
-          <Button type="submit" disabled={saving} className="touch-target">
-            {saving ? copy.saving : copy.save}
-          </Button>
-          <p className="type-label">
-            {copy.next}: <span className="settings-sample">{format.next}</span>
-          </p>
+          <FormActions
+            footer
+            info={
+              <p className="type-label">
+                {copy.next}: <span className="settings-sample">{format.next}</span>
+              </p>
+            }
+          >
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => {
+                setPrefix(format.prefix);
+                setMinWidth(String(format.minWidth));
+                setMessage(null);
+              }}
+            >
+              {staffCopy.kit.cancel}
+            </Button>
+            <Button type="submit" disabled={saving} className="touch-target">
+              {saving ? copy.saving : copy.save}
+            </Button>
+          </FormActions>
         </form>
       ) : (
         <p className="type-label">

@@ -72,7 +72,7 @@ export function AvailabilityDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal narrow title={copy.dialogTitle.replace('{name}', doctorName)} onClose={onClose}>
+    <Modal title={copy.dialogTitle.replace('{name}', doctorName)} onClose={onClose}>
       <AvailabilityPanel doctorId={doctorId} />
     </Modal>
   );
@@ -244,7 +244,7 @@ export function AvailabilityPanel({ doctorId }: { doctorId: string }) {
   ];
 
   return (
-    <div className="section-stack">
+    <div className="section-stack sb-availability">
       {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
       <div className="type-small text-muted-foreground">
         <p className="type-label-strong">{copy.introTitle}</p>
@@ -263,7 +263,7 @@ export function AvailabilityPanel({ doctorId }: { doctorId: string }) {
         </p>
       ) : null}
 
-      <section className="surface-card section-stack" aria-label={copy.switchTitle}>
+      <section className="section-stack sb-part" aria-label={copy.switchTitle}>
         <p className="type-label-strong">{copy.switchTitle}</p>
         <div className="cluster">
           <p className="type-label">{data.availabilityOn ? copy.switchOn : copy.switchOff}</p>
@@ -287,7 +287,7 @@ export function AvailabilityPanel({ doctorId }: { doctorId: string }) {
         </div>
       </section>
 
-      <section className="surface-card section-stack" aria-label={copy.timetableTitle}>
+      <section className="section-stack sb-part" aria-label={copy.timetableTitle}>
         <div>
           <p className="type-label-strong">{copy.timetableTitle}</p>
           <p className="type-small text-muted-foreground">{copy.timetableHint}</p>
@@ -414,7 +414,7 @@ export function AvailabilityPanel({ doctorId }: { doctorId: string }) {
         )}
       </section>
 
-      <section className="surface-card section-stack" aria-label={copy.leaveTitle}>
+      <section className="section-stack sb-part" aria-label={copy.leaveTitle}>
         <p className="type-label-strong">{copy.leaveTitle}</p>
         <p className="type-small text-muted-foreground">{copy.leaveHint}</p>
         {data.leaves.length === 0 ? (

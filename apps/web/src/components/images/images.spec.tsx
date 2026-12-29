@@ -335,8 +335,8 @@ describe('the signature or stamp of a doctor', () => {
         initialErrorCode={null}
       />,
     );
-    const first = screen.getAllByText('Login Meena')[0]!.closest('li') as HTMLElement;
-    const second = screen.getAllByText('Login Anil')[0]!.closest('li') as HTMLElement;
+    const first = screen.getAllByText('Login Meena')[0]!.closest('tr') as HTMLElement;
+    const second = screen.getAllByText('Login Anil')[0]!.closest('tr') as HTMLElement;
     expect(within(first).queryByText(staffCopy.settings.doctors.signatureAdded)).toBeNull();
     expect(within(second).getByText(staffCopy.settings.doctors.signatureAdded)).toBeTruthy();
     fireEvent.click(

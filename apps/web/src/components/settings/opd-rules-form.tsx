@@ -110,7 +110,7 @@ export function OpdRulesForm({ initial, canWrite }: { initial: OpdRules; canWrit
       {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <fieldset disabled={!canWrite || saving} className="settings-fieldset">
-          <FormGrid minColumn="18rem">
+          <FormGrid minColumn="13.125rem">
             <InputField
               label={copy.followUpLabel}
               hint={copy.followUpHint}

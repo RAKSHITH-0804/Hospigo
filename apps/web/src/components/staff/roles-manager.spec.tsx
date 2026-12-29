@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { CodeFormatCard } from '@/components/staff/code-format-card';
 import { RolesManager } from '@/components/staff/roles-manager';
 import { staffCopy } from '@/config/staff-copy';
+import { adminTableCopy } from '@/config/staff-copy/admin';
 import type {
   CatalogPermission,
   RoleTemplate,
@@ -22,6 +23,7 @@ jest.mock('@/lib/staff/client', () => ({
 }));
 
 const copy = staffCopy.staffAdmin.roles;
+const heldNote = adminTableCopy.roles.heldCannotDeactivate;
 const role = (over: Partial<RoleView> = {}): RoleView => ({
   id: 'r1',
   code: 'LAB',
@@ -82,13 +84,15 @@ beforeEach(() => {
 describe('RolesManager', () => {
   it('lists the roles with power counts and who holds them; the ready-made ones are fixed', () => {
     renderRoles();
-    const sys = screen.getByText('Super admin').closest('li') as HTMLElement;
+    const sys = screen.getByText('Super admin').closest('tr') as HTMLTableRowElement;
     expect(within(sys).getByText(copy.readyMade)).toBeTruthy();
     expect(within(sys).getByText(copy.fixedNote)).toBeTruthy();
     expect(within(sys).queryByRole('button')).toBeNull();
-    expect(within(sys).getByText(/Powers: 2 · Held by 1/)).toBeTruthy();
-    const mine = screen.getByText('Lab clerk').closest('li') as HTMLElement;
-    expect(within(mine).getByText(/Powers: 1 · Held by nobody/)).toBeTruthy();
+    expect(sys.cells[2]!.textContent).toBe('2');
+    expect(sys.cells[3]!.textContent).toBe('1');
+    const mine = screen.getByText('Lab clerk').closest('tr') as HTMLTableRowElement;
+    expect(mine.cells[2]!.textContent).toBe('1');
+    expect(mine.cells[3]!.textContent).toBe('0');
     expect(within(mine).getByRole('button', { name: `Lab clerk: ${copy.edit}` })).toBeTruthy();
   });
 
@@ -229,7 +233,7 @@ describe('RolesManager', () => {
 
   it('a role that people hold says why it cannot be deactivated', () => {
     renderRoles([role({ id: 'r2', name: 'In use', assignedCount: 3 })]);
-    expect(screen.getByText(copy.cannotDeactivate)).toBeTruthy();
+    expect(screen.getByText(heldNote)).toBeTruthy();
   });
 
   it('Switch off only for a role nobody holds; a role in use has no such button', () => {
@@ -353,7 +357,7 @@ describe('roles that manage staff or roles', () => {
     expect(
       screen.queryByRole('button', { name: `Desk lead: ${copy.actions.switchOff}` }),
     ).toBeNull();
-    expect(screen.queryByText(copy.cannotDeactivate)).toBeNull();
+    expect(screen.queryByText(heldNote)).toBeNull();
   });
 
   it('the Admin power cannot be ticked by anyone but the Super Admin', () => {

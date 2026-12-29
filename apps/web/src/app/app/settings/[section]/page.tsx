@@ -269,7 +269,7 @@ export default async function SettingsSectionPage({
       fetchStaffOnServer<UhidFormatResponse>(API_UHID_FORMAT),
     ]);
     content = (
-      <div className="settings-columns">
+      <div className="settings-columns settings-panels">
         <UhidFormatCard
           canWrite={canWrite}
           initial={format.status === 'ok' ? format.data : null}
@@ -301,15 +301,15 @@ export default async function SettingsSectionPage({
     const format = options.status === 'ok' ? options.data.codeFormat : null;
     content = (
       <div className="section-stack">
-        <CodeFormatCard
-          initial={format as StaffCodeFormat | null}
-          initialErrorCode={null}
-          canWrite={session.permissions?.includes('hospital.settings.write') ?? false}
-        />
         <StaffAdmin
           initial={list.status === 'ok' ? list.data : null}
           options={options.status === 'ok' ? options.data : null}
           initialErrorCode={firstError ? serverErrorCode(firstError) : null}
+        />
+        <CodeFormatCard
+          initial={format as StaffCodeFormat | null}
+          initialErrorCode={null}
+          canWrite={session.permissions?.includes('hospital.settings.write') ?? false}
         />
       </div>
     );

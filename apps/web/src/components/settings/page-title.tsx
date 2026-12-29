@@ -8,6 +8,7 @@ import {
   type ElementType,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 /**
@@ -45,6 +46,16 @@ export function BlockDescription({ children }: { children: string }) {
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * The main action of a page (Add ...): it sits at the right of the page title, as in the approved design.
+ * Without a page header around (the screen drawn alone) it stays where it is written.
+ */
+export function HeaderActions({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<Element | null>(null);
+  useEffect(() => setSlot(document.querySelector('[data-settings-actions]')), []);
+  return slot ? createPortal(children, slot) : <div className="settings-actions">{children}</div>;
+}
 
 /** A card heading. On a page of the same name it is visually hidden (see PageTitleProvider). */
 export function CardHeading({

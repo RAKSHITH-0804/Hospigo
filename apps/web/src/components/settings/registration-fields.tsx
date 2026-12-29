@@ -151,7 +151,7 @@ export function RegistrationFields({
   };
 
   return (
-    <div className="settings-columns">
+    <div className="section-stack">
       <SettingBlock title={copy.builtinHeading} description={copy.description}>
         {!canWrite ? <p className="type-label text-muted-foreground">{copy.readOnly}</p> : null}
         {flash('builtin')}
@@ -186,6 +186,9 @@ export function RegistrationFields({
                       )
                     }
                   />
+                  <span className="settings-check-text" aria-hidden="true">
+                    {copy.columnShow}
+                  </span>
                 </label>
                 <label
                   className="settings-check"
@@ -205,6 +208,9 @@ export function RegistrationFields({
                       )
                     }
                   />
+                  <span className="settings-check-text" aria-hidden="true">
+                    {copy.columnRequired}
+                  </span>
                 </label>
                 <span role="cell" />
               </div>
@@ -245,6 +251,9 @@ export function RegistrationFields({
                         )
                       }
                     />
+                    <span className="settings-check-text" aria-hidden="true">
+                      {copy.columnShow}
+                    </span>
                   </label>
                   <label
                     className="settings-check"
@@ -264,6 +273,9 @@ export function RegistrationFields({
                         )
                       }
                     />
+                    <span className="settings-check-text" aria-hidden="true">
+                      {copy.columnRequired}
+                    </span>
                   </label>
                   <span role="cell">
                     {canWrite ? (
