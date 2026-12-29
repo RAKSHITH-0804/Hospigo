@@ -10,6 +10,7 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { SelectField } from '@/components/ui/field';
+import { FileField } from '@/components/ui/form-blocks';
 import { Pagination } from '@/components/ui/pagination';
 import { importScreenConfig, importValueColumns } from '@/config/imports';
 import { staffCopy } from '@/config/staff-copy';
@@ -423,16 +424,13 @@ export function ImportsScreen({
               <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
             </div>
             <div className="sb-field">
-              <label className="field-label">
-                {copy.fileLabel}
-                <input
-                  key={fileKey}
-                  type="file"
-                  className="field-input upload-file-input"
-                  accept={importScreenConfig.accept}
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                />
-              </label>
+              <FileField
+                label={copy.fileLabel}
+                accept={importScreenConfig.accept}
+                file={file}
+                inputKey={fileKey}
+                onChange={setFile}
+              />
             </div>
           </div>
           <div className="sb-foot">

@@ -111,11 +111,6 @@
   flex-direction: column;
   gap: var(--sp-1);
 }
-.sb-field .upload-file-input {
-  width: 100%;
-  min-width: 0;
-}
-
 /* availability dialog: parts divided by a line, one time slot on one line */
 .sb-availability .sb-part {
   padding-block-start: var(--sp-3);

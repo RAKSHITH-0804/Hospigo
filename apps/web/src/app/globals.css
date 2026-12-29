@@ -2715,14 +2715,6 @@
     min-height: var(--size-input-height);
   }
 
-  .upload-file-input {
-    display: flex;
-    align-items: center;
-    block-size: var(--size-input-height);
-    padding-block: 0;
-    line-height: calc(var(--size-input-height) - 2px);
-  }
-
   .upload-go {
     block-size: var(--size-input-height);
   }

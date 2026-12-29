@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { InputField, TextareaField } from '@/components/ui/field';
-import { FormActions } from '@/components/ui/form-blocks';
+import { TextareaField } from '@/components/ui/field';
+import { FileField, FormActions } from '@/components/ui/form-blocks';
 import { radiologyReportConfig } from '@/config/radiology-reports';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -103,19 +103,17 @@ export function ReportUploadForm({
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <fieldset disabled={saving} className="section-stack">
-        <InputField
+        <FileField
           label={copy.fileLabel}
           required
           hint={fill(copy.fileHint, { size: megabytes })}
-          type="file"
           accept={radiologyReportConfig.accept}
-          onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null);
+          file={file}
+          onChange={(chosen) => {
+            setFile(chosen);
             setError(null);
           }}
         />
-        {/* the chooser cuts a long name short, so the chosen name is repeated here where it can wrap */}
-        {file ? <p className="type-small min-w-0 break-all">{file.name}</p> : null}
         {replacing ? (
           <TextareaField
             label={copy.reasonLabel}

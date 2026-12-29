@@ -70,53 +70,72 @@
   min-height: var(--size-button-height, 2.75rem);
 }
 
-/* ---- a file chooser that looks like the other fields ---- */
-.file-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
+/* ---- a file chooser that looks like the other fields: one box, the button at the left, the name after it ---- */
 .file-field-row {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
   min-height: var(--size-input-height, 2.75rem);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
 }
 
+.file-field-row:has(.file-field-input:focus-visible) {
+  box-shadow: 0 0 0 var(--ring-offset, 0.125rem) var(--ring);
+}
+
+.file-field-row:has(.file-field-input[aria-invalid='true']) {
+  border-color: var(--destructive);
+}
+
+/* the real input is not drawn; it lies over the box, so it lines up with the fields beside it */
 .file-field-input {
   position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .file-field-button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  min-height: var(--size-input-height, 2.75rem);
-  padding-inline: 1rem;
-  border: var(--border-width) solid var(--input-border);
-  border-radius: var(--radius-control);
-  background: var(--card);
+  padding-inline: 0.75rem;
+  border: 0;
+  border-inline-end: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  background: var(--surface-tint);
   color: var(--foreground);
   font-size: var(--font-size-input, 0.875rem);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.file-field-input:focus-visible + .file-field-button {
-  box-shadow: 0 0 0 var(--ring-offset, 0.125rem) var(--ring);
+.file-field-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .file-field-name {
+  flex: 1;
+  align-self: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-block: 0.25rem;
+  padding-inline-end: 0.75rem;
+}
+
+@media (width <= 48rem), (pointer: coarse) {
+  .file-field-row {
+    min-height: var(--size-touch);
+  }
 }
 
 /* ---- ItemGrid: row-like data entry, headings once, aligned columns ---- */

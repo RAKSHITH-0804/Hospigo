@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
+import { useId, useRef, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
 import { CardHeading } from '@/components/settings/page-title';
+import { FieldShell } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
  *   FormGrid   fields on a column grid (equal columns, one gap, wraps on a narrow screen);
  *   CheckField a checkbox or switch on the SAME line as its label, the help text under the label;
  *   ItemGrid   row-like data entry as a table-like grid: headings ONCE at the top, one row per item, aligned columns;
- *   FileField  a proper button plus the file name instead of the raw browser file chooser;
+ *   FileField  a field box with a button and the file name instead of the raw browser file chooser;
  *   FormActions buttons in one row at one height.
  * Field heights, label style and spacing come from InputField/SelectField; the card sets the control height.
  */
@@ -229,7 +230,11 @@ export function ItemCell({
   );
 }
 
-/** A file chooser that looks like the other fields: a label, a button, and the name of the file (or "no file chosen"). */
+/**
+ * A file chooser that looks like the other fields: the same label, hint and box as InputField and SelectField; inside the box
+ * the button at the left and the chosen file name (or "no file chosen"), which wraps and is never cut. The real input stays
+ * in the page (label, keyboard, form and test uploads work); it is only not drawn.
+ */
 export function FileField({
   label,
   accept,
@@ -237,6 +242,9 @@ export function FileField({
   onChange,
   inputKey,
   disabled,
+  required,
+  hint,
+  error,
 }: {
   label: string;
   accept?: string;
@@ -245,32 +253,45 @@ export function FileField({
   /** Change it to reset the chooser after an upload. */
   inputKey?: number | string;
   disabled?: boolean;
+  required?: boolean;
+  hint?: string;
+  error?: string;
 }) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const copy = staffCopy.pharmacy.form;
   return (
-    <div className="file-field">
-      <label htmlFor={id} className="type-label-strong">
-        {label}
-      </label>
+    <FieldShell label={label} htmlFor={id} required={required} hint={hint} error={error}>
       <div className="file-field-row">
         <input
           key={inputKey}
+          ref={input}
           id={id}
           type="file"
           className="file-field-input"
           accept={accept}
           disabled={disabled}
+          aria-required={required ? true : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.files?.[0] ?? null)}
         />
-        <label htmlFor={id} className="file-field-button" aria-hidden="true">
+        {/* for the mouse and a finger only: the keyboard and screen readers use the input itself */}
+        <button
+          type="button"
+          className="file-field-button"
+          tabIndex={-1}
+          aria-hidden="true"
+          disabled={disabled}
+          onClick={() => input.current?.click()}
+        >
           {copy.chooseFile}
-        </label>
-        <span className="type-small text-muted-foreground file-field-name">
+        </button>
+        <span className="type-small text-muted-foreground file-field-name break-all">
           {file ? file.name : copy.noFile}
         </span>
       </div>
-    </div>
+    </FieldShell>
   );
 }
 
