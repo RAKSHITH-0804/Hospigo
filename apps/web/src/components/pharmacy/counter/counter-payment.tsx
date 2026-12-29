@@ -146,7 +146,11 @@ export function CounterPayment({
             onChange={(ev) => setReceived(ev.target.value)}
           />
           {change !== null ? (
-            <p className="pb-change" data-testid="pb-change">
+            <p
+              className="pb-change"
+              data-testid="pb-change"
+              ref={(line) => line?.scrollIntoView?.({ block: 'nearest' })}
+            >
               {copy.change}: <strong>{formatPaise(change)}</strong>
             </p>
           ) : null}

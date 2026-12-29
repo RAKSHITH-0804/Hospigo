@@ -12,6 +12,9 @@ import type { AccountView, IpdCounts, RefundList } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 import { banner, lineOf } from '@/test/form-errors';
 
+/** A required field's label ends with the mark. */
+const req = (label: string) => `${label} ${staffCopy.field.requiredMark}`;
+
 const get = jest.fn();
 const send = jest.fn();
 jest.mock('@/lib/ipd/client', () => ({
@@ -210,7 +213,7 @@ describe('the Refund now window', () => {
     );
     expect(lineOf(reference)).toBe(staffCopy.ipd.fieldErrors.reference);
     fireEvent.change(reference, { target: { value: 'R-7' } });
-    fireEvent.change(screen.getByLabelText(money.refundReason), {
+    fireEvent.change(screen.getByLabelText(req(money.refundReason)), {
       target: { value: 'Going home' },
     });
     await submit(dialog);
@@ -226,8 +229,8 @@ describe('the Refund now window', () => {
   it('never sends a split of another amount, and refuses more than may be refunded alone', async () => {
     answers(split);
     const dialog = await open();
-    fireEvent.change(screen.getByLabelText(money.refundReason), { target: { value: 'x' } });
-    const amount = screen.getByLabelText(money.refundAmount);
+    fireEvent.change(screen.getByLabelText(req(money.refundReason)), { target: { value: 'x' } });
+    const amount = screen.getByLabelText(req(money.refundAmount));
     fireEvent.change(amount, { target: { value: '601' } });
     await submit(dialog);
     expect(lineOf(amount)).toBe(fill(money.aloneAbove, { amount: formatPaise(60_000) }));

@@ -627,3 +627,8 @@
     overflow: visible;
   }
 }
+
+/* the change to give scrolls clear of the buttons that stay at the foot of the money column */
+.pb-change {
+  scroll-margin-block-end: 5rem;
+}

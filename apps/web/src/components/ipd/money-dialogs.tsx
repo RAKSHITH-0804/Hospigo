@@ -159,6 +159,7 @@ export function AddChargeDialog({
         <>
           <InputField
             label={copy.description}
+            required
             value={description}
             maxLength={120}
             error={errors.description}
@@ -176,6 +177,7 @@ export function AddChargeDialog({
           <div className="ipd-pair">
             <InputField
               label={copy.quantity}
+              required
               inputMode="numeric"
               value={quantity}
               error={errors.quantity}
@@ -186,6 +188,7 @@ export function AddChargeDialog({
             />
             <InputField
               label={copy.price}
+              required
               inputMode="decimal"
               value={price}
               error={errors.price}
@@ -250,6 +253,7 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
           <div className="ipd-pair">
             <InputField
               label={copy.discountAmount}
+              required
               inputMode="decimal"
               value={amount}
               error={errors.amount}
@@ -261,6 +265,7 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
           </div>
           <InputField
             label={copy.reason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -301,6 +306,7 @@ export function ReverseDialog({
           <p className="type-label">{copy.reverseText}</p>
           <InputField
             label={copy.reason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -412,6 +418,7 @@ export function RefundRequestDialog({
           <div className="ipd-pair">
             <InputField
               label={copy.refundAmount}
+              required
               inputMode="decimal"
               value={amount}
               error={errors.amount}
@@ -423,6 +430,7 @@ export function RefundRequestDialog({
           </div>
           <InputField
             label={copy.refundReason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -545,6 +553,7 @@ export function RefundNowDialog({
           <div className="ipd-pair">
             <InputField
               label={copy.refundAmount}
+              required
               inputMode="decimal"
               value={amount}
               error={errors.amount}
@@ -556,6 +565,7 @@ export function RefundNowDialog({
           </div>
           <InputField
             label={copy.refundReason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}

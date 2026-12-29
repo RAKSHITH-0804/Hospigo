@@ -371,7 +371,7 @@ export function BranchesPanel({
         >
           <form
             id={editFormId}
-            className="hq-dialog-two"
+            className="flex flex-col gap-[var(--space-3)]"
             onSubmit={(event) => void saveEdit(event)}
           >
             <InputField
